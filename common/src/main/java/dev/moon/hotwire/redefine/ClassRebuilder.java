@@ -39,6 +39,7 @@ import org.slf4j.LoggerFactory;
 
 public final class ClassRebuilder {
     private static final HotwireLoaders SEEING = new HotwireLoaders();
+    private static final String HOTWIRE_PACKAGE = "dev/moon/hotwire/";
 
     private static volatile Predicate<String> wholeClasses = name -> false;
 
@@ -280,16 +281,6 @@ public final class ClassRebuilder {
     public PreparedRebuild prepare(Map<Class<?>, byte[]> originals, Map<String, byte[]> current,
             Map<String, byte[]> classes,
             Map<String, byte[]> resources, List<String> on, Predicate<String> mods) throws RebuildException {
-        List<String> apart = new ArrayList<>();
-        for (Class<?> type : originals.keySet()) {
-            if (!SEEING.seesHotwire(type.getClassLoader())) {
-                apart.add(type.getName());
-            }
-        }
-        if (!apart.isEmpty()) {
-            throw RebuildException.ofRestartOnly("its mixins are in classes loaded where Hotwire's code cannot be"
-                    + " reached: " + apart);
-        }
         RebuildCache.Inputs inputs = new RebuildCache.Inputs(originals, current, classes, resources, on, this.toLaunch,
                 OffWindowObjects.findMadeWithout(originals.keySet()), this.copy.findClassPathChanges());
         PreparedRebuild cached = this.ahead.find(inputs);
@@ -326,6 +317,19 @@ public final class ClassRebuilder {
         splitting.end("marks");
         Map<Class<?>, ClassSplit.Result> splits = this.splitAll(byName, originals, current, mixed, anyClass,
                 splitting);
+
+        List<String> apart = new ArrayList<>();
+        for (Map.Entry<Class<?>, ClassSplit.Result> split : splits.entrySet()) {
+            if (!SEEING.seesHotwire(split.getKey().getClassLoader())
+                    && (ClassBytes.mentions(split.getValue().target(), HOTWIRE_PACKAGE)
+                    || ClassBytes.mentions(split.getValue().sidecar(), HOTWIRE_PACKAGE))) {
+                apart.add(split.getKey().getName());
+            }
+        }
+        if (!apart.isEmpty()) {
+            throw RebuildException.ofRestartOnly("its mixins are in classes loaded where Hotwire's code cannot be"
+                    + " reached: " + apart);
+        }
         Set<String> newlyBuilt = this.findNewlyBuilt(splits, originals, current);
         splitting.end("constructors");
         if (splitting.getMillis() > SLOW_SPLIT.toMillis()) {
