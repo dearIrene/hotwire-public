@@ -61,6 +61,8 @@ public interface HotwireApi {
 
     Registration addLifecycleListener(String modId, ModLifecycleListener listener);
 
+    Registration addJarProcessor(JarProcessor processor);
+
     boolean showPrompt();
 
     @Nullable OpeningPrompt findOpeningPrompt();

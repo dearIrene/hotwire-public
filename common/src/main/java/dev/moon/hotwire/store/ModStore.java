@@ -2,6 +2,7 @@ package dev.moon.hotwire.store;
 
 import dev.moon.hotwire.engine.CacheLimit;
 import dev.moon.hotwire.engine.InstalledMods;
+import dev.moon.hotwire.engine.JarProcessors;
 import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.modrinth.Channel;
 import dev.moon.hotwire.modrinth.Downloads;
@@ -160,7 +161,7 @@ public final class ModStore {
                     new HashSet<>(Set.of(wanted.projectId())),
                     (needed, named) -> this.findNewestNeeded(asking, needed, named)));
             all.add(wanted);
-            List<Path> jars = this.fetchAll(all);
+            List<Path> jars = this.fetchAll(all).stream().map(JarProcessors::process).toList();
             List<String> projects = all.stream().map(ModrinthClient.Version::projectId).toList();
             client.runOnGame(() -> onJars.accept(jars, projects));
         } catch (Downloads.DownloadStop e) {
