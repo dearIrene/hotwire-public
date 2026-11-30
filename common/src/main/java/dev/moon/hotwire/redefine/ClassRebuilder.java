@@ -115,12 +115,16 @@ public final class ClassRebuilder {
         });
     }
 
-    public void narrowReloadedWith(String className, Set<String> fields, long epoch) {
+    public void limitReloadedWith(String className, Set<String> fields, long epoch) {
         this.reloadedWith.computeIfPresent(className, (name, had) -> {
             Set<String> both = new TreeSet<>(had);
             both.retainAll(fields);
             Map<String, Long> dropped = this.droppedAt.computeIfAbsent(name, any -> new ConcurrentHashMap<>());
-            had.stream().filter(field -> !both.contains(field)).forEach(field -> dropped.put(field, epoch));
+            for (String field : had) {
+                if (!both.contains(field)) {
+                    dropped.put(field, epoch);
+                }
+            }
             return Set.copyOf(both);
         });
     }

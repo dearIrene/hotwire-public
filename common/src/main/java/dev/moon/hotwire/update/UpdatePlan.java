@@ -88,8 +88,8 @@ public record UpdatePlan(String modId, String runningVersion, String incomingVer
             }
         }
 
-        record SetupKept(List<String> classes) implements UpdateNotice {
-            public SetupKept {
+        record SetupCarried(List<String> classes) implements UpdateNotice {
+            public SetupCarried {
                 classes = List.copyOf(classes);
             }
         }

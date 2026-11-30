@@ -237,7 +237,7 @@ final class LiveObjects {
             String name = Type.getInternalName(type);
 
             byte[] mixed = prepared.mixed().getOrDefault(name, split.target());
-            rebuilder.narrowReloadedWith(name, ConstructedFields.findFieldKeys(mixed), epoch);
+            rebuilder.limitReloadedWith(name, ConstructedFields.findFieldKeys(mixed), epoch);
             byte[] original = originalOf.apply(name);
             byte[] launched = rebuilder.findLaunchBytes(name);
 

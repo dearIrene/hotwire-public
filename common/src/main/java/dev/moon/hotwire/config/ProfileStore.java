@@ -329,7 +329,7 @@ public final class ProfileStore {
         try {
             return Files.getLastModifiedTime(this.file).toMillis() * 31 + Files.size(this.file);
         } catch (IOException e) {
-            return -1;
+            return 0;
         }
     }
 }

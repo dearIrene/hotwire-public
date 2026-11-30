@@ -3,7 +3,11 @@ package dev.moon.hotwire.update;
 import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.ModManifest;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -19,8 +23,11 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 public final class JarSwapper {
+    private static final PrintStream OUT = new PrintStream(new FileOutputStream(FileDescriptor.out), true,
+            StandardCharsets.UTF_8);
+
     private static void print(String line) {
-        System.out.println(LocalTime.now(ZoneId.systemDefault()).withNano(0) + " " + line);
+        OUT.println(LocalTime.now(ZoneId.systemDefault()).withNano(0) + " " + line);
     }
 
     static final int MOVE_TRIES = 5;

@@ -1,4 +1,4 @@
-package dev.moon.hotwire.fabric.registration;
+package dev.moon.hotwire.fabric.version;
 
 import java.util.Collection;
 import org.jspecify.annotations.Nullable;
@@ -28,8 +28,8 @@ public final class DrawingDevice {
                 continue;
             }
             try {
-                Object held = field.get(device);
-                owner = held == null ? null : findOwner(held, mods);
+                Object value = field.get(device);
+                owner = value == null ? null : findOwner(value, mods);
             } catch (IllegalAccessException e) {
                 continue;
             }
@@ -43,8 +43,8 @@ public final class DrawingDevice {
         *///?}
     }
     //? if >=1.21.5 {
-    private static @Nullable String findOwner(Object held, Collection<String> mods) {
-        String owner = Owners.findModOf(held.getClass());
+    private static @Nullable String findOwner(Object value, Collection<String> mods) {
+        String owner = Owners.findModOf(value.getClass());
         return owner != null && mods.contains(owner) ? owner : null;
     }
     //?}

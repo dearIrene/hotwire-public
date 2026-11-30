@@ -29,14 +29,14 @@ public abstract class ServerRecipeBookTagsMixin {
     @Final
     protected Set<?> known;
     @Unique
-    private List<List<String>> hotwire$kept = List.of(List.of(), List.of());
+    private List<List<String>> hotwire$carried = List.of(List.of(), List.of());
 
     @Inject(method = "fromNbt", at = @At("TAIL"), require = 0)
-    private void hotwire$keepOffMods(CompoundTag tag, CallbackInfo ci) {
+    private void hotwire$carryOffMods(CompoundTag tag, CallbackInfo ci) {
         OffModProgress.read();
         Set<String> taken = new HashSet<>();
         this.known.forEach(one -> taken.add(hotwire$findName(String.valueOf(one))));
-        List<List<String>> kept = new ArrayList<>();
+        List<List<String>> carried = new ArrayList<>();
         for (String list : LISTS) {
             List<String> names = new ArrayList<>();
             for (String name : hotwire$read(tag.get(list))) {
@@ -45,22 +45,22 @@ public abstract class ServerRecipeBookTagsMixin {
                     names.add(name);
                 }
             }
-            kept.add(names);
+            carried.add(names);
         }
-        this.hotwire$kept = kept;
+        this.hotwire$carried = carried;
     }
 
     @Inject(method = "toNbt", at = @At("RETURN"), require = 0)
-    private void hotwire$writeKept(CallbackInfoReturnable<CompoundTag> cir) {
+    private void hotwire$writeCarried(CallbackInfoReturnable<CompoundTag> cir) {
         CompoundTag written = cir.getReturnValue();
         for (int at = 0; at < LISTS.length; at++) {
-            if (this.hotwire$kept.get(at).isEmpty()) {
+            if (this.hotwire$carried.get(at).isEmpty()) {
                 continue;
             }
             Tag there = written.get(LISTS[at]);
             ListTag list = there instanceof ListTag listed ? listed : new ListTag();
             List<String> has = hotwire$read(list);
-            this.hotwire$kept.get(at).stream().filter(name -> !has.contains(name))
+            this.hotwire$carried.get(at).stream().filter(name -> !has.contains(name))
                     .forEach(name -> list.add(StringTag.valueOf(name)));
             written.put(LISTS[at], list);
         }
@@ -68,7 +68,7 @@ public abstract class ServerRecipeBookTagsMixin {
 
     @Inject(method = "copyOverData", at = @At("TAIL"), require = 0)
     private void hotwire$carryOver(ServerRecipeBook from, CallbackInfo ci) {
-        this.hotwire$kept = ((ServerRecipeBookTagsMixin) (Object) from).hotwire$kept;
+        this.hotwire$carried = ((ServerRecipeBookTagsMixin) (Object) from).hotwire$carried;
     }
 
     @Unique

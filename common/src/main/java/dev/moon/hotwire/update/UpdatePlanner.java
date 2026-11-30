@@ -95,7 +95,7 @@ public final class UpdatePlanner {
         }
         List<String> setups = diff.setupsChanged().stream().filter(game.loadedClasses()::contains).toList();
         if (!setups.isEmpty()) {
-            notices.add(new UpdateNotice.SetupKept(setups));
+            notices.add(new UpdateNotice.SetupCarried(setups));
         }
         if (!diff.opens().isEmpty()) {
             notices.add(new UpdateNotice.AccessOpens(diff.opens()));

@@ -18,23 +18,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(PlayerAdvancements.class)
 public abstract class PlayerAdvancementsMixin {
     @Unique
-    private final Map<Identifier, AdvancementProgress> hotwire$kept = new LinkedHashMap<>();
+    private final Map<Identifier, AdvancementProgress> hotwire$carried = new LinkedHashMap<>();
 
     @Inject(method = "applyFrom", at = @At("HEAD"), require = 0)
-    private void hotwire$keepOffMods(ServerAdvancementManager manager, @Coerce Object data, CallbackInfo ci) {
-        this.hotwire$kept.clear();
+    private void hotwire$carryOffMods(ServerAdvancementManager manager, @Coerce Object data, CallbackInfo ci) {
+        this.hotwire$carried.clear();
         OffModProgress.read();
         ((PlayerAdvancementsDataAccessor) data).hotwire$getMap().forEach((id, progress) -> {
             if (manager.get(id) == null && OffModProgress.isOfOffMod(id.getNamespace())) {
-                this.hotwire$kept.put(id, progress);
+                this.hotwire$carried.put(id, progress);
             }
         });
     }
 
     @ModifyArg(method = "asData", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/PlayerAdvancements$Data;<init>(Ljava/util/Map;)V"), require = 0)
-    private Map<Identifier, AdvancementProgress> hotwire$writeKept(Map<Identifier, AdvancementProgress> map) {
-        this.hotwire$kept.forEach(map::putIfAbsent);
+    private Map<Identifier, AdvancementProgress> hotwire$writeCarried(Map<Identifier, AdvancementProgress> map) {
+        this.hotwire$carried.forEach(map::putIfAbsent);
         return map;
     }
 }

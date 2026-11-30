@@ -24,27 +24,27 @@ public abstract class ServerRecipeBookMixin {
     private List<ResourceKey<Recipe<?>>> hotwire$highlight = List.of();
 
     @Inject(method = "loadUntrusted", at = @At("HEAD"), require = 0)
-    private void hotwire$keepOffMods(ServerRecipeBook.Packed packed, Predicate<ResourceKey<Recipe<?>>> known,
+    private void hotwire$carryOffMods(ServerRecipeBook.Packed packed, Predicate<ResourceKey<Recipe<?>>> known,
             CallbackInfo ci) {
         OffModProgress.read();
-        this.hotwire$known = hotwire$findKept(packed.known(), known);
-        this.hotwire$highlight = hotwire$findKept(packed.highlight(), known);
+        this.hotwire$known = hotwire$findCarried(packed.known(), known);
+        this.hotwire$highlight = hotwire$findCarried(packed.highlight(), known);
     }
 
     @Unique
-    private static List<ResourceKey<Recipe<?>>> hotwire$findKept(List<ResourceKey<Recipe<?>>> all,
+    private static List<ResourceKey<Recipe<?>>> hotwire$findCarried(List<ResourceKey<Recipe<?>>> all,
             Predicate<ResourceKey<Recipe<?>>> known) {
-        List<ResourceKey<Recipe<?>>> kept = new ArrayList<>();
+        List<ResourceKey<Recipe<?>>> carried = new ArrayList<>();
         for (ResourceKey<Recipe<?>> key : all) {
             if (!known.test(key) && OffModProgress.isOfOffMod(Spellings.getKeyId(key).getNamespace())) {
-                kept.add(key);
+                carried.add(key);
             }
         }
-        return kept;
+        return carried;
     }
 
     @Inject(method = "pack", at = @At("RETURN"), cancellable = true, require = 0)
-    private void hotwire$writeKept(CallbackInfoReturnable<ServerRecipeBook.Packed> cir) {
+    private void hotwire$writeCarried(CallbackInfoReturnable<ServerRecipeBook.Packed> cir) {
         if (this.hotwire$known.isEmpty() && this.hotwire$highlight.isEmpty()) {
             return;
         }
@@ -55,9 +55,9 @@ public abstract class ServerRecipeBookMixin {
 
     @Unique
     private static List<ResourceKey<Recipe<?>>> hotwire$join(List<ResourceKey<Recipe<?>>> written,
-            List<ResourceKey<Recipe<?>>> kept) {
+            List<ResourceKey<Recipe<?>>> carried) {
         List<ResourceKey<Recipe<?>>> all = new ArrayList<>(written);
-        kept.stream().filter(key -> !written.contains(key)).forEach(all::add);
+        carried.stream().filter(key -> !written.contains(key)).forEach(all::add);
         return all;
     }
 

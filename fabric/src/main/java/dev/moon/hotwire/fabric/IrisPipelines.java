@@ -34,9 +34,9 @@ final class IrisPipelines {
             if (pipeline == null) {
                 return;
             }
-            String held = findHeld(pipeline, mods);
-            if (held != null) {
-                LOGGER.info("[Hotwire] Iris's shader pipeline holds {} of a mod going off; it is made again", held);
+            String owned = findOwned(pipeline, mods);
+            if (owned != null) {
+                LOGGER.info("[Hotwire] Iris's shader pipeline holds {} of a mod going off; it is made again", owned);
                 iris.getMethod("reload").invoke(null);
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -52,7 +52,7 @@ final class IrisPipelines {
         }
     }
 
-    static @Nullable String findHeld(Object root, Collection<String> mods) {
+    static @Nullable String findOwned(Object root, Collection<String> mods) {
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         Deque<Object> todo = new ArrayDeque<>();
         todo.add(root);
