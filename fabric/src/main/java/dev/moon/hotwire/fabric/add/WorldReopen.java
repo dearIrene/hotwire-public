@@ -433,8 +433,16 @@ public final class WorldReopen {
         return out.toString();
     }
 
-    @SuppressWarnings("ReferenceEquality")
     public static void open(Minecraft client, String level) throws InterruptedException {
+        try {
+            openAndAwait(client, level);
+        } finally {
+            WorldLossWarning.endAllowance(level);
+        }
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private static void openAndAwait(Minecraft client, String level) throws InterruptedException {
         long deadline = System.nanoTime() + WAIT.toNanos();
         while (ModViews.openOverlay() != null) {
             if (System.nanoTime() > deadline) {

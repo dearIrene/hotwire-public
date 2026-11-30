@@ -58,6 +58,12 @@ public final class WorldContent {
         return hasWorldData(mod) && mod.getContainedMods().isEmpty() && !hasClasses(mod);
     }
 
+    public static boolean isWorldDataOnly(String mod) {
+        FabricLoader loader = FabricLoader.getInstance();
+        return !isClientOnly(loader, mod) && loader.getModContainer(mod).map(WorldContent::isWorldDataOnly)
+                .orElse(false);
+    }
+
     private static boolean hasWorldData(ModContainer mod) {
         Optional<Path> data = mod.findPath("data");
         if (data.isEmpty() || !Files.isDirectory(data.get())) {

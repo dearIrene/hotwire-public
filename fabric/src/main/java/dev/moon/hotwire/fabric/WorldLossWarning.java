@@ -63,6 +63,12 @@ public final class WorldLossWarning extends ConfirmScreen {
         allowed = level;
     }
 
+    public static void endAllowance(String level) {
+        if (level.equals(allowed)) {
+            allowed = null;
+        }
+    }
+
     public static boolean isAsking(String level) {
         if (level.equals(allowed)) {
             allowed = null;
@@ -73,9 +79,9 @@ public final class WorldLossWarning extends ConfirmScreen {
         FabricLoader loader = FabricLoader.getInstance();
         Path world = client.getLevelSource().getBaseDir().resolve(level);
 
-        Predicate<String> on = id -> loader.isModLoaded(id) && (engine == null || engine.isOn(id));
+        Predicate<String> on = id -> WorldContentNotes.isThere(id, engine);
         List<WorldContentRecord.Entry> missing = WorldContentRecord.findMissing(world,
-                id -> on.test(id) && !WorldContent.find(List.of(id)).isEmpty());
+                id -> on.test(id) && (WorldContent.isWorldDataOnly(id) || !WorldContent.find(List.of(id)).isEmpty()));
         if (missing.isEmpty()) {
             return false;
         }
