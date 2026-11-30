@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.config.AtomicFiles;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -54,7 +55,8 @@ public final class OptionLines {
         try {
             List<String> all = new ArrayList<>(Files.readAllLines(findFile(), StandardCharsets.UTF_8));
             all.addAll(left);
-            Files.write(findFile(), all, StandardCharsets.UTF_8);
+
+            AtomicFiles.writeString(findFile(), String.join(System.lineSeparator(), all) + System.lineSeparator());
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] {} lines of options.txt could not be put back: {}", left.size(), e.toString());
         }
