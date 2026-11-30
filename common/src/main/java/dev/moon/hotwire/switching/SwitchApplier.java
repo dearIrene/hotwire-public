@@ -170,8 +170,6 @@ public final class SwitchApplier {
 
     private final Set<String> updatedLive = ConcurrentHashMap.newKeySet();
 
-    private final Set<String> adopted = ConcurrentHashMap.newKeySet();
-
     private volatile Supplier<Runnable> redefinitionHold = OWN_HOLD;
 
     public void holdRedefinitionWith(Supplier<Runnable> hold) {
@@ -599,11 +597,11 @@ public final class SwitchApplier {
     }
 
     public void adopt(String internalName) {
-        this.adopted.add(internalName);
+        Linker.adopt(internalName);
     }
 
     Set<String> getAdopted() {
-        return Set.copyOf(this.adopted);
+        return Linker.getAdopted();
     }
 
     Set<String> getPatchedNames() {

@@ -343,6 +343,9 @@ public final class ClassSplit {
         notMoved.addAll(addedMethods.keySet());
         Adoption.rewriteAddedNews(out, gainedConstructors);
         Adoption.rewriteAddedNews(side, gainedConstructors);
+        Set<String> adopted = Linker.getAdopted();
+        Adoption.rewriteAdoptedNews(out, adopted);
+        Adoption.rewriteAdoptedNews(side, adopted);
         DuckBridge.rewriteInheritedMoved(out, running.name, allMoved, notMoved);
         DuckBridge.rewriteInheritedMoved(side, running.name, allMoved, notMoved);
         AccessBridge.rewriteOpened(out, running.name, Linker.getOpenings());
