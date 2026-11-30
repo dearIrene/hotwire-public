@@ -294,11 +294,11 @@ public final class Wrappers {
                 continue;
             }
             try {
-                Object held = field.get(value);
-                if (asked && isRegistry(held)) {
+                Object inside = field.get(value);
+                if (asked && isRegistry(inside)) {
                     continue;
                 }
-                rests = Math.min(rests, this.reach(held, known));
+                rests = Math.min(rests, this.reach(inside, known));
                 if (this.reached) {
                     return NONE_OPEN;
                 }
@@ -309,8 +309,8 @@ public final class Wrappers {
         return rests;
     }
 
-    static boolean isRegistry(@Nullable Object held) {
-        return held instanceof Collection<?> || held instanceof Map<?, ?>;
+    static boolean isRegistry(@Nullable Object inside) {
+        return inside instanceof Collection<?> || inside instanceof Map<?, ?>;
     }
 
     private static volatile Function<String, Set<String>> targetsOf = mod -> Set.of();
