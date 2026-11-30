@@ -741,6 +741,12 @@ public final class ModSwitcher {
                         .filter(id -> !plan.order().contains(id) && this.isOn(id) && ModPolicy.isSwitchable(id))
                         .toList();
                 if (others.isEmpty()) {
+                    String asked = plan.order().getLast();
+                    List<String> own = this.graph.findPatchersOf(Set.of(target)).stream()
+                            .filter(plan.order()::contains).toList();
+                    others = own.size() < 2 ? List.of() : own.stream().filter(id -> !id.equals(asked)).toList();
+                }
+                if (others.isEmpty()) {
                     return e;
                 }
                 String said = Lang.get("hotwire.switch.clash",
