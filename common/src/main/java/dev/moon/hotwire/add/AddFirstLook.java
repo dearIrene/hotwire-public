@@ -151,14 +151,18 @@ public final class AddFirstLook {
 
     static String @Nullable [] findBrokenAmong(Collection<ModManifest> coming) {
         Map<String, String> versions = new HashMap<>();
+        Map<String, String> names = new HashMap<>();
         for (ModManifest one : coming) {
             versions.put(one.id(), one.version());
+            names.put(one.id(), one.name());
             one.provides().forEach(id -> versions.putIfAbsent(id, one.version()));
+            one.provides().forEach(id -> names.putIfAbsent(id, one.name()));
         }
         for (ModManifest one : coming) {
             String[] broken = findBroken(one, id -> id.equals(one.id()) || one.provides().contains(id) ? null
                     : versions.get(id));
             if (broken != null) {
+                broken[1] = names.getOrDefault(broken[1], broken[1]);
                 return broken;
             }
         }

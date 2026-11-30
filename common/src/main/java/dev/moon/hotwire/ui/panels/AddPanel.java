@@ -92,7 +92,8 @@ public final class AddPanel extends JarSheet<AddPreview> {
 
         if (!refused && !preview.warning().isEmpty()) {
             this.body.with(Kit.row(new Kit.Fill(HEED).width(2), Kit.column(Kit.text(preview.warning(), HEED).wrap(),
-                    Kit.text(Lang.get("hotwire.add.sure")).wrap()).pad(8, 2).grow(1)).cross(Line.Cross.STRETCH));
+                    new Part().height(4), Kit.text(Lang.get("hotwire.add.sure")).wrap()).pad(8, 2).grow(1))
+                    .cross(Line.Cross.STRETCH));
         }
         if (plain) {
             this.body.with(new Part().height(2), Kit.push(Lang.get("hotwire.add.ask_setting"), this.onSettings));
