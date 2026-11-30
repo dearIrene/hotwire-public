@@ -85,6 +85,9 @@ public final class CrashBlame {
         if (CrashSection.isHotwires(said)) {
             return trace;
         }
+        if (said.contains(CrashSection.LEFT_OUT)) {
+            return trace;
+        }
         boolean changed = !session.lastChange().isEmpty() || session.caughtEarlier();
         if (!session.ties().isEmpty()) {
             return new CrashSection.Detail(trace.name(), "Hotwire involved? YES. " + String.join("; ", session.ties())

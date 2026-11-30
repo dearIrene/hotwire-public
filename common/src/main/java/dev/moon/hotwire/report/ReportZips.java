@@ -80,7 +80,8 @@ public final class ReportZips {
 
     public CrashWords writeForCrash(Path crash) {
         String where = this.write(Lang.get("hotwire.report.file.game_crash"),
-                "The game crashed (" + crash.getFileName() + ").", List.of(), false);
+                (crash.getFileName().toString().startsWith("disconnect-") ? "A join was cut off ("
+                        : "The game crashed (") + crash.getFileName() + ").", List.of(), false);
         this.reports.markReported(crash);
         return new CrashWords(where, findAnswer(crash));
     }

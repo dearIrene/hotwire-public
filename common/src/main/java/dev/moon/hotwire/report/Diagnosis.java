@@ -32,7 +32,10 @@ public final class Diagnosis {
             "dev.moon.hotwire.", "org.spongepowered.", "com.llamalad7.", "io.netty.", "it.unimi.", "com.google.");
 
     private static final List<Pattern> NAMINGS = List.of(Pattern.compile("from mod ([a-z0-9_-]+)"),
-            Pattern.compile("provided by '([a-z0-9_-]+)'"));
+            Pattern.compile("provided by '([a-z0-9_-]+)'"),
+            Pattern.compile("Missing element ResourceKey\\[[^\\]/ ]+ / ([a-z0-9_.-]+):"));
+
+    private static final List<String> NOT_LEADS = List.of("is not recorded");
 
     private Diagnosis() {
     }
@@ -85,7 +88,9 @@ public final class Diagnosis {
             for (String message : messages) {
                 Matcher at = naming.matcher(message);
                 while (at.find()) {
-                    found.add(at.group(1));
+                    if (!at.group(1).equals("minecraft")) {
+                        found.add(at.group(1));
+                    }
                 }
             }
         }
@@ -245,6 +250,6 @@ public final class Diagnosis {
     }
 
     private static boolean isLead(String line) {
-        return LEADS.stream().anyMatch(line::contains);
+        return LEADS.stream().anyMatch(line::contains) && NOT_LEADS.stream().noneMatch(line::contains);
     }
 }
