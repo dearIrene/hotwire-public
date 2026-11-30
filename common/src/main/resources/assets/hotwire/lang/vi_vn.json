@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Thùng rác",
   "hotwire.delete.trash": "Thùng rác",
   "hotwire.delete.needed": "Không xóa được %s, %s đang cần nó",
+  "hotwire.delete.at_close": "%s đang được game sử dụng, nên sẽ bị xóa khi bạn đóng game.",
   "hotwire.delete.failed": "Không xóa được %s: %s",
   "hotwire.mod_settings.none": "%s không có màn hình cài đặt.",
   "hotwire.mod_settings.missing": "Cài đặt của %s cần %s, mà nó đang thiếu.",

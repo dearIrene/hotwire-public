@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Recycle Bin",
   "hotwire.delete.trash": "Trash",
   "hotwire.delete.needed": "Can't delete %s, it's needed by %s",
+  "hotwire.delete.at_close": "%s is in use by the game right now, so it's deleted when you close the game.",
   "hotwire.delete.failed": "Couldn't delete %s: %s",
   "hotwire.mod_settings.none": "%s has no settings screen.",
   "hotwire.mod_settings.missing": "%s's settings need %s, which is missing.",

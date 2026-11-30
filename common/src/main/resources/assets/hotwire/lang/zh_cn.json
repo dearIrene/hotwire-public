@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "回收站",
   "hotwire.delete.trash": "废纸篓",
   "hotwire.delete.needed": "无法删除 %s，%s 需要它",
+  "hotwire.delete.at_close": "%s 正被游戏使用，因此会在你关闭游戏时删除。",
   "hotwire.delete.failed": "无法删除 %s：%s",
   "hotwire.mod_settings.none": "%s 没有设置界面。",
   "hotwire.mod_settings.missing": "%s 的设置需要 %s，但它不存在。",

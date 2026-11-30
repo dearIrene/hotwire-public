@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Roskakori",
   "hotwire.delete.trash": "Roskakori",
   "hotwire.delete.needed": "Modia %s ei voi poistaa, koska %s tarvitsee sitä",
+  "hotwire.delete.at_close": "Peli käyttää juuri nyt modia %s, joten se poistetaan, kun suljet pelin.",
   "hotwire.delete.failed": "Modin %s poistaminen epäonnistui: %s",
   "hotwire.mod_settings.none": "Modilla %s ei ole asetusnäkymää.",
   "hotwire.mod_settings.missing": "Modin %s asetukset tarvitsevat tämän: %s, ja se puuttuu.",

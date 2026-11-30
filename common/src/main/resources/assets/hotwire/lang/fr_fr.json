@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Corbeille",
   "hotwire.delete.trash": "Corbeille",
   "hotwire.delete.needed": "Impossible de supprimer %s, %s en a besoin",
+  "hotwire.delete.at_close": "%s est utilisé par le jeu en ce moment, il sera donc supprimé quand tu fermeras le jeu.",
   "hotwire.delete.failed": "Impossible de supprimer %s : %s",
   "hotwire.mod_settings.none": "%s n'a pas d'écran de paramètres.",
   "hotwire.mod_settings.missing": "Les paramètres de %s ont besoin de %s, qui manque.",

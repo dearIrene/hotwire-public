@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Kosz",
   "hotwire.delete.trash": "Kosz",
   "hotwire.delete.needed": "Nie można usunąć %s, potrzebuje go %s",
+  "hotwire.delete.at_close": "Gra właśnie używa %s, więc zostanie usunięty, gdy zamkniesz grę.",
   "hotwire.delete.failed": "Nie udało się usunąć %s: %s",
   "hotwire.mod_settings.none": "%s nie ma ekranu ustawień.",
   "hotwire.mod_settings.missing": "Ustawienia %s potrzebują %s, a tego brakuje.",

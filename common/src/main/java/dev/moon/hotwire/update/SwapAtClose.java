@@ -51,6 +51,11 @@ public final class SwapAtClose {
     }
 
     public void arm() {
+        try {
+            this.queue.dropInUse(null);
+        } catch (IOException e) {
+            LOGGER.warn("[Hotwire] the jars left to an earlier close are still listed: {}", e.toString());
+        }
         Runtime.getRuntime().addShutdownHook(new Thread(this::start, "Hotwire swapper launch"));
         Runtime.getRuntime().addShutdownHook(new Thread(this::watchClose, "Hotwire close watch launch"));
 
@@ -69,7 +74,8 @@ public final class SwapAtClose {
             this.placeNewJarsNow();
         }
         List<UpdateQueue.Entry> entries = this.queue.getEntries();
-        if (this.started || (entries.isEmpty() && this.queue.getReverts().isEmpty())) {
+        if (this.started || (entries.isEmpty() && this.queue.getReverts().isEmpty()
+                && this.queue.getInUse(false).isEmpty() && this.queue.getInUse(true).isEmpty())) {
             return;
         }
         Optional<String> java = findJava();

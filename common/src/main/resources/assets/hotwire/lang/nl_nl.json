@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Prullenbak",
   "hotwire.delete.trash": "Prullenmand",
   "hotwire.delete.needed": "Kan %s niet verwijderen, %s heeft hem nodig",
+  "hotwire.delete.at_close": "%s is nu in gebruik door het spel, dus het wordt verwijderd als je het spel sluit.",
   "hotwire.delete.failed": "Kon %s niet verwijderen: %s",
   "hotwire.mod_settings.none": "%s heeft geen instellingenscherm.",
   "hotwire.mod_settings.missing": "De instellingen van %s hebben %s nodig, en dat ontbreekt.",

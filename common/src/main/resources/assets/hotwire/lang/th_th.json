@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "ถังรีไซเคิล",
   "hotwire.delete.trash": "ถังขยะ",
   "hotwire.delete.needed": "ลบ %s ไม่ได้ %s ต้องใช้มันอยู่",
+  "hotwire.delete.at_close": "เกมกำลังใช้ %s อยู่ จึงจะถูกลบเมื่อคุณปิดเกม",
   "hotwire.delete.failed": "ลบ %s ไม่ได้: %s",
   "hotwire.mod_settings.none": "%s ไม่มีหน้าการตั้งค่า",
   "hotwire.mod_settings.missing": "การตั้งค่าของ %s ต้องใช้ %s ซึ่งไม่มีอยู่",

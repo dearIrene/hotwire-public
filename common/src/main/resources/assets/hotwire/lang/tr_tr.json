@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Geri Dönüşüm Kutusu",
   "hotwire.delete.trash": "Çöp Kutusu",
   "hotwire.delete.needed": "%s silinemez, şunun için gerekli: %s",
+  "hotwire.delete.at_close": "%s şu anda oyun tarafından kullanılıyor, bu yüzden oyunu kapattığında silinecek.",
   "hotwire.delete.failed": "%s silinemedi: %s",
   "hotwire.mod_settings.none": "%s için ayarlar ekranı yok.",
   "hotwire.mod_settings.missing": "%s ayarları için %s gerekiyor ama o eksik.",

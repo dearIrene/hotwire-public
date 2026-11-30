@@ -70,6 +70,11 @@ public final class JarSwapper {
             Thread.sleep(1000);
             revertsLeft = revert(queue, mods, replaced);
         }
+        boolean inUseLeft = moveInUse(queue, mods, replaced);
+        for (int tried = 1; inUseLeft && tried < MOVE_TRIES; tried++) {
+            Thread.sleep(1000);
+            inUseLeft = moveInUse(queue, mods, replaced);
+        }
 
         if (queue.getEntries().isEmpty()) {
             PendingChanges.clean(Path.of(folders.get(3)), Set.of());
@@ -317,6 +322,33 @@ public final class JarSwapper {
             putBack(moved);
             return true;
         }
+    }
+
+    static boolean moveInUse(UpdateQueue queue, Path mods, Path replaced) throws IOException {
+        boolean failed = false;
+        for (boolean removal : new boolean[] {false, true}) {
+            for (String file : queue.getInUse(removal)) {
+                Path jar = mods.resolve(file).normalize();
+                try {
+                    if (!mods.equals(jar.getParent())) {
+                        print(file + " is not a jar of the mods folder; left");
+                    } else if (Files.exists(jar) && removal) {
+                        Path out = findRemovedJars(replaced);
+                        Files.createDirectories(out);
+                        Files.move(jar, out.resolve(file), StandardCopyOption.REPLACE_EXISTING);
+                        print(file + " left the mods folder for " + out);
+                    } else if (Files.exists(jar) && !Files.exists(mods.resolve(file + DISABLED))) {
+                        Files.move(jar, mods.resolve(file + DISABLED));
+                        print(file + " is off: it has the off mark now");
+                    }
+                    queue.dropInUse(file);
+                } catch (IOException e) {
+                    failed = true;
+                    print(file + " could not be moved: " + e);
+                }
+            }
+        }
+        return failed;
     }
 
     private static void move(Path from, Path to, List<Move> moved) throws IOException {

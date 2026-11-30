@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Корзину",
   "hotwire.delete.trash": "Корзину",
   "hotwire.delete.needed": "Нельзя удалить %s, он нужен %s",
+  "hotwire.delete.at_close": "%s сейчас используется игрой, поэтому будет удалён, когда вы закроете игру.",
   "hotwire.delete.failed": "Не удалось удалить %s: %s",
   "hotwire.mod_settings.none": "У %s нет экрана настроек.",
   "hotwire.mod_settings.missing": "Настройкам %s нужен %s, а его нет.",

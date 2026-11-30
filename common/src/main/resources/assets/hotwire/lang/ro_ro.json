@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Coșul de reciclare",
   "hotwire.delete.trash": "Coșul de gunoi",
   "hotwire.delete.needed": "Nu pot șterge %s, e necesar pentru %s",
+  "hotwire.delete.at_close": "%s este folosit de joc chiar acum, așa că va fi șters când închizi jocul.",
   "hotwire.delete.failed": "Nu am putut șterge %s: %s",
   "hotwire.mod_settings.none": "%s nu are un ecran de setări.",
   "hotwire.mod_settings.missing": "Setările lui %s au nevoie de %s, care lipsește.",

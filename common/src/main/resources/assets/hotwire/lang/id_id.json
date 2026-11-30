@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Recycle Bin",
   "hotwire.delete.trash": "Tempat Sampah",
   "hotwire.delete.needed": "Tidak bisa menghapus %s, dibutuhkan oleh %s",
+  "hotwire.delete.at_close": "%s sedang dipakai game, jadi akan dihapus saat kamu menutup game.",
   "hotwire.delete.failed": "Gagal menghapus %s: %s",
   "hotwire.mod_settings.none": "%s tidak punya layar pengaturan.",
   "hotwire.mod_settings.missing": "Pengaturan %s butuh %s, yang tidak ada.",

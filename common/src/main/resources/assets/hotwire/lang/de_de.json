@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Papierkorb",
   "hotwire.delete.trash": "Papierkorb",
   "hotwire.delete.needed": "%s kann nicht gelöscht werden, %s braucht ihn",
+  "hotwire.delete.at_close": "%s wird gerade vom Spiel verwendet und wird gelöscht, wenn du das Spiel schließt.",
   "hotwire.delete.failed": "%s konnte nicht gelöscht werden: %s",
   "hotwire.mod_settings.none": "%s hat keinen Einstellungsbildschirm.",
   "hotwire.mod_settings.missing": "Die Einstellungen von %s brauchen %s, das fehlt.",

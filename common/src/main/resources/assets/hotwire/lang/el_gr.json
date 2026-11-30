@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Κάδος Ανακύκλωσης",
   "hotwire.delete.trash": "Κάδος",
   "hotwire.delete.needed": "Δεν γίνεται να διαγραφεί το %s, το χρειάζεται το %s",
+  "hotwire.delete.at_close": "Το %s χρησιμοποιείται τώρα από το παιχνίδι, οπότε θα διαγραφεί όταν κλείσεις το παιχνίδι.",
   "hotwire.delete.failed": "Δεν διαγράφηκε το %s: %s",
   "hotwire.mod_settings.none": "Το %s δεν έχει οθόνη ρυθμίσεων.",
   "hotwire.mod_settings.missing": "Οι ρυθμίσεις του %s χρειάζονται το %s, που λείπει.",

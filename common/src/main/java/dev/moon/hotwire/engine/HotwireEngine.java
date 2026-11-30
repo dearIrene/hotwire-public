@@ -191,7 +191,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         }
         this.disabled = new DisabledMods(installed, settings, folders.mods(), this::showMessage,
                 (jar, then) -> this.jars.add(jar, AddMode.NOW, false, (result, said) -> then.accept(result)),
-                classPathChanged);
+                classPathChanged, queue);
         this.switches = new SwitchRequests(this, this.tasks, installed, settings, this.disabled, () -> this.screen,
                 this::showMessage);
         this.profiles = new ProfileStore(FabricLoader.getInstance().getConfigDir().resolve("hotwire/profiles.txt"));

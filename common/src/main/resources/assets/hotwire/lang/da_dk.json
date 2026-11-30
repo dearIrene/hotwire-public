@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Papirkurv",
   "hotwire.delete.trash": "Papirkurv",
   "hotwire.delete.needed": "Kan ikke slette %s, den er krævet af %s",
+  "hotwire.delete.at_close": "%s er i brug af spillet lige nu, så den slettes, når du lukker spillet.",
   "hotwire.delete.failed": "Kunne ikke slette %s: %s",
   "hotwire.mod_settings.none": "%s har ingen indstillingsskærm.",
   "hotwire.mod_settings.missing": "Indstillingerne for %s kræver %s, som mangler.",

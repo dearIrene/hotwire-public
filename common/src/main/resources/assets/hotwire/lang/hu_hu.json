@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Lomtár",
   "hotwire.delete.trash": "Kuka",
   "hotwire.delete.needed": "Nem törölhető: %s, mert ennek kell: %s",
+  "hotwire.delete.at_close": "A(z) %s most használatban van a játékban, ezért a játék bezárásakor törlődik.",
   "hotwire.delete.failed": "Nem sikerült törölni: %s: %s",
   "hotwire.mod_settings.none": "%s nem rendelkezik beállítási képernyővel.",
   "hotwire.mod_settings.missing": "%s beállításaihoz ez kell: %s, de hiányzik.",

@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Lixeira",
   "hotwire.delete.trash": "Lixeira",
   "hotwire.delete.needed": "Não dá pra apagar %s, %s precisa dele",
+  "hotwire.delete.at_close": "%s está em uso pelo jogo agora, então será excluído quando você fechar o jogo.",
   "hotwire.delete.failed": "Não deu pra apagar %s: %s",
   "hotwire.mod_settings.none": "%s não tem tela de configurações.",
   "hotwire.mod_settings.missing": "As configurações de %s precisam de %s, que está faltando.",

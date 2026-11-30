@@ -47,6 +47,9 @@ public final class UpdateQueue {
         List<ReplacedJar> replaced = new ArrayList<>();
         List<AppliedJar> applied = new ArrayList<>();
         List<AppliedJar> reverts = new ArrayList<>();
+
+        List<String> offs = new ArrayList<>();
+        List<String> removals = new ArrayList<>();
     }
 
     private final JsonFile<QueueFile> file;
@@ -66,6 +69,8 @@ public final class UpdateQueue {
         queued.replaced.removeIf(record -> record == null || record.file() == null);
         queued.applied = queued.applied == null ? new ArrayList<>() : queued.applied;
         queued.reverts = queued.reverts == null ? new ArrayList<>() : queued.reverts;
+        queued.offs = queued.offs == null ? new ArrayList<>() : queued.offs;
+        queued.removals = queued.removals == null ? new ArrayList<>() : queued.removals;
         queued.applied.removeIf(UpdateQueue::isBroken);
         queued.reverts.removeIf(UpdateQueue::isBroken);
         return queued;
@@ -130,6 +135,37 @@ public final class UpdateQueue {
             this.file.save(queued);
         }
         this.onAdded.run();
+    }
+
+    public void addInUse(String file, boolean removal) throws IOException {
+        synchronized (this) {
+            QueueFile queued = this.load();
+            queued.offs.remove(file);
+            queued.removals.remove(file);
+            (removal ? queued.removals : queued.offs).add(file);
+            this.file.save(queued);
+        }
+        this.onAdded.run();
+    }
+
+    public synchronized void dropInUse(@Nullable String file) throws IOException {
+        QueueFile queued = this.load();
+        int before = queued.offs.size() + queued.removals.size();
+        if (file == null) {
+            queued.offs.clear();
+            queued.removals.clear();
+        } else {
+            queued.offs.remove(file);
+            queued.removals.remove(file);
+        }
+        if (queued.offs.size() + queued.removals.size() != before) {
+            this.file.save(queued);
+        }
+    }
+
+    public synchronized List<String> getInUse(boolean removals) {
+        QueueFile queued = this.load();
+        return List.copyOf(removals ? queued.removals : queued.offs);
     }
 
     public synchronized void remove(String modId) throws IOException {

@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Кошик",
   "hotwire.delete.trash": "Кошик",
   "hotwire.delete.needed": "Не можна видалити %s, він потрібен для %s",
+  "hotwire.delete.at_close": "%s зараз використовується грою, тому буде видалений, коли ви закриєте гру.",
   "hotwire.delete.failed": "Не вдалося видалити %s: %s",
   "hotwire.mod_settings.none": "У %s немає екрана налаштувань.",
   "hotwire.mod_settings.missing": "Налаштуванням %s потрібен %s, а його немає.",

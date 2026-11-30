@@ -56,8 +56,15 @@ final class ModDeletes {
             }
             where = JarBin.throwAway(jar);
         } catch (IOException | RuntimeException e) {
-            LOGGER.warn("[Hotwire] {} could not go to the bin", jar.getFileName(), e);
-            return Lang.get("hotwire.delete.failed", name, String.valueOf(e.getMessage()));
+            if (!this.disabled.isLeftToTheClose(jar, true)) {
+                LOGGER.warn("[Hotwire] {} could not go to the bin", jar.getFileName(), e);
+                return Lang.get("hotwire.delete.failed", name, String.valueOf(e.getMessage()));
+            }
+            this.dropChanges(id);
+            this.installed.onDeleted(id);
+            LOGGER.info("[Hotwire] {} is deleted once the game has closed: {} is in use in the game ({})", id,
+                    jar.getFileName(), e.getMessage());
+            return Lang.get("hotwire.delete.at_close", name);
         }
         this.dropChanges(id);
         this.installed.onDeleted(id);

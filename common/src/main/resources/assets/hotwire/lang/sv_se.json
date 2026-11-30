@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Papperskorg",
   "hotwire.delete.trash": "Papperskorg",
   "hotwire.delete.needed": "Kan inte ta bort %s, den behövs av %s",
+  "hotwire.delete.at_close": "%s används av spelet just nu, så den tas bort när du stänger spelet.",
   "hotwire.delete.failed": "Kunde inte ta bort %s: %s",
   "hotwire.mod_settings.none": "%s har ingen inställningsskärm.",
   "hotwire.mod_settings.missing": "Inställningarna för %s behöver %s, som saknas.",

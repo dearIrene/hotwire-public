@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Koš",
   "hotwire.delete.trash": "Koš",
   "hotwire.delete.needed": "%s nejde smazat, potřebuje ho %s",
+  "hotwire.delete.at_close": "%s hra právě používá, takže se smaže, až hru zavřeš.",
   "hotwire.delete.failed": "%s se nepodařilo smazat: %s",
   "hotwire.mod_settings.none": "%s nemá obrazovku nastavení.",
   "hotwire.mod_settings.missing": "Nastavení %s potřebuje %s, který chybí.",

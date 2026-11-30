@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Papelera de reciclaje",
   "hotwire.delete.trash": "Papelera",
   "hotwire.delete.needed": "No se puede borrar %s, lo necesita %s",
+  "hotwire.delete.at_close": "El juego está usando %s ahora mismo, así que se borrará cuando cierres el juego.",
   "hotwire.delete.failed": "No se pudo borrar %s: %s",
   "hotwire.mod_settings.none": "%s no tiene pantalla de ajustes.",
   "hotwire.mod_settings.missing": "Los ajustes de %s necesitan %s, que falta.",

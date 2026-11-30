@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "Cestino",
   "hotwire.delete.trash": "Cestino",
   "hotwire.delete.needed": "Non posso eliminare %s, serve a %s",
+  "hotwire.delete.at_close": "%s è in uso dal gioco in questo momento, quindi verrà eliminata quando chiudi il gioco.",
   "hotwire.delete.failed": "Non sono riuscito a eliminare %s: %s",
   "hotwire.mod_settings.none": "%s non ha una schermata delle impostazioni.",
   "hotwire.mod_settings.missing": "Le impostazioni di %s hanno bisogno di %s, che manca.",

@@ -384,6 +384,7 @@
   "hotwire.delete.bin": "ごみ箱",
   "hotwire.delete.trash": "ゴミ箱",
   "hotwire.delete.needed": "%s は削除できません。%s が必要としています",
+  "hotwire.delete.at_close": "%s は今ゲームが使用中のため、ゲームを閉じたときに削除されます。",
   "hotwire.delete.failed": "%s を削除できませんでした: %s",
   "hotwire.mod_settings.none": "%s には設定画面がありません。",
   "hotwire.mod_settings.missing": "%s の設定には %s が必要ですが、見つかりません。",
