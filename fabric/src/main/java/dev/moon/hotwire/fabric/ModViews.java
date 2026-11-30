@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.fabric.mixin.core.client.gui.components.toasts.ToastInstanceAccessor;
 import dev.moon.hotwire.fabric.mixin.core.client.gui.components.toasts.ToastManagerAccessor;
 import dev.moon.hotwire.fabric.registration.GameHold;
@@ -109,6 +110,12 @@ public final class ModViews {
     public static void rebuild() {
         Screen screen = openScreen();
         if (screen == null || screen instanceof HotwireScreen) {
+            return;
+        }
+
+        String owner = Owners.findModOf(screen.getClass());
+        HotwireEngine engine = HotwireClient.findEngine();
+        if (owner != null && engine != null && !engine.isOn(owner)) {
             return;
         }
         Spellings.resize(screen);
