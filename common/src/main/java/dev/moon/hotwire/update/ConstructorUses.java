@@ -46,7 +46,8 @@ final class ConstructorUses {
             at.put(own.name(), out.size());
             out.add(own);
             if (own.shape().contains(ShapeChange.CONSTRUCTOR_ADDED)) {
-                added.put(own.name(), findAdded(own.name(), running, incoming));
+                added.put(own.name(), withOwnCallers(own.name(), incoming,
+                        findAdded(own.name(), running, incoming)));
             }
         }
         if (added.isEmpty()) {
@@ -83,16 +84,20 @@ final class ConstructorUses {
             if (!entry.getKey().endsWith(".class")) {
                 continue;
             }
-            String parent = new ClassReader(entry.getValue()).getSuperName();
-            if (parent == null || !incoming.containsKey(parent + ".class")) {
+            ClassReader reader = new ClassReader(entry.getValue());
+            String parent = reader.getSuperName();
+            boolean inJar = parent != null && incoming.containsKey(parent + ".class");
+            boolean gains = owners.contains(reader.getClassName());
+            if (!inJar && !gains) {
                 continue;
             }
             ClassNode node = ClassNodes.read(entry.getValue(), ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
             for (MethodNode method : node.methods) {
                 if (method.name.equals("<init>")) {
-                    String called = findParentCall(node, method);
-                    if (called != null) {
-                        chains.add(node.name + "<init>" + method.desc + " " + node.superName + "<init>" + called);
+                    MethodInsnNode called = findOwnCall(method);
+                    if (called != null && (called.owner.equals(node.name) ? gains
+                            : inJar && called.owner.equals(node.superName))) {
+                        chains.add(node.name + "<init>" + method.desc + " " + called.owner + "<init>" + called.desc);
                     }
                 }
             }
@@ -100,7 +105,7 @@ final class ConstructorUses {
         return chains;
     }
 
-    private static @Nullable String findParentCall(ClassNode node, MethodNode method) {
+    private static @Nullable MethodInsnNode findOwnCall(MethodNode method) {
         int made = 0;
         for (AbstractInsnNode insn : method.instructions) {
             if (insn instanceof TypeInsnNode type && type.getOpcode() == Opcodes.NEW) {
@@ -109,7 +114,7 @@ final class ConstructorUses {
                 if (made > 0) {
                     made--;
                 } else {
-                    return call.owner.equals(node.superName) ? call.desc : null;
+                    return call;
                 }
             }
         }
@@ -266,6 +271,22 @@ final class ConstructorUses {
             }
         }
         return gained;
+    }
+
+    private static Set<String> withOwnCallers(String name, Map<String, byte[]> incoming, Set<String> gained) {
+        Set<String> all = new HashSet<>(gained);
+        ClassNode node = ClassNodes.read(Objects.requireNonNull(incoming.get(name + ".class")),
+                ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        for (boolean grew = true; grew;) {
+            grew = false;
+            for (MethodNode method : node.methods) {
+                MethodInsnNode called = method.name.equals("<init>") ? findOwnCall(method) : null;
+                if (called != null && called.owner.equals(name) && all.contains(called.desc)) {
+                    grew |= all.add(method.desc);
+                }
+            }
+        }
+        return all;
     }
 
     private static Set<String> findStored(byte[] bytes, Map<String, Set<String>> added) {
