@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "光影",
   "hotwire.profiles.before_join": "加入此服务器前正在切换到“%s”",
   "hotwire.profiles.join_held": "“%s”没能完全切换,所以暂停了加入",
+  "hotwire.profiles.join_held_again": "再次加入即可按当前的模组进入。",
   "hotwire.pending.none": "没有等待下次启动的事项。",
   "hotwire.pending.undo": "撤销",
   "hotwire.pending.hide": "隐藏",

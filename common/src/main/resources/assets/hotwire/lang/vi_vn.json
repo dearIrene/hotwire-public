@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Đang chuyển sang '%s' trước khi vào máy chủ này",
   "hotwire.profiles.join_held": "'%s' không chuyển được hết, nên việc vào máy chủ bị giữ lại",
+  "hotwire.profiles.join_held_again": "Vào lại để tham gia với các mod như hiện tại.",
   "hotwire.pending.none": "Không có gì đang chờ lần mở sau.",
   "hotwire.pending.undo": "Hoàn tác",
   "hotwire.pending.hide": "Ẩn",

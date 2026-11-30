@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Passage à '%s' avant de rejoindre ce serveur",
   "hotwire.profiles.join_held": "'%s' n'a pas pu changer entièrement, donc la connexion a été mise en attente",
+  "hotwire.profiles.join_held_again": "Rejoins à nouveau pour entrer avec les mods tels qu'ils sont maintenant.",
   "hotwire.pending.none": "Rien n'attend le prochain lancement.",
   "hotwire.pending.undo": "Annuler",
   "hotwire.pending.hide": "Masquer",

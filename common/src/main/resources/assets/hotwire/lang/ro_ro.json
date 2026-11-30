@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Se trece la '%s' înainte să intri pe acest server",
   "hotwire.profiles.join_held": "'%s' nu a putut schimba complet, așa că intrarea a fost oprită",
+  "hotwire.profiles.join_held_again": "Intră din nou ca să te conectezi cu modurile așa cum sunt acum.",
   "hotwire.pending.none": "Nu așteaptă nimic următoarea pornire.",
   "hotwire.pending.undo": "Anulează",
   "hotwire.pending.hide": "Ascunde",

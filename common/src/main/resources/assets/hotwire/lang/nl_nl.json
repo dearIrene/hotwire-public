@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Wisselen naar '%s' voordat je deze server joint",
   "hotwire.profiles.join_held": "'%s' kon niet helemaal wisselen, dus het joinen is tegengehouden",
+  "hotwire.profiles.join_held_again": "Doe opnieuw mee om binnen te gaan met de mods zoals ze nu zijn.",
   "hotwire.pending.none": "Er wacht niets op de volgende start.",
   "hotwire.pending.undo": "Ongedaan maken",
   "hotwire.pending.hide": "Verbergen",

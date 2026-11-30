@@ -75,6 +75,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -108,6 +109,8 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     private final HotwireSettings settings;
     final EngineGame units;
     private static final int MANY_COPIES = 2;
+
+    private final Map<String, List<List<String>>> stoppedJoins = new ConcurrentHashMap<>();
     private final DevControls dev;
     final Tasks tasks = new Tasks(1, Games.getNow()::runOnGame);
     final ApiState api = new ApiState();
@@ -888,6 +891,12 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         if (name == null || plan == null || plan.isEmpty() || this.findParts() == null) {
             return false;
         }
+
+        if (List.of(plan.turnOff(), plan.turnOn()).equals(this.stoppedJoins.remove(address))) {
+            LOGGER.info("[Hotwire] {} is joined without the rest of the profile {}: the player joined again", address,
+                    name);
+            return false;
+        }
         LOGGER.info("[Hotwire] the profile {} is switched to before joining {}: {}", name, address, plan.describe());
         Notices.show(Notice.ofAsk(Lang.get("hotwire.profiles.before_join", name),
                 Lang.get("hotwire.profiles.offer_how", plan.describe())));
@@ -906,7 +915,9 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
                     String why = error != null ? String.valueOf(error.getMessage()) : result.message();
                     LOGGER.info("[Hotwire] the join of {} is held: the profile {} is not fully in: {}", address, name,
                             why);
-                    Notices.show(Notice.ofAsk(Lang.get("hotwire.profiles.join_held", name), why));
+                    this.stoppedJoins.put(address, List.of(left.turnOff(), left.turnOn()));
+                    Notices.show(Notice.ofAsk(Lang.get("hotwire.profiles.join_held", name), why + " "
+                            + Lang.get("hotwire.profiles.join_held_again")));
                 }));
         return true;
     }

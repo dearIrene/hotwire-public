@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Gölgelendirici",
   "hotwire.profiles.before_join": "Bu sunucuya katılmadan önce '%s' profiline geçiliyor",
   "hotwire.profiles.join_held": "'%s' tamamen geçiş yapamadı, bu yüzden katılma bekletildi",
+  "hotwire.profiles.join_held_again": "Modlar şu anki haliyle girmek için yeniden katıl.",
   "hotwire.pending.none": "Bir sonraki açılışı bekleyen bir şey yok.",
   "hotwire.pending.undo": "Geri al",
   "hotwire.pending.hide": "Gizle",

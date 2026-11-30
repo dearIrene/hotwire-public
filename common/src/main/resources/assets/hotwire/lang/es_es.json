@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Cambiando a '%s' antes de entrar a este servidor",
   "hotwire.profiles.join_held": "'%s' no pudo cambiar del todo, así que la conexión se detuvo",
+  "hotwire.profiles.join_held_again": "Vuelve a unirte para entrar con los mods tal como están ahora.",
   "hotwire.pending.none": "No hay nada esperando al próximo inicio.",
   "hotwire.pending.undo": "Deshacer",
   "hotwire.pending.hide": "Ocultar",

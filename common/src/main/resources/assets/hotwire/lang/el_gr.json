@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Αλλαγή σε '%s' πριν μπεις σε αυτόν τον διακομιστή",
   "hotwire.profiles.join_held": "Το '%s' δεν μπόρεσε να αλλάξει πλήρως, οπότε η είσοδος κρατήθηκε",
+  "hotwire.profiles.join_held_again": "Μπες ξανά για να συνδεθείς με τα mods όπως είναι τώρα.",
   "hotwire.pending.none": "Τίποτα δεν περιμένει την επόμενη εκκίνηση.",
   "hotwire.pending.undo": "Αναίρεση",
   "hotwire.pending.hide": "Απόκρυψη",

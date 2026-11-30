@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Přepínání na '%s' před připojením k tomuto serveru",
   "hotwire.profiles.join_held": "'%s' se nepodařilo úplně přepnout, takže připojení bylo pozastaveno",
+  "hotwire.profiles.join_held_again": "Připoj se znovu a vejdeš s mody tak, jak jsou teď.",
   "hotwire.pending.none": "Na příští spuštění nic nečeká.",
   "hotwire.pending.undo": "Vrátit",
   "hotwire.pending.hide": "Skrýt",

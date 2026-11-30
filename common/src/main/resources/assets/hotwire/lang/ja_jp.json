@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "シェーダー",
   "hotwire.profiles.before_join": "このサーバーに参加する前に '%s' に切り替えています",
   "hotwire.profiles.join_held": "'%s' に完全には切り替えられなかったので、参加を止めました",
+  "hotwire.profiles.join_held_again": "もう一度参加すると、今のMODのまま入ります。",
   "hotwire.pending.none": "次の起動を待っているものはありません。",
   "hotwire.pending.undo": "元に戻す",
   "hotwire.pending.hide": "隠す",

@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Шейдер",
   "hotwire.profiles.before_join": "Перемикання на '%s' перед входом на цей сервер",
   "hotwire.profiles.join_held": "'%s' не вдалося перемкнути повністю, тому вхід призупинено",
+  "hotwire.profiles.join_held_again": "Зайди ще раз, щоб увійти з модами як вони є зараз.",
   "hotwire.pending.none": "Нічого не чекає наступного запуску.",
   "hotwire.pending.undo": "Скасувати",
   "hotwire.pending.hide": "Сховати",

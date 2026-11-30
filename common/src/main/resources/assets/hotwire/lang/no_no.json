@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Bytter til '%s' før du blir med på denne serveren",
   "hotwire.profiles.join_held": "'%s' klarte ikke å bytte helt, så tilkoblingen ble holdt igjen",
+  "hotwire.profiles.join_held_again": "Bli med igjen for å gå inn med modsene slik de er nå.",
   "hotwire.pending.none": "Ingenting venter på neste oppstart.",
   "hotwire.pending.undo": "Angre",
   "hotwire.pending.hide": "Skjul",

@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Varjostin",
   "hotwire.profiles.before_join": "Vaihdetaan profiiliin '%s' ennen tälle palvelimelle liittymistä",
   "hotwire.profiles.join_held": "'%s' ei vaihtunut kokonaan, joten liittyminen pidettiin",
+  "hotwire.profiles.join_held_again": "Liity uudelleen, niin pääset sisään modeilla sellaisina kuin ne nyt ovat.",
   "hotwire.pending.none": "Mikään ei odota seuraavaa käynnistystä.",
   "hotwire.pending.undo": "Kumoa",
   "hotwire.pending.hide": "Piilota",

@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Mudando para '%s' antes de entrar neste servidor",
   "hotwire.profiles.join_held": "'%s' não conseguiu mudar por completo, então a entrada foi segurada",
+  "hotwire.profiles.join_held_again": "Entre de novo para ir com os mods como estão agora.",
   "hotwire.pending.none": "Nada esperando a próxima abertura.",
   "hotwire.pending.undo": "Desfazer",
   "hotwire.pending.hide": "Ocultar",

@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Wechsel zu '%s', bevor du diesem Server beitrittst",
   "hotwire.profiles.join_held": "'%s' konnte nicht vollständig wechseln, also wurde der Beitritt angehalten",
+  "hotwire.profiles.join_held_again": "Tritt erneut bei, um mit den Mods so reinzugehen, wie sie jetzt sind.",
   "hotwire.pending.none": "Nichts wartet auf den nächsten Start.",
   "hotwire.pending.undo": "Rückgängig",
   "hotwire.pending.hide": "Ausblenden",

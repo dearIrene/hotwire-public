@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Шейдер",
   "hotwire.profiles.before_join": "Переключение на '%s' перед входом на этот сервер",
   "hotwire.profiles.join_held": "'%s' не удалось переключить полностью, поэтому вход приостановлен",
+  "hotwire.profiles.join_held_again": "Зайди ещё раз, чтобы войти с модами как они есть сейчас.",
   "hotwire.pending.none": "Ничего не ждёт следующего запуска.",
   "hotwire.pending.undo": "Отменить",
   "hotwire.pending.hide": "Скрыть",

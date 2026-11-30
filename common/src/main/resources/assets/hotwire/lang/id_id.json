@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Beralih ke '%s' sebelum masuk ke server ini",
   "hotwire.profiles.join_held": "'%s' tidak bisa beralih sepenuhnya, jadi masuk ditahan",
+  "hotwire.profiles.join_held_again": "Gabung lagi untuk masuk dengan mod seperti sekarang.",
   "hotwire.pending.none": "Tidak ada yang menunggu mulai berikutnya.",
   "hotwire.pending.undo": "Urungkan",
   "hotwire.pending.hide": "Sembunyikan",

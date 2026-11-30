@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "เชเดอร์",
   "hotwire.profiles.before_join": "กำลังสลับไปที่ '%s' ก่อนเข้าเซิร์ฟเวอร์นี้",
   "hotwire.profiles.join_held": "'%s' สลับได้ไม่ครบ จึงพักการเข้าเซิร์ฟเวอร์ไว้",
+  "hotwire.profiles.join_held_again": "เข้าร่วมอีกครั้งเพื่อเข้าไปด้วยม็อดตามที่เป็นอยู่ตอนนี้",
   "hotwire.pending.none": "ไม่มีอะไรรอการเปิดเกมครั้งหน้า",
   "hotwire.pending.undo": "เลิกทำ",
   "hotwire.pending.hide": "ซ่อน",

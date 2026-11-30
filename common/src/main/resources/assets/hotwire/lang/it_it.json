@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Passaggio a '%s' prima di entrare in questo server",
   "hotwire.profiles.join_held": "'%s' non è riuscito a cambiare del tutto, quindi l'ingresso è stato fermato",
+  "hotwire.profiles.join_held_again": "Entra di nuovo per accedere con le mod così come sono ora.",
   "hotwire.pending.none": "Niente è in attesa del prossimo avvio.",
   "hotwire.pending.undo": "Annulla",
   "hotwire.pending.hide": "Nascondi",

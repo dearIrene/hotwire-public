@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Byter till '%s' innan du går med på den här servern",
   "hotwire.profiles.join_held": "'%s' kunde inte byta helt, så anslutningen hölls tillbaka",
+  "hotwire.profiles.join_held_again": "Gå med igen för att gå in med moddarna som de är nu.",
   "hotwire.pending.none": "Inget väntar på nästa start.",
   "hotwire.pending.undo": "Ångra",
   "hotwire.pending.hide": "Dölj",

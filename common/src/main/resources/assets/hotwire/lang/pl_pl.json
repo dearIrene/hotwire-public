@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Przełączanie na '%s' przed dołączeniem do tego serwera",
   "hotwire.profiles.join_held": "'%s' nie przełączył się w pełni, więc dołączanie zostało wstrzymane",
+  "hotwire.profiles.join_held_again": "Dołącz ponownie, aby wejść z modami w obecnym stanie.",
   "hotwire.pending.none": "Nic nie czeka na następne uruchomienie.",
   "hotwire.pending.undo": "Cofnij",
   "hotwire.pending.hide": "Ukryj",

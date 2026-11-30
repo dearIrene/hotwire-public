@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Váltás erre: '%s', mielőtt csatlakozol ehhez a szerverhez",
   "hotwire.profiles.join_held": "'%s' nem tudott teljesen váltani, ezért a csatlakozás szünetel",
+  "hotwire.profiles.join_held_again": "Csatlakozz újra, és a modok mostani állapotával lépsz be.",
   "hotwire.pending.none": "Semmi sem vár a következő indításra.",
   "hotwire.pending.undo": "Visszavonás",
   "hotwire.pending.hide": "Elrejtés",

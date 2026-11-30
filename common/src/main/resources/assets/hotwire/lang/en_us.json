@@ -424,6 +424,7 @@
   "hotwire.profiles.keep_shader": "Shader",
   "hotwire.profiles.before_join": "Switching to '%s' before joining this server",
   "hotwire.profiles.join_held": "'%s' couldn't switch fully, so the join was held",
+  "hotwire.profiles.join_held_again": "Join again to go in with the mods as they are now.",
   "hotwire.pending.none": "Nothing is waiting for the next launch.",
   "hotwire.pending.undo": "Undo",
   "hotwire.pending.hide": "Hide",
