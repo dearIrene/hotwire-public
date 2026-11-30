@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Eerst een back-up: ja",
   "hotwire.reopen.backup_off": "Eerst een back-up: nee",
   "hotwire.reopen.backup_line": "Een kopie van je wereld gaat naar de backups-map van het spel voordat er iets verandert.",
+  "hotwire.reopen.backups_there": "Er staan al %s kopieën van deze wereld in de back-upmap (%s MB). Hotwire verwijdert ze nooit.",
+  "hotwire.reopen.open_backups": "Back-ups openen",
   "hotwire.reopen.backed_up": "Er is een back-up van %s. Je vindt de kopie onder backups in je spelmap.",
   "hotwire.reopen.backup_failed": "De back-up is mislukt, dus er is niets veranderd: %s",
   "hotwire.reopen.backup_no_room": "Er is niet genoeg ruimte op de schijf voor een back-up van %s (nodig: %s MB, vrij: %s MB), dus er is niets veranderd. Maak wat ruimte vrij, of zet Eerst een back-up op nee.",

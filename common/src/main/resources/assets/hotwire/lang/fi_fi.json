@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Varmuuskopio ensin: kyllä",
   "hotwire.reopen.backup_off": "Varmuuskopio ensin: ei",
   "hotwire.reopen.backup_line": "Kopio maailmastasi menee pelin backups-kansioon ennen kuin mitään muutetaan.",
+  "hotwire.reopen.backups_there": "Varmuuskopiokansiossa on jo %s kopiota tästä maailmasta (%s Mt). Hotwire ei koskaan poista niitä.",
+  "hotwire.reopen.open_backups": "Avaa varmuuskopiot",
   "hotwire.reopen.backed_up": "%s on varmuuskopioitu. Löydät kopion pelikansiosi backups-kansiosta.",
   "hotwire.reopen.backup_failed": "Varmuuskopiointi epäonnistui, joten mitään ei muutettu: %s",
   "hotwire.reopen.backup_no_room": "Levyllä ei ole tilaa varmuuskopioida maailmaa %s (se tarvitsee %s MB, vapaana on %s MB), joten mitään ei muutettu. Vapauta tilaa tai aseta Varmuuskopio ensin arvoon ei.",

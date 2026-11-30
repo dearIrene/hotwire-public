@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Backup mai întâi: da",
   "hotwire.reopen.backup_off": "Backup mai întâi: nu",
   "hotwire.reopen.backup_line": "O copie a lumii tale merge în folderul backups al jocului înainte să se schimbe ceva.",
+  "hotwire.reopen.backups_there": "Sunt deja %s copii ale lumii ăsteia în folderul de backupuri (%s MB). Hotwire nu le șterge niciodată.",
+  "hotwire.reopen.open_backups": "Deschide backupurile",
   "hotwire.reopen.backed_up": "%s are backup. Găsești copia în backups, în folderul jocului.",
   "hotwire.reopen.backup_failed": "Backup-ul a eșuat, așa că nu s-a schimbat nimic: %s",
   "hotwire.reopen.backup_no_room": "Nu e loc pe disc pentru backup-ul lui %s (are nevoie de %s MB, sunt %s MB liberi), așa că nu s-a schimbat nimic. Fă puțin loc, sau pune Backup mai întâi pe nu.",

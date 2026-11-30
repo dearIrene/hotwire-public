@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.add.WorldBackups;
 import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.config.HotwireSettings;
 import dev.moon.hotwire.config.ProfileLooks;
@@ -45,8 +46,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.level.storage.LevelResource;
 import org.jspecify.annotations.Nullable;
 
 final class EngineGameSide implements EngineGame {
@@ -111,6 +114,17 @@ final class EngineGameSide implements EngineGame {
     @Override
     public void tellWorldClosedTo(Consumer<Boolean> listener) {
         WorldReopen.tellClosedTo(listener);
+    }
+
+    @Override
+    public WorldBackups.@Nullable Copies findWorldBackups() {
+        Minecraft client = Minecraft.getInstance();
+        IntegratedServer server = client.getSingleplayerServer();
+        if (server == null) {
+            return null;
+        }
+        Path world = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
+        return WorldBackups.findCopies(client.getLevelSource().getBackupPath(), String.valueOf(world.getFileName()));
     }
 
     @Override

@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Sao lưu trước: có",
   "hotwire.reopen.backup_off": "Sao lưu trước: không",
   "hotwire.reopen.backup_line": "Một bản sao thế giới của bạn sẽ vào thư mục backups của game trước khi có gì thay đổi.",
+  "hotwire.reopen.backups_there": "Đã có %s bản sao của thế giới này trong thư mục sao lưu (%s MB). Hotwire không bao giờ xóa chúng.",
+  "hotwire.reopen.open_backups": "Mở thư mục sao lưu",
   "hotwire.reopen.backed_up": "%s đã được sao lưu. Tìm bản sao trong backups ở thư mục game của bạn.",
   "hotwire.reopen.backup_failed": "Sao lưu thất bại, nên không có gì bị thay đổi: %s",
   "hotwire.reopen.backup_no_room": "Ổ đĩa không đủ chỗ để sao lưu %s (cần %s MB, còn trống %s MB), nên không có gì bị thay đổi. Hãy dọn bớt chỗ, hoặc đặt Sao lưu trước thành không.",

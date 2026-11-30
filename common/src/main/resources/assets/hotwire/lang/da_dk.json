@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Sikkerhedskopi først: ja",
   "hotwire.reopen.backup_off": "Sikkerhedskopi først: nej",
   "hotwire.reopen.backup_line": "En kopi af din verden lægges i spillets backups-mappe, før noget ændres.",
+  "hotwire.reopen.backups_there": "Der ligger allerede %s kopier af denne verden i backupmappen (%s MB). Hotwire sletter dem aldrig.",
+  "hotwire.reopen.open_backups": "Åbn backups",
   "hotwire.reopen.backed_up": "%s er sikkerhedskopieret. Du finder kopien under backups i din spilmappe.",
   "hotwire.reopen.backup_failed": "Sikkerhedskopien mislykkedes, så intet blev ændret: %s",
   "hotwire.reopen.backup_no_room": "Der er ikke plads på disken til at sikkerhedskopiere %s (det kræver %s MB, %s MB er ledig), så intet blev ændret. Frigør noget plads, eller sæt Sikkerhedskopi først til nej.",

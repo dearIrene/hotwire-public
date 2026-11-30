@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Backup avant : oui",
   "hotwire.reopen.backup_off": "Backup avant : non",
   "hotwire.reopen.backup_line": "Une copie de ton monde va dans le dossier backups du jeu avant le moindre changement.",
+  "hotwire.reopen.backups_there": "Il y a déjà %s copies de ce monde dans le dossier des sauvegardes (%s Mo). Hotwire ne les supprime jamais.",
+  "hotwire.reopen.open_backups": "Ouvrir les sauvegardes",
   "hotwire.reopen.backed_up": "%s est sauvegardé. Tu trouveras la copie dans backups, dans le dossier du jeu.",
   "hotwire.reopen.backup_failed": "Le backup a échoué, donc rien n'a été changé : %s",
   "hotwire.reopen.backup_no_room": "Il n'y a pas assez de place sur le disque pour sauvegarder %s (il faut %s Mo, il reste %s Mo), donc rien n'a été changé. Libère de la place, ou mets Backup avant sur non.",

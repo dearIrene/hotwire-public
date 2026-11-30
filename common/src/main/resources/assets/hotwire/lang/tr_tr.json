@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Önce yedekle: evet",
   "hotwire.reopen.backup_off": "Önce yedekle: hayır",
   "hotwire.reopen.backup_line": "Herhangi bir şey değişmeden önce dünyanın bir kopyası oyunun backups klasörüne gider.",
+  "hotwire.reopen.backups_there": "Yedekler klasöründe bu dünyanın zaten %s kopyası var (%s MB). Hotwire bunları asla silmez.",
+  "hotwire.reopen.open_backups": "Yedekleri aç",
   "hotwire.reopen.backed_up": "%s yedeklendi. Kopyayı oyun klasöründeki backups içinde bulabilirsin.",
   "hotwire.reopen.backup_failed": "Yedekleme başarısız oldu, bu yüzden hiçbir şey değişmedi: %s",
   "hotwire.reopen.backup_no_room": "Diskte %s dünyasını yedekleyecek yer yok (%s MB gerekiyor, %s MB boş), bu yüzden hiçbir şey değişmedi. Biraz yer aç ya da Önce yedekle'yi hayır yap.",

@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Nejdřív záloha: ano",
   "hotwire.reopen.backup_off": "Nejdřív záloha: ne",
   "hotwire.reopen.backup_line": "Kopie tvého světa půjde do složky backups ve hře, než se cokoli změní.",
+  "hotwire.reopen.backups_there": "Ve složce záloh už je %s kopií tohohle světa (%s MB). Hotwire je nikdy nemaže.",
+  "hotwire.reopen.open_backups": "Otevřít zálohy",
   "hotwire.reopen.backed_up": "Záloha hotová: %s. Kopii najdeš v backups ve složce hry.",
   "hotwire.reopen.backup_failed": "Záloha selhala, takže se nic nezměnilo: %s",
   "hotwire.reopen.backup_no_room": "Na disku není místo na zálohu %s (potřebuje %s MB, volno je %s MB), takže se nic nezměnilo. Uvolni trochu místa, nebo nastav Nejdřív záloha na ne.",

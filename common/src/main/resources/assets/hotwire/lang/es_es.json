@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Copia de seguridad antes: sí",
   "hotwire.reopen.backup_off": "Copia de seguridad antes: no",
   "hotwire.reopen.backup_line": "Se guarda una copia de tu mundo en la carpeta de copias de seguridad del juego antes de cambiar nada.",
+  "hotwire.reopen.backups_there": "Ya hay %s copias de este mundo en la carpeta de copias de seguridad (%s MB). Hotwire nunca las borra.",
+  "hotwire.reopen.open_backups": "Abrir copias",
   "hotwire.reopen.backed_up": "Hay copia de seguridad de %s. Encuéntrala en backups, en la carpeta del juego.",
   "hotwire.reopen.backup_failed": "La copia de seguridad falló, así que no se cambió nada: %s",
   "hotwire.reopen.backup_no_room": "No hay espacio en el disco para hacer copia de %s (necesita %s MB y hay %s MB libres), así que no se cambió nada. Libera algo de espacio, o pon Copia de seguridad antes en no.",

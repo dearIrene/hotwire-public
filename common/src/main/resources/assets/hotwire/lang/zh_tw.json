@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "先備份：是",
   "hotwire.reopen.backup_off": "先備份：否",
   "hotwire.reopen.backup_line": "在任何東西改變之前，你世界的一份複本會放進遊戲的 backups 資料夾。",
+  "hotwire.reopen.backups_there": "備份資料夾裡已有這個世界的 %s 份副本（%s MB）。Hotwire 從不刪除它們。",
+  "hotwire.reopen.open_backups": "開啟備份",
   "hotwire.reopen.backed_up": "%s 已備份。複本在你遊戲資料夾裡的 backups。",
   "hotwire.reopen.backup_failed": "備份失敗，所以什麼都沒改：%s",
   "hotwire.reopen.backup_no_room": "磁碟空間不夠備份 %s（需要 %s MB，剩下 %s MB），所以什麼都沒改。請清出一些空間，或把先備份設成否。",

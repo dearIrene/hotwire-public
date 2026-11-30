@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "สำรองก่อน: ใช่",
   "hotwire.reopen.backup_off": "สำรองก่อน: ไม่",
   "hotwire.reopen.backup_line": "ก๊อปปี้ของโลกคุณจะไปอยู่ในโฟลเดอร์ backups ของเกมก่อนที่จะมีอะไรเปลี่ยน",
+  "hotwire.reopen.backups_there": "มีสำเนาของโลกนี้อยู่ในโฟลเดอร์สำรองข้อมูลแล้ว %s ชุด (%s MB) Hotwire ไม่เคยลบสำเนาเหล่านี้",
+  "hotwire.reopen.open_backups": "เปิดโฟลเดอร์สำรอง",
   "hotwire.reopen.backed_up": "%s ถูกสำรองไว้แล้ว หาก๊อปปี้ได้ใน backups ในโฟลเดอร์เกมของคุณ",
   "hotwire.reopen.backup_failed": "การสำรองล้มเหลว เลยไม่มีอะไรเปลี่ยน: %s",
   "hotwire.reopen.backup_no_room": "ดิสก์มีที่ไม่พอจะสำรอง %s (ต้องใช้ %s MB ว่างอยู่ %s MB) เลยไม่มีอะไรเปลี่ยน ลองเคลียร์พื้นที่ หรือตั้งสำรองก่อนเป็นไม่",

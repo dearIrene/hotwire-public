@@ -68,6 +68,26 @@ public final class WorldBackups {
         }
     }
 
+    public record Copies(Path folder, int count, long bytes) {
+    }
+
+    public static Copies findCopies(Path backups, String level) {
+        int count = 0;
+        long bytes = 0;
+        try {
+            for (Path file : list(backups)) {
+                String name = file.getFileName().toString();
+                if (name.endsWith(".zip") && name.contains("_" + level)) {
+                    count++;
+                    bytes += findFileSize(file);
+                }
+            }
+        } catch (IOException e) {
+            return new Copies(backups, 0, 0);
+        }
+        return new Copies(backups, count, bytes);
+    }
+
     public static List<Path> deleteNewZips(Path backups, Set<Path> before, String level) throws IOException {
         List<Path> deleted = new ArrayList<>();
         for (Path file : list(backups)) {

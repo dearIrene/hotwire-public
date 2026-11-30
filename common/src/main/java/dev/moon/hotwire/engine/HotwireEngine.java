@@ -1,6 +1,7 @@
 package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.add.ModAdder;
+import dev.moon.hotwire.add.WorldBackups;
 import dev.moon.hotwire.api.ChangeRequest;
 import dev.moon.hotwire.api.SwitchResult;
 import dev.moon.hotwire.classfile.GameNames;
@@ -105,6 +106,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     final ProfileStore profiles;
     private final HotwireSettings settings;
     final EngineGame units;
+    private static final int MANY_COPIES = 2;
     private final DevControls dev;
     final Tasks tasks = new Tasks(1, Games.getNow()::runOnGame);
     final ApiState api = new ApiState();
@@ -404,6 +406,21 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     @Override
     public void cancelReopen() {
         this.storeJars.endReopenWait(true);
+    }
+
+    @Override
+    public String describeWorldBackups() {
+        WorldBackups.Copies there = this.units.findWorldBackups();
+        return there == null || there.count() < MANY_COPIES ? "" : Lang.get("hotwire.reopen.backups_there",
+                there.count(), Math.max(1, there.bytes() / (1024 * 1024)));
+    }
+
+    @Override
+    public void openWorldBackups() {
+        WorldBackups.Copies there = this.units.findWorldBackups();
+        if (there != null) {
+            Games.getNow().openFolder(there.folder());
+        }
     }
 
     @Override

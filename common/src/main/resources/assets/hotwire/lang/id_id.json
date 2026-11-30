@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Cadangkan dulu: ya",
   "hotwire.reopen.backup_off": "Cadangkan dulu: tidak",
   "hotwire.reopen.backup_line": "Salinan dunia kamu masuk ke folder backups game sebelum ada yang berubah.",
+  "hotwire.reopen.backups_there": "Sudah ada %s salinan dunia ini di folder cadangan (%s MB). Hotwire tidak pernah menghapusnya.",
+  "hotwire.reopen.open_backups": "Buka cadangan",
   "hotwire.reopen.backed_up": "%s sudah dicadangkan. Salinannya ada di backups di folder game kamu.",
   "hotwire.reopen.backup_failed": "Pencadangan gagal, jadi tidak ada yang diubah: %s",
   "hotwire.reopen.backup_no_room": "Ruang disk tidak cukup untuk mencadangkan %s (butuh %s MB, tersisa %s MB), jadi tidak ada yang diubah. Kosongkan sedikit ruang, atau atur Cadangkan dulu ke tidak.",

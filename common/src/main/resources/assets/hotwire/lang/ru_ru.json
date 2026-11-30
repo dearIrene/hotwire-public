@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Сначала бэкап: да",
   "hotwire.reopen.backup_off": "Сначала бэкап: нет",
   "hotwire.reopen.backup_line": "Копия твоего мира попадёт в папку бэкапов игры, прежде чем что-то изменится.",
+  "hotwire.reopen.backups_there": "В папке резервных копий уже есть копии этого мира: %s (%s МБ). Hotwire никогда их не удаляет.",
+  "hotwire.reopen.open_backups": "Открыть копии",
   "hotwire.reopen.backed_up": "Для %s сделан бэкап. Копия лежит в backups в папке игры.",
   "hotwire.reopen.backup_failed": "Бэкап не удался, поэтому ничего не изменилось: %s",
   "hotwire.reopen.backup_no_room": "На диске нет места для бэкапа %s (нужно %s МБ, свободно %s МБ), поэтому ничего не изменилось. Освободи место или поставь «Сначала бэкап» на «нет».",

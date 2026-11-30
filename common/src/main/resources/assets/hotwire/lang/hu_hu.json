@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Előbb biztonsági mentés: igen",
   "hotwire.reopen.backup_off": "Előbb biztonsági mentés: nem",
   "hotwire.reopen.backup_line": "Mielőtt bármi változna, a világodról egy másolat kerül a játék backups mappájába.",
+  "hotwire.reopen.backups_there": "Ebből a világból már %s másolat van a biztonsági mentések mappájában (%s MB). A Hotwire soha nem törli őket.",
+  "hotwire.reopen.open_backups": "Mentések megnyitása",
   "hotwire.reopen.backed_up": "Biztonsági mentés kész: %s. A másolatot a játékmappád backups mappájában találod.",
   "hotwire.reopen.backup_failed": "A biztonsági mentés nem sikerült, ezért semmi sem változott: %s",
   "hotwire.reopen.backup_no_room": "Nincs elég hely a lemezen ennek a mentéséhez: %s (%s MB kell, %s MB szabad), ezért semmi sem változott. Szabadíts fel helyet, vagy állítsd az Előbb biztonsági mentést nemre.",

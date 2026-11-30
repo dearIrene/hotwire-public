@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Спершу резервна копія: так",
   "hotwire.reopen.backup_off": "Спершу резервна копія: ні",
   "hotwire.reopen.backup_line": "Копія твого світу потрапляє в теку backups гри ще до будь-яких змін.",
+  "hotwire.reopen.backups_there": "У теці резервних копій уже є копії цього світу: %s (%s МБ). Hotwire ніколи їх не видаляє.",
+  "hotwire.reopen.open_backups": "Відкрити копії",
   "hotwire.reopen.backed_up": "Резервну копію %s зроблено. Знайдеш її в теці backups у теці гри.",
   "hotwire.reopen.backup_failed": "Резервна копія не вдалася, тож нічого не змінено: %s",
   "hotwire.reopen.backup_no_room": "На диску немає місця для резервної копії %s (потрібно %s МБ, вільно %s МБ), тож нічого не змінено. Звільни трохи місця або постав «Спершу резервна копія» на «ні».",

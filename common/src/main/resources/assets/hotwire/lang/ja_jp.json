@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "先にバックアップ: する",
   "hotwire.reopen.backup_off": "先にバックアップ: しない",
   "hotwire.reopen.backup_line": "何かが変わる前に、ワールドのコピーがゲームの backups フォルダに入ります。",
+  "hotwire.reopen.backups_there": "このワールドのコピーがバックアップフォルダーにすでに %s 個あります (%s MB)。Hotwire がそれらを削除することはありません。",
+  "hotwire.reopen.open_backups": "バックアップを開く",
   "hotwire.reopen.backed_up": "%s をバックアップしました。コピーはゲームフォルダの backups にあります。",
   "hotwire.reopen.backup_failed": "バックアップに失敗したので、何も変更していません: %s",
   "hotwire.reopen.backup_no_room": "ディスクに %s をバックアップする空きがない (%s MB 必要、空きは %s MB) ので、何も変更していません。空きを作るか、「先にバックアップ」をしないにしてください。",

@@ -103,6 +103,13 @@ public interface ModScreenGame {
         return "";
     }
 
+    default String describeWorldBackups() {
+        return "";
+    }
+
+    default void openWorldBackups() {
+    }
+
     default List<SharedChange> findHostChanges() {
         return List.of();
     }

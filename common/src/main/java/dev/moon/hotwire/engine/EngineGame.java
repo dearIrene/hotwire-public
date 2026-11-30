@@ -1,5 +1,6 @@
 package dev.moon.hotwire.engine;
 
+import dev.moon.hotwire.add.WorldBackups;
 import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.config.HotwireSettings;
 import dev.moon.hotwire.config.ProfileLooks;
@@ -46,6 +47,10 @@ public interface EngineGame {
     void tellWorldClosedTo(Consumer<Boolean> listener);
 
     void setBackupWanted(boolean backup);
+
+    default WorldBackups.@Nullable Copies findWorldBackups() {
+        return null;
+    }
 
     boolean isWorldLeftOnly();
 

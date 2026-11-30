@@ -55,12 +55,17 @@ public final class ReopenPanel extends Sheet {
     private static boolean backupWanted = true;
 
     private final Supplier<String> others;
+    private final Supplier<String> copies;
+    private final Runnable openCopies;
     private final Consumer<Offer> onConfirm;
     private final Runnable onCancel;
 
-    public ReopenPanel(Supplier<String> others, Consumer<Offer> onConfirm, Runnable onCancel) {
+    public ReopenPanel(Supplier<String> others, Supplier<String> copies, Runnable openCopies,
+            Consumer<Offer> onConfirm, Runnable onCancel) {
         super(440, onCancel);
         this.others = others;
+        this.copies = copies;
+        this.openCopies = openCopies;
         this.onConfirm = onConfirm;
         this.onCancel = onCancel;
     }
@@ -75,17 +80,23 @@ public final class ReopenPanel extends Sheet {
         String safe = offer.closes() ? "hotwire.reopen.safe.close"
                 : offer.leaves() ? "hotwire.reopen.safe.server" : "hotwire.reopen.safe.world";
         String shared = offer.isReopening() ? this.others.get() : "";
+
+        String thereLine = offer.isReopening() && backupWanted ? this.copies.get() : "";
+        boolean many = !thereLine.isEmpty();
         this.body.clear().with(Kit.text(offer.who(), Palette.ACCENT).wrap(), Kit.dim(offer.why()).wrap(),
                 new Part().height(4), Kit.text(findPlan(offer)).wrap(),
                 Kit.text(Lang.get(offer.nextStart() ? "hotwire.reopen.safe.next_start" : safe),
                         offer.closes() ? Palette.BAD : offer.nextStart() ? Palette.WARN : Palette.ON).wrap(),
                 Kit.text(shared, Palette.WARN).wrap().show(!shared.isEmpty()),
-                Kit.dim(Lang.get("hotwire.reopen.backup_line")).wrap().show(offer.isReopening() && backupWanted));
+                Kit.dim(Lang.get("hotwire.reopen.backup_line")).wrap().show(offer.isReopening() && backupWanted),
+                Kit.dim(thereLine).wrap().show(many));
         this.buttons.clear().with(Kit.push(Lang.get(backupWanted ? "hotwire.reopen.backup_on"
                 : "hotwire.reopen.backup_off"), () -> {
                     backupWanted = !backupWanted;
                     this.fill(offer);
-                }).show(offer.isReopening()), Kit.space(),
+                }).show(offer.isReopening()),
+                Kit.push(Lang.get("hotwire.reopen.open_backups"), this.openCopies).show(many),
+                Kit.space(),
                 this.setLead(Kit.lead(Lang.get(findConfirmKey(offer)),
                         () -> this.onConfirm.accept(offer.withBackup(offer.isReopening() && backupWanted)))),
                 Kit.push(Lang.get(offer.isReopenOnly() ? "hotwire.reopen.later" : "hotwire.button.cancel"),

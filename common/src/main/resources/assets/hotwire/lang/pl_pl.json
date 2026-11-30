@@ -472,6 +472,8 @@
   "hotwire.reopen.backup_on": "Najpierw kopia zapasowa: tak",
   "hotwire.reopen.backup_off": "Najpierw kopia zapasowa: nie",
   "hotwire.reopen.backup_line": "Kopia twojego świata trafi do folderu backups gry, zanim cokolwiek się zmieni.",
+  "hotwire.reopen.backups_there": "W folderze kopii zapasowych jest już %s kopii tego świata (%s MB). Hotwire nigdy ich nie usuwa.",
+  "hotwire.reopen.open_backups": "Otwórz kopie",
   "hotwire.reopen.backed_up": "Kopia zapasowa gotowa: %s. Znajdziesz ją w backups w folderze gry.",
   "hotwire.reopen.backup_failed": "Kopia zapasowa się nie udała, więc nic nie zmieniono: %s",
   "hotwire.reopen.backup_no_room": "Na dysku nie ma miejsca na kopię zapasową %s (potrzeba %s MB, wolne jest %s MB), więc nic nie zmieniono. Zwolnij trochę miejsca albo ustaw Najpierw kopia zapasowa na nie.",
