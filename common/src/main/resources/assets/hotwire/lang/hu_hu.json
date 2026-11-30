@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "Kliens",
   "hotwire.store.side.server": "Szerver",
   "hotwire.store.this_game": "ez a játék",
+  "hotwire.store.any_version": "Bármely verzió",
   "hotwire.store.download.next_start": "Mods mappa, következő indítás",
   "hotwire.store.download.to_folder": "Mentés a Letöltésekbe",
   "hotwire.store.saved": "%s mentve ide: %s",

@@ -201,7 +201,14 @@ public final class StorePage {
         } else if (kind == ModrinthClient.Kind.DATA_PACK) {
             this.sideBody.with(Kit.text(this.gameVersion, Palette.FAINT));
         } else {
-            this.sideBody.with(this.makeBrowse(client.getBrowseVersion(), this.gameVersion, this.releases, false));
+            boolean packs = kind != ModrinthClient.Kind.MOD;
+            List<String> versions = new ArrayList<>(this.releases);
+            if (packs) {
+                versions.addFirst(ModrinthClient.ANY_VERSION);
+            }
+            String browsed = client.getBrowseVersion();
+            this.sideBody.with(this.makeBrowse(!packs && browsed.equals(ModrinthClient.ANY_VERSION)
+                    ? this.gameVersion : browsed, this.gameVersion, versions, false));
             if (kind == ModrinthClient.Kind.MOD) {
                 this.sideBody.with(this.makeBrowse(client.getBrowseLoader(), this.loader, LOADERS, true));
             } else if (kind == ModrinthClient.Kind.SHADER) {
@@ -289,9 +296,14 @@ public final class StorePage {
             made.add(this.makeChip(Lang.get("hotwire.store.side." + client.getSide().name().toLowerCase(Locale.ROOT)),
                     () -> this.model.setFilters(client.getOrder(), ModrinthClient.Side.ANY)));
         }
-        if (!client.getBrowseVersion().equals(this.gameVersion) || !client.getBrowseLoader().equals(this.loader)) {
-            made.add(this.makeChip(client.getBrowseVersion() + " " + client.getBrowseLoader(),
+        boolean any = client.getBrowseVersion().equals(ModrinthClient.ANY_VERSION);
+        if (any && this.model.getKind() != ModrinthClient.Kind.MOD) {
+            made.add(this.makeChip(Lang.get("hotwire.store.any_version"),
                     () -> this.model.setBrowsing(this.loader, this.gameVersion)));
+        } else if ((!any && !client.getBrowseVersion().equals(this.gameVersion))
+                || !client.getBrowseLoader().equals(this.loader)) {
+            made.add(this.makeChip((any ? this.gameVersion : client.getBrowseVersion()) + " "
+                    + client.getBrowseLoader(), () -> this.model.setBrowsing(this.loader, this.gameVersion)));
         }
         if (made.size() > 1) {
             made.add(Kit.push(Lang.get("hotwire.store.clear_filters"), this::clearFilters));
@@ -331,8 +343,11 @@ public final class StorePage {
 
     private Push makeBrowse(String now, String yours, List<String> options, boolean ofLoader) {
         Push[] button = new Push[1];
-        button[0] = Kit.push(now + " ▾", () -> this.openMenu(button[0], options.stream().map(option ->
-                new Popup.Item(option.equals(yours) ? option + "  " + Lang.get("hotwire.store.this_game") : option,
+        String any = Lang.get("hotwire.store.any_version");
+        button[0] = Kit.push((now.equals(ModrinthClient.ANY_VERSION) ? any : now) + " ▾",
+                () -> this.openMenu(button[0], options.stream().map(option ->
+                new Popup.Item(option.equals(ModrinthClient.ANY_VERSION) ? any
+                        : option.equals(yours) ? option + "  " + Lang.get("hotwire.store.this_game") : option,
                         option.equals(yours) ? Palette.ON : Palette.TEXT, () -> {
                             ModrinthClient client = this.model.getClient();
                             this.model.setBrowsing(ofLoader ? option : client.getBrowseLoader(),

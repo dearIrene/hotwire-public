@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "Klient",
   "hotwire.store.side.server": "Server",
   "hotwire.store.this_game": "tahle hra",
+  "hotwire.store.any_version": "Jakákoli verze",
   "hotwire.store.download.next_start": "Složka s mody, příští start",
   "hotwire.store.download.to_folder": "Uložit do Stažených",
   "hotwire.store.saved": "%s uložen do %s",

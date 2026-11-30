@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "Client",
   "hotwire.store.side.server": "Server",
   "hotwire.store.this_game": "αυτό το παιχνίδι",
+  "hotwire.store.any_version": "Οποιαδήποτε έκδοση",
   "hotwire.store.download.next_start": "Φάκελος mods, επόμενη εκκίνηση",
   "hotwire.store.download.to_folder": "Αποθήκευση στις Λήψεις",
   "hotwire.store.saved": "Το %s αποθηκεύτηκε στο %s",

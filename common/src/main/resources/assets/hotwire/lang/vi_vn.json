@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "Client",
   "hotwire.store.side.server": "Máy chủ",
   "hotwire.store.this_game": "game này",
+  "hotwire.store.any_version": "Mọi phiên bản",
   "hotwire.store.download.next_start": "Thư mục mods, lần mở sau",
   "hotwire.store.download.to_folder": "Lưu vào Downloads",
   "hotwire.store.saved": "Đã lưu %s vào %s",

@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "Client",
   "hotwire.store.side.server": "Server",
   "hotwire.store.this_game": "jocul ăsta",
+  "hotwire.store.any_version": "Orice versiune",
   "hotwire.store.download.next_start": "Folderul mods, următoarea pornire",
   "hotwire.store.download.to_folder": "Salvează în Descărcări",
   "hotwire.store.saved": "%s salvat în %s",

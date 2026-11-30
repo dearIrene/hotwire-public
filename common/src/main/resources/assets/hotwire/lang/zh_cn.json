@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "客户端",
   "hotwire.store.side.server": "服务端",
   "hotwire.store.this_game": "本游戏",
+  "hotwire.store.any_version": "任意版本",
   "hotwire.store.download.next_start": "mods 文件夹，下次启动",
   "hotwire.store.download.to_folder": "保存到「下载」",
   "hotwire.store.saved": "%s 已保存到 %s",

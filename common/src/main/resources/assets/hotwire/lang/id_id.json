@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "Client",
   "hotwire.store.side.server": "Server",
   "hotwire.store.this_game": "game ini",
+  "hotwire.store.any_version": "Versi apa pun",
   "hotwire.store.download.next_start": "Folder mods, mulai berikutnya",
   "hotwire.store.download.to_folder": "Simpan ke Downloads",
   "hotwire.store.saved": "%s disimpan ke %s",

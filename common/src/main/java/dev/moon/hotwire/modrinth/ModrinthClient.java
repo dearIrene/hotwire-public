@@ -218,8 +218,14 @@ public final class ModrinthClient {
         return made;
     }
 
+    public static final String ANY_VERSION = "";
+
     public boolean isBrowsingOwn() {
-        return this.browseLoader.equals(this.loader) && this.browseVersion.equals(this.gameVersion);
+        return this.browseLoader.equals(this.loader) && this.findVersionFor(Kind.MOD).equals(this.gameVersion);
+    }
+
+    public boolean isAnyVersion(Kind kind) {
+        return this.findVersionFor(kind).equals(ANY_VERSION);
     }
 
     public String getBrowseLoader() {
@@ -239,7 +245,12 @@ public final class ModrinthClient {
     }
 
     private String findVersionFor(Kind kind) {
-        return kind == Kind.DATA_PACK ? this.gameVersion : this.browseVersion;
+        String browsed = this.browseVersion;
+        return switch (kind) {
+            case DATA_PACK -> this.gameVersion;
+            case MOD -> browsed.equals(ANY_VERSION) ? this.gameVersion : browsed;
+            case RESOURCE_PACK, SHADER -> browsed;
+        };
     }
 
     public List<String> findGameVersions() throws IOException {
@@ -258,7 +269,9 @@ public final class ModrinthClient {
         List<List<String>> facets = new ArrayList<>();
         facets.add(List.of("project_type:" + kind.getProjectType()));
         facets.add(this.findLoaders(kind).stream().map(loader -> "categories:" + loader).toList());
-        facets.add(List.of("versions:" + this.findVersionFor(kind)));
+        if (!this.isAnyVersion(kind)) {
+            facets.add(List.of("versions:" + this.findVersionFor(kind)));
+        }
         List<String> tags = category.isEmpty() ? List.of() : List.of(category.split(",", -1));
         tags.forEach(tag -> facets.add(List.of("categories:" + tag)));
         Side runs = this.side;
@@ -324,7 +337,8 @@ public final class ModrinthClient {
         JsonArray loaders = new JsonArray();
         this.findLoaders(kind).forEach(loaders::add);
         String url = API + "/project/" + encode(projectId) + "/version?loaders=" + encode(loaders.toString())
-                + "&game_versions=" + encode("[\"" + this.findVersionFor(kind) + "\"]");
+                + (this.isAnyVersion(kind) ? ""
+                        : "&game_versions=" + encode("[\"" + this.findVersionFor(kind) + "\"]"));
         List<Version> out = new ArrayList<>();
         for (JsonElement element : JsonParser.parseString(this.transport.get(url)).getAsJsonArray()) {
             out.add(readVersion(element.getAsJsonObject()));

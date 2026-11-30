@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "İstemci",
   "hotwire.store.side.server": "Sunucu",
   "hotwire.store.this_game": "bu oyun",
+  "hotwire.store.any_version": "Herhangi bir sürüm",
   "hotwire.store.download.next_start": "Mods klasörü, sonraki açılış",
   "hotwire.store.download.to_folder": "İndirilenler'e kaydet",
   "hotwire.store.saved": "%s kaydedildi, yer: %s",

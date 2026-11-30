@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "Client",
   "hotwire.store.side.server": "Server",
   "hotwire.store.this_game": "dit spel",
+  "hotwire.store.any_version": "Elke versie",
   "hotwire.store.download.next_start": "Modsmap, volgende start",
   "hotwire.store.download.to_folder": "Opslaan in Downloads",
   "hotwire.store.saved": "%s opgeslagen in %s",

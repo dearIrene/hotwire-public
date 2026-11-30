@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "Klient",
   "hotwire.store.side.server": "Server",
   "hotwire.store.this_game": "dette spillet",
+  "hotwire.store.any_version": "Enhver versjon",
   "hotwire.store.download.next_start": "Mods-mappen, neste oppstart",
   "hotwire.store.download.to_folder": "Lagre i Nedlastinger",
   "hotwire.store.saved": "%s lagret i %s",

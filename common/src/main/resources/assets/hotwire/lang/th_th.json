@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "ไคลเอนต์",
   "hotwire.store.side.server": "เซิร์ฟเวอร์",
   "hotwire.store.this_game": "เกมนี้",
+  "hotwire.store.any_version": "ทุกเวอร์ชัน",
   "hotwire.store.download.next_start": "โฟลเดอร์ mods, เปิดครั้งหน้า",
   "hotwire.store.download.to_folder": "บันทึกไปที่ Downloads",
   "hotwire.store.saved": "บันทึก %s ไปที่ %s แล้ว",

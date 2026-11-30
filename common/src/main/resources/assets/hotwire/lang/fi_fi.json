@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "Client",
   "hotwire.store.side.server": "Palvelin",
   "hotwire.store.this_game": "tämä peli",
+  "hotwire.store.any_version": "Mikä tahansa versio",
   "hotwire.store.download.next_start": "Mods-kansio, seuraava käynnistys",
   "hotwire.store.download.to_folder": "Tallenna Lataukset-kansioon",
   "hotwire.store.saved": "%s tallennettu kohteeseen %s",

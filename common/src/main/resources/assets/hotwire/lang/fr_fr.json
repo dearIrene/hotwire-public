@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "Client",
   "hotwire.store.side.server": "Serveur",
   "hotwire.store.this_game": "ce jeu",
+  "hotwire.store.any_version": "N'importe quelle version",
   "hotwire.store.download.next_start": "Dossier mods, prochain lancement",
   "hotwire.store.download.to_folder": "Enregistrer dans Téléchargements",
   "hotwire.store.saved": "%s enregistré dans %s",

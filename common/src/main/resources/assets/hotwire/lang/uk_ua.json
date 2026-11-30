@@ -1182,6 +1182,7 @@
   "hotwire.store.side.client": "Клієнт",
   "hotwire.store.side.server": "Сервер",
   "hotwire.store.this_game": "ця гра",
+  "hotwire.store.any_version": "Будь-яка версія",
   "hotwire.store.download.next_start": "Тека mods, наступний запуск",
   "hotwire.store.download.to_folder": "Зберегти в Завантаження",
   "hotwire.store.saved": "%s збережено в %s",
