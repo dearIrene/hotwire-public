@@ -369,10 +369,11 @@ public final class GameReports {
         ActionJournal journal = ActionJournal.get();
         ActionJournal.CaughtCrash before = journal.findCaughtJustBefore();
         String first = before == null ? null : before.decision();
+        String what = before == null ? "" : before.what();
         if (reports == null) {
-            return CrashBlame.decide(CrashSection.describeTrace(frames, nearThrow, messages, name -> null, Set.of(),
-                    name -> null, id -> id), new CrashBlame.Session(null, proof, ties, journal.getLastChange(),
-                    journal.countSecondsSinceChange(), journal.hasCaught(), first));
+            return CrashBlame.withFirst(CrashBlame.decide(CrashSection.describeTrace(frames, nearThrow, messages,
+                    name -> null, Set.of(), name -> null, id -> id), new CrashBlame.Session(null, proof, ties,
+                    journal.getLastChange(), journal.countSecondsSinceChange(), journal.hasCaught(), first)), what);
         }
         Set<String> switched = new HashSet<>(reports.off);
         switched.addAll(reports.added);
@@ -382,8 +383,9 @@ public final class GameReports {
                 switched, name -> findModOf(name, game), reports.nameOf);
 
         String now = crashOffUnderWay ? null : reports.underWay;
-        CrashSection.Detail decided = CrashBlame.decide(trace, new CrashBlame.Session(now, proof, ties,
-                journal.getLastChange(), journal.countSecondsSinceChange(), journal.hasCaught(), first));
+        CrashSection.Detail decided = CrashBlame.withFirst(CrashBlame.decide(trace, new CrashBlame.Session(now,
+                proof, ties, journal.getLastChange(), journal.countSecondsSinceChange(), journal.hasCaught(), first)),
+                what);
         reports.lastDecision = decided.value();
         return decided;
     }

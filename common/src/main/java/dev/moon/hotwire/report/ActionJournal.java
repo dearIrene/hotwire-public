@@ -50,7 +50,7 @@ public final class ActionJournal {
 
     public enum Outcome { DONE, REFUSED, FAILED, REVERTED, QUEUED }
 
-    public record CaughtCrash(long at, int begun, String decision) {
+    public record CaughtCrash(long at, int begun, String decision, String what) {
     }
 
     private static volatile ActionJournal current = new ActionJournal(null, () -> Place.TITLE, System::nanoTime, 0);
@@ -140,7 +140,11 @@ public final class ActionJournal {
     }
 
     public void noteCaught(String decision) {
-        this.caught = new CaughtCrash(this.clock.getAsLong(), this.changesBegun.get(), decision);
+        this.noteCaught(decision, "");
+    }
+
+    public void noteCaught(String decision, String what) {
+        this.caught = new CaughtCrash(this.clock.getAsLong(), this.changesBegun.get(), decision, what);
     }
 
     public boolean hasCaught() {

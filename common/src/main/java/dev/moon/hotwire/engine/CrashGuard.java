@@ -94,7 +94,8 @@ public final class CrashGuard {
             said.add(caught.mod() + " at " + caught.site() + ": " + caught.thrown());
 
             String decision = GameReports.describeTrace(caught.thrown()).value();
-            ActionJournal.get().noteCaught(decision);
+            ActionJournal.get().noteCaught(decision, CrashBlame.describeFirst(name, caught.site().toString(),
+                    caught.thrown()));
             onCaught.accept(caught.site(), caught.thrown());
             SwitchRunner switching = runner.get();
             if (switching == null) {
