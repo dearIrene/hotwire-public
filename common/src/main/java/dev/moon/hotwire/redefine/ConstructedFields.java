@@ -280,6 +280,10 @@ public final class ConstructedFields {
         return relied;
     }
 
+    public static Set<String> findFieldKeys(byte[] classBytes) {
+        return readFields(classBytes).keys();
+    }
+
     public static Set<String> findSetOutsideConstructors(byte[] classBytes, byte[] original) {
         Set<String> own = readFields(original).keys();
         ClassFields catalog = readFields(classBytes);
@@ -445,6 +449,15 @@ public final class ConstructedFields {
         for (String field : FieldInitializers.findStoredFromArguments(name, read(target), gained)) {
             if (gainedReferences.contains(field) && !readAsMaybeUnset(target, field)) {
                 relied.add(field);
+            }
+        }
+
+        if (world && madeWhileOut.applyAsLong(name) > 0) {
+            Set<String> setNow = of(target);
+            for (String field : gainedReferences) {
+                if (setNow.contains(field) && !replayed.contains(field) && !readAsMaybeUnset(target, field)) {
+                    relied.add(field);
+                }
             }
         }
         if (!relied.isEmpty()) {

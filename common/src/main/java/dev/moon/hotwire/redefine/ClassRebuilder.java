@@ -113,6 +113,14 @@ public final class ClassRebuilder {
         });
     }
 
+    public void keepReloadedWith(String className, Set<String> fields) {
+        this.reloadedWith.computeIfPresent(className, (name, had) -> {
+            Set<String> kept = new TreeSet<>(had);
+            kept.retainAll(fields);
+            return Set.copyOf(kept);
+        });
+    }
+
     public boolean isReloadedWith(String className, Set<String> fields) {
         return this.reloadedWith.getOrDefault(className, Set.of()).containsAll(fields);
     }
