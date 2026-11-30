@@ -298,7 +298,9 @@ public class EngineApi implements HotwireApi {
         for (String id : graph.getIds()) {
             SortedSet<String> containers = graph.getContainers(id);
 
-            if (containers.isEmpty() || graph.isInstalledOnItsOwn(id) || !LiveNames.findCopiesOf(id).isEmpty()
+            Map<String, String> copies = engine.getCopies();
+            if (containers.isEmpty() || graph.isInstalledOnItsOwn(id)
+                    || LiveNames.findCopiesOf(id).stream().anyMatch(copies::containsKey)
                     || !listed.add(id)) {
                 continue;
             }
@@ -692,6 +694,11 @@ public class EngineApi implements HotwireApi {
             case ModAdder.Result.Added added -> new SwitchResult(SwitchResult.Kind.DONE, added.ids(), "");
             case ModAdder.Result.Queued queued -> new SwitchResult(SwitchResult.Kind.DONE, List.of(),
                     queued.message());
+
+            case ModAdder.Result.Refused refused when refused.reopens() -> new SwitchResult(
+                    SwitchResult.Kind.NEEDS_REOPEN, List.of(), refused.reason());
+            case ModAdder.Result.Refused refused when refused.restartOnly() -> SwitchResult.ofRefusal(
+                    Reason.NEEDS_RESTART, refused.reason());
             case ModAdder.Result.Refused refused -> new SwitchResult(SwitchResult.Kind.REFUSED, List.of(),
                     refused.reason());
             case ModAdder.Result.Failed failed -> new SwitchResult(ModAdder.isWorldBuilt(failed)

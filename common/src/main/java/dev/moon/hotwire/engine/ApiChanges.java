@@ -103,7 +103,9 @@ final class ApiChanges {
 
     private static Plan work(ChangeRequest request, CallerBlocks.Callers callers) throws IOException {
         HotwireEngine engine = EngineApi.findEngine();
-        if (engine == null || engine.findParts() == null) {
+
+        if (engine == null || (engine.findParts() == null
+                && (!request.off().isEmpty() || !request.on().isEmpty()))) {
             String why = engine == null ? Lang.get("hotwire.api.starting") : engine.getSwitchRefusal();
             return new Plan(false, Reason.NOT_READY, List.of(why), request, List.of(), callers,
                     List.of(), List.of(), false, Set.of(), Map.of(), 0);
@@ -145,7 +147,15 @@ final class ApiChanges {
             }
             List<String> rest = request.on().stream().filter(id -> !back.contains(id)).toList();
             SwitchPlan on = parts.runner().getSwitcher().planOnAfter(rest, goingOff);
-            List<String> both = on.order().stream().filter(goingOff::contains).toList();
+            List<String> both = new ArrayList<>(on.order().stream().filter(goingOff::contains).toList());
+
+            for (String id : back) {
+                ModManifest manifest = engine.findDisabledManifest(id);
+                if (manifest != null) {
+                    manifest.getRelation(ModManifest.Relation.DEPENDS).keySet().stream().filter(goingOff::contains)
+                            .filter(need -> !both.contains(need)).forEach(both::add);
+                }
+            }
             String self = CallerBlocks.findRefusal(on, request.on(), callers, engine::nameOfMod);
             if (on.isRefused()) {
                 lines.add(PlayerMessages.describe(new ModSwitcher.Result.Refused(on), engine::nameOfMod));
@@ -290,6 +300,9 @@ final class ApiChanges {
                         if (needing.isEmpty()) {
                             lines.add(Lang.get("hotwire.api.update_later", changed.manifest().name(),
                                     changed.manifest().version()));
+                            if (reason == Reason.NONE) {
+                                reason = Reason.NEEDS_RESTART;
+                            }
                         } else {
                             lines.add(Lang.get("hotwire.update.new_id_needed", changed.manifest().name(),
                                     changed.manifest().id(), String.join(", ", needing)));
@@ -320,7 +333,8 @@ final class ApiChanges {
                     : parts.runner().getSwitcher().planOn(request.on());
 
             boolean closes = parts.runner().getSwitcher().needsReopen(planned) || (off
-                    && Games.getNow().getWorld() != null && parts.runner().hasLeavingContent(planned.order()));
+                    && Games.getNow().getWorld() != null && parts.runner().hasLeavingContent(planned.order()))
+                    || (!off && isBackByReopen(engine, request.on()));
             if (closes && Games.getNow().countOthers() > 0) {
                 can = false;
                 reason = Reason.REFUSED;
@@ -407,6 +421,19 @@ final class ApiChanges {
             all.addAll(this.refused);
             return String.join(" ", all);
         }
+    }
+
+    private static boolean isBackByReopen(HotwireEngine engine, List<String> on) {
+        if (Games.getNow().getWorld() == null) {
+            return false;
+        }
+        for (String id : on) {
+            Path jar = engine.getDisabled().isDisabledSinceStart(id) ? engine.findJarOf(id) : null;
+            if (jar != null && engine.dryRunAdd(jar).join().mode() == AddMode.SAVE_AND_REOPEN) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String describeDone(List<String> said) {
@@ -559,7 +586,8 @@ final class ApiChanges {
                     unfetched.add(offers.get(at).name());
                 }
             }
-            return fetched.stream().flatMap(List::stream).toList();
+
+            return fetched.stream().flatMap(List::stream).distinct().toList();
         } finally {
             endQuiet.run();
         }
@@ -621,6 +649,14 @@ final class ApiChanges {
             engine.api.changing.incrementAndGet();
             Thread.ofPlatform().name("hotwire-api-queue").daemon().start(() -> {
                 try {
+                    for (Map.Entry<Path, String> jar : this.asked.entrySet()) {
+                        if (!hasHash(jar.getKey(), jar.getValue())) {
+                            ended.complete(SwitchResult.ofRefusal(Reason.REFUSED, Lang.get("hotwire.api.jar_changed",
+                                    jar.getKey().getFileName())));
+                            return;
+                        }
+                    }
+
                     List<AddMode> waiting = this.adding.stream().map(jar -> AddMode.NEXT_START).toList();
                     ChangeOutcome needs = addAll(engine, this.adding.subList(0, this.addedFirst),
                             waiting.subList(0, this.addedFirst), Set.of());
@@ -716,6 +752,12 @@ final class ApiChanges {
                         made.complete(SwitchResult.ofRefusal(Reason.REFUSED, Lang.get("hotwire.api.reopen_others")));
                         return;
                     }
+
+                    if (found.isWorldLocked()) {
+                        made.complete(SwitchResult.ofRefusal(Reason.WORLD_LOCKED,
+                                Lang.get("hotwire.switch.world_locked")));
+                        return;
+                    }
                     try {
                         found.switchWithReopenFor(off, ids).whenComplete((result, error) -> made.complete(
                                 error == null ? result : makeFailed(error)));
@@ -725,13 +767,23 @@ final class ApiChanges {
                 });
                 return made.join();
             }
+
+            if (this.addModes.contains(AddMode.SAVE_AND_REOPEN) && Games.getNow().countOthers() > 0) {
+                return SwitchResult.ofRefusal(Reason.REFUSED, Lang.get("hotwire.api.reopen_others"));
+            }
+
+            Reason carried = Reason.NONE;
             for (boolean off : List.of(true, false)) {
                 List<String> ids = off ? this.request.off() : this.request.on();
                 if (!ids.isEmpty()) {
                     SwitchResult result = EngineApi.switchFor(off, ids, this.callers).join();
                     if (result.kind() != SwitchResult.Kind.DONE) {
                         now.addAll(result.appliedNow());
-                        return new SwitchResult(result.kind(), switched, result.message(), now, later);
+                        return new SwitchResult(result.kind(), switched, result.message(), now, later)
+                                .withReason(result.reason());
+                    }
+                    if (result.reason() == Reason.FAULTS || carried == Reason.NONE) {
+                        carried = result.reason();
                     }
                     switched.addAll(result.switched());
                     now.addAll(result.switched());
@@ -782,7 +834,8 @@ final class ApiChanges {
                     return new SwitchResult(adds.findKind(), switched, adds.describe(), now, later);
                 }
             }
-            return new SwitchResult(SwitchResult.Kind.DONE, switched, describeDone(said), now, later);
+            return new SwitchResult(SwitchResult.Kind.DONE, switched, describeDone(said), now, later)
+                    .withReason(carried);
         }
 
         @Override

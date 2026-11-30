@@ -53,6 +53,7 @@ final class StoreScreens {
             made = new ModStore(this.installed, this.jars.getCheck(), this.icons::of, this.icons);
             HotwireSettings settings = this.engine.getSettings();
             made.getModel().useHiddenCategories(settings.getStoreHidden(), settings::setStoreHidden);
+            made.setUpdateChecks(settings::isUpdateCheckOn);
             made.checkInstalled();
             StoreModel.Packs packs = this.engine.units.makePacks(made.getModel().getClient(),
                     made.getModel().getDownloads(),
@@ -255,7 +256,7 @@ final class StoreScreens {
         }
         made.fetch(projectId, versionId, title, (fetched, projects) -> {
             this.fetching.remove(projectId);
-            this.jars.queueForNextStart(fetched, projects, this.engine.getPendingChanges());
+            this.jars.queueForNextStart(fetched, projects, this.engine::getPendingChanges);
         }, failure -> {
             this.fetching.remove(projectId);
             this.engine.showMessage(failure, true);
@@ -271,8 +272,13 @@ final class StoreScreens {
             Path folder = StoreApi.findDownloads();
             try {
                 Files.createDirectories(folder);
+
                 for (Path jar : fetched) {
-                    Files.copy(jar, folder.resolve(jar.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                    Path named = folder.resolve(jar.getFileName());
+                    if (Files.exists(named) && Files.mismatch(named, jar) >= 0) {
+                        named = StoreApi.findFree(named);
+                    }
+                    Files.copy(jar, named, StandardCopyOption.REPLACE_EXISTING);
                 }
                 this.engine.showMessage(Lang.get("hotwire.store.saved", title, folder), false);
                 Games.getNow().openFolder(folder);

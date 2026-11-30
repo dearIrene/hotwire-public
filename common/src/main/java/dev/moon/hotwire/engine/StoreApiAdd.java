@@ -42,10 +42,9 @@ final class StoreApiAdd {
             Function<String, T> refusal) {
         HotwireEngine engine = EngineApi.findEngine();
         String why;
+
         if (engine == null) {
             why = Lang.get("hotwire.api.starting");
-        } else if (!engine.canAdd()) {
-            why = engine.getSwitchRefusal();
         } else {
             why = ApiConsent.findRefusal(engine, true);
         }
