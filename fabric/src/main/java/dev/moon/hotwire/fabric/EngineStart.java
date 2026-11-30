@@ -12,6 +12,7 @@ import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.engine.DevSetups;
 import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.engine.InstalledMods;
+import dev.moon.hotwire.engine.InstanceFolder;
 import dev.moon.hotwire.engine.JvmParts;
 import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.engine.ModPolicy;
@@ -346,7 +347,7 @@ final class EngineStart {
         }
     }
 
-    private static @Nullable Path findSwapperJar(UpdateFolders folders) {
+    static @Nullable Path findSwapperJar(UpdateFolders folders) {
         Path known = findHotwireJarIfKnown();
         if (known != null && Files.isRegularFile(known)) {
             return known;
@@ -407,7 +408,7 @@ final class EngineStart {
         Progress progress = new Progress();
         LoggedFaults.install();
         GameReports reports = new GameReports(installed::nameOf, new MachineDetails());
-        UpdateFolders folders = UpdateFolders.ofMods(ModsFolder.find(loader));
+        UpdateFolders folders = InstanceFolder.findUpdateFolders(ModsFolder.find(loader));
         UpdateQueue queue = new UpdateQueue(folders.queueFile());
         SwitchHistory.open(loader.getConfigDir().resolve("hotwire/history.json"));
         BestTimes.open(loader.getConfigDir().resolve("hotwire/records.txt"));
@@ -526,6 +527,7 @@ final class EngineStart {
                 started.checkQueueAfterOff();
             });
             ready.runner().setBeforeOn(started.getDisabled()::restore);
+            ready.adds().setBeforeOn(started.getDisabled()::restore);
         }
         CrashReports.watch(engine.getTasks(), engine.getZips());
         laps.endLap("crash guards and notices");

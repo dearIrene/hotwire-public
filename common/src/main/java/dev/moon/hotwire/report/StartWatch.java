@@ -38,18 +38,33 @@ public final class StartWatch {
 
     private static volatile @Nullable Path quiet;
 
+    public interface FailedStart {
+        boolean offer(String why, String evidence, boolean closing);
+    }
+
+    private static volatile FailedStart failedStart = (why, evidence, closing) -> false;
+    private static volatile Runnable onReached = () -> { };
+    private static volatile @Nullable Path gameFolder;
+
     private StartWatch() {
+    }
+
+    public static void listen(FailedStart failed, Runnable reachedMenu) {
+        failedStart = failed;
+        onReached = reachedMenu;
     }
 
     public static void begin(Path game, BooleanSupplier loaded) {
         began = Instant.now();
+        gameFolder = game;
         Thread wait = new Thread(() -> {
             long until = System.nanoTime() + WAIT_MS * 1_000_000L;
             try {
                 while (!reached && System.nanoTime() < until) {
                     Thread.sleep(1_000);
+
                     if (isLoaded(loaded)) {
-                        reached = true;
+                        reachMenu();
                     }
                 }
             } catch (InterruptedException e) {
@@ -102,6 +117,13 @@ public final class StartWatch {
     }
 
     public static void reachMenu() {
+        if (!reached) {
+            Runnable told = onReached;
+            onReached = () -> { };
+            Thread tell = new Thread(told, "hotwire-start-reached");
+            tell.setDaemon(true);
+            tell.start();
+        }
         reached = true;
         Path zip = quiet;
         quiet = null;
@@ -237,6 +259,23 @@ public final class StartWatch {
     }
 
     private static void showWhere(Path zip, String why, boolean closing) {
+        Path game = gameFolder;
+        try {
+            String evidence = game == null ? "" : findEvidence(game);
+            if (game != null && failedStart.offer(why, evidence, closing)) {
+                return;
+            }
+
+            int answerAt = evidence.indexOf("Hotwire involved?");
+            if (answerAt >= 0 && CrashBlame.answerOf(evidence.substring(answerAt, Math.max(answerAt,
+                    evidence.indexOf('\n', answerAt)))) == CrashBlame.Answer.NOT_OURS) {
+                LOGGER.info("[Hotwire] {}; the crash is not Hotwire's, so it shows no window. Its report: {}", why,
+                        zip);
+                return;
+            }
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.warn("[Hotwire] the failed start's own window could not be shown", e);
+        }
         String message = why + ".\n\nSend this file to Hotwire:\n" + zip + "\n\nIts folder is open now.";
         openFolder(zip);
         Thread show = new Thread(() -> showBox("Hotwire: the game did not start", message), "hotwire-start-box");
@@ -248,6 +287,43 @@ public final class StartWatch {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
+        }
+    }
+
+    static String findEvidence(Path game) {
+        StringBuilder evidence = new StringBuilder();
+        for (Path crash : list(game.resolve("crash-reports"))) {
+            if (findModified(crash).isAfter(began)) {
+                evidence.append(read(crash)).append('\n');
+            }
+        }
+        String log = read(game.resolve("logs").resolve("latest.log"));
+        int error = indexOfFirst(log, "/ERROR]", "/FATAL]");
+        if (error >= 0) {
+            evidence.append(log, log.lastIndexOf('\n', error) + 1, log.length());
+        }
+        return evidence.toString();
+    }
+
+    private static int indexOfFirst(String text, String... marks) {
+        int first = -1;
+        for (String mark : marks) {
+            int at = text.indexOf(mark);
+            if (at >= 0 && (first < 0 || at < first)) {
+                first = at;
+            }
+        }
+        return first;
+    }
+
+    private static String read(Path file) {
+        if (!Files.isRegularFile(file)) {
+            return "";
+        }
+        try (InputStream in = Files.newInputStream(file)) {
+            return new String(in.readNBytes(MOST_FILE_BYTES), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return "";
         }
     }
 

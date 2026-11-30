@@ -196,7 +196,11 @@ public final class ModChanges {
     }
 
     CompletableFuture<List<ModUpdater.Result>> queueAll(List<Path> jars) {
-        return this.tasks.submit("queue updates", () -> jars.stream().map(this::queueUpdate).toList());
+        return this.tasks.submit("queue updates", () -> {
+            JvmParts ready = this.parts;
+            return ready == null ? jars.stream().map(this::queueUpdate).toList()
+                    : ready.updates().queueAllForNextStart(jars);
+        });
     }
 
     CompletableFuture<List<ModUpdater.Result>> updateAll(List<Path> jars) {

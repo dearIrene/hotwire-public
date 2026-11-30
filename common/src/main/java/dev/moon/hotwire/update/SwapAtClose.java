@@ -60,12 +60,16 @@ public final class SwapAtClose {
         }
     }
 
+    public void startForReverts() {
+        this.start();
+    }
+
     private synchronized void start() {
         if (ANDROID) {
             this.placeNewJarsNow();
         }
         List<UpdateQueue.Entry> entries = this.queue.getEntries();
-        if (this.started || entries.isEmpty()) {
+        if (this.started || (entries.isEmpty() && this.queue.getReverts().isEmpty())) {
             return;
         }
         Optional<String> java = findJava();
@@ -131,6 +135,7 @@ public final class SwapAtClose {
         Runnable swap = () -> {
             try {
                 JarSwapper.swap(this.queue, this.folders.mods(), this.folders.replaced());
+                JarSwapper.revert(this.queue, this.folders.mods(), this.folders.replaced());
                 LOGGER.info("[Hotwire] the queued jars were put in place as the game closed");
             } catch (IOException | RuntimeException e) {
                 LOGGER.error("[Hotwire] the queued jars could not be put in place as the game closed", e);

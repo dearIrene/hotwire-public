@@ -531,6 +531,10 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
         return this.updater.update(jar, UpdateMethod.NEXT_START);
     }
 
+    public List<ModUpdater.Result> queueAllForNextStart(List<Path> jars) {
+        return this.updater.queueAllForNextStart(jars);
+    }
+
     public List<ModUpdater.Result> updateAll(List<Path> jars) {
         this.switcher.setBusy(true);
         try {

@@ -156,7 +156,8 @@ public final class SwitchPlanner {
             grew = false;
             for (String mod : new ArrayList<>(coming.keySet())) {
                 for (String dependency : this.graph.getDependencies(mod)) {
-                    if (off.contains(dependency) && !coming.containsKey(dependency)) {
+                    if (off.contains(dependency) && !coming.containsKey(dependency)
+                            && !this.isStoodInFor(dependency, off)) {
                         coming.put(dependency, new Reason.NeededBy(mod));
                         grew = true;
                     } else if (this.graph.find(dependency).isEmpty() && !this.settings.builtIn().contains(dependency)) {
@@ -164,13 +165,14 @@ public final class SwitchPlanner {
                     }
                 }
                 for (String used : this.settings.uses().findUsedBy(mod)) {
-                    if (off.contains(used) && !coming.containsKey(used) && this.graph.find(used).isPresent()) {
+                    if (off.contains(used) && !coming.containsKey(used) && this.graph.find(used).isPresent()
+                            && !this.isStoodInFor(used, off)) {
                         coming.put(used, new Reason.NeededBy(mod));
                         grew = true;
                     }
                 }
                 for (String child : this.graph.getChildrenOf(mod)) {
-                    if (off.contains(child) && !coming.containsKey(child)) {
+                    if (off.contains(child) && !coming.containsKey(child) && !this.isStoodInFor(child, off)) {
                         coming.put(child, this.returnsWith(child, mod) ? new Reason.NestedIn(mod)
                                 : new Reason.NeededBy(mod));
                         grew = true;
@@ -253,6 +255,15 @@ public final class SwitchPlanner {
             }
         }
         return staying;
+    }
+
+    private boolean isStoodInFor(String mod, Set<String> off) {
+        for (String copy : LiveNames.findCopiesOf(mod)) {
+            if (!off.contains(copy) && this.graph.find(copy).isPresent()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Optional<String> findMenuParent(String child, String container) {

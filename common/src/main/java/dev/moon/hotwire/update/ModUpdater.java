@@ -365,6 +365,9 @@ public final class ModUpdater {
     }
 
     private Result checkQueue(Result result) {
+        if (this.queueCheckWaiting) {
+            return result;
+        }
         Map<String, String> dropped = this.dropUnstartable();
         return result instanceof Result.Queued queued && dropped.containsKey(queued.id())
                 ? new Result.Refused(dropped.get(queued.id())) : result;
@@ -450,6 +453,24 @@ public final class ModUpdater {
         } finally {
             SwitchTimes.end("the plan of " + jar.getFileName());
         }
+    }
+
+    private boolean queueCheckWaiting;
+
+    public List<Result> queueAllForNextStart(List<Path> jars) {
+        List<Result> results = new ArrayList<>();
+        this.queueCheckWaiting = true;
+        try {
+            for (Path jar : jars) {
+                results.add(this.update(jar, UpdateMethod.NEXT_START));
+            }
+        } finally {
+            this.queueCheckWaiting = false;
+        }
+        Map<String, String> dropped = this.dropUnstartable();
+        return results.stream().map(result -> result instanceof Result.Queued queued
+                && dropped.containsKey(queued.id()) ? (Result) new Result.Refused(dropped.get(queued.id())) : result)
+                .toList();
     }
 
     public Result update(Path picked, UpdateMethod method) {

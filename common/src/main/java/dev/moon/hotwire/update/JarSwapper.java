@@ -19,7 +19,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 public final class JarSwapper {
-    private static void say(String line) {
+    private static void print(String line) {
         System.out.println(LocalTime.now(ZoneId.systemDefault()).withNano(0) + " " + line);
     }
 
@@ -38,7 +38,7 @@ public final class JarSwapper {
     public static void main(String[] args) throws IOException, InterruptedException {
         long pid = Long.parseLong(args[0]);
 
-        say("waiting for the game " + pid);
+        print("waiting for the game " + pid);
         List<String> folders = Files.readAllLines(Path.of(FOLDERS + pid + ".txt"));
         Path queueFile = Path.of(folders.get(0));
         Path mods = Path.of(folders.get(1));
@@ -48,16 +48,21 @@ public final class JarSwapper {
             game.get().onExit().join();
         }
         UpdateQueue queue = new UpdateQueue(queueFile);
-        say("the game ended; " + queue.getEntries().size() + " queued for " + mods);
+        print("the game ended; " + queue.getEntries().size() + " queued for " + mods);
         boolean isStuck = swap(queue, mods, replaced);
         for (int tried = 1; isStuck && tried < MOVE_TRIES; tried++) {
             Thread.sleep(1000);
             isStuck = swap(queue, mods, replaced);
         }
         if (isStuck) {
-            say("the jars could not be moved after " + MOVE_TRIES + " tries");
+            print("the jars could not be moved after " + MOVE_TRIES + " tries");
         }
-        say(queue.getEntries().size() + " still queued");
+        print(queue.getEntries().size() + " still queued");
+        boolean revertsLeft = revert(queue, mods, replaced);
+        for (int tried = 1; revertsLeft && tried < MOVE_TRIES; tried++) {
+            Thread.sleep(1000);
+            revertsLeft = revert(queue, mods, replaced);
+        }
 
         if (queue.getEntries().isEmpty()) {
             PendingChanges.clean(Path.of(folders.get(3)), Set.of());
@@ -70,7 +75,7 @@ public final class JarSwapper {
         for (UpdateQueue.Entry entry : entries) {
             String reason = findChange(entry, mods);
             if (!reason.isEmpty()) {
-                say(entry.name() + " " + entry.toVersion() + " waits: " + reason);
+                print(entry.name() + " " + entry.toVersion() + " waits: " + reason);
                 stuck.put(entry.modId(), reason);
             }
         }
@@ -104,7 +109,7 @@ public final class JarSwapper {
             boolean gone = !Files.exists(staged);
             boolean done = !gone && running != null && FileHashes.findSha256(running).equals(entry.stagedSha256());
             if (gone || done) {
-                say(entry.name() + " " + entry.toVersion() + " leaves the queue: " + (gone
+                print(entry.name() + " " + entry.toVersion() + " leaves the queue: " + (gone
                         ? "its new jar is gone (" + staged + ")" : "the mods folder has it already"));
             } else {
                 still.add(entry);
@@ -147,12 +152,17 @@ public final class JarSwapper {
             List<UpdateQueue.Entry> stuck, Path mods, Path replaced) {
         List<Move> moved = new ArrayList<>();
         List<UpdateQueue.ReplacedJar> records = new ArrayList<>(queue.getReplaced());
+        List<UpdateQueue.AppliedJar> placed = new ArrayList<>();
         try {
             Files.createDirectories(replaced);
             for (UpdateQueue.Entry entry : entries) {
                 Path staged = Path.of(entry.stagedJar()).toAbsolutePath();
-                String aside = moveOne(entry, mods, replaced, moved);
-                say(entry.name() + " " + entry.toVersion() + " is in" + (aside == null ? "" : ", " + aside
+                PlacedJar put = moveOne(entry, mods, replaced, moved);
+                String aside = put.aside();
+                placed.add(new UpdateQueue.AppliedJar(entry.modId(), entry.name(), entry.fromVersion(),
+                        entry.toVersion(), put.file(), entry.stagedSha256(), aside == null ? "" : aside,
+                        System.currentTimeMillis(), mods.toAbsolutePath().normalize().toString()));
+                print(entry.name() + " " + entry.toVersion() + " is in" + (aside == null ? "" : ", " + aside
                         + " moved aside"));
                 if (replaced.toAbsolutePath().equals(staged.getParent())) {
                     records.removeIf(record -> record.file().equals(String.valueOf(staged.getFileName())));
@@ -162,10 +172,10 @@ public final class JarSwapper {
                     records.add(new UpdateQueue.ReplacedJar(entry.modId(), entry.name(), entry.fromVersion(), aside));
                 }
             }
-            queue.replaceAll(stuck, records);
+            queue.replaceAll(stuck, records, placed);
             return List.of();
         } catch (IOException e) {
-            say("moving the jars failed, each goes back: " + e);
+            print("moving the jars failed, each goes back: " + e);
             putBack(moved);
             String reason = "the jars could not be moved: " + e.getMessage();
             return entries.stream().map(entry -> entry.withReason(reason)).toList();
@@ -229,14 +239,17 @@ public final class JarSwapper {
         return name.endsWith(DISABLED) ? name.substring(0, name.length() - DISABLED.length()) : name;
     }
 
-    private static @Nullable String moveOne(UpdateQueue.Entry entry, Path mods, Path replaced, List<Move> moved)
+    private record PlacedJar(String file, @Nullable String aside) {
+    }
+
+    private static PlacedJar moveOne(UpdateQueue.Entry entry, Path mods, Path replaced, List<Move> moved)
             throws IOException {
         Path staged = Path.of(entry.stagedJar());
         Path running = findRunning(entry, mods);
         Path into = findTarget(staged, running, mods);
         if (running == null) {
             move(staged, into, moved);
-            return null;
+            return new PlacedJar(String.valueOf(into.getFileName()), null);
         }
         Path aside = replaced.resolve(stripDisabled(running.getFileName()));
         if (aside.toAbsolutePath().equals(staged.toAbsolutePath())) {
@@ -246,7 +259,57 @@ public final class JarSwapper {
         }
         move(running, aside, moved);
         move(staged, into, moved);
-        return String.valueOf(aside.getFileName());
+        return new PlacedJar(String.valueOf(into.getFileName()), String.valueOf(aside.getFileName()));
+    }
+
+    static Path findRemovedJars(Path replaced) {
+        return replaced.resolveSibling("taken-out");
+    }
+
+    static boolean revert(UpdateQueue queue, Path mods, Path replaced) throws IOException {
+        List<UpdateQueue.AppliedJar> reverts = queue.getReverts();
+        if (reverts.isEmpty()) {
+            return false;
+        }
+        Path removedJars = findRemovedJars(replaced);
+        List<Move> moved = new ArrayList<>();
+        List<UpdateQueue.ReplacedJar> records = new ArrayList<>(queue.getReplaced());
+        try {
+            Files.createDirectories(removedJars);
+
+            for (UpdateQueue.AppliedJar one : reverts.reversed()) {
+                Path on = mods.resolve(stripDisabled(Path.of(one.file())));
+                Path off = on.resolveSibling(on.getFileName() + DISABLED);
+                Path now = Files.exists(on) ? on : Files.exists(off) ? off : null;
+                Path aside = one.aside().isEmpty() ? null : replaced.resolve(one.aside());
+                if (aside != null && !Files.isRegularFile(aside)) {
+                    print(one.name() + " " + one.toVersion() + " is not taken back out: " + one.fromVersion()
+                            + " is no longer aside to come back");
+                    continue;
+                }
+                if (now == null || !FileHashes.findSha256(now).equals(one.sha256())) {
+                    print(one.name() + " " + one.toVersion() + " is not taken back out: " + (now == null
+                            ? "its jar is no longer in the mods folder" : "its jar changed since it was put in"));
+                    continue;
+                }
+                move(now, removedJars.resolve(on.getFileName()), moved);
+                Path old = one.aside().isEmpty() ? null : replaced.resolve(one.aside());
+                if (old != null && Files.isRegularFile(old)) {
+                    boolean wasOff = now.equals(off);
+                    move(old, mods.resolve(one.aside() + (wasOff ? DISABLED : "")), moved);
+                    records.removeIf(record -> record.file().equals(one.aside()));
+                    print(one.name() + " " + one.toVersion() + " is taken back out, " + one.fromVersion() + " is back");
+                } else {
+                    print(one.name() + " " + one.toVersion() + " is taken back out");
+                }
+            }
+            queue.finishReverts(reverts, records);
+            return false;
+        } catch (IOException e) {
+            print("taking the jars back out failed, each goes back: " + e);
+            putBack(moved);
+            return true;
+        }
     }
 
     private static void move(Path from, Path to, List<Move> moved) throws IOException {
@@ -268,7 +331,7 @@ public final class JarSwapper {
                     Files.move(move.to(), move.from());
                 }
             } catch (IOException e) {
-                say(move.to() + " could not go back to " + move.from() + ": " + e);
+                print(move.to() + " could not go back to " + move.from() + ": " + e);
             }
         }
     }
