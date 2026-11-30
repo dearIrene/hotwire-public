@@ -877,6 +877,7 @@
   "hotwire.add.later.taken_back": "%s 剛才啟動失敗並被移除了,所以它會在你重新啟動遊戲時加入,屆時會乾淨地啟動。",
   "hotwire.add.later.adapter": "%s 在遊戲啟動之前就會先設定好自己，所以會在你重新啟動遊戲時放進去。",
   "hotwire.add.later.natives": "%s 帶有原生程式碼，只能在遊戲啟動時載入，因此會在你重新啟動遊戲時加入。",
+  "hotwire.add.later.made_once": "%s 改變了遊戲本身的建構方式，這只在遊戲啟動時發生，因此會在你重新啟動遊戲時加入。",
   "hotwire.add.later.components": "%s 會加進 Cardinal Components 的清單，而那份清單只在遊戲啟動時讀取，所以會在你重新啟動遊戲時放進去。",
   "hotwire.add.later.hosted": "%s 由另一個已在執行的模組啟動,所以它會在你重新啟動遊戲時加入。",
   "hotwire.add.later.library": "%s 附帶了遊戲已經載入的某個函式庫的較新版本，所以會在你重新啟動遊戲時放進去。",

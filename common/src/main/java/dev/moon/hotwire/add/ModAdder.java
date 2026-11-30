@@ -651,6 +651,17 @@ public final class ModAdder {
                         default -> "hotwire.add.later.codecs";
                     }));
         }
+        for (Path jarPath : brought) {
+            String built = ContentScan.findStartBoundBody(this.scanOwn(jarPath), target -> {
+                Class<?> loaded = this.engine.findLoaded(target);
+                return loaded != null && this.engine.getApplier().getGame().isMadeOnce(loaded);
+            });
+            if (built != null) {
+                LOGGER.info("[Hotwire] {} works only through its hook of {}'s making, which runs as the game starts",
+                        jarPath.getFileName(), built);
+                return new AddDecision.Later(this.describeBecause(name, jarPath, "hotwire.add.later.made_once"));
+            }
+        }
         for (Part part : parts.values()) {
             Optional<String> missing = AddDependencies.findMissingRefusal(part.jar());
             if (missing.isPresent()) {

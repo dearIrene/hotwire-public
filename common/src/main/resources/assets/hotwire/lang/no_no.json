@@ -877,6 +877,7 @@
   "hotwire.add.later.taken_back": "%s klarte ikke å starte for et øyeblikk siden og ble tatt ut igjen, så den kommer inn når du starter spillet på nytt, der den starter rent.",
   "hotwire.add.later.adapter": "%s setter seg selv opp før spillet i det hele tatt starter, så den legges inn når du starter spillet på nytt.",
   "hotwire.add.later.natives": "%s har native kode som bare kan lastes når spillet starter, så den kommer med når du starter spillet på nytt.",
+  "hotwire.add.later.made_once": "%s endrer hvordan selve spillet bygges, noe som bare skjer når det starter, så den kommer med når du starter spillet på nytt.",
   "hotwire.add.later.components": "%s legger til i listen til Cardinal Components, som bare leses når spillet starter, så den legges inn når du starter spillet på nytt.",
   "hotwire.add.later.hosted": "%s startes av en annen mod som allerede kjører, så den kommer inn når du starter spillet på nytt.",
   "hotwire.add.later.library": "%s har med seg en nyere versjon av et bibliotek spillet allerede har lastet, så den legges inn når du starter spillet på nytt.",

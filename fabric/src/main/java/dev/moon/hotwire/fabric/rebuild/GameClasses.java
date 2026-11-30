@@ -268,6 +268,9 @@ public final class GameClasses implements SwitchApplier.Game {
 
     @Override
     public boolean isMadeOnce(Class<?> type) {
+        if (type == Minecraft.class) {
+            return true;
+        }
         Minecraft client = Minecraft.getInstance();
         for (Field field : Minecraft.class.getDeclaredFields()) {
             if (Modifier.isFinal(field.getModifiers()) && !Modifier.isStatic(field.getModifiers())

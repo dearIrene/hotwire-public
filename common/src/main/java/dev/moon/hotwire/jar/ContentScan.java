@@ -1,5 +1,6 @@
 package dev.moon.hotwire.jar;
 
+import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.classfile.GameNames;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -95,10 +96,14 @@ public final class ContentScan {
     }
 
     static Map<String, byte[]> findReached(Classes jar) {
+        return findReached(jar, name -> true);
+    }
+
+    private static Map<String, byte[]> findReached(Classes jar, Predicate<String> root) {
         Map<String, byte[]> classes = jar.bytes();
         Deque<String> next = new ArrayDeque<>(jar.entrypoints());
         classes.forEach((name, bytes) -> {
-            if (isMixin(bytes)) {
+            if (isMixin(bytes) && root.test(name)) {
                 next.add(name);
             }
         });
@@ -125,6 +130,57 @@ public final class ContentScan {
             }
         }
         return reached;
+    }
+
+    public static @Nullable String findStartBoundBody(Classes jar, Predicate<String> isMadeOnce) {
+        Map<String, String> dead = new HashMap<>();
+        Set<String> mixins = new HashSet<>();
+        jar.bytes().forEach((name, bytes) -> {
+            ClassNode node = new ClassNode();
+            try {
+                new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException unreadable) {
+                return;
+            }
+            List<String> targets = findMixinTargets(node);
+            if (targets == null) {
+                return;
+            }
+            mixins.add(name);
+            List<String> named = targets.stream().map(target -> target.replace('.', '/')).toList();
+            if (named.isEmpty() || !named.stream().allMatch(isMadeOnce)) {
+                return;
+            }
+            boolean any = false;
+            for (MethodNode method : node.methods) {
+                List<String> aimed = findInjectorMethods(method);
+                if (aimed.isEmpty()) {
+                    continue;
+                }
+                List<AnnotationNode> injectors = findInjectors(method);
+                boolean replayed = injectors.size() == 1 && injectors.getFirst().desc.equals(INJECT)
+                        && method.desc.equals(CALLBACK_ALONE);
+                if (!aimed.stream().allMatch(one -> one.startsWith("<init>")) || replayed
+                        || ClassNodes.returnsArgument(method)) {
+                    return;
+                }
+                any = true;
+            }
+            if (any) {
+                dead.put(name, named.getFirst());
+            }
+        });
+        if (dead.isEmpty()) {
+            return null;
+        }
+        Set<String> live = findReached(jar, name -> !dead.containsKey(name)).keySet();
+        Set<String> all = findReached(jar).keySet();
+        boolean onlyStarts = live.stream().allMatch(name -> jar.entrypoints().contains(name) || mixins.contains(name));
+        if (all.equals(live) || !onlyStarts) {
+            return null;
+        }
+        String target = dead.values().iterator().next();
+        return target.substring(target.lastIndexOf('/') + 1);
     }
 
     private static boolean isMixin(byte[] bytes) {

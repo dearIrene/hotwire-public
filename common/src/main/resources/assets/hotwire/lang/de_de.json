@@ -877,6 +877,7 @@
   "hotwire.add.later.taken_back": "%s ist gerade beim Starten fehlgeschlagen und wurde wieder entfernt, also kommt es rein, wenn du das Spiel neu startest, und startet dann sauber.",
   "hotwire.add.later.adapter": "%s richtet sich ein, bevor das Spiel überhaupt startet, also kommt er rein, wenn du das Spiel neu startest.",
   "hotwire.add.later.natives": "%s bringt nativen Code mit, der nur beim Spielstart geladen werden kann, daher kommt es beim nächsten Neustart dazu.",
+  "hotwire.add.later.made_once": "%s ändert, wie das Spiel selbst aufgebaut wird, was nur beim Start passiert, daher kommt es beim nächsten Neustart dazu.",
   "hotwire.add.later.components": "%s fügt der Liste von Cardinal Components etwas hinzu, die nur beim Spielstart gelesen wird, also kommt er rein, wenn du das Spiel neu startest.",
   "hotwire.add.later.hosted": "%s wird von einer anderen Mod gestartet, die schon läuft, also kommt es rein, wenn du das Spiel neu startest.",
   "hotwire.add.later.library": "%s bringt eine neuere Version einer Bibliothek mit, die das Spiel schon geladen hat, also kommt er rein, wenn du das Spiel neu startest.",

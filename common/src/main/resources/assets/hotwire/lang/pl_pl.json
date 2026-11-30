@@ -877,6 +877,7 @@
   "hotwire.add.later.taken_back": "%s przed chwilą nie uruchomił się i został wyjęty, więc zostanie dodany, gdy uruchomisz grę ponownie, i wtedy wystartuje czysto.",
   "hotwire.add.later.adapter": "%s konfiguruje się, zanim gra w ogóle wystartuje, więc wejdzie, kiedy zrestartujesz grę.",
   "hotwire.add.later.natives": "%s zawiera kod natywny, który można wczytać tylko przy starcie gry, więc zostanie dodany po ponownym uruchomieniu gry.",
+  "hotwire.add.later.made_once": "%s zmienia sposób, w jaki budowana jest sama gra, co dzieje się tylko przy jej starcie, więc zostanie dodany po ponownym uruchomieniu gry.",
   "hotwire.add.later.components": "%s dopisuje się do listy Cardinal Components, którą gra czyta tylko przy starcie, więc wejdzie, kiedy zrestartujesz grę.",
   "hotwire.add.later.hosted": "%s jest uruchamiany przez inny mod, który już działa, więc zostanie dodany, gdy uruchomisz grę ponownie.",
   "hotwire.add.later.library": "%s zawiera nowszą wersję biblioteki, którą gra już wczytała, więc wejdzie, kiedy zrestartujesz grę.",

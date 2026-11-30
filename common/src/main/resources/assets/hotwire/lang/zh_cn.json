@@ -877,6 +877,7 @@
   "hotwire.add.later.taken_back": "%s 刚才启动失败并被移除了,所以它会在你重启游戏时加入,届时会干净地启动。",
   "hotwire.add.later.adapter": "%s 在游戏启动之前就会设置自己，所以要在你重启游戏时加入。",
   "hotwire.add.later.natives": "%s 带有原生代码，只能在游戏启动时加载，因此会在你重启游戏时加入。",
+  "hotwire.add.later.made_once": "%s 改变了游戏本身的构建方式，这只在游戏启动时发生，因此会在你重启游戏时加入。",
   "hotwire.add.later.components": "%s 会向 Cardinal Components 的列表添加内容，而它只在游戏启动时读取，所以要在你重启游戏时加入。",
   "hotwire.add.later.hosted": "%s 由另一个已在运行的模组启动,所以它会在你重启游戏时加入。",
   "hotwire.add.later.library": "%s 自带了游戏已经加载过的某个前置库的更新版本，所以要在你重启游戏时加入。",

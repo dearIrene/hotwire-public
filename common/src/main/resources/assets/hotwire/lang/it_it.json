@@ -877,6 +877,7 @@
   "hotwire.add.later.taken_back": "%s non è riuscito ad avviarsi poco fa ed è stato tolto, quindi entra quando riavvii il gioco, dove si avvia pulito.",
   "hotwire.add.later.adapter": "%s si prepara prima ancora che il gioco si avvii, quindi entra quando riavvii il gioco.",
   "hotwire.add.later.natives": "%s include codice nativo, che può essere caricato solo all'avvio del gioco, quindi verrà aggiunto al riavvio del gioco.",
+  "hotwire.add.later.made_once": "%s cambia il modo in cui il gioco stesso viene costruito, cosa che avviene solo all'avvio, quindi verrà aggiunto al riavvio del gioco.",
   "hotwire.add.later.components": "%s aggiunge cose all'elenco di Cardinal Components, che viene letto solo mentre il gioco si avvia, quindi entra quando riavvii il gioco.",
   "hotwire.add.later.hosted": "%s viene avviato da un'altra mod già in esecuzione, quindi entra quando riavvii il gioco.",
   "hotwire.add.later.library": "%s contiene una versione più nuova di una libreria che il gioco ha già caricato, quindi entra quando riavvii il gioco.",

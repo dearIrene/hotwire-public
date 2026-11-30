@@ -877,6 +877,7 @@
   "hotwire.add.later.taken_back": "%s se před chvílí nepodařilo spustit a byl zase odebrán, takže se přidá, až hru restartuješ, a pak se spustí čistě.",
   "hotwire.add.later.adapter": "%s se nastavuje ještě předtím, než hra vůbec naběhne, takže půjde dovnitř, až restartuješ hru.",
   "hotwire.add.later.natives": "%s přináší nativní kód, který se může načíst jen při spuštění hry, takže se přidá po restartu hry.",
+  "hotwire.add.later.made_once": "%s mění, jak se sestavuje samotná hra, což se děje jen při jejím spuštění, takže se přidá po restartu hry.",
   "hotwire.add.later.components": "%s přidává do seznamu Cardinal Components, který se čte jen při startu hry, takže půjde dovnitř, až restartuješ hru.",
   "hotwire.add.later.hosted": "%s spouští jiný mod, který už běží, takže se přidá, až hru restartuješ.",
   "hotwire.add.later.library": "%s obsahuje novější verzi knihovny, kterou hra už načetla, takže půjde dovnitř, až restartuješ hru.",

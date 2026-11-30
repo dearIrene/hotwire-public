@@ -877,6 +877,7 @@
   "hotwire.add.later.taken_back": "%s gagal mulai barusan dan dikeluarkan lagi, jadi akan masuk saat kamu memulai ulang game, dan di sana mulai dengan bersih.",
   "hotwire.add.later.adapter": "%s menyiapkan dirinya bahkan sebelum game dimulai, jadi mod ini masuk saat kamu mulai ulang game.",
   "hotwire.add.later.natives": "%s membawa kode native yang hanya bisa dimuat saat game dimulai, jadi akan masuk saat kamu memulai ulang game.",
+  "hotwire.add.later.made_once": "%s mengubah cara game itu sendiri dibangun, yang hanya terjadi saat game dimulai, jadi akan masuk saat kamu memulai ulang game.",
   "hotwire.add.later.components": "%s menambahkan ke daftar Cardinal Components, yang hanya dibaca saat game dimulai, jadi mod ini masuk saat kamu mulai ulang game.",
   "hotwire.add.later.hosted": "%s dijalankan oleh mod lain yang sudah berjalan, jadi akan masuk saat kamu memulai ulang game.",
   "hotwire.add.later.library": "%s membawa versi lebih baru dari library yang sudah dimuat game, jadi mod ini masuk saat kamu mulai ulang game.",

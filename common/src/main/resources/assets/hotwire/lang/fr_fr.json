@@ -877,6 +877,7 @@
   "hotwire.add.later.taken_back": "%s n'a pas réussi à démarrer il y a un instant et a été retiré, donc il sera ajouté quand tu relanceras le jeu, où il démarrera proprement.",
   "hotwire.add.later.adapter": "%s se prépare avant même que le jeu démarre, donc il arrive quand tu redémarres le jeu.",
   "hotwire.add.later.natives": "%s apporte du code natif, qui ne peut se charger qu'au démarrage du jeu, il sera donc ajouté au redémarrage du jeu.",
+  "hotwire.add.later.made_once": "%s change la façon dont le jeu lui-même est construit, ce qui n'arrive qu'au démarrage, il sera donc ajouté au redémarrage du jeu.",
   "hotwire.add.later.components": "%s ajoute des choses à la liste de Cardinal Components, qui n'est lue qu'au lancement du jeu, donc il arrive quand tu redémarres le jeu.",
   "hotwire.add.later.hosted": "%s est lancé par un autre mod qui tourne déjà, donc il sera ajouté quand tu relanceras le jeu.",
   "hotwire.add.later.library": "%s embarque une version plus récente d'une bibliothèque que le jeu a déjà chargée, donc il arrive quand tu redémarres le jeu.",
