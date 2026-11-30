@@ -66,6 +66,7 @@ final class UpdateBatch {
         shown.stepUpdating(2);
         SwitchTimes.mark("update: read ahead");
         jars.forEach(jar -> brought.putAll(this.updater.findComingOf(jar)));
+        jars.forEach(jar -> this.updater.addReplaced(jar, brought));
         Map<String, String> waiting = new HashMap<>();
         List<ModUpdater.SortResult.Planned> inPlace = new ArrayList<>();
         List<Integer> inPlaceAt = new ArrayList<>();

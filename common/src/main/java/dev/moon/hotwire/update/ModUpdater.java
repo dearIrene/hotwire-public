@@ -501,7 +501,19 @@ public final class ModUpdater {
         this.carried.forget();
         Map<String, ModManifest> brought = new HashMap<>();
         jars.forEach(jar -> brought.putAll(this.findComingOf(jar)));
+        jars.forEach(jar -> this.addReplaced(jar, brought));
         return jars.stream().map(jar -> this.sort(jar, brought, Map.of())).toList();
+    }
+
+    void addReplaced(Path picked, Map<String, ModManifest> brought) {
+        ModManifest manifest = JarLookup.findManifest(this.unwrap(picked));
+        if (manifest == null || this.engine.findRunningJarOf(manifest.id()) != null) {
+            return;
+        }
+        String replaced = this.idChanged.findReplacedBy(manifest, picked);
+        if (replaced != null) {
+            brought.putIfAbsent(replaced, manifest);
+        }
     }
 
     public List<Result> updateAll(List<Path> jars, Function<Path, Result> alone,
@@ -642,11 +654,30 @@ public final class ModUpdater {
         if (rejected.isPresent()) {
             return new SortResult.Refused(new Result.Refused(rejected.get()));
         }
+
+        Set<String> replaced = new TreeSet<>();
+        brought.forEach((id, coming) -> {
+            if (!id.equals(coming.id())) {
+                replaced.add(id);
+            }
+        });
+        Set<String> updatedToo = new HashSet<>(brought.keySet());
+        updatedToo.removeAll(replaced);
+        boolean waitsForReplaced = !replaced.isEmpty()
+                && this.findBrokenUser(manifest, running, jar, updatedToo).isPresent();
         ModJar read;
         Whole whole;
         try {
             read = this.plans.read(jar);
             whole = this.planWhole(manifest.id(), running, jar, read, brought, waiting);
+            if (waitsForReplaced && whole.plan().tier() != UpdateTier.NEXT_START) {
+                UpdatePlan plan = whole.plan();
+                List<UpdatePlan.UpdateBlocker> blockers = new ArrayList<>(plan.blockers());
+                blockers.add(new UpdatePlan.UpdateBlocker.BoundByDependents(replaced));
+                whole = new Whole(new UpdatePlan(plan.modId(), plan.runningVersion(), plan.incomingVersion(),
+                        UpdateTier.NEXT_START, plan.actions(), plan.notices(), blockers), whole.bundled(),
+                        whole.adoptsConfigs(), whole.refusal(), whole.toAdd(), whole.leftOut(), whole.loader());
+            }
         } catch (ModJarException e) {
             return new SortResult.Refused(new Result.Refused(Lang.get("hotwire.update.cannot_compare",
                     jar.getFileName(), e.getMessage())));
