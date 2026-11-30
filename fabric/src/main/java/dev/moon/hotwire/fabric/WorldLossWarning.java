@@ -2,10 +2,12 @@ package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.engine.WorldContentRecord;
+import dev.moon.hotwire.fabric.registration.WorldContent;
 import dev.moon.hotwire.ui.Lang;
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Predicate;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -70,13 +72,16 @@ public final class WorldLossWarning extends ConfirmScreen {
         HotwireEngine engine = HotwireClient.findEngine();
         FabricLoader loader = FabricLoader.getInstance();
         Path world = client.getLevelSource().getBaseDir().resolve(level);
+
+        Predicate<String> on = id -> loader.isModLoaded(id) && (engine == null || engine.isOn(id));
         List<WorldContentRecord.Entry> missing = WorldContentRecord.findMissing(world,
-                id -> loader.isModLoaded(id) && (engine == null || engine.isOn(id)));
+                id -> on.test(id) && !WorldContent.find(List.of(id)).isEmpty());
         if (missing.isEmpty()) {
             return false;
         }
-        List<String> lines = missing.stream().map(one -> Lang.get(loader.isModLoaded(one.id())
-                ? "hotwire.world_loss.mod_off" : "hotwire.world_loss.mod_gone", one.name())).toList();
+        List<String> lines = missing.stream().map(one -> Lang.get(on.test(one.id()) ? "hotwire.world_loss.mod_empty"
+                : loader.isModLoaded(one.id()) ? "hotwire.world_loss.mod_off" : "hotwire.world_loss.mod_gone",
+                one.name())).toList();
         LOGGER.warn("[Hotwire] the world {} holds content of mods not on now, so its open waits for the player: {}",
                 level, String.join(", ", lines));
         Screen back = ModViews.openScreen();

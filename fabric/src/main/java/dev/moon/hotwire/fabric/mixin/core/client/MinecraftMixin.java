@@ -6,6 +6,7 @@ import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.fabric.CrashReports;
 import dev.moon.hotwire.fabric.FrameRecovery;
 import dev.moon.hotwire.fabric.GameParts;
+import dev.moon.hotwire.fabric.PackChoices;
 //? if >=1.21.2 {
 import dev.moon.hotwire.fabric.ResourceReload;
 //?}
@@ -19,6 +20,7 @@ import dev.moon.hotwire.redefine.StartArguments;
 import dev.moon.hotwire.switching.CrashPolicy;
 import net.minecraft.CrashReport;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.client.main.GameConfig;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.objectweb.asm.Type;
@@ -74,6 +76,21 @@ public abstract class MinecraftMixin {
     private void hotwire$runFailedReloadAgain(CallbackInfo ci) {
         if (GameParts.getReloadFailures().runAgainOnFailure()) {
             ci.cancel();
+        }
+    }
+
+    @org.spongepowered.asm.mixin.injection.Group(name = "notePackChoice")
+    @Inject(method = "clearResourcePacksOnError", at = @At("HEAD"))
+    private void hotwire$notePackChoice(CallbackInfo ci) {
+        PackChoices.note(((Minecraft) (Object) this).options);
+    }
+
+    @org.spongepowered.asm.mixin.injection.Group(name = "keepPackChoice")
+    @WrapOperation(method = "clearResourcePacksOnError", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/Options;save()V"))
+    private void hotwire$savePackChoice(Options options, Operation<Void> save) {
+        if (!PackChoices.putBack(options)) {
+            save.call(options);
         }
     }
 

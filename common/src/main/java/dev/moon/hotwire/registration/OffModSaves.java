@@ -34,29 +34,42 @@ public final class OffModSaves {
             return step.get();
         }
         boolean before = Tripwire.markHotwireWork(true);
+        String thrower;
         try {
             return step.get();
         } catch (RuntimeException | LinkageError e) {
             if (before) {
                 throw e;
             }
-            onFailed(e);
+            thrower = onFailed(e);
         } finally {
             Tripwire.markHotwireWork(before);
+        }
+        if (thrower != null) {
+            Tripwire.markHotwireWork(true);
+            String gated = Tripwire.setGatedInWork(thrower);
+            try {
+                return step.get();
+            } catch (RuntimeException | LinkageError e) {
+                LOGGER.debug("[Hotwire] the save ran again with {} gated alone and threw: {}", thrower, e.toString());
+            } finally {
+                Tripwire.setGatedInWork(gated);
+                Tripwire.markHotwireWork(before);
+            }
         }
         return step.get();
     }
 
-    private static void onFailed(Throwable thrown) {
+    private static @Nullable String onFailed(Throwable thrown) {
         String mod = findOffMod(thrown);
         OffModSaves saves = installed;
         if (saves != null && !saves.isFirstFor(mod)) {
-            return;
+            return mod;
         }
         if (mod == null) {
             LOGGER.warn("[Hotwire] a save or load threw with the code of off mods let in, none of them in its frames;"
                     + " it runs again with their gates closed", thrown);
-            return;
+            return null;
         }
         LOGGER.warn("[Hotwire] {} is off and its code threw in a save or load; it runs again with {}'s gates closed,"
                 + " so what it holds is saved as it reads while off", mod, mod, thrown);
@@ -64,6 +77,7 @@ public final class OffModSaves {
             Notices.show(Lang.get("hotwire.off_save.title"), Lang.get("hotwire.off_save.failed",
                     saves.nameOf.apply(mod)));
         }
+        return mod;
     }
 
     @SuppressWarnings("ReferenceEquality")

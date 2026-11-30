@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric.registration;
 
 import dev.moon.hotwire.fabric.GameParts;
+import dev.moon.hotwire.fabric.mixin.core.client.KeyMappingAccessor;
 import dev.moon.hotwire.fabric.mixin.core.client.OptionsAccessor;
 import dev.moon.hotwire.registration.RecorderSupport;
 import dev.moon.hotwire.registration.Registration;
@@ -35,6 +36,7 @@ public final class KeyBindingRegistration implements Registration {
             if (modded.remove(this.binding)) {
                 GameParts.getOffKeys().add(this.binding);
                 dropFromGameKeys(this.binding);
+                KeyMappingAccessor.hotwire$getAll().remove(this.binding.getName(), this.binding);
                 rebuildGameKeys();
             }
         }
@@ -49,6 +51,7 @@ public final class KeyBindingRegistration implements Registration {
                 modded.clear();
                 modded.addAll(placed);
                 GameParts.getOffKeys().remove(this.binding);
+                KeyMappingAccessor.hotwire$getAll().putIfAbsent(this.binding.getName(), this.binding);
                 rebuildGameKeys();
             }
         }
@@ -70,5 +73,6 @@ public final class KeyBindingRegistration implements Registration {
             OptionsAccessor access = (OptionsAccessor) options;
             access.hotwire$setKeyMappings(KeyBindingRecorder.process(access.hotwire$getKeyMappings()));
         }
+        KeyMapping.resetMapping();
     }
 }

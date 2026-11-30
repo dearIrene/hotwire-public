@@ -134,6 +134,7 @@ public final class SwitchRunner {
         this.backIn = this.listBackIn();
 
         ElementLook.watchSwitches(switcher::isBusy);
+        switcher.setAlongCheck(mods -> this.findWhyNextStart(mods, units.findWorldContent(mods)));
         switcher.readAheadWith(order -> {
             fieldReferences.readAhead(order, switcher::isOn);
             tripwire.readAhead(order);
@@ -142,6 +143,25 @@ public final class SwitchRunner {
 
             ElementLook.findAhead(fieldReferences, order, switcher::isOn);
         });
+    }
+
+    private @Nullable String findWhyNextStart(List<String> wired, Map<String, List<String>> content) {
+        if (!content.isEmpty()) {
+            return "the game's registries hold " + content;
+        }
+        SwitchTimes.mark("plan: content");
+        Map<String, String> inEntities = this.findEntityHolders(wired);
+        SwitchTimes.mark("plan: entities");
+        if (!inEntities.isEmpty()) {
+            return "the world's entities hold objects of " + inEntities;
+        }
+        Map<String, String> saveHooks = SaveHooks.findStopped(wired);
+        if (!saveHooks.isEmpty()) {
+            return "the world's saves would lose what their hooks write " + saveHooks;
+        }
+        String drawing = this.units.findDrawingMod(wired);
+        return drawing == null ? null
+                : "the game draws through " + drawing + "'s GPU device, made once when the game starts";
     }
 
     public Map<String, String> findEntityHolders(Collection<String> mods) {
@@ -516,27 +536,8 @@ public final class SwitchRunner {
             return new CheckedResult(new ModSwitcher.Result.Failed(plan, RebuildException.ofWorldBuilt(why)),
                     new Report.OffCheck.NotRun(), List.of());
         }
-        Map<String, List<String>> content = leaves ? Map.of() : registered;
-        SwitchTimes.mark("plan: content");
-
-        Map<String, String> inEntities = content.isEmpty() ? this.findEntityHolders(wired) : Map.of();
-        SwitchTimes.mark("plan: entities");
-
-        Map<String, String> saveHooks = content.isEmpty() && inEntities.isEmpty() ? SaveHooks.findStopped(wired)
-                : Map.of();
-        String drawing = content.isEmpty() && inEntities.isEmpty() && saveHooks.isEmpty()
-                ? this.units.findDrawingMod(wired) : null;
-        if (!content.isEmpty() || !inEntities.isEmpty() || !saveHooks.isEmpty() || drawing != null) {
-            String why;
-            if (drawing != null) {
-                why = "the game draws through " + drawing + "'s GPU device, made once when the game starts";
-            } else if (!content.isEmpty()) {
-                why = "the game's registries hold " + content;
-            } else if (!inEntities.isEmpty()) {
-                why = "the world's entities hold objects of " + inEntities;
-            } else {
-                why = "the world's saves would lose what their hooks write " + saveHooks;
-            }
+        String why = this.findWhyNextStart(wired, leaves ? Map.of() : registered);
+        if (why != null) {
             LOGGER.info("[Hotwire] the off of {} waits for the next start: {}", ids, why);
             return new CheckedResult(new ModSwitcher.Result.Failed(plan, RebuildException.ofRestartOnly(why)),
                     new Report.OffCheck.NotRun(), List.of());

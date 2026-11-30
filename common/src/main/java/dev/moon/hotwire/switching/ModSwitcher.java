@@ -95,6 +95,7 @@ public final class ModSwitcher {
     private volatile boolean aheadAsked;
 
     private final SwitchCacheFiller filler;
+    private volatile Function<List<String>, @Nullable String> alongCheck = mods -> null;
 
     private volatile Consumer<List<String>> readAhead = order -> { };
 
@@ -119,6 +120,9 @@ public final class ModSwitcher {
         void onStarted(String id);
 
         default void prepareSwitch(SwitchPlan plan) {
+        }
+
+        default void tellBackOn(List<String> order) {
         }
 
         default void finishSwitch(SwitchPlan plan, boolean done, Predicate<String> isOn) {
@@ -402,6 +406,10 @@ public final class ModSwitcher {
         return found.isEmpty() ? new LinkedHashSet<>(mods) : found;
     }
 
+    public void setAlongCheck(Function<List<String>, @Nullable String> check) {
+        this.alongCheck = check;
+    }
+
     private Result turnOffWhole(Collection<String> asked, Consumer<List<String>> out) {
         Set<String> along = this.withGoingAlong(asked, id -> true);
         Result result = this.run(this.planner.planOff(along, this.getOff()), out);
@@ -410,6 +418,12 @@ public final class ModSwitcher {
             asked.forEach(id -> this.goingAlong.computeIfAbsent(id, key -> ConcurrentHashMap.newKeySet())
                     .addAll(losing));
             along.addAll(losing);
+            String waits = this.alongCheck.apply(List.copyOf(losing));
+            if (waits != null) {
+                LOGGER.info("[Hotwire] the off of {} waits for the next start: {} go with it, and {}", asked, losing,
+                        waits);
+                return new Result.Failed(failed.plan(), RebuildException.ofRestartOnly(waits));
+            }
             LOGGER.info("[Hotwire] the off of {} would leave {} without their patches; they go with it", asked,
                     losing);
             return this.run(this.planner.planOff(along, this.getOff()), out);
@@ -584,6 +598,7 @@ public final class ModSwitcher {
 
         if (!goingOff) {
             SwitchTimes.mark("reload");
+            this.lifecycle.tellBackOn(order);
             this.tickEach(order, this.lifecycle::onStarted);
             SwitchTimes.mark("start listeners");
         }

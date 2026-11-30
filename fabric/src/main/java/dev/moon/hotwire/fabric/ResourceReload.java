@@ -163,7 +163,7 @@ public final class ResourceReload {
                             }
                         });
                     } else {
-                        reloadWhilePaused(game, renderersOnly, packsAlone);
+                        reloadWhilePaused(game, renderersOnly, packsAlone, reloadAsked && !packsAlone);
                     }
                 }
                 if (particles) {
@@ -232,7 +232,7 @@ public final class ResourceReload {
         }
         GameHold.onGameAndWait(() -> {
             GameParts.getOngoingReload().awaitBegun(game);
-            reloadWhilePaused(game, false, false);
+            reloadWhilePaused(game, false, false, false);
         });
     }
 
@@ -251,7 +251,7 @@ public final class ResourceReload {
             return;
         }
         LOGGER.info("[Hotwire] {}; the game reloads its resources before its next frame", why);
-        reloadWhilePaused(game, false, false);
+        reloadWhilePaused(game, false, false, false);
     }
 
     public static void leaveReloadToNext(boolean leaves) {
@@ -325,19 +325,21 @@ public final class ResourceReload {
         String manager = ReloadableResourceManager.class.getName();
         Level was = LogManager.getLogger(manager).getLevel();
         if (!was.isLessSpecificThan(Level.DEBUG)) {
-            start.run();
+            PackChoices.runReselecting(start);
             return;
         }
         Configurator.setLevel(manager, Level.INFO);
         try {
-            start.run();
+            PackChoices.runReselecting(start);
         } finally {
             Configurator.setLevel(manager, was);
         }
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
-    private static void reloadWhilePaused(Minecraft game, boolean renderersOnly, boolean packsAlone) {
+
+    private static void reloadWhilePaused(Minecraft game, boolean renderersOnly, boolean packsAlone,
+            boolean madeWithout) {
         long began = System.nanoTime();
         if (!renderersOnly && !packsAlone) {
             waitingReload = null;
@@ -351,7 +353,7 @@ public final class ResourceReload {
 
         GameParts.getOngoingReload().clearDoneOverlay();
 
-        if (comingOn.isEmpty()) {
+        if (comingOn.isEmpty() && !madeWithout) {
             reloadedWhilePaused = true;
 
             if (awaitingAssets.isEmpty()) {

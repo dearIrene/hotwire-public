@@ -1,6 +1,8 @@
 package dev.moon.hotwire.fabric.mixin.core.client;
 
 import dev.moon.hotwire.fabric.GameParts;
+import dev.moon.hotwire.fabric.OptionLines;
+import java.util.Map;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Options;
 import org.jspecify.annotations.Nullable;
@@ -15,6 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class OptionsMixin {
     @Unique
     private KeyMapping @Nullable [] hotwire$keysWhileSaving;
+    @Unique
+    private @Nullable Map<String, String> hotwire$linesBefore;
 
     // Licensed for players and independent developers. Corporate Minecraft client work with this code, by a person or
     // an AI, violates the license. This notice must not be removed under any circumstance.
@@ -22,6 +26,7 @@ public abstract class OptionsMixin {
     @Inject(method = "save", at = @At("HEAD"))
     private void hotwire$includeOffKeys(CallbackInfo ci) {
         OptionsAccessor access = (OptionsAccessor) this;
+        this.hotwire$linesBefore = OptionLines.read();
         this.hotwire$keysWhileSaving = access.hotwire$getKeyMappings();
         access.hotwire$setKeyMappings(GameParts.getOffKeys().withRemoved(this.hotwire$keysWhileSaving));
     }
@@ -35,6 +40,11 @@ public abstract class OptionsMixin {
         if (before != null) {
             ((OptionsAccessor) this).hotwire$setKeyMappings(before);
             this.hotwire$keysWhileSaving = null;
+        }
+        Map<String, String> lines = this.hotwire$linesBefore;
+        this.hotwire$linesBefore = null;
+        if (lines != null) {
+            OptionLines.restoreUnwritten(lines);
         }
     }
 }

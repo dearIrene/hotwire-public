@@ -6,6 +6,7 @@ import java.lang.management.LockInfo;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MonitorInfo;
 import java.lang.management.ThreadInfo;
+import java.lang.management.ThreadMXBean;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -75,6 +76,8 @@ public final class Tripwire {
         volatile boolean goingOff;
         final Map<String, WeakReference<Thread>> loaders = new ConcurrentHashMap<>();
         final Set<Thread> waiting = ConcurrentHashMap.newKeySet();
+
+        final Set<Thread> joined = ConcurrentHashMap.newKeySet();
     }
 
     private static final Map<String, ModWatch> MODS = new ConcurrentHashMap<>();
@@ -124,6 +127,8 @@ public final class Tripwire {
     private static final ThreadLocal<Boolean> IN_HIT = ThreadLocal.withInitial(() -> false);
 
     private static final ThreadLocal<Boolean> HOTWIRE_WORK = ThreadLocal.withInitial(() -> false);
+
+    private static final ThreadLocal<@Nullable String> GATED_IN_WORK = new ThreadLocal<>();
 
     private static final String SELF = Type.getInternalName(Tripwire.class);
 
@@ -175,7 +180,8 @@ public final class Tripwire {
             return false;
         }
 
-        if (EXPECTED.get().contains(mod) || IN_HIT.get() || HOTWIRE_WORK.get()) {
+        if (EXPECTED.get().contains(mod) || IN_HIT.get()
+                || (HOTWIRE_WORK.get() && !mod.equals(GATED_IN_WORK.get()))) {
             return false;
         }
         IN_HIT.set(true);
@@ -236,8 +242,8 @@ public final class Tripwire {
                         Thread.currentThread().getName(), whose, String.join(" < ", findCallers()));
             }
 
-            if (whose == Whose.OWN && !onGameThread.getAsBoolean()) {
-                waitUntilOn(mod, gate);
+            if (whose == Whose.OWN && !onGameThread.getAsBoolean()
+                    && !watch.joined.contains(Thread.currentThread()) && waitUntilOn(mod, gate)) {
                 return false;
             }
             if (whose == Whose.OTHERS && !paused) {
@@ -391,6 +397,12 @@ public final class Tripwire {
         return before;
     }
 
+    public static @Nullable String setGatedInWork(@Nullable String mod) {
+        String before = GATED_IN_WORK.get();
+        GATED_IN_WORK.set(mod);
+        return before;
+    }
+
     public static void pause(boolean pause) {
         paused = pause;
     }
@@ -473,6 +485,7 @@ public final class Tripwire {
                 watch.gate = null;
             }
             watch.libraries = null;
+            watch.joined.clear();
             if (gate != null) {
                 if (countWaiting(mod) > 0) {
                     LOGGER.info("[Hotwire] {} of {}'s threads go on", countWaiting(mod), mod);
@@ -609,7 +622,25 @@ public final class Tripwire {
         }
     }
 
-    private static void waitUntilOn(String mod, CountDownLatch gate) {
+    private static final long JOIN_LOOK_MILLIS = 500;
+    private static final long JOIN_LOOK_MOST_MILLIS = 2_000;
+
+    private static boolean isJoined(Thread thread) {
+        int self = System.identityHashCode(thread);
+        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+        for (ThreadInfo other : threads.getThreadInfo(threads.getAllThreadIds(), 0)) {
+            LockInfo lock = other == null ? null : other.getLockInfo();
+            if (lock != null && lock.getIdentityHashCode() == self
+                    && lock.getClassName().equals(thread.getClass().getName())) {
+                LOGGER.info("[Hotwire] {} waits for the thread {} to end, so it goes on", other.getThreadName(),
+                        thread.getName());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean waitUntilOn(String mod, CountDownLatch gate) {
         Thread thread = Thread.currentThread();
         Set<Thread> waiting = of(mod).waiting;
         if (waiting.add(thread)) {
@@ -620,14 +651,20 @@ public final class Tripwire {
                             .collect(Collectors.joining(" < "))));
         }
         boolean interrupted = false;
+        long look = JOIN_LOOK_MILLIS;
         try {
             while (gate.getCount() > 0 && !exiting) {
                 try {
-                    gate.await();
+                    if (!gate.await(look, TimeUnit.MILLISECONDS) && isJoined(thread)) {
+                        of(mod).joined.add(thread);
+                        return false;
+                    }
+                    look = Math.min(JOIN_LOOK_MOST_MILLIS, look * 2);
                 } catch (InterruptedException e) {
                     interrupted = true;
                 }
             }
+            return true;
         } finally {
             waiting.remove(thread);
             if (interrupted) {

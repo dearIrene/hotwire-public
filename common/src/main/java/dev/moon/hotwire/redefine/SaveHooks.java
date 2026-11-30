@@ -23,11 +23,23 @@ public final class SaveHooks {
             "method_5647", "method_5651", "method_5652", "method_5749", "method_5662", "method_5786",
             "method_11007", "method_11014", "method_58690", "method_58691", "method_38242", "method_71399",
             "method_38244", "method_71400", "method_58692", "method_71401", "method_38243", "method_59535",
-            "method_10999", "method_14943");
+            "method_10999", "method_14943",
+
+            "write", "parse", "copyOf", "setTagData", "method_12410", "method_61793", "method_61794", "method_158",
+            "method_7384", "method_7397");
 
     private static final Set<String> SAVED_TYPES = Set.of("net/minecraft/nbt/CompoundTag",
             "net/minecraft/world/level/storage/ValueInput", "net/minecraft/world/level/storage/ValueOutput",
-            "net/minecraft/class_2487", "net/minecraft/class_11368", "net/minecraft/class_11372");
+            "net/minecraft/class_2487", "net/minecraft/class_11368", "net/minecraft/class_11372",
+            "net/minecraft/nbt/ListTag", "net/minecraft/class_2499",
+            "net/minecraft/world/level/storage/ValueInput$TypedInputList", "net/minecraft/class_11368$class_11369",
+            "net/minecraft/world/level/storage/ValueOutput$TypedOutputList", "net/minecraft/class_11372$class_11373",
+            "net/minecraft/world/level/chunk/storage/SerializableChunkData", "net/minecraft/class_2852");
+
+    private static final Map<String, String> COPY_POINTS = Map.of(
+            "restoreFrom", "net/minecraft/server/level/ServerPlayer", "method_14203", "net/minecraft/class_3222",
+            "convertTo", "net/minecraft/world/entity/Mob", "method_29243", "net/minecraft/class_1308",
+            "method_63631", "net/minecraft/class_1308");
     private static final MethodHandle RUN;
 
     static {
@@ -43,16 +55,21 @@ public final class SaveHooks {
     }
 
     public static boolean isSaveMethod(String name, String desc) {
-        if (!SAVE_METHODS.contains(name)) {
-            return false;
+        String copied = COPY_POINTS.get(name);
+        if (copied != null) {
+            return names(desc, Set.of(copied));
         }
+        return SAVE_METHODS.contains(name) && names(desc, SAVED_TYPES);
+    }
+
+    private static boolean names(String desc, Set<String> types) {
         for (Type type : Type.getArgumentTypes(desc)) {
-            if (type.getSort() == Type.OBJECT && SAVED_TYPES.contains(type.getInternalName())) {
+            if (type.getSort() == Type.OBJECT && types.contains(type.getInternalName())) {
                 return true;
             }
         }
         Type returned = Type.getReturnType(desc);
-        return returned.getSort() == Type.OBJECT && SAVED_TYPES.contains(returned.getInternalName());
+        return returned.getSort() == Type.OBJECT && types.contains(returned.getInternalName());
     }
 
     static MethodHandle wrap(MethodHandle handler, MethodHandle standIn, String mixin) {

@@ -374,6 +374,11 @@ public final class ModLifecycle {
             }
 
             @Override
+            public void tellBackOn(List<String> order) {
+                LifecycleListeners.finishOnNow(order);
+            }
+
+            @Override
             public void prepareSwitch(SwitchPlan plan) {
                 LifecycleListeners.begin();
                 if (plan.direction() == SwitchPlan.Direction.OFF) {
