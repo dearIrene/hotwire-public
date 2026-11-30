@@ -11,7 +11,6 @@ final class ClientWarning {
     private static final Logger LOGGER = LoggerFactory.getLogger(ClientWarning.class);
     private static final long ASK_EVERY_MS = 200;
     private static volatile boolean opened;
-    private static volatile boolean inClient;
 
     private ClientWarning() {
     }
@@ -21,14 +20,12 @@ final class ClientWarning {
         String client = ModifiedClients.isDawn(loader::isModLoaded,
                 file -> ClientWarning.class.getClassLoader().getResource(file) != null) ? ModifiedClients.DAWN
                 : ModifiedClients.find(loader::isModLoaded);
-
-        ClientLifecycleEvents.CLIENT_STARTED.register(ClientWarning::waitToOpen);
         if (client == null) {
             return;
         }
         LOGGER.warn("[Hotwire] running in a modified client: {}", client);
         ModifiedClients.setCurrent(client);
-        inClient = true;
+        ClientLifecycleEvents.CLIENT_STARTED.register(ClientWarning::waitToOpen);
     }
 
     private static void waitToOpen(Minecraft game) {
@@ -52,11 +49,6 @@ final class ClientWarning {
             return;
         }
         opened = true;
-
-        boolean dawn = ModifiedClients.DAWN.equals(ModifiedClients.getCurrent());
-        if ((!inClient || dawn) && HotwireClient.getEngine().isOwnerNoteSeen()) {
-            return;
-        }
         HotwireClient.getEngine().open();
     }
 }
