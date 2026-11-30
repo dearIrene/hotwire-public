@@ -39,6 +39,9 @@
     "core.server.level.ServerPlayerMixin",
     "core.server.CommandsMixin",
     "core.server.MinecraftServerMixin",
+    "core.server.PlayerAdvancementsDataAccessor",
+    "core.server.PlayerAdvancementsMixin",
+    "core.stats.ServerRecipeBookMixin",
     "core.server.TickTaskAccessor"
   ],
   "client": [
