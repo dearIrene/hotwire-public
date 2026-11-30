@@ -51,6 +51,8 @@ public abstract class MinecraftMixin {
     private void hotwire$catchFrameThrow(Minecraft game, boolean advance, Operation<Void> original) {
         GameParts.getHoldWork().runAtFrameEdge();
         GameParts.getDisconnects().tellAtFrame(game);
+
+        FrameRecovery.leaveIfHalfJoined(game);
         try {
             original.call(game, advance);
         } catch (RuntimeException | Error e) {
@@ -142,7 +144,7 @@ public abstract class MinecraftMixin {
         try {
             original.call(game);
         } catch (RuntimeException | Error e) {
-            if (!CrashGuard.handle(e, CrashPolicy.Site.FRAME) && !FrameRecovery.leaveIfHalfJoined(game)) {
+            if (!FrameRecovery.leaveIfHalfJoined(game) && !CrashGuard.handle(e, CrashPolicy.Site.FRAME)) {
                 throw e;
             }
         }

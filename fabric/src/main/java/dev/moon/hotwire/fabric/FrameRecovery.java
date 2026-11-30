@@ -29,7 +29,8 @@ public final class FrameRecovery {
     public static boolean recover(Minecraft game, Throwable thrown) {
         Frames.endRenderPass();
         boolean closed = closeThrowingScreen(thrown);
-        if (!CrashGuard.handle(thrown, CrashPolicy.Site.FRAME) && !closed && !leaveIfHalfJoined(game)) {
+
+        if (!leaveIfHalfJoined(game) && !CrashGuard.handle(thrown, CrashPolicy.Site.FRAME) && !closed) {
             return false;
         }
         end(game);
