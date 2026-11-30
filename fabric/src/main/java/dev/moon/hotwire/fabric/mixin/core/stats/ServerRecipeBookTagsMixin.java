@@ -12,12 +12,12 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.stats.ServerRecipeBook;
 import org.jspecify.annotations.Nullable;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -26,16 +26,34 @@ public abstract class ServerRecipeBookTagsMixin {
     @Unique
     private static final String[] LISTS = {"recipes", "toBeDisplayed"};
     @Shadow
-    @Final
-    protected Set<?> known;
+    public abstract CompoundTag toNbt();
+
     @Unique
     private List<List<String>> hotwire$carried = List.of(List.of(), List.of());
 
+    @Unique
+    private @Nullable CompoundTag hotwire$loading;
+
+    @ModifyVariable(method = "fromNbt", at = @At("HEAD"), argsOnly = true, require = 0)
+    private CompoundTag hotwire$noteLoading(CompoundTag tag) {
+        this.hotwire$loading = tag;
+        return tag;
+    }
+
     @Inject(method = "fromNbt", at = @At("TAIL"), require = 0)
-    private void hotwire$carryOffMods(CompoundTag tag, CallbackInfo ci) {
+    private void hotwire$carryOffMods(CallbackInfo ci) {
+        CompoundTag tag = this.hotwire$loading;
+        this.hotwire$loading = null;
+        if (tag == null) {
+            return;
+        }
         OffModProgress.read();
+        this.hotwire$carried = List.of(List.of(), List.of());
+        CompoundTag kept = this.toNbt();
         Set<String> taken = new HashSet<>();
-        this.known.forEach(one -> taken.add(hotwire$findName(String.valueOf(one))));
+        for (String list : LISTS) {
+            taken.addAll(hotwire$read(kept.get(list)));
+        }
         List<List<String>> carried = new ArrayList<>();
         for (String list : LISTS) {
             List<String> names = new ArrayList<>();
@@ -82,12 +100,6 @@ public abstract class ServerRecipeBookTagsMixin {
             }
         }
         return names;
-    }
-
-    @Unique
-    private static String hotwire$findName(String text) {
-        int slash = text.lastIndexOf(" / ");
-        return slash < 0 || !text.endsWith("]") ? text : text.substring(slash + 3, text.length() - 1);
     }
 }
 *///?} else {
