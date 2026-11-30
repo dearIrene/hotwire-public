@@ -30,6 +30,10 @@ final class NamedVersions {
                 }
                 boolean has = installed.stream().anyMatch(other -> other.id().equals(named));
                 ModrinthClient.Version version = has ? null : versionById.apply(named);
+
+                if (version != null && UpdateCheck.isOlder(version.number(), offer.installedVersion())) {
+                    return;
+                }
                 out.set(out.indexOf(offer), version == null || version.url().isEmpty()
                         ? offer.withMadeFor(nameOf.apply(mod.projectId()) + " " + after.number())
                         : offer.withVersion(version.number(), version.id(), version.fileName(), version.url(),
