@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
@@ -113,7 +114,7 @@ public final class Linker {
     private static volatile WidenerUses.Openings openings = WidenerUses.Openings.NONE;
     private static final Set<String> ADDED_CONSTRUCTORS = ConcurrentHashMap.newKeySet();
 
-    private static final Set<String> ADOPTED = ConcurrentHashMap.newKeySet();
+    private static volatile Supplier<Set<String>> adopted = Set::of;
 
     private Linker() {
     }
@@ -575,12 +576,12 @@ public final class Linker {
         return Set.copyOf(ADDED_CONSTRUCTORS);
     }
 
-    public static void adopt(String internalName) {
-        ADOPTED.add(internalName);
+    public static void useAdopted(Supplier<Set<String>> classes) {
+        adopted = classes;
     }
 
     public static Set<String> getAdopted() {
-        return Set.copyOf(ADOPTED);
+        return adopted.get();
     }
 
     static CallSite bootstrapMethod(MethodHandles.Lookup caller, String name, MethodType type)
