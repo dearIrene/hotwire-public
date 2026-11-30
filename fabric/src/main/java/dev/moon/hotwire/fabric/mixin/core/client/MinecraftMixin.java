@@ -114,6 +114,12 @@ public abstract class MinecraftMixin {
         CrashReports.saveBeforeWorld(report, ((Minecraft) (Object) this).gameDirectory);
     }
 
+    @Inject(method = "emergencySaveAndCrash", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/Minecraft;emergencySave()V", shift = At.Shift.AFTER), require = 0)
+    private void hotwire$tellAfterWorld(CrashReport report, CallbackInfo ci) {
+        CrashReports.tellAfterWorld();
+    }
+
     @org.spongepowered.asm.mixin.injection.Group(name = "markGoingDownAtStart")
     @Inject(method = "crash", at = @At("HEAD"))
     private static void hotwire$markGoingDownAtStart(CallbackInfo ci) {
