@@ -102,6 +102,7 @@ public final class FieldReferences {
         this.recomputer = new StaticRecomputer(rebuilder, this.lambdas::findModOf, generatedBy);
         this.loadedChecks = new LoadedCheckAnswers(instrumentation, originalBytes, this::write);
         this.elements = new CollectionReferences(this::write);
+        this.elements.candidates.readLoadedWith(instrumentation::getAllLoadedClasses);
         ValueOwners.setLambdaOwners(this.lambdas::findModOf);
         ReflectedOwners.readBytesWith(originalBytes);
         FieldHolders.readBytesWith(originalBytes);
