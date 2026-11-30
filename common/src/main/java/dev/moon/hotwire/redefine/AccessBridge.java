@@ -160,7 +160,7 @@ public final class AccessBridge {
         return eraseCallSites(writer.toByteArray(), openings);
     }
 
-    private static void addReferenceBodies(ClassNode node, WidenerUses.Openings openings) {
+    static void addReferenceBodies(ClassNode node, WidenerUses.Openings openings) {
         int made = 0;
         for (MethodNode method : List.copyOf(node.methods)) {
             for (AbstractInsnNode insn : method.instructions) {
