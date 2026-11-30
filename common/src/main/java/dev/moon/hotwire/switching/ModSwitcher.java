@@ -96,6 +96,7 @@ public final class ModSwitcher {
 
     private final SwitchCacheFiller filler;
     private volatile Function<List<String>, @Nullable String> alongCheck = mods -> null;
+    private volatile Runnable afterStopListeners = () -> { };
 
     private volatile Consumer<List<String>> readAhead = order -> { };
 
@@ -408,6 +409,10 @@ public final class ModSwitcher {
 
     public void setAlongCheck(Function<List<String>, @Nullable String> check) {
         this.alongCheck = check;
+    }
+
+    public void setAfterStopListeners(Runnable wait) {
+        this.afterStopListeners = wait;
     }
 
     private Result turnOffWhole(Collection<String> asked, Consumer<List<String>> out) {
@@ -836,6 +841,8 @@ public final class ModSwitcher {
                 stopped.set(true);
                 this.tickEach(plan.order(), this.lifecycle::onStopping);
                 SwitchTimes.mark("stop listeners");
+                this.afterStopListeners.run();
+                SwitchTimes.mark("stop listeners' reloads");
                 this.withGamePaused(() -> this.tickEach(plan.order(), this.registrations::remove));
                 SwitchTimes.mark("registrations out");
             };

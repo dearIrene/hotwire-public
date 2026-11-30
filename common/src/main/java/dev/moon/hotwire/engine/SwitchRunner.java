@@ -135,6 +135,11 @@ public final class SwitchRunner {
 
         ElementLook.watchSwitches(switcher::isBusy);
         switcher.setAlongCheck(mods -> this.findWhyNextStart(mods, units.findWorldContent(mods)));
+
+        switcher.setAfterStopListeners(() -> {
+            Games.getNow().runOnGameAndWait(() -> { });
+            this.reloads.awaitIdle();
+        });
         switcher.readAheadWith(order -> {
             fieldReferences.readAhead(order, switcher::isOn);
             tripwire.readAhead(order);
