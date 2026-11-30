@@ -87,6 +87,7 @@ import dev.moon.hotwire.report.HotwireLog;
 import dev.moon.hotwire.report.LoggedFaults;
 import dev.moon.hotwire.report.StartTimes;
 import dev.moon.hotwire.seam.Games;
+import dev.moon.hotwire.store.PrismIndex;
 import dev.moon.hotwire.switching.BestTimes;
 import dev.moon.hotwire.switching.ModMixins;
 import dev.moon.hotwire.switching.ModSwitcher;
@@ -530,6 +531,7 @@ final class EngineStart {
             ready.adds().setBeforeOn(started.getDisabled()::restore);
         }
         CrashReports.watch(engine.getTasks(), engine.getZips());
+        engine.getTasks().run("Prism's notes", PrismIndex::putBackUnused);
         laps.endLap("crash guards and notices");
         return engine;
     }
