@@ -304,7 +304,7 @@ public final class JarSwapper {
                             ? "its jar is no longer in the mods folder" : "its jar changed since it was put in"));
                     continue;
                 }
-                move(now, removedJars.resolve(on.getFileName()), moved);
+                setAside(now, removedJars.resolve(on.getFileName()), moved);
                 Path old = one.aside().isEmpty() ? null : replaced.resolve(one.aside());
                 if (old != null && Files.isRegularFile(old)) {
                     boolean wasOff = now.equals(off);
@@ -336,7 +336,7 @@ public final class JarSwapper {
                     } else if (Files.exists(jar) && removal) {
                         Path out = findRemovedJars(replaced);
                         Files.createDirectories(out);
-                        Files.move(jar, out.resolve(file), StandardCopyOption.REPLACE_EXISTING);
+                        setAside(jar, out.resolve(file), new ArrayList<>());
                         print(file + " left the mods folder for " + out);
                     } else if (Files.exists(jar) && !Files.exists(mods.resolve(file + DISABLED))) {
                         Files.move(jar, mods.resolve(file + DISABLED));
@@ -350,6 +350,18 @@ public final class JarSwapper {
             }
         }
         return failed;
+    }
+
+    private static void setAside(Path from, Path to, List<Move> moved) throws IOException {
+        if (Files.exists(to) && !Files.isSameFile(from, to)) {
+            int number = 1;
+            Path older = to.resolveSibling(to.getFileName() + "." + number);
+            while (Files.exists(older)) {
+                older = to.resolveSibling(to.getFileName() + "." + ++number);
+            }
+            move(to, older, moved);
+        }
+        move(from, to, moved);
     }
 
     private static void move(Path from, Path to, List<Move> moved) throws IOException {
