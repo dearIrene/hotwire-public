@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -64,9 +65,11 @@ public final class AddFirstLook {
     }
 
     static Optional<String> findOtherNames(Path file, ModManifest manifest) {
-        Names names = readNames(file);
         boolean intermediary = "intermediary".equals(
                 FabricLoader.getInstance().getMappingResolver().getCurrentRuntimeNamespace());
+
+        ClassLoader game = AddFirstLook.class.getClassLoader();
+        Names names = readNames(file, name -> intermediary && game.getResource(name + ".class") != null);
         if (intermediary && names == Names.OWN) {
             return Optional.of(Lang.get("hotwire.add.other_names", manifest.name(), "26.1 or newer"));
         }
@@ -82,7 +85,8 @@ public final class AddFirstLook {
         BOTH_OR_NONE
     }
 
-    static Names readNames(Path file) {
+    static Names readNames(Path file, Predicate<String> isHere) {
+        Map<String, Boolean> here = new HashMap<>();
         boolean own = false;
         boolean intermediary = false;
         try (ZipFile zip = new ZipFile(file.toFile())) {
@@ -103,7 +107,8 @@ public final class AddFirstLook {
                         intermediary = true;
                     } else if (!found.group().startsWith("net/minecraft/client/main/")
                             && !found.group().startsWith("net/minecraft/server/Main")
-                            && !found.group().startsWith("net/minecraft/bundler/")) {
+                            && !found.group().startsWith("net/minecraft/bundler/")
+                            && !here.computeIfAbsent(found.group().replaceFirst("[$].*", ""), isHere::test)) {
                         own = true;
                     }
                 }
