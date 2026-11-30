@@ -37,6 +37,11 @@ public final class NextStartQueue {
         }
         try {
             ModManifest manifest = ModJarReader.read(jar).manifest();
+            Optional<String> queued = AddFirstLook.findRefusalWithQueued(manifest, this.queue.getEntries().stream()
+                    .map(entry -> Path.of(entry.stagedJar())).toList());
+            if (queued.isPresent()) {
+                return new ModAdder.Result.Refused(queued.get());
+            }
 
             Path folder = this.installed.findFolderJarOf(manifest.id());
 

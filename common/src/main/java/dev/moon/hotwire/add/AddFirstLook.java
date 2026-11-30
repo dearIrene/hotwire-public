@@ -165,6 +165,20 @@ public final class AddFirstLook {
         return null;
     }
 
+    public static Optional<String> findRefusalWithQueued(ModManifest coming, Collection<Path> queued) {
+        List<ModManifest> together = new ArrayList<>();
+        for (Path jar : queued) {
+            ModManifest one = JarLookup.findManifest(jar);
+            if (one != null && !one.id().equals(coming.id())) {
+                together.add(one);
+            }
+        }
+        together.add(coming);
+        String[] broken = findBrokenAmong(together);
+        return broken == null ? Optional.empty()
+                : Optional.of(Lang.get("hotwire.add.breaks", broken[0], broken[1], broken[2]));
+    }
+
     static @Nullable String findTwice(Collection<ModManifest> asked) {
         Set<String> seen = new HashSet<>();
         for (ModManifest one : asked) {

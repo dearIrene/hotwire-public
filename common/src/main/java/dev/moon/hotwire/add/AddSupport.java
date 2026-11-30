@@ -119,6 +119,12 @@ public final class AddSupport implements ModAdder.Engine {
                 journal.end(ActionJournal.Outcome.REFUSED, "installed");
                 return new ModAdder.Result.Refused(Lang.get("hotwire.add.queue.installed", read.name()));
             }
+            Optional<String> queued = AddFirstLook.findRefusalWithQueued(read, this.queue.getEntries().stream()
+                    .map(entry -> Path.of(entry.stagedJar())).toList());
+            if (queued.isPresent()) {
+                journal.end(ActionJournal.Outcome.REFUSED, "breaks a queued one");
+                return new ModAdder.Result.Refused(queued.get());
+            }
             ModManifest manifest = this.queueJar(jar);
             journal.end(ActionJournal.Outcome.QUEUED, manifest.id());
             return new ModAdder.Result.Queued(manifest.id(), Lang.get("hotwire.add.queued", manifest.name(),
