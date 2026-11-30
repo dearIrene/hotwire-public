@@ -288,12 +288,17 @@ public final class Wrappers {
     private int reachThroughAField(Object value, IdentityHashMap<Object, Integer> known) {
         int rests = NONE_OPEN;
         boolean isOfTheMods = this.isOfTheMods(value.getClass());
+        boolean asked = this.open.size() == 1;
         for (FieldSlots.Slot field : Fields.getReferenceFields(value.getClass(), false)) {
             if (!isOfTheMods && this.isOfTheMods(field.getType()) && this.isAddedByTheirMixin(field)) {
                 continue;
             }
             try {
-                rests = Math.min(rests, this.reach(field.get(value), known));
+                Object held = field.get(value);
+                if (asked && isRegistry(held)) {
+                    continue;
+                }
+                rests = Math.min(rests, this.reach(held, known));
                 if (this.reached) {
                     return NONE_OPEN;
                 }
@@ -302,6 +307,10 @@ public final class Wrappers {
         }
         this.reached = false;
         return rests;
+    }
+
+    static boolean isRegistry(@Nullable Object held) {
+        return held instanceof Collection<?> || held instanceof Map<?, ?>;
     }
 
     private static volatile Function<String, Set<String>> targetsOf = mod -> Set.of();
