@@ -297,11 +297,12 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         }
 
         Set<String> off = parts == null ? Set.of() : parts.runner().getSwitcher().getOff();
+
+        CloseGuard.watch(Thread.currentThread(), !off.isEmpty());
         this.disabled.close();
 
         Tripwire.closeAll();
         this.units.runGameStopping(off);
-        CloseGuard.watch(Thread.currentThread(), !off.isEmpty());
         if (parts != null) {
             parts.instrumentation().removeTransformer(parts.loadTimeMixer());
         }
