@@ -215,6 +215,8 @@ public final class FieldReferences {
                     stale);
         } finally {
             hold.run();
+
+            this.refreshFinalReaders();
         }
     }
 
@@ -339,6 +341,8 @@ public final class FieldReferences {
             if (!move.joined()) {
                 this.movingStatics.removeIf(one -> one.refersTo(owner));
                 this.unsureStatics.removeIf(one -> one.refersTo(owner));
+
+                this.notSetUp.add(owner);
             } else if (!Fields.isWhole(owner)) {
                 this.unsureStatics.add(move.owner());
             } else if (CollectionReferences.canMove(owner)) {

@@ -49,7 +49,7 @@ final class LookRoots {
 
         Set<String> patched = new HashSet<>(targets);
         for (String mod : mods) {
-            this.findTalksTo(mod, used.getOrDefault(mod, Set.of()), loaded, mods, on)
+            this.findTalksTo(mod, used.getOrDefault(mod, Set.of()), loaded, mods, on, every)
                     .forEach(other -> patched.addAll(this.mixinTargets.apply(other)));
         }
         List<Object> holders = findHolders(entities, patched);
@@ -60,6 +60,7 @@ final class LookRoots {
 
         List<String> staying = classesOf.keySet().stream().filter(other -> (every || !mods.contains(other))
                 && !other.equals(GameNames.HOTWIRE) && (Owners.isLibrary(other)
+                        || (every && other.startsWith(LoadedClasses.NESTED))
                         || (on.test(other) && Owners.isRecordedMod(other)))).toList();
 
         Map<String, List<Class<?>>> initialized = new HashMap<>();
@@ -71,7 +72,7 @@ final class LookRoots {
             Set<String> names = used.getOrDefault(mod, Set.of());
             names.stream().map(loaded::get).filter(Objects::nonNull).filter(others).forEach(statics::add);
 
-            Set<String> talked = this.findTalksTo(mod, names, loaded, mods, on);
+            Set<String> talked = this.findTalksTo(mod, names, loaded, mods, on, every);
 
             List<String> talksTo = List.copyOf(talked);
             staying.forEach(talked::add);
@@ -121,7 +122,7 @@ final class LookRoots {
     }
 
     private Set<String> findTalksTo(String mod, Set<String> names, Map<String, Class<?>> loaded,
-            Collection<String> mods, Predicate<String> on) {
+            Collection<String> mods, Predicate<String> on, boolean every) {
         Set<String> owners = new HashSet<>();
         Set<String> candidates = new HashSet<>(this.handedTo.apply(mod));
         for (String name : names) {
@@ -132,7 +133,7 @@ final class LookRoots {
             }
         }
         for (String owner : candidates) {
-            if (!owner.equals(mod) && !mods.contains(owner)
+            if (!owner.equals(mod) && (every || !mods.contains(owner))
                     && ((Owners.isRecordedMod(owner) && on.test(owner))
                     || Owners.isLibrary(owner))) {
                 owners.add(owner);
