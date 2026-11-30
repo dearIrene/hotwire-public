@@ -6,13 +6,19 @@ import dev.moon.hotwire.jar.JarKind;
 import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.ui.Lang;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.Version;
@@ -22,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 public final class AddFirstLook {
     private static final Pattern VERSION = Pattern.compile("\\d+\\.\\d+(?:\\.\\d+)?");
+    private static final Pattern GAME_CLASS = Pattern.compile("net/minecraft/(?:(class_\\d+)|[a-z_]+/[A-Za-z_$/]*)");
 
     private AddFirstLook() {
     }
@@ -44,7 +51,65 @@ public final class AddFirstLook {
             return Optional.of(other);
         }
         ModManifest manifest = JarLookup.findManifest(file);
-        return manifest == null ? Optional.empty() : findForThisGame(manifest);
+        if (manifest == null) {
+            return Optional.empty();
+        }
+        Optional<String> refused = findForThisGame(manifest);
+        return refused.isPresent() ? refused : findOtherNames(file, manifest);
+    }
+
+    static Optional<String> findOtherNames(Path file, ModManifest manifest) {
+        Names names = readNames(file);
+        boolean intermediary = "intermediary".equals(
+                FabricLoader.getInstance().getMappingResolver().getCurrentRuntimeNamespace());
+        if (intermediary && names == Names.OWN) {
+            return Optional.of(Lang.get("hotwire.add.other_names", manifest.name(), "26.1 or newer"));
+        }
+        if (!intermediary && names == Names.INTERMEDIARY) {
+            return Optional.of(Lang.get("hotwire.add.other_names", manifest.name(), "1.21.11 or older"));
+        }
+        return Optional.empty();
+    }
+
+    enum Names {
+        OWN,
+        INTERMEDIARY,
+        BOTH_OR_NONE
+    }
+
+    static Names readNames(Path file) {
+        boolean own = false;
+        boolean intermediary = false;
+        try (ZipFile zip = new ZipFile(file.toFile())) {
+            for (ZipEntry entry : Collections.list(zip.entries())) {
+                if (own && intermediary) {
+                    break;
+                }
+                if (!entry.getName().endsWith(".class")) {
+                    continue;
+                }
+                String text;
+                try (InputStream in = zip.getInputStream(entry)) {
+                    text = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+                }
+                Matcher found = GAME_CLASS.matcher(text);
+                while (!(own && intermediary) && found.find()) {
+                    if (found.group(1) != null) {
+                        intermediary = true;
+                    } else if (!found.group().startsWith("net/minecraft/client/main/")
+                            && !found.group().startsWith("net/minecraft/server/Main")
+                            && !found.group().startsWith("net/minecraft/bundler/")) {
+                        own = true;
+                    }
+                }
+            }
+        } catch (IOException e) {
+            return Names.BOTH_OR_NONE;
+        }
+        if (own == intermediary) {
+            return Names.BOTH_OR_NONE;
+        }
+        return own ? Names.OWN : Names.INTERMEDIARY;
     }
 
     private static Optional<String> findForThisGame(ModManifest manifest) {

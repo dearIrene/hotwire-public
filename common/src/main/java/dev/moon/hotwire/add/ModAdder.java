@@ -29,6 +29,7 @@ import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.switching.PlayerMessages;
 import dev.moon.hotwire.switching.SwitchApplier;
 import dev.moon.hotwire.switching.SwitchTimes;
+import dev.moon.hotwire.switching.UnloadedDryRun;
 import dev.moon.hotwire.ui.AddMode;
 import dev.moon.hotwire.ui.AddPreview;
 import dev.moon.hotwire.ui.Lang;
@@ -113,6 +114,9 @@ public final class ModAdder {
             return false;
         }
 
+        default void restoreJars(List<String> order) {
+        }
+
         default Set<String> findQueuedIds() {
             return Set.of();
         }
@@ -163,6 +167,8 @@ public final class ModAdder {
 
     private final Map<Path, Set<String>> contents = new ConcurrentHashMap<>();
 
+    private final Set<String> outAfterFailure = ConcurrentHashMap.newKeySet();
+
     private final Map<String, List<Path>> setAside = new ConcurrentHashMap<>();
     private @Nullable CarriedLibraries carriedLibraries;
     private boolean savingReads;
@@ -170,6 +176,8 @@ public final class ModAdder {
     private static final int MOST_NESTED_NAMED = 3;
     private static final Logger LOGGER = LoggerFactory.getLogger(ModAdder.class);
 
+    private static final Set<String> STARTS = Set.of("main", "client", "server", "preLaunch", "yumi:init",
+            "yumi:client_init");
     private static final Duration ENTRYPOINT_WAIT = Duration.ofSeconds(90);
     private static final int FRAMES_BEFORE_SERVER = 2;
     private static final Duration FRAMES_WAIT = Duration.ofSeconds(5);
@@ -331,7 +339,13 @@ public final class ModAdder {
                     : Lang.get("hotwire.add.makes", String.join(", ", reopen.content())));
             return AddPreview.reopen(name, version, lines);
         }
-        return AddPreview.ofReady(name, version, lines, List.of());
+
+        List<String> late = new ArrayList<>();
+        for (Part part : found.values()) {
+            ContentScan.findLateConstructorHooks(this.scanOwn(part.path()), target -> this.engine.findLoaded(target)
+                    != null).stream().filter(named -> !late.contains(named)).forEach(late::add);
+        }
+        return AddPreview.ofReady(name, version, lines, late);
     }
 
     private boolean isComponentListShut(List<ModJar> parts) {
@@ -513,6 +527,26 @@ public final class ModAdder {
         }
     }
 
+    private @Nullable Part findStartedByAnother(Map<String, Part> parts) {
+        for (Part part : parts.values()) {
+            ModManifest manifest = part.jar().manifest();
+            Set<String> keys = manifest.entrypoints().keySet();
+            if (keys.isEmpty() || keys.stream().anyMatch(STARTS::contains)) {
+                continue;
+            }
+            Set<String> needed = manifest.getRelation(ModManifest.Relation.DEPENDS).keySet();
+            boolean hostComes = parts.values().stream().anyMatch(other -> !other.equals(part)
+                    && needed.contains(other.jar().manifest().id())
+                    && other.jar().manifest().entrypoints().keySet().stream().anyMatch(STARTS::contains));
+            if (!hostComes && !this.readContent(part.path()).isEmpty()) {
+                LOGGER.info("[Hotwire] {} makes {} and starts only under {}: it goes in at the next start",
+                        manifest.id(), this.readContent(part.path()), keys);
+                return part;
+            }
+        }
+        return null;
+    }
+
     private @Nullable Result refuse(AddDecision decision, Map<String, Part> parts) {
         return switch (decision) {
             case AddDecision.Ready ready -> null;
@@ -583,6 +617,9 @@ public final class ModAdder {
             return new AddDecision.Later(Lang.get("hotwire.add.later.start_only",
                     startOnly.equals(manifest.id()) ? name : startOnly));
         }
+        if (parts.keySet().stream().anyMatch(this.outAfterFailure::contains)) {
+            return new AddDecision.Later(Lang.get("hotwire.add.later.taken_back", name));
+        }
         List<ModJar> jars = parts.values().stream().map(Part::jar).toList();
         if (LoaderModList.findNewLanguageAdapter(jars.stream().map(ModJar::manifest).toList(),
                 type -> jarPaths.stream().anyMatch(jarPath -> ContentScan.isQuietAdapter(this.scan(jarPath), type)))
@@ -601,8 +638,11 @@ public final class ModAdder {
         StartOnly startOnlyMixin = this.findStartOnlyMixin(brought);
         if (startOnlyMixin != null) {
             return new AddDecision.Later(this.describeBecause(name, startOnlyMixin.jar(),
-                    startOnlyMixin.kind().equals("attributes") ? "hotwire.add.later.attributes"
-                            : "hotwire.add.later.codecs"));
+                    switch (startOnlyMixin.kind()) {
+                        case "attributes" -> "hotwire.add.later.attributes";
+                        case "synched data" -> "hotwire.add.later.synched_data";
+                        default -> "hotwire.add.later.codecs";
+                    }));
         }
         for (Part part : parts.values()) {
             Optional<String> missing = AddDependencies.findMissingRefusal(part.jar());
@@ -615,6 +655,10 @@ public final class ModAdder {
                 return new AddDecision.Later(Lang.get("hotwire.add.later.running", part.jar().manifest().name()),
                         widener.get());
             }
+        }
+        Part hosted = this.findStartedByAnother(parts);
+        if (hosted != null) {
+            return new AddDecision.Later(Lang.get("hotwire.add.later.hosted", hosted.jar().manifest().name()));
         }
         SwitchPlan plan = AddDependencies.planOn(this.engine.makePlannerFor(this.engine.makeGraphWith(jars), false,
                         findIds(jars)),
@@ -650,11 +694,26 @@ public final class ModAdder {
                     && parts.values().stream().anyMatch(part -> WorldData.hasWorldData(part.path()))) {
                 content.add(Lang.get("hotwire.add.world_data"));
             }
-            if (!content.isEmpty() || this.listensForClientStart(jarPaths)) {
+            if (!content.isEmpty() || this.listensForClientStart(jarPaths)
+                    || this.hasWorldObjectHooks(parts.values())) {
                 return new AddDecision.Reopen(content, libraries);
             }
         }
         return new AddDecision.Ready(libraries);
+    }
+
+    private boolean hasWorldObjectHooks(Collection<Part> parts) {
+        SwitchApplier.Game game = this.engine.getApplier().getGame();
+        for (Part part : parts) {
+            for (String target : ContentScan.findConstructorHookTargets(this.scanOwn(part.path()),
+                    name -> this.engine.findLoaded(name) != null)) {
+                Class<?> loaded = this.engine.findLoaded(target);
+                if (loaded != null && game.isWorldObject(loaded)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public Result add(List<Path> jarPaths, Function<String, String> nameOf, Set<String> leaving,
@@ -729,6 +788,18 @@ public final class ModAdder {
             return new Result.Refused(refusedBefore + undo.run());
         }
 
+        List<UnloadedDryRun.Fault> faults = UnloadedDryRun.run(this.engine.getApplier(), Set.copyOf(ids));
+        if (!faults.isEmpty()) {
+            UnloadedDryRun.Fault first = faults.getFirst();
+            LOGGER.info("[Hotwire] the add of {} is refused: {} would not take its patches: {}", ids,
+                    first.className(), first.why());
+            String simple = first.className().substring(first.className().lastIndexOf('/') + 1);
+            String said = first.beside().isEmpty() ? Lang.get("hotwire.add.refused.patch", name, simple)
+                    : Lang.get("hotwire.add.refused.clash", name, String.join(", ", first.beside().stream()
+                            .map(nameOf).toList()), simple);
+            return new Result.Refused(said + undo.run());
+        }
+
         if (!leaving.isEmpty()) {
             for (Part part : parts.values()) {
                 Result failed = this.joinModList(part, undo);
@@ -763,6 +834,11 @@ public final class ModAdder {
                 this.engine.getApplier().holdRedefinitionWith(hold::begin);
                 try {
                     this.engine.showAddStep(2);
+
+                    SwitchPlan coming = this.engine.getSwitcher().planOn(ids);
+                    if (!coming.isRefused()) {
+                        this.engine.restoreJars(coming.order().stream().filter(id -> !ids.contains(id)).toList());
+                    }
                     switched = this.engine.getSwitcher().turnOn(ids);
                     SwitchTimes.mark("add: switch on");
                 } finally {
@@ -822,10 +898,12 @@ public final class ModAdder {
                             + Lang.get("hotwire.add.start_failed_stays"), e, true);
                 }
                 tookBack = true;
+                tellGoingIfToldFine(ids, started);
                 return this.backOut(ids, name, cause, grew, undo, e, parts.values());
             } catch (InterruptedException e) {
                 hold.pauseGame();
                 tookBack = true;
+                tellGoingIfToldFine(ids, started);
                 Result back = this.backOut(ids, name, e, grew, undo, e, parts.values());
                 Thread.currentThread().interrupt();
                 return back;
@@ -845,6 +923,13 @@ public final class ModAdder {
             LifecycleListeners.endStarting(ids);
             this.reloads.endAssetWait();
             SwitchTimes.end("the add of " + ids);
+        }
+    }
+
+    private static void tellGoingIfToldFine(List<String> ids, @Nullable CompletableFuture<?> started) {
+        if (isToldFine(started)) {
+            LifecycleListeners.endStarting(ids);
+            LifecycleListeners.prepareOff(ids);
         }
     }
 
@@ -881,6 +966,7 @@ public final class ModAdder {
             return new Result.Failed(failed + " " + Lang.get("hotwire.add.start_failed_stays"), failure, true);
         }
         ids.forEach(GameRegistrations.getJournal()::forget);
+        this.outAfterFailure.addAll(ids);
         String stays = grew.isEmpty() ? "" : " " + Lang.get("hotwire.add.start_failed_entries",
                 String.join(", ", grew));
 

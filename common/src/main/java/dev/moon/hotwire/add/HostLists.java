@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -45,10 +46,14 @@ public final class HostLists {
     private HostLists() {
     }
 
+    private static final Set<String> SCREENS_DUE = ConcurrentHashMap.newKeySet();
+
     public static void listMissing(Collection<String> cameOn, Executor game) {
-        if (!cameOn.contains("modmenu") || LifecycleListeners.findStarting().contains("modmenu")) {
+        if (!FabricLoader.getInstance().isModLoaded("modmenu")
+                || LifecycleListeners.findStarting().contains("modmenu")) {
             return;
         }
+        boolean menuBack = cameOn.contains("modmenu");
         game.execute(() -> {
             ClassLoader loader = HostLists.class.getClassLoader();
             Class<?> menu = find(loader, MENU);
@@ -57,10 +62,19 @@ public final class HostLists {
             }
             try {
                 Map<String, Object> listed = readMap(menu, "MODS");
-                FabricLoader.getInstance().getAllMods().stream()
+                List<ModContainer> missing = (menuBack ? FabricLoader.getInstance().getAllMods().stream()
+                        : cameOn.stream().flatMap(id -> FabricLoader.getInstance().getModContainer(id).stream()))
                         .filter(mod -> !listed.containsKey(mod.getMetadata().getId()))
-                        .sorted(Comparator.comparingInt(HostLists::countContainers))
-                        .forEach(mod -> listInMenu(loader, mod.getMetadata().getId(), mod));
+                        .sorted(Comparator.comparingInt(HostLists::countContainers)).toList();
+                missing.forEach(mod -> listInMenu(loader, mod.getMetadata().getId(), mod));
+
+                for (ModContainer mod : missing) {
+                    moveUnderParent(menu, loader, mod.getMetadata().getId());
+                }
+                List<String> due = SCREENS_DUE.stream().filter(id -> !LoaderModList.isHidden(id)).toList();
+                if (!due.isEmpty()) {
+                    refreshScreens(due);
+                }
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 LOGGER.warn("[Hotwire] the mods added while Mod Menu was off could not be listed in it; they show"
                         + " there after a restart", e);
@@ -82,11 +96,21 @@ public final class HostLists {
         if (menu == null) {
             return;
         }
+        if (LoaderModList.isHidden("modmenu")) {
+            SCREENS_DUE.addAll(ids);
+            return;
+        }
         for (String id : ids) {
             try {
-                if (readMap(menu, "MODS").containsKey(id)) {
-                    Class<?> api = Class.forName(MENU_API, true, game);
-                    addScreens(menu, api, findNoScreen(game), id, makeEntrypoints("modmenu", id, api));
+                if (LoaderModList.isHidden(id) || !readMap(menu, "MODS").containsKey(id)) {
+                    SCREENS_DUE.add(id);
+                    continue;
+                }
+                SCREENS_DUE.remove(id);
+                Class<?> api = Class.forName(MENU_API, true, game);
+
+                if (!addScreens(menu, api, findNoScreen(game), id, makeEntrypoints("modmenu", id, api))) {
+                    readMap(menu, "configScreenFactories").remove(id);
                 }
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 LOGGER.warn("[Hotwire] {}'s Mod Menu screen could not be read again; it is there after a restart", id,
@@ -223,6 +247,24 @@ public final class HostLists {
             LOGGER.info("[Hotwire] {} is listed in Mod Menu{}", id, screen ? ", with its config screen" : "");
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] {} could not be listed in Mod Menu; it shows there after a restart", id, e);
+        }
+    }
+
+    private static void moveUnderParent(Class<?> menu, ClassLoader game, String id)
+            throws ReflectiveOperationException {
+        Map<String, Object> roots = readMap(menu, "ROOT_MODS");
+        Object mod = roots.get(id);
+        Object parentId = mod == null ? null : mod.getClass().getMethod("getParent").invoke(mod);
+        if (mod == null || parentId == null || id.equals(parentId)) {
+            return;
+        }
+        String declared = String.valueOf(parentId);
+        Object parent = findParent(readMap(menu, "MODS"), declared, LiveNames.findCopiesOf(declared),
+                FabricLoader.getInstance()::isModLoaded);
+        if (parent != null) {
+            roots.remove(id);
+            Class.forName(MULTIMAP, true, game).getMethod("put", Object.class, Object.class)
+                    .invoke(read(menu, "PARENT_MAP"), parent, mod);
         }
     }
 

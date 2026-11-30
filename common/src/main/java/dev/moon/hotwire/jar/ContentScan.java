@@ -427,6 +427,11 @@ public final class ContentScan {
         return all;
     }
 
+    private static final byte[] DEFINE_ID = "defineId".getBytes(StandardCharsets.ISO_8859_1);
+    private static final byte[] DEFINE_ID_INTERMEDIARY = "method_12791".getBytes(StandardCharsets.ISO_8859_1);
+    private static final byte[] SYNCHED_DATA = "net/minecraft/network/syncher/SynchedEntityData"
+            .getBytes(StandardCharsets.ISO_8859_1);
+
     private static boolean contains(byte[] bytes, byte[] part) {
         outer:
         for (int at = 0; at + part.length <= bytes.length; at++) {
@@ -449,6 +454,11 @@ public final class ContentScan {
             if (targets == null) {
                 continue;
             }
+
+            if (contains(bytes, DEFINE_ID_INTERMEDIARY)
+                    || (contains(bytes, DEFINE_ID) && contains(bytes, SYNCHED_DATA))) {
+                return "synched data";
+            }
             boolean network = targets.stream().anyMatch(target -> isNetworkSetUp.test(target.replace('.', '/')));
             for (MethodNode method : node.methods) {
                 for (String aimed : findInjectorMethods(method)) {
@@ -464,6 +474,46 @@ public final class ContentScan {
             }
         }
         return null;
+    }
+
+    public static List<String> findLateConstructorHooks(Classes classes, Predicate<String> isLoaded) {
+        return findConstructorHooks(classes, isLoaded, false).stream()
+                .map(target -> target.substring(target.lastIndexOf('/') + 1)).distinct().sorted().toList();
+    }
+
+    public static List<String> findConstructorHookTargets(Classes classes, Predicate<String> isLoaded) {
+        return findConstructorHooks(classes, isLoaded, true);
+    }
+
+    private static List<String> findConstructorHooks(Classes classes, Predicate<String> isLoaded, boolean any) {
+        Set<String> found = new TreeSet<>();
+        for (byte[] bytes : classes.bytes().values()) {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG
+                    | ClassReader.SKIP_FRAMES);
+            List<String> targets = findMixinTargets(node);
+            if (targets == null) {
+                continue;
+            }
+            List<String> loaded = targets.stream().map(target -> target.replace('.', '/')).filter(isLoaded).toList();
+            if (loaded.isEmpty()) {
+                continue;
+            }
+            for (MethodNode method : node.methods) {
+                boolean atConstructor = findInjectorMethods(method).stream()
+                        .anyMatch(aimed -> aimed.startsWith("<init>"));
+                if (!atConstructor) {
+                    continue;
+                }
+                List<AnnotationNode> injectors = findInjectors(method);
+                boolean replayed = injectors.size() == 1 && injectors.getFirst().desc.equals(INJECT)
+                        && method.desc.equals(CALLBACK_ALONE);
+                if (any || !replayed) {
+                    found.addAll(loaded);
+                }
+            }
+        }
+        return List.copyOf(found);
     }
 
     private static boolean isCallOnlyChatHook(Classes classes, List<String> targets, MethodNode handler) {

@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric.add;
 import dev.moon.hotwire.add.OpenOneConfig;
 import dev.moon.hotwire.add.YumiStarts;
 import dev.moon.hotwire.engine.LifecycleListeners;
+import dev.moon.hotwire.fabric.AddedWords;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.registration.GameHold;
 import dev.moon.hotwire.fabric.screen.HoldFrame;
@@ -90,6 +91,8 @@ final class AddStart {
             }
             Throwable failed = null;
             LifecycleListeners.prepareStart(ids);
+
+            AddedWords.addFor(ids);
             try {
                 for (Runnable start : starts) {
                     start.run();

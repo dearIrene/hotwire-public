@@ -11,6 +11,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -19,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Queue;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -517,9 +519,40 @@ final class ChangedStatics {
         return true;
     }
 
-    private static void copyElements(@Nullable Object old, @Nullable Object made) {
-        if (old != null && made != null && old.getClass().isArray() && old.getClass() == made.getClass()) {
-            System.arraycopy(old, 0, made, 0, Math.min(Array.getLength(old), Array.getLength(made)));
+    @SuppressWarnings({"unchecked", "checkstyle:IllegalCatch", "ReferenceEquality"})
+
+    static void copyElements(@Nullable Object old, @Nullable Object made) {
+        if (old == null || made == null || old == made) {
+            return;
         }
+        if (old.getClass().isArray() && old.getClass() == made.getClass()) {
+            System.arraycopy(old, 0, made, 0, Math.min(Array.getLength(old), Array.getLength(made)));
+            return;
+        }
+        try {
+            if (old instanceof Map<?, ?> was && made instanceof Map<?, ?> now) {
+                Map<Object, Object> into = (Map<Object, Object>) now;
+                for (Map.Entry<?, ?> entry : List.copyOf(was.entrySet())) {
+                    if (!isOfOff(entry.getKey()) && !isOfOff(entry.getValue())) {
+                        into.putIfAbsent(entry.getKey(), entry.getValue());
+                    }
+                }
+            } else if (old instanceof Collection<?> was && made instanceof Collection<?> now
+                    && !(old instanceof Queue<?>)) {
+                Collection<Object> into = (Collection<Object>) now;
+                for (Object element : List.copyOf(was)) {
+                    if (!isOfOff(element) && !into.contains(element)) {
+                        into.add(element);
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            LOGGER.debug("[Hotwire] what {} held could not be carried into the one made again: {}",
+                    old.getClass().getName(), e.toString());
+        }
+    }
+
+    private static boolean isOfOff(@Nullable Object value) {
+        return value != null && Tripwire.isOfOffMod(value.getClass());
     }
 }

@@ -167,7 +167,7 @@ public final class AccessBridge {
                 if (insn instanceof InvokeDynamicInsnNode site
                         && WidenerUses.isOpenedReference(site, node.name, openings)) {
                     MethodNode body = buildReferenceBody((Handle) site.bsmArgs[1],
-                            "lambda$hotwire$reference$" + made++);
+                            "lambda$hotwire$reference$" + made++, Type.getArgumentTypes(site.desc));
                     node.methods.add(body);
                     site.bsmArgs[1] = new Handle(Opcodes.H_INVOKESTATIC, node.name, body.name, body.desc,
                             (node.access & Opcodes.ACC_INTERFACE) != 0);
@@ -176,7 +176,7 @@ public final class AccessBridge {
         }
     }
 
-    private static MethodNode buildReferenceBody(Handle target, String name) {
+    static MethodNode buildReferenceBody(Handle target, String name, Type[] captured) {
         int tag = target.getTag();
         boolean made = tag == Opcodes.H_NEWINVOKESPECIAL;
         List<Type> parameters = new ArrayList<>();
@@ -184,6 +184,9 @@ public final class AccessBridge {
             parameters.add(Type.getObjectType(target.getOwner()));
         }
         parameters.addAll(List.of(Type.getArgumentTypes(target.getDesc())));
+        for (int at = 0; at < captured.length && at < parameters.size(); at++) {
+            parameters.set(at, captured[at]);
+        }
         Type result = made ? Type.getObjectType(target.getOwner()) : Type.getReturnType(target.getDesc());
         MethodNode body = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, name,
                 Type.getMethodDescriptor(result, parameters.toArray(Type[]::new)), null, null);

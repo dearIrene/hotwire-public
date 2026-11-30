@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import net.fabricmc.loader.api.FabricLoader;
@@ -49,6 +50,7 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixins;
+import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.mixin.transformer.Config;
 
 public final class GameClasses implements SwitchApplier.Game {
@@ -209,6 +211,30 @@ public final class GameClasses implements SwitchApplier.Game {
     }
 
     private static final String DEFAULT_REFMAP = "mixin.refmap.json";
+
+    @Override
+    public @Nullable Set<String> findLaunchMixinsOf(String config, String target) {
+        for (Config live : Mixins.getConfigs()) {
+            if (live.getName().equals(config)) {
+                try {
+                    Object known = PrivateField.of(live.getConfig().getClass(), "mixinMapping")
+                            .get(live.getConfig(), Map.class).get(target.replace('/', '.'));
+                    Set<String> names = new TreeSet<>();
+                    if (known instanceof List<?> mixins) {
+                        for (Object mixin : mixins) {
+                            if (mixin instanceof IMixinInfo info) {
+                                names.add(info.getClassName());
+                            }
+                        }
+                    }
+                    return names;
+                } catch (RuntimeException e) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
 
     @Override
     public byte @Nullable [] findConfigBytes(String config) {

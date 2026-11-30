@@ -63,6 +63,7 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
 
         try {
             StartWatch.begin(FabricLoader.getInstance().getGameDir(), StartLoadCheck::isLoaded);
+            StartRevert.listen();
             LostHooks.listen();
             StartTimes.mark("Hotwire's pre-launch begins");
             long began = System.nanoTime();

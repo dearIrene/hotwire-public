@@ -56,6 +56,10 @@ public final class SwitchApplier {
 
         byte @Nullable [] findConfigBytes(String config);
 
+        default @Nullable Set<String> findLaunchMixinsOf(String config, String target) {
+            return null;
+        }
+
         default @Nullable String findPluginRefmap(String config) {
             return null;
         }
@@ -360,7 +364,7 @@ public final class SwitchApplier {
         return this.game.isInWorld();
     }
 
-    Game getGame() {
+    public Game getGame() {
         return this.game;
     }
 
@@ -561,6 +565,14 @@ public final class SwitchApplier {
     byte @Nullable [] findOriginal(String internalName) {
         byte[] replaced = this.replaced.get(internalName);
         return replaced != null ? replaced : this.game.findOriginalBytes(internalName);
+    }
+
+    LaunchDecisions getDecisions() {
+        return this.decisions;
+    }
+
+    @Nullable String findOwnerOfConfig(String config) {
+        return this.ownerOfConfig.get(config);
     }
 
     List<String> findPatching(List<String> configs, Set<String> classes) {

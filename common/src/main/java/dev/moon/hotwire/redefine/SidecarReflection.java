@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 
@@ -310,16 +311,35 @@ public final class SidecarReflection {
 
     private static MethodHandle openAsCaller(IllegalAccessException refused, Unreflect unreflect)
             throws IllegalAccessException {
-        Class<?> caller = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames
+        Class<?> caller = StackWalker.getInstance(Set.of(StackWalker.Option.RETAIN_CLASS_REFERENCE,
+                StackWalker.Option.SHOW_HIDDEN_FRAMES)).walk(frames -> frames
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .filter(type -> type != SidecarReflection.class).findFirst().orElse(null));
+                .filter(type -> type != SidecarReflection.class && type.getClassLoader() != null).findFirst()
+                .orElse(null));
         if (caller == null) {
             throw refused;
         }
         try {
             return unreflect.open(MethodHandles.privateLookupIn(caller, MethodHandles.lookup()));
         } catch (IllegalAccessException notAllowed) {
-            throw refused;
+            if (!caller.isHidden()) {
+                throw refused;
+            }
+        }
+        try {
+            return unreflect.open(MethodHandles.privateLookupIn(caller.getNestHost(), MethodHandles.lookup()));
+        } catch (IllegalAccessException notAllowed) {
+            Class<?> shown = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames
+                    .map(StackWalker.StackFrame::getDeclaringClass)
+                    .filter(type -> type != SidecarReflection.class).findFirst().orElse(null));
+            if (shown == null) {
+                throw refused;
+            }
+            try {
+                return unreflect.open(MethodHandles.privateLookupIn(shown, MethodHandles.lookup()));
+            } catch (IllegalAccessException stillNot) {
+                throw refused;
+            }
         }
     }
 
