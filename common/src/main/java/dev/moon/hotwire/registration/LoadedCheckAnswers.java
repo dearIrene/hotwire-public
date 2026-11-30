@@ -88,10 +88,16 @@ final class LoadedCheckAnswers {
             return;
         }
         Set<Class<?>> read = ConcurrentHashMap.newKeySet();
-        this.every = this.find(mods, pools, read::add);
+        CheckSites found = this.find(mods, pools, read::add);
+        this.every = found;
         this.everyFor = Set.copyOf(mods);
         this.everyRead = read;
         this.caughtUp = true;
+        listFields(found.lookers());
+    }
+
+    private static void listFields(List<Class<?>> lookers) {
+        lookers.forEach(type -> Fields.getReferenceFields(type, true));
     }
 
     void readAhead(Collection<String> mods, @Nullable ConstantPools pools, Predicate<Class<?>> others) {
@@ -187,6 +193,7 @@ final class LoadedCheckAnswers {
         lookers.addAll(more.lookers());
         CheckSites merged = new CheckSites(asks, lookers);
         this.every = merged;
+        listFields(more.lookers());
         return merged;
     }
 
