@@ -77,7 +77,7 @@ public final class WorldBackups {
         try {
             for (Path file : list(backups)) {
                 String name = file.getFileName().toString();
-                if (name.endsWith(".zip") && name.contains("_" + level)) {
+                if (isBackupOf(name, level)) {
                     count++;
                     bytes += findFileSize(file);
                 }
@@ -88,11 +88,16 @@ public final class WorldBackups {
         return new Copies(backups, count, bytes);
     }
 
+    static boolean isBackupOf(String name, String level) {
+        return name.endsWith(".zip")
+                && (name.contains("_" + level) || name.contains("_" + level.replaceAll("[./\"]", "_")));
+    }
+
     public static List<Path> deleteNewZips(Path backups, Set<Path> before, String level) throws IOException {
         List<Path> deleted = new ArrayList<>();
         for (Path file : list(backups)) {
             String name = file.getFileName().toString();
-            if (!before.contains(file) && name.endsWith(".zip") && name.contains("_" + level)) {
+            if (!before.contains(file) && isBackupOf(name, level)) {
                 Files.deleteIfExists(file);
                 deleted.add(file);
             }

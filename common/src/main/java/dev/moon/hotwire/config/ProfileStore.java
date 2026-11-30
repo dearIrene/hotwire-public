@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -307,8 +306,11 @@ public final class ProfileStore {
 
     private void write() throws IOException {
         if (this.unread) {
-            Files.copy(this.file, this.file.resolveSibling(this.file.getFileName() + ".unread"),
-                    StandardCopyOption.REPLACE_EXISTING);
+            Path copy = this.file.resolveSibling(this.file.getFileName() + ".unread");
+            for (int number = 2; Files.exists(copy); number++) {
+                copy = this.file.resolveSibling(this.file.getFileName() + ".unread." + number);
+            }
+            Files.copy(this.file, copy);
             this.unread = false;
         }
         List<String> lines = new ArrayList<>(HEAD);

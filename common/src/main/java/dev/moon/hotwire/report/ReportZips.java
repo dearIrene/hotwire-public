@@ -62,6 +62,13 @@ public final class ReportZips {
     }
 
     public Optional<CrashWords> findLastSessionCrash() {
+        Optional<CrashWords> words = this.findLastSessionWords();
+
+        this.replaceable = null;
+        return words;
+    }
+
+    private Optional<CrashWords> findLastSessionWords() {
         return this.reports.findLastSessionCrash().map(crash -> crash.getFileName().toString().equals(FreezeDump.FILE)
                 ? new CrashWords(this.write(Lang.get("hotwire.report.file.last_freeze"), "The game froze last session,"
                         + " and its threads are in " + crash.getFileName() + ".", List.of(), false),
@@ -140,7 +147,8 @@ public final class ReportZips {
         try {
             Files.createDirectories(sending);
             try (Stream<Path> old = Files.list(sending)) {
-                for (Path file : old.filter(Files::isRegularFile).toList()) {
+                for (Path file : old.filter(Files::isRegularFile)
+                        .filter(file -> String.valueOf(file.getFileName()).startsWith("Hotwire ")).toList()) {
                     Files.delete(file);
                 }
             }
