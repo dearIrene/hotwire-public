@@ -333,12 +333,16 @@ public final class CrashGuard {
             if (frames.size() >= FRAMES) {
                 break;
             }
+            StackTraceElement deeper = null;
             for (StackTraceElement element : findFramesAbove(at)) {
                 try {
-                    frames.add(new CallerOwner.Frame(Class.forName(element.getClassName(), false, game),
-                            element.getMethodName()));
+                    Class<?> type = Class.forName(element.getClassName(), false, game);
+                    if (!isRunningOriginal(type, deeper)) {
+                        frames.add(new CallerOwner.Frame(type, element.getMethodName()));
+                    }
                 } catch (ClassNotFoundException | LinkageError e) {
                 }
+                deeper = element;
             }
         }
         CallerOwner.Owner owner = Owners.findOwnerOf(frames);
@@ -413,11 +417,17 @@ public final class CrashGuard {
     private static @Nullable String findMergedOwnerOf(Throwable thrown) {
         ClassLoader game = CrashGuard.class.getClassLoader();
         boolean gameInside = false;
+        StackTraceElement deeper = null;
         for (StackTraceElement element : findFramesAbove(thrown)) {
+            StackTraceElement inside = deeper;
+            deeper = element;
             Class<?> type;
             try {
                 type = Class.forName(element.getClassName(), false, game);
             } catch (ClassNotFoundException | LinkageError e) {
+                continue;
+            }
+            if (isRunningOriginal(type, inside)) {
                 continue;
             }
             if (Owners.isRecordedMod(Owners.findModOf(type))) {
@@ -445,6 +455,11 @@ public final class CrashGuard {
             gameInside |= !merged && type.getClassLoader() != null && !PLATFORM.equals(type.getClassLoader());
         }
         return null;
+    }
+
+    private static boolean isRunningOriginal(Class<?> type, @Nullable StackTraceElement inside) {
+        return inside != null && inside.getMethodName().startsWith("mixinextras$bridge$")
+                && Owners.isRecordedMod(Owners.findModOf(type));
     }
 
     private static final ClassLoader PLATFORM = ClassLoader.getPlatformClassLoader();
