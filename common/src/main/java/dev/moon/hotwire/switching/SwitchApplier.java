@@ -71,6 +71,10 @@ public final class SwitchApplier {
         default void restoreConfigs(Set<String> names, Map<String, byte[]> before) {
         }
 
+        default Runnable dropLaunchMixins(Set<String> configs) {
+            return () -> { };
+        }
+
         String getSide();
 
         default boolean isInWorld() {
@@ -327,18 +331,25 @@ public final class SwitchApplier {
         }
         boolean atLaunch = this.onAtLaunch.contains(id);
         Map<String, byte[]> before = this.game.useConfigs(configs);
+
+        Set<String> launched = new TreeSet<>(configs.keySet());
+        if (old != null) {
+            launched.addAll(old.configs());
+        }
+        Runnable putBack = this.game.dropLaunchMixins(launched);
         this.learn(id, mixins);
         this.onAtLaunch.remove(id);
         this.on = this.makeOnState(this.on.mods());
-        return new Adoption(id, old, atLaunch, Set.copyOf(configs.keySet()), before, targets);
+        return new Adoption(id, old, atLaunch, Set.copyOf(configs.keySet()), before, targets, putBack);
     }
 
     public record Adoption(String id, @Nullable ModMixins mixins, boolean atLaunch, Set<String> configs,
-            Map<String, byte[]> configsBefore, Set<String> targets) {
+            Map<String, byte[]> configsBefore, Set<String> targets, Runnable putBack) {
     }
 
     public synchronized void revertAdoption(Adoption adoption) {
         this.game.restoreConfigs(adoption.configs(), adoption.configsBefore());
+        adoption.putBack().run();
         this.forget(adoption.id());
         ModMixins mixins = adoption.mixins();
         if (mixins != null) {

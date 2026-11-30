@@ -12,9 +12,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.tree.ClassNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.FabricUtil;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
@@ -52,6 +55,52 @@ public final class MixinInternals {
         return false;
     }
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(MixinInternals.class);
+
+    private static volatile @Nullable Object boundProcessor;
+
+    public static List<IMixinConfig> findLiveConfigs() {
+        List<IMixinConfig> live = new ArrayList<>();
+        try {
+            Object processor = boundProcessor;
+            if (processor == null) {
+                Object transformer = MixinEnvironment.getCurrentEnvironment().getActiveTransformer();
+                Object mixins = unwrap(Objects.requireNonNull(transformer));
+                processor = PrivateField.of(mixins.getClass(), "processor").get(mixins, Object.class);
+            }
+            for (Object config : PrivateField.of(processor.getClass(), "configs").get(processor, List.class)) {
+                if (config instanceof IMixinConfig made) {
+                    live.add(made);
+                }
+            }
+        } catch (RuntimeException e) {
+            LOGGER.warn("[Hotwire] the configs of the game's Mixin could not be read", e);
+        }
+        return live;
+    }
+
+    public static Runnable dropMixinsOf(Set<String> configs) {
+        List<Runnable> back = new ArrayList<>();
+        try {
+            for (IMixinConfig live : findLiveConfigs()) {
+                if (!configs.contains(live.getName())) {
+                    continue;
+                }
+                @SuppressWarnings("unchecked")
+                Map<Object, Object> targets = PrivateField.of(live.getClass(), "mixinMapping").get(live, Map.class);
+                for (Map.Entry<Object, Object> entry : targets.entrySet()) {
+                    Object old = entry.getValue();
+                    entry.setValue(new ArrayList<>());
+                    back.add(() -> entry.setValue(old));
+                }
+            }
+        } catch (RuntimeException e) {
+            LOGGER.warn("[Hotwire] the mixins of {} could not be taken out of the game's Mixin", configs, e);
+        }
+        LOGGER.info("[Hotwire] the game's Mixin holds no mixin of {} for {} classes now", configs, back.size());
+        return () -> back.forEach(Runnable::run);
+    }
+
     private final String sessionId;
     private final List<String> configs;
     private final Object argsGenerator;
@@ -87,6 +136,7 @@ public final class MixinInternals {
         }
         Object mixins = unwrap(transformer);
         Object processor = PrivateField.of(mixins.getClass(), "processor").get(mixins, Object.class);
+        boundProcessor = processor;
         String session = PrivateField.of(processor.getClass(), "sessionId").get(processor, String.class);
         List<String> names = new ArrayList<>();
         Map<String, String> modIdOf = new HashMap<>();
