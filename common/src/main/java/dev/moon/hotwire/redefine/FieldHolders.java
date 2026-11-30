@@ -101,6 +101,8 @@ public final class FieldHolders {
             }
         }, ClassReader.SKIP_CODE);
         ADDED_BY_NAME.put(Type.getInternalName(target), Set.copyOf(names));
+
+        holderBytes = Adoption.rewrite(holderBytes, Linker.getAdopted());
         MethodHandles.Lookup lookup = host.defineHiddenClass(holderBytes, true,
                 MethodHandles.Lookup.ClassOption.NESTMATE);
         Class<?> type = lookup.lookupClass();
