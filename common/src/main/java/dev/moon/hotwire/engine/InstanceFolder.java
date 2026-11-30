@@ -5,7 +5,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
@@ -18,6 +19,8 @@ public final class InstanceFolder {
 
     private static final String WHERE = "where.txt";
     private static final List<String> MOVED = List.of("replaced", "taken-out");
+
+    private static final Duration UNUSED_FOR = Duration.ofDays(30);
     private static @Nullable Path found;
 
     private InstanceFolder() {
@@ -80,8 +83,8 @@ public final class InstanceFolder {
             Path to = apart.resolve(folder);
             Files.createDirectories(to);
             for (Path file : list(from)) {
-                if (Files.isRegularFile(file)) {
-                    Files.move(file, to.resolve(file.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                if (Files.isRegularFile(file) && !Files.exists(to.resolve(file.getFileName()))) {
+                    Files.move(file, to.resolve(file.getFileName()));
                 }
             }
             if (list(from).isEmpty()) {
@@ -97,6 +100,7 @@ public final class InstanceFolder {
             Path where = folder.resolve(WHERE);
             try {
                 if (!folder.equals(apart) && Files.isRegularFile(where)
+                        && isLongUnused(Files.getLastModifiedTime(where).toInstant(), Instant.now())
                         && isGone(Path.of(Files.readString(where, StandardCharsets.UTF_8).strip()))) {
                     deleteTree(folder);
                 }
@@ -104,6 +108,10 @@ public final class InstanceFolder {
                 LOGGER.debug("[Hotwire] {} could not be cleared: {}", folder, e.toString());
             }
         }
+    }
+
+    static boolean isLongUnused(Instant lastStart, Instant now) {
+        return lastStart.plus(UNUSED_FOR).isBefore(now);
     }
 
     private static boolean isGone(Path mods) {

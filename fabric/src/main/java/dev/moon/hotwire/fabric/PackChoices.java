@@ -19,6 +19,8 @@ public final class PackChoices {
     private static volatile @Nullable List<String> chosen;
     private static volatile @Nullable List<String> incompatible;
 
+    private static volatile Set<String> failed = Set.of();
+
     private PackChoices() {
     }
 
@@ -44,6 +46,7 @@ public final class PackChoices {
         options.resourcePacks.addAll(packs);
         options.incompatibleResourcePacks.clear();
         options.incompatibleResourcePacks.addAll(allowed);
+        failed = Set.copyOf(packs);
         LOGGER.warn("[Hotwire] a resource reload failed after a mod change; the game turned the packs off for this"
                 + " session, and the player's choice of {} stays in options.txt", packs.size());
         if (!packs.isEmpty()) {
@@ -70,13 +73,14 @@ public final class PackChoices {
         }
         Collection<String> selected = repository.getSelectedIds();
         List<String> back = game.options.resourcePacks.stream()
-                .filter(id -> repository.isAvailable(id) && !selected.contains(id)).toList();
+                .filter(id -> repository.isAvailable(id) && !selected.contains(id) && !failed.contains(id)).toList();
         if (back.isEmpty()) {
             return;
         }
         Set<String> wanted = new LinkedHashSet<>();
         selected.stream().filter(id -> !game.options.resourcePacks.contains(id)).forEach(wanted::add);
-        game.options.resourcePacks.stream().filter(repository::isAvailable).forEach(wanted::add);
+        game.options.resourcePacks.stream().filter(id -> repository.isAvailable(id) && !failed.contains(id))
+                .forEach(wanted::add);
         repository.setSelected(wanted);
         LOGGER.info("[Hotwire] the packs the player chose are on again: {}", back);
     }
