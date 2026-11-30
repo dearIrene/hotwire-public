@@ -21,10 +21,11 @@ public final class CloseGuard {
                 long lastBusy = began;
                 while (closing.isAlive() && !isDestroying()) {
                     long now = System.nanoTime();
-                    if (closing.getState() == Thread.State.RUNNABLE || isServerRunning()) {
+                    boolean saving = isServerRunning();
+                    if (closing.getState() == Thread.State.RUNNABLE || saving) {
                         lastBusy = now;
                     }
-                    if (isGivenUp(now - began, now - lastBusy)) {
+                    if (isGivenUp(now - began, now - lastBusy, saving)) {
                         break;
                     }
                     Thread.sleep(100);
@@ -69,8 +70,8 @@ public final class CloseGuard {
         return out.toString();
     }
 
-    static boolean isGivenUp(long waited, long quiet) {
-        return waited > LONGEST.toNanos() || (waited > CLOSING.toNanos() && quiet > QUIET.toNanos());
+    static boolean isGivenUp(long waited, long quiet, boolean saving) {
+        return !saving && (waited > LONGEST.toNanos() || (waited > CLOSING.toNanos() && quiet > QUIET.toNanos()));
     }
 
     private static boolean isServerRunning() {
