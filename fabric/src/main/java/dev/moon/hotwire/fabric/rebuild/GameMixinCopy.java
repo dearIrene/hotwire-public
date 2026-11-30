@@ -28,7 +28,8 @@ public final class GameMixinCopy {
     private static final Logger LOGGER = LoggerFactory.getLogger(GameMixinCopy.class);
 
     private static final List<String> SHARED = List.of("net.fabricmc.loader.api.", "net.fabricmc.api.",
-            "net.fabricmc.loader.impl.launch.FabricLauncher", "org.apache.logging.log4j.", "org.slf4j.");
+            "net.fabricmc.loader.impl.launch.FabricLauncher", "org.apache.logging.log4j.", "org.slf4j.",
+            MixinCopy.EXACT + "dev.moon.hotwire.update.LiveNames");
 
     private static final List<String> SHARED_WITH_KILT = List.of(MixinCopy.EXACT + "xyz.bluspring.kilt.Kilt",
             "xyz.bluspring.kilt.loader.KiltLoader", "xyz.bluspring.kilt.loader.remap.KiltRemapper",

@@ -87,7 +87,7 @@ public final class LiveNames {
         }
         String tag = asking.substring(ROOT.length(), asking.indexOf('.', ROOT.length()));
         Set<String> own = CLASSES.get(tag);
-        return own != null && own.contains(name) ? ROOT + tag + "." + name : name;
+        return own != null && own.contains(name) ? ROOT + tag + "." + name : findRunningName(name);
     }
 
     public static Class<?> findRunning(String name, ClassLoader loader) throws ClassNotFoundException {
@@ -109,5 +109,19 @@ public final class LiveNames {
 
     public static Class<?> loadClass(ClassLoader loader, String name, Class<?> caller) throws ClassNotFoundException {
         return loader.loadClass(findLiveName(name, caller));
+    }
+
+    public static Class<?> findRunningClass(String name, Class<?> caller) throws ClassNotFoundException {
+        return Class.forName(findRunningName(name), true, caller.getClassLoader());
+    }
+
+    public static Class<?> findRunningClass(String name, boolean initialize, @Nullable ClassLoader loader,
+            Class<?> caller) throws ClassNotFoundException {
+        return Class.forName(findRunningName(name), initialize, loader);
+    }
+
+    public static Class<?> loadRunningClass(ClassLoader loader, String name, Class<?> caller)
+            throws ClassNotFoundException {
+        return loader.loadClass(findRunningName(name));
     }
 }

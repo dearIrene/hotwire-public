@@ -348,6 +348,12 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
             offs.addAll(one.offs());
             liveIds.putAll(one.liveIds());
         });
+
+        String unrouted = this.updater.getCopies().routeNamesFor(offs);
+        if (unrouted != null) {
+            LOGGER.info("[Hotwire] {} stay until the next start: {}", liveIds.keySet(), unrouted);
+            return unrouted;
+        }
         LOGGER.info("[Hotwire] {} mods go in as copies: their off is {}", liveIds.size(), offs);
         this.copyTriesLeft--;
         boolean[] wentOff = new boolean[1];

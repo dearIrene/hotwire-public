@@ -171,6 +171,53 @@ public final class UpdateCopies {
         return new PinnedClasses(named);
     }
 
+    private final Set<String> routed = ConcurrentHashMap.newKeySet();
+
+    public @Nullable String routeNamesFor(Set<String> offs) {
+        Set<String> staying = new TreeSet<>();
+        for (String id : offs) {
+            for (String needed : this.engine.getGraph().getUses(id)) {
+                if (!offs.contains(needed) && !ModPolicy.isBuiltIn(needed) && !ModPolicy.isHotwire(needed)) {
+                    staying.add(needed);
+                }
+            }
+        }
+        long began = System.nanoTime();
+        Map<String, byte[]> bodies = new ConcurrentHashMap<>();
+        Set<String> unread = ConcurrentHashMap.newKeySet();
+        Parallel.runEachBeside(List.copyOf(staying), id -> {
+            try {
+                this.engine.readRunningOf(id).forEach((name, body) -> {
+                    String internal = name.endsWith(".class") ? name.substring(0, name.length() - 6) : null;
+                    byte[] made = internal == null || this.routed.contains(internal) ? null
+                            : JarRelocation.routeNames(body);
+                    if (made != null) {
+                        bodies.put(internal, made);
+                    }
+                });
+            } catch (RuntimeException e) {
+                LOGGER.info("[Hotwire] {} could not be read through for the names it asks: {}", id, e.toString());
+                unread.add(id);
+            }
+        });
+        if (!unread.isEmpty()) {
+            return "the names " + unread + " ask for could not be read";
+        }
+        if (bodies.isEmpty()) {
+            return null;
+        }
+        try {
+            this.engine.getApplier().replace(List.of(), bodies, this.engine.on(), Set.of(), () -> { });
+        } catch (RebuildException | RuntimeException | LinkageError e) {
+            LOGGER.error("[Hotwire] {} could not ask for classes by the names that run now", bodies.keySet(), e);
+            return "the classes of " + staying + " that ask for names could not be changed: " + e;
+        }
+        this.routed.addAll(bodies.keySet());
+        LOGGER.info("[Hotwire] {} classes of {} mods that stay ask for classes by the names that run now, in {} ms",
+                bodies.size(), staying.size(), (System.nanoTime() - began) / 1_000_000);
+        return null;
+    }
+
     public void putPinned(Map<String, byte[]> bodies) {
         if (bodies.isEmpty()) {
             return;
