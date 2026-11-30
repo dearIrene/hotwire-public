@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " Den er slået fra, indtil du lukker spillet, men Hotwire kunne ikke holde den slået fra efter genstart: %s.",
   "hotwire.switch.brought_back_failed": "%s er slået til igen, men dens jar kunne ikke få sit navn tilbage (%s). Den forbliver slået fra efter genstart, indtil du slår den til igen!",
   "hotwire.switch.failed_off": "Kunne ikke slå %s fra, så intet blev ændret: %s. Tjek venligst spillets log for detaljer.",
+  "hotwire.switch.losing_on": "Kan ikke slå %1$s til, mens %2$s er slået til, så intet blev ændret. Slå %2$s fra først, eller genstart for at indlæse begge",
   "hotwire.switch.failed_on": "Kunne ikke slå %s til, så intet blev ændret: %s. Tjek venligst spillets log for detaljer.",
   "hotwire.switch.clash": "den støder sammen med %s, som ændrer den samme del af spillet. At starte spillet med begge ville højst sandsynligt også crashe, så hold en af dem slået fra",
   "hotwire.switch.no_target": "den er ikke lavet til denne version af spillet. Den ændrer en del af spillet, som ikke findes i denne version, så kig efter et build af den til din",

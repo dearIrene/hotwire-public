@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " Hij staat uit tot je het spel sluit, maar Hotwire kon hem na een herstart niet uit houden: %s.",
   "hotwire.switch.brought_back_failed": "%s staat weer aan, maar zijn jar kon zijn naam niet terugkrijgen (%s). Hij blijft uit na een herstart tot je hem weer aanzet!",
   "hotwire.switch.failed_off": "Kon %s niet uitzetten, dus er is niets veranderd: %s. Kijk in de log van het spel voor details.",
+  "hotwire.switch.losing_on": "%1$s kan niet aan zolang %2$s aan staat, dus er is niets veranderd. Zet eerst %2$s uit, of herstart om beide te laden",
   "hotwire.switch.failed_on": "Kon %s niet aanzetten, dus er is niets veranderd: %s. Kijk in de log van het spel voor details.",
   "hotwire.switch.clash": "hij botst met %s, die hetzelfde deel van het spel verandert. Het spel starten met allebei zou waarschijnlijk ook crashen, dus laat er een van uit",
   "hotwire.switch.no_target": "hij is niet gemaakt voor deze versie van het spel. Hij verandert een deel van het spel dat in deze versie niet bestaat, dus zoek een build voor jouw versie",

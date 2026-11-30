@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " Ele fica desligado até você fechar o jogo, mas o Hotwire não conseguiu manter desligado depois de reiniciar: %s.",
   "hotwire.switch.brought_back_failed": "%s está ligado de novo, mas o jar dele não conseguiu voltar ao nome (%s). Ele vai ficar desligado depois de reiniciar até você ligar de novo!",
   "hotwire.switch.failed_off": "Não deu pra desligar %s, então nada mudou: %s. Veja o log do jogo pra mais detalhes.",
+  "hotwire.switch.losing_on": "Não dá para ligar %1$s enquanto %2$s está ligado, então nada mudou. Desligue %2$s primeiro ou reinicie para carregar os dois",
   "hotwire.switch.failed_on": "Não deu pra ligar %s, então nada mudou: %s. Veja o log do jogo pra mais detalhes.",
   "hotwire.switch.clash": "ele entra em conflito com %s, que muda a mesma parte do jogo. Abrir o jogo com os dois provavelmente também ia crashar, então deixe um deles desligado",
   "hotwire.switch.no_target": "ele não foi feito para esta versão do jogo. Ele muda uma parte do jogo que não existe nesta versão, então procure uma build para a sua",

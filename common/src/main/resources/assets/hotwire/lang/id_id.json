@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " Mod ini mati sampai kamu menutup game, tapi Hotwire tidak bisa membuatnya tetap mati setelah mulai ulang: %s.",
   "hotwire.switch.brought_back_failed": "%s sudah nyala lagi, tapi jar-nya tidak bisa mendapatkan namanya kembali (%s). Mod ini akan tetap mati setelah mulai ulang sampai kamu menyalakannya lagi!",
   "hotwire.switch.failed_off": "Gagal mematikan %s, jadi tidak ada yang berubah: %s. Tolong cek log game untuk detailnya.",
+  "hotwire.switch.losing_on": "Tidak bisa menyalakan %1$s selama %2$s menyala, jadi tidak ada yang berubah. Matikan %2$s dulu, atau mulai ulang untuk memuat keduanya",
   "hotwire.switch.failed_on": "Gagal menyalakan %s, jadi tidak ada yang berubah: %s. Tolong cek log game untuk detailnya.",
   "hotwire.switch.clash": "mod ini bentrok dengan %s, yang mengubah bagian game yang sama. Menjalankan game dengan keduanya kemungkinan besar juga akan crash, jadi biarkan salah satunya mati",
   "hotwire.switch.no_target": "mod ini tidak dibuat untuk versi game ini. Mod ini mengubah bagian game yang tidak ada di versi ini, jadi cari build-nya untuk versi kamu",

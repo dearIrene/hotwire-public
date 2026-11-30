@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " 在你關閉遊戲之前它是關閉的，但 Hotwire 沒辦法讓它在重新啟動後保持關閉：%s。",
   "hotwire.switch.brought_back_failed": "%s 已重新開啟，但它的 jar 沒辦法改回原本的名稱（%s）。重新啟動後它會保持關閉，直到你把它重新開啟！",
   "hotwire.switch.failed_off": "無法關閉 %s，所以什麼都沒變：%s。詳細資訊請查看遊戲記錄檔。",
+  "hotwire.switch.losing_on": "%2$s 開啟時無法開啟 %1$s，因此沒有任何變更。請先關閉 %2$s，或重新啟動遊戲以同時載入兩者",
   "hotwire.switch.failed_on": "無法開啟 %s，所以什麼都沒變：%s。詳細資訊請查看遊戲記錄檔。",
   "hotwire.switch.clash": "它和 %s 衝突，兩者改的是遊戲的同一個部分。兩個一起啟動遊戲很可能也會崩潰，所以請讓其中一個保持關閉",
   "hotwire.switch.no_target": "它不是為這個遊戲版本做的。它改的是這個版本裡沒有的部分，所以請找適合你版本的建置",

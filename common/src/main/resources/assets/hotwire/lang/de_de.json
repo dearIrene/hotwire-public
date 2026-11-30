@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " Er ist aus, bis du das Spiel schließt, aber Hotwire konnte ihn nach dem Neustart nicht aus lassen: %s.",
   "hotwire.switch.brought_back_failed": "%s ist wieder an, aber seine Jar konnte ihren Namen nicht zurückbekommen (%s). Er bleibt nach dem Neustart aus, bis du ihn wieder anschaltest!",
   "hotwire.switch.failed_off": "%s konnte nicht ausgeschaltet werden, also hat sich nichts geändert: %s. Details stehen im Log des Spiels.",
+  "hotwire.switch.losing_on": "%1$s lässt sich nicht einschalten, solange %2$s an ist, daher hat sich nichts geändert. Schalte zuerst %2$s aus oder starte neu, um beide zu laden",
   "hotwire.switch.failed_on": "%s konnte nicht angeschaltet werden, also hat sich nichts geändert: %s. Details stehen im Log des Spiels.",
   "hotwire.switch.clash": "er kollidiert mit %s, das denselben Teil des Spiels ändert. Das Spiel mit beiden zu starten, würde wahrscheinlich auch abstürzen, also lass einen davon aus",
   "hotwire.switch.no_target": "es wurde nicht für diese Version des Spiels gemacht. Es ändert einen Teil des Spiels, den es in dieser Version nicht gibt, such also nach einem Build für deine",

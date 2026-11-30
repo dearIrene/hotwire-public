@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " A játék bezárásáig ki van kapcsolva, de a Hotwire nem tudta újraindítás utánra is kikapcsolva tartani: %s.",
   "hotwire.switch.brought_back_failed": "%s újra be van kapcsolva, de a jarja nem kapta vissza a nevét (%s). Újraindítás után ki marad, amíg vissza nem kapcsolod!",
   "hotwire.switch.failed_off": "Nem sikerült kikapcsolni: %s, ezért semmi sem változott: %s. A részletekért nézd meg a játék naplóját.",
+  "hotwire.switch.losing_on": "A(z) %1$s nem kapcsolható be, amíg a(z) %2$s be van kapcsolva, így semmi sem változott. Előbb kapcsold ki a(z) %2$s modot, vagy indítsd újra, hogy mindkettő betöltődjön",
   "hotwire.switch.failed_on": "Nem sikerült bekapcsolni: %s, ezért semmi sem változott: %s. A részletekért nézd meg a játék naplóját.",
   "hotwire.switch.clash": "ütközik ezzel: %s, ami a játék ugyanazt a részét módosítja. Ha mindkettővel indítanád a játékot, az is nagy eséllyel összeomlana, úgyhogy az egyiket hagyd kikapcsolva",
   "hotwire.switch.no_target": "nem a játék ezen verziójához készült. A játék egy olyan részét módosítja, ami ebben a verzióban nincs meg, úgyhogy keress belőle a te verziódhoz készült buildet",

@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " È disattivata finché non chiudi il gioco, ma Hotwire non è riuscito a tenerla disattivata dopo il riavvio: %s.",
   "hotwire.switch.brought_back_failed": "%s è di nuovo attiva, ma il suo jar non ha potuto riprendere il suo nome (%s). Resterà disattivata dopo il riavvio finché non la riattivi!",
   "hotwire.switch.failed_off": "Non sono riuscito a disattivare %s, quindi non è cambiato niente: %s. Per favore controlla il log del gioco per i dettagli.",
+  "hotwire.switch.losing_on": "Impossibile attivare %1$s mentre %2$s è attivo, quindi non è cambiato nulla. Disattiva prima %2$s oppure riavvia per caricarli entrambi",
   "hotwire.switch.failed_on": "Non sono riuscito ad attivare %s, quindi non è cambiato niente: %s. Per favore controlla il log del gioco per i dettagli.",
   "hotwire.switch.clash": "va in conflitto con %s, che cambia la stessa parte del gioco. Avviare il gioco con entrambe molto probabilmente crasherebbe comunque, quindi tienine una disattivata",
   "hotwire.switch.no_target": "non è stata fatta per questa versione del gioco. Cambia una parte del gioco che in questa versione non c'è, quindi cerca una sua build per la tua",

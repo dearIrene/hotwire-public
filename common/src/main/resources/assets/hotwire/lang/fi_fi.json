@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " Se on pois päältä, kunnes suljet pelin, mutta Hotwire ei pystynyt pitämään sitä pois päältä uudelleenkäynnistyksen jälkeen: %s.",
   "hotwire.switch.brought_back_failed": "%s on taas päällä, mutta sen jar-tiedosto ei saanut nimeään takaisin (%s). Se pysyy pois päältä uudelleenkäynnistyksen jälkeen, kunnes kytket sen takaisin päälle!",
   "hotwire.switch.failed_off": "Modia %s ei voitu kytkeä pois, joten mitään ei muutettu: %s. Katso lisätiedot pelin lokista.",
+  "hotwire.switch.losing_on": "%1$s ei voi käynnistää, kun %2$s on päällä, joten mitään ei muutettu. Sammuta ensin %2$s tai käynnistä peli uudelleen, niin molemmat latautuvat",
   "hotwire.switch.failed_on": "Modia %s ei voitu kytkeä päälle, joten mitään ei muutettu: %s. Katso lisätiedot pelin lokista.",
   "hotwire.switch.clash": "se on ristiriidassa modin %s kanssa, joka muuttaa samaa osaa pelistä. Pelin käynnistäminen molempien kanssa kaatuisi todennäköisesti myös, joten pidä toinen niistä pois päältä",
   "hotwire.switch.no_target": "sitä ei ole tehty tälle pelin versiolle. Se muuttaa pelin osaa, jota tässä versiossa ei ole, joten etsi siitä buildi omalle versiollesi",

@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " Nó tắt cho tới khi bạn đóng game, nhưng Hotwire không giữ nó tắt sau khi khởi động lại được: %s.",
   "hotwire.switch.brought_back_failed": "%s đã bật lại, nhưng jar của nó không lấy lại được tên (%s). Nó sẽ vẫn tắt sau khi khởi động lại cho tới khi bạn bật lại!",
   "hotwire.switch.failed_off": "Không tắt được %s, nên không có gì thay đổi: %s. Hãy xem log của game để biết chi tiết.",
+  "hotwire.switch.losing_on": "Không thể bật %1$s khi %2$s đang bật, nên không có gì thay đổi. Hãy tắt %2$s trước, hoặc khởi động lại để tải cả hai",
   "hotwire.switch.failed_on": "Không bật được %s, nên không có gì thay đổi: %s. Hãy xem log của game để biết chi tiết.",
   "hotwire.switch.clash": "nó xung đột với %s, mod này thay đổi cùng một phần của game. Mở game với cả hai rất có thể cũng sẽ crash, nên hãy tắt một trong hai",
   "hotwire.switch.no_target": "nó không được làm cho phiên bản game này. Nó thay đổi một phần của game không có trong phiên bản này, nên hãy tìm bản build cho phiên bản của bạn",

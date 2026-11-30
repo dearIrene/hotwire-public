@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " Jest wyłączony do zamknięcia gry, ale Hotwire nie mógł go utrzymać wyłączonego po restarcie: %s.",
   "hotwire.switch.brought_back_failed": "%s jest z powrotem włączony, ale jego plik jar nie odzyskał nazwy (%s). Zostanie wyłączony po restarcie, dopóki go nie włączysz!",
   "hotwire.switch.failed_off": "Nie udało się wyłączyć %s, więc nic się nie zmieniło: %s. Szczegóły znajdziesz w logu gry.",
+  "hotwire.switch.losing_on": "Nie można włączyć %1$s, gdy włączony jest %2$s, więc nic się nie zmieniło. Najpierw wyłącz %2$s albo uruchom grę ponownie, aby wczytać oba",
   "hotwire.switch.failed_on": "Nie udało się włączyć %s, więc nic się nie zmieniło: %s. Szczegóły znajdziesz w logu gry.",
   "hotwire.switch.clash": "gryzie się z %s, który zmienia tę samą część gry. Uruchomienie gry z oboma najpewniej też skończyłoby się crashem, więc trzymaj jeden z nich wyłączony",
   "hotwire.switch.no_target": "nie powstał dla tej wersji gry. Zmienia część gry, której w tej wersji nie ma, więc poszukaj jego buildu dla twojej",

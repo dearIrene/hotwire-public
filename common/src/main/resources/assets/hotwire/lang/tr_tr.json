@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " Oyunu kapatana kadar kapalı ama Hotwire onu yeniden başlatmadan sonra kapalı tutamadı: %s.",
   "hotwire.switch.brought_back_failed": "%s tekrar açık ama jar dosyası eski adını geri alamadı (%s). Sen tekrar açana kadar yeniden başlatmadan sonra kapalı kalacak!",
   "hotwire.switch.failed_off": "%s kapatılamadı, bu yüzden hiçbir şey değişmedi: %s. Ayrıntılar için lütfen oyun günlüğüne bak.",
+  "hotwire.switch.losing_on": "%2$s açıkken %1$s açılamıyor, bu yüzden hiçbir şey değişmedi. Önce %2$s modunu kapatın ya da ikisini birlikte yüklemek için yeniden başlatın",
   "hotwire.switch.failed_on": "%s açılamadı, bu yüzden hiçbir şey değişmedi: %s. Ayrıntılar için lütfen oyun günlüğüne bak.",
   "hotwire.switch.clash": "oyunun aynı kısmını değiştiren %s ile çakışıyor. Oyunu ikisiyle birlikte başlatmak da büyük ihtimalle çökertir, o yüzden birini kapalı tut",
   "hotwire.switch.no_target": "oyunun bu sürümü için yapılmamış. Bu sürümde olmayan bir kısmı değiştiriyor, o yüzden seninki için yapılmış bir sürümünü ara",

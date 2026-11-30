@@ -38,6 +38,10 @@ public final class PlayerMessages {
 
             case ModSwitcher.Result.Failed failed when !failed.cause().getNotFitting().isEmpty() ->
                     String.valueOf(failed.cause().getMessage());
+
+            case ModSwitcher.Result.Failed failed when !off && !failed.cause().getLosing().isEmpty() -> Lang.get(
+                    "hotwire.switch.losing_on", joinNames(listAskedFirst(failed.plan()), nameOf),
+                    joinNames(List.copyOf(failed.cause().getLosing()), nameOf));
             case ModSwitcher.Result.Failed failed -> Lang.get(off ? "hotwire.switch.failed_off"
                     : "hotwire.switch.failed_on", joinNames(listAskedFirst(failed.plan()), nameOf),
                     String.valueOf(failed.cause().getMessage()).replaceFirst("[.]$", "")) + findKiltHint();

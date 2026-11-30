@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " E oprit până închizi jocul, dar Hotwire nu a putut să-l țină oprit după repornire: %s.",
   "hotwire.switch.brought_back_failed": "%s e pornit din nou, dar jar-ul lui nu și-a putut primi numele înapoi (%s). Va rămâne oprit după repornire până îl pornești din nou!",
   "hotwire.switch.failed_off": "Nu am putut opri %s, așa că nu s-a schimbat nimic: %s. Te rog verifică log-ul jocului pentru detalii.",
+  "hotwire.switch.losing_on": "Nu se poate porni %1$s cât timp %2$s este pornit, așa că nu s-a schimbat nimic. Oprește mai întâi %2$s sau repornește ca să le încarci pe amândouă",
   "hotwire.switch.failed_on": "Nu am putut porni %s, așa că nu s-a schimbat nimic: %s. Te rog verifică log-ul jocului pentru detalii.",
   "hotwire.switch.clash": "intră în conflict cu %s, care schimbă aceeași parte a jocului. Pornirea jocului cu amândouă ar crăpa cel mai probabil oricum, așa că ține unul dintre ele oprit",
   "hotwire.switch.no_target": "nu a fost făcut pentru versiunea asta a jocului. Schimbă o parte a jocului care nu există în versiunea asta, așa că caută un build al lui pentru a ta",

@@ -537,6 +537,7 @@
   "hotwire.switch.kept_off_failed": " Je vypnutý, dokud nezavřeš hru, ale Hotwire ho nedokázal nechat vypnutý po restartu: %s.",
   "hotwire.switch.brought_back_failed": "%s je zase zapnutý, ale jeho jar nedostal zpátky svůj název (%s). Po restartu zůstane vypnutý, dokud ho zase nezapneš!",
   "hotwire.switch.failed_off": "%s se nepodařilo vypnout, takže se nic nezměnilo: %s. Podrobnosti najdeš v logu hry.",
+  "hotwire.switch.losing_on": "Nelze zapnout %1$s, dokud je zapnutý %2$s, takže se nic nezměnilo. Nejdřív vypni %2$s, nebo restartuj hru a načtou se oba",
   "hotwire.switch.failed_on": "%s se nepodařilo zapnout, takže se nic nezměnilo: %s. Podrobnosti najdeš v logu hry.",
   "hotwire.switch.clash": "kříží se s %s, který mění stejnou část hry. Spuštění hry s oběma by nejspíš taky spadlo, takže jeden z nich nech vypnutý",
   "hotwire.switch.no_target": "nebyl udělaný pro tuhle verzi hry. Mění část hry, která v téhle verzi není, takže hledej jeho build pro tu tvoji",
