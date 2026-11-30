@@ -60,6 +60,8 @@ public final class Tripwire {
     private static final class ModWatch {
         volatile @Nullable AtomicLong calls;
 
+        volatile long since;
+
         volatile @Nullable CountDownLatch gate;
 
         volatile @Nullable Set<String> libraries;
@@ -136,6 +138,8 @@ public final class Tripwire {
             DuckCalls.class, MovedSites.class, Live.class);
     private static final String HOTWIRE = "hotwire";
     private static final int FRAMES = 28;
+
+    private static final long REST_NANOS = 10_000_000_000L;
     private static final ThreadLocal<@Nullable String> SENDING = new ThreadLocal<>();
 
     private static volatile boolean paused;
@@ -254,10 +258,18 @@ public final class Tripwire {
         }
         AtomicLong calls = watch.calls;
         if (calls != null) {
+            if (!runs && isRestOfACall(mod, watch)) {
+                return false;
+            }
             count(mod, watch, calls, runs);
             return true;
         }
         return false;
+    }
+
+    private static boolean isRestOfACall(String mod, ModWatch watch) {
+        return System.nanoTime() - watch.since < REST_NANOS && !onGameThread.getAsBoolean()
+                && WALKER.walk(frames -> TripwireSites.isUnderGatedFrame(mod, frames));
     }
 
     static boolean holdCaller() {
@@ -826,6 +838,7 @@ public final class Tripwire {
             if (watch.calls == null) {
                 WATCHED.incrementAndGet();
             }
+            watch.since = System.nanoTime();
             watch.calls = new AtomicLong();
         }
     }
