@@ -99,6 +99,7 @@ public final class StartWatch {
         wait.start();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             if (!reached) {
+                FreezeDump.stop();
                 String why = "The game closed before it reached its menu";
                 Path zip = quiet != null ? quiet : write(game, why);
                 if (zip != null) {
