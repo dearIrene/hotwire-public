@@ -14,6 +14,7 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ConstantDynamic;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -110,12 +111,79 @@ final class HandlerSites {
                 }
             }
         }
+        guardOverrides(internalName, node, mixinOfHandler, guarded);
         placed.forEach((handler, sites) -> {
             if (direct.contains(handler) || !putHeadGuard(node, handler, sites)) {
                 sites.forEach(each -> each.in().instructions.set(each.call(), each.site()));
             }
         });
         return markStaged(internalName, guarded);
+    }
+
+    private static void guardOverrides(String internalName, ClassNode node, Map<String, String> mixinOfHandler,
+            Set<String> guarded) {
+        Set<String> called = new HashSet<>();
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof MethodInsnNode call && call.owner.equals(internalName)) {
+                    called.add(call.name + call.desc);
+                } else if (insn instanceof InvokeDynamicInsnNode site) {
+                    for (Object argument : site.bsmArgs) {
+                        if (argument instanceof Handle handle && handle.getOwner().equals(internalName)) {
+                            called.add(handle.getName() + handle.getDesc());
+                        }
+                    }
+                }
+            }
+        }
+        for (MethodNode method : node.methods) {
+            String mixin = mixinOfHandler.get(method.name + method.desc);
+            if (mixin == null || called.contains(method.name + method.desc) || (method.access & (Opcodes.ACC_STATIC
+                    | Opcodes.ACC_PRIVATE | Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0 || isOffChecked(method)) {
+                continue;
+            }
+            if (!method.name.startsWith("handler$") || Type.getReturnType(method.desc).getSort() != Type.VOID
+                    || (node.version & 0xFFFF) < Opcodes.V11) {
+                HandlerGuards.markUnflippable(internalName, mixin, "a parent's handler overridden");
+                continue;
+            }
+            InsnList head = new InsnList();
+            LabelNode on = new LabelNode();
+            head.add(new LdcInsnNode(new ConstantDynamic("off", "[Z", HandlerGuards.BOOTSTRAP_OFF_FLAG, mixin)));
+            head.add(new InsnNode(Opcodes.ICONST_0));
+            head.add(new InsnNode(Opcodes.BALOAD));
+            head.add(new JumpInsnNode(Opcodes.IFEQ, on));
+            head.add(new InsnNode(Opcodes.RETURN));
+            head.add(on);
+            if (!startsWithFrame(method)) {
+                List<Object> locals = new ArrayList<>();
+                locals.add(node.name);
+                for (Type argument : Type.getArgumentTypes(method.desc)) {
+                    locals.add(switch (argument.getSort()) {
+                        case Type.LONG -> Opcodes.LONG;
+                        case Type.DOUBLE -> Opcodes.DOUBLE;
+                        case Type.FLOAT -> Opcodes.FLOAT;
+                        case Type.OBJECT, Type.ARRAY -> argument.getInternalName();
+                        default -> Opcodes.INTEGER;
+                    });
+                }
+                head.add(hasExpandedFrames(method) ? new FrameNode(Opcodes.F_NEW, locals.size(), locals.toArray(), 0,
+                        new Object[0]) : new FrameNode(Opcodes.F_SAME, 0, null, 0, null));
+            }
+            method.instructions.insert(head);
+            method.maxStack = Math.max(method.maxStack, 2);
+            guarded.add(mixin);
+        }
+    }
+
+    private static boolean isOffChecked(MethodNode method) {
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn.getOpcode() >= 0) {
+                return insn instanceof LdcInsnNode constant && constant.cst instanceof ConstantDynamic dynamic
+                        && dynamic.getBootstrapMethod().equals(HandlerGuards.BOOTSTRAP_OFF_FLAG);
+            }
+        }
+        return false;
     }
 
     private record Outcome(@Nullable String refusal, @Nullable InvokeDynamicInsnNode site) {
