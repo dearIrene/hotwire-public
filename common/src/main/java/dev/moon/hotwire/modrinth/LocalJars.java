@@ -25,7 +25,7 @@ public final class LocalJars {
     private static final Logger LOGGER = LoggerFactory.getLogger(LocalJars.class);
     private static final List<String> GAMES = List.of("", ".minecraft/", "minecraft/");
 
-    private static final List<String> KEPT = List.of("hotwire/store", "hotwire/replaced", "hotwire/added",
+    private static final List<String> OWN_FOLDERS = List.of("hotwire/store", "hotwire/replaced", "hotwire/added",
             "hotwire/staging");
 
     private final @Nullable Path gameDir;
@@ -141,11 +141,12 @@ public final class LocalJars {
                     if (Files.isDirectory(folder)) {
                         out.add(folder.normalize());
                     }
-                    for (String kept : KEPT) {
-                        Path own = instance.resolve(game + kept);
-                        if (Files.isDirectory(own)) {
-                            out.add(own.normalize());
-                            list(own).stream().filter(Files::isDirectory).forEach(one -> out.add(one.normalize()));
+                    for (String own : OWN_FOLDERS) {
+                        Path folderOfOwn = instance.resolve(game + own);
+                        if (Files.isDirectory(folderOfOwn)) {
+                            out.add(folderOfOwn.normalize());
+                            list(folderOfOwn).stream().filter(Files::isDirectory)
+                                    .forEach(one -> out.add(one.normalize()));
                         }
                     }
                 }

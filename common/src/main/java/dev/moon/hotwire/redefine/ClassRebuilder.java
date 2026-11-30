@@ -113,11 +113,11 @@ public final class ClassRebuilder {
         });
     }
 
-    public void keepReloadedWith(String className, Set<String> fields) {
+    public void narrowReloadedWith(String className, Set<String> fields) {
         this.reloadedWith.computeIfPresent(className, (name, had) -> {
-            Set<String> kept = new TreeSet<>(had);
-            kept.retainAll(fields);
-            return Set.copyOf(kept);
+            Set<String> both = new TreeSet<>(had);
+            both.retainAll(fields);
+            return Set.copyOf(both);
         });
     }
 

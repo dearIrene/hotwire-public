@@ -30,7 +30,7 @@ final class MissingMember {
         return false;
     }
 
-    static @Nullable Running findRunning(@Nullable Throwable cause, ClassLoader loader) {
+    static @Nullable RunningClass findRunning(@Nullable Throwable cause, ClassLoader loader) {
         for (Throwable at = cause; at != null; at = at.getCause()) {
             boolean field = at instanceof NoSuchFieldError;
             if (!(field || at instanceof NoSuchMethodError) || at.getMessage() == null) {
@@ -46,7 +46,7 @@ final class MissingMember {
                 String path = from == null || from.getLocation() == null ? "" : from.getLocation().getPath();
                 String file = path.replaceAll("/+$", "");
                 file = file.substring(file.lastIndexOf('/') + 1);
-                return file.isEmpty() ? null : new Running(type.getName(), file);
+                return file.isEmpty() ? null : new RunningClass(type.getName(), file);
             } catch (ClassNotFoundException | LinkageError | SecurityException e) {
                 return null;
             }
@@ -54,7 +54,7 @@ final class MissingMember {
         return null;
     }
 
-    record Running(String type, String file) {
+    record RunningClass(String type, String file) {
     }
 
     private static boolean isMissingFromAll(String owner, String member, boolean field, ClassLoader loader,
