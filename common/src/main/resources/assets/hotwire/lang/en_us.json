@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s is queued as a pending task: it goes into your mods folder when you close the game. Cancel it any time from Pending tasks.",
   "hotwire.add.queue_failed": "%s could not be queued: %s",
   "hotwire.add.start_failed": "%s failed while starting (%s).",
+  "hotwire.add.start_failed_running": "The game runs %s from %s, which is not the version it needs.",
   "hotwire.add.start_failed_stays": "It could not be taken back out, so it stays until the game restarts: restart before playing on.",
   "hotwire.add.start_failed_entries": "Its entries in %s stay registered until the game restarts.",
   "hotwire.add.start_failed_out": "It was taken back out: its patches and everything it registered are gone.",

@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s 已作为待办任务排队：关闭游戏时它会放进你的 mods 文件夹。可以随时在「待办任务」中取消。",
   "hotwire.add.queue_failed": "%s 无法排队：%s",
   "hotwire.add.start_failed": "%s 启动时失败（%s）。",
+  "hotwire.add.start_failed_running": "游戏运行的 %s 来自 %s，并不是它需要的版本。",
   "hotwire.add.start_failed_stays": "它无法被移除，所以会保留到游戏重启：继续玩之前请先重启。",
   "hotwire.add.start_failed_entries": "它在 %s 中的条目会保持注册，直到游戏重启。",
   "hotwire.add.start_failed_out": "它已被移除：它的补丁和注册的所有内容都没了。",

@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s e pus în coadă ca sarcină în așteptare: intră în folderul tău mods când închizi jocul. Anulează-l oricând din Sarcini în așteptare.",
   "hotwire.add.queue_failed": "%s nu a putut fi pus în coadă: %s",
   "hotwire.add.start_failed": "%s a eșuat la pornire (%s).",
+  "hotwire.add.start_failed_running": "Jocul folosește %s din %s, care nu este versiunea de care are nevoie.",
   "hotwire.add.start_failed_stays": "Nu a putut fi scos înapoi, așa că rămâne până repornește jocul: repornește înainte să joci mai departe.",
   "hotwire.add.start_failed_entries": "Intrările lui din %s rămân înregistrate până repornește jocul.",
   "hotwire.add.start_failed_out": "A fost scos înapoi: patch-urile lui și tot ce a înregistrat au dispărut.",

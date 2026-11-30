@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s on jonossa odottavana tehtävänä: se menee mods-kansioosi, kun suljet pelin. Peru se milloin tahansa kohdassa Odottavat tehtävät.",
   "hotwire.add.queue_failed": "Modia %s ei voitu lisätä jonoon: %s",
   "hotwire.add.start_failed": "%s epäonnistui käynnistyessään (%s).",
+  "hotwire.add.start_failed_running": "Peli käyttää luokkaa %s tiedostosta %s, joka ei ole sen tarvitsema versio.",
   "hotwire.add.start_failed_stays": "Sitä ei voitu ottaa takaisin pois, joten se pysyy, kunnes peli käynnistetään uudelleen: käynnistä uudelleen ennen kuin jatkat pelaamista.",
   "hotwire.add.start_failed_entries": "Sen merkinnät kohteessa %s pysyvät rekisteröityinä, kunnes peli käynnistetään uudelleen.",
   "hotwire.add.start_failed_out": "Se otettiin takaisin pois: sen patchit ja kaikki, mitä se rekisteröi, ovat poissa.",

@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s står i kö som en väntande uppgift: den hamnar i din mods-mapp när du stänger spelet. Avbryt när du vill från Väntande uppgifter.",
   "hotwire.add.queue_failed": "%s kunde inte köas: %s",
   "hotwire.add.start_failed": "%s misslyckades när den startade (%s).",
+  "hotwire.add.start_failed_running": "Spelet kör %s från %s, vilket inte är den version den behöver.",
   "hotwire.add.start_failed_stays": "Den kunde inte tas ut igen, så den ligger kvar tills spelet startas om: starta om innan du spelar vidare.",
   "hotwire.add.start_failed_entries": "Dess poster i %s förblir registrerade tills spelet startas om.",
   "hotwire.add.start_failed_out": "Den togs ut igen: dess patchar och allt den registrerade är borta.",

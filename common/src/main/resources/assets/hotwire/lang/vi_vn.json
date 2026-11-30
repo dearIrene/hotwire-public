@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s đã được xếp vào việc đang chờ: nó sẽ vào thư mục mods khi bạn đóng game. Hủy lúc nào cũng được trong Việc đang chờ.",
   "hotwire.add.queue_failed": "Không xếp hàng được %s: %s",
   "hotwire.add.start_failed": "%s bị lỗi khi khởi chạy (%s).",
+  "hotwire.add.start_failed_running": "Game đang chạy %s từ %s, không phải phiên bản nó cần.",
   "hotwire.add.start_failed_stays": "Không gỡ nó ra lại được, nên nó ở lại cho tới khi game khởi động lại: hãy khởi động lại trước khi chơi tiếp.",
   "hotwire.add.start_failed_entries": "Các mục của nó trong %s vẫn được đăng ký cho tới khi game khởi động lại.",
   "hotwire.add.start_failed_out": "Nó đã được gỡ ra lại: các patch và mọi thứ nó đã đăng ký đều đã biến mất.",

@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s ist als ausstehende Aufgabe eingereiht: er kommt in deinen Mods-Ordner, wenn du das Spiel schließt. Jederzeit unter Ausstehende Aufgaben abbrechen.",
   "hotwire.add.queue_failed": "%s konnte nicht eingereiht werden: %s",
   "hotwire.add.start_failed": "%s ist beim Starten fehlgeschlagen (%s).",
+  "hotwire.add.start_failed_running": "Das Spiel nutzt %s aus %s, und das ist nicht die Version, die sie braucht.",
   "hotwire.add.start_failed_stays": "Er konnte nicht wieder rausgenommen werden, also bleibt er bis zum Neustart des Spiels: starte neu, bevor du weiterspielst.",
   "hotwire.add.start_failed_entries": "Seine Einträge in %s bleiben bis zum Neustart des Spiels registriert.",
   "hotwire.add.start_failed_out": "Er wurde wieder rausgenommen: seine Patches und alles, was er registriert hat, sind weg.",

@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s čeká ve frontě jako čekající úkol: půjde do tvé složky s mody, až zavřeš hru. Kdykoli to můžeš zrušit v Čekajících úkolech.",
   "hotwire.add.queue_failed": "%s nešel zařadit do fronty: %s",
   "hotwire.add.start_failed": "%s selhal při spouštění (%s).",
+  "hotwire.add.start_failed_running": "Hra používá %s z %s, což není verze, kterou potřebuje.",
   "hotwire.add.start_failed_stays": "Nepodařilo se ho zase vyndat, takže zůstává do restartu hry: restartuj, než budeš hrát dál.",
   "hotwire.add.start_failed_entries": "Jeho záznamy v %s zůstanou zaregistrované do restartu hry.",
   "hotwire.add.start_failed_out": "Byl zase vyndán: jeho patche a všechno, co zaregistroval, jsou pryč.",

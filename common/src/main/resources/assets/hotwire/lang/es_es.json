@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s está en cola como tarea pendiente: va a tu carpeta de mods cuando cierres el juego. Cancélalo cuando quieras desde Tareas pendientes.",
   "hotwire.add.queue_failed": "%s no se pudo poner en cola: %s",
   "hotwire.add.start_failed": "%s falló al arrancar (%s).",
+  "hotwire.add.start_failed_running": "El juego usa %s de %s, que no es la versión que necesita.",
   "hotwire.add.start_failed_stays": "No se pudo volver a sacar, así que se queda hasta que reinicies el juego: reinicia antes de seguir jugando.",
   "hotwire.add.start_failed_entries": "Sus entradas en %s siguen registradas hasta que reinicies el juego.",
   "hotwire.add.start_failed_out": "Se volvió a sacar: sus parches y todo lo que registró ya no están.",

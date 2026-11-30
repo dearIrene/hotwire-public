@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s függő feladatként sorba került: a játék bezárásakor bekerül a mods mappádba. Bármikor megszakíthatod a Függő feladatok alatt.",
   "hotwire.add.queue_failed": "%s nem került sorba: %s",
   "hotwire.add.start_failed": "%s indítás közben hibát adott (%s).",
+  "hotwire.add.start_failed_running": "A játék a(z) %s osztályt innen futtatja: %s, ami nem az a verzió, amire szüksége van.",
   "hotwire.add.start_failed_stays": "Nem sikerült kivenni, ezért a játék újraindításáig bent marad: indítsd újra, mielőtt tovább játszol.",
   "hotwire.add.start_failed_entries": "A bejegyzései itt regisztrálva maradnak a játék újraindításáig: %s.",
   "hotwire.add.start_failed_out": "Ki lett véve: a patchei és minden, amit regisztrált, eltűnt.",

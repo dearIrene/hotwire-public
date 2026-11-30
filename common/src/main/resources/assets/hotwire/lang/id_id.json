@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s masuk antrean sebagai tugas tertunda: akan masuk ke folder mods kamu saat kamu menutup game. Batalkan kapan saja dari Tugas tertunda.",
   "hotwire.add.queue_failed": "%s tidak bisa dimasukkan ke antrean: %s",
   "hotwire.add.start_failed": "%s gagal saat dijalankan (%s).",
+  "hotwire.add.start_failed_running": "Game menjalankan %s dari %s, yang bukan versi yang dibutuhkannya.",
   "hotwire.add.start_failed_stays": "Mod ini tidak bisa dikeluarkan lagi, jadi tetap ada sampai game dimulai ulang: mulai ulang sebelum lanjut main.",
   "hotwire.add.start_failed_entries": "Entri-nya di %s tetap terdaftar sampai game dimulai ulang.",
   "hotwire.add.start_failed_out": "Mod ini sudah dikeluarkan lagi: patch-nya dan semua yang didaftarkannya sudah hilang.",

@@ -959,7 +959,9 @@ public final class ModAdder {
             Exception failure, Collection<Part> parts) {
         LOGGER.error("[Hotwire] {} failed while starting; it goes back out", ids, failure);
         ModSwitcher.Result back = this.engine.takeOut(ids);
-        String failed = Lang.get("hotwire.add.start_failed", name, cause);
+        MissingMember.Running running = MissingMember.findRunning(cause, this.getClass().getClassLoader());
+        String failed = Lang.get("hotwire.add.start_failed", name, cause) + (running == null ? ""
+                : " " + Lang.get("hotwire.add.start_failed_running", running.type(), running.file()));
         if (PlayerMessages.isBad(back)) {
             LOGGER.error("[Hotwire] {} could not be taken back out: {}", ids, PlayerMessages.describe(back, id -> id));
             this.game.refuseWorldsFor(name);

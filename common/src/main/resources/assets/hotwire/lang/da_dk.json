@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s er sat i kø som en ventende opgave: den kommer i din mods-mappe, når du lukker spillet. Annuller den når som helst fra Ventende opgaver.",
   "hotwire.add.queue_failed": "%s kunne ikke sættes i kø: %s",
   "hotwire.add.start_failed": "%s fejlede under opstart (%s).",
+  "hotwire.add.start_failed_running": "Spillet kører %s fra %s, som ikke er den version, den har brug for.",
   "hotwire.add.start_failed_stays": "Den kunne ikke tages ud igen, så den bliver, indtil spillet genstarter: genstart, før du spiller videre.",
   "hotwire.add.start_failed_entries": "Dens poster i %s forbliver registreret, indtil spillet genstarter.",
   "hotwire.add.start_failed_out": "Den blev taget ud igen: dens patches og alt, den registrerede, er væk.",

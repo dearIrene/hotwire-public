@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s está na fila como tarefa pendente: vai pra sua pasta de mods quando você fechar o jogo. Cancele quando quiser em Tarefas pendentes.",
   "hotwire.add.queue_failed": "Não deu pra colocar %s na fila: %s",
   "hotwire.add.start_failed": "%s falhou ao iniciar (%s).",
+  "hotwire.add.start_failed_running": "O jogo usa %s de %s, que não é a versão de que ele precisa.",
   "hotwire.add.start_failed_stays": "Não deu pra tirar ele de volta, então ele fica até você reiniciar o jogo: reinicie antes de continuar jogando.",
   "hotwire.add.start_failed_entries": "As entradas dele em %s continuam registradas até você reiniciar o jogo.",
   "hotwire.add.start_failed_out": "Ele foi tirado de volta: os patches dele e tudo que ele registrou sumiram.",

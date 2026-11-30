@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s staat in de wachtrij als wachtende taak: hij gaat in je modsmap als je het spel sluit. Annuleer wanneer je wilt via Wachtende taken.",
   "hotwire.add.queue_failed": "%s kon niet in de wachtrij: %s",
   "hotwire.add.start_failed": "%s is mislukt bij het opstarten (%s).",
+  "hotwire.add.start_failed_running": "Het spel gebruikt %s uit %s, en dat is niet de versie die het nodig heeft.",
   "hotwire.add.start_failed_stays": "Hij kon er niet meer uit, dus hij blijft tot het spel herstart: herstart voordat je verder speelt.",
   "hotwire.add.start_failed_entries": "Zijn onderdelen in %s blijven geregistreerd tot het spel herstart.",
   "hotwire.add.start_failed_out": "Hij is er weer uit gehaald: zijn patches en alles wat hij registreerde zijn weg.",

@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s est en file d'attente comme tâche en attente : il va dans ton dossier mods quand tu fermes le jeu. Annule quand tu veux depuis Tâches en attente.",
   "hotwire.add.queue_failed": "%s n'a pas pu être mis en file d'attente : %s",
   "hotwire.add.start_failed": "%s a échoué au démarrage (%s).",
+  "hotwire.add.start_failed_running": "Le jeu utilise %s depuis %s, qui n'est pas la version dont il a besoin.",
   "hotwire.add.start_failed_stays": "Il n'a pas pu être retiré, donc il reste jusqu'au redémarrage du jeu : redémarre avant de continuer à jouer.",
   "hotwire.add.start_failed_entries": "Ses entrées dans %s restent enregistrées jusqu'au redémarrage du jeu.",
   "hotwire.add.start_failed_out": "Il a été retiré : ses patchs et tout ce qu'il a enregistré ont disparu.",

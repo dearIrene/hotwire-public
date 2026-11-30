@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s è in coda come attività in sospeso: va nella tua cartella mods quando chiudi il gioco. Annullala quando vuoi da Attività in sospeso.",
   "hotwire.add.queue_failed": "Non è stato possibile mettere in coda %s: %s",
   "hotwire.add.start_failed": "%s ha fallito durante l'avvio (%s).",
+  "hotwire.add.start_failed_running": "Il gioco usa %s da %s, che non è la versione di cui ha bisogno.",
   "hotwire.add.start_failed_stays": "Non è stato possibile toglierla, quindi resta finché il gioco non si riavvia: riavvia prima di continuare a giocare.",
   "hotwire.add.start_failed_entries": "Le sue voci in %s restano registrate finché il gioco non si riavvia.",
   "hotwire.add.start_failed_out": "È stata tolta: le sue patch e tutto quello che aveva registrato non ci sono più.",

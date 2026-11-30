@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s 已排入待處理工作：關閉遊戲時它會放進你的 mods 資料夾。你隨時可以在待處理工作裡取消。",
   "hotwire.add.queue_failed": "%s 無法排入：%s",
   "hotwire.add.start_failed": "%s 在啟動時失敗了（%s）。",
+  "hotwire.add.start_failed_running": "遊戲執行的 %s 來自 %s，並不是它需要的版本。",
   "hotwire.add.start_failed_stays": "它沒辦法被拿出來，所以會留到遊戲重新啟動：繼續玩之前請先重新啟動。",
   "hotwire.add.start_failed_entries": "它在 %s 裡的項目會保持註冊，直到遊戲重新啟動。",
   "hotwire.add.start_failed_out": "它已經被拿出來了：它的修補和註冊的所有東西都沒了。",

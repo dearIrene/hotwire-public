@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s を保留中のタスクとして予約しました: ゲームを閉じると mods フォルダに入ります。保留中のタスクからいつでもキャンセルできます。",
   "hotwire.add.queue_failed": "%s を予約できませんでした: %s",
   "hotwire.add.start_failed": "%s は起動中に失敗しました (%s)。",
+  "hotwire.add.start_failed_running": "ゲームは %s を %s から読み込んでおり、必要なバージョンではありません。",
   "hotwire.add.start_failed_stays": "取り出せなかったので、ゲームを再起動するまで残ります: 遊び続ける前に再起動してください。",
   "hotwire.add.start_failed_entries": "%s にある登録内容は、ゲームを再起動するまで登録されたままです。",
   "hotwire.add.start_failed_out": "取り出しました: パッチも登録したものもすべて消えています。",

@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s bekleyen görev olarak sıraya alındı: oyunu kapattığında mods klasörüne girer. İstediğin zaman Bekleyen görevler'den iptal edebilirsin.",
   "hotwire.add.queue_failed": "%s sıraya alınamadı: %s",
   "hotwire.add.start_failed": "%s başlarken hata verdi (%s).",
+  "hotwire.add.start_failed_running": "Oyun %s sınıfını %s içinden çalıştırıyor; bu, ihtiyaç duyduğu sürüm değil.",
   "hotwire.add.start_failed_stays": "Geri çıkarılamadı, bu yüzden oyun yeniden başlayana kadar kalıyor: oynamaya devam etmeden önce yeniden başlat.",
   "hotwire.add.start_failed_entries": "Şuradaki kayıtları oyun yeniden başlayana kadar kayıtlı kalır: %s.",
   "hotwire.add.start_failed_out": "Geri çıkarıldı: yamaları ve kaydettiği her şey gitti.",

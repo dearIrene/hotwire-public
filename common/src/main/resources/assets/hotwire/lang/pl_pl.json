@@ -846,6 +846,7 @@
   "hotwire.add.queued": "%s %s czeka w kolejce jako oczekujące zadanie: trafi do twojego folderu modów, kiedy zamkniesz grę. Możesz to anulować w każdej chwili w Oczekujących zadaniach.",
   "hotwire.add.queue_failed": "Nie udało się dodać %s do kolejki: %s",
   "hotwire.add.start_failed": "%s nie dał rady przy uruchamianiu (%s).",
+  "hotwire.add.start_failed_running": "Gra używa %s z %s, a to nie jest wersja, której potrzebuje.",
   "hotwire.add.start_failed_stays": "Nie dało się go wyjąć z powrotem, więc zostaje do restartu gry: zrestartuj, zanim zagrasz dalej.",
   "hotwire.add.start_failed_entries": "Jego wpisy w %s zostają zarejestrowane do restartu gry.",
   "hotwire.add.start_failed_out": "Został wyjęty z powrotem: jego patche i wszystko, co zarejestrował, zniknęły.",
