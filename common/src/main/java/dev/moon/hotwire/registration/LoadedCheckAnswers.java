@@ -5,6 +5,7 @@ import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.InitialValues;
 import dev.moon.hotwire.redefine.LoadedChecks;
+import dev.moon.hotwire.switching.SwitchTimes;
 import java.lang.instrument.Instrumentation;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.Member;
@@ -70,6 +71,12 @@ final class LoadedCheckAnswers {
 
     private Set<Class<?>> everyRead = Set.of();
 
+    private volatile boolean caughtUp;
+
+    void beginEvery() {
+        this.caughtUp = false;
+    }
+
     void readForEvery(Collection<String> mods, @Nullable ConstantPools pools) {
         if (pools == null || mods.isEmpty()) {
             return;
@@ -77,12 +84,14 @@ final class LoadedCheckAnswers {
         CheckSites all = this.every;
         if (all != null && this.everyFor.containsAll(mods)) {
             this.catchUp(all, pools);
+            this.caughtUp = true;
             return;
         }
         Set<Class<?>> read = ConcurrentHashMap.newKeySet();
         this.every = this.find(mods, pools, read::add);
         this.everyFor = Set.copyOf(mods);
         this.everyRead = read;
+        this.caughtUp = true;
     }
 
     void readAhead(Collection<String> mods, @Nullable ConstantPools pools, Predicate<Class<?>> others) {
@@ -98,7 +107,8 @@ final class LoadedCheckAnswers {
         return ManagementFactory.getClassLoadingMXBean().getTotalLoadedClassCount();
     }
 
-    void match(Collection<String> mods, boolean off, @Nullable ConstantPools pools, Predicate<Class<?>> others) {
+    void match(Collection<String> mods, boolean off, @Nullable ConstantPools pools, Predicate<Class<?>> others,
+            @Nullable List<Class<?>> arrived) {
         if (pools == null || mods.isEmpty()) {
             return;
         }
@@ -109,14 +119,21 @@ final class LoadedCheckAnswers {
         if (read != null && this.aheadFor.equals(Set.copyOf(mods)) && this.aheadLoads == countLoads()) {
             found = read;
         } else if (all != null && this.everyFor.containsAll(mods)) {
-            found = this.catchUp(all, pools);
+            if (arrived != null && this.caughtUp) {
+                found = this.catchUp(all, pools, arrived.toArray(Class<?>[]::new));
+            } else {
+                found = this.catchUp(all, pools);
+                this.caughtUp = true;
+            }
         } else {
             found = this.find(mods, pools, others);
         }
+        SwitchTimes.mark("loaded checks: found");
         List<String> changed = new ArrayList<>();
         if (off) {
             found.lookers().stream().filter(others).forEach(type -> this.clearLookups(type, mods, changed));
         }
+        SwitchTimes.mark("loaded checks: lookups of " + found.lookers().size());
         for (String mod : mods) {
             if (!off) {
                 this.giveBack(mod, changed);
@@ -140,7 +157,10 @@ final class LoadedCheckAnswers {
     void catchUpWith(List<Class<?>> arrived, @Nullable ConstantPools pools) {
         CheckSites all = this.every;
         if (pools != null && all != null && !arrived.isEmpty()) {
+            boolean was = this.caughtUp;
+            this.caughtUp = false;
             this.catchUp(all, pools, arrived.toArray(Class<?>[]::new));
+            this.caughtUp = was;
         }
     }
 

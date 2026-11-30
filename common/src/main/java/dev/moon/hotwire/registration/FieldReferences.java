@@ -119,7 +119,7 @@ public final class FieldReferences {
         mods.forEach(mod -> recomputations.addAll(this.recomputeStatics(mod, scan.byName(), getOthers(mods, on))));
         this.followRecomputedStatics(recomputations, mods, getOthers(mods, on));
         SwitchTimes.mark("field references: statics");
-        this.loadedChecks.match(mods, true, this.lambdas.open(), getOthers(mods, on));
+        this.loadedChecks.match(mods, true, this.lambdas.open(), getOthers(mods, on), this.arrivals.peek());
         SwitchTimes.mark("field references: loaded checks");
         this.refreshFinalReaders();
     }
@@ -279,6 +279,7 @@ public final class FieldReferences {
     }
 
     public void lookForEvery(Collection<String> mods, Predicate<String> on) {
+        this.loadedChecks.beginEvery();
         this.arrivals.listen();
         this.loadedChecks.readForEvery(mods, this.lambdas.open());
         ElementLook.stopIfAsked();
@@ -601,7 +602,8 @@ public final class FieldReferences {
             rebuildTabs(this.replacements.getOrDefault(mod, List.of()));
             this.replacements.remove(mod);
         }));
-        this.loadedChecks.match(mods, false, this.lambdas.open(), getOthers(Set.of(), id -> true));
+        this.loadedChecks.match(mods, false, this.lambdas.open(), getOthers(Set.of(), id -> true),
+                this.arrivals.peek());
         this.refreshFinalReaders();
     }
 
