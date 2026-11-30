@@ -925,6 +925,8 @@
   "hotwire.world_fail.broken": "Hotwire: dane %s nie mogły się wczytać i to właśnie blokuje otwarcie tego świata. Wyłącz go albo usuń i spróbuj znowu.",
   "hotwire.world_fail.off": "Hotwire: ten świat był ostatnio otwarty z włączonym %2$s (%1$s). Wyłączyłeś go, a on dodaje bloki albo przedmioty, więc to jak odinstalowanie go. Włącz go z powrotem, żeby to naprawić.",
   "hotwire.world_fail.gone": "Hotwire: ten świat był ostatnio otwarty z %2$s (%1$s), a teraz go nie ma. Dodaje bloki albo przedmioty, więc to jak odinstalowanie go. Przywróć go, żeby to naprawić.",
+  "hotwire.world_older.title": "Niektóre mody działają w starszej wersji niż ostatnio",
+  "hotwire.world_older.text": "Ich aktualizacja nie trafiła na miejsce przy zamknięciu gry, więc teraz działa poprzednia wersja:\n%s\n\nŚwiat otwarty teraz zapisze starsza wersja i może on stracić to, co dodała nowsza. Najpierw zamknij grę i uruchom ją ponownie, aby dokończyć aktualizację.",
   "hotwire.world_loss.title": "Ten świat ma rzeczy z modów, które nie są włączone",
   "hotwire.world_loss.text": "Otwarcie go teraz usunie na dobre ich bloki, przedmioty i stworzenia, tak samo jak odinstalowanie ich:\n%s\n\nNajpierw włącz je z powrotem w Hotwire albo zainstaluj moda ręcznie, żeby je zachować.",
   "hotwire.world_loss.mod_off": "%s (wyłączony)",

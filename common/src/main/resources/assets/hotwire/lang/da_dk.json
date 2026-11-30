@@ -925,6 +925,8 @@
   "hotwire.world_fail.broken": "Hotwire: data fra %s kunne ikke indlæses, og det er det, der forhindrer denne verden i at åbne. Slå den fra eller fjern den, og prøv så igen.",
   "hotwire.world_fail.off": "Hotwire: denne verden blev sidst åbnet med %2$s slået til (%1$s). Du slog den fra, og den tilføjer blokke eller genstande, så det er det samme som at afinstallere den. Slå den til igen for at fikse det.",
   "hotwire.world_fail.gone": "Hotwire: denne verden blev sidst åbnet med %2$s (%1$s), og den er væk nu. Den tilføjer blokke eller genstande, så det er det samme som at afinstallere den. Læg den tilbage for at fikse det.",
+  "hotwire.world_older.title": "Nogle mods kører en ældre version end sidst",
+  "hotwire.world_older.text": "Deres opdatering blev ikke lagt på plads, da spillet lukkede, så denne start kører versionen fra før:\n%s\n\nEn verden, du åbner nu, gemmes af den ældre version og kan miste det, den nyere tilføjede. Luk spillet og start det igen for at gøre opdateringen færdig først.",
   "hotwire.world_loss.title": "Denne verden har ting fra mods, der ikke er slået til",
   "hotwire.world_loss.text": "Hvis du åbner den nu, slettes deres blokke, genstande og væsner for altid, det samme som at afinstallere dem:\n%s\n\nSlå dem til igen i Hotwire først, eller installer modden igen manuelt, for at beholde dem.",
   "hotwire.world_loss.mod_off": "%s (slået fra)",

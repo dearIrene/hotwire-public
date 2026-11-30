@@ -925,6 +925,8 @@
   "hotwire.world_fail.broken": "Hotwire：%s 的数据无法加载，这就是这个世界打不开的原因。关闭或移除它，然后再试一次。",
   "hotwire.world_fail.off": "Hotwire：这个世界上次打开时开着 %2$s（%1$s）。你关闭了它，而它会添加方块或物品，所以这和卸载它是一样的。重新开启它就能解决。",
   "hotwire.world_fail.gone": "Hotwire：这个世界上次打开时有 %2$s（%1$s），而它现在不在了。它会添加方块或物品，所以这和卸载它是一样的。把它装回来就能解决。",
+  "hotwire.world_older.title": "有些模组正在运行比上次更旧的版本",
+  "hotwire.world_older.text": "游戏关闭时它们的更新没有放到位，所以这次启动运行的是之前的版本：\n%s\n\n现在打开的世界会由旧版本保存，可能丢失新版本加入的内容。请先关闭游戏再重新启动，完成更新。",
   "hotwire.world_loss.title": "这个世界里有来自未开启模组的东西",
   "hotwire.world_loss.text": "现在打开会永久删除它们的方块、物品和生物，和卸载它们一样：\n%s\n\n想保留的话，请先在 Hotwire 里重新开启它们，或者手动重新安装模组。",
   "hotwire.world_loss.mod_off": "%s（已关闭）",

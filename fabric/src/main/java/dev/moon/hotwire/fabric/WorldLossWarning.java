@@ -77,11 +77,30 @@ public final class WorldLossWarning extends ConfirmScreen {
         Minecraft client = Minecraft.getInstance();
         HotwireEngine engine = HotwireClient.findEngine();
         FabricLoader loader = FabricLoader.getInstance();
+
+        List<String> older = engine == null ? List.of() : engine.findRunningOlder();
+        if (!older.isEmpty()) {
+            LOGGER.warn("[Hotwire] the world {} waits for the player: this start runs older versions of {}", level,
+                    older);
+            Screen from = ModViews.openScreen();
+            ModViews.show(new WorldLossWarning(open -> {
+                if (!open) {
+                    ModViews.show(from);
+                    return;
+                }
+                LOGGER.warn("[Hotwire] the player opened {} anyway, with older versions of {}", level, older);
+                allowOnce(level);
+                client.createWorldOpenFlows().openWorld(level, () -> ModViews.show(from));
+            }, Component.literal(Lang.get("hotwire.world_older.title")).withStyle(ChatFormatting.RED),
+                    Component.literal(Lang.get("hotwire.world_older.text", String.join("\n", older)))));
+            return true;
+        }
         Path world = client.getLevelSource().getBaseDir().resolve(level);
 
         Predicate<String> on = id -> WorldContentNotes.isThere(id, engine);
         List<WorldContentRecord.Entry> missing = WorldContentRecord.findMissing(world,
-                id -> on.test(id) && (WorldContent.isWorldDataOnly(id) || !WorldContent.find(List.of(id)).isEmpty()));
+                id -> on.test(id) && (WorldContent.isWorldDataOnly(id)
+                        || !WorldContent.findNoted(List.of(id)).isEmpty()));
         if (missing.isEmpty()) {
             return false;
         }

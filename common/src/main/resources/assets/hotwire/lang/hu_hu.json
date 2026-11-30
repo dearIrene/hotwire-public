@@ -925,6 +925,8 @@
   "hotwire.world_fail.broken": "Hotwire: %s adatai nem töltődtek be, és ez akadályozza meg, hogy ez a világ megnyíljon. Kapcsold ki vagy távolítsd el, aztán próbáld újra.",
   "hotwire.world_fail.off": "Hotwire: ezt a világot legutóbb úgy nyitották meg, hogy ez be volt kapcsolva: %2$s (%1$s). Te kikapcsoltad, és blokkokat vagy tárgyakat ad hozzá, úgyhogy ez olyan, mintha eltávolítottad volna. Kapcsold vissza, hogy megjavuljon.",
   "hotwire.world_fail.gone": "Hotwire: ezt a világot legutóbb ezzel nyitották meg: %2$s (%1$s), és most már nincs meg. Blokkokat vagy tárgyakat ad hozzá, úgyhogy ez olyan, mintha eltávolítottad volna. Tedd vissza, hogy megjavuljon.",
+  "hotwire.world_older.title": "Néhány mod régebbi verzióval fut, mint legutóbb",
+  "hotwire.world_older.text": "A frissítésük nem került a helyére a játék bezárásakor, ezért most a korábbi verzió fut:\n%s\n\nA most megnyitott világot a régebbi verzió menti, és elveszítheti, amit az újabb hozzáadott. Előbb zárd be a játékot, és indítsd újra, hogy a frissítés befejeződjön.",
   "hotwire.world_loss.title": "Ebben a világban olyan modok dolgai vannak, amelyek nincsenek bekapcsolva",
   "hotwire.world_loss.text": "Ha most megnyitod, a blokkjaik, tárgyaik és lényeik végleg törlődnek, mintha eltávolítanád őket:\n%s\n\nHogy megmaradjanak, előbb kapcsold vissza őket a Hotwire-ben, vagy telepítsd újra a modot kézzel.",
   "hotwire.world_loss.mod_off": "%s (kikapcsolva)",

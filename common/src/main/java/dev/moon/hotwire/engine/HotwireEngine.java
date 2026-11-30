@@ -204,6 +204,18 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
                 FabricLoader.getInstance().getGameDir().resolve("hotwire").resolve("added").resolve("deleted"));
     }
 
+    public List<String> findRunningOlder() {
+        long started = ProcessHandle.current().info().startInstant().map(Instant::toEpochMilli).orElse(0L);
+        Set<String> ran = this.updateQueue.getRanNew();
+        List<String> older = new ArrayList<>();
+        for (UpdateQueue.Entry entry : this.updateQueue.getEntries()) {
+            if (entry.queuedAtMillis() < started && ran.contains(entry.modId())) {
+                older.add(entry.name() + " " + entry.fromVersion() + " (" + entry.toVersion() + ")");
+            }
+        }
+        return older;
+    }
+
     private static void tellSwapProblems(Path lastClose, List<UpdateQueue.Entry> queued) {
         List<String> problems = new ArrayList<>();
         try {

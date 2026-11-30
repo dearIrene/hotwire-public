@@ -61,7 +61,7 @@ public final class WorldContentNotes {
         }
         LocalDate today = LocalDate.now(ZoneId.systemDefault());
         List<WorldContentRecord.Entry> content = new ArrayList<>();
-        Set<String> noted = new LinkedHashSet<>(WorldContent.find(on).keySet());
+        Set<String> noted = new LinkedHashSet<>(WorldContent.findNoted(on));
 
         Set<String> packs = Set.copyOf(server.getPackRepository().getSelectedIds());
         for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {

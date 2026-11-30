@@ -925,6 +925,8 @@
   "hotwire.world_fail.broken": "Hotwire: dữ liệu của %s không tải được, và đó là thứ khiến thế giới này không mở được. Hãy tắt hoặc gỡ nó, rồi thử lại.",
   "hotwire.world_fail.off": "Hotwire: thế giới này được mở lần cuối khi %2$s đang bật (%1$s). Bạn đã tắt nó, mà nó thêm khối hoặc vật phẩm, nên việc đó giống như gỡ cài đặt nó. Bật lại nó để sửa.",
   "hotwire.world_fail.gone": "Hotwire: thế giới này được mở lần cuối với %2$s (%1$s), và giờ nó không còn nữa. Nó thêm khối hoặc vật phẩm, nên việc đó giống như gỡ cài đặt nó. Đặt nó lại để sửa.",
+  "hotwire.world_older.title": "Một số mod đang chạy phiên bản cũ hơn lần trước",
+  "hotwire.world_older.text": "Bản cập nhật của chúng chưa được đặt vào chỗ khi game đóng, nên lần này chạy phiên bản trước đó:\n%s\n\nThế giới mở lúc này sẽ được lưu bằng phiên bản cũ và có thể mất những gì phiên bản mới đã thêm. Hãy đóng game và mở lại để hoàn tất cập nhật trước.",
   "hotwire.world_loss.title": "Thế giới này có đồ từ các mod đang không bật",
   "hotwire.world_loss.text": "Mở nó bây giờ sẽ xóa vĩnh viễn khối, vật phẩm và sinh vật của chúng, giống như gỡ cài đặt chúng:\n%s\n\nHãy bật lại chúng trong Hotwire trước, hoặc tự cài lại mod, để giữ chúng.",
   "hotwire.world_loss.mod_off": "%s (đã tắt)",

@@ -925,6 +925,8 @@
   "hotwire.world_fail.broken": "Hotwire: data %s se nepodařilo načíst a to brání otevření tohoto světa. Vypni ho nebo odeber a zkus to znovu.",
   "hotwire.world_fail.off": "Hotwire: tenhle svět byl naposledy otevřený se zapnutým %2$s (%1$s). Vypnul jsi ho a on přidává bloky nebo předměty, takže je to stejné jako ho odinstalovat. Zase ho zapni a bude to opravené.",
   "hotwire.world_fail.gone": "Hotwire: tenhle svět byl naposledy otevřený s %2$s (%1$s) a ten je teď pryč. Přidává bloky nebo předměty, takže je to stejné jako ho odinstalovat. Vrať ho zpátky a bude to opravené.",
+  "hotwire.world_older.title": "Některé mody běží ve starší verzi než minule",
+  "hotwire.world_older.text": "Jejich aktualizace se při zavření hry neuložila na místo, takže teď běží předchozí verze:\n%s\n\nSvět, který teď otevřeš, uloží starší verze a může přijít o to, co do něj přidala novější. Nejdřív hru zavři a spusť znovu, aby se aktualizace dokončila.",
   "hotwire.world_loss.title": "Tenhle svět má věci z modů, které nejsou zapnuté",
   "hotwire.world_loss.text": "Když ho teď otevřeš, jejich bloky, předměty a stvoření se navždy smažou, stejně jako při odinstalování:\n%s\n\nAbys je zachoval, nejdřív je zase zapni v Hotwire, nebo mod ručně znovu nainstaluj.",
   "hotwire.world_loss.mod_off": "%s (vypnutý)",

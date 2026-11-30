@@ -925,6 +925,8 @@
   "hotwire.world_fail.broken": "Hotwire: de data van %s kon niet laden, en daardoor gaat deze wereld niet open. Zet hem uit of haal hem weg en probeer het opnieuw.",
   "hotwire.world_fail.off": "Hotwire: deze wereld is het laatst geopend met %2$s aan (%1$s). Jij hebt hem uitgezet, en hij voegt blokken of items toe, dus dat is hetzelfde als hem verwijderen. Zet hem weer aan om dit op te lossen.",
   "hotwire.world_fail.gone": "Hotwire: deze wereld is het laatst geopend met %2$s (%1$s), en die is nu weg. Hij voegt blokken of items toe, dus dat is hetzelfde als hem verwijderen. Zet hem terug om dit op te lossen.",
+  "hotwire.world_older.title": "Sommige mods draaien een oudere versie dan de vorige keer",
+  "hotwire.world_older.text": "Hun update is niet op zijn plek gezet toen het spel sloot, dus nu draait de versie van daarvoor:\n%s\n\nEen wereld die je nu opent wordt door de oudere versie opgeslagen en kan kwijtraken wat de nieuwere heeft toegevoegd. Sluit het spel en start het opnieuw om eerst de update af te maken.",
   "hotwire.world_loss.title": "Deze wereld heeft dingen van mods die niet aan staan",
   "hotwire.world_loss.text": "Als je hem nu opent, worden hun blokken, items en wezens voorgoed gewist, net alsof je ze verwijdert:\n%s\n\nZet ze eerst weer aan in Hotwire, of installeer de mod zelf opnieuw, om ze te houden.",
   "hotwire.world_loss.mod_off": "%s (uitgezet)",

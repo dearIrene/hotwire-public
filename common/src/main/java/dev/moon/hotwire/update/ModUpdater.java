@@ -859,6 +859,7 @@ public final class ModUpdater {
         }
         try {
             this.queueSwap(manifest, running, incoming, plan);
+            this.engine.getQueue().markRanNew(manifest.id());
             return " The new jar takes the old one's place in your mods folder when you close the game; cancel that"
                     + " any time from Pending tasks.";
         } catch (IOException e) {

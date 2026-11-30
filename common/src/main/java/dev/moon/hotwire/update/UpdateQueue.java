@@ -10,6 +10,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -50,6 +51,8 @@ public final class UpdateQueue {
 
         List<String> offs = new ArrayList<>();
         List<String> removals = new ArrayList<>();
+
+        List<String> ranNew = new ArrayList<>();
     }
 
     private final JsonFile<QueueFile> file;
@@ -71,6 +74,7 @@ public final class UpdateQueue {
         queued.reverts = queued.reverts == null ? new ArrayList<>() : queued.reverts;
         queued.offs = queued.offs == null ? new ArrayList<>() : queued.offs;
         queued.removals = queued.removals == null ? new ArrayList<>() : queued.removals;
+        queued.ranNew = queued.ranNew == null ? new ArrayList<>() : queued.ranNew;
         queued.applied.removeIf(UpdateQueue::isBroken);
         queued.reverts.removeIf(UpdateQueue::isBroken);
         return queued;
@@ -166,6 +170,21 @@ public final class UpdateQueue {
     public synchronized List<String> getInUse(boolean removals) {
         QueueFile queued = this.load();
         return List.copyOf(removals ? queued.removals : queued.offs);
+    }
+
+    public synchronized void markRanNew(String modId) throws IOException {
+        QueueFile queued = this.load();
+        queued.ranNew.removeIf(id -> id.equals(modId)
+                || queued.entries.stream().noneMatch(entry -> entry.modId().equals(id)));
+        queued.ranNew.add(modId);
+        this.file.save(queued);
+    }
+
+    public synchronized Set<String> getRanNew() {
+        QueueFile queued = this.load();
+        Set<String> ran = new HashSet<>(queued.ranNew);
+        ran.removeIf(id -> queued.entries.stream().noneMatch(entry -> entry.modId().equals(id)));
+        return ran;
     }
 
     public synchronized void remove(String modId) throws IOException {

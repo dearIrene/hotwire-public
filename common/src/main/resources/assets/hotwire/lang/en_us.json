@@ -925,6 +925,8 @@
   "hotwire.world_fail.broken": "Hotwire: %s's data couldn't load, and that's what stops this world from opening. Turn it off or remove it, then try again.",
   "hotwire.world_fail.off": "Hotwire: this world was last opened with %2$s on (%1$s). You turned it off, and this world uses what it adds, so that's the same as uninstalling it. Turn it back on to fix this.",
   "hotwire.world_fail.gone": "Hotwire: this world was last opened with %2$s (%1$s), and it's gone now. This world uses what it adds, so that's the same as uninstalling it. Put it back to fix this.",
+  "hotwire.world_older.title": "Some mods are running an older version than last time",
+  "hotwire.world_older.text": "Their update wasn't put in place when the game closed, so this start runs the version from before:\n%s\n\nA world you open now is saved by the older version and can lose what the newer one added to it. Close the game and start it again to finish the update first.",
   "hotwire.world_loss.title": "This world has things from mods that aren't on",
   "hotwire.world_loss.text": "Opening it now removes what they added to this world for good, the same as uninstalling them:\n%s\n\nTurn them back on in Hotwire first, or install the mod again manually, to keep it.",
   "hotwire.world_loss.mod_off": "%s (turned off)",

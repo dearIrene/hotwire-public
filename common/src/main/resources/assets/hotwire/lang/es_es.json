@@ -925,6 +925,8 @@
   "hotwire.world_fail.broken": "Hotwire: los datos de %s no se pudieron cargar, y eso es lo que impide abrir este mundo. Desactívalo o quítalo y vuelve a intentarlo.",
   "hotwire.world_fail.off": "Hotwire: este mundo se abrió por última vez con %2$s activado (%1$s). Lo desactivaste, y añade bloques u objetos, así que es lo mismo que desinstalarlo. Vuelve a activarlo para arreglarlo.",
   "hotwire.world_fail.gone": "Hotwire: este mundo se abrió por última vez con %2$s (%1$s), y ya no está. Añade bloques u objetos, así que es lo mismo que desinstalarlo. Vuelve a ponerlo para arreglarlo.",
+  "hotwire.world_older.title": "Algunos mods están en una versión más antigua que la última vez",
+  "hotwire.world_older.text": "Su actualización no se colocó al cerrar el juego, así que este inicio usa la versión de antes:\n%s\n\nUn mundo que abras ahora lo guarda la versión antigua y puede perder lo que añadió la nueva. Cierra el juego y vuelve a abrirlo para terminar antes la actualización.",
   "hotwire.world_loss.title": "Este mundo tiene cosas de mods que no están activados",
   "hotwire.world_loss.text": "Abrirlo ahora borra sus bloques, objetos y criaturas para siempre, igual que desinstalarlos:\n%s\n\nVuelve a activarlos en Hotwire primero, o instala el mod otra vez a mano, para conservarlos.",
   "hotwire.world_loss.mod_off": "%s (desactivado)",

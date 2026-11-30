@@ -925,6 +925,8 @@
   "hotwire.world_fail.broken": "Hotwire: %s verisi yüklenemedi ve bu dünyanın açılmasını engelleyen şey bu. Onu kapat ya da kaldır, sonra tekrar dene.",
   "hotwire.world_fail.off": "Hotwire: bu dünya en son %2$s açıkken açıldı (%1$s). Sen onu kapattın ve o blok ya da eşya eklediği için bu, onu kaldırmakla aynı şey. Düzeltmek için tekrar aç.",
   "hotwire.world_fail.gone": "Hotwire: bu dünya en son %2$s ile açıldı (%1$s) ve o artık yok. Blok ya da eşya eklediği için bu, onu kaldırmakla aynı şey. Düzeltmek için geri koy.",
+  "hotwire.world_older.title": "Bazı modlar geçen seferkinden daha eski bir sürümde çalışıyor",
+  "hotwire.world_older.text": "Güncellemeleri oyun kapanırken yerine konamadı, bu yüzden bu açılışta önceki sürüm çalışıyor:\n%s\n\nŞimdi açtığın dünya eski sürümle kaydedilir ve yeni sürümün eklediklerini kaybedebilir. Önce güncellemeyi bitirmek için oyunu kapatıp yeniden aç.",
   "hotwire.world_loss.title": "Bu dünyada açık olmayan modlardan şeyler var",
   "hotwire.world_loss.text": "Şimdi açmak, onların bloklarını, eşyalarını ve canlılarını kalıcı olarak siler, tıpkı onları kaldırmak gibi:\n%s\n\nBunları korumak için önce Hotwire'dan tekrar aç ya da modu elle yeniden kur.",
   "hotwire.world_loss.mod_off": "%s (kapatıldı)",

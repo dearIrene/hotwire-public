@@ -925,6 +925,8 @@
   "hotwire.world_fail.broken": "Hotwire: modin %s dataa ei voitu ladata, ja se estää tämän maailman avautumisen. Kytke se pois tai poista se ja yritä uudelleen.",
   "hotwire.world_fail.off": "Hotwire: tämä maailma avattiin viimeksi niin, että %2$s oli päällä (%1$s). Kytkit sen pois, ja se lisää palikoita tai esineitä, joten se on sama kuin sen poistaminen. Kytke se takaisin päälle korjataksesi tämän.",
   "hotwire.world_fail.gone": "Hotwire: tämä maailma avattiin viimeksi niin, että mukana oli %2$s (%1$s), ja nyt se on poissa. Se lisää palikoita tai esineitä, joten se on sama kuin sen poistaminen. Laita se takaisin korjataksesi tämän.",
+  "hotwire.world_older.title": "Jotkin modit toimivat vanhemmalla versiolla kuin viimeksi",
+  "hotwire.world_older.text": "Niiden päivitystä ei saatu paikalleen, kun peli suljettiin, joten nyt käytössä on aiempi versio:\n%s\n\nNyt avaamasi maailman tallentaa vanhempi versio, ja se voi menettää uudemman lisäämät asiat. Sulje peli ja käynnistä se uudelleen, jotta päivitys viedään ensin loppuun.",
   "hotwire.world_loss.title": "Tässä maailmassa on asioita modeista, jotka eivät ole päällä",
   "hotwire.world_loss.text": "Jos avaat sen nyt, niiden palikat, esineet ja olennot poistetaan lopullisesti, ihan kuin poistaisit modit:\n%s\n\nKytke ne ensin takaisin päälle Hotwiressa tai asenna modi uudelleen käsin, jos haluat pitää ne.",
   "hotwire.world_loss.mod_off": "%s (pois päältä)",
