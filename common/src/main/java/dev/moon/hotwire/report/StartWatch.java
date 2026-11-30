@@ -74,7 +74,7 @@ public final class StartWatch {
                 return;
             }
             String why = "The game had not reached its menu " + WAIT_MS / 1000 + " s after it started";
-            quiet = write(game, why);
+            quiet = write(game, why, true);
             if (reached) {
                 reachMenu();
                 return;
@@ -101,7 +101,7 @@ public final class StartWatch {
             if (!reached) {
                 FreezeDump.stop();
                 String why = "The game closed before it reached its menu";
-                Path zip = quiet != null ? quiet : write(game, why);
+                Path zip = quiet != null ? quiet : write(game, why, false);
                 if (zip != null) {
                     showWhere(zip, why, true);
                 }
@@ -115,6 +115,10 @@ public final class StartWatch {
         } catch (RuntimeException | LinkageError e) {
             return false;
         }
+    }
+
+    public static boolean isReached() {
+        return reached || began.equals(Instant.EPOCH);
     }
 
     public static void reachMenu() {
@@ -137,7 +141,7 @@ public final class StartWatch {
         }
     }
 
-    private static synchronized @Nullable Path write(Path game, String why) {
+    private static synchronized @Nullable Path write(Path game, String why, boolean slow) {
         if (written) {
             return null;
         }
@@ -167,7 +171,11 @@ public final class StartWatch {
                     }
                 }
             }
-            LOGGER.error("[Hotwire] {}: everything that says why is in {}", why, zip);
+            if (slow) {
+                LOGGER.info("[Hotwire] {}; a report is kept ready in case it never does", why);
+            } else {
+                LOGGER.error("[Hotwire] {}: everything that says why is in {}", why, zip);
+            }
         } catch (IOException | RuntimeException e) {
             LOGGER.error("[Hotwire] {}, and the start report could not be written", why, e);
             return null;

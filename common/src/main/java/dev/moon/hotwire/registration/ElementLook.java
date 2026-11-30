@@ -127,6 +127,8 @@ public final class ElementLook {
 
     private static volatile boolean stopAsked;
 
+    private static volatile boolean closing;
+
     private static volatile BooleanSupplier switchUnderWay = () -> false;
 
     private static final ThreadLocal<Boolean> NEW_WORLD = ThreadLocal.withInitial(() -> true);
@@ -145,6 +147,11 @@ public final class ElementLook {
 
     public static void watchSwitches(BooleanSupplier busy) {
         switchUnderWay = busy;
+    }
+
+    public static void closeGame() {
+        closing = true;
+        stopAsked = true;
     }
 
     public static boolean lookForOff(FieldReferences references, Collection<String> mods, Predicate<String> on) {
@@ -197,7 +204,7 @@ public final class ElementLook {
 
     private static void look(FieldReferences references, List<String> asked, Predicate<String> on,
             boolean background, boolean ahead) {
-        if (background && isFreshForEvery(asked)) {
+        if (closing || (background && isFreshForEvery(asked))) {
             return;
         }
         if (runningMode == Mode.SETUP) {
@@ -337,7 +344,7 @@ public final class ElementLook {
             synchronized (ONE_LOOK) {
             }
         } finally {
-            stopAsked = false;
+            stopAsked = closing;
         }
     }
 

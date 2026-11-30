@@ -45,6 +45,7 @@ import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.Connection;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
@@ -120,6 +121,12 @@ public final class HotwireClient implements ClientModInitializer {
             EntityAttachments.register();
         }
         FreezeDump.start(FabricLoader.getInstance().getGameDir().resolve("hotwire").resolve("logs"));
+        FreezeDump.saveWorldWith(() -> {
+            IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+            if (server != null && server.isRunning()) {
+                server.halt(true);
+            }
+        });
         NoticeHud.register();
         Downloads.onEveryChange(new DownloadNotices()::show);
 
