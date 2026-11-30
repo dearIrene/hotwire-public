@@ -123,6 +123,11 @@ public final class ProfileLooks {
         LookFile read = this.saved;
         if (read == null) {
             read = this.file.load();
+
+            if (read.profiles == null) {
+                read.profiles = new LinkedHashMap<>();
+            }
+            read.profiles.values().removeIf(entry -> entry == null);
             this.saved = read;
         }
         return read;

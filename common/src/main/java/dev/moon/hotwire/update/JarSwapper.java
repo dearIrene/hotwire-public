@@ -324,7 +324,8 @@ public final class JarSwapper {
         }
     }
 
-    static boolean moveInUse(UpdateQueue queue, Path mods, Path replaced) throws IOException {
+    static boolean moveInUse(UpdateQueue queue, Path given, Path replaced) throws IOException {
+        Path mods = given.toAbsolutePath().normalize();
         boolean failed = false;
         for (boolean removal : new boolean[] {false, true}) {
             for (String file : queue.getInUse(removal)) {
