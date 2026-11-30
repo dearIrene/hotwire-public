@@ -122,11 +122,9 @@ public final class HotwireLog extends AbstractAppender {
     public void append(LogEvent event) {
         String text = event.getMessage().getFormattedMessage();
 
-        int times = 1;
-        if (!event.getLevel().isMoreSpecificThan(Level.INFO)) {
-            synchronized (this.said) {
-                times = ++this.said.computeIfAbsent(text, key -> new int[2])[0];
-            }
+        int times;
+        synchronized (this.said) {
+            times = ++this.said.computeIfAbsent(text, key -> new int[2])[0];
         }
         if (times > 1 && !isPowerOfTen(times)) {
             return;
