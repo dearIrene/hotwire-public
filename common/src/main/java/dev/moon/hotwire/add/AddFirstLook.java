@@ -137,7 +137,7 @@ public final class AddFirstLook {
     static String @Nullable [] findBroken(ModManifest manifest, Function<String, @Nullable String> versionOf) {
         for (Map.Entry<String, List<String>> breaks : manifest.getRelation(ModManifest.Relation.BREAKS).entrySet()) {
             String has = versionOf.apply(breaks.getKey());
-            if (has != null && ModPolicy.satisfies(has, breaks.getValue())) {
+            if (has != null && ModPolicy.isNamedBy(has, breaks.getValue())) {
                 return new String[] {manifest.name(), breaks.getKey(), has};
             }
         }

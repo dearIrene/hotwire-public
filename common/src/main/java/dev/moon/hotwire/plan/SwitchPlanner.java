@@ -37,6 +37,10 @@ public final class SwitchPlanner {
         Versions ANY = (version, ranges) -> true;
 
         boolean matches(String version, List<String> ranges);
+
+        default boolean isNamedBy(String version, List<String> ranges) {
+            return this.matches(version, ranges);
+        }
     }
 
     public record Settings(NestedJars nestedJars, Set<String> builtIn, Set<String> protectedMods, Versions versions,
@@ -306,7 +310,7 @@ public final class SwitchPlanner {
                 manifest.getRelation(relation).forEach((otherId, ranges) -> {
                     String other = this.graph.resolve(otherId);
                     boolean involvesComing = coming.contains(mod) || coming.contains(other);
-                    if (involvesComing && onAfter.contains(other) && this.settings.versions().matches(
+                    if (involvesComing && onAfter.contains(other) && this.settings.versions().isNamedBy(
                             this.graph.find(other).map(ModManifest::version).orElse(""), ranges)) {
                         out.add(new Refusal.Breaks(mod, other));
                     }
