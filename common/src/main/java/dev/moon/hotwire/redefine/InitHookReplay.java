@@ -185,6 +185,13 @@ public final class InitHookReplay {
             }
         }
         Set<String> replayed = new HashSet<>();
+
+        Set<String> ownFields = new HashSet<>();
+        if (original != null) {
+            ClassNodes.read(original, ClassReader.SKIP_CODE).fields.forEach(field -> ownFields.add(field.name));
+        }
+
+        Set<String> ran = new HashSet<>();
         visitInOrder(calls, now, (key, site) -> {
             MethodNode handler = ArgumentInitializers.findMethod(now, site.call().name, site.call().desc);
             if (!fresh.contains(key) || handler == null) {
@@ -204,7 +211,20 @@ public final class InitHookReplay {
 
             boolean onObject = site.call().getOpcode() != Opcodes.INVOKESTATIC || site.moment().equals("<init>");
             StringBuilder why = new StringBuilder();
+            String unsetRead = original == null ? null : findUnsetRead(now, handler, ownFields, ran);
+            if (unsetRead != null) {
+                missed.add(name + "." + site.moment() + " ran before " + key + " was there, which reads " + unsetRead
+                        + ", set by a hook of a moment that is not run again");
+                if (onObject) {
+                    unset.addAll(ConstructedFields.findReliedSetBy(mixed, site.call().name, site.call().desc));
+                }
+                unset.addAll(findStaticWrites(handler));
+                return;
+            }
             InsnList invocation = buildInvocation(now, site, handler, finals, why);
+            if (invocation != null) {
+                ran.add(handler.name);
+            }
             if (invocation == null) {
                 missed.add(name + "." + site.moment() + " ran before " + key + " was there, which reads that"
                         + " moment's arguments: " + why);
@@ -541,6 +561,46 @@ public final class InitHookReplay {
             }
         }
         return found;
+    }
+
+    static @Nullable String findUnsetRead(ClassNode now, MethodNode handler, Set<String> ownFields, Set<String> ran) {
+        Set<String> written = new HashSet<>();
+        for (AbstractInsnNode insn : handler.instructions) {
+            if (insn instanceof FieldInsnNode put && put.getOpcode() == Opcodes.PUTFIELD
+                    && put.owner.equals(now.name)) {
+                written.add(put.name);
+            }
+        }
+        for (AbstractInsnNode insn : handler.instructions) {
+            if (!(insn instanceof FieldInsnNode get) || get.getOpcode() != Opcodes.GETFIELD
+                    || !get.owner.equals(now.name) || ownFields.contains(get.name) || written.contains(get.name)
+                    || !(get.desc.startsWith("L") || get.desc.startsWith("["))) {
+                continue;
+            }
+            boolean byHandlersOnly = true;
+            boolean set = false;
+            for (MethodNode method : now.methods) {
+                if (!writes(method, now.name, get.name)) {
+                    continue;
+                }
+                set = true;
+                byHandlersOnly &= isHandler(method.desc) && !ran.contains(method.name);
+            }
+            if (set && byHandlersOnly) {
+                return get.name;
+            }
+        }
+        return null;
+    }
+
+    private static boolean writes(MethodNode method, String owner, String field) {
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof FieldInsnNode put && put.getOpcode() == Opcodes.PUTFIELD && put.owner.equals(owner)
+                    && put.name.equals(field)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Set<String> findStaticWrites(MethodNode handler) {
