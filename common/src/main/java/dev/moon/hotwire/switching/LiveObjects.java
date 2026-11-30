@@ -67,6 +67,13 @@ final class LiveObjects {
 
         Predicate<Class<?>> alive = makeAliveCheck(rebuilder::getLoadedClasses, game::isKnownAlive);
         Map<Class<?>, InitHookReplay.Due> hooked = findHooked(prepared);
+
+        Set<String> remade = new TreeSet<>();
+        hooked.forEach((type, due) -> {
+            if (recomputed.test(type) && (!due.onObjects().isEmpty() || !due.missed().isEmpty())) {
+                remade.add(Type.getInternalName(type));
+            }
+        });
         hooked.keySet().removeIf(recomputed);
 
         Set<String> byReload = new TreeSet<>();
@@ -110,6 +117,7 @@ final class LiveObjects {
 
         targets.keySet().removeIf(type -> game.isMadeByReload(type) && byReload.add(Type.getInternalName(type)));
         ClassRebuilder.PreparedRebuild out = reloading;
+        byReload.addAll(remade);
         if (!byReload.isEmpty()) {
             LOGGER.info("[Hotwire] objects of {} a reload makes anew meet their new hooks then", byReload);
             Set<String> classes = new TreeSet<>(reloading.pausedReloads());
