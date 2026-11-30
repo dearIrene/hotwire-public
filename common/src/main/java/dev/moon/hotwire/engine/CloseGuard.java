@@ -15,9 +15,6 @@ public final class CloseGuard {
     }
 
     public static void watch(Thread closing, boolean someOff) {
-        if (!someOff) {
-            return;
-        }
         Thread.ofPlatform().name("hotwire-close").daemon().start(() -> {
             try {
                 long began = System.nanoTime();
@@ -43,12 +40,33 @@ public final class CloseGuard {
                     .filter(thread -> thread.isAlive() && !thread.isDaemon() && !thread.equals(Thread.currentThread())
                             && !thread.getName().equals("DestroyJavaVM"))
                     .map(Thread::getName).toList();
+            if (!someOff) {
+                if (closing.isAlive() || !holding.isEmpty()) {
+                    LOGGER.warn("[Hotwire] the game's close has not ended; what holds it: {}", describe(closing));
+                }
+                return;
+            }
             if (!holding.isEmpty()) {
                 LOGGER.info("[Hotwire] The game closed with mods off, and threads still kept it open: {}; it ends now,"
                         + " as those mods' own shutdown would have ended them", holding);
                 Runtime.getRuntime().exit(0);
             }
         });
+    }
+
+    private static String describe(Thread closing) {
+        StringBuilder out = new StringBuilder();
+        Thread.getAllStackTraces().forEach((thread, frames) -> {
+            boolean holds = thread.equals(closing) || (!thread.isDaemon() && !thread.getName().equals("DestroyJavaVM")
+                    && !thread.equals(Thread.currentThread()));
+            if (thread.isAlive() && holds) {
+                out.append("\n  ").append(thread.getName()).append(' ').append(thread.getState());
+                for (int at = 0; at < Math.min(8, frames.length); at++) {
+                    out.append("\n      ").append(frames[at]);
+                }
+            }
+        });
+        return out.toString();
     }
 
     static boolean isGivenUp(long waited, long quiet) {
