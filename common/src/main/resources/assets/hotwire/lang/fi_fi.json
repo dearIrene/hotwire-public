@@ -843,6 +843,7 @@
   "hotwire.add.other_names": "%s sanoo toimivansa Minecraftissasi, mutta se on tehty Minecraftille %s, joten se ei voi käynnistyä täällä eikä sitä lisätty. Hae versio, joka on tehty Minecraft-versiollesi.",
   "hotwire.add.ask_setting": "Älä kysy joka kerta",
   "hotwire.add.breaks": "%s ei toimi yhdessä tämän kanssa: %s %s, joten peli ei käynnistyisi molempien kanssa. Sitä ei lisätty.",
+  "hotwire.add.twice": "Kaksi näistä tiedostoista on sama modi (%s), joten peli ei käynnistyisi molemmilla. Mitään ei lisätty.",
   "hotwire.add.conflicts": "%s on tekijänsä merkitsemä ristiriitaiseksi modin %s %s kanssa. Peli käynnistyy silti molemmilla, mutta ne eivät välttämättä toimi hyvin yhdessä.",
   "hotwire.add.sure": "Haluatko varmasti lisätä sen?",
   "hotwire.add.newer_loader": "%s vaatii uudemman Fabric Loaderin. Päivitä Fabric Loader launcherissasi ja lisää se sitten uudelleen.",

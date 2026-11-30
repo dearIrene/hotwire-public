@@ -843,6 +843,7 @@
   "hotwire.add.other_names": "%s azt mondja, hogy fut a Minecraftodon, de Minecraft %s verzióhoz készült, így itt nem tud elindulni, és nem lett hozzáadva. Szerezz be egy a Minecraft-verziódhoz készült változatot.",
   "hotwire.add.ask_setting": "Ne kérdezze minden alkalommal",
   "hotwire.add.breaks": "%s nem működik ezzel: %s %s, így a játék nem indulna el mindkettővel. Nem lett hozzáadva.",
+  "hotwire.add.twice": "A fájlok közül kettő ugyanaz a mod (%s), így a játék nem indulna el mindkettővel. Semmi sem lett hozzáadva.",
   "hotwire.add.conflicts": "A(z) %s készítője szerint ütközik ezzel: %s %s. A játék mindkettővel elindul, de lehet, hogy nem működnek jól együtt.",
   "hotwire.add.sure": "Biztosan hozzáadod?",
   "hotwire.add.newer_loader": "%s újabb Fabric Loadert igényel. Kérlek, frissítsd a Fabric Loadert a launcherben, aztán add hozzá újra.",

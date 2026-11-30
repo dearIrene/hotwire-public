@@ -843,6 +843,7 @@
   "hotwire.add.other_names": "%s dice que funciona en tu Minecraft, pero está hecho para Minecraft %s, así que no puede arrancar aquí y no se añadió. Consigue una versión hecha para tu versión de Minecraft.",
   "hotwire.add.ask_setting": "No preguntar cada vez",
   "hotwire.add.breaks": "%s no funciona con %s %s, así que el juego no arrancaría con los dos. No se añadió.",
+  "hotwire.add.twice": "Dos de estos archivos son el mismo mod (%s), así que el juego no arrancaría con los dos. No se añadió nada.",
   "hotwire.add.conflicts": "%s está marcado por su autor como en conflicto con %s %s. El juego arranca con los dos, pero puede que no funcionen bien juntos.",
   "hotwire.add.sure": "¿Seguro que quieres añadirlo?",
   "hotwire.add.newer_loader": "%s necesita un Fabric Loader más nuevo. Actualiza Fabric Loader en tu launcher y luego vuelve a añadirlo.",

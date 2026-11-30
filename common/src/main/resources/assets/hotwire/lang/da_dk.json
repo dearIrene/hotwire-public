@@ -843,6 +843,7 @@
   "hotwire.add.other_names": "%s siger, den virker på din Minecraft, men den er lavet til Minecraft %s, så den kan ikke starte her og blev ikke tilføjet. Hent en version lavet til din Minecraft-version.",
   "hotwire.add.ask_setting": "Spørg ikke hver gang",
   "hotwire.add.breaks": "%s virker ikke med %s %s, så spillet ville ikke starte med begge. Den blev ikke tilføjet.",
+  "hotwire.add.twice": "To af disse filer er den samme mod (%s), så spillet ville ikke starte med begge. Intet blev tilføjet.",
   "hotwire.add.conflicts": "%s er af sin udvikler markeret som i konflikt med %s %s. Spillet starter stadig med begge, men de fungerer måske ikke godt sammen.",
   "hotwire.add.sure": "Er du sikker på, at du vil tilføje den?",
   "hotwire.add.newer_loader": "%s kræver en nyere Fabric Loader. Opdater venligst Fabric Loader i din launcher, og tilføj den så igen.",

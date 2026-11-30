@@ -843,6 +843,7 @@
   "hotwire.add.other_names": "%s 說它能在你的 Minecraft 上執行,但它是為 Minecraft %s 做的,所以無法在這裡啟動,也沒有被加入。請下載適用於你的 Minecraft 版本的版本。",
   "hotwire.add.ask_setting": "不要每次都問",
   "hotwire.add.breaks": "%s 跟 %s %s 不相容，兩個都裝的話遊戲會無法啟動。所以沒有新增。",
+  "hotwire.add.twice": "其中兩個檔案是同一個模組 (%s)，兩個都裝時遊戲無法啟動。沒有新增任何東西。",
   "hotwire.add.conflicts": "%s 被其作者標記為與 %s %s 衝突。兩個都裝時遊戲仍能啟動，但它們可能無法好好一起運作。",
   "hotwire.add.sure": "確定要新增嗎？",
   "hotwire.add.newer_loader": "%s 需要較新的 Fabric Loader。請在啟動器裡更新 Fabric Loader，然後再新增一次。",

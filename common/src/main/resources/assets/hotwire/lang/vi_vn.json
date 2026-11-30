@@ -843,6 +843,7 @@
   "hotwire.add.other_names": "%s nói nó chạy được trên Minecraft của bạn, nhưng nó được làm cho Minecraft %s, nên nó không thể khởi động ở đây và không được thêm. Hãy lấy bản làm cho phiên bản Minecraft của bạn.",
   "hotwire.add.ask_setting": "Đừng hỏi mỗi lần",
   "hotwire.add.breaks": "%s không chạy được với %s %s, nên game sẽ không mở được khi có cả hai. Nó chưa được thêm.",
+  "hotwire.add.twice": "Hai trong số các tệp này là cùng một mod (%s), nên game sẽ không khởi động với cả hai. Không có gì được thêm.",
   "hotwire.add.conflicts": "%s được tác giả đánh dấu là xung đột với %s %s. Game vẫn khởi động với cả hai, nhưng có thể chúng không chạy tốt cùng nhau.",
   "hotwire.add.sure": "Bạn có chắc muốn thêm không?",
   "hotwire.add.newer_loader": "%s cần Fabric Loader mới hơn. Hãy cập nhật Fabric Loader trong launcher, rồi thêm lại.",

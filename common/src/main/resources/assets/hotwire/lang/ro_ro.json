@@ -843,6 +843,7 @@
   "hotwire.add.other_names": "%s spune că merge pe Minecraft-ul tău, dar e făcut pentru Minecraft %s, așa că nu poate porni aici și nu a fost adăugat. Ia o versiune făcută pentru versiunea ta de Minecraft.",
   "hotwire.add.ask_setting": "Nu mai întreba de fiecare dată",
   "hotwire.add.breaks": "%s nu merge cu %s %s, așa că jocul nu ar porni cu amândouă. Nu a fost adăugat.",
+  "hotwire.add.twice": "Două dintre aceste fișiere sunt același mod (%s), așa că jocul n-ar porni cu amândouă. Nu s-a adăugat nimic.",
   "hotwire.add.conflicts": "%s e marcat de autorul lui ca fiind în conflict cu %s %s. Jocul pornește cu amândouă, dar s-ar putea să nu meargă bine împreună.",
   "hotwire.add.sure": "Sigur vrei să-l adaugi?",
   "hotwire.add.newer_loader": "%s are nevoie de un Fabric Loader mai nou. Te rog actualizează Fabric Loader în launcher-ul tău, apoi adaugă-l din nou.",

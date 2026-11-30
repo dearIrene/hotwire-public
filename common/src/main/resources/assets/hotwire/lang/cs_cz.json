@@ -843,6 +843,7 @@
   "hotwire.add.other_names": "%s tvrdí, že funguje na tvém Minecraftu, ale je udělaný pro Minecraft %s, takže se tu nemůže spustit a nebyl přidán. Stáhni si verzi pro svou verzi Minecraftu.",
   "hotwire.add.ask_setting": "Neptat se pokaždé",
   "hotwire.add.breaks": "%s nefunguje s %s %s, takže by hra s oběma nenaběhla. Nebyl přidán.",
+  "hotwire.add.twice": "Dva z těchto souborů jsou stejný mod (%s), takže by se hra s oběma nespustila. Nic nebylo přidáno.",
   "hotwire.add.conflicts": "%s má od autora označení, že koliduje s %s %s. Hra se s oběma spustí, ale nemusí spolu fungovat dobře.",
   "hotwire.add.sure": "Opravdu ho chceš přidat?",
   "hotwire.add.newer_loader": "%s vyžaduje novější Fabric Loader. Aktualizuj prosím Fabric Loader v launcheru a pak ho přidej znovu.",

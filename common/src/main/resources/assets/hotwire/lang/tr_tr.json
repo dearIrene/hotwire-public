@@ -843,6 +843,7 @@
   "hotwire.add.other_names": "%s, Minecraft'ında çalıştığını söylüyor ama Minecraft %s için yapılmış, bu yüzden burada başlayamaz ve eklenmedi. Lütfen Minecraft sürümün için yapılmış bir sürüm edin.",
   "hotwire.add.ask_setting": "Her seferinde sorma",
   "hotwire.add.breaks": "%s, %s %s ile çalışmıyor, yani oyun ikisiyle birlikte başlamaz. Eklenmedi.",
+  "hotwire.add.twice": "Bu dosyalardan ikisi aynı mod (%s), bu yüzden oyun ikisiyle açılmaz. Hiçbir şey eklenmedi.",
   "hotwire.add.conflicts": "%s, yapımcısı tarafından %s %s ile çakışıyor olarak işaretlenmiş. Oyun ikisiyle de açılır ama birlikte iyi çalışmayabilirler.",
   "hotwire.add.sure": "Eklemek istediğine emin misin?",
   "hotwire.add.newer_loader": "%s için daha yeni bir Fabric Loader gerekiyor. Lütfen Fabric Loader'ı başlatıcından güncelle, sonra tekrar ekle.",

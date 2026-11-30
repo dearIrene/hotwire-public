@@ -843,6 +843,7 @@
   "hotwire.add.other_names": "%s bilang bisa jalan di Minecraft kamu, tapi dibuat untuk Minecraft %s, jadi tidak bisa mulai di sini dan tidak ditambahkan. Ambil versi yang dibuat untuk versi Minecraft kamu.",
   "hotwire.add.ask_setting": "Jangan tanya setiap kali",
   "hotwire.add.breaks": "%s tidak bisa jalan dengan %s %s, jadi game tidak akan mau mulai dengan keduanya. Mod ini tidak ditambahkan.",
+  "hotwire.add.twice": "Dua dari file ini adalah mod yang sama (%s), jadi game tidak akan jalan dengan keduanya. Tidak ada yang ditambahkan.",
   "hotwire.add.conflicts": "%s ditandai pembuatnya bentrok dengan %s %s. Game tetap bisa jalan dengan keduanya, tapi mungkin tidak bekerja baik bersama.",
   "hotwire.add.sure": "Yakin mau menambahkannya?",
   "hotwire.add.newer_loader": "%s butuh Fabric Loader yang lebih baru. Tolong perbarui Fabric Loader di launcher kamu, lalu tambahkan lagi.",

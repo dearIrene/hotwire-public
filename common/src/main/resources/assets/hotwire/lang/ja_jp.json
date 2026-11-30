@@ -843,6 +843,7 @@
   "hotwire.add.other_names": "%s はお使いの Minecraft で動くとしていますが、Minecraft %s 用に作られているため、ここでは起動できず追加されませんでした。お使いの Minecraft のバージョン用のものを入手してください。",
   "hotwire.add.ask_setting": "毎回確認しない",
   "hotwire.add.breaks": "%s は %s %s と一緒に動かないので、両方あるとゲームが起動しません。追加しませんでした。",
+  "hotwire.add.twice": "このうち 2 つのファイルは同じ Mod (%s) なので、両方あるとゲームが起動しません。何も追加されませんでした。",
   "hotwire.add.conflicts": "%s は作者によって %s %s と競合すると示されています。両方を入れてもゲームは起動しますが、一緒にうまく動かないかもしれません。",
   "hotwire.add.sure": "本当に追加しますか？",
   "hotwire.add.newer_loader": "%s には新しい Fabric Loader が必要です。ランチャーで Fabric Loader をアップデートしてから、もう一度追加してください。",

@@ -11,10 +11,14 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -143,6 +147,39 @@ public final class AddFirstLook {
             }
         }
         return null;
+    }
+
+    static String @Nullable [] findBrokenAmong(Collection<ModManifest> coming) {
+        Map<String, String> versions = new HashMap<>();
+        for (ModManifest one : coming) {
+            versions.put(one.id(), one.version());
+            one.provides().forEach(id -> versions.putIfAbsent(id, one.version()));
+        }
+        for (ModManifest one : coming) {
+            String[] broken = findBroken(one, id -> id.equals(one.id()) || one.provides().contains(id) ? null
+                    : versions.get(id));
+            if (broken != null) {
+                return broken;
+            }
+        }
+        return null;
+    }
+
+    static @Nullable String findTwice(Collection<ModManifest> asked) {
+        Set<String> seen = new HashSet<>();
+        for (ModManifest one : asked) {
+            if (!seen.add(one.id())) {
+                return one.id();
+            }
+        }
+        return null;
+    }
+
+    static Optional<String> findBreaksOf(ModManifest nested) {
+        String[] broken = findBroken(nested, AddFirstLook::findVersionOf);
+        broken = broken != null ? broken : findBreaking(nested);
+        return broken == null ? Optional.empty()
+                : Optional.of(Lang.get("hotwire.add.breaks", broken[0], broken[1], broken[2]));
     }
 
     static String findConflictWarning(Path jar) {

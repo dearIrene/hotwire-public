@@ -601,6 +601,10 @@ public final class ModAdder {
                         e.getMessage()));
             }
         }
+        Optional<String> together = this.findRefusalTogether(jarPaths, parts);
+        if (together.isPresent()) {
+            return new AddDecision.Refused(together.get());
+        }
         Part asked = parts.values().stream().reduce((first, second) -> second).orElseThrow();
         ModManifest manifest = asked.jar().manifest();
         String name = manifest.name();
@@ -1055,6 +1059,28 @@ public final class ModAdder {
             this.readsAhead.put(path, read);
         }
         return read;
+    }
+
+    private Optional<String> findRefusalTogether(List<Path> jarPaths, Map<String, Part> parts) {
+        List<ModManifest> asked = new ArrayList<>();
+        for (Path jarPath : jarPaths) {
+            ModManifest one = JarLookup.findManifest(jarPath);
+            if (one != null) {
+                asked.add(one);
+            }
+        }
+        String twice = AddFirstLook.findTwice(asked);
+        if (twice != null) {
+            return Optional.of(Lang.get("hotwire.add.twice", twice));
+        }
+        List<ModManifest> coming = parts.values().stream().map(part -> part.jar().manifest()).toList();
+        String[] broken = AddFirstLook.findBrokenAmong(coming);
+        if (broken != null) {
+            return Optional.of(Lang.get("hotwire.add.breaks", broken[0], broken[1], broken[2]));
+        }
+        Set<String> askedIds = asked.stream().map(ModManifest::id).collect(Collectors.toSet());
+        return coming.stream().filter(one -> !askedIds.contains(one.id()))
+                .map(AddFirstLook::findBreaksOf).flatMap(Optional::stream).findFirst();
     }
 
     private void collect(Path path, Map<String, Part> into) throws ModJarException, IOException {

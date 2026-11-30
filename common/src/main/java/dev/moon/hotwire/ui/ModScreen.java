@@ -19,7 +19,6 @@ import dev.moon.hotwire.ui.pages.StorePage;
 import dev.moon.hotwire.ui.pages.UpdatesPage;
 import dev.moon.hotwire.ui.panels.AddPanel;
 import dev.moon.hotwire.ui.panels.AlsoOffPanel;
-import dev.moon.hotwire.ui.panels.SurePanel;
 import dev.moon.hotwire.ui.panels.CarriedPanel;
 import dev.moon.hotwire.ui.panels.ChoicesPanel;
 import dev.moon.hotwire.ui.panels.ClosePanel;
@@ -32,6 +31,7 @@ import dev.moon.hotwire.ui.panels.HostPanel;
 import dev.moon.hotwire.ui.panels.ProfilesPanel;
 import dev.moon.hotwire.ui.panels.ReopenPanel;
 import dev.moon.hotwire.ui.panels.SelfUpdatePanel;
+import dev.moon.hotwire.ui.panels.SurePanel;
 import dev.moon.hotwire.ui.panels.TourPanel;
 import dev.moon.hotwire.ui.panels.UpdatePanel;
 import dev.moon.hotwire.ui.panels.UpdateSummaryPanel;
@@ -149,7 +149,8 @@ public final class ModScreen implements JarHost {
         });
         this.updatePanel = new UpdatePanel(this::confirmUpdate, game::updateMod, this::skipOffered);
         this.pendingActions = new PendingActions(game, this::showMessage);
-        this.reopenPanel = new ReopenPanel(game::describeOthers, game::describeWorldBackups, game::openWorldBackups, offer -> {
+        this.reopenPanel = new ReopenPanel(game::describeOthers, game::describeWorldBackups, game::openWorldBackups,
+                offer -> {
             this.closePanels();
             Path jar = offer.jar();
 
