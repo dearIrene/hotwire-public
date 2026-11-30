@@ -876,6 +876,7 @@
   "hotwire.add.later.enum": "%s új fajtákat ad egy listához, amelyet a játék csak induláskor hoz létre, ezért akkor kerül be, amikor újraindítod a játékot.",
   "hotwire.add.later.taken_back": "%s az előbb nem tudott elindulni, és ki lett véve, ezért akkor kerül be, amikor újraindítod a játékot, ahol tisztán indul.",
   "hotwire.add.later.adapter": "%s már a játék indulása előtt beállítja magát, ezért akkor kerül be, amikor újraindítod a játékot.",
+  "hotwire.add.later.natives": "A(z) %s natív kódot hoz, ami csak a játék indulásakor tölthető be, ezért a játék újraindításakor kerül be.",
   "hotwire.add.later.components": "%s a Cardinal Components listájához ad hozzá, amit a játék csak induláskor olvas be, ezért akkor kerül be, amikor újraindítod a játékot.",
   "hotwire.add.later.hosted": "%s-t egy másik, már futó mod indítja, ezért akkor kerül be, amikor újraindítod a játékot.",
   "hotwire.add.later.library": "%s egy olyan könyvtár újabb verzióját hozza magával, amelyet a játék már betöltött, ezért akkor kerül be, amikor újraindítod a játékot.",

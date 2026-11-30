@@ -876,6 +876,7 @@
   "hotwire.add.later.enum": "%s tilføjer nye typer til en liste, som spillet kun laver, når det starter, så den kommer ind, når du genstarter spillet.",
   "hotwire.add.later.taken_back": "%s fejlede ved start for et øjeblik siden og blev taget ud igen, så den kommer ind, når du genstarter spillet, hvor den starter rent.",
   "hotwire.add.later.adapter": "%s sætter sig selv op, før spillet overhovedet starter, så den kommer ind, når du genstarter spillet.",
+  "hotwire.add.later.natives": "%s har native kode, som kun kan indlæses når spillet starter, så den kommer med, når du genstarter spillet.",
   "hotwire.add.later.components": "%s tilføjer til listen i Cardinal Components, som kun læses, når spillet starter, så den kommer ind, når du genstarter spillet.",
   "hotwire.add.later.hosted": "%s startes af et andet mod, der allerede kører, så den kommer ind, når du genstarter spillet.",
   "hotwire.add.later.library": "%s har en nyere version med af et bibliotek, spillet allerede har indlæst, så den kommer ind, når du genstarter spillet.",

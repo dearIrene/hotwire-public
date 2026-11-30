@@ -876,6 +876,7 @@
   "hotwire.add.later.enum": "%s lägger till nya sorter i en lista som spelet bara gör när det startar, så den läggs in när du startar om spelet.",
   "hotwire.add.later.taken_back": "%s misslyckades att starta nyss och togs ut igen, så den läggs till när du startar om spelet, där den startar rent.",
   "hotwire.add.later.adapter": "%s ställer in sig själv innan spelet ens startar, så den läggs in när du startar om spelet.",
+  "hotwire.add.later.natives": "%s har native-kod som bara kan läsas in när spelet startar, så den läggs till när du startar om spelet.",
   "hotwire.add.later.components": "%s lägger till i Cardinal Components lista, som bara läses när spelet startar, så den läggs in när du startar om spelet.",
   "hotwire.add.later.hosted": "%s startas av en annan mod som redan körs, så den läggs till när du startar om spelet.",
   "hotwire.add.later.library": "%s har med sig en nyare version av ett bibliotek som spelet redan har laddat, så den läggs in när du startar om spelet.",

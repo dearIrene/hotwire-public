@@ -876,6 +876,7 @@
   "hotwire.add.later.enum": "%s lisää uusia tyyppejä listaan, jonka peli tekee vain käynnistyessään, joten se tulee mukaan, kun käynnistät pelin uudelleen.",
   "hotwire.add.later.taken_back": "%s ei käynnistynyt hetki sitten ja otettiin takaisin pois, joten se tulee mukaan, kun käynnistät pelin uudelleen, ja käynnistyy silloin puhtaasti.",
   "hotwire.add.later.adapter": "%s asettaa itsensä valmiiksi jo ennen kuin peli edes käynnistyy, joten se tulee mukaan, kun käynnistät pelin uudelleen.",
+  "hotwire.add.later.natives": "%s sisältää natiivikoodia, joka voidaan ladata vain pelin käynnistyessä, joten se lisätään, kun käynnistät pelin uudelleen.",
   "hotwire.add.later.components": "%s lisää asioita Cardinal Componentsin listaan, joka luetaan vain pelin käynnistyessä, joten se tulee mukaan, kun käynnistät pelin uudelleen.",
   "hotwire.add.later.hosted": "%s käynnistää toinen modi, joka on jo käynnissä, joten se tulee mukaan, kun käynnistät pelin uudelleen.",
   "hotwire.add.later.library": "%s sisältää uudemman version kirjastosta, jonka peli on jo ladannut, joten se tulee mukaan, kun käynnistät pelin uudelleen.",

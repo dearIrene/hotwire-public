@@ -876,6 +876,7 @@
   "hotwire.add.later.enum": "%s adaugă tipuri noi într-o listă pe care jocul o face doar când pornește, așa că intră când repornești jocul.",
   "hotwire.add.later.taken_back": "%s nu a reușit să pornească acum o clipă și a fost scos, așa că intră când repornești jocul, unde pornește curat.",
   "hotwire.add.later.adapter": "%s se pregătește înainte să pornească măcar jocul, așa că intră când repornești jocul.",
+  "hotwire.add.later.natives": "%s aduce cod nativ, care se poate încărca doar la pornirea jocului, așa că va fi adăugat când repornești jocul.",
   "hotwire.add.later.components": "%s adaugă în lista Cardinal Components, care e citită doar când pornește jocul, așa că intră când repornești jocul.",
   "hotwire.add.later.hosted": "%s e pornit de alt mod care rulează deja, așa că intră când repornești jocul.",
   "hotwire.add.later.library": "%s conține o versiune mai nouă a unei biblioteci pe care jocul a încărcat-o deja, așa că intră când repornești jocul.",

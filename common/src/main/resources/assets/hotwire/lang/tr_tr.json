@@ -876,6 +876,7 @@
   "hotwire.add.later.enum": "%s, oyunun yalnızca başlarken oluşturduğu bir listeye yeni türler ekliyor, bu yüzden oyunu yeniden başlattığında girer.",
   "hotwire.add.later.taken_back": "%s az önce başlayamadı ve geri çıkarıldı, bu yüzden oyunu yeniden başlattığında eklenir ve orada temiz başlar.",
   "hotwire.add.later.adapter": "%s daha oyun başlamadan kendini kuruyor, bu yüzden oyunu yeniden başlattığında girer.",
+  "hotwire.add.later.natives": "%s yerel kod içeriyor; bu kod yalnızca oyun başlarken yüklenebildiği için oyunu yeniden başlattığınızda eklenecek.",
   "hotwire.add.later.components": "%s, yalnızca oyun başlarken okunan Cardinal Components listesine ekleme yapıyor, bu yüzden oyunu yeniden başlattığında girer.",
   "hotwire.add.later.hosted": "%s zaten çalışan başka bir mod tarafından başlatılıyor, bu yüzden oyunu yeniden başlattığında eklenir.",
   "hotwire.add.later.library": "%s, oyunun zaten yüklediği bir kütüphanenin daha yeni bir sürümünü içinde taşıyor, bu yüzden oyunu yeniden başlattığında girer.",

@@ -876,6 +876,7 @@
   "hotwire.add.later.enum": "%s adiciona tipos novos a uma lista que o jogo só cria ao abrir, então ele entra quando você reiniciar o jogo.",
   "hotwire.add.later.taken_back": "%s falhou ao iniciar agora há pouco e foi retirado, então ele entra quando você reiniciar o jogo, onde inicia limpo.",
   "hotwire.add.later.adapter": "%s se prepara antes mesmo de o jogo abrir, então ele entra quando você reiniciar o jogo.",
+  "hotwire.add.later.natives": "%s traz código nativo, que só pode carregar quando o jogo inicia, então ele entra quando você reiniciar o jogo.",
   "hotwire.add.later.components": "%s adiciona coisas à lista do Cardinal Components, que só é lida quando o jogo abre, então ele entra quando você reiniciar o jogo.",
   "hotwire.add.later.hosted": "%s é iniciado por outro mod que já está rodando, então ele entra quando você reiniciar o jogo.",
   "hotwire.add.later.library": "%s traz uma versão mais nova de uma biblioteca que o jogo já carregou, então ele entra quando você reiniciar o jogo.",

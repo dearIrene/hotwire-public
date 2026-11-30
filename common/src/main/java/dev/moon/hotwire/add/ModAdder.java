@@ -633,6 +633,9 @@ public final class ModAdder {
         if (this.isComponentListShut(jars)) {
             return new AddDecision.Later(Lang.get("hotwire.add.later.components", name));
         }
+        if (parts.values().stream().anyMatch(part -> NativeLibraries.hasOneForThisSystem(part.path()))) {
+            return new AddDecision.Later(Lang.get("hotwire.add.later.natives", name));
+        }
 
         List<Path> brought = parts.values().stream().map(Part::path).toList();
         Path enumJar = this.findEnumMixinJar(brought);

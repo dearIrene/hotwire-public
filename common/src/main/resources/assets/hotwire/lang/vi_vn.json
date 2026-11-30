@@ -876,6 +876,7 @@
   "hotwire.add.later.enum": "%s thêm loại mới vào một danh sách game chỉ tạo lúc khởi động, nên nó sẽ vào khi bạn khởi động lại game.",
   "hotwire.add.later.taken_back": "%s vừa khởi động thất bại và đã bị lấy ra lại, nên nó sẽ vào khi bạn khởi động lại trò chơi, khi đó nó khởi động sạch.",
   "hotwire.add.later.adapter": "%s tự thiết lập trước cả khi game khởi động, nên nó sẽ vào khi bạn khởi động lại game.",
+  "hotwire.add.later.natives": "%s có mã native chỉ có thể tải khi game khởi động, nên nó sẽ được thêm khi bạn khởi động lại game.",
   "hotwire.add.later.components": "%s thêm vào danh sách của Cardinal Components, thứ chỉ được đọc lúc game khởi động, nên nó sẽ vào khi bạn khởi động lại game.",
   "hotwire.add.later.hosted": "%s được khởi động bởi một mod khác đang chạy, nên nó sẽ vào khi bạn khởi động lại trò chơi.",
   "hotwire.add.later.library": "%s đi kèm phiên bản mới hơn của một thư viện game đã tải rồi, nên nó sẽ vào khi bạn khởi động lại game.",
