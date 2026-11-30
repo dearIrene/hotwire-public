@@ -26,7 +26,9 @@ public final class SaveHooks {
             "method_10999", "method_14943",
 
             "write", "parse", "copyOf", "setTagData", "method_12410", "method_61793", "method_61794", "method_158",
-            "method_7384", "method_7397");
+            "method_7384", "method_7397",
+
+            "read", "method_2992", "method_2993");
 
     private static final Set<String> SAVED_TYPES = Set.of("net/minecraft/nbt/CompoundTag",
             "net/minecraft/world/level/storage/ValueInput", "net/minecraft/world/level/storage/ValueOutput",
