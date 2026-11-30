@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s er ikke installert.",
   "hotwire.refusal.protected_off": "%s kan ikke slås av! Spillet krever den.",
   "hotwire.refusal.protected_on": "%s kan ikke slås på! Spillet krever den.",
+  "hotwire.refusal.staying_off": "%s endrer hvordan spillet tegner mens det kjører, så den står på til du lukker spillet.",
   "hotwire.refusal.breaks": "%s kan ikke slås på mens %s er på! De er merket som inkompatible.",
   "hotwire.refusal.missing": "%s krever %s, som ikke er installert!",
   "hotwire.switch.not_installed": "%s er ikke installert",

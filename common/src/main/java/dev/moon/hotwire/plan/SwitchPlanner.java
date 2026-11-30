@@ -6,7 +6,6 @@ import dev.moon.hotwire.plan.SwitchPlan.Direction;
 import dev.moon.hotwire.plan.SwitchPlan.EnabledNestedMod;
 import dev.moon.hotwire.plan.SwitchPlan.Reason;
 import dev.moon.hotwire.plan.SwitchPlan.Refusal;
-import dev.moon.hotwire.update.LiveNames;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -74,7 +73,7 @@ public final class SwitchPlanner {
             if (this.graph.find(id).isEmpty()) {
                 refusals.add(new Refusal.NotInstalled(mod));
             } else if (this.settings.staying().test(id)) {
-                refusals.add(new Refusal.Protected(id));
+                refusals.add(new Refusal.Staying(id));
             } else if (!alreadyOff.contains(id)) {
                 leaving.put(id, new Reason.Asked());
             }
@@ -116,7 +115,7 @@ public final class SwitchPlanner {
         this.tellWhyAskedGo(leaving);
         leaving.keySet().stream().filter(this.settings::isProtected).sorted()
                 .forEach(mod -> refusals.add(new Refusal.Protected(mod)));
-        if (refusals.stream().anyMatch(Refusal.Protected.class::isInstance)) {
+        if (refusals.stream().anyMatch(one -> one instanceof Refusal.Protected || one instanceof Refusal.Staying)) {
             return new SwitchPlan(Direction.OFF, List.of(), Map.of(), List.of(), refusals);
         }
         return new SwitchPlan(Direction.OFF, this.sortDeepestFirst(leaving.keySet()), leaving, retained, refusals);
@@ -258,7 +257,7 @@ public final class SwitchPlanner {
     }
 
     private boolean isStoodInFor(String mod, Set<String> off) {
-        for (String copy : LiveNames.findCopiesOf(mod)) {
+        for (String copy : LiveCopies.findCopiesOf(mod)) {
             if (!off.contains(copy) && this.graph.find(copy).isPresent()) {
                 return true;
             }
@@ -268,7 +267,7 @@ public final class SwitchPlanner {
 
     private Optional<String> findMenuParent(String child, String container) {
         return this.graph.find(child).flatMap(ModManifest::menuParent)
-                .map(parent -> LiveNames.findOwnIds(container).contains(parent) ? container : parent);
+                .map(parent -> LiveCopies.findOwnIds(container).contains(parent) ? container : parent);
     }
 
     private boolean returnsWith(String child, String container) {

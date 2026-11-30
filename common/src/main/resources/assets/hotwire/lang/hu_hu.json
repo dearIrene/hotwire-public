@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s nincs telepítve.",
   "hotwire.refusal.protected_off": "%s nem kapcsolható ki! A játéknak szüksége van rá.",
   "hotwire.refusal.protected_on": "%s nem kapcsolható be! A játéknak szüksége van rá.",
+  "hotwire.refusal.staying_off": "A(z) %s megváltoztatja, hogyan rajzol a játék futás közben, ezért bekapcsolva marad, amíg be nem zárod a játékot.",
   "hotwire.refusal.breaks": "%s nem kapcsolható be, amíg ez be van kapcsolva: %s! Összeférhetetlennek vannak jelölve.",
   "hotwire.refusal.missing": "%s igényli ezt: %s, de nincs telepítve!",
   "hotwire.switch.not_installed": "%s nincs telepítve",

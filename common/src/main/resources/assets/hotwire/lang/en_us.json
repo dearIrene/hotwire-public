@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s is not installed.",
   "hotwire.refusal.protected_off": "%s can't be turned off! The game requires it.",
   "hotwire.refusal.protected_on": "%s can't be turned on! The game requires it.",
+  "hotwire.refusal.staying_off": "%s changes how the game draws while it runs, so it stays on until you close the game.",
   "hotwire.refusal.breaks": "%s can't be turned on while %s is on! They are marked as incompatible.",
   "hotwire.refusal.missing": "%s requires %s, which isn't installed!",
   "hotwire.switch.not_installed": "%s isn't installed",

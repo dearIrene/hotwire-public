@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s nie jest zainstalowany.",
   "hotwire.refusal.protected_off": "%s nie może zostać wyłączony! Gra go wymaga.",
   "hotwire.refusal.protected_on": "%s nie może zostać włączony! Gra go wymaga.",
+  "hotwire.refusal.staying_off": "%s zmienia sposób rysowania gry w trakcie działania, więc zostaje włączony, dopóki nie zamkniesz gry.",
   "hotwire.refusal.breaks": "%s nie może zostać włączony, kiedy włączony jest %s! Są oznaczone jako niezgodne.",
   "hotwire.refusal.missing": "%s wymaga %s, a tego nie ma zainstalowanego!",
   "hotwire.switch.not_installed": "%s nie jest zainstalowany",

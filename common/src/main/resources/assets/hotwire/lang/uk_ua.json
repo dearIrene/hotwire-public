@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s не встановлено.",
   "hotwire.refusal.protected_off": "%s не можна вимкнути! Він потрібен грі.",
   "hotwire.refusal.protected_on": "%s не можна увімкнути! Він потрібен грі.",
+  "hotwire.refusal.staying_off": "%s змінює те, як гра малює під час роботи, тому лишається ввімкненим, доки ви не закриєте гру.",
   "hotwire.refusal.breaks": "%s не можна увімкнути, поки увімкнений %s! Вони позначені як несумісні.",
   "hotwire.refusal.missing": "%s потребує %s, а його не встановлено!",
   "hotwire.switch.not_installed": "%s не встановлено",

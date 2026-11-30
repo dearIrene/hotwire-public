@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s ไม่ได้ติดตั้งไว้",
   "hotwire.refusal.protected_off": "ปิด %s ไม่ได้! เกมต้องใช้มัน",
   "hotwire.refusal.protected_on": "เปิด %s ไม่ได้! เกมต้องใช้มัน",
+  "hotwire.refusal.staying_off": "%s เปลี่ยนวิธีที่เกมวาดภาพขณะทำงานอยู่ จึงเปิดอยู่จนกว่าคุณจะปิดเกม",
   "hotwire.refusal.breaks": "เปิด %s ระหว่างที่ %s เปิดอยู่ไม่ได้! พวกมันถูกระบุว่าเข้ากันไม่ได้",
   "hotwire.refusal.missing": "%s ต้องใช้ %s ซึ่งไม่ได้ติดตั้งไว้!",
   "hotwire.switch.not_installed": "%s ไม่ได้ติดตั้งไว้",

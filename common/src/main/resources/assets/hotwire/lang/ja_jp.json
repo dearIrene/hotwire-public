@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s は入っていません。",
   "hotwire.refusal.protected_off": "%s はオフにできません！ゲームに必要です。",
   "hotwire.refusal.protected_on": "%s はオンにできません！ゲームに必要です。",
+  "hotwire.refusal.staying_off": "%s は実行中のゲームの描画方法を変えるため、ゲームを閉じるまでオンのままです。",
   "hotwire.refusal.breaks": "%s は %s がオンの間はオンにできません！互換性がないと指定されています。",
   "hotwire.refusal.missing": "%s には %s が必要ですが、入っていません！",
   "hotwire.switch.not_installed": "%s は入っていません",

@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s kurulu değil.",
   "hotwire.refusal.protected_off": "%s kapatılamaz! Oyun buna ihtiyaç duyuyor.",
   "hotwire.refusal.protected_on": "%s açılamaz! Oyun buna ihtiyaç duyuyor.",
+  "hotwire.refusal.staying_off": "%s oyun çalışırken çizim biçimini değiştiriyor, bu yüzden oyunu kapatana kadar açık kalır.",
   "hotwire.refusal.breaks": "%s, %s açıkken açılamaz! Uyumsuz olarak işaretlenmişler.",
   "hotwire.refusal.missing": "%s için %s gerekiyor ama kurulu değil!",
   "hotwire.switch.not_installed": "%s kurulu değil",

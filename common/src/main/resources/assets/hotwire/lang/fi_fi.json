@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s ei ole asennettuna.",
   "hotwire.refusal.protected_off": "Modia %s ei voi kytkeä pois! Peli tarvitsee sitä.",
   "hotwire.refusal.protected_on": "Modia %s ei voi kytkeä päälle! Peli tarvitsee sitä.",
+  "hotwire.refusal.staying_off": "%s muuttaa sitä, miten peli piirtää käynnissä ollessaan, joten se pysyy päällä, kunnes suljet pelin.",
   "hotwire.refusal.breaks": "Modia %s ei voi kytkeä päälle, kun %s on päällä! Ne on merkitty yhteensopimattomiksi.",
   "hotwire.refusal.missing": "%s vaatii tämän: %s, eikä sitä ole asennettu!",
   "hotwire.switch.not_installed": "%s ei ole asennettuna",

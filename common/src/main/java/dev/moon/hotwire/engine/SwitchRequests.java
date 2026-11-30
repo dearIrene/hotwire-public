@@ -225,6 +225,11 @@ final class SwitchRequests {
                     Notices.show(Lang.get("hotwire.switch.stayed_on.title"), Lang.get("hotwire.switch.stayed_on",
                             stayed.stream().map(this.installed::nameOf).collect(Collectors.joining(", "))));
                 }
+            } else if (off && current != null && result.result() instanceof ModSwitcher.Result.Refused refused
+                    && isStayingOnly(refused.plan(), ids)) {
+                LOGGER.info("[Hotwire] {}", said);
+                current.offerReopen(ReopenPanel.Offer.ofNextStart(ids, PlayerMessages.joinNames(ids,
+                        this.installed::nameOf), said));
             } else if (off && !ids.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed failed
                     && failed.cause().isRestartOnly() && current != null) {
                 LOGGER.info("[Hotwire] {}", said);
@@ -287,6 +292,11 @@ final class SwitchRequests {
         String listed = named.size() == 1 ? named.getFirst() : String.join(", ", named.subList(0, named.size() - 1))
                 + " and " + named.getLast();
         return Lang.get("hotwire.reopen.why.content_off", listed);
+    }
+
+    static boolean isStayingOnly(SwitchPlan plan, List<String> ids) {
+        return !ids.isEmpty() && plan.refusals().size() == ids.size() && plan.refusals().stream().allMatch(
+                one -> one instanceof SwitchPlan.Refusal.Staying staying && ids.contains(staying.mod()));
     }
 
     private String describeWhyAtStart(List<String> order, SwitchRunner runner) {

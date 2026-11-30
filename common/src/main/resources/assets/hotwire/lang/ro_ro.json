@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s nu e instalat.",
   "hotwire.refusal.protected_off": "%s nu poate fi oprit! Jocul are nevoie de el.",
   "hotwire.refusal.protected_on": "%s nu poate fi pornit! Jocul are nevoie de el.",
+  "hotwire.refusal.staying_off": "%s schimbă felul în care jocul desenează cât timp rulează, așa că rămâne pornit până închizi jocul.",
   "hotwire.refusal.breaks": "%s nu poate fi pornit cât %s e pornit! Sunt marcate ca incompatibile.",
   "hotwire.refusal.missing": "%s are nevoie de %s, care nu e instalat!",
   "hotwire.switch.not_installed": "%s nu e instalat",

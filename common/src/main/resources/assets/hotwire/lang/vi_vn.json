@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s chưa được cài.",
   "hotwire.refusal.protected_off": "Không tắt được %s! Game cần nó.",
   "hotwire.refusal.protected_on": "Không bật được %s! Game cần nó.",
+  "hotwire.refusal.staying_off": "%s thay đổi cách trò chơi vẽ khi đang chạy, nên nó vẫn bật cho đến khi bạn đóng trò chơi.",
   "hotwire.refusal.breaks": "Không bật được %s khi %s đang bật! Chúng được đánh dấu là không tương thích.",
   "hotwire.refusal.missing": "%s cần %s, mà nó chưa được cài!",
   "hotwire.switch.not_installed": "%s chưa được cài",

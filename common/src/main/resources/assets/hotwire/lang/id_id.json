@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s tidak terpasang.",
   "hotwire.refusal.protected_off": "%s tidak bisa dimatikan! Game membutuhkannya.",
   "hotwire.refusal.protected_on": "%s tidak bisa dinyalakan! Game membutuhkannya.",
+  "hotwire.refusal.staying_off": "%s mengubah cara game menggambar saat berjalan, jadi tetap aktif sampai kamu menutup game.",
   "hotwire.refusal.breaks": "%s tidak bisa dinyalakan selagi %s nyala! Keduanya ditandai tidak kompatibel.",
   "hotwire.refusal.missing": "%s butuh %s, yang tidak terpasang!",
   "hotwire.switch.not_installed": "%s tidak terpasang",

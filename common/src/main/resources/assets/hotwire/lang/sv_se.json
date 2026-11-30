@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s är inte installerad.",
   "hotwire.refusal.protected_off": "%s kan inte stängas av! Spelet kräver den.",
   "hotwire.refusal.protected_on": "%s kan inte slås på! Spelet kräver den.",
+  "hotwire.refusal.staying_off": "%s ändrar hur spelet ritar medan det körs, så den är på tills du stänger spelet.",
   "hotwire.refusal.breaks": "%s kan inte slås på medan %s är på! De är markerade som inkompatibla.",
   "hotwire.refusal.missing": "%s kräver %s, som inte är installerad!",
   "hotwire.switch.not_installed": "%s är inte installerad",

@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s is niet geïnstalleerd.",
   "hotwire.refusal.protected_off": "%s kan niet uit! Het spel heeft hem nodig.",
   "hotwire.refusal.protected_on": "%s kan niet aan! Het spel heeft hem nodig.",
+  "hotwire.refusal.staying_off": "%s verandert hoe het spel tekent terwijl het draait, dus het blijft aan tot je het spel sluit.",
   "hotwire.refusal.breaks": "%s kan niet aan terwijl %s aan staat! Ze zijn gemarkeerd als niet compatibel.",
   "hotwire.refusal.missing": "%s heeft %s nodig, en die is niet geïnstalleerd!",
   "hotwire.switch.not_installed": "%s is niet geïnstalleerd",

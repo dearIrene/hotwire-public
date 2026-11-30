@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s 没有安装。",
   "hotwire.refusal.protected_off": "%s 不能关闭！游戏需要它。",
   "hotwire.refusal.protected_on": "%s 不能开启！游戏需要它。",
+  "hotwire.refusal.staying_off": "%s 会改变游戏运行时的绘制方式,所以在你关闭游戏之前会一直开着。",
   "hotwire.refusal.breaks": "%2$s 开着时不能开启 %1$s！它们被标记为不兼容。",
   "hotwire.refusal.missing": "%s 需要 %s，但它没有安装！",
   "hotwire.switch.not_installed": "%s 没有安装",

@@ -550,6 +550,7 @@
   "hotwire.refusal.not_installed": "%s не установлен.",
   "hotwire.refusal.protected_off": "%s нельзя выключить! Он нужен игре.",
   "hotwire.refusal.protected_on": "%s нельзя включить! Он нужен игре.",
+  "hotwire.refusal.staying_off": "%s меняет то, как игра рисует во время работы, поэтому остаётся включённым, пока вы не закроете игру.",
   "hotwire.refusal.breaks": "%s нельзя включить, пока включён %s! Они помечены как несовместимые.",
   "hotwire.refusal.missing": "%s нужен %s, а он не установлен!",
   "hotwire.switch.not_installed": "%s не установлен",
