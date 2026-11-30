@@ -370,7 +370,8 @@ public final class ElementLook {
     }
 
     private static boolean isFreshForEvery(List<String> asked) {
-        return stands(asked) && (System.nanoTime() - lookedEveryAt < FRESH_NANOS || isGameAsLooked());
+        return stands(asked) && lookedEveryWorld == findWorldNumber()
+                && (System.nanoTime() - lookedEveryAt < FRESH_NANOS || isGameAsLooked());
     }
 
     private static boolean isGameAsLooked() {
