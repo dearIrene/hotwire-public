@@ -42,6 +42,12 @@ public final class InitHookRuns {
 
     private static volatile Set<String> comingOn = Set.of();
 
+    private static volatile boolean saidBefore;
+
+    public static void setSaidBefore(boolean said) {
+        saidBefore = said;
+    }
+
     private InitHookRuns() {
     }
 
@@ -328,6 +334,9 @@ public final class InitHookRuns {
             } else if (without.isEmpty()) {
                 LOGGER.info("[Hotwire] {} objects of {} were alive at the mod's last off: their moments passed with its"
                         + " hooks, or before it was there, as was said then: {}", objects.size(), name, due.missed());
+            } else if (saidBefore) {
+                LOGGER.info("[Hotwire] {} objects of {} made before them go without hooks that read their moment's"
+                        + " arguments, as the add's window said: {}", without.size(), name, due.missed());
             } else {
                 LOGGER.warn("[Hotwire] {} objects of {} made before them go without hooks that read their moment's"
                         + " arguments: {}", without.size(), name, due.missed());

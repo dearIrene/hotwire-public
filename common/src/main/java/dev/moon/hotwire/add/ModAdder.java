@@ -718,9 +718,12 @@ public final class ModAdder {
 
     public Result add(List<Path> jarPaths, Function<String, String> nameOf, Set<String> leaving,
             Function<Set<String>, @Nullable String> beforeOn) {
+        InitHookRuns.setSaidBefore(true);
         try {
             return this.addJars(jarPaths, nameOf, leaving, beforeOn);
         } finally {
+            InitHookRuns.setSaidBefore(false);
+
             this.forgetReadsAhead();
         }
     }
