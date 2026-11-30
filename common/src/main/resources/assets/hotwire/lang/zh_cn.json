@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "这不是 Hotwire 的问题。崩溃的是你添加或更新的模组。",
   "hotwire.start_revert.unnamed": "你的游戏没有启动，崩溃信息没有说明是哪个模组。以下是你上次游玩时通过 Hotwire 更改的模组：",
   "hotwire.start_revert.probably": "很可能是其中一个导致的。",
+  "hotwire.start_revert.other": "崩溃指向 %s，它不是你通过 Hotwire 添加或更新的。但你上次游戏时通过 Hotwire 更改了以下这些，其中之一可能是原因：",
   "hotwire.start_revert.own": "Hotwire 更新自身后你的游戏没有启动。这可能是我们的问题，所以 Hotwire 可以恢复到上一个版本。",
   "hotwire.start_revert.along": "这些依赖它，所以也会被移除：",
   "hotwire.start_revert.line_added": "%1$s %3$s（已添加）",

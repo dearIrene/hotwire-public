@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "Det er IKKE en Hotwire-fejl. Det er de mods, du tilføjede eller opdaterede, der crashede.",
   "hotwire.start_revert.unnamed": "Dit spil startede ikke, og crashet siger ikke, hvilket mod det var. Det er dem, du ændrede gennem Hotwire sidste gang, du spillede:",
   "hotwire.start_revert.probably": "En af dem er sandsynligvis årsagen.",
+  "hotwire.start_revert.other": "Nedbruddet nævner %s, som du ikke har tilføjet eller opdateret gennem Hotwire. Men du ændrede disse gennem Hotwire sidst du spillede, og en af dem kan være årsagen:",
   "hotwire.start_revert.own": "Dit spil startede ikke, efter Hotwire opdaterede sig selv. Det kan være vores skyld, så Hotwire kan sætte sin forrige version tilbage.",
   "hotwire.start_revert.along": "Disse har brug for den, så de bliver også taget ud:",
   "hotwire.start_revert.line_added": "%1$s %3$s (tilføjet)",

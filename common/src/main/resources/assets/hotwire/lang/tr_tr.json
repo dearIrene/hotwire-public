@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "Bu bir Hotwire hatası DEĞİL. Çökenler eklediğin veya güncellediğin modlar.",
   "hotwire.start_revert.unnamed": "Oyunun başlamadı ve çökme hangi mod olduğunu söylemiyor. Son oynadığında Hotwire ile değiştirdiklerin şunlar:",
   "hotwire.start_revert.probably": "Muhtemelen sebep bunlardan biri.",
+  "hotwire.start_revert.other": "Çökme %s modunu gösteriyor; bunu Hotwire ile eklemedin ya da güncellemedin. Ama son oynadığında bunları Hotwire ile değiştirdin ve sebep bunlardan biri olabilir:",
   "hotwire.start_revert.own": "Hotwire kendini güncelledikten sonra oyunun başlamadı. Bu bizim hatamız olabilir, bu yüzden Hotwire önceki sürümünü geri koyabilir.",
   "hotwire.start_revert.along": "Bunların ona ihtiyacı var, bu yüzden onlar da çıkarılır:",
   "hotwire.start_revert.line_added": "%1$s %3$s (eklendi)",

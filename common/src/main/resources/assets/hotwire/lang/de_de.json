@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "Das ist KEIN Hotwire-Fehler. Die Mods, die du hinzugefügt oder aktualisiert hast, sind abgestürzt.",
   "hotwire.start_revert.unnamed": "Dein Spiel ist nicht gestartet, und der Absturz sagt nicht, welcher Mod es war. Das sind die, die du letztes Mal über Hotwire geändert hast:",
   "hotwire.start_revert.probably": "Einer davon ist wahrscheinlich der Grund.",
+  "hotwire.start_revert.other": "Der Absturz nennt %s, das du nicht über Hotwire hinzugefügt oder aktualisiert hast. Diese hast du aber beim letzten Spielen über Hotwire geändert, und eine davon könnte der Grund sein:",
   "hotwire.start_revert.own": "Dein Spiel ist nicht gestartet, nachdem Hotwire sich selbst aktualisiert hat. Das könnte an uns liegen, also kann Hotwire seine vorherige Version zurückholen.",
   "hotwire.start_revert.along": "Diese brauchen es, also kommen sie auch wieder raus:",
   "hotwire.start_revert.line_added": "%1$s %3$s (hinzugefügt)",

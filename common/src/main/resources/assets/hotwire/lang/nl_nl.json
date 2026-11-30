@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "Dit is GEEN Hotwire-bug. De mods die je hebt toegevoegd of bijgewerkt zijn wat crashte.",
   "hotwire.start_revert.unnamed": "Je spel startte niet en de crash zegt niet welke mod het was. Dit zijn de mods die je de vorige keer via Hotwire hebt veranderd:",
   "hotwire.start_revert.probably": "Een ervan is waarschijnlijk de reden.",
+  "hotwire.start_revert.other": "De crash noemt %s, die je niet via Hotwire hebt toegevoegd of bijgewerkt. Maar je hebt deze vorige keer via Hotwire veranderd, en een daarvan kan de oorzaak zijn:",
   "hotwire.start_revert.own": "Je spel startte niet nadat Hotwire zichzelf bijwerkte. Dit kan aan ons liggen, dus Hotwire kan zijn vorige versie terugzetten.",
   "hotwire.start_revert.along": "Deze hebben het nodig, dus die gaan ook weer weg:",
   "hotwire.start_revert.line_added": "%1$s %3$s (toegevoegd)",

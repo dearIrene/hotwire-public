@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "這不是 Hotwire 的問題。崩潰的是你加入或更新的模組。",
   "hotwire.start_revert.unnamed": "你的遊戲沒有啟動，崩潰資訊沒有說明是哪個模組。以下是你上次遊玩時透過 Hotwire 變更的模組：",
   "hotwire.start_revert.probably": "很可能是其中一個造成的。",
+  "hotwire.start_revert.other": "崩潰指向 %s，它不是你透過 Hotwire 新增或更新的。但你上次遊戲時透過 Hotwire 變更了以下這些，其中之一可能是原因：",
   "hotwire.start_revert.own": "Hotwire 更新自身後你的遊戲沒有啟動。這可能是我們的問題，所以 Hotwire 可以恢復到上一個版本。",
   "hotwire.start_revert.along": "這些依賴它，所以也會被移除：",
   "hotwire.start_revert.line_added": "%1$s %3$s（已加入）",

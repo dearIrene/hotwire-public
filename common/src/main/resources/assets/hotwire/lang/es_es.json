@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "Esto NO es un error de Hotwire. Los mods que añadiste o actualizaste son los que fallaron.",
   "hotwire.start_revert.unnamed": "Tu juego no arrancó y el crash no dice qué mod fue. Estos son los que cambiaste con Hotwire la última vez que jugaste:",
   "hotwire.start_revert.probably": "Probablemente uno de ellos es la causa.",
+  "hotwire.start_revert.other": "El fallo nombra a %s, que no añadiste ni actualizaste con Hotwire. Pero cambiaste estos con Hotwire la última vez que jugaste, y uno de ellos puede ser la causa:",
   "hotwire.start_revert.own": "Tu juego no arrancó después de que Hotwire se actualizara. Esto podría ser culpa nuestra, así que Hotwire puede volver a su versión anterior.",
   "hotwire.start_revert.along": "Estos lo necesitan, así que también se quitan:",
   "hotwire.start_revert.line_added": "%1$s %3$s (añadido)",

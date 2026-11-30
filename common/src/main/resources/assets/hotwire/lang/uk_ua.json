@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "Це НЕ помилка Hotwire. Вилетіли моди, які ти додав або оновив.",
   "hotwire.start_revert.unnamed": "Твоя гра не запустилася, і краш не каже, який мод винен. Ось ті, що ти змінив через Hotwire минулого разу:",
   "hotwire.start_revert.probably": "Найімовірніше, причина в одному з них.",
+  "hotwire.start_revert.other": "Краш вказує на %s, який ти не додавав і не оновлював через Hotwire. Але минулого разу ти змінив через Hotwire ці моди, і причина може бути в одному з них:",
   "hotwire.start_revert.own": "Твоя гра не запустилася після того, як Hotwire оновився. Можливо, це наша вина, тому Hotwire може повернути свою минулу версію.",
   "hotwire.start_revert.along": "Їм він потрібен, тому їх теж буде прибрано:",
   "hotwire.start_revert.line_added": "%1$s %3$s (доданий)",

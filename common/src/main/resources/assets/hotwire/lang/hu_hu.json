@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "Ez NEM Hotwire-hiba. A hozzáadott vagy frissített modok omlottak össze.",
   "hotwire.start_revert.unnamed": "A játékod nem indult el, és az összeomlás nem mondja meg, melyik mod volt. Ezeket változtattad meg legutóbb a Hotwire-on keresztül:",
   "hotwire.start_revert.probably": "Valószínűleg az egyikük az oka.",
+  "hotwire.start_revert.other": "Az összeomlás a(z) %s modot nevezi meg, amit nem a Hotwire-rel adtál hozzá vagy frissítettél. Ezeket viszont legutóbb a Hotwire-rel módosítottad, és valamelyik lehet az oka:",
   "hotwire.start_revert.own": "A játékod nem indult el, miután a Hotwire frissítette magát. Ez lehet a mi hibánk, ezért a Hotwire vissza tudja tenni az előző verzióját.",
   "hotwire.start_revert.along": "Ezeknek szükségük van rá, ezért ezek is kikerülnek:",
   "hotwire.start_revert.line_added": "%1$s %3$s (hozzáadva)",

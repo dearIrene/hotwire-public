@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "Dette er IKKE en Hotwire-feil. Det var modene du la til eller oppdaterte som krasjet.",
   "hotwire.start_revert.unnamed": "Spillet ditt startet ikke, og krasjet sier ikke hvilken mod det var. Dette er de du endret gjennom Hotwire forrige gang du spilte:",
   "hotwire.start_revert.probably": "En av dem er sannsynligvis årsaken.",
+  "hotwire.start_revert.other": "Krasjet nevner %s, som du ikke la til eller oppdaterte gjennom Hotwire. Men du endret disse gjennom Hotwire sist du spilte, og en av dem kan være årsaken:",
   "hotwire.start_revert.own": "Spillet ditt startet ikke etter at Hotwire oppdaterte seg selv. Det kan være vår feil, så Hotwire kan sette tilbake sin forrige versjon.",
   "hotwire.start_revert.along": "Disse trenger den, så de blir også tatt ut:",
   "hotwire.start_revert.line_added": "%1$s %3$s (lagt til)",

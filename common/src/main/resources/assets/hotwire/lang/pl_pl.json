@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "To NIE jest błąd Hotwire. To mody, które dodałeś lub zaktualizowałeś, się wysypały.",
   "hotwire.start_revert.unnamed": "Twoja gra się nie uruchomiła, a crash nie mówi, który mod to zrobił. Oto te, które zmieniłeś przez Hotwire, gdy grałeś ostatnio:",
   "hotwire.start_revert.probably": "Jeden z nich jest pewnie przyczyną.",
+  "hotwire.start_revert.other": "Crash wskazuje %s, którego nie dodałeś ani nie zaktualizowałeś przez Hotwire. Ale te zmieniłeś przez Hotwire, gdy ostatnio grałeś, i jeden z nich może być przyczyną:",
   "hotwire.start_revert.own": "Twoja gra się nie uruchomiła po tym, jak Hotwire się zaktualizował. To może być nasza wina, więc Hotwire może przywrócić swoją poprzednią wersję.",
   "hotwire.start_revert.along": "Te go potrzebują, więc też zostaną wyjęte:",
   "hotwire.start_revert.line_added": "%1$s %3$s (dodany)",

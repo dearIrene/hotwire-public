@@ -25,13 +25,14 @@ public final class StartChanges {
     private static final Pattern FRAME = Pattern.compile("\\bat (?:[\\w.]+//)?([\\w.$]+)\\.[\\w$<>]+\\(");
     private static final int MOST_NESTED_BYTES = 64 << 20;
 
-    private static final Pattern NAMED_MOD = Pattern.compile("provided by '[\\w.-]+'"
-            + "|(?:[Ff]ail|Exception|Error)[^\\n]*from mod [\\w.-]+|from mod [\\w.-]+[^\\n]*[Ff]ail");
+    private static final Pattern NAMED_MOD = Pattern.compile("provided by '([\\w.-]+)'"
+            + "|(?:[Ff]ail|Exception|Error)[^\\n]*from mod ([\\w.-]+)|from mod ([\\w.-]+)[^\\n]*[Ff]ail");
 
     private StartChanges() {
     }
 
-    public record Offer(List<UpdateQueue.AppliedJar> suspected, boolean named, List<UpdateQueue.AppliedJar> back) {
+    public record Offer(List<UpdateQueue.AppliedJar> suspected, boolean named, List<UpdateQueue.AppliedJar> back,
+            @Nullable String blamed) {
         public boolean isOwn() {
             return this.suspected.stream().anyMatch(one -> one.modId().equals(HOTWIRE));
         }
@@ -61,13 +62,16 @@ public final class StartChanges {
         }
         boolean named = !suspected.isEmpty();
 
-        if (!named && NAMED_MOD.matcher(evidence).find()) {
-            return null;
+        String blamed = null;
+        Matcher other = NAMED_MOD.matcher(evidence);
+        if (!named && other.find()) {
+            blamed = other.group(1) != null ? other.group(1) : other.group(2) != null ? other.group(2)
+                    : other.group(3);
         }
         if (!named) {
             suspected.addAll(changed);
         }
-        return new Offer(List.copyOf(suspected), named, withNeeding(suspected, changed, mods));
+        return new Offer(List.copyOf(suspected), named, withNeeding(suspected, changed, mods), blamed);
     }
 
     private static boolean isAsPutIn(Path jar, String sha256) {
@@ -144,6 +148,9 @@ public final class StartChanges {
         StringBuilder said = new StringBuilder();
         if (offer.isOwn()) {
             said.append(Lang.get("hotwire.start_revert.own"));
+        } else if (offer.blamed() != null) {
+            said.append(Lang.get("hotwire.start_revert.other", offer.blamed()));
+            said.append('\n').append(list(offer.suspected()));
         } else if (offer.named() && offer.suspected().size() == 1) {
             UpdateQueue.AppliedJar one = offer.suspected().getFirst();
             said.append(Lang.get(one.aside().isEmpty() ? "hotwire.start_revert.added"

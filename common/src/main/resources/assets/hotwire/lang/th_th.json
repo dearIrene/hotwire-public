@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "นี่ไม่ใช่บั๊กของ Hotwire ม็อดที่คุณเพิ่มหรืออัปเดตคือตัวที่แครช",
   "hotwire.start_revert.unnamed": "เกมของคุณไม่ได้เริ่ม และแครชไม่ได้บอกว่าเป็นม็อดไหน นี่คือม็อดที่คุณเปลี่ยนผ่าน Hotwire ครั้งที่แล้วที่เล่น:",
   "hotwire.start_revert.probably": "น่าจะเป็นเพราะตัวใดตัวหนึ่ง",
+  "hotwire.start_revert.other": "การแครชระบุถึง %s ซึ่งคุณไม่ได้เพิ่มหรืออัปเดตผ่าน Hotwire แต่ครั้งที่แล้วคุณเปลี่ยนสิ่งเหล่านี้ผ่าน Hotwire และหนึ่งในนั้นอาจเป็นสาเหตุ:",
   "hotwire.start_revert.own": "เกมของคุณไม่ได้เริ่มหลังจาก Hotwire อัปเดตตัวเอง อาจเป็นความผิดของเรา Hotwire จึงคืนเวอร์ชันก่อนหน้าได้",
   "hotwire.start_revert.along": "ม็อดเหล่านี้ต้องใช้มัน จึงถูกนำออกด้วย:",
   "hotwire.start_revert.line_added": "%1$s %3$s (เพิ่ม)",

@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "Acesta NU e un bug Hotwire. Modurile pe care le-ai adăugat sau actualizat au dat crash.",
   "hotwire.start_revert.unnamed": "Jocul tău nu a pornit și crash-ul nu spune ce mod a fost. Acestea sunt cele pe care le-ai schimbat prin Hotwire data trecută când ai jucat:",
   "hotwire.start_revert.probably": "Probabil unul dintre ele e motivul.",
+  "hotwire.start_revert.other": "Crash-ul numește %s, pe care nu l-ai adăugat sau actualizat prin Hotwire. Dar le-ai schimbat pe acestea prin Hotwire ultima dată când ai jucat, și unul dintre ele poate fi cauza:",
   "hotwire.start_revert.own": "Jocul tău nu a pornit după ce Hotwire s-a actualizat. Asta poate fi vina noastră, așa că Hotwire își poate pune înapoi versiunea anterioară.",
   "hotwire.start_revert.along": "Acestea au nevoie de el, așa că ies și ele:",
   "hotwire.start_revert.line_added": "%1$s %3$s (adăugat)",

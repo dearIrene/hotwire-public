@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "これは Hotwire のバグではありません。追加または更新した MOD がクラッシュしました。",
   "hotwire.start_revert.unnamed": "ゲームが起動せず、どの MOD が原因かクラッシュからはわかりません。前回のプレイで Hotwire から変更したのはこれらです:",
   "hotwire.start_revert.probably": "おそらくこのどれかが原因です。",
+  "hotwire.start_revert.other": "クラッシュは %s を示していますが、これは Hotwire で追加・更新したものではありません。ただし前回のプレイで Hotwire から次のものを変更しており、そのどれかが原因かもしれません：",
   "hotwire.start_revert.own": "Hotwire が自身を更新した後にゲームが起動しませんでした。こちらの問題かもしれないので、Hotwire は前のバージョンに戻せます。",
   "hotwire.start_revert.along": "これらはそれを必要とするため、一緒に取り除かれます:",
   "hotwire.start_revert.line_added": "%1$s %3$s (追加)",

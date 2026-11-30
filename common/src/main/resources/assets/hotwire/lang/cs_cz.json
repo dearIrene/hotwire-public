@@ -1040,6 +1040,7 @@
   "hotwire.start_revert.not_hotwire_several": "Tohle NENÍ chyba Hotwire. Spadly mody, které jsi přidal nebo aktualizoval.",
   "hotwire.start_revert.unnamed": "Tvoje hra se nespustila a pád neříká, který mod to byl. Tohle jsou ty, které jsi minule změnil přes Hotwire:",
   "hotwire.start_revert.probably": "Nejspíš je důvodem jeden z nich.",
+  "hotwire.start_revert.other": "Pád uvádí %s, který jsi přes Hotwire nepřidal ani neaktualizoval. Tyto jsi ale přes Hotwire minule změnil a jeden z nich může být příčinou:",
   "hotwire.start_revert.own": "Tvoje hra se nespustila poté, co se Hotwire aktualizoval. Může to být naše chyba, takže Hotwire může vrátit svou předchozí verzi.",
   "hotwire.start_revert.along": "Tyto ho potřebují, takže půjdou taky pryč:",
   "hotwire.start_revert.line_added": "%1$s %3$s (přidán)",
