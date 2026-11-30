@@ -5,6 +5,7 @@ import com.google.gson.Gson;
 import dev.moon.hotwire.add.FailedAddJars;
 import dev.moon.hotwire.mixin_copy.ExtensionFolder;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
+import dev.moon.hotwire.update.LiveNames;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.security.CodeSource;
@@ -29,7 +30,7 @@ public final class GameMixinCopy {
 
     private static final List<String> SHARED = List.of("net.fabricmc.loader.api.", "net.fabricmc.api.",
             "net.fabricmc.loader.impl.launch.FabricLauncher", "org.apache.logging.log4j.", "org.slf4j.",
-            MixinCopy.EXACT + "dev.moon.hotwire.update.LiveNames");
+            MixinCopy.EXACT + LiveNames.class.getName());
 
     private static final List<String> SHARED_WITH_KILT = List.of(MixinCopy.EXACT + "xyz.bluspring.kilt.Kilt",
             "xyz.bluspring.kilt.loader.KiltLoader", "xyz.bluspring.kilt.loader.remap.KiltRemapper",
