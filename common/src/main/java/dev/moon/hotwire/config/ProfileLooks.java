@@ -1,0 +1,138 @@
+package dev.moon.hotwire.config;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public final class ProfileLooks {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ProfileLooks.class);
+
+    public interface Side {
+        Look read();
+
+        void apply(Look look, boolean packs, boolean shaders);
+    }
+
+    public record Look(List<String> packs, @Nullable String shader, boolean shadersOn) {
+    }
+
+    static final class LookEntry {
+        boolean packs;
+        boolean shaders;
+        @Nullable List<String> packList;
+        @Nullable String shader;
+        boolean shadersOn;
+    }
+
+    static final class LookFile {
+        Map<String, LookEntry> profiles = new LinkedHashMap<>();
+    }
+
+    private final JsonFile<LookFile> file;
+    private @Nullable LookFile saved;
+    private @Nullable Side side;
+
+    public ProfileLooks(Path file) {
+        this.file = new JsonFile<>(file, LookFile.class, LookFile::new);
+    }
+
+    public synchronized void setSide(Side side) {
+        this.side = side;
+    }
+
+    public synchronized boolean isPacks(String name) {
+        LookEntry entry = this.load().profiles.get(name);
+        return entry != null && entry.packs;
+    }
+
+    public synchronized boolean isShaders(String name) {
+        LookEntry entry = this.load().profiles.get(name);
+        return entry != null && entry.shaders;
+    }
+
+    public synchronized void set(String name, boolean packs, boolean shaders) {
+        LookEntry entry = this.load().profiles.computeIfAbsent(name, any -> new LookEntry());
+        boolean first = !entry.packs && !entry.shaders;
+        entry.packs = packs;
+        entry.shaders = shaders;
+        if (!packs && !shaders) {
+            this.load().profiles.remove(name);
+        } else if (first) {
+            this.remember(entry);
+        }
+        this.write();
+    }
+
+    synchronized void onSwitch(@Nullable String was, String now) {
+        Side reading = this.side;
+        if (reading == null || now.equals(was)) {
+            return;
+        }
+        Map<String, LookEntry> all = this.load().profiles;
+        LookEntry left = was == null ? null : all.get(was);
+        if (left != null) {
+            this.remember(left);
+            this.write();
+        }
+        LookEntry picked = all.get(now);
+        if (picked != null && (picked.packList != null || picked.shader != null || picked.shadersOn)) {
+            Look look = new Look(picked.packList == null ? List.of() : List.copyOf(picked.packList), picked.shader,
+                    picked.shadersOn);
+            LOGGER.info("[Hotwire] the profile {} puts back its{}{}", now, picked.packs ? " resource packs" : "",
+                    picked.shaders ? " shader" : "");
+            reading.apply(look, picked.packs, picked.shaders);
+        }
+    }
+
+    synchronized void rename(String from, String to) {
+        LookEntry entry = this.load().profiles.remove(from);
+        if (entry != null) {
+            this.load().profiles.put(to, entry);
+            this.write();
+        }
+    }
+
+    synchronized void delete(String name) {
+        if (this.load().profiles.remove(name) != null) {
+            this.write();
+        }
+    }
+
+    private void remember(LookEntry entry) {
+        Side reading = this.side;
+        if (reading == null) {
+            return;
+        }
+        Look now = reading.read();
+        if (entry.packs) {
+            entry.packList = new ArrayList<>(now.packs());
+        }
+        if (entry.shaders) {
+            entry.shader = now.shader();
+            entry.shadersOn = now.shadersOn();
+        }
+    }
+
+    private LookFile load() {
+        LookFile read = this.saved;
+        if (read == null) {
+            read = this.file.load();
+            this.saved = read;
+        }
+        return read;
+    }
+
+    private void write() {
+        try {
+            this.file.save(this.load());
+        } catch (IOException e) {
+            LOGGER.warn("[Hotwire] the packs entry with the profiles could not be written", e);
+        }
+    }
+}

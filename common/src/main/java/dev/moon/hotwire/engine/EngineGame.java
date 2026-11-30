@@ -2,6 +2,7 @@ package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.config.HotwireSettings;
+import dev.moon.hotwire.config.ProfileLooks;
 import dev.moon.hotwire.dev.DevSession;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.modrinth.ModrinthClient;
@@ -63,6 +64,10 @@ public interface EngineGame {
     Set<String> findWorldContentKinds(List<String> mods);
 
     StoreModel.Packs makePacks(ModrinthClient client, Downloads downloads, BiConsumer<String, Boolean> say);
+
+    default ProfileLooks.@Nullable Side makeLookSide() {
+        return null;
+    }
 
     Object wrapPrompt(PromptScreen prompt);
 

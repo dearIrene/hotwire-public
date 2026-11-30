@@ -22,6 +22,8 @@ public final class JsonFile<T> {
 
     private volatile boolean readOnly;
 
+    private volatile boolean unread;
+
     public JsonFile(Path path, Class<T> type, Supplier<T> defaults) {
         this.path = path;
         this.type = type;
@@ -30,18 +32,25 @@ public final class JsonFile<T> {
 
     public T load() {
         if (Files.notExists(this.path)) {
+            this.unread = false;
             return this.defaults.get();
         }
         try (Reader reader = Files.newBufferedReader(this.path, StandardCharsets.UTF_8)) {
             T value = GSON.fromJson(reader, this.type);
             if (value != null) {
+                this.unread = false;
                 return value;
             }
         } catch (IOException | JsonParseException e) {
             LOGGER.warn("[Hotwire] {} could not be read", this.path, e);
         }
+        this.unread = true;
         this.setAside();
         return this.defaults.get();
+    }
+
+    public boolean isUnread() {
+        return this.unread;
     }
 
     public void save(T value) throws IOException {
