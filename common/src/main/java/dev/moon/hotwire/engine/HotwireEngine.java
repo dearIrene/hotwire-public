@@ -68,6 +68,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.stream.Collectors;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -646,6 +647,17 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     @SuppressWarnings("FutureReturnValueIgnored")
     public void turnOff(List<String> ids) {
         this.switches.switchFor(true, ids, false);
+    }
+
+    @Override
+    public String findOnWarning(List<String> ids) {
+        JvmParts parts = this.findParts();
+        if (parts == null) {
+            return "";
+        }
+        return parts.runner().getSwitcher().findConflicts(ids).stream().map(pair -> Lang.get("hotwire.on.conflicts",
+                this.nameOfMod(pair.mod()), this.nameOfMod(pair.other()))).distinct()
+                .collect(Collectors.joining(" "));
     }
 
     @Override

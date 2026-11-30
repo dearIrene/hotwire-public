@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -142,6 +143,39 @@ public final class AddFirstLook {
             }
         }
         return null;
+    }
+
+    static String findConflictWarning(Path jar) {
+        ModManifest manifest = JarLookup.findManifest(jar);
+        if (manifest == null) {
+            return "";
+        }
+        List<String> said = new ArrayList<>();
+        manifest.getRelation(ModManifest.Relation.CONFLICTS).forEach((other, ranges) -> {
+            String has = findVersionOf(other);
+            if (has != null && ModPolicy.isNamedBy(has, ranges)) {
+                said.add(Lang.get("hotwire.add.conflicts", manifest.name(), findNameOf(other), has));
+            }
+        });
+        try {
+            Version version = Version.parse(manifest.version());
+            for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
+                for (ModDependency dependency : mod.getMetadata().getDependencies()) {
+                    if (dependency.getKind() == ModDependency.Kind.CONFLICTS && dependency.matches(version)
+                            && (dependency.getModId().equals(manifest.id())
+                            || manifest.provides().contains(dependency.getModId()))) {
+                        said.add(Lang.get("hotwire.add.conflicts", mod.getMetadata().getName(), manifest.name(),
+                                manifest.version()));
+                    }
+                }
+            }
+        } catch (VersionParsingException e) {
+        }
+        return String.join(" ", said);
+    }
+
+    private static String findNameOf(String id) {
+        return FabricLoader.getInstance().getModContainer(id).map(mod -> mod.getMetadata().getName()).orElse(id);
     }
 
     private static String @Nullable [] findBreaking(ModManifest manifest) {

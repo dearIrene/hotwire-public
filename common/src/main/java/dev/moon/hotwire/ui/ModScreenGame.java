@@ -51,6 +51,10 @@ public interface ModScreenGame {
 
     void turnOn(List<String> ids);
 
+    default String findOnWarning(List<String> ids) {
+        return "";
+    }
+
     default void prepareAhead(List<String> ids, boolean off) {
     }
 

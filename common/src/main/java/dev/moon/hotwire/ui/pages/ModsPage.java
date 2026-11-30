@@ -365,7 +365,7 @@ public final class ModsPage implements ProfileMenu.Screen {
         this.wishes.put(mod.id(), !mod.on());
         List<String> containers = List.copyOf(this.catalog.getContainersOf(mod.id()));
         if (!mod.on()) {
-            this.game.turnOn(List.of(mod.id()));
+            this.screen.turnOnAsking(List.of(mod.id()));
         } else if (containers.isEmpty()) {
             this.screen.turnOffAsking(List.of(mod.id()));
         } else {
@@ -419,7 +419,7 @@ public final class ModsPage implements ProfileMenu.Screen {
         this.model.clear();
         this.refilter();
         if (on) {
-            this.game.turnOn(ids);
+            this.screen.turnOnAsking(ids);
         } else {
             this.screen.turnOffAsking(ids);
         }

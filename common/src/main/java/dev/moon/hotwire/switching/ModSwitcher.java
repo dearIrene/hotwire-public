@@ -472,6 +472,11 @@ public final class ModSwitcher {
         return this.planner.planOn(this.withOffTogether(this.withGoingAlong(asked, this.off::contains)), this.getOff());
     }
 
+    public List<SwitchPlan.Refusal.Breaks> findConflicts(Collection<String> asked) {
+        return this.planner.findConflicts(this.withOffTogether(this.withGoingAlong(asked, this.off::contains)),
+                this.getOff());
+    }
+
     public SwitchPlan planOnAfter(Collection<String> asked, Collection<String> goingOff) {
         Set<String> after = new HashSet<>(this.getOff());
         after.addAll(goingOff);

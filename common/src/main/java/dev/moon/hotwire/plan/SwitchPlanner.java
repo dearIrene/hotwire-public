@@ -300,22 +300,29 @@ public final class SwitchPlanner {
     }
 
     private List<Refusal> findBreaks(Set<String> coming, Set<String> off) {
-        List<Refusal> out = new ArrayList<>();
+        return List.copyOf(this.findMarked(coming, off, Relation.BREAKS));
+    }
+
+    public List<Refusal.Breaks> findConflicts(Collection<String> asked, Set<String> off) {
+        SwitchPlan plan = this.planOn(asked, off);
+        return plan.isRefused() ? List.of() : this.findMarked(Set.copyOf(plan.order()), off, Relation.CONFLICTS);
+    }
+
+    private List<Refusal.Breaks> findMarked(Set<String> coming, Set<String> off, Relation relation) {
+        List<Refusal.Breaks> out = new ArrayList<>();
         SortedSet<String> onAfter = new TreeSet<>(this.graph.getIds());
         onAfter.removeAll(off);
         onAfter.addAll(coming);
         for (String mod : onAfter) {
             ModManifest manifest = this.graph.find(mod).orElseThrow();
-            for (Relation relation : List.of(Relation.BREAKS, Relation.CONFLICTS)) {
-                manifest.getRelation(relation).forEach((otherId, ranges) -> {
-                    String other = this.graph.resolve(otherId);
-                    boolean involvesComing = coming.contains(mod) || coming.contains(other);
-                    if (involvesComing && onAfter.contains(other) && this.settings.versions().isNamedBy(
-                            this.graph.find(other).map(ModManifest::version).orElse(""), ranges)) {
-                        out.add(new Refusal.Breaks(mod, other));
-                    }
-                });
-            }
+            manifest.getRelation(relation).forEach((otherId, ranges) -> {
+                String other = this.graph.resolve(otherId);
+                boolean involvesComing = coming.contains(mod) || coming.contains(other);
+                if (involvesComing && onAfter.contains(other) && this.settings.versions().isNamedBy(
+                        this.graph.find(other).map(ModManifest::version).orElse(""), ranges)) {
+                    out.add(new Refusal.Breaks(mod, other));
+                }
+            });
         }
         return out;
     }

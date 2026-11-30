@@ -99,7 +99,8 @@ public final class AddSupport implements ModAdder.Engine {
 
     public AddPreview preview(Path jar, List<Path> with) {
         AddPreview preview = this.adder.preview(jar, with);
-        return preview.mode() == AddMode.REFUSED ? preview : preview.withIcon(this.icons.ofJar(jar));
+        return preview.mode() == AddMode.REFUSED ? preview
+                : preview.withIcon(this.icons.ofJar(jar)).withWarning(AddFirstLook.findConflictWarning(jar));
     }
 
     public ModAdder.Result queue(Path jar) {

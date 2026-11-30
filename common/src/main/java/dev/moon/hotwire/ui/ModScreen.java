@@ -19,6 +19,7 @@ import dev.moon.hotwire.ui.pages.StorePage;
 import dev.moon.hotwire.ui.pages.UpdatesPage;
 import dev.moon.hotwire.ui.panels.AddPanel;
 import dev.moon.hotwire.ui.panels.AlsoOffPanel;
+import dev.moon.hotwire.ui.panels.SurePanel;
 import dev.moon.hotwire.ui.panels.CarriedPanel;
 import dev.moon.hotwire.ui.panels.ChoicesPanel;
 import dev.moon.hotwire.ui.panels.ClosePanel;
@@ -88,6 +89,7 @@ public final class ModScreen implements JarHost {
     private final List<Element> panels;
     private final ReopenPanel reopenPanel;
     private final AlsoOffPanel alsoOffPanel;
+    private final SurePanel surePanel;
     private final DeletePanel deletePanel;
     private final CrashPanel crashPanel;
     private final ProfilesPanel profilesPanel;
@@ -166,6 +168,10 @@ public final class ModScreen implements JarHost {
             this.game.cancelReopen();
         });
         this.alsoOffPanel = new AlsoOffPanel(game::turnOff, this::callOff, game.getProgress(), game::findIcon);
+        this.surePanel = new SurePanel(ids -> {
+            this.closePanels();
+            this.game.turnOn(ids);
+        }, this::callOff);
         this.profilesPanel = new ProfilesPanel(profiles, this.mods, game::findJoinedAddress, this::closePanels);
         this.carriedPanel = new CarriedPanel(ids -> {
             this.closePanels();
@@ -216,7 +222,8 @@ public final class ModScreen implements JarHost {
         this.root.getBase().add(this.message);
 
         this.panels = List.of(this.findBroken, this.addPanel, this.updatePanel, this.progress,
-                this.reopenPanel, this.carriedPanel, this.alsoOffPanel, this.firstOpen, this.choices,
+                this.reopenPanel, this.carriedPanel, this.alsoOffPanel, this.surePanel, this.firstOpen,
+                this.choices,
                 this.tour,
                 this.selfUpdate, this.profilesPanel, this.hostPanel, this.downloadsWarning, this.deletePanel,
                 this.crashPanel);
@@ -717,6 +724,15 @@ public final class ModScreen implements JarHost {
         this.pendingCount = now.size();
         this.showOffers();
         this.pending.set(now);
+    }
+
+    public void turnOnAsking(List<String> ids) {
+        String warning = this.game.findOnWarning(ids);
+        if (warning.isEmpty()) {
+            this.game.turnOn(ids);
+        } else {
+            this.surePanel.present(ids, warning);
+        }
     }
 
     public void turnOffAsking(List<String> ids) {
