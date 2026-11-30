@@ -602,6 +602,10 @@ public final class Linker {
         try {
             handle = LinkerLookups.findMember(caller, name, type, owner, kind);
         } catch (IllegalAccessException notPublic) {
+            if (kind == VIRTUAL && notPublic.getCause() instanceof IncompatibleClassChangeError) {
+                return bootstrapMoved(caller, name, type, owner.getName(), name,
+                        type.dropParameterTypes(0, 1).toMethodDescriptorString(), 0);
+            }
             MethodHandles.Lookup host = MethodHandles.privateLookupIn(getHostOf(caller.lookupClass()),
                     MethodHandles.lookup());
             try {
