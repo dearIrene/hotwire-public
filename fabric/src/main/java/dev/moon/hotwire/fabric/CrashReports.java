@@ -5,6 +5,7 @@ import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.engine.AntiCrashOffer;
 import dev.moon.hotwire.engine.CrashNotice;
 import dev.moon.hotwire.fabric.screen.CrashPopup;
+import dev.moon.hotwire.report.CrashBlame;
 import dev.moon.hotwire.report.GameReports;
 import dev.moon.hotwire.report.ReportZips;
 import dev.moon.hotwire.store.OutdatedNotice;
@@ -79,15 +80,34 @@ public final class CrashReports {
             } else if (Flags.ONECLIENT) {
                 LOGGER.info("[Hotwire] the crash box is not shown in a test launch");
             } else if (!Minecraft.getInstance().isSameThread() || CrashPopup.showOnItsOwnThread(
-                    Lang.get(words.ours() ? "hotwire.report.crash_title" : "hotwire.report.crash_unsure_title"),
-                    OutdatedNotice.addTo(Lang.get(words.ours() ? "hotwire.report.crash_blame"
-                            : "hotwire.report.crash_unsure_blame")) + "\n\n" + words.where() + "\n"
-                            + Lang.get("hotwire.report.send"),
+                    Lang.get(findTitle(words)), describe(words),
                     Lang.get("hotwire.report.show_file_now"), Lang.get("hotwire.button.close"),
                     Lang.get("hotwire.report.show_ask"))) {
                 zips.revealLastBeforeExit();
             }
         });
+    }
+
+    private static boolean isNotOurs(ReportZips.CrashWords words) {
+        return words.answer() == CrashBlame.Answer.NOT_OURS;
+    }
+
+    private static String findTitle(ReportZips.CrashWords words) {
+        if (words.isOurs()) {
+            return "hotwire.report.crash_title";
+        }
+        return isNotOurs(words) ? "hotwire.report.crash_not_ours_title" : "hotwire.report.crash_unsure_title";
+    }
+
+    private static String describe(ReportZips.CrashWords words) {
+        String blame = "hotwire.report.crash_unsure_blame";
+        if (words.isOurs()) {
+            blame = "hotwire.report.crash_blame";
+        } else if (isNotOurs(words)) {
+            blame = "hotwire.report.crash_not_ours_blame";
+        }
+        String said = OutdatedNotice.addTo(Lang.get(blame)) + '\n' + '\n' + words.where();
+        return isNotOurs(words) ? said : said + '\n' + Lang.get("hotwire.report.send");
     }
 
     public static void markClosing() {

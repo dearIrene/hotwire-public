@@ -1,6 +1,7 @@
 package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.concurrent.AheadWork;
+import dev.moon.hotwire.report.CrashBlame;
 import dev.moon.hotwire.report.ReportZips;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.ui.ModScreen;
@@ -106,14 +107,30 @@ public final class EngineScreens {
         }
     }
 
+    private static final long LEFT_WORLD_NANOS = 90_000_000_000L;
+
+    private volatile long leftWorldAt;
+
     void offerCaughtCrash(CrashPanel.Caught crash) {
         this.caught = crash;
         Games.getNow().runOnGame(() -> {
+            long left = this.leftWorldAt;
+            if (left != 0 && System.nanoTime() - left < LEFT_WORLD_NANOS) {
+                this.leftWorldAt = 0;
+                this.owner.open();
+            }
             ModScreen current = this.owner.screen;
             if (current != null && Games.getNow().isHotwireShown()) {
                 this.showCaughtCrash(current);
             }
         });
+    }
+
+    void openForLeftWorld() {
+        this.leftWorldAt = System.nanoTime();
+        if (this.caught != null) {
+            this.offerCaughtCrash(this.caught);
+        }
     }
 
     private void showCaughtCrash(ModScreen screen) {
@@ -128,7 +145,7 @@ public final class EngineScreens {
         this.owner.open();
         ModScreen current = this.owner.screen;
         if (current != null) {
-            current.showCrashReport(words.where(), words.ours());
+            current.showCrashReport(words.where(), words.isOurs(), words.answer() == CrashBlame.Answer.NOT_OURS);
         }
     }
 

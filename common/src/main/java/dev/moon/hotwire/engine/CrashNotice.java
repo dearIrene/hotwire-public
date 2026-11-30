@@ -1,6 +1,7 @@
 package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.config.AtomicFiles;
+import dev.moon.hotwire.report.CrashBlame;
 import dev.moon.hotwire.report.ReportZips.CrashWords;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -16,6 +17,7 @@ public final class CrashNotice {
 
     private static final String OURS = "ours";
     private static final String UNSURE = "unsure";
+    private static final String NOT_OURS = "not ours";
     private static volatile Optional<CrashWords> due = Optional.empty();
 
     private CrashNotice() {
@@ -24,7 +26,8 @@ public final class CrashNotice {
     public static void save(CrashWords words) {
         Path note = findNote();
         try {
-            AtomicFiles.writeString(note, (words.ours() ? OURS : UNSURE) + "\n" + words.where());
+            AtomicFiles.writeString(note, (words.isOurs() ? OURS : words.answer() == CrashBlame.Answer.NOT_OURS
+                    ? NOT_OURS : UNSURE) + "\n" + words.where());
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] the crash notice could not be kept for the next launch", e);
         }
@@ -38,9 +41,11 @@ public final class CrashNotice {
                 int line = text.indexOf('\n');
                 String first = line < 0 ? "" : text.substring(0, line);
 
-                due = Optional.of(first.equals(OURS) || first.equals(UNSURE)
-                        ? new CrashWords(text.substring(line + 1).strip(), first.equals(OURS))
-                        : new CrashWords(text, true));
+                due = Optional.of(first.equals(OURS) || first.equals(UNSURE) || first.equals(NOT_OURS)
+                        ? new CrashWords(text.substring(line + 1).strip(), first.equals(OURS)
+                                ? CrashBlame.Answer.OURS : first.equals(NOT_OURS) ? CrashBlame.Answer.NOT_OURS
+                                        : CrashBlame.Answer.UNTIED)
+                        : new CrashWords(text, CrashBlame.Answer.OURS));
                 Files.delete(note);
             }
         } catch (IOException e) {

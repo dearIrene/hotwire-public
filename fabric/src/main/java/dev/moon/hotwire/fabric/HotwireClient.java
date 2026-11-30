@@ -253,6 +253,11 @@ public final class HotwireClient implements ClientModInitializer {
         }
     }
 
+    public static boolean holdJoin(String address, Runnable join) {
+        HotwireEngine started = findEngine();
+        return started != null && started.switchBeforeJoining(address, join);
+    }
+
     public static void onTitleScreen() {
         if (StartTimes.hasMark(TITLE)) {
             return;

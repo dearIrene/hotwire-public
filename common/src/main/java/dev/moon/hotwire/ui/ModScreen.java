@@ -330,16 +330,23 @@ public final class ModScreen implements JarHost {
         }
     }
 
-    public void showCrashReport(String where, boolean ours) {
+    public void showCrashReport(String where, boolean ours, boolean notOurs) {
         boolean froze = where.contains(Lang.get("hotwire.report.file.last_freeze"));
         String title = "hotwire.report.crash_unsure_title";
         if (froze) {
             title = "hotwire.report.freeze_title";
         } else if (ours) {
             title = "hotwire.report.crash_title";
+        } else if (notOurs) {
+            title = "hotwire.report.crash_not_ours_title";
         }
-        this.report.show(Lang.get(title), where,
-                Lang.get(froze || ours ? "hotwire.report.crash_blame" : "hotwire.report.crash_unsure_blame"));
+        String blame = "hotwire.report.crash_unsure_blame";
+        if (froze || ours) {
+            blame = "hotwire.report.crash_blame";
+        } else if (notOurs) {
+            blame = "hotwire.report.crash_not_ours_blame";
+        }
+        this.report.show(Lang.get(title), where, Lang.get(blame));
         this.turnTo(REPORT, 2);
     }
 
@@ -574,7 +581,7 @@ public final class ModScreen implements JarHost {
     @Override
     public void offerAdd(Path jar, CompletableFuture<AddPreview> preview) {
         this.closeStorePage();
-        this.addPanel.read(jar, preview);
+        this.addPanel.read(jar, preview, false);
     }
 
     void onJarToUpdate(Path jar) {

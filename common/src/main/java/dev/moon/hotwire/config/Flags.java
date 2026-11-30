@@ -55,6 +55,8 @@ public final class Flags {
 
     public static final boolean ONECLIENT = System.getProperty("hotwire.oneclient") != null;
 
+    public static final String START_REVERT = System.getProperty("hotwire.harness.startRevert", "");
+
     public static final boolean PLAYER_LOG = Boolean.parseBoolean(System.getProperty("hotwire.playerlog"));
 
     public static final boolean NO_LOCAL_JARS = System.getProperty("hotwire.noLocalJars") != null;

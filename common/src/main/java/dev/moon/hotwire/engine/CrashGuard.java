@@ -102,6 +102,7 @@ public final class CrashGuard {
                 return;
             }
             String why = name + " threw at " + caught.site() + ": " + caught.thrown();
+            lastCaughtAt = System.nanoTime();
             if (!switching.isOn(caught.mod())) {
                 tasks.submit("report of " + caught.mod() + "'s crash", () -> writeReport.apply(
                         Lang.get("hotwire.report.file.mod_crash", name), why), where -> {
@@ -451,6 +452,20 @@ public final class CrashGuard {
     private static boolean isWrapper(String method) {
         int mark = method.indexOf('$');
         return mark > 0 && WRAPPERS.contains(method.substring(0, mark));
+    }
+
+    private static final long LEFT_WORLD_NANOS = 60_000_000_000L;
+
+    private static volatile long lastCaughtAt;
+
+    public static boolean onWorldLeft() {
+        long caught = lastCaughtAt;
+        HotwireEngine engine = EngineApi.findEngine();
+        if (engine == null || caught == 0 || System.nanoTime() - caught > LEFT_WORLD_NANOS) {
+            return false;
+        }
+        engine.getScreens().openForLeftWorld();
+        return true;
     }
 
     public static boolean handle(Throwable thrown, CrashPolicy.Site site) {

@@ -3,11 +3,13 @@ package dev.moon.hotwire.fabric.version;
 import dev.moon.hotwire.ui.Lang;
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 //? if >=26.3 {
 import com.mojang.blaze3d.Blaze3D;
+import com.mojang.blaze3d.platform.Window;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import org.lwjgl.sdl.SDLDialog;
@@ -31,6 +33,12 @@ import org.lwjgl.util.tinyfd.TinyFileDialogs;
 *///?}
 
 public final class Dialogs {
+    private static final AtomicBoolean PICKING = new AtomicBoolean();
+    //? if <26.3 {
+    /*// Every tinyfd call one after another, the picker's query and window and the crash box alike.
+    private static final Object TINYFD = new Object();
+    *///?}
+
     private Dialogs() {
     }
 
@@ -64,14 +72,26 @@ public final class Dialogs {
             return SDLMessageBox.SDL_ShowMessageBox(box, pressed) && pressed.get(0) == 1;
         }
         //?} else if >=26.1 {
-        /*return TinyFileDialogs.tinyfd_messageBox(title, shown + "\n\n" + ask, "yesno", "error", 1) == 1;
+        /*synchronized (TINYFD) {
+            return TinyFileDialogs.tinyfd_messageBox(title, shown + "\n\n" + ask, "yesno", "error", 1) == 1;
+        }
         *///?} else {
-        /*return TinyFileDialogs.tinyfd_messageBox(title, shown + "\n\n" + ask, "yesno", "error", true);
+        /*synchronized (TINYFD) {
+            return TinyFileDialogs.tinyfd_messageBox(title, shown + "\n\n" + ask, "yesno", "error", true);
+        }
         *///?}
     }
 
     public static void pickJar(String start, Consumer<@Nullable String> answered, Runnable unavailable) {
+        if (!PICKING.compareAndSet(false, true)) {
+            return;
+        }
         //? if >=26.3 {
+        Window window = Minecraft.getInstance().getWindow();
+        boolean exclusive = window.isExclusiveFullscreen();
+        if (exclusive) {
+            window.setFullscreen(false);
+        }
         ByteBuffer name = MemoryUtil.memUTF8(Lang.get("hotwire.picker.filter"));
         ByteBuffer pattern = MemoryUtil.memUTF8("jar");
         SDL_DialogFileFilter.Buffer filters = SDL_DialogFileFilter.calloc(1);
@@ -86,23 +106,32 @@ public final class Dialogs {
             MemoryUtil.memFree(name);
             MemoryUtil.memFree(pattern);
             callback[0].free();
+            if (exclusive) {
+                Minecraft.getInstance().execute(() -> window.setFullscreen(true));
+            }
+            PICKING.set(false);
             answered.accept(path);
         });
-        SDLDialog.SDL_ShowOpenFileDialog(callback[0], 0, Minecraft.getInstance().getWindow().handle(), filters, start,
-                false);
+        SDLDialog.SDL_ShowOpenFileDialog(callback[0], 0, window.handle(), filters, start, false);
         //?} else {
         /*// tinyfd waits for the player: it asks on a thread of its own, and the game draws on.
         Thread asking = new Thread(() -> {
-            if (!hasWindow()) {
-                Minecraft.getInstance().execute(unavailable);
-                return;
-            }
             String path;
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                PointerBuffer patterns = stack.mallocPointer(1);
-                patterns.put(stack.UTF8("*.jar")).flip();
-                path = TinyFileDialogs.tinyfd_openFileDialog(Lang.get("hotwire.picker.title"), start, patterns,
-                        Lang.get("hotwire.picker.filter"), false);
+            try {
+                synchronized (TINYFD) {
+                    if (!hasWindow()) {
+                        Minecraft.getInstance().execute(unavailable);
+                        return;
+                    }
+                    try (MemoryStack stack = MemoryStack.stackPush()) {
+                        PointerBuffer patterns = stack.mallocPointer(1);
+                        patterns.put(stack.UTF8("*.jar")).flip();
+                        path = TinyFileDialogs.tinyfd_openFileDialog(Lang.get("hotwire.picker.title"), start,
+                                patterns, Lang.get("hotwire.picker.filter"), false);
+                    }
+                }
+            } finally {
+                PICKING.set(false);
             }
             answered.accept(path);
         }, "hotwire-file-chooser");
