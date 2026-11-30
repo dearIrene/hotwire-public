@@ -648,6 +648,7 @@ public final class ModAdder {
                     switch (startOnlyMixin.kind()) {
                         case "attributes" -> "hotwire.add.later.attributes";
                         case "synched data" -> "hotwire.add.later.synched_data";
+                        case "bootstrap" -> "hotwire.add.later.made_once";
                         default -> "hotwire.add.later.codecs";
                     }));
         }

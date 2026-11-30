@@ -63,6 +63,10 @@ public final class ContentScan {
     private static final String INJECT = "Lorg/spongepowered/asm/mixin/injection/Inject;";
     private static final String MUTABLE = "Lorg/spongepowered/asm/mixin/Mutable;";
     private static final String ACCESSOR = "Lorg/spongepowered/asm/mixin/gen/Accessor;";
+
+    private static final Set<String> BOOTSTRAPS = Set.of("bootStrap", "method_47476", "method_12851");
+    private static final Set<String> BOOTSTRAP_HOSTS = Set.of("net/minecraft/core/registries/BuiltInRegistries",
+            "net/minecraft/server/Bootstrap", "net/minecraft/class_7923", "net/minecraft/class_2966");
     private static final String CALLBACK_ALONE = "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V";
     private static final String LANGUAGE_ADAPTER = "net/fabricmc/loader/api/LanguageAdapter";
     private static final String REGISTRY = "net/minecraft/core/Registry";
@@ -521,6 +525,11 @@ public final class ContentScan {
                     String name = aimed.contains("(") ? aimed.substring(0, aimed.indexOf('(')) : aimed;
                     if (name.startsWith("create") && name.endsWith("Attributes")) {
                         return "attributes";
+                    }
+
+                    if (BOOTSTRAPS.contains(name) && targets.stream().anyMatch(target ->
+                            BOOTSTRAP_HOSTS.contains(target.replace('.', '/')))) {
+                        return "bootstrap";
                     }
                     if (network && name.equals("<clinit>")
                             && !isCallOnlyChatHook(classes, targets, method)) {
