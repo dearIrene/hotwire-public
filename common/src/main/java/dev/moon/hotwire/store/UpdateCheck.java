@@ -30,7 +30,9 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
@@ -234,7 +236,7 @@ public final class UpdateCheck {
         long now = System.currentTimeMillis();
         installedSince.forEach(project -> memory.markCurrent(project, now));
         memory.retain(hashByName.values());
-        Map<String, ModrinthClient.Version> newest = this.recall(memory, hashByName);
+        Map<String, ModrinthClient.Version> newest = this.recall(memory, hashByName, idByName);
         Set<String> known = new HashSet<>();
         Map<String, String> ids = new HashMap<>();
         newest.forEach((name, version) -> {
@@ -265,8 +267,8 @@ public final class UpdateCheck {
         return found;
     }
 
-    private Map<String, ModrinthClient.Version> recall(UpdateMemory memory, Map<String, String> hashByName)
-            throws IOException {
+    private Map<String, ModrinthClient.Version> recall(UpdateMemory memory, Map<String, String> hashByName,
+            Map<String, String> idByName) throws IOException {
         Set<String> projects = memory.findProjects();
         Map<String, String> stamps = projects.isEmpty() ? Map.of() : this.client.findChanges(projects);
         Map<String, String> ask = memory.findToAsk(hashByName, stamps, Instant.now());
@@ -274,6 +276,7 @@ public final class UpdateCheck {
             Map<String, ModrinthClient.Version> answered = new HashMap<>(this.client.findNewest(ask,
                     Channel.findAllowed()));
             this.preventGoingBack(answered, ask);
+            this.askByName(answered, ask, idByName);
             Set<String> unstamped = new HashSet<>();
             answered.values().forEach(version -> {
                 if (!stamps.containsKey(version.projectId())) {
@@ -305,6 +308,51 @@ public final class UpdateCheck {
             }
         });
         return newest;
+    }
+
+    private static final Pattern COPY_MARK = Pattern.compile("\\s*\\(\\d+\\)\\.jar$");
+
+    private void askByName(Map<String, ModrinthClient.Version> answered, Map<String, String> ask,
+            Map<String, String> idByName) {
+        ModrinthClient own = this.client.asOwn();
+        ask.forEach((name, hash) -> {
+            String id = idByName.get(name);
+            if (answered.containsKey(name) || id == null) {
+                return;
+            }
+            try {
+                ModrinthClient.Version newer = findNewerByFile(own.findVersions(ModrinthClient.Kind.MOD, id), name,
+                        Channel::allows);
+                if (newer != null) {
+                    answered.put(name, newer);
+                    LOGGER.info("[Hotwire] Modrinth does not know {}'s bytes; its project {} has the file by name,"
+                            + " and {} is newer", name, id, newer.number());
+                }
+            } catch (IOException | RuntimeException e) {
+                LOGGER.debug("[Hotwire] no project named {} answers for {}: {}", id, name, e.toString());
+            }
+        });
+    }
+
+    static ModrinthClient.@Nullable Version findNewerByFile(List<ModrinthClient.Version> newestFirst, String jarName,
+            Predicate<ModrinthClient.Version> allowed) {
+        String wanted = cleanFileName(jarName);
+        ModrinthClient.Version mine = newestFirst.stream()
+                .filter(version -> cleanFileName(version.fileName()).equals(wanted)).findFirst().orElse(null);
+        if (mine == null) {
+            return null;
+        }
+        for (ModrinthClient.Version version : newestFirst) {
+            if (allowed.test(version) && version.published().compareTo(mine.published()) > 0) {
+                return version;
+            }
+        }
+        return null;
+    }
+
+    static String cleanFileName(String name) {
+        String file = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
+        return COPY_MARK.matcher(file).replaceFirst(".jar").toLowerCase(Locale.ROOT);
     }
 
     public int takeNewlyFound() {
