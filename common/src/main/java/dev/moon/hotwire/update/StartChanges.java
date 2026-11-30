@@ -1,5 +1,6 @@
 package dev.moon.hotwire.update;
 
+import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.ui.Lang;
@@ -39,7 +40,7 @@ public final class StartChanges {
     public static @Nullable Offer find(UpdateQueue queue, Path mods, Path replaced, String evidence) {
         List<UpdateQueue.AppliedJar> changed = new ArrayList<>();
         for (UpdateQueue.AppliedJar one : queue.getApplied()) {
-            if (one.isIn(mods) && Files.isRegularFile(mods.resolve(one.file()))
+            if (one.isIn(mods) && isAsPutIn(mods.resolve(one.file()), one.sha256())
                     && (one.aside().isEmpty() || Files.isRegularFile(replaced.resolve(one.aside())))) {
                 changed.add(one);
             }
@@ -67,6 +68,14 @@ public final class StartChanges {
             suspected.addAll(changed);
         }
         return new Offer(List.copyOf(suspected), named, withNeeding(suspected, changed, mods));
+    }
+
+    private static boolean isAsPutIn(Path jar, String sha256) {
+        try {
+            return Files.isRegularFile(jar) && FileHashes.findSha256(jar).equals(sha256);
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
     }
 
     static boolean isNamed(String id, String evidence) {
