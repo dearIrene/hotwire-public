@@ -118,7 +118,18 @@ public final class ModViews {
         if (owner != null && engine != null && !engine.isOn(owner)) {
             return;
         }
-        Spellings.resize(screen);
+
+        try {
+            Spellings.resize(screen);
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.warn("[Hotwire] the open screen {} threw as it was built again and is closed",
+                    screen.getClass().getName(), e);
+            try {
+                show(Minecraft.getInstance().level == null ? new TitleScreen() : null);
+            } catch (RuntimeException | LinkageError closing) {
+                LOGGER.warn("[Hotwire] and it threw as it was closed", closing);
+            }
+        }
     }
 
     static void reopenScreen() {
