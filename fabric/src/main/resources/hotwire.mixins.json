@@ -42,6 +42,7 @@
     "core.server.PlayerAdvancementsDataAccessor",
     "core.server.PlayerAdvancementsMixin",
     "core.stats.ServerRecipeBookMixin",
+    "core.stats.ServerRecipeBookTagsMixin",
     "core.server.TickTaskAccessor"
   ],
   "client": [

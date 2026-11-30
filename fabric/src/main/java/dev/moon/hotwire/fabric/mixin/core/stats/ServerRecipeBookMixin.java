@@ -1,6 +1,6 @@
 package dev.moon.hotwire.fabric.mixin.core.stats;
 
-//? if >=1.21.5 {
+//? if >=1.21.6 {
 import dev.moon.hotwire.fabric.OffModProgress;
 import dev.moon.hotwire.fabric.version.Spellings;
 import java.util.ArrayList;
