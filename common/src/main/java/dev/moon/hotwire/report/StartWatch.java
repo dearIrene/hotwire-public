@@ -336,9 +336,11 @@ public final class StartWatch {
         }
     }
 
-    private static void openFolder(Path zip) {
+    private static void openFolder(Path given) {
+        Path zip = given.toAbsolutePath().normalize();
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        List<String> command = os.contains("win") ? List.of("explorer.exe", "/select," + zip)
+
+        List<String> command = os.contains("win") ? List.of("explorer.exe", String.valueOf(zip.getParent()))
                 : os.contains("mac") ? List.of("open", "-R", zip.toString())
                 : List.of("xdg-open", String.valueOf(zip.getParent()));
         try {

@@ -76,7 +76,7 @@ public final class JarSwapper {
             inUseLeft = moveInUse(queue, mods, replaced);
         }
 
-        if (queue.getEntries().isEmpty()) {
+        if (queue.getEntries().isEmpty() && !queue.isUnread()) {
             PendingChanges.clean(Path.of(folders.get(3)), Set.of());
         }
     }
@@ -324,6 +324,12 @@ public final class JarSwapper {
         }
     }
 
+    private static boolean isPlaced(UpdateQueue queue, Path mods, Path jar) throws IOException {
+        String hash = FileHashes.findSha256(jar);
+        return queue.getApplied().stream().anyMatch(one -> one.isIn(mods)
+                && one.file().equals(String.valueOf(jar.getFileName())) && one.sha256().equals(hash));
+    }
+
     static boolean moveInUse(UpdateQueue queue, Path given, Path replaced) throws IOException {
         Path mods = given.toAbsolutePath().normalize();
         boolean failed = false;
@@ -333,6 +339,8 @@ public final class JarSwapper {
                 try {
                     if (!mods.equals(jar.getParent())) {
                         print(file + " is not a jar of the mods folder; left");
+                    } else if (Files.exists(jar) && removal && isPlaced(queue, mods, jar)) {
+                        print(file + " was put in at this close; it stays");
                     } else if (Files.exists(jar) && removal) {
                         Path out = findRemovedJars(replaced);
                         Files.createDirectories(out);

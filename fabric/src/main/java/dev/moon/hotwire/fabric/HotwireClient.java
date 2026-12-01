@@ -10,6 +10,7 @@ import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.fabric.add.LoadStatusViews;
 import dev.moon.hotwire.fabric.add.WorldReopen;
 import dev.moon.hotwire.fabric.registration.EntityAttachments;
+import dev.moon.hotwire.fabric.registration.EventShape;
 import dev.moon.hotwire.fabric.registration.OffModClose;
 import dev.moon.hotwire.fabric.screen.ScreenPreloader;
 import dev.moon.hotwire.modrinth.Downloads;
@@ -71,6 +72,11 @@ public final class HotwireClient implements ClientModInitializer {
     private static WeakReference<Connection> profiled = new WeakReference<>(null);
 
     private static volatile WeakReference<Thread> serverThread = new WeakReference<>(null);
+
+    static boolean isServerEnding() {
+        Thread thread = serverThread.get();
+        return thread != null && thread.isAlive();
+    }
 
     private static boolean startFailed;
     private static final String TITLE = "title screen";
@@ -367,6 +373,11 @@ public final class HotwireClient implements ClientModInitializer {
             long began = System.nanoTime();
             try {
                 String lost = LostHooks.findLost();
+
+                String shape = EventShape.findFault();
+                if (shape != null) {
+                    lost = lost == null ? shape : lost + "\n" + shape;
+                }
                 if (lost != null) {
                     throw new IllegalStateException("Hotwire's hooks could not all be put in:\n" + lost);
                 }

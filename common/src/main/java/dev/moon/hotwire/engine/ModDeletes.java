@@ -2,6 +2,7 @@ package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.rebuild.KnotInternals;
+import dev.moon.hotwire.report.GameLog;
 import dev.moon.hotwire.switching.PlayerMessages;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.update.PendingChange;
@@ -62,13 +63,13 @@ final class ModDeletes {
             }
             this.dropChanges(id);
             this.installed.onDeleted(id);
-            LOGGER.info("[Hotwire] {} is deleted once the game has closed: {} is in use in the game ({})", id,
+            GameLog.LOGGER.info("[Hotwire] {} is deleted once the game has closed: {} is in use in the game ({})", id,
                     jar.getFileName(), e.getMessage());
             return Lang.get("hotwire.delete.at_close", name);
         }
         this.dropChanges(id);
         this.installed.onDeleted(id);
-        LOGGER.info("[Hotwire] {} is deleted: {} went to {}", id, jar.getFileName(), where);
+        GameLog.LOGGER.info("[Hotwire] {} is deleted: {} went to {}", id, jar.getFileName(), where);
         return "";
     }
 

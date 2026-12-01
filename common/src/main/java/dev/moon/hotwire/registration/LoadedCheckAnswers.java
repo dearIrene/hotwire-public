@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -44,6 +45,8 @@ final class LoadedCheckAnswers {
     private final Function<String, byte @Nullable []> originalBytes;
     private final StaticRecomputer.Writer writer;
     private final Map<String, List<ClearedFlag>> cleared = new HashMap<>();
+
+    private final Set<FieldSlots.Slot> givenBack = new HashSet<>();
     private final InterfaceDefaults defaults;
 
     LoadedCheckAnswers(Instrumentation instrumentation, Function<String, byte @Nullable []> originalBytes,
@@ -142,6 +145,7 @@ final class LoadedCheckAnswers {
             found.lookers().stream().filter(others).forEach(type -> this.clearLookups(type, mods, changed));
         }
         SwitchTimes.mark("loaded checks: lookups of " + found.lookers().size());
+        this.givenBack.clear();
         for (String mod : mods) {
             if (!off) {
                 this.giveBack(mod, changed);
@@ -259,6 +263,10 @@ final class LoadedCheckAnswers {
         if (field == null || !field.isStatic()) {
             return;
         }
+
+        if (!off && this.givenBack.contains(field)) {
+            return;
+        }
         try {
             Object old = field.get(null);
             Object now = switch (ask.kind()) {
@@ -272,7 +280,7 @@ final class LoadedCheckAnswers {
             }
             this.writer.write(field, null, now);
             changed.add(type.getSimpleName() + "." + field.getName());
-            if (ask.kind() == LoadedChecks.Kind.SET_ONCE && old != null) {
+            if (off && ask.kind() != LoadedChecks.Kind.REMEMBERED && old != null) {
                 this.cleared.computeIfAbsent(mod, any -> new ArrayList<>())
                         .add(new ClearedFlag(field, old, now, false));
             }
@@ -409,6 +417,7 @@ final class LoadedCheckAnswers {
             try {
                 if (Objects.equals(one.field().get(null), one.put())) {
                     this.writer.write(one.field(), null, one.old());
+                    this.givenBack.add(one.field());
                     changed.add(one.field().getDeclaringClass().getSimpleName() + "." + one.field().getName());
                 }
             } catch (IllegalAccessException | RuntimeException e) {

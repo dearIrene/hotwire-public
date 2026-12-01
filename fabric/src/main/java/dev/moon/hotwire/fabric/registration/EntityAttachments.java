@@ -3,10 +3,13 @@ package dev.moon.hotwire.fabric.registration;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
 import dev.moon.hotwire.redefine.Tripwire;
+import dev.moon.hotwire.registration.CollectionParts;
 import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.RegistrationJournal;
 import dev.moon.hotwire.update.LiveNames;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -170,6 +173,16 @@ public final class EntityAttachments {
     }
 
     public static void register() {
+        try {
+            for (Field field : AttachmentRegistryImpl.class.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) && Map.class.isAssignableFrom(field.getType())) {
+                    field.setAccessible(true);
+                    CollectionParts.leaveWhole(field.get(null));
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOGGER.warn("[Hotwire] Fabric's attachment types could not be read; an off may take a mod's own", e);
+        }
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> giveBack(entity, mod -> !Tripwire.isWatched(mod),
                 true));
     }

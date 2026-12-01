@@ -3,6 +3,7 @@ package dev.moon.hotwire.engine;
 import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.config.HotwireSettings;
 import dev.moon.hotwire.plan.ModGraph;
+import dev.moon.hotwire.report.GameLog;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.ui.Lang;
@@ -75,7 +76,7 @@ public final class DisabledMods {
                 }
                 try {
                     Path renamed = DisabledJars.disable(jar, this.installed.isRunningFromFolderJar(id));
-                    LOGGER.info("[Hotwire] {} is off from the next start: {} is now {}", id, jar.getFileName(),
+                    GameLog.LOGGER.info("[Hotwire] {} is off from the next start: {} is now {}", id, jar.getFileName(),
                             renamed.getFileName());
                 } catch (IOException e) {
                     LOGGER.warn("[Hotwire] {} could not be turned off for the next start", id, e);
@@ -240,7 +241,7 @@ public final class DisabledMods {
             }
             try {
                 this.installed.onDisabled(id, DisabledJars.disable(jar, this.installed.isRunningFromFolderJar(id)));
-                LOGGER.info("[Hotwire] {} stays off: {} is now {}", id, jar.getFileName(), jar.getFileName()
+                GameLog.LOGGER.info("[Hotwire] {} stays off: {} is now {}", id, jar.getFileName(), jar.getFileName()
                         + DisabledJars.SUFFIX);
             } catch (IOException | RuntimeException e) {
                 if (this.isLeftToTheClose(jar, false)) {

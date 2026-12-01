@@ -211,6 +211,20 @@ public final class UpdateQueue {
         this.file.save(queued);
     }
 
+    public synchronized void addApplied(AppliedJar placed) throws IOException {
+        QueueFile queued = this.load();
+        queued.applied.removeIf(other -> other.modId().equals(placed.modId()));
+        queued.applied.add(placed);
+        this.file.save(queued);
+    }
+
+    public synchronized void dropApplied(String modId) throws IOException {
+        QueueFile queued = this.load();
+        if (queued.applied.removeIf(other -> other.modId().equals(modId))) {
+            this.file.save(queued);
+        }
+    }
+
     public synchronized List<AppliedJar> getApplied() {
         return List.copyOf(this.load().applied);
     }

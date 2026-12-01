@@ -32,7 +32,7 @@ public final class JsonFile<T> {
 
     public T load() {
         if (Files.notExists(this.path)) {
-            this.unread = false;
+            this.unread = Files.exists(this.getSibling(".broken"));
             return this.defaults.get();
         }
         try (Reader reader = Files.newBufferedReader(this.path, StandardCharsets.UTF_8)) {

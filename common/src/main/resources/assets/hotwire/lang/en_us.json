@@ -875,7 +875,7 @@
   "hotwire.add.later.synched_data": "%s adds data to creatures the game has already set up, which it only numbers as it starts, so it goes in when you restart the game.",
   "hotwire.add.later.codecs": "%s changes how the game sends data over the network, which the game only sets up as it starts, so it goes in when you restart the game.",
   "hotwire.add.later.enum": "%s adds new kinds to a list the game only makes as it starts, so it goes in when you restart the game.",
-  "hotwire.add.later.taken_back": "%s failed to start a moment ago and was taken back out, so it goes in when you restart the game, where it starts clean.",
+  "hotwire.add.later.taken_back": "%s failed to start a moment ago and was taken back out, so it can go in when you restart the game, where it may start fine. If the game doesn't start then, Hotwire offers to take it back out.",
   "hotwire.add.later.adapter": "%s sets itself up before the game even starts, so it goes in when you restart the game.",
   "hotwire.add.later.natives": "%s brings native code that needs the game's window made its way, which happens as the game starts, so it goes in when you restart the game.",
   "hotwire.add.later.made_once": "%s changes how the game itself is built, which only happens as it starts, so it goes in when you restart the game.",

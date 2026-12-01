@@ -184,7 +184,11 @@ public final class AddSupport implements ModAdder.Engine {
             this.copied.put(manifest.id(), new PendingChange.Copied(manifest.id(), manifest.name(),
                     String.valueOf(target.getFileName())));
             this.copiedFrom.put(manifest.id(), jar.toAbsolutePath());
-            this.copiedSha.put(manifest.id(), FileHashes.findSha256(target));
+            String hash = FileHashes.findSha256(target);
+            this.copiedSha.put(manifest.id(), hash);
+
+            this.queue.addApplied(new UpdateQueue.AppliedJar(manifest.id(), manifest.name(), "", manifest.version(),
+                    String.valueOf(target.getFileName()), hash, "", System.currentTimeMillis(), mods.toString()));
             this.installed.onMoved(manifest.id(), target);
             return " Its jar was copied into your mods folder, so it starts with the game too; undo that from Pending"
                     + " tasks.";
@@ -212,6 +216,7 @@ public final class AddSupport implements ModAdder.Engine {
             }
             this.copied.remove(id);
             this.copiedSha.remove(id);
+            this.queue.dropApplied(id);
             Path from = this.copiedFrom.remove(id);
             if (from != null) {
                 this.installed.onMoved(id, from);

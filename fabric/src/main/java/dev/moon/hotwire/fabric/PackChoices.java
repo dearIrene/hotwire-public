@@ -57,6 +57,10 @@ public final class PackChoices {
 
     private static volatile boolean reselecting;
 
+    public static Set<String> getFailed() {
+        return failed;
+    }
+
     public static void runReselecting(Runnable reload) {
         reselecting = true;
         try {

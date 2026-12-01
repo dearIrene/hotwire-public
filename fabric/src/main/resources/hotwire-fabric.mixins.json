@@ -12,7 +12,6 @@
     "core.fabric.base.event.ArrayBackedEventMixin",
     "core.fabric.resource.DataResourceLoaderImplAccessor",
     "core.fabric.resource.DataResourceLoaderImplMixin",
-    "core.fabric.base.event.EventPhaseDataAccessor",
     "core.fabric.base.event.EventPhaseDataMixin",
     "core.fabric.networking.AbstractNetworkAddonMixin",
     "core.fabric.registry.RegistrySyncManagerMixin",

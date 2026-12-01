@@ -358,7 +358,8 @@ public final class GameSide implements Game {
     @Override
     public boolean isServerSaving() {
         IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
-        return server != null && server.isCurrentlySaving();
+
+        return server != null ? server.isCurrentlySaving() : HotwireClient.isServerEnding();
     }
 
     @Override
