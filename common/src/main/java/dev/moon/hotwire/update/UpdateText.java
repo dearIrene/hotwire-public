@@ -138,6 +138,8 @@ public final class UpdateText {
                     new Object[] {nested.path()});
             case UpdateBlocker.AccessWidenerChanged widener -> say.apply("hotwire.update.blocker.widener",
                     new Object[0]);
+            case UpdateBlocker.NativeLibraryChanged library -> say.apply("hotwire.update.blocker.native",
+                    new Object[0]);
             case UpdateBlocker.BoundByDependents bound -> say.apply("hotwire.update.blocker.dependents",
                     new Object[] {String.join(", ", bound.mods())});
             case UpdateBlocker.Downgrade downgrade -> say.apply("hotwire.update.blocker.downgrade",

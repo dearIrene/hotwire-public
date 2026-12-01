@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.zip.ZipFile;
 
-final class NativeLibraries {
+public final class NativeLibraries {
     private NativeLibraries() {
     }
 
@@ -24,6 +24,11 @@ final class NativeLibraries {
         } catch (IOException e) {
             return false;
         }
+    }
+
+    public static boolean isForThisSystem(String path) {
+        String name = path.toLowerCase(Locale.ROOT);
+        return findEndings(System.getProperty("os.name", "")).stream().anyMatch(name::endsWith);
     }
 
     private static List<String> findEndings(String osName) {

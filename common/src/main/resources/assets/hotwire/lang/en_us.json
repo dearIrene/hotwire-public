@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "The new version adds the %s entrypoint %s.",
   "hotwire.update.blocker.nested": "A jar inside it, %s, changed.",
   "hotwire.update.blocker.widener": "Its access wideners were changed.",
+  "hotwire.update.blocker.native": "Its native code changed, and the game keeps the old one loaded until it closes.",
   "hotwire.update.blocker.dependents": "Required by %s, which will stay on.",
   "hotwire.update.blocker.downgrade": "%s is older than the running %s.",
   "hotwire.update.blocker.unmet": "The new version requires %s %s, which isn't installed!",
