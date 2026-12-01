@@ -239,20 +239,29 @@ public final class Tripwire {
             return false;
         }
         if (gate != null) {
-            if (paused && onGameThread.getAsBoolean()) {
+            boolean gameThread = onGameThread.getAsBoolean();
+            if (paused && gameThread) {
                 return false;
             }
+
+            AtomicLong counted = watch.calls;
+            if (gameThread && !runs && counted != null) {
+                count(mod, watch, counted, false);
+                return true;
+            }
+            boolean answered = !runs && counted != null && !isRestOfACall(mod, watch);
             Whose whose = classify(mod);
             if (SAID_WHOSE.add(mod + "/" + Thread.currentThread().getName())) {
                 LOGGER.debug("[Hotwire] {}'s call on {} while it goes off is {}: {}", mod,
                         Thread.currentThread().getName(), whose, String.join(" < ", findCallers()));
             }
 
-            if (whose == Whose.OWN && !onGameThread.getAsBoolean()
+            if (whose == Whose.OWN && !gameThread
                     && !watch.joined.contains(Thread.currentThread()) && waitUntilOn(mod, gate)) {
                 return false;
             }
-            if (whose == Whose.OTHERS && !paused) {
+
+            if (whose == Whose.OTHERS && !paused && !answered) {
                 LOGGER.info("[Hotwire] {} is still called from {} by {}, so its threads are not held: {}", mod,
                         Thread.currentThread().getName(), OTHERS_FRAME.get(), String.join(" < ", findCallers()));
                 release(List.of(mod));
