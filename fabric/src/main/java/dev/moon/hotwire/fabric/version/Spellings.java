@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric.version;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.moon.hotwire.fabric.mixin.core.client.gui.components.toasts.ToastManagerAccessor;
 import java.util.ArrayList;
@@ -132,6 +133,15 @@ public final class Spellings {
         screen.resize(screen.width, screen.height);
         //?} else {
         /*screen.resize(Minecraft.getInstance(), screen.width, screen.height);
+        *///?}
+    }
+
+    public static void open(Screen screen) {
+        Window window = Minecraft.getInstance().getWindow();
+        //? if >=1.21.11 {
+        screen.init(window.getGuiScaledWidth(), window.getGuiScaledHeight());
+        //?} else {
+        /*screen.init(Minecraft.getInstance(), window.getGuiScaledWidth(), window.getGuiScaledHeight());
         *///?}
     }
 

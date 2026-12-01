@@ -58,13 +58,14 @@ public final class ProfileLooks {
 
     public synchronized void set(String name, boolean packs, boolean shaders) {
         LookEntry entry = this.load().profiles.computeIfAbsent(name, any -> new LookEntry());
-        boolean first = !entry.packs && !entry.shaders;
+        boolean packsNew = packs && !entry.packs;
+        boolean shadersNew = shaders && !entry.shaders;
         entry.packs = packs;
         entry.shaders = shaders;
         if (!packs && !shaders) {
             this.load().profiles.remove(name);
-        } else if (first) {
-            this.remember(entry);
+        } else {
+            this.remember(entry, packsNew, shadersNew);
         }
         this.write();
     }
@@ -77,7 +78,7 @@ public final class ProfileLooks {
         Map<String, LookEntry> all = this.load().profiles;
         LookEntry left = was == null ? null : all.get(was);
         if (left != null) {
-            this.remember(left);
+            this.remember(left, left.packs, left.shaders);
             this.write();
         }
         LookEntry picked = all.get(now);
@@ -104,16 +105,16 @@ public final class ProfileLooks {
         }
     }
 
-    private void remember(LookEntry entry) {
+    private void remember(LookEntry entry, boolean packs, boolean shaders) {
         Side reading = this.side;
-        if (reading == null) {
+        if (reading == null || !(packs || shaders)) {
             return;
         }
         Look now = reading.read();
-        if (entry.packs) {
+        if (packs) {
             entry.packList = new ArrayList<>(now.packs());
         }
-        if (entry.shaders) {
+        if (shaders) {
             entry.shader = now.shader();
             entry.shadersOn = now.shadersOn();
         }

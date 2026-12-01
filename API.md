@@ -77,6 +77,25 @@ OpeningPrompt warning = api.findDownloadsWarning();   // null once the player re
 warning.accept();                                     // when the player presses accept
 ```
 
+## Your own onboarding
+
+If your mod has its own onboarding then tell Hotwire to stay out of the way:
+
+```java
+api.skipOnboarding();   // marks Hotwire's tour, first choices and key card as seen, nothing opens
+```
+
+Call it as early as you want, even before Hotwire started. The opening prompt isn't part of this, the player still reads that once.
+
+If you want to show an urgent Hotwire update yourself:
+
+```java
+UrgentHotwire urgent = api.findUrgentHotwire();   // null when there's none
+urgent.version();
+urgent.message();
+api.hideUrgentNotice();   // Hotwire won't open its screen for it this session, call it every session
+```
+
 ## Switching
 
 ```java

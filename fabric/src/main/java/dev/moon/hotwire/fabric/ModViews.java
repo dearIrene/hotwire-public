@@ -138,6 +138,10 @@ public final class ModViews {
         if (screen == null) {
             return;
         }
+
+        if (screen.width == 0 && screen.height == 0) {
+            Spellings.open(screen);
+        }
         if (screen instanceof HotwireScreen hotwire) {
             show(hotwire.makeAgain());
             return;

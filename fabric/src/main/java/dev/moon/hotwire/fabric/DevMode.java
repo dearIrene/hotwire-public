@@ -99,7 +99,7 @@ final class DevMode implements DevControls {
 
                     () -> ModViews.show((Screen) this.settingsScreen.apply(ModViews.openScreen())));
             shown.setMcp(FabricLoader.getInstance().isModLoaded("hotwire-mcp"),
-                    () -> WebLinks.open("https://github.com/moonshee/hotwire/releases"));
+                    () -> WebLinks.open("https://github.com/dearIrene/hotwire-public/releases"));
             this.window = shown;
         }
         ModViews.show(new DevGameScreen(shown, new BuildMark(this::findMarkLines, this.settings::getBuildMarkAt,
