@@ -52,6 +52,20 @@ public record CrashSection(List<Detail> details) {
         return decision.startsWith("Hotwire involved? NO");
     }
 
+    private static final Pattern OWN_HANDLER = Pattern.compile("^\\w+\\$\\w+\\$hotwire\\$\\w+$");
+
+    public static @Nullable String findOwnHandler(StackTraceElement[] trace) {
+        for (StackTraceElement frame : trace) {
+            String type = frame.getClassName();
+            if (type.startsWith("java.") || type.startsWith("jdk.") || type.startsWith("sun.")) {
+                continue;
+            }
+            return OWN_HANDLER.matcher(frame.getMethodName()).matches()
+                    ? OWN_PACKAGE + "mixin handler " + type + "." + frame.getMethodName() : null;
+        }
+        return null;
+    }
+
     public static boolean isHotwires(String decision) {
         return decision.startsWith("Hotwire involved? YES");
     }

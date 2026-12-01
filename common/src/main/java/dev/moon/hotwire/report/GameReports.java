@@ -255,6 +255,10 @@ public final class GameReports {
         ClassLoader game = GameReports.class.getClassLoader();
         for (Throwable at : Causes.list(crash)) {
             boolean near = true;
+            String handler = CrashSection.findOwnHandler(at.getStackTrace());
+            if (handler != null) {
+                nearThrow.add(handler);
+            }
             for (StackTraceElement frame : at.getStackTrace()) {
                 frames.add(frame.getClassName());
                 if (near) {
