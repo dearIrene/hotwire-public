@@ -61,6 +61,8 @@ public final class ResourceReload {
 
     private static volatile boolean reloadedWhilePaused;
 
+    private static volatile List<Throwable> failedTwice = List.of();
+
     private static volatile boolean leavingReload;
     private static volatile @Nullable String waitingReload;
 
@@ -336,6 +338,12 @@ public final class ResourceReload {
         }
     }
 
+    public static List<Throwable> takeFailedTwice() {
+        List<Throwable> failed = failedTwice;
+        failedTwice = List.of();
+        return failed;
+    }
+
     @SuppressWarnings("FutureReturnValueIgnored")
 
     private static void reloadWhilePaused(Minecraft game, boolean renderersOnly, boolean packsAlone,
@@ -390,7 +398,8 @@ public final class ResourceReload {
         boolean isWhole = !run.partial;
         ReloadInstance reload = run.reload;
         awaitWhilePaused(game, reload);
-        if (reload.isDone() && ReloadFailures.findFailure(reload) != null) {
+        Throwable first = reload.isDone() ? ReloadFailures.findFailure(reload) : null;
+        if (first != null) {
             reload = runAgainWhilePaused(game, reload);
             isWhole = true;
         }
@@ -408,6 +417,7 @@ public final class ResourceReload {
         if (failure != null) {
             LOGGER.error("[Hotwire] the resource reload run again under the hold failed as well; the game answers it"
                     + " as it answers any", failure);
+            failedTwice = first == null ? List.of(failure) : List.of(first, failure);
             return;
         }
         LOGGER.info("[Hotwire] the resources were reloaded with the game held in {} ms{}",
