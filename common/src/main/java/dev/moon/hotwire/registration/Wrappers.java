@@ -24,6 +24,8 @@ public final class Wrappers {
 
     private static final int BUDGET = 5_000;
 
+    private static final int NEAR_STEPS = 2;
+
     private final IdentityHashMap<Object, Integer> barren = new IdentityHashMap<>();
 
     private final List<Object> open = new ArrayList<>();
@@ -34,6 +36,8 @@ public final class Wrappers {
     private long lookedAt;
     private int overBudget;
     private int budget;
+
+    private int steps = LookRoots.WRAPPER_STEPS;
 
     private boolean reached;
 
@@ -171,15 +175,24 @@ public final class Wrappers {
         this.reach(item, this.barren);
         if (this.budget <= 0) {
             this.overBudget++;
-            this.barren.put(item, LookRoots.WRAPPER_STEPS);
+            this.barren.put(item, this.steps);
             return null;
         }
         return this.reached ? this.reachedMod : null;
     }
 
+    @Nullable String findNear(Object item, List<String> mods) {
+        this.steps = NEAR_STEPS;
+        try {
+            return this.find(item, mods);
+        } finally {
+            this.steps = LookRoots.WRAPPER_STEPS;
+        }
+    }
+
     @SuppressWarnings("ReferenceEquality")
     private int reach(@Nullable Object value, IdentityHashMap<Object, Integer> known) {
-        int further = LookRoots.WRAPPER_STEPS - this.open.size();
+        int further = this.steps - this.open.size();
 
         if (value instanceof Enum<?> constant) {
             String owner = findThereFor(constant.getDeclaringClass(), this.mods);

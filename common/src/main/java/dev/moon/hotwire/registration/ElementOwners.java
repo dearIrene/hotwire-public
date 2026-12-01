@@ -177,7 +177,11 @@ final class ElementOwners {
         if (registered != null) {
             return registered;
         }
-        String wrapped = inSmall ? this.wrappers.find(item, this.mods) : null;
+        String wrapped = null;
+        if (inSmall) {
+            wrapped = this.isAskingCaptured ? this.wrappers.findNear(item, this.mods)
+                    : this.wrappers.find(item, this.mods);
+        }
         if (wrapped != null) {
             return wrapped;
         }
