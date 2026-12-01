@@ -85,7 +85,26 @@ final class ElementTakes {
     }
 
     private static @Nullable WeakReference<Object> hold(@Nullable Object one) {
-        return one == null ? null : new WeakReference<>(one);
+        if (one == null) {
+            return null;
+        }
+        return isValue(one) ? new StrongReference(one) : new WeakReference<>(one);
+    }
+
+    private static boolean isValue(Object one) {
+        return one instanceof String || one instanceof Integer || one instanceof Long || one instanceof Short
+                || one instanceof Byte || one instanceof Character || one instanceof Boolean || one instanceof Float
+                || one instanceof Double;
+    }
+
+    private static final class StrongReference extends WeakReference<Object> {
+        @SuppressWarnings({"unused", "FieldCanBeLocal"})
+        private final Object value;
+
+        private StrongReference(Object value) {
+            super(value);
+            this.value = value;
+        }
     }
 
     private static boolean isGone(@Nullable WeakReference<Object> elementRef) {
