@@ -32,6 +32,8 @@ final class LoadedCheckAnswers {
     private static final Logger LOGGER = LoggerFactory.getLogger(LoadedCheckAnswers.class);
     private static final Set<String> ASKS = Set.of("isModLoaded", "isLoaded", "getModContainer");
 
+    private static final int HOLDER_STEPS = 3;
+    private static final int HOLDER_OBJECTS = 64;
     private static final Set<String> LOOKUPS = Set.of("forName", "loadClass", "getMethod", "getDeclaredMethod",
             "getField", "getDeclaredField");
 
@@ -288,11 +290,15 @@ final class LoadedCheckAnswers {
         for (FieldSlots.Slot field : Fields.getReferenceFields(type, true)) {
             try {
                 Object value = field.get(null);
-                if (value == null || Modifier.isFinal(field.getModifiers())) {
+                if (value == null) {
                     continue;
                 }
                 String mod = Owners.findModOf(findOwner(value));
                 if (mod == null || !mods.contains(mod)) {
+                    this.makeHolderAgain(type, field, value, mods, changed);
+                    continue;
+                }
+                if (Modifier.isFinal(field.getModifiers())) {
                     continue;
                 }
                 bytes = bytes != null ? bytes : this.originalBytes.apply(Type.getInternalName(type));
@@ -328,6 +334,62 @@ final class LoadedCheckAnswers {
                         e.toString());
             }
         }
+    }
+
+    private void makeHolderAgain(Class<?> type, FieldSlots.Slot field, Object value, Collection<String> mods,
+            List<String> changed) {
+        String mod = Objects.equals(Owners.findModOf(value.getClass()), Owners.findModOf(type)) ? null
+                : findLookupWithin(value, mods);
+        if (mod == null) {
+            return;
+        }
+        try {
+            byte[] bytes = this.originalBytes.apply(Type.getInternalName(type));
+            Object fresh = bytes == null ? null : InitialValues.ofStatic(type, bytes, field.getName(),
+                    field.getType().descriptorString()).orElse(null);
+            if (fresh == null || findLookupWithin(fresh, mods) != null) {
+                LOGGER.info("[Hotwire] {}.{} keeps what it looked up of {}: its setup does not make it afresh",
+                        type.getName(), field.getName(), mod);
+                return;
+            }
+            this.writer.write(field, null, fresh);
+            changed.add(type.getSimpleName() + "." + field.getName());
+            this.cleared.computeIfAbsent(mod, any -> new ArrayList<>())
+                    .add(new ClearedFlag(field, value, fresh, false));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            LOGGER.warn("[Hotwire] {}.{} keeps what it looked up: {}", type.getName(), field.getName(), e.toString());
+        }
+    }
+
+    private static @Nullable String findLookupWithin(Object start, Collection<String> mods) {
+        List<Object> step = List.of(start);
+        for (int depth = 0; depth < HOLDER_STEPS && !step.isEmpty(); depth++) {
+            List<Object> next = new ArrayList<>();
+            for (Object one : step) {
+                if (one instanceof Member || one instanceof Class<?>) {
+                    String mod = Owners.findModOf(findOwner(one));
+                    if (mod != null && mods.contains(mod)) {
+                        return mod;
+                    }
+                    continue;
+                }
+                if (one instanceof Collection<?> || one instanceof Map<?, ?> || one.getClass().isArray()
+                        || one instanceof String || next.size() > HOLDER_OBJECTS) {
+                    continue;
+                }
+                for (FieldSlots.Slot inner : Fields.getReferenceFields(one.getClass(), false)) {
+                    try {
+                        Object inside = inner.get(one);
+                        if (inside != null) {
+                            next.add(inside);
+                        }
+                    } catch (IllegalAccessException | RuntimeException e) {
+                    }
+                }
+            }
+            step = next;
+        }
+        return null;
     }
 
     private static Class<?> findOwner(Object value) {

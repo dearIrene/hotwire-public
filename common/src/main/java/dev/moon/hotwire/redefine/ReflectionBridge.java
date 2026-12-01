@@ -9,6 +9,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
@@ -47,6 +48,13 @@ public final class ReflectionBridge {
             Map.entry(FIELD + ".setDouble", "(Ljava/lang/reflect/Field;Ljava/lang/Object;D)V"),
             Map.entry(FIELD + ".setFloat", "(Ljava/lang/reflect/Field;Ljava/lang/Object;F)V"));
     private static final Set<String> OWNERS = Set.of(CLASS, METHOD, FIELD);
+
+    static final Map<String, String> FOR_NAME = Map.of(
+            "(Ljava/lang/String;)Ljava/lang/Class;", "(Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/Class;",
+            "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;",
+            "(Ljava/lang/String;ZLjava/lang/ClassLoader;Ljava/lang/Class;)Ljava/lang/Class;");
+
+    private static final int CLASS_CONSTANTS = Opcodes.V1_5;
 
     private ReflectionBridge() {
     }
@@ -91,6 +99,16 @@ public final class ReflectionBridge {
                                 descriptor, false));
                         changed = true;
                     }
+                }
+                if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESTATIC
+                        && call.owner.equals(CLASS) && call.name.equals("forName")
+                        && FOR_NAME.containsKey(call.desc) && (node.version & 0xFFFF) >= CLASS_CONSTANTS) {
+                    method.instructions.insertBefore(insn, new LdcInsnNode(Type.getObjectType(node.name)));
+                    method.instructions.set(insn, new MethodInsnNode(Opcodes.INVOKESTATIC, BRIDGE, call.name,
+                            FOR_NAME.get(call.desc), false));
+
+                    method.maxStack++;
+                    changed = true;
                 }
             }
         }

@@ -27,6 +27,20 @@ public final class SidecarReflection {
         }
     }
 
+    public static Class<?> forName(String name, Class<?> caller) throws ClassNotFoundException {
+        return forName(name, true, caller.getClassLoader(), caller);
+    }
+
+    public static Class<?> forName(String name, boolean initialize, @Nullable ClassLoader loader, Class<?> caller)
+            throws ClassNotFoundException {
+        Class<?> found = Class.forName(name, false, loader);
+        if (Tripwire.isOfHiddenMod(found)
+                && !Objects.equals(Tripwire.findOwner(found), Tripwire.findOwner(caller))) {
+            throw new ClassNotFoundException(name);
+        }
+        return initialize ? Class.forName(name, true, loader) : found;
+    }
+
     public static Method getDeclaredMethod(Class<?> type, String name, Class<?>... params)
             throws NoSuchMethodException {
         refuseIfOff(type, name);
