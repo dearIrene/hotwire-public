@@ -44,11 +44,14 @@ public final class OffModClose {
                                 .filter(thread -> !thread.isDaemon() && thread.isAlive()
                                         && !thread.getName().equals("DestroyJavaVM"))
                                 .map(Thread::getName).toList());
-                Thread exit = new Thread(() -> System.exit(0), "hotwire-close-exit");
-                exit.setDaemon(true);
-                exit.start();
 
-                Thread.sleep(3 * EXIT_AFTER_MILLIS);
+                if (!isExiting()) {
+                    Thread exit = new Thread(() -> System.exit(0), "hotwire-close-exit");
+                    exit.setDaemon(true);
+                    exit.start();
+
+                    Thread.sleep(3 * EXIT_AFTER_MILLIS);
+                }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return;
@@ -57,6 +60,17 @@ public final class OffModClose {
         }, "hotwire-close-watch");
         watch.setDaemon(true);
         watch.start();
+    }
+
+    private static boolean isExiting() {
+        Thread probe = new Thread(() -> { });
+        try {
+            Runtime.getRuntime().addShutdownHook(probe);
+            Runtime.getRuntime().removeShutdownHook(probe);
+            return false;
+        } catch (IllegalStateException e) {
+            return true;
+        }
     }
 
     private static long countWork() {
