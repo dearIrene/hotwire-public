@@ -46,7 +46,7 @@ public final class ModrinthClient {
     private static final Logger LOGGER = LoggerFactory.getLogger(ModrinthClient.class);
 
     static final String USER_AGENT_PREFIX = "moonshee/hotwire/";
-    static final String CONTACT = "https://github.com/moonshee/hotwire";
+    static final String CONTACT = "https://github.com/dearIrene/hotwire-public";
 
     static final int GONE = 410;
 
