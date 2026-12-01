@@ -876,7 +876,7 @@
   "hotwire.add.later.enum": "%s adds new kinds to a list the game only makes as it starts, so it goes in when you restart the game.",
   "hotwire.add.later.taken_back": "%s failed to start a moment ago and was taken back out, so it goes in when you restart the game, where it starts clean.",
   "hotwire.add.later.adapter": "%s sets itself up before the game even starts, so it goes in when you restart the game.",
-  "hotwire.add.later.natives": "%s brings native code, which can only load as the game starts, so it goes in when you restart the game.",
+  "hotwire.add.later.natives": "%s brings native code that needs the game's window made its way, which happens as the game starts, so it goes in when you restart the game.",
   "hotwire.add.later.made_once": "%s changes how the game itself is built, which only happens as it starts, so it goes in when you restart the game.",
   "hotwire.add.later.components": "%s adds to Cardinal Components' list, which is only read as the game starts, so it goes in when you restart the game.",
   "hotwire.add.later.hosted": "%s is started by another mod that's already running, so it goes in when you restart the game.",

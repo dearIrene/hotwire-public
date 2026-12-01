@@ -633,7 +633,8 @@ public final class ModAdder {
         if (this.isComponentListShut(jars)) {
             return new AddDecision.Later(Lang.get("hotwire.add.later.components", name));
         }
-        if (parts.values().stream().anyMatch(part -> NativeLibraries.hasOneForThisSystem(part.path()))) {
+        if (parts.values().stream().anyMatch(part -> NativeLibraries.hasOneForThisSystem(part.path())
+                && ContentScan.hasWindowSetupHook(this.scanOwn(part.path())))) {
             return new AddDecision.Later(Lang.get("hotwire.add.later.natives", name));
         }
 

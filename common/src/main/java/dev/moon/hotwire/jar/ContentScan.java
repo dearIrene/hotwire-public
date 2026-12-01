@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.jspecify.annotations.Nullable;
@@ -485,6 +486,21 @@ public final class ContentScan {
             }
         }
         return all;
+    }
+
+    private static final List<byte[]> WINDOW_SETUP = Stream.of("glfwWindowHint", "glfwCreateWindow", "setWindowHints")
+            .map(name -> name.getBytes(StandardCharsets.ISO_8859_1)).toList();
+
+    public static boolean hasWindowSetupHook(Classes classes) {
+        return classes.bytes().values().stream().anyMatch(bytes -> {
+            if (WINDOW_SETUP.stream().noneMatch(name -> contains(bytes, name))) {
+                return false;
+            }
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG
+                    | ClassReader.SKIP_FRAMES);
+            return findMixinTargets(node) != null;
+        });
     }
 
     private static final byte[] DEFINE_ID = "defineId".getBytes(StandardCharsets.ISO_8859_1);
