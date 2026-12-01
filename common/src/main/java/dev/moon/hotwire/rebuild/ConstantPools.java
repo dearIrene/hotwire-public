@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -38,6 +39,9 @@ public final class ConstantPools {
     private final MethodHandle memberAt;
     private final MethodHandle utf8At;
 
+    private final @Nullable MethodHandle nameIndexAt;
+    private final @Nullable MethodHandle nameAt;
+
     private final MethodHandle methodMarks;
     private final MethodHandle fieldMarks;
 
@@ -46,7 +50,10 @@ public final class ConstantPools {
 
     private ConstantPools(Object access, MethodHandle poolOf, MethodHandle oopOf, MethodHandle sizeOf,
             MethodHandle tagAt, MethodHandle ownerIndexAt, MethodHandle memberAt, MethodHandle utf8At,
-            MethodHandle methodMarks, MethodHandle fieldMarks) {
+            MethodHandle methodMarks, MethodHandle fieldMarks, @Nullable MethodHandle nameIndexAt,
+            @Nullable MethodHandle nameAt) {
+        this.nameIndexAt = nameIndexAt;
+        this.nameAt = nameAt;
         this.access = access;
         this.poolOf = poolOf;
         this.oopOf = oopOf;
@@ -89,11 +96,49 @@ public final class ConstantPools {
                     MethodHandles.privateLookupIn(Method.class, MethodHandles.lookup())
                             .findGetter(Method.class, "annotations", byte[].class).asType(marks),
                     MethodHandles.privateLookupIn(Field.class, MethodHandles.lookup())
-                            .findGetter(Field.class, "annotations", byte[].class).asType(marks));
+                            .findGetter(Field.class, "annotations", byte[].class).asType(marks),
+                    findOrNull(lookup, pool, "getNameAndTypeRefIndexAt0", read.changeReturnType(int.class),
+                            int.class),
+                    findOrNull(lookup, pool, "getNameAndTypeRefInfoAt0", read.changeReturnType(String[].class),
+                            String[].class));
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOGGER.error("[Hotwire] the JDK will not show classes' constant pools: {}", e.toString());
             return null;
         }
+    }
+
+    private static @Nullable MethodHandle findOrNull(MethodHandles.Lookup lookup, Class<?> pool, String name,
+            MethodType type, Class<?> answer) {
+        try {
+            return lookup.findVirtual(pool, name, type).asType(MethodType.methodType(answer, Object.class,
+                    Object.class, int.class));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    public void readMemberNames(Class<?> type, Consumer<String> to) {
+        MethodHandle indexAt = this.nameIndexAt;
+        MethodHandle infoAt = this.nameAt;
+        if (indexAt == null || infoAt == null) {
+            for (String[] member : this.getMembers(type)) {
+                to.accept(member[1]);
+            }
+            return;
+        }
+        this.readPool(type, (pool, oop, size) -> {
+            boolean[] read = new boolean[size];
+            for (int at = 1; at < size; at++) {
+                if (isMember((byte) this.tagAt.invokeExact(pool, oop, at))) {
+                    int named = (int) indexAt.invokeExact(pool, oop, at);
+                    if (named > 0 && named < size && !read[named]) {
+                        read[named] = true;
+                        to.accept(((String[]) infoAt.invokeExact(pool, oop, named))[0]);
+                    }
+                }
+            }
+            return true;
+        });
     }
 
     public List<String[]> getMembers(Class<?> type) {

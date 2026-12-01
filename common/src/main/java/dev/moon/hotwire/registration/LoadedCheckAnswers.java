@@ -205,13 +205,12 @@ final class LoadedCheckAnswers {
 
     private record PoolNames(Class<?> type, boolean asks, boolean looks) {
         static PoolNames read(Class<?> type, ConstantPools pools) {
-            boolean asks = false;
-            boolean looks = false;
-            for (String[] member : pools.getMembers(type)) {
-                asks |= ASKS.contains(member[1]);
-                looks |= LOOKUPS.contains(member[1]);
-            }
-            return new PoolNames(type, asks, looks);
+            boolean[] found = new boolean[2];
+            pools.readMemberNames(type, name -> {
+                found[0] |= ASKS.contains(name);
+                found[1] |= LOOKUPS.contains(name);
+            });
+            return new PoolNames(type, found[0], found[1]);
         }
     }
 

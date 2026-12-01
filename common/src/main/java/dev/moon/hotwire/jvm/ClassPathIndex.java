@@ -240,8 +240,14 @@ public final class ClassPathIndex implements Function<String, @Nullable URL>, Au
             if (entry == null) {
                 return null;
             }
+
+            long size = entry.getSize();
+            if (size < 0 || size > Integer.MAX_VALUE) {
+                return null;
+            }
             try (InputStream in = file.getInputStream(entry)) {
-                return in.readAllBytes();
+                byte[] bytes = new byte[(int) size];
+                return in.readNBytes(bytes, 0, bytes.length) == bytes.length && in.read() < 0 ? bytes : null;
             }
         } catch (IOException | RuntimeException e) {
             return null;
