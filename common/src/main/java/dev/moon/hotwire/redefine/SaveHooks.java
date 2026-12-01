@@ -111,6 +111,9 @@ public final class SaveHooks {
             return found;
         }
         ClassState.visitAll((internalName, state) -> {
+            if (LIST_ENTRIES.contains(internalName)) {
+                return;
+            }
             state.getSavesLost().forEach((mixin, why) -> addIfOf(mods, mixin, why + " in " + internalName, found));
             Map<String, String> whys = state.getUnflippableWhy();
             for (String mixin : state.getSavesRun()) {
@@ -124,8 +127,11 @@ public final class SaveHooks {
 
     public static boolean isRunWhileOff(String internalName, String mixin) {
         ClassState state = ClassState.find(internalName);
-        return state != null && state.getSavesRun().contains(mixin);
+        return state != null && state.getSavesRun().contains(mixin) && !LIST_ENTRIES.contains(internalName);
     }
+
+    private static final Set<String> LIST_ENTRIES = Set.of("net/minecraft/client/multiplayer/ServerData",
+            "net/minecraft/class_642");
 
     private static void addIfOf(Collection<String> mods, String mixin, String why, Map<String, String> found) {
         String mod = Linker.findMixinOwner(mixin.replace('.', '/'));
