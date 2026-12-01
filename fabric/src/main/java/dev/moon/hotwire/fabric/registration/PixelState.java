@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.registration;
 
+import dev.moon.hotwire.fabric.version.DrawingDevice;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL15C;
@@ -19,6 +20,9 @@ public final class PixelState {
     }
 
     private static boolean hasContext() {
+        if (DrawingDevice.isVulkan()) {
+            return false;
+        }
         try {
             GL.getCapabilities();
             return true;

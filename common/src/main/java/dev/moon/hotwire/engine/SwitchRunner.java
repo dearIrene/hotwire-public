@@ -154,6 +154,11 @@ public final class SwitchRunner {
         if (!content.isEmpty()) {
             return "the game's registries hold " + content;
         }
+        String transforms = TransformerChain.findUnpassable(wired);
+        if (transforms != null) {
+            return "every class the game loads goes through " + transforms + "'s transformer, which only a start"
+                    + " leaves out";
+        }
         SwitchTimes.mark("plan: content");
         Map<String, String> inEntities = this.findEntityHolders(wired);
         SwitchTimes.mark("plan: entities");

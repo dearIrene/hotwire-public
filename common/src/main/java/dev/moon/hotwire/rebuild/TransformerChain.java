@@ -35,6 +35,8 @@ public final class TransformerChain {
 
     private static volatile @Nullable Runnable linkUnwrapped;
 
+    private static volatile Set<String> unpassable = Set.of();
+
     private final List<Object> wrappers;
     private final List<String> owners;
     private final Object mixins;
@@ -75,8 +77,13 @@ public final class TransformerChain {
             while (!isMixins(at)) {
                 Field inner = findInnerField(at);
                 if (inner == null || wrappers.size() == 4) {
+                    String owner = modOf.apply(findCode(at).getClass());
+                    if (owner != null) {
+                        unpassable = Set.of(owner);
+                    }
                     LOGGER.warn("[Hotwire] Knot's transformer {} wraps no Mixin Hotwire can find; a mod's transformer"
-                            + " runs as it is", at.getClass().getName());
+                            + " runs as it is{}", at.getClass().getName(),
+                            owner == null ? "" : ", and " + owner + " goes off only at a start");
                     return null;
                 }
                 wrappers.add(at);
@@ -112,6 +119,19 @@ public final class TransformerChain {
                     e.toString());
             return null;
         }
+    }
+
+    public static @Nullable String findUnpassable(Collection<String> mods) {
+        for (String mod : unpassable) {
+            if (mods.contains(mod)) {
+                return mod;
+            }
+        }
+        return null;
+    }
+
+    static Object findCode(Object wrapper) {
+        return Proxy.isProxyClass(wrapper.getClass()) ? Proxy.getInvocationHandler(wrapper) : wrapper;
     }
 
     List<String> getOwners() {
