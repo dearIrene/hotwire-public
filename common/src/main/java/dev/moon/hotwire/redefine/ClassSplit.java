@@ -343,9 +343,13 @@ public final class ClassSplit {
         notMoved.addAll(addedMethods.keySet());
         Adoption.rewriteAddedNews(out, gainedConstructors);
         Adoption.rewriteAddedNews(side, gainedConstructors);
+        Set<String> adopted = Linker.getAdopted();
+        Adoption.rewriteAdoptedNews(out, adopted);
+        Adoption.rewriteAdoptedNews(side, adopted);
         DuckBridge.rewriteInheritedMoved(out, running.name, allMoved, notMoved);
         DuckBridge.rewriteInheritedMoved(side, running.name, allMoved, notMoved);
         AccessBridge.rewriteOpened(out, running.name, Linker.getOpenings());
+        AccessBridge.addReferenceBodies(side, Linker.getOpenings());
         AccessBridge.rewriteOpened(side, running.name, Linker.getOpenings());
         DuckBridge.rewrite(out, allDucks, allMoved);
         DuckBridge.rewrite(side, allDucks, allMoved);
@@ -400,6 +404,7 @@ public final class ClassSplit {
         FieldInitializers.carryRetyped(this.target, this.runningFields, fields, name, instance, statics);
         holder.methods.add(instance);
         holder.methods.add(statics);
+        AccessBridge.addReferenceBodies(holder, Linker.getOpenings());
         AccessBridge.rewriteOpened(holder, target, Linker.getOpenings());
         DuckBridge.rewrite(holder, ducks, moved);
         ReflectionBridge.rewrite(holder);

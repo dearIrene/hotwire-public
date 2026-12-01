@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import dev.moon.hotwire.add.HostLists;
 import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.fabric.GameParts;
+import dev.moon.hotwire.fabric.SoundRestart;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.registration.ArchitecturyEventRegistration;
@@ -61,25 +62,20 @@ public final class ModLifecycle {
     }
 
     private static final LastStop EVERYTHING = new LastStop(null, true, true, true, null);
+
+    private final Map<String, List<String>> clientStops = new ConcurrentHashMap<>();
     private final Map<String, LastStop> lastStops = new ConcurrentHashMap<>();
 
     public List<String> stop(String id, RegistrationJournal journal, Minecraft client) {
-        if (LifecycleListeners.isUnstarted(id)) {
-            this.lastStops.remove(id);
-            LOGGER.info("[Hotwire] {} never started through; its stop listeners are not run", id);
-            return List.of();
-        }
-        List<String> ofPlayers = new ArrayList<>();
-        List<String> ofServer = new ArrayList<>();
-        List<String> ofClient = new ArrayList<>();
-        MinecraftServer server = client.getSingleplayerServer();
-        Set<String> serverParts = ConcurrentHashMap.newKeySet();
-        Predicate<Object> noted = listener -> {
-            serverParts.add(findPartOf(id, listener));
-            return true;
-        };
+        this.stopClient(id, journal, client);
+        return this.stopServer(id, journal, client);
+    }
 
-        if (listensTo(id, journal, ClientPlayConnectionEvents.DISCONNECT)) {
+    void stopClient(String id, RegistrationJournal journal, Minecraft client) {
+        List<String> ofClient = new ArrayList<>();
+        this.clientStops.put(id, ofClient);
+        if (!LifecycleListeners.isUnstarted(id)
+                && listensTo(id, journal, ClientPlayConnectionEvents.DISCONNECT)) {
             this.onThread(work -> GameHold.onGameBeforeNextFrame(work, client), () -> {
                 ClientPacketListener connection = client.getConnection();
                 if (connection != null) {
@@ -88,6 +84,24 @@ public final class ModLifecycle {
                 }
             }, "client");
         }
+    }
+
+    List<String> stopServer(String id, RegistrationJournal journal, Minecraft client) {
+        List<String> told = this.clientStops.remove(id);
+        List<String> ofClient = told == null ? new ArrayList<>() : told;
+        if (LifecycleListeners.isUnstarted(id)) {
+            this.lastStops.remove(id);
+            LOGGER.info("[Hotwire] {} never started through; its stop listeners are not run", id);
+            return List.of();
+        }
+        List<String> ofPlayers = new ArrayList<>();
+        List<String> ofServer = new ArrayList<>();
+        MinecraftServer server = client.getSingleplayerServer();
+        Set<String> serverParts = ConcurrentHashMap.newKeySet();
+        Predicate<Object> noted = listener -> {
+            serverParts.add(findPartOf(id, listener));
+            return true;
+        };
         if (server != null && !server.isStopped() && listensTo(id, journal, ServerPlayConnectionEvents.DISCONNECT,
                 ServerLifecycleEvents.SERVER_STOPPING, ServerLifecycleEvents.SERVER_STOPPED, findLevelEvent(false),
                 ArchitecturyEventRegistration.findLifecycleEvent("SERVER_STOPPING"),
@@ -359,7 +373,12 @@ public final class ModLifecycle {
         return new ModSwitcher.Lifecycle() {
             @Override
             public void onStopping(String id) {
-                List<String> ran = ModLifecycle.this.stop(id, journal, client);
+                ModLifecycle.this.stopClient(id, journal, client);
+            }
+
+            @Override
+            public void onServerStopping(String id) {
+                List<String> ran = ModLifecycle.this.stopServer(id, journal, client);
                 if (!ran.isEmpty()) {
                     LOGGER.info("[Hotwire] {} stopped through its own listeners: {}", id, ran);
                 }
@@ -371,6 +390,14 @@ public final class ModLifecycle {
                 if (!ran.isEmpty()) {
                     LOGGER.info("[Hotwire] {} started through its own listeners: {}", id, ran);
                 }
+            }
+
+            @Override
+            public void tellBackOn(List<String> order) {
+                LifecycleListeners.finishOnNow(order);
+
+                Set<String> starting = LifecycleListeners.findStarting();
+                SoundRestart.restartIfChangedBy(order.stream().filter(id -> !starting.contains(id)).toList());
             }
 
             @Override

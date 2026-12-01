@@ -6,7 +6,6 @@ import dev.moon.hotwire.plan.SwitchPlan.Direction;
 import dev.moon.hotwire.plan.SwitchPlan.EnabledNestedMod;
 import dev.moon.hotwire.plan.SwitchPlan.Reason;
 import dev.moon.hotwire.plan.SwitchPlan.Refusal;
-import dev.moon.hotwire.update.LiveNames;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -38,6 +37,10 @@ public final class SwitchPlanner {
         Versions ANY = (version, ranges) -> true;
 
         boolean matches(String version, List<String> ranges);
+
+        default boolean isNamedBy(String version, List<String> ranges) {
+            return this.matches(version, ranges);
+        }
     }
 
     public record Settings(NestedJars nestedJars, Set<String> builtIn, Set<String> protectedMods, Versions versions,
@@ -74,7 +77,7 @@ public final class SwitchPlanner {
             if (this.graph.find(id).isEmpty()) {
                 refusals.add(new Refusal.NotInstalled(mod));
             } else if (this.settings.staying().test(id)) {
-                refusals.add(new Refusal.Protected(id));
+                refusals.add(new Refusal.Staying(id));
             } else if (!alreadyOff.contains(id)) {
                 leaving.put(id, new Reason.Asked());
             }
@@ -116,7 +119,7 @@ public final class SwitchPlanner {
         this.tellWhyAskedGo(leaving);
         leaving.keySet().stream().filter(this.settings::isProtected).sorted()
                 .forEach(mod -> refusals.add(new Refusal.Protected(mod)));
-        if (refusals.stream().anyMatch(Refusal.Protected.class::isInstance)) {
+        if (refusals.stream().anyMatch(one -> one instanceof Refusal.Protected || one instanceof Refusal.Staying)) {
             return new SwitchPlan(Direction.OFF, List.of(), Map.of(), List.of(), refusals);
         }
         return new SwitchPlan(Direction.OFF, this.sortDeepestFirst(leaving.keySet()), leaving, retained, refusals);
@@ -156,7 +159,8 @@ public final class SwitchPlanner {
             grew = false;
             for (String mod : new ArrayList<>(coming.keySet())) {
                 for (String dependency : this.graph.getDependencies(mod)) {
-                    if (off.contains(dependency) && !coming.containsKey(dependency)) {
+                    if (off.contains(dependency) && !coming.containsKey(dependency)
+                            && !this.isStoodInFor(dependency, off)) {
                         coming.put(dependency, new Reason.NeededBy(mod));
                         grew = true;
                     } else if (this.graph.find(dependency).isEmpty() && !this.settings.builtIn().contains(dependency)) {
@@ -164,13 +168,14 @@ public final class SwitchPlanner {
                     }
                 }
                 for (String used : this.settings.uses().findUsedBy(mod)) {
-                    if (off.contains(used) && !coming.containsKey(used) && this.graph.find(used).isPresent()) {
+                    if (off.contains(used) && !coming.containsKey(used) && this.graph.find(used).isPresent()
+                            && !this.isStoodInFor(used, off)) {
                         coming.put(used, new Reason.NeededBy(mod));
                         grew = true;
                     }
                 }
                 for (String child : this.graph.getChildrenOf(mod)) {
-                    if (off.contains(child) && !coming.containsKey(child)) {
+                    if (off.contains(child) && !coming.containsKey(child) && !this.isStoodInFor(child, off)) {
                         coming.put(child, this.returnsWith(child, mod) ? new Reason.NestedIn(mod)
                                 : new Reason.NeededBy(mod));
                         grew = true;
@@ -255,9 +260,18 @@ public final class SwitchPlanner {
         return staying;
     }
 
+    private boolean isStoodInFor(String mod, Set<String> off) {
+        for (String copy : LiveCopies.findCopiesOf(mod)) {
+            if (!off.contains(copy) && this.graph.find(copy).isPresent()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private Optional<String> findMenuParent(String child, String container) {
         return this.graph.find(child).flatMap(ModManifest::menuParent)
-                .map(parent -> LiveNames.findOwnIds(container).contains(parent) ? container : parent);
+                .map(parent -> LiveCopies.findOwnIds(container).contains(parent) ? container : parent);
     }
 
     private boolean returnsWith(String child, String container) {
@@ -286,22 +300,29 @@ public final class SwitchPlanner {
     }
 
     private List<Refusal> findBreaks(Set<String> coming, Set<String> off) {
-        List<Refusal> out = new ArrayList<>();
+        return List.copyOf(this.findMarked(coming, off, Relation.BREAKS));
+    }
+
+    public List<Refusal.Breaks> findConflicts(Collection<String> asked, Set<String> off) {
+        SwitchPlan plan = this.planOn(asked, off);
+        return plan.isRefused() ? List.of() : this.findMarked(Set.copyOf(plan.order()), off, Relation.CONFLICTS);
+    }
+
+    private List<Refusal.Breaks> findMarked(Set<String> coming, Set<String> off, Relation relation) {
+        List<Refusal.Breaks> out = new ArrayList<>();
         SortedSet<String> onAfter = new TreeSet<>(this.graph.getIds());
         onAfter.removeAll(off);
         onAfter.addAll(coming);
         for (String mod : onAfter) {
             ModManifest manifest = this.graph.find(mod).orElseThrow();
-            for (Relation relation : List.of(Relation.BREAKS, Relation.CONFLICTS)) {
-                manifest.getRelation(relation).forEach((otherId, ranges) -> {
-                    String other = this.graph.resolve(otherId);
-                    boolean involvesComing = coming.contains(mod) || coming.contains(other);
-                    if (involvesComing && onAfter.contains(other) && this.settings.versions().matches(
-                            this.graph.find(other).map(ModManifest::version).orElse(""), ranges)) {
-                        out.add(new Refusal.Breaks(mod, other));
-                    }
-                });
-            }
+            manifest.getRelation(relation).forEach((otherId, ranges) -> {
+                String other = this.graph.resolve(otherId);
+                boolean involvesComing = coming.contains(mod) || coming.contains(other);
+                if (involvesComing && onAfter.contains(other) && this.settings.versions().isNamedBy(
+                        this.graph.find(other).map(ModManifest::version).orElse(""), ranges)) {
+                    out.add(new Refusal.Breaks(mod, other));
+                }
+            });
         }
         return out;
     }

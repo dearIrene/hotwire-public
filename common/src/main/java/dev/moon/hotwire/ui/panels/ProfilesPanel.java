@@ -1,5 +1,6 @@
 package dev.moon.hotwire.ui.panels;
 
+import dev.moon.hotwire.config.ProfileLooks;
 import dev.moon.hotwire.config.ProfileStore;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.pages.ModsPage;
@@ -78,6 +79,7 @@ public final class ProfilesPanel extends Sheet {
         String shown = this.picked;
         if (shown != null && this.renaming == null) {
             this.fillServers(shown);
+            this.fillLooks(shown);
         }
         this.buttons.clear().with(Kit.space());
         if (shown != null) {
@@ -120,6 +122,25 @@ public final class ProfilesPanel extends Sheet {
             adding.with(Kit.push(Lang.get("hotwire.profiles.add_joined", describe(on)), () -> this.add(on)));
         }
         this.body.with(adding);
+    }
+
+    private void fillLooks(String name) {
+        ProfileLooks looks = this.profiles.getLooks();
+        Runnable packs = () -> {
+            looks.set(name, !looks.isPacks(name), looks.isShaders(name));
+            this.fill();
+        };
+        Runnable shader = () -> {
+            looks.set(name, looks.isPacks(name), !looks.isShaders(name));
+            this.fill();
+        };
+
+        this.body.with(Kit.row(Kit.dim(Lang.get("hotwire.profiles.looks")),
+                        Kit.check(() -> looks.isPacks(name), packs),
+                        Kit.text(Lang.get("hotwire.profiles.keep_packs")), Kit.space(),
+                        Kit.check(() -> looks.isShaders(name), shader),
+                        Kit.text(Lang.get("hotwire.profiles.keep_shader")), Kit.space())
+                .gap(5).cross(Line.Cross.CENTER).pad(0, 3));
     }
 
     private static String describe(String server) {

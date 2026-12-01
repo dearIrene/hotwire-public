@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.fabric.mixin.core.client.gui.components.toasts.ToastInstanceAccessor;
 import dev.moon.hotwire.fabric.mixin.core.client.gui.components.toasts.ToastManagerAccessor;
 import dev.moon.hotwire.fabric.registration.GameHold;
@@ -111,7 +112,24 @@ public final class ModViews {
         if (screen == null || screen instanceof HotwireScreen) {
             return;
         }
-        Spellings.resize(screen);
+
+        String owner = Owners.findModOf(screen.getClass());
+        HotwireEngine engine = HotwireClient.findEngine();
+        if (owner != null && engine != null && !engine.isOn(owner)) {
+            return;
+        }
+
+        try {
+            Spellings.resize(screen);
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.warn("[Hotwire] the open screen {} threw as it was built again and is closed",
+                    screen.getClass().getName(), e);
+            try {
+                show(Minecraft.getInstance().level == null ? new TitleScreen() : null);
+            } catch (RuntimeException | LinkageError closing) {
+                LOGGER.warn("[Hotwire] and it threw as it was closed", closing);
+            }
+        }
     }
 
     static void reopenScreen() {
@@ -119,6 +137,10 @@ public final class ModViews {
         Screen screen = openScreen();
         if (screen == null) {
             return;
+        }
+
+        if (screen.width == 0 && screen.height == 0) {
+            Spellings.open(screen);
         }
         if (screen instanceof HotwireScreen hotwire) {
             show(hotwire.makeAgain());

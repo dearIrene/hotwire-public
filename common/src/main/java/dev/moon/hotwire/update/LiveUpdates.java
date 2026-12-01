@@ -279,7 +279,8 @@ public final class LiveUpdates implements ModUpdater.Live {
                 shown.count(ready.get(i).manifest().name(), i, ready.size() * 2);
                 started.add(this.start(ready.get(i)));
             }
-            this.game.runLaunchSteps(ready.stream().map(one -> one.manifest().id()).toList(),
+
+            this.game.runLaunchSteps(ready.stream().flatMap(one -> one.ids().stream()).distinct().toList(),
                     this.engine.getClasses()::findLoaded);
             List<ModUpdater.Result> results = new ArrayList<>();
             for (int i = 0; i < ready.size(); i++) {

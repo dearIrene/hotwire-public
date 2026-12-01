@@ -16,4 +16,9 @@ public abstract class ArrayBackedEventMixin {
     private void hotwire$enter(CallbackInfo ci) {
         EventRecorder.onEntering(this);
     }
+
+    @Inject(method = "update", at = @At("HEAD"), require = 0)
+    private void hotwire$onUpdating(CallbackInfo ci) {
+        EventRecorder.onUpdating(this);
+    }
 }

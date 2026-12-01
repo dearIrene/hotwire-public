@@ -6,13 +6,25 @@ import dev.moon.hotwire.jar.JarKind;
 import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.ui.Lang;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.Version;
@@ -22,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 
 public final class AddFirstLook {
     private static final Pattern VERSION = Pattern.compile("\\d+\\.\\d+(?:\\.\\d+)?");
+    private static final Pattern GAME_CLASS = Pattern.compile("net/minecraft/(?:(class_\\d+)|[a-z_]+/[A-Za-z_$/]*)");
 
     private AddFirstLook() {
     }
@@ -44,7 +57,69 @@ public final class AddFirstLook {
             return Optional.of(other);
         }
         ModManifest manifest = JarLookup.findManifest(file);
-        return manifest == null ? Optional.empty() : findForThisGame(manifest);
+        if (manifest == null) {
+            return Optional.empty();
+        }
+        Optional<String> refused = findForThisGame(manifest);
+        return refused.isPresent() ? refused : findOtherNames(file, manifest);
+    }
+
+    static Optional<String> findOtherNames(Path file, ModManifest manifest) {
+        boolean intermediary = "intermediary".equals(
+                FabricLoader.getInstance().getMappingResolver().getCurrentRuntimeNamespace());
+
+        ClassLoader game = AddFirstLook.class.getClassLoader();
+        Names names = readNames(file, name -> intermediary && game.getResource(name + ".class") != null);
+        if (intermediary && names == Names.OWN) {
+            return Optional.of(Lang.get("hotwire.add.other_names", manifest.name(), "26.1 or newer"));
+        }
+        if (!intermediary && names == Names.INTERMEDIARY) {
+            return Optional.of(Lang.get("hotwire.add.other_names", manifest.name(), "1.21.11 or older"));
+        }
+        return Optional.empty();
+    }
+
+    enum Names {
+        OWN,
+        INTERMEDIARY,
+        BOTH_OR_NONE
+    }
+
+    static Names readNames(Path file, Predicate<String> isHere) {
+        Map<String, Boolean> here = new HashMap<>();
+        boolean own = false;
+        boolean intermediary = false;
+        try (ZipFile zip = new ZipFile(file.toFile())) {
+            for (ZipEntry entry : Collections.list(zip.entries())) {
+                if (own && intermediary) {
+                    break;
+                }
+                if (!entry.getName().endsWith(".class")) {
+                    continue;
+                }
+                String text;
+                try (InputStream in = zip.getInputStream(entry)) {
+                    text = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+                }
+                Matcher found = GAME_CLASS.matcher(text);
+                while (!(own && intermediary) && found.find()) {
+                    if (found.group(1) != null) {
+                        intermediary = true;
+                    } else if (!found.group().startsWith("net/minecraft/client/main/")
+                            && !found.group().startsWith("net/minecraft/server/Main")
+                            && !found.group().startsWith("net/minecraft/bundler/")
+                            && !here.computeIfAbsent(found.group().replaceFirst("[$].*", ""), isHere::test)) {
+                        own = true;
+                    }
+                }
+            }
+        } catch (IOException e) {
+            return Names.BOTH_OR_NONE;
+        }
+        if (own == intermediary) {
+            return Names.BOTH_OR_NONE;
+        }
+        return own ? Names.OWN : Names.INTERMEDIARY;
     }
 
     private static Optional<String> findForThisGame(ModManifest manifest) {
@@ -72,11 +147,95 @@ public final class AddFirstLook {
     static String @Nullable [] findBroken(ModManifest manifest, Function<String, @Nullable String> versionOf) {
         for (Map.Entry<String, List<String>> breaks : manifest.getRelation(ModManifest.Relation.BREAKS).entrySet()) {
             String has = versionOf.apply(breaks.getKey());
-            if (has != null && ModPolicy.satisfies(has, breaks.getValue())) {
+            if (has != null && ModPolicy.isNamedBy(has, breaks.getValue())) {
                 return new String[] {manifest.name(), breaks.getKey(), has};
             }
         }
         return null;
+    }
+
+    static String @Nullable [] findBrokenAmong(Collection<ModManifest> coming) {
+        Map<String, String> versions = new HashMap<>();
+        Map<String, String> names = new HashMap<>();
+        for (ModManifest one : coming) {
+            versions.put(one.id(), one.version());
+            names.put(one.id(), one.name());
+            one.provides().forEach(id -> versions.putIfAbsent(id, one.version()));
+            one.provides().forEach(id -> names.putIfAbsent(id, one.name()));
+        }
+        for (ModManifest one : coming) {
+            String[] broken = findBroken(one, id -> id.equals(one.id()) || one.provides().contains(id) ? null
+                    : versions.get(id));
+            if (broken != null) {
+                broken[1] = names.getOrDefault(broken[1], broken[1]);
+                return broken;
+            }
+        }
+        return null;
+    }
+
+    public static Optional<String> findRefusalWithQueued(ModManifest coming, Collection<Path> queued) {
+        List<ModManifest> together = new ArrayList<>();
+        for (Path jar : queued) {
+            ModManifest one = JarLookup.findManifest(jar);
+            if (one != null && !one.id().equals(coming.id())) {
+                together.add(one);
+            }
+        }
+        together.add(coming);
+        String[] broken = findBrokenAmong(together);
+        return broken == null ? Optional.empty()
+                : Optional.of(Lang.get("hotwire.add.breaks", broken[0], broken[1], broken[2]));
+    }
+
+    static @Nullable String findTwice(Collection<ModManifest> asked) {
+        Set<String> seen = new HashSet<>();
+        for (ModManifest one : asked) {
+            if (!seen.add(one.id())) {
+                return one.id();
+            }
+        }
+        return null;
+    }
+
+    static Optional<String> findBreaksOf(ModManifest nested) {
+        String[] broken = findBroken(nested, AddFirstLook::findVersionOf);
+        broken = broken != null ? broken : findBreaking(nested);
+        return broken == null ? Optional.empty()
+                : Optional.of(Lang.get("hotwire.add.breaks", broken[0], broken[1], broken[2]));
+    }
+
+    static String findConflictWarning(Path jar) {
+        ModManifest manifest = JarLookup.findManifest(jar);
+        if (manifest == null) {
+            return "";
+        }
+        List<String> said = new ArrayList<>();
+        manifest.getRelation(ModManifest.Relation.CONFLICTS).forEach((other, ranges) -> {
+            String has = findVersionOf(other);
+            if (has != null && ModPolicy.isNamedBy(has, ranges)) {
+                said.add(Lang.get("hotwire.add.conflicts", manifest.name(), findNameOf(other), has));
+            }
+        });
+        try {
+            Version version = Version.parse(manifest.version());
+            for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
+                for (ModDependency dependency : mod.getMetadata().getDependencies()) {
+                    if (dependency.getKind() == ModDependency.Kind.CONFLICTS && dependency.matches(version)
+                            && (dependency.getModId().equals(manifest.id())
+                            || manifest.provides().contains(dependency.getModId()))) {
+                        said.add(Lang.get("hotwire.add.conflicts", mod.getMetadata().getName(), manifest.name(),
+                                manifest.version()));
+                    }
+                }
+            }
+        } catch (VersionParsingException e) {
+        }
+        return String.join(" ", said);
+    }
+
+    private static String findNameOf(String id) {
+        return FabricLoader.getInstance().getModContainer(id).map(mod -> mod.getMetadata().getName()).orElse(id);
     }
 
     private static String @Nullable [] findBreaking(ModManifest manifest) {

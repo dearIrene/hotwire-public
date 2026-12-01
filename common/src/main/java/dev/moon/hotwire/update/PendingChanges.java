@@ -98,6 +98,11 @@ public final class PendingChanges {
         for (UpdateQueue.Entry entry : this.queue.getEntries()) {
             wanted.add(Path.of(entry.stagedJar()).toAbsolutePath());
         }
+
+        if (this.queue.isUnread()) {
+            LOGGER.warn("[Hotwire] updates.json could not be read; nothing is cleaned at this start");
+            return;
+        }
         clean(this.folders.staging(), wanted);
         clean(downloads, wanted);
         clean(added, wanted);
@@ -160,14 +165,24 @@ public final class PendingChanges {
     }
 
     static void trimReplaced(UpdateQueue queue, Path replaced) throws IOException {
+        if (queue.isUnread()) {
+            return;
+        }
         List<UpdateQueue.ReplacedJar> records = queue.getReplaced();
+
+        Set<String> needed = new HashSet<>();
+        for (UpdateQueue.AppliedJar applied : queue.getApplied()) {
+            if (!applied.aside().isEmpty()) {
+                needed.add(applied.aside());
+            }
+        }
         List<UpdateQueue.ReplacedJar> retained = new ArrayList<>();
         Map<String, Integer> perMod = new HashMap<>();
         for (int at = records.size() - 1; at >= 0; at--) {
             UpdateQueue.ReplacedJar record = records.get(at);
             Path file = replaced.resolve(record.file());
             int seen = perMod.merge(record.modId(), 1, Integer::sum);
-            if (seen <= OLD_VERSIONS && Files.exists(file)) {
+            if ((seen <= OLD_VERSIONS || needed.contains(record.file())) && Files.exists(file)) {
                 retained.add(0, record);
             } else {
                 Files.deleteIfExists(file);
@@ -177,10 +192,14 @@ public final class PendingChanges {
         for (UpdateQueue.ReplacedJar record : retained) {
             total += replaced.resolve(record.file()).toFile().length();
         }
-        while (total > OLD_JARS_BYTES && !retained.isEmpty()) {
-            Path oldest = replaced.resolve(retained.removeFirst().file());
-            total -= oldest.toFile().length();
-            Files.deleteIfExists(oldest);
+        List<UpdateQueue.ReplacedJar> trimmable = new ArrayList<>(retained.stream()
+                .filter(record -> !needed.contains(record.file())).toList());
+        while (total > OLD_JARS_BYTES && !trimmable.isEmpty()) {
+            UpdateQueue.ReplacedJar oldest = trimmable.removeFirst();
+            retained.remove(oldest);
+            Path file = replaced.resolve(oldest.file());
+            total -= file.toFile().length();
+            Files.deleteIfExists(file);
         }
         queue.replaceReplaced(retained);
     }

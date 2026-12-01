@@ -36,9 +36,11 @@ public final class StoreIconLoader implements StoreIcons {
     private final ImageDecoder decoder;
     private final Map<String, CompletableFuture<Optional<Canvas.Image>>> icons = new ConcurrentHashMap<>();
 
-    private final LinkedHashMap<String, Boolean> seen = new LinkedHashMap<>(MOST_LIVE, 0.75f, true);
+    private final LinkedHashMap<String, Long> seen = new LinkedHashMap<>(MOST_LIVE, 0.75f, true);
     private final Map<String, CompletableFuture<Optional<PagePicture>>> pictures = new ConcurrentHashMap<>();
-    private final LinkedHashMap<String, Boolean> picturesSeen = new LinkedHashMap<>(MOST_PICTURES, 0.75f, true);
+    private final LinkedHashMap<String, Long> picturesSeen = new LinkedHashMap<>(MOST_PICTURES, 0.75f, true);
+
+    private static final long UNDRAWN_NANOS = 2_000_000_000L;
 
     public StoreIconLoader(StoreModel model, StoreCache cache, Function<String, Canvas.@Nullable Image> local,
             ImageDecoder decoder) {
@@ -58,10 +60,10 @@ public final class StoreIconLoader implements StoreIcons {
         if (!url.startsWith("https://cdn.modrinth.com/")) {
             return null;
         }
-        this.seen.put(url, Boolean.TRUE);
-        if (this.seen.size() > MOST_LIVE) {
-            String oldest = this.seen.keySet().iterator().next();
-            this.seen.remove(oldest);
+        long now = System.nanoTime();
+        this.seen.put(url, now);
+        String oldest = findLetGo(this.seen, MOST_LIVE, now);
+        if (oldest != null) {
             CompletableFuture<Optional<Canvas.Image>> gone = this.icons.remove(oldest);
 
             if (gone != null) {
@@ -74,16 +76,28 @@ public final class StoreIconLoader implements StoreIcons {
     @Override
     @SuppressWarnings("FutureReturnValueIgnored")
     public @Nullable PagePicture findPicture(String url) {
-        this.picturesSeen.put(url, Boolean.TRUE);
-        if (this.picturesSeen.size() > MOST_PICTURES) {
-            String oldest = this.picturesSeen.keySet().iterator().next();
-            this.picturesSeen.remove(oldest);
+        long now = System.nanoTime();
+        this.picturesSeen.put(url, now);
+        String oldest = findLetGo(this.picturesSeen, MOST_PICTURES, now);
+        if (oldest != null) {
             CompletableFuture<Optional<PagePicture>> gone = this.pictures.remove(oldest);
             if (gone != null) {
                 gone.thenAccept(found -> found.ifPresent(picture -> picture.image().release()));
             }
         }
         return this.pictures.computeIfAbsent(url, this::loadPicture).getNow(Optional.empty()).orElse(null);
+    }
+
+    static @Nullable String findLetGo(Map<String, Long> seen, int most, long now) {
+        if (seen.size() <= most) {
+            return null;
+        }
+        Map.Entry<String, Long> oldest = seen.entrySet().iterator().next();
+        if (now - oldest.getValue() < UNDRAWN_NANOS) {
+            return null;
+        }
+        seen.remove(oldest.getKey());
+        return oldest.getKey();
     }
 
     private CompletableFuture<Optional<PagePicture>> loadPicture(String url) {

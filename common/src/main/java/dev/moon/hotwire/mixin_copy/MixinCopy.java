@@ -629,6 +629,10 @@ public final class MixinCopy implements AutoCloseable {
                 if (name.startsWith("net.fabricmc.loader.") || name.startsWith("net.lenni0451.classtransform.")) {
                     return this.game.loadClass(name);
                 }
+
+                if (name.equals("dev.moon.hotwire.update.LiveNames")) {
+                    return this.game.loadClass(name);
+                }
                 throw missing;
             }
         }

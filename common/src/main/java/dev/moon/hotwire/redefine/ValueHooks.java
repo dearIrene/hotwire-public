@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.classfile.ClassNodes;
 import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -29,7 +30,7 @@ final class ValueHooks {
             Set<String> finals) {
         Type[] arguments = Type.getArgumentTypes(call.desc);
         if (!moment.name.equals("<init>") || arguments.length != 1 || arguments[0].getSort() < Type.ARRAY
-                || !arguments[0].equals(Type.getReturnType(call.desc)) || !returnsArgument(handler)) {
+                || !arguments[0].equals(Type.getReturnType(call.desc)) || !ClassNodes.returnsArgument(handler)) {
             return null;
         }
         InsnList value = new InsnList();
@@ -100,27 +101,6 @@ final class ValueHooks {
         value.add(statements);
         value.add(new VarInsnNode(Opcodes.ALOAD, load.var));
         return true;
-    }
-
-    private static boolean returnsArgument(MethodNode handler) {
-        int slot = (handler.access & Opcodes.ACC_STATIC) != 0 ? 0 : 1;
-        boolean returns = false;
-        for (AbstractInsnNode insn : handler.instructions) {
-            if (insn instanceof VarInsnNode store && store.var == slot && store.getOpcode() == Opcodes.ASTORE) {
-                return false;
-            }
-            if (insn.getOpcode() == Opcodes.ARETURN) {
-                AbstractInsnNode before = insn.getPrevious();
-                while (before instanceof LabelNode || before instanceof LineNumberNode) {
-                    before = before.getPrevious();
-                }
-                if (!(before instanceof VarInsnNode load) || load.getOpcode() != Opcodes.ALOAD || load.var != slot) {
-                    return false;
-                }
-                returns = true;
-            }
-        }
-        return returns;
     }
 
     private static boolean isOwnFinal(ClassNode node, FieldInsnNode field, int opcode, Set<String> finals) {

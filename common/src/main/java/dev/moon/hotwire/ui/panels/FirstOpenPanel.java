@@ -24,10 +24,6 @@ public final class FirstOpenPanel extends Sheet {
     private static final List<Sentence> CLIENT_SENTENCES = List.of(
             new Sentence("hotwire.client_warning.not_made", Palette.TEXT),
             new Sentence("hotwire.client_warning.no_reports", Palette.BAD));
-    private static final List<Sentence> DAWN_SENTENCES = List.of(
-            new Sentence("hotwire.client_warning.dawn_why", Palette.TEXT),
-            new Sentence("hotwire.client_warning.dawn_unsupported", Palette.BAD),
-            new Sentence("hotwire.client_warning.dawn_announcement", Palette.DIM));
 
     private final Runnable onAccept;
     private final Push accept;
@@ -63,10 +59,7 @@ public final class FirstOpenPanel extends Sheet {
         String client = ModifiedClients.getCurrent();
         this.title.set(client == null ? Lang.get("hotwire.first_open.title")
                 : Lang.get("hotwire.client_warning.title", client));
-        List<Sentence> sentences = SENTENCES;
-        if (client != null) {
-            sentences = client.equals(ModifiedClients.DAWN) ? DAWN_SENTENCES : CLIENT_SENTENCES;
-        }
+        List<Sentence> sentences = client == null ? SENTENCES : CLIENT_SENTENCES;
         this.body.clear();
         sentences.forEach(sentence -> this.body.with(Kit.text(Lang.get(sentence.key()), sentence.ink()).wrap()));
         if (this.credit != null) {

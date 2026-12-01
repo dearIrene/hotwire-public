@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
@@ -51,8 +52,12 @@ final class JarRequests {
         }, () -> this.engine.showMessage(Lang.get("hotwire.screen.no_picker"), true));
     }
 
-    @SuppressWarnings("FutureReturnValueIgnored")
     void add(Path jar, AddMode mode, boolean byPlayer, BiConsumer<ModAdder.Result, String> then) {
+        this.add(jar, mode, byPlayer, false, then);
+    }
+
+    @SuppressWarnings("FutureReturnValueIgnored")
+    void add(Path jar, AddMode mode, boolean byPlayer, boolean quiet, BiConsumer<ModAdder.Result, String> then) {
         AheadWork.onSwitch();
         if (mode == AddMode.NEXT_START && this.engine.isInModsFolder(jar)) {
             String name = String.valueOf(jar.getFileName());
@@ -84,10 +89,16 @@ final class JarRequests {
             return;
         }
         this.progress.beginAdding(String.valueOf(jar.getFileName()).replaceFirst("(?i)\\.jar$", ""));
+        AtomicReference<String> copiedNow = new AtomicReference<>("");
         this.tasks.submit("add", () -> {
             try {
-                return mode == AddMode.SAVE_AND_REOPEN ? this.changes.addWithReopen(jar, byPlayer)
+                ModAdder.Result made = mode == AddMode.SAVE_AND_REOPEN ? this.changes.addWithReopen(jar, byPlayer)
                         : this.changes.addNow(jar);
+
+                if (made instanceof ModAdder.Result.Added) {
+                    copiedNow.set(this.changes.copyIntoMods(jar));
+                }
+                return made;
             } catch (RuntimeException | LinkageError e) {
                 LOGGER.warn("[Hotwire] the add of {} threw", jar, e);
                 return new ModAdder.Result.Failed(Lang.get("hotwire.add.start_failed",
@@ -110,13 +121,14 @@ final class JarRequests {
                     this.engine.showScreen();
                 }
             }
+
             boolean reopens = mode == AddMode.NOW && ModAdder.isWorldBuilt(result)
-                    && Games.getNow().findReopenRefusal().isEmpty() && this.engine.findHost() != null;
+                    && Games.getNow().findReopenRefusal().isEmpty() && (this.engine.findHost() != null || byPlayer);
             if (reopens && more) {
                 this.storeJars.waitForReopen();
             }
 
-            String copied = result instanceof ModAdder.Result.Added ? this.changes.copyIntoMods(jar) : "";
+            String copied = copiedNow.get();
             boolean joins = result instanceof ModAdder.Result.Added && Games.getNow().getWorld() != null
                     && this.changes.setsUpOnJoin(jar);
             String atJoin = !joins ? "" : " " + Lang.get(Games.getNow().hasOwnServer()
@@ -165,7 +177,7 @@ final class JarRequests {
                 }, !(result instanceof ModAdder.Result.Added));
                 if (result instanceof ModAdder.Result.Failed failed && FailureReports.isUnplanned(failed.cause())) {
                     FailureReports.report(this.engine, Lang.get("hotwire.report.file.add_failed"), failed.reason(),
-                            false);
+                            quiet);
                 }
             }
 

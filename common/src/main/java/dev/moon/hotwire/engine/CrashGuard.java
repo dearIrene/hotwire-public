@@ -94,7 +94,8 @@ public final class CrashGuard {
             said.add(caught.mod() + " at " + caught.site() + ": " + caught.thrown());
 
             String decision = GameReports.describeTrace(caught.thrown()).value();
-            ActionJournal.get().noteCaught(decision);
+            ActionJournal.get().noteCaught(decision, CrashBlame.describeFirst(name, caught.site().toString(),
+                    caught.thrown()));
             onCaught.accept(caught.site(), caught.thrown());
             SwitchRunner switching = runner.get();
             if (switching == null) {
@@ -102,6 +103,7 @@ public final class CrashGuard {
                 return;
             }
             String why = name + " threw at " + caught.site() + ": " + caught.thrown();
+            lastCaughtAt = System.nanoTime();
             if (!switching.isOn(caught.mod())) {
                 tasks.submit("report of " + caught.mod() + "'s crash", () -> writeReport.apply(
                         Lang.get("hotwire.report.file.mod_crash", name), why), where -> {
@@ -331,12 +333,16 @@ public final class CrashGuard {
             if (frames.size() >= FRAMES) {
                 break;
             }
+            StackTraceElement deeper = null;
             for (StackTraceElement element : findFramesAbove(at)) {
                 try {
-                    frames.add(new CallerOwner.Frame(Class.forName(element.getClassName(), false, game),
-                            element.getMethodName()));
+                    Class<?> type = Class.forName(element.getClassName(), false, game);
+                    if (!isRunningOriginal(type, deeper)) {
+                        frames.add(new CallerOwner.Frame(type, element.getMethodName()));
+                    }
                 } catch (ClassNotFoundException | LinkageError e) {
                 }
+                deeper = element;
             }
         }
         CallerOwner.Owner owner = Owners.findOwnerOf(frames);
@@ -411,11 +417,17 @@ public final class CrashGuard {
     private static @Nullable String findMergedOwnerOf(Throwable thrown) {
         ClassLoader game = CrashGuard.class.getClassLoader();
         boolean gameInside = false;
+        StackTraceElement deeper = null;
         for (StackTraceElement element : findFramesAbove(thrown)) {
+            StackTraceElement inside = deeper;
+            deeper = element;
             Class<?> type;
             try {
                 type = Class.forName(element.getClassName(), false, game);
             } catch (ClassNotFoundException | LinkageError e) {
+                continue;
+            }
+            if (isRunningOriginal(type, inside)) {
                 continue;
             }
             if (Owners.isRecordedMod(Owners.findModOf(type))) {
@@ -445,12 +457,31 @@ public final class CrashGuard {
         return null;
     }
 
+    private static boolean isRunningOriginal(Class<?> type, @Nullable StackTraceElement inside) {
+        return inside != null && inside.getMethodName().startsWith("mixinextras$bridge$")
+                && Owners.isRecordedMod(Owners.findModOf(type));
+    }
+
     private static final ClassLoader PLATFORM = ClassLoader.getPlatformClassLoader();
     private static final Set<String> WRAPPERS = Set.of("wrapOperation", "wrapMethod", "redirect");
 
     private static boolean isWrapper(String method) {
         int mark = method.indexOf('$');
         return mark > 0 && WRAPPERS.contains(method.substring(0, mark));
+    }
+
+    private static final long LEFT_WORLD_NANOS = 60_000_000_000L;
+
+    private static volatile long lastCaughtAt;
+
+    public static boolean onWorldLeft() {
+        long caught = lastCaughtAt;
+        HotwireEngine engine = EngineApi.findEngine();
+        if (engine == null || caught == 0 || System.nanoTime() - caught > LEFT_WORLD_NANOS) {
+            return false;
+        }
+        engine.getScreens().openForLeftWorld();
+        return true;
     }
 
     public static boolean handle(Throwable thrown, CrashPolicy.Site site) {

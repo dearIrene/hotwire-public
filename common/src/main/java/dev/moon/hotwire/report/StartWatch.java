@@ -38,18 +38,33 @@ public final class StartWatch {
 
     private static volatile @Nullable Path quiet;
 
+    public interface FailedStart {
+        boolean offer(String why, String evidence, boolean closing);
+    }
+
+    private static volatile FailedStart failedStart = (why, evidence, closing) -> false;
+    private static volatile Runnable onReached = () -> { };
+    private static volatile @Nullable Path gameFolder;
+
     private StartWatch() {
+    }
+
+    public static void listen(FailedStart failed, Runnable reachedMenu) {
+        failedStart = failed;
+        onReached = reachedMenu;
     }
 
     public static void begin(Path game, BooleanSupplier loaded) {
         began = Instant.now();
+        gameFolder = game;
         Thread wait = new Thread(() -> {
             long until = System.nanoTime() + WAIT_MS * 1_000_000L;
             try {
                 while (!reached && System.nanoTime() < until) {
                     Thread.sleep(1_000);
+
                     if (isLoaded(loaded)) {
-                        reached = true;
+                        reachMenu();
                     }
                 }
             } catch (InterruptedException e) {
@@ -59,7 +74,7 @@ public final class StartWatch {
                 return;
             }
             String why = "The game had not reached its menu " + WAIT_MS / 1000 + " s after it started";
-            quiet = write(game, why);
+            quiet = write(game, why, true);
             if (reached) {
                 reachMenu();
                 return;
@@ -84,8 +99,9 @@ public final class StartWatch {
         wait.start();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             if (!reached) {
+                FreezeDump.stop();
                 String why = "The game closed before it reached its menu";
-                Path zip = quiet != null ? quiet : write(game, why);
+                Path zip = quiet != null ? quiet : write(game, why, false);
                 if (zip != null) {
                     showWhere(zip, why, true);
                 }
@@ -101,7 +117,18 @@ public final class StartWatch {
         }
     }
 
+    public static boolean isReached() {
+        return reached || began.equals(Instant.EPOCH);
+    }
+
     public static void reachMenu() {
+        if (!reached) {
+            Runnable told = onReached;
+            onReached = () -> { };
+            Thread tell = new Thread(told, "hotwire-start-reached");
+            tell.setDaemon(true);
+            tell.start();
+        }
         reached = true;
         Path zip = quiet;
         quiet = null;
@@ -114,7 +141,7 @@ public final class StartWatch {
         }
     }
 
-    private static synchronized @Nullable Path write(Path game, String why) {
+    private static synchronized @Nullable Path write(Path game, String why, boolean slow) {
         if (written) {
             return null;
         }
@@ -144,7 +171,11 @@ public final class StartWatch {
                     }
                 }
             }
-            LOGGER.error("[Hotwire] {}: everything that says why is in {}", why, zip);
+            if (slow) {
+                LOGGER.info("[Hotwire] {}; a report is kept ready in case it never does", why);
+            } else {
+                LOGGER.error("[Hotwire] {}: everything that says why is in {}", why, zip);
+            }
         } catch (IOException | RuntimeException e) {
             LOGGER.error("[Hotwire] {}, and the start report could not be written", why, e);
             return null;
@@ -237,6 +268,23 @@ public final class StartWatch {
     }
 
     private static void showWhere(Path zip, String why, boolean closing) {
+        Path game = gameFolder;
+        try {
+            String evidence = game == null ? "" : findEvidence(game);
+            if (game != null && failedStart.offer(why, evidence, closing)) {
+                return;
+            }
+
+            int answerAt = evidence.indexOf("Hotwire involved?");
+            if (answerAt >= 0 && CrashBlame.answerOf(evidence.substring(answerAt, Math.max(answerAt,
+                    evidence.indexOf('\n', answerAt)))) == CrashBlame.Answer.NOT_OURS) {
+                LOGGER.info("[Hotwire] {}; the crash is not Hotwire's, so it shows no window. Its report: {}", why,
+                        zip);
+                return;
+            }
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.warn("[Hotwire] the failed start's own window could not be shown", e);
+        }
         String message = why + ".\n\nSend this file to Hotwire:\n" + zip + "\n\nIts folder is open now.";
         openFolder(zip);
         Thread show = new Thread(() -> showBox("Hotwire: the game did not start", message), "hotwire-start-box");
@@ -251,9 +299,48 @@ public final class StartWatch {
         }
     }
 
-    private static void openFolder(Path zip) {
+    static String findEvidence(Path game) {
+        StringBuilder evidence = new StringBuilder();
+        for (Path crash : list(game.resolve("crash-reports"))) {
+            if (findModified(crash).isAfter(began)) {
+                evidence.append(read(crash)).append('\n');
+            }
+        }
+        String log = read(game.resolve("logs").resolve("latest.log"));
+        int error = indexOfFirst(log, "/ERROR]", "/FATAL]");
+        if (error >= 0) {
+            evidence.append(log, log.lastIndexOf('\n', error) + 1, log.length());
+        }
+        return evidence.toString();
+    }
+
+    private static int indexOfFirst(String text, String... marks) {
+        int first = -1;
+        for (String mark : marks) {
+            int at = text.indexOf(mark);
+            if (at >= 0 && (first < 0 || at < first)) {
+                first = at;
+            }
+        }
+        return first;
+    }
+
+    private static String read(Path file) {
+        if (!Files.isRegularFile(file)) {
+            return "";
+        }
+        try (InputStream in = Files.newInputStream(file)) {
+            return new String(in.readNBytes(MOST_FILE_BYTES), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    private static void openFolder(Path given) {
+        Path zip = given.toAbsolutePath().normalize();
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        List<String> command = os.contains("win") ? List.of("explorer.exe", "/select," + zip)
+
+        List<String> command = os.contains("win") ? List.of("explorer.exe", String.valueOf(zip.getParent()))
                 : os.contains("mac") ? List.of("open", "-R", zip.toString())
                 : List.of("xdg-open", String.valueOf(zip.getParent()));
         try {

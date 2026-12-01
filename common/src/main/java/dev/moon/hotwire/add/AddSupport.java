@@ -5,6 +5,7 @@ import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.engine.InstalledMods;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.FileHashes;
+import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.ModJar;
 import dev.moon.hotwire.jar.ModJarException;
 import dev.moon.hotwire.jar.ModJarReader;
@@ -38,6 +39,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -65,6 +67,9 @@ public final class AddSupport implements ModAdder.Engine {
     private final IconSource icons;
     private final Function<List<String>, ModSwitcher.Result> takeOut;
     private final Map<String, PendingChange.Copied> copied = new ConcurrentHashMap<>();
+    private volatile Consumer<List<String>> beforeOn = order -> { };
+
+    private final Map<String, String> copiedSha = new ConcurrentHashMap<>();
 
     private final Runnable afterAdd;
 
@@ -94,7 +99,8 @@ public final class AddSupport implements ModAdder.Engine {
 
     public AddPreview preview(Path jar, List<Path> with) {
         AddPreview preview = this.adder.preview(jar, with);
-        return preview.mode() == AddMode.REFUSED ? preview : preview.withIcon(this.icons.ofJar(jar));
+        return preview.mode() == AddMode.REFUSED ? preview
+                : preview.withIcon(this.icons.ofJar(jar)).withWarning(AddFirstLook.findConflictWarning(jar));
     }
 
     public ModAdder.Result queue(Path jar) {
@@ -112,6 +118,12 @@ public final class AddSupport implements ModAdder.Engine {
             if (!ModPolicy.isHotwire(read.id()) && this.isInstalled(read.id()) && !this.isDeleted(read.id())) {
                 journal.end(ActionJournal.Outcome.REFUSED, "installed");
                 return new ModAdder.Result.Refused(Lang.get("hotwire.add.queue.installed", read.name()));
+            }
+            Optional<String> queued = AddFirstLook.findRefusalWithQueued(read, this.queue.getEntries().stream()
+                    .map(entry -> Path.of(entry.stagedJar())).toList());
+            if (queued.isPresent()) {
+                journal.end(ActionJournal.Outcome.REFUSED, "breaks a queued one");
+                return new ModAdder.Result.Refused(queued.get());
             }
             ModManifest manifest = this.queueJar(jar);
             journal.end(ActionJournal.Outcome.QUEUED, manifest.id());
@@ -152,11 +164,19 @@ public final class AddSupport implements ModAdder.Engine {
         }
         try {
             Path target = mods.resolve(String.valueOf(jar.getFileName()));
-            if (Files.exists(target) && !Files.isSameFile(target, jar)) {
-                return " A file named " + jar.getFileName() + " is in your mods folder already, so its jar was not"
-                        + " copied there: copy it there yourself to have the mod at the next launch.";
-            }
             ModManifest manifest = ModJarReader.read(jar).manifest();
+
+            if (Files.exists(target) && !Files.isSameFile(target, jar)) {
+                ModManifest there = JarLookup.findManifest(target);
+                if (there != null && there.id().equals(manifest.id())) {
+                    return " A file named " + jar.getFileName() + " is in your mods folder already, so its jar was"
+                            + " not copied there: copy it there yourself to have the mod at the next launch.";
+                }
+                String name = String.valueOf(jar.getFileName()).replaceFirst("(?i)\\.jar$", "");
+                for (int copy = 2; Files.exists(target); copy++) {
+                    target = mods.resolve(name + " (" + copy + ").jar");
+                }
+            }
 
             Path part = target.resolveSibling(target.getFileName() + ".part");
             Files.copy(jar, part, StandardCopyOption.REPLACE_EXISTING);
@@ -164,6 +184,11 @@ public final class AddSupport implements ModAdder.Engine {
             this.copied.put(manifest.id(), new PendingChange.Copied(manifest.id(), manifest.name(),
                     String.valueOf(target.getFileName())));
             this.copiedFrom.put(manifest.id(), jar.toAbsolutePath());
+            String hash = FileHashes.findSha256(target);
+            this.copiedSha.put(manifest.id(), hash);
+
+            this.queue.addApplied(new UpdateQueue.AppliedJar(manifest.id(), manifest.name(), "", manifest.version(),
+                    String.valueOf(target.getFileName()), hash, "", System.currentTimeMillis(), mods.toString()));
             this.installed.onMoved(manifest.id(), target);
             return " Its jar was copied into your mods folder, so it starts with the game too; undo that from Pending"
                     + " tasks.";
@@ -182,9 +207,16 @@ public final class AddSupport implements ModAdder.Engine {
     }
 
     public void removeCopy(String id) throws IOException {
-        PendingChange.Copied copy = this.copied.remove(id);
+        PendingChange.Copied copy = this.copied.get(id);
         if (copy != null) {
-            Files.deleteIfExists(this.folders.mods().resolve(copy.jar()));
+            Path file = this.folders.mods().resolve(copy.jar());
+            String made = this.copiedSha.get(id);
+            if (Files.isRegularFile(file) && (made == null || FileHashes.findSha256(file).equals(made))) {
+                Files.delete(file);
+            }
+            this.copied.remove(id);
+            this.copiedSha.remove(id);
+            this.queue.dropApplied(id);
             Path from = this.copiedFrom.remove(id);
             if (from != null) {
                 this.installed.onMoved(id, from);
@@ -327,6 +359,15 @@ public final class AddSupport implements ModAdder.Engine {
     @Override
     public boolean isInstalled(String id) {
         return this.installed.isInstalled(id) || FabricLoader.getInstance().isModLoaded(id);
+    }
+
+    @Override
+    public void restoreJars(List<String> order) {
+        this.beforeOn.accept(order);
+    }
+
+    public void setBeforeOn(Consumer<List<String>> restore) {
+        this.beforeOn = restore;
     }
 
     @Override

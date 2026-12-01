@@ -1,7 +1,9 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.add.WorldBackups;
 import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.config.HotwireSettings;
+import dev.moon.hotwire.config.ProfileLooks;
 import dev.moon.hotwire.config.ProfileStore;
 import dev.moon.hotwire.dev.DevSession;
 import dev.moon.hotwire.engine.DevControls;
@@ -15,6 +17,7 @@ import dev.moon.hotwire.fabric.screen.ModFileChooser;
 import dev.moon.hotwire.fabric.screen.ModIcons;
 import dev.moon.hotwire.fabric.screen.PromptGameScreen;
 import dev.moon.hotwire.fabric.store.PackFolders;
+import dev.moon.hotwire.fabric.store.ProfileLookSide;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.modrinth.ModrinthClient;
 import dev.moon.hotwire.modrinth.StoreModel;
@@ -25,6 +28,7 @@ import dev.moon.hotwire.ui.PromptScreen;
 import dev.moon.hotwire.ui.ScreenOpenTimer;
 import dev.moon.hotwire.update.UrgentUpdate;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
@@ -37,12 +41,15 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.level.storage.LevelResource;
 import org.jspecify.annotations.Nullable;
 
 final class EngineGameSide implements EngineGame {
@@ -107,6 +114,17 @@ final class EngineGameSide implements EngineGame {
     @Override
     public void tellWorldClosedTo(Consumer<Boolean> listener) {
         WorldReopen.tellClosedTo(listener);
+    }
+
+    @Override
+    public WorldBackups.@Nullable Copies findWorldBackups() {
+        Minecraft client = Minecraft.getInstance();
+        IntegratedServer server = client.getSingleplayerServer();
+        if (server == null) {
+            return null;
+        }
+        Path world = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
+        return WorldBackups.findCopies(client.getLevelSource().getBackupPath(), String.valueOf(world.getFileName()));
     }
 
     @Override
@@ -187,7 +205,17 @@ final class EngineGameSide implements EngineGame {
     }
 
     @Override
+    public ProfileLooks.Side makeLookSide() {
+        return new ProfileLookSide();
+    }
+
+    @Override
     public Optional<byte[]> readIconFile(Path jar, String id, Optional<String> declared) throws IOException {
+        Optional<Path> own = FabricLoader.getInstance().getModContainer(id)
+                .flatMap(mod -> mod.getMetadata().getIconPath(64).flatMap(mod::findPath));
+        if (own.isPresent() && Files.isRegularFile(own.get())) {
+            return Optional.of(Files.readAllBytes(own.get()));
+        }
         return ModIcons.readFile(jar, id, declared);
     }
 

@@ -9,14 +9,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.fabric.impl.networking.PayloadTypeRegistryImpl;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class OldPayloads {
     private static final Logger LOGGER = LoggerFactory.getLogger(OldPayloads.class);
 
-    private static volatile @Nullable PrivateField types;
     private static final String COPIES = "hotwire_live.";
 
     private final List<Runnable> replaced = new CopyOnWriteArrayList<>();
@@ -50,13 +48,12 @@ public final class OldPayloads {
         };
     }
 
+    private static final class Types {
+        static final PrivateField FIELD = PrivateField.of(PayloadTypeRegistryImpl.class, "packetTypes");
+    }
+
     private static PrivateField findTypes() {
-        PrivateField found = types;
-        if (found == null) {
-            found = PrivateField.of(PayloadTypeRegistryImpl.class, "packetTypes");
-            types = found;
-        }
-        return found;
+        return Types.FIELD;
     }
 
     @SuppressWarnings("unchecked")

@@ -6,12 +6,15 @@ import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.ModManifest;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.jspecify.annotations.Nullable;
 
 public final class UpdateQueue {
     static final int VERSION = 1;
@@ -27,11 +30,29 @@ public final class UpdateQueue {
     record ReplacedJar(String modId, String name, String version, String file) {
     }
 
+    public record AppliedJar(String modId, String name, String fromVersion, String toVersion, String file,
+            String sha256, String aside, long atMillis, String mods) {
+        public boolean isIn(Path folder) {
+            try {
+                return this.mods != null && Path.of(this.mods).equals(folder.toAbsolutePath().normalize());
+            } catch (InvalidPathException e) {
+                return false;
+            }
+        }
+    }
+
     private static final class QueueFile {
         @SuppressWarnings("UnusedVariable")
         final int version = VERSION;
         List<Entry> entries = new ArrayList<>();
         List<ReplacedJar> replaced = new ArrayList<>();
+        List<AppliedJar> applied = new ArrayList<>();
+        List<AppliedJar> reverts = new ArrayList<>();
+
+        List<String> offs = new ArrayList<>();
+        List<String> removals = new ArrayList<>();
+
+        List<String> ranNew = new ArrayList<>();
     }
 
     private final JsonFile<QueueFile> file;
@@ -49,7 +70,19 @@ public final class UpdateQueue {
         queued.replaced = queued.replaced == null ? new ArrayList<>() : queued.replaced;
         queued.entries.removeIf(entry -> entry == null || entry.modId() == null || entry.reason() == null);
         queued.replaced.removeIf(record -> record == null || record.file() == null);
+        queued.applied = queued.applied == null ? new ArrayList<>() : queued.applied;
+        queued.reverts = queued.reverts == null ? new ArrayList<>() : queued.reverts;
+        queued.offs = queued.offs == null ? new ArrayList<>() : queued.offs;
+        queued.removals = queued.removals == null ? new ArrayList<>() : queued.removals;
+        queued.ranNew = queued.ranNew == null ? new ArrayList<>() : queued.ranNew;
+        queued.applied.removeIf(UpdateQueue::isBroken);
+        queued.reverts.removeIf(UpdateQueue::isBroken);
         return queued;
+    }
+
+    private static boolean isBroken(@Nullable AppliedJar applied) {
+        return applied == null || applied.modId() == null || applied.file() == null || applied.sha256() == null
+                || applied.aside() == null;
     }
 
     public void markPlacedEarly(String modId) {
@@ -108,6 +141,52 @@ public final class UpdateQueue {
         this.onAdded.run();
     }
 
+    public void addInUse(String file, boolean removal) throws IOException {
+        synchronized (this) {
+            QueueFile queued = this.load();
+            queued.offs.remove(file);
+            queued.removals.remove(file);
+            (removal ? queued.removals : queued.offs).add(file);
+            this.file.save(queued);
+        }
+        this.onAdded.run();
+    }
+
+    public synchronized void dropInUse(@Nullable String file) throws IOException {
+        QueueFile queued = this.load();
+        int before = queued.offs.size() + queued.removals.size();
+        if (file == null) {
+            queued.offs.clear();
+            queued.removals.clear();
+        } else {
+            queued.offs.remove(file);
+            queued.removals.remove(file);
+        }
+        if (queued.offs.size() + queued.removals.size() != before) {
+            this.file.save(queued);
+        }
+    }
+
+    public synchronized List<String> getInUse(boolean removals) {
+        QueueFile queued = this.load();
+        return List.copyOf(removals ? queued.removals : queued.offs);
+    }
+
+    public synchronized void markRanNew(String modId) throws IOException {
+        QueueFile queued = this.load();
+        queued.ranNew.removeIf(id -> id.equals(modId)
+                || queued.entries.stream().noneMatch(entry -> entry.modId().equals(id)));
+        queued.ranNew.add(modId);
+        this.file.save(queued);
+    }
+
+    public synchronized Set<String> getRanNew() {
+        QueueFile queued = this.load();
+        Set<String> ran = new HashSet<>(queued.ranNew);
+        ran.removeIf(id -> queued.entries.stream().noneMatch(entry -> entry.modId().equals(id)));
+        return ran;
+    }
+
     public synchronized void remove(String modId) throws IOException {
         QueueFile queued = this.load();
         queued.entries.removeIf(entry -> entry.modId().equals(modId));
@@ -120,9 +199,69 @@ public final class UpdateQueue {
         this.file.save(queued);
     }
 
-    synchronized void replaceAll(List<Entry> entries, List<ReplacedJar> records) throws IOException {
+    synchronized void replaceAll(List<Entry> entries, List<ReplacedJar> records, List<AppliedJar> placed)
+            throws IOException {
         QueueFile queued = this.load();
         queued.entries = new ArrayList<>(entries);
+        queued.replaced = new ArrayList<>(records);
+        for (AppliedJar one : placed) {
+            queued.applied.removeIf(other -> other.modId().equals(one.modId()));
+            queued.applied.add(one);
+        }
+        this.file.save(queued);
+    }
+
+    public synchronized void addApplied(AppliedJar placed) throws IOException {
+        QueueFile queued = this.load();
+        queued.applied.removeIf(other -> other.modId().equals(placed.modId()));
+        queued.applied.add(placed);
+        this.file.save(queued);
+    }
+
+    public synchronized void dropApplied(String modId) throws IOException {
+        QueueFile queued = this.load();
+        if (queued.applied.removeIf(other -> other.modId().equals(modId))) {
+            this.file.save(queued);
+        }
+    }
+
+    public synchronized List<AppliedJar> getApplied() {
+        return List.copyOf(this.load().applied);
+    }
+
+    public boolean isUnread() {
+        return this.file.isUnread();
+    }
+
+    public synchronized void confirmApplied() throws IOException {
+        QueueFile queued = this.load();
+        if (queued.applied.isEmpty() && queued.reverts.isEmpty()) {
+            return;
+        }
+        queued.applied.clear();
+        queued.reverts.clear();
+        this.file.save(queued);
+    }
+
+    public synchronized void queueReverts(List<AppliedJar> back) throws IOException {
+        QueueFile queued = this.load();
+        for (AppliedJar one : back) {
+            queued.reverts.removeIf(other -> other.modId().equals(one.modId()));
+            queued.reverts.add(one);
+        }
+        this.file.save(queued);
+    }
+
+    public synchronized List<AppliedJar> getReverts() {
+        return List.copyOf(this.load().reverts);
+    }
+
+    synchronized void finishReverts(List<AppliedJar> done, List<ReplacedJar> records) throws IOException {
+        QueueFile queued = this.load();
+        for (AppliedJar one : done) {
+            queued.reverts.removeIf(other -> other.modId().equals(one.modId()));
+            queued.applied.removeIf(other -> other.modId().equals(one.modId()));
+        }
         queued.replaced = new ArrayList<>(records);
         this.file.save(queued);
     }

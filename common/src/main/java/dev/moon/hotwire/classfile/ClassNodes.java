@@ -6,6 +6,8 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.LabelNode;
+import org.objectweb.asm.tree.LineNumberNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
@@ -37,5 +39,26 @@ public final class ClassNodes {
             }
         }
         return false;
+    }
+
+    public static boolean returnsArgument(MethodNode handler) {
+        int slot = (handler.access & Opcodes.ACC_STATIC) != 0 ? 0 : 1;
+        boolean returns = false;
+        for (AbstractInsnNode insn : handler.instructions) {
+            if (insn instanceof VarInsnNode store && store.var == slot && store.getOpcode() == Opcodes.ASTORE) {
+                return false;
+            }
+            if (insn.getOpcode() == Opcodes.ARETURN) {
+                AbstractInsnNode before = insn.getPrevious();
+                while (before instanceof LabelNode || before instanceof LineNumberNode) {
+                    before = before.getPrevious();
+                }
+                if (!(before instanceof VarInsnNode load) || load.getOpcode() != Opcodes.ALOAD || load.var != slot) {
+                    return false;
+                }
+                returns = true;
+            }
+        }
+        return returns;
     }
 }

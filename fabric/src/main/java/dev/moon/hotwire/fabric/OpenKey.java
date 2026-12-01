@@ -87,7 +87,7 @@ public final class OpenKey {
         }
         List<String> others = new ArrayList<>();
         for (KeyMapping other : Minecraft.getInstance().options.keyMappings) {
-            if (other != made && other.same(made) && !other.isUnbound()) {
+            if (other != made && other.same(made) && !other.isUnbound() && !isDebugCombo(other.getName())) {
                 others.add(Component.translatable(other.getName()).getString());
             }
         }
@@ -115,6 +115,11 @@ public final class OpenKey {
                 shown.getClass().getName());
         Notices.show(Notice.ofAsk(Lang.get("hotwire.key.taken", keyName),
                 Lang.get("hotwire.key.blocked_by", name, keyName)).makeResting(10));
+    }
+
+    private static boolean isDebugCombo(String name) {
+        return name.startsWith("key.debug.") && !name.equals("key.debug.overlay")
+                && !name.equals("key.debug.modifier");
     }
 
     private static String joinPlainly(List<String> names) {
@@ -163,7 +168,7 @@ public final class OpenKey {
         }
         List<String> others = new ArrayList<>();
         for (KeyMapping other : Minecraft.getInstance().options.keyMappings) {
-            if (other != made && other.same(made) && !other.isUnbound()) {
+            if (other != made && other.same(made) && !other.isUnbound() && !isDebugCombo(other.getName())) {
                 others.add(Component.translatable(other.getName()).getString());
             }
         }

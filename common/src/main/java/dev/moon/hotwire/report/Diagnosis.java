@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class Diagnosis {
     public static final String FILE = "DIAGNOSIS.txt";
@@ -28,6 +30,12 @@ public final class Diagnosis {
             "/WARN]", "/ERROR]");
     private static final List<String> NOT_NAMED = List.of("java.", "javax.", "jdk.", "sun.", "com.sun.",
             "dev.moon.hotwire.", "org.spongepowered.", "com.llamalad7.", "io.netty.", "it.unimi.", "com.google.");
+
+    private static final List<Pattern> NAMINGS = List.of(Pattern.compile("from mod ([a-z0-9_-]+)"),
+            Pattern.compile("provided by '([a-z0-9_-]+)'"),
+            Pattern.compile("Missing element ResourceKey\\[[^\\]/ ]+ / ([a-z0-9_.-]+):"));
+
+    private static final List<String> NOT_LEADS = List.of("is not recorded");
 
     private Diagnosis() {
     }
@@ -57,7 +65,10 @@ public final class Diagnosis {
             append(out, about);
             return out.toString();
         }
-        out.append("\nOn its path\n  mods: ").append(mods.isEmpty() ? "none known" : String.join(", ", mods))
+
+        Set<String> named = new LinkedHashSet<>(findNamedMods(messages));
+        named.addAll(mods);
+        out.append("\nOn its path\n  mods: ").append(named.isEmpty() ? "none known" : String.join(", ", named))
                 .append("\n  classes: ").append(frames.stream().filter(Diagnosis::isNamed).distinct().limit(40)
                         .toList()).append('\n');
         out.append("\nLeads: lines about them that say something went another way than a launch (")
@@ -69,6 +80,21 @@ public final class Diagnosis {
         out.append("\nEvery line of Hotwire's about them, in order (").append(about.size()).append(")\n");
         append(out, about);
         return out.toString();
+    }
+
+    static List<String> findNamedMods(Collection<String> messages) {
+        Set<String> found = new LinkedHashSet<>();
+        for (Pattern naming : NAMINGS) {
+            for (String message : messages) {
+                Matcher at = naming.matcher(message);
+                while (at.find()) {
+                    if (!at.group(1).equals("minecraft")) {
+                        found.add(at.group(1));
+                    }
+                }
+            }
+        }
+        return List.copyOf(found);
     }
 
     public static String describeJournal(String journal) {
@@ -224,6 +250,6 @@ public final class Diagnosis {
     }
 
     private static boolean isLead(String line) {
-        return LEADS.stream().anyMatch(line::contains);
+        return LEADS.stream().anyMatch(line::contains) && NOT_LEADS.stream().noneMatch(line::contains);
     }
 }

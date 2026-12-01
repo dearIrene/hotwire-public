@@ -6,6 +6,7 @@ import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.fabric.CrashReports;
 import dev.moon.hotwire.fabric.FrameRecovery;
 import dev.moon.hotwire.fabric.GameParts;
+import dev.moon.hotwire.fabric.PackChoices;
 //? if >=1.21.2 {
 import dev.moon.hotwire.fabric.ResourceReload;
 //?}
@@ -19,6 +20,7 @@ import dev.moon.hotwire.redefine.StartArguments;
 import dev.moon.hotwire.switching.CrashPolicy;
 import net.minecraft.CrashReport;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 import net.minecraft.client.main.GameConfig;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.objectweb.asm.Type;
@@ -49,6 +51,8 @@ public abstract class MinecraftMixin {
     private void hotwire$catchFrameThrow(Minecraft game, boolean advance, Operation<Void> original) {
         GameParts.getHoldWork().runAtFrameEdge();
         GameParts.getDisconnects().tellAtFrame(game);
+
+        FrameRecovery.leaveIfHalfJoined(game);
         try {
             original.call(game, advance);
         } catch (RuntimeException | Error e) {
@@ -77,6 +81,21 @@ public abstract class MinecraftMixin {
         }
     }
 
+    @org.spongepowered.asm.mixin.injection.Group(name = "notePackChoice")
+    @Inject(method = "clearResourcePacksOnError", at = @At("HEAD"))
+    private void hotwire$notePackChoice(CallbackInfo ci) {
+        PackChoices.note(((Minecraft) (Object) this).options);
+    }
+
+    @org.spongepowered.asm.mixin.injection.Group(name = "keepPackChoice")
+    @WrapOperation(method = "clearResourcePacksOnError", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/Options;save()V"))
+    private void hotwire$savePackChoice(Options options, Operation<Void> save) {
+        if (!PackChoices.putBack(options)) {
+            save.call(options);
+        }
+    }
+
     @org.spongepowered.asm.mixin.injection.Group(name = "catchDelayedCrash")
     @Inject(method = "delayCrash", at = @At("HEAD"), cancellable = true)
     private void hotwire$catchDelayedCrash(CrashReport report, CallbackInfo ci) {
@@ -95,6 +114,12 @@ public abstract class MinecraftMixin {
             target = "Lnet/minecraft/client/Minecraft;emergencySave()V"), require = 0)
     private void hotwire$saveReportFirst(CrashReport report, CallbackInfo ci) {
         CrashReports.saveBeforeWorld(report, ((Minecraft) (Object) this).gameDirectory);
+    }
+
+    @Inject(method = "emergencySaveAndCrash", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/Minecraft;emergencySave()V", shift = At.Shift.AFTER), require = 0)
+    private void hotwire$tellAfterWorld(CrashReport report, CallbackInfo ci) {
+        CrashReports.tellAfterWorld();
     }
 
     @org.spongepowered.asm.mixin.injection.Group(name = "markGoingDownAtStart")
@@ -119,7 +144,7 @@ public abstract class MinecraftMixin {
         try {
             original.call(game);
         } catch (RuntimeException | Error e) {
-            if (!CrashGuard.handle(e, CrashPolicy.Site.FRAME) && !FrameRecovery.leaveIfHalfJoined(game)) {
+            if (!FrameRecovery.leaveIfHalfJoined(game) && !CrashGuard.handle(e, CrashPolicy.Site.FRAME)) {
                 throw e;
             }
         }

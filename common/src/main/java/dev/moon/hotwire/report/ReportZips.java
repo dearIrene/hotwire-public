@@ -55,30 +55,48 @@ public final class ReportZips {
                 List.of(), true));
     }
 
-    public record CrashWords(String where, boolean ours) {
+    public record CrashWords(String where, CrashBlame.Answer answer) {
+        public boolean isOurs() {
+            return this.answer == CrashBlame.Answer.OURS;
+        }
     }
 
     public Optional<CrashWords> findLastSessionCrash() {
+        Optional<CrashWords> words = this.findLastSessionWords();
+
+        this.replaceable = null;
+        return words;
+    }
+
+    private Optional<CrashWords> findLastSessionWords() {
         return this.reports.findLastSessionCrash().map(crash -> crash.getFileName().toString().equals(FreezeDump.FILE)
                 ? new CrashWords(this.write(Lang.get("hotwire.report.file.last_freeze"), "The game froze last session,"
-                        + " and its threads are in " + crash.getFileName() + ".", List.of(), false), true)
+                        + " and its threads are in " + crash.getFileName() + ".", List.of(), false),
+                        CrashBlame.Answer.OURS)
                 : new CrashWords(this.write(Lang.get("hotwire.report.file.last_crash"),
                         "The game crashed last session (" + crash.getFileName() + ").", List.of(crash), false),
-                        isOurs(crash)));
+                        findAnswer(crash)));
     }
 
     public CrashWords writeForCrash(Path crash) {
         String where = this.write(Lang.get("hotwire.report.file.game_crash"),
-                "The game crashed (" + crash.getFileName() + ").", List.of(), false);
+                (crash.getFileName().toString().startsWith("disconnect-") ? "A join was cut off ("
+                        : "The game crashed (") + crash.getFileName() + ").", List.of(), false);
         this.reports.markReported(crash);
-        return new CrashWords(where, isOurs(crash));
+        return new CrashWords(where, findAnswer(crash));
     }
 
-    static boolean isOurs(Path crash) {
+    static CrashBlame.Answer findAnswer(Path crash) {
         try {
-            return Files.readString(crash).contains("Hotwire involved? YES");
+            String text = Files.readString(crash);
+            int at = text.indexOf("Hotwire involved?");
+            if (at < 0) {
+                return CrashBlame.Answer.UNTIED;
+            }
+            int end = text.indexOf('\n', at);
+            return CrashBlame.answerOf(text.substring(at, end < 0 ? text.length() : end));
         } catch (IOException | RuntimeException e) {
-            return false;
+            return CrashBlame.Answer.UNTIED;
         }
     }
 
@@ -130,7 +148,8 @@ public final class ReportZips {
         try {
             Files.createDirectories(sending);
             try (Stream<Path> old = Files.list(sending)) {
-                for (Path file : old.filter(Files::isRegularFile).toList()) {
+                for (Path file : old.filter(Files::isRegularFile)
+                        .filter(file -> String.valueOf(file.getFileName()).startsWith("Hotwire ")).toList()) {
                     Files.delete(file);
                 }
             }

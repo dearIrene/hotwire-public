@@ -1,12 +1,20 @@
 package dev.moon.hotwire.fabric.add;
 
 import dev.moon.hotwire.add.OpenOneConfig;
+import dev.moon.hotwire.add.StartFaults;
 import dev.moon.hotwire.add.YumiStarts;
 import dev.moon.hotwire.engine.LifecycleListeners;
+import dev.moon.hotwire.fabric.AddedWords;
 import dev.moon.hotwire.fabric.GameParts;
+import dev.moon.hotwire.fabric.ResourceReload;
+import dev.moon.hotwire.fabric.SoundRestart;
 import dev.moon.hotwire.fabric.registration.GameHold;
+import dev.moon.hotwire.fabric.registration.PixelState;
 import dev.moon.hotwire.fabric.screen.HoldFrame;
 import dev.moon.hotwire.jar.ModManifest;
+import dev.moon.hotwire.redefine.HandlerGuards;
+import dev.moon.hotwire.redefine.TripwireSites;
+import dev.moon.hotwire.registration.Owners;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -90,9 +98,11 @@ final class AddStart {
             }
             Throwable failed = null;
             LifecycleListeners.prepareStart(ids);
+
+            AddedWords.addFor(ids);
             try {
                 for (Runnable start : starts) {
-                    start.run();
+                    PixelState.runAsAtStart(start);
                     HoldFrame.drawIfDue();
                 }
                 configs.markStarted();
@@ -100,11 +110,22 @@ final class AddStart {
                 registries.close();
                 libraries.close();
 
+                ResourceReload.takeFailedTwice();
                 int notSetUp = catchUp.getAsInt();
 
                 if (notSetUp > 0) {
                     failed = new IllegalStateException(notSetUp + " objects could not be given the mods' setup"
                             + (Minecraft.getInstance().level == null ? ". Open a world and add it there." : ""));
+                }
+
+                for (Throwable reload : ResourceReload.takeFailedTwice()) {
+                    String thrower = failed != null ? null : StartFaults.findThrower(reload, Set.copyOf(ids),
+                            AddStart::findModOfClass,
+                            HandlerGuards::findModInHandlerName);
+                    if (thrower != null) {
+                        failed = new IllegalStateException(thrower + "'s own code failed the reload of its resources",
+                                reload);
+                    }
                 }
             } catch (RuntimeException | Error e) {
                 failed = e;
@@ -128,7 +149,8 @@ final class AddStart {
                 LifecycleListeners.finishStart(ids, true);
 
                 try {
-                    LaunchSteps.run("the add of " + ids, steps, Set.of(steps.getFirst().name()));
+                    PixelState.runAsAtStart(() -> LaunchSteps.run("the add of " + ids, steps,
+                            Set.of(steps.getFirst().name())));
                 } catch (RuntimeException | Error e) {
                     started.completeExceptionally(e);
                     GameHold.holdGameUntil(backedOut);
@@ -136,6 +158,7 @@ final class AddStart {
                     return;
                 }
                 started.complete(setUp);
+                SoundRestart.restartIfChangedBy(ids);
             } else {
                 started.completeExceptionally(failed);
                 GameHold.holdGameUntil(backedOut);
@@ -144,6 +167,18 @@ final class AddStart {
             }
         });
         return started;
+    }
+
+    private static @Nullable String findModOfClass(String name) {
+        String scanned = TripwireSites.findModOfClass(name.replace('.', '/'));
+        if (scanned != null) {
+            return scanned;
+        }
+        try {
+            return Owners.findModOf(Class.forName(name, false, AddStart.class.getClassLoader()));
+        } catch (ClassNotFoundException | LinkageError e) {
+            return null;
+        }
     }
 
     private static <T> List<Runnable> collectEntrypoints(List<String> ids, String key, Class<T> type,

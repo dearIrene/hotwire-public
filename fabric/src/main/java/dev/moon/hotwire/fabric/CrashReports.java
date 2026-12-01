@@ -5,6 +5,7 @@ import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.engine.AntiCrashOffer;
 import dev.moon.hotwire.engine.CrashNotice;
 import dev.moon.hotwire.fabric.screen.CrashPopup;
+import dev.moon.hotwire.report.CrashBlame;
 import dev.moon.hotwire.report.GameReports;
 import dev.moon.hotwire.report.ReportZips;
 import dev.moon.hotwire.store.OutdatedNotice;
@@ -20,6 +21,7 @@ import net.minecraft.CrashReport;
 import net.minecraft.ReportType;
 import net.minecraft.ReportedException;
 import net.minecraft.client.Minecraft;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,6 +31,10 @@ public final class CrashReports {
     private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss", Locale.ROOT);
 
     private static volatile boolean goingDown;
+
+    private static @Nullable Runnable afterWorld;
+
+    private static final long WORLD_SAVE_MILLIS = 30_000;
     private static volatile boolean closing;
 
     private static volatile WeakReference<Throwable> lastReported = new WeakReference<>(null);
@@ -78,16 +84,52 @@ public final class CrashReports {
                 Minecraft.getInstance().execute(() -> CrashNotice.showNow(words));
             } else if (Flags.ONECLIENT) {
                 LOGGER.info("[Hotwire] the crash box is not shown in a test launch");
-            } else if (!Minecraft.getInstance().isSameThread() || CrashPopup.showOnItsOwnThread(
-                    Lang.get(words.ours() ? "hotwire.report.crash_title" : "hotwire.report.crash_unsure_title"),
-                    OutdatedNotice.addTo(Lang.get(words.ours() ? "hotwire.report.crash_blame"
-                            : "hotwire.report.crash_unsure_blame")) + "\n\n" + words.where() + "\n"
-                            + Lang.get("hotwire.report.send"),
-                    Lang.get("hotwire.report.show_file_now"), Lang.get("hotwire.button.close"),
-                    Lang.get("hotwire.report.show_ask"))) {
+            } else if (!Minecraft.getInstance().isSameThread()) {
                 zips.revealLastBeforeExit();
+            } else {
+                Runnable tell = () -> {
+                    if (CrashPopup.showOnItsOwnThread(Lang.get(findTitle(words)), describe(words),
+                            Lang.get("hotwire.report.show_file_now"), Lang.get("hotwire.button.close"),
+                            Lang.get("hotwire.report.show_ask"))) {
+                        zips.revealLastBeforeExit();
+                    }
+                };
+                setAfterWorld(tell);
+                Runtime.getRuntime().addShutdownHook(new Thread(CrashReports::tellAfterWorld, "hotwire-crash-box"));
+                Thread late = new Thread(() -> {
+                    try {
+                        Thread.sleep(WORLD_SAVE_MILLIS);
+                        tellAfterWorld();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }, "hotwire-crash-box-late");
+                late.setDaemon(true);
+                late.start();
             }
         });
+    }
+
+    private static boolean isNotOurs(ReportZips.CrashWords words) {
+        return words.answer() == CrashBlame.Answer.NOT_OURS;
+    }
+
+    private static String findTitle(ReportZips.CrashWords words) {
+        if (words.isOurs()) {
+            return "hotwire.report.crash_title";
+        }
+        return isNotOurs(words) ? "hotwire.report.crash_not_ours_title" : "hotwire.report.crash_unsure_title";
+    }
+
+    private static String describe(ReportZips.CrashWords words) {
+        String blame = "hotwire.report.crash_unsure_blame";
+        if (words.isOurs()) {
+            blame = "hotwire.report.crash_blame";
+        } else if (isNotOurs(words)) {
+            blame = "hotwire.report.crash_not_ours_blame";
+        }
+        String said = OutdatedNotice.addTo(Lang.get(blame)) + '\n' + '\n' + words.where();
+        return isNotOurs(words) ? said : said + '\n' + Lang.get("hotwire.report.send");
     }
 
     public static void markClosing() {
@@ -96,6 +138,19 @@ public final class CrashReports {
 
     public static void markGoingDown() {
         goingDown = true;
+    }
+
+    public static void tellAfterWorld() {
+        Runnable tell = setAfterWorld(null);
+        if (tell != null) {
+            tell.run();
+        }
+    }
+
+    private static synchronized @Nullable Runnable setAfterWorld(@Nullable Runnable tell) {
+        Runnable before = afterWorld;
+        afterWorld = tell;
+        return before;
     }
 
     public static void saveBeforeWorld(CrashReport report, File gameDirectory) {

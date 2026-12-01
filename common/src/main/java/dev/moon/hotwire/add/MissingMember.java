@@ -2,6 +2,7 @@ package dev.moon.hotwire.add;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.security.CodeSource;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
@@ -27,6 +28,33 @@ final class MissingMember {
             }
         }
         return false;
+    }
+
+    static @Nullable RunningClass findRunning(@Nullable Throwable cause, ClassLoader loader) {
+        for (Throwable at = cause; at != null; at = at.getCause()) {
+            boolean field = at instanceof NoSuchFieldError;
+            if (!(field || at instanceof NoSuchMethodError) || at.getMessage() == null) {
+                continue;
+            }
+            Matcher named = (field ? FIELD : METHOD).matcher(at.getMessage());
+            if (!named.find()) {
+                return null;
+            }
+            try {
+                Class<?> type = Class.forName(named.group(1), false, loader);
+                CodeSource from = type.getProtectionDomain().getCodeSource();
+                String path = from == null || from.getLocation() == null ? "" : from.getLocation().getPath();
+                String file = path.replaceAll("/+$", "");
+                file = file.substring(file.lastIndexOf('/') + 1);
+                return file.isEmpty() ? null : new RunningClass(type.getName(), file);
+            } catch (ClassNotFoundException | LinkageError | SecurityException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    record RunningClass(String type, String file) {
     }
 
     private static boolean isMissingFromAll(String owner, String member, boolean field, ClassLoader loader,

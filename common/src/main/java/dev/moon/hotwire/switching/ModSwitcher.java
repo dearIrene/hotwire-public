@@ -6,6 +6,7 @@ import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.plan.SwitchPlanner;
 import dev.moon.hotwire.redefine.RebuildException;
+import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.RegistrationJournal;
 import dev.moon.hotwire.report.Causes;
@@ -95,6 +96,8 @@ public final class ModSwitcher {
     private volatile boolean aheadAsked;
 
     private final SwitchCacheFiller filler;
+    private volatile Function<List<String>, @Nullable String> alongCheck = mods -> null;
+    private volatile Runnable afterStopListeners = () -> { };
 
     private volatile Consumer<List<String>> readAhead = order -> { };
 
@@ -116,9 +119,15 @@ public final class ModSwitcher {
 
         void onStopping(String id);
 
+        default void onServerStopping(String id) {
+        }
+
         void onStarted(String id);
 
         default void prepareSwitch(SwitchPlan plan) {
+        }
+
+        default void tellBackOn(List<String> order) {
         }
 
         default void finishSwitch(SwitchPlan plan, boolean done, Predicate<String> isOn) {
@@ -402,6 +411,14 @@ public final class ModSwitcher {
         return found.isEmpty() ? new LinkedHashSet<>(mods) : found;
     }
 
+    public void setAlongCheck(Function<List<String>, @Nullable String> check) {
+        this.alongCheck = check;
+    }
+
+    public void setAfterStopListeners(Runnable wait) {
+        this.afterStopListeners = wait;
+    }
+
     private Result turnOffWhole(Collection<String> asked, Consumer<List<String>> out) {
         Set<String> along = this.withGoingAlong(asked, id -> true);
         Result result = this.run(this.planner.planOff(along, this.getOff()), out);
@@ -410,6 +427,12 @@ public final class ModSwitcher {
             asked.forEach(id -> this.goingAlong.computeIfAbsent(id, key -> ConcurrentHashMap.newKeySet())
                     .addAll(losing));
             along.addAll(losing);
+            String waits = this.alongCheck.apply(List.copyOf(losing));
+            if (waits != null) {
+                LOGGER.info("[Hotwire] the off of {} waits for the next start: {} go with it, and {}", asked, losing,
+                        waits);
+                return new Result.Failed(failed.plan(), RebuildException.ofRestartOnly(waits));
+            }
             LOGGER.info("[Hotwire] the off of {} would leave {} without their patches; they go with it", asked,
                     losing);
             return this.run(this.planner.planOff(along, this.getOff()), out);
@@ -451,6 +474,11 @@ public final class ModSwitcher {
 
     public SwitchPlan planOn(Collection<String> asked) {
         return this.planner.planOn(this.withOffTogether(this.withGoingAlong(asked, this.off::contains)), this.getOff());
+    }
+
+    public List<SwitchPlan.Refusal.Breaks> findConflicts(Collection<String> asked) {
+        return this.planner.findConflicts(this.withOffTogether(this.withGoingAlong(asked, this.off::contains)),
+                this.getOff());
     }
 
     public SwitchPlan planOnAfter(Collection<String> asked, Collection<String> goingOff) {
@@ -584,6 +612,7 @@ public final class ModSwitcher {
 
         if (!goingOff) {
             SwitchTimes.mark("reload");
+            this.lifecycle.tellBackOn(order);
             this.tickEach(order, this.lifecycle::onStarted);
             SwitchTimes.mark("start listeners");
         }
@@ -716,6 +745,12 @@ public final class ModSwitcher {
                         .filter(id -> !plan.order().contains(id) && this.isOn(id) && ModPolicy.isSwitchable(id))
                         .toList();
                 if (others.isEmpty()) {
+                    String asked = plan.order().getLast();
+                    List<String> own = this.graph.findPatchersOf(Set.of(target)).stream()
+                            .filter(plan.order()::contains).toList();
+                    others = own.size() < 2 ? List.of() : own.stream().filter(id -> !id.equals(asked)).toList();
+                }
+                if (others.isEmpty()) {
                     return e;
                 }
                 String said = Lang.get("hotwire.switch.clash",
@@ -797,6 +832,22 @@ public final class ModSwitcher {
         return Causes.hasCause(thrown, HoldBudgetException.class);
     }
 
+    private void stopServers(SwitchPlan plan, AtomicReference<@Nullable Runnable> ahead,
+            AtomicReference<@Nullable RebuildException> refused, Supplier<Runnable> ownHold) {
+        try {
+            ahead.set(this.applier.holdGameOrRefuse());
+        } catch (RebuildException e) {
+            refused.set(e);
+            throw new IllegalStateException(e);
+        }
+        this.applier.holdRedefinitionWith(() -> {
+            Runnable begun = ahead.getAndSet(null);
+            return begun != null ? begun : ownHold.get();
+        });
+        plan.order().forEach(this.lifecycle::onServerStopping);
+        SwitchTimes.mark("server stop listeners");
+    }
+
     private Result runAlone(SwitchPlan plan, Consumer<List<String>> theirs, boolean isWorldBound) {
         if (plan.isRefused()) {
             return new Result.Refused(plan);
@@ -817,11 +868,23 @@ public final class ModSwitcher {
             this.checkReopenFirst(plan, onAfter);
 
             AtomicBoolean stopped = new AtomicBoolean();
+
+            AtomicReference<@Nullable Runnable> ahead = new AtomicReference<>();
+            AtomicReference<@Nullable RebuildException> refused = new AtomicReference<>();
+            Supplier<Runnable> ownHold = this.applier.getRedefinitionHold();
             Runnable beforeHold = !goingOff ? () -> { } : () -> {
                 stopped.set(true);
-                this.tickEach(plan.order(), this.lifecycle::onStopping);
-                SwitchTimes.mark("stop listeners");
-                this.withGamePaused(() -> this.tickEach(plan.order(), this.registrations::remove));
+                Tripwire.beginStopping(plan.order());
+                try {
+                    this.tickEach(plan.order(), this.lifecycle::onStopping);
+                    SwitchTimes.mark("stop listeners");
+                    this.afterStopListeners.run();
+                    SwitchTimes.mark("stop listeners' reloads");
+                    this.stopServers(plan, ahead, refused, ownHold);
+                } finally {
+                    Tripwire.endStopping(plan.order());
+                }
+                this.tickEach(plan.order(), this.registrations::remove);
                 SwitchTimes.mark("registrations out");
             };
             SwitchApplier.ApplyResult applied;
@@ -837,7 +900,8 @@ public final class ModSwitcher {
                 applied = this.applier.apply(Set.copyOf(plan.order()), onAfter, beforeHold, whilePaused);
                 whilePaused.run();
             } catch (RebuildException | RuntimeException | LinkageError e) {
-                RebuildException failure = e instanceof RebuildException known ? known
+                RebuildException failure = refused.get() != null ? refused.get()
+                        : e instanceof RebuildException known ? known
                         : isOverBudget(e) ? new RebuildException(plan.order() + " took longer than the hold's"
                         + " budget to take out of what others hold; it stays as it was, and changes with the world"
                         + " saved and opened again", e, true)
@@ -850,11 +914,20 @@ public final class ModSwitcher {
                     plan.order().forEach(this.lifecycle::onStarted);
                 } else if (!goingOff && ran.get()) {
                     plan.order().forEach(this.lifecycle::onStopping);
+                    plan.order().forEach(this.lifecycle::onServerStopping);
                     this.withGamePaused(() -> plan.order().forEach(this.registrations::remove));
                 }
                 throw failure;
             } finally {
                 this.applier.getRebuilder().toLaunch(false);
+                if (goingOff) {
+                    this.applier.holdRedefinitionWith(ownHold);
+
+                    Runnable left = ahead.getAndSet(null);
+                    if (left != null) {
+                        left.run();
+                    }
+                }
             }
             Set<String> offAfter = new HashSet<>(this.graph.getIds());
             offAfter.removeAll(onAfter);

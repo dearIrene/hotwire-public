@@ -1,5 +1,6 @@
 package dev.moon.hotwire.update;
 
+import dev.moon.hotwire.add.NativeLibraries;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.update.JarDiff.ClassChange;
 import dev.moon.hotwire.update.JarDiff.ClassDiff;
@@ -52,6 +53,9 @@ public final class UpdatePlanner {
         }
         compareNestedJars(was, now, changed, blockers);
 
+        diff.changedResources().stream().filter(NativeLibraries::isForThisSystem)
+                .forEach(path -> blockers.add(new UpdateBlocker.NativeLibraryChanged(path)));
+
         List<ClassAction> actions = new ArrayList<>();
         Set<String> notCarried = new TreeSet<>();
         for (ClassDiff diffed : diff.classes()) {
@@ -95,7 +99,7 @@ public final class UpdatePlanner {
         }
         List<String> setups = diff.setupsChanged().stream().filter(game.loadedClasses()::contains).toList();
         if (!setups.isEmpty()) {
-            notices.add(new UpdateNotice.SetupKept(setups));
+            notices.add(new UpdateNotice.SetupCarried(setups));
         }
         if (!diff.opens().isEmpty()) {
             notices.add(new UpdateNotice.AccessOpens(diff.opens()));

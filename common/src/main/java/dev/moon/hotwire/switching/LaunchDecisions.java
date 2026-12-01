@@ -286,6 +286,19 @@ final class LaunchDecisions {
         return earlier;
     }
 
+    Set<String> findListed(String config) {
+        return this.readListed(config);
+    }
+
+    boolean hasPlugin(String config) {
+        byte[] bytes = this.findBytes(config);
+        try {
+            return bytes != null && ConfigTrim.readPluginOf(bytes) != null;
+        } catch (JsonParseException | IllegalStateException e) {
+            return false;
+        }
+    }
+
     private Set<String> readListed(String config) {
         byte[] bytes = this.findBytes(config);
         if (bytes == null) {

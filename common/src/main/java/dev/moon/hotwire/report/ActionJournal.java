@@ -1,6 +1,7 @@
 package dev.moon.hotwire.report;
 
 import dev.moon.hotwire.switching.ModSwitcher;
+import dev.moon.hotwire.switching.SwitchTimes;
 import java.io.IOException;
 import java.io.Writer;
 import java.lang.management.ManagementFactory;
@@ -27,6 +28,7 @@ import org.slf4j.LoggerFactory;
 
 public final class ActionJournal {
     public static final String FILE = "journal.txt";
+    private static final long SLOW_NANOS = 10_000_000_000L;
     public static final String LAST = "previous-journal.txt";
 
     static final String HEAD = "# Hotwire journal 1: nanoseconds since the game started, start/end/at, action, place,"
@@ -48,7 +50,7 @@ public final class ActionJournal {
 
     public enum Outcome { DONE, REFUSED, FAILED, REVERTED, QUEUED }
 
-    public record CaughtCrash(long at, int begun, String decision) {
+    public record CaughtCrash(long at, int begun, String decision, String what) {
     }
 
     private static volatile ActionJournal current = new ActionJournal(null, () -> Place.TITLE, System::nanoTime, 0);
@@ -138,7 +140,11 @@ public final class ActionJournal {
     }
 
     public void noteCaught(String decision) {
-        this.caught = new CaughtCrash(this.clock.getAsLong(), this.changesBegun.get(), decision);
+        this.noteCaught(decision, "");
+    }
+
+    public void noteCaught(String decision, String what) {
+        this.caught = new CaughtCrash(this.clock.getAsLong(), this.changesBegun.get(), decision, what);
     }
 
     public boolean hasCaught() {
@@ -299,6 +305,7 @@ public final class ActionJournal {
         private final String target;
 
         private final boolean counted;
+        private final long began = ActionJournal.this.clock.getAsLong();
 
         private Entry(Action action, String target, boolean counted) {
             this.action = action;
@@ -311,7 +318,12 @@ public final class ActionJournal {
         }
 
         public void end(Outcome outcome, String detail) {
-            ActionJournal.this.write("end", this.action, ActionJournal.this.place.get(), this.target, outcome, detail);
+            String said = detail;
+            if (CHANGES.contains(this.action) && ActionJournal.this.clock.getAsLong() - this.began >= SLOW_NANOS) {
+                String slowest = SwitchTimes.describeSlowest();
+                said = slowest.isEmpty() ? detail : (detail.isEmpty() ? "" : detail + "; ") + "slowest ms: " + slowest;
+            }
+            ActionJournal.this.write("end", this.action, ActionJournal.this.place.get(), this.target, outcome, said);
             if (this.counted) {
                 ActionJournal.this.changesOpen.decrementAndGet();
             } else if (this.action == Action.CRASH_OFF) {

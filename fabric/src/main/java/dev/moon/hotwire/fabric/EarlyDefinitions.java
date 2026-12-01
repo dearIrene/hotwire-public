@@ -23,6 +23,7 @@ import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.HotwireLog;
 import dev.moon.hotwire.report.StartTimes;
 import dev.moon.hotwire.report.StartWatch;
+import dev.moon.hotwire.update.CopyNamesInConfigs;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.instrument.ClassFileTransformer;
@@ -62,7 +63,10 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
         }
 
         try {
+            Path game = FabricLoader.getInstance().getGameDir();
+            CopyNamesInConfigs.fixUnder(List.of(game.resolve("config"), game.resolve("oneconfig")));
             StartWatch.begin(FabricLoader.getInstance().getGameDir(), StartLoadCheck::isLoaded);
+            StartRevert.listen();
             LostHooks.listen();
             StartTimes.mark("Hotwire's pre-launch begins");
             long began = System.nanoTime();

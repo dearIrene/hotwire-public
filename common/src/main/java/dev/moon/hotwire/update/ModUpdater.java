@@ -365,6 +365,9 @@ public final class ModUpdater {
     }
 
     private Result checkQueue(Result result) {
+        if (this.queueCheckWaiting) {
+            return result;
+        }
         Map<String, String> dropped = this.dropUnstartable();
         return result instanceof Result.Queued queued && dropped.containsKey(queued.id())
                 ? new Result.Refused(dropped.get(queued.id())) : result;
@@ -452,6 +455,24 @@ public final class ModUpdater {
         }
     }
 
+    private boolean queueCheckWaiting;
+
+    public List<Result> queueAllForNextStart(List<Path> jars) {
+        List<Result> results = new ArrayList<>();
+        this.queueCheckWaiting = true;
+        try {
+            for (Path jar : jars) {
+                results.add(this.update(jar, UpdateMethod.NEXT_START));
+            }
+        } finally {
+            this.queueCheckWaiting = false;
+        }
+        Map<String, String> dropped = this.dropUnstartable();
+        return results.stream().map(result -> result instanceof Result.Queued queued
+                && dropped.containsKey(queued.id()) ? (Result) new Result.Refused(dropped.get(queued.id())) : result)
+                .toList();
+    }
+
     public Result update(Path picked, UpdateMethod method) {
         this.wideners.clear();
         this.carried.forget();
@@ -480,7 +501,19 @@ public final class ModUpdater {
         this.carried.forget();
         Map<String, ModManifest> brought = new HashMap<>();
         jars.forEach(jar -> brought.putAll(this.findComingOf(jar)));
+        jars.forEach(jar -> this.addReplaced(jar, brought));
         return jars.stream().map(jar -> this.sort(jar, brought, Map.of())).toList();
+    }
+
+    void addReplaced(Path picked, Map<String, ModManifest> brought) {
+        ModManifest manifest = JarLookup.findManifest(this.unwrap(picked));
+        if (manifest == null || this.engine.findRunningJarOf(manifest.id()) != null) {
+            return;
+        }
+        String replaced = this.idChanged.findReplacedBy(manifest, picked);
+        if (replaced != null) {
+            brought.putIfAbsent(replaced, manifest);
+        }
     }
 
     public List<Result> updateAll(List<Path> jars, Function<Path, Result> alone,
@@ -621,11 +654,30 @@ public final class ModUpdater {
         if (rejected.isPresent()) {
             return new SortResult.Refused(new Result.Refused(rejected.get()));
         }
+
+        Set<String> replaced = new TreeSet<>();
+        brought.forEach((id, coming) -> {
+            if (!id.equals(coming.id())) {
+                replaced.add(id);
+            }
+        });
+        Set<String> updatedToo = new HashSet<>(brought.keySet());
+        updatedToo.removeAll(replaced);
+        boolean waitsForReplaced = !replaced.isEmpty()
+                && this.findBrokenUser(manifest, running, jar, updatedToo).isPresent();
         ModJar read;
         Whole whole;
         try {
             read = this.plans.read(jar);
             whole = this.planWhole(manifest.id(), running, jar, read, brought, waiting);
+            if (waitsForReplaced && whole.plan().tier() != UpdateTier.NEXT_START) {
+                UpdatePlan plan = whole.plan();
+                List<UpdatePlan.UpdateBlocker> blockers = new ArrayList<>(plan.blockers());
+                blockers.add(new UpdatePlan.UpdateBlocker.BoundByDependents(replaced));
+                whole = new Whole(new UpdatePlan(plan.modId(), plan.runningVersion(), plan.incomingVersion(),
+                        UpdateTier.NEXT_START, plan.actions(), plan.notices(), blockers), whole.bundled(),
+                        whole.adoptsConfigs(), whole.refusal(), whole.toAdd(), whole.leftOut(), whole.loader());
+            }
         } catch (ModJarException e) {
             return new SortResult.Refused(new Result.Refused(Lang.get("hotwire.update.cannot_compare",
                     jar.getFileName(), e.getMessage())));
@@ -838,6 +890,7 @@ public final class ModUpdater {
         }
         try {
             this.queueSwap(manifest, running, incoming, plan);
+            this.engine.getQueue().markRanNew(manifest.id());
             return " The new jar takes the old one's place in your mods folder when you close the game; cancel that"
                     + " any time from Pending tasks.";
         } catch (IOException e) {

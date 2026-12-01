@@ -1,8 +1,10 @@
 package dev.moon.hotwire.switching;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -105,6 +107,19 @@ public final class SwitchTimes {
         }
         return "the switch's parts so far: " + String.join(", ", PARTS) + "; in the next for "
                 + (System.nanoTime() - last) / 1_000_000 + " ms";
+    }
+
+    public static synchronized String describeSlowest() {
+        return PARTS.stream().sorted(Comparator.comparingLong(SwitchTimes::findMillis).reversed()).limit(3)
+                .collect(Collectors.joining(", "));
+    }
+
+    private static long findMillis(String part) {
+        try {
+            return Long.parseLong(part.substring(part.lastIndexOf(' ') + 1));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     public static synchronized void end(String what) {

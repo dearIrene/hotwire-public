@@ -5,14 +5,23 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 public record AddPreview(String name, String version, Canvas.@Nullable Image icon,
-        AddMode mode, List<String> lines, List<String> lateReach) {
+        AddMode mode, List<String> lines, List<String> lateReach, String warning) {
     public AddPreview {
         lines = List.copyOf(lines);
         lateReach = List.copyOf(lateReach);
     }
 
+    public AddPreview(String name, String version, Canvas.@Nullable Image icon, AddMode mode, List<String> lines,
+            List<String> lateReach) {
+        this(name, version, icon, mode, lines, lateReach, "");
+    }
+
     public AddPreview withIcon(Canvas.@Nullable Image icon) {
-        return new AddPreview(this.name, this.version, icon, this.mode, this.lines, this.lateReach);
+        return new AddPreview(this.name, this.version, icon, this.mode, this.lines, this.lateReach, this.warning);
+    }
+
+    public AddPreview withWarning(String warning) {
+        return new AddPreview(this.name, this.version, this.icon, this.mode, this.lines, this.lateReach, warning);
     }
 
     public static AddPreview ofRefusal(String name, String reason) {

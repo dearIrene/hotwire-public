@@ -3,11 +3,14 @@ package dev.moon.hotwire.engine;
 import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.config.HotwireSettings;
 import dev.moon.hotwire.plan.ModGraph;
+import dev.moon.hotwire.report.GameLog;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.update.PendingChange;
+import dev.moon.hotwire.update.UpdateQueue;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
@@ -44,10 +47,12 @@ public final class DisabledMods {
     private volatile CompletableFuture<Void> renames = CompletableFuture.completedFuture(null);
 
     private final List<PendingChange.OffAtStart> offAtStart;
+    private final UpdateQueue queue;
 
     public DisabledMods(InstalledMods installed, HotwireSettings settings, Path modsFolder,
-            BiConsumer<String, Boolean> say, Adder adder, Runnable classPathChanged) {
+            BiConsumer<String, Boolean> say, Adder adder, Runnable classPathChanged, UpdateQueue queue) {
         this.installed = installed;
+        this.queue = queue;
         this.offAtStart = installed.getOffAtStart();
         this.settings = settings;
         this.modsFolder = modsFolder;
@@ -71,7 +76,7 @@ public final class DisabledMods {
                 }
                 try {
                     Path renamed = DisabledJars.disable(jar, this.installed.isRunningFromFolderJar(id));
-                    LOGGER.info("[Hotwire] {} is off from the next start: {} is now {}", id, jar.getFileName(),
+                    GameLog.LOGGER.info("[Hotwire] {} is off from the next start: {} is now {}", id, jar.getFileName(),
                             renamed.getFileName());
                 } catch (IOException e) {
                     LOGGER.warn("[Hotwire] {} could not be turned off for the next start", id, e);
@@ -128,6 +133,14 @@ public final class DisabledMods {
         for (String id : order) {
             Path disabledJar = this.installed.isDisabled(id) ? this.installed.findFolderJarOf(id) : null;
             if (disabledJar == null) {
+                Path jar = this.installed.findFolderJarOf(id);
+                try {
+                    if (jar != null) {
+                        this.queue.dropInUse(jar.getFileName().toString());
+                    }
+                } catch (IOException e) {
+                    LOGGER.warn("[Hotwire] {} is still set to go off at the close", id, e);
+                }
                 continue;
             }
             try {
@@ -228,9 +241,14 @@ public final class DisabledMods {
             }
             try {
                 this.installed.onDisabled(id, DisabledJars.disable(jar, this.installed.isRunningFromFolderJar(id)));
-                LOGGER.info("[Hotwire] {} stays off: {} is now {}", id, jar.getFileName(), jar.getFileName()
+                GameLog.LOGGER.info("[Hotwire] {} stays off: {} is now {}", id, jar.getFileName(), jar.getFileName()
                         + DisabledJars.SUFFIX);
             } catch (IOException | RuntimeException e) {
+                if (this.isLeftToTheClose(jar, false)) {
+                    LOGGER.info("[Hotwire] {} is in use in the game ({}); it gets its off mark once the game has "
+                            + "closed", jar.getFileName(), e.getMessage());
+                    continue;
+                }
                 LOGGER.warn("[Hotwire] {} could not be kept off past the close", id, e);
                 failed.append(failed.isEmpty() ? "" : "; ").append(this.installed.nameOf(id)).append(": ")
                         .append(e.getMessage());
@@ -239,6 +257,19 @@ public final class DisabledMods {
         if (!failed.isEmpty()) {
             String said = Lang.get("hotwire.switch.kept_off_failed", failed);
             Games.getNow().runOnGame(() -> this.say.accept(said, true));
+        }
+    }
+
+    boolean isLeftToTheClose(Path jar, boolean removal) {
+        if (!Files.exists(jar)) {
+            return false;
+        }
+        try {
+            this.queue.addInUse(jar.getFileName().toString(), removal);
+            return true;
+        } catch (IOException e) {
+            LOGGER.warn("[Hotwire] {} could not be left to the close", jar.getFileName(), e);
+            return false;
         }
     }
 

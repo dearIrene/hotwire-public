@@ -1,5 +1,6 @@
 package dev.moon.hotwire.update;
 
+import dev.moon.hotwire.plan.LiveCopies;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -17,30 +18,27 @@ public final class LiveNames {
 
     private static final List<String> RUNNING = new CopyOnWriteArrayList<>();
 
-    private static final Map<String, Set<String>> OWN_IDS = new ConcurrentHashMap<>();
     private static final Pattern LIVE_FOLDER = Pattern.compile("hotwire_live/[^/;]+/");
 
     private LiveNames() {
     }
 
     static void learnIds(Map<String, String> liveIdOfId) {
-        liveIdOfId.forEach((id, live) -> OWN_IDS.computeIfAbsent(live, any -> ConcurrentHashMap.newKeySet())
-                .add(id));
+        LiveCopies.learnIds(liveIdOfId);
     }
 
     public static Set<String> findOwnIds(String liveId) {
-        return OWN_IDS.getOrDefault(liveId, Set.of());
+        return LiveCopies.findOwnIds(liveId);
     }
 
     public static List<String> findCopiesOf(String id) {
-        return OWN_IDS.entrySet().stream().filter(copy -> copy.getValue().contains(id)).map(Map.Entry::getKey)
-                .toList();
+        return LiveCopies.findCopiesOf(id);
     }
 
     public static Set<String> findOwnKeys(String key) {
         int at = key.indexOf('$');
-        Set<String> ids = at < 0 ? null : OWN_IDS.get(key.substring(0, at));
-        if (ids == null) {
+        Set<String> ids = at < 0 ? Set.of() : LiveCopies.findOwnIds(key.substring(0, at));
+        if (ids.isEmpty()) {
             return Set.of();
         }
         String rest = LIVE_FOLDER.matcher(key.substring(at)).replaceAll("");
@@ -89,7 +87,7 @@ public final class LiveNames {
         }
         String tag = asking.substring(ROOT.length(), asking.indexOf('.', ROOT.length()));
         Set<String> own = CLASSES.get(tag);
-        return own != null && own.contains(name) ? ROOT + tag + "." + name : name;
+        return own != null && own.contains(name) ? ROOT + tag + "." + name : findRunningName(name);
     }
 
     public static Class<?> findRunning(String name, ClassLoader loader) throws ClassNotFoundException {
@@ -111,5 +109,19 @@ public final class LiveNames {
 
     public static Class<?> loadClass(ClassLoader loader, String name, Class<?> caller) throws ClassNotFoundException {
         return loader.loadClass(findLiveName(name, caller));
+    }
+
+    public static Class<?> findRunningClass(String name, Class<?> caller) throws ClassNotFoundException {
+        return Class.forName(findRunningName(name), true, caller.getClassLoader());
+    }
+
+    public static Class<?> findRunningClass(String name, boolean initialize, @Nullable ClassLoader loader,
+            Class<?> caller) throws ClassNotFoundException {
+        return Class.forName(findRunningName(name), initialize, loader);
+    }
+
+    public static Class<?> loadRunningClass(ClassLoader loader, String name, Class<?> caller)
+            throws ClassNotFoundException {
+        return loader.loadClass(findRunningName(name));
     }
 }

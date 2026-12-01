@@ -9,6 +9,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 final class CandidateReach {
@@ -28,8 +29,12 @@ final class CandidateReach {
     private static final int MOST = 1_000_000;
     private boolean over;
 
-    CandidateReach(int expected) {
+    private final @Nullable ClosedTypes closed;
+    private long skipped;
+
+    CandidateReach(int expected, @Nullable Supplier<Class<?>[]> loaded) {
         this.reached = new IdentityHashMap<>(expected);
+        this.closed = loaded == null ? null : new ClosedTypes(loaded);
     }
 
     int countReached() {
@@ -48,6 +53,8 @@ final class CandidateReach {
     String describe() {
         return this.reached.size() + " objects read into for " + this.asked + " elements, " + this.computed
                 + " worked out, " + (this.singles.size() + this.shared.size()) + " answers"
+                + (this.closed == null ? "" : ", " + this.skipped + " objects of closed classes not read ("
+                        + this.closed.describe() + ")")
                 + (this.over ? ", over its budget: any mod from then on; most read: " + this.findMostRead() : "");
     }
 
@@ -84,6 +91,11 @@ final class CandidateReach {
             BitSet with = (BitSet) kind.own().clone();
             with.set(this.findNumber(named));
             return this.share(with);
+        }
+
+        if (kind.closed()) {
+            this.skipped++;
+            return kind.own();
         }
         BitSet[] known = this.reached.get(value);
         if (known != null) {
@@ -125,7 +137,7 @@ final class CandidateReach {
         return answer;
     }
 
-    private record Kind(boolean readInto, BitSet own) {
+    private record Kind(boolean readInto, boolean closed, BitSet own) {
     }
 
     private Kind findKind(Class<?> type) {
@@ -139,7 +151,8 @@ final class CandidateReach {
                     || !Fields.getRecordParts(type).isEmpty()) && !(container && Owners.isRecordedMod(mod));
             BitSet own = this.add(null, hidden ? ValueOwners.findLambdaOwner(type) : null);
             own = this.add(own, mod);
-            kind = new Kind(readInto, own == null ? NONE : this.share(own));
+            boolean none = readInto && !container && !hidden && this.closed != null && this.closed.isClosed(type);
+            kind = new Kind(readInto, none, own == null ? NONE : this.share(own));
             this.kinds.put(type, kind);
         }
         return kind;

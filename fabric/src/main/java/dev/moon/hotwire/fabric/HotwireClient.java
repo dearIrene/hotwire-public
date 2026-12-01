@@ -10,6 +10,7 @@ import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.fabric.add.LoadStatusViews;
 import dev.moon.hotwire.fabric.add.WorldReopen;
 import dev.moon.hotwire.fabric.registration.EntityAttachments;
+import dev.moon.hotwire.fabric.registration.EventShape;
 import dev.moon.hotwire.fabric.registration.OffModClose;
 import dev.moon.hotwire.fabric.screen.ScreenPreloader;
 import dev.moon.hotwire.modrinth.Downloads;
@@ -45,6 +46,7 @@ import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.Connection;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
@@ -70,6 +72,11 @@ public final class HotwireClient implements ClientModInitializer {
     private static WeakReference<Connection> profiled = new WeakReference<>(null);
 
     private static volatile WeakReference<Thread> serverThread = new WeakReference<>(null);
+
+    static boolean isServerEnding() {
+        Thread thread = serverThread.get();
+        return thread != null && thread.isAlive();
+    }
 
     private static boolean startFailed;
     private static final String TITLE = "title screen";
@@ -120,6 +127,12 @@ public final class HotwireClient implements ClientModInitializer {
             EntityAttachments.register();
         }
         FreezeDump.start(FabricLoader.getInstance().getGameDir().resolve("hotwire").resolve("logs"));
+        FreezeDump.saveWorldWith(() -> {
+            IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+            if (server != null && server.isRunning()) {
+                server.halt(true);
+            }
+        });
         NoticeHud.register();
         Downloads.onEveryChange(new DownloadNotices()::show);
 
@@ -253,6 +266,11 @@ public final class HotwireClient implements ClientModInitializer {
         }
     }
 
+    public static boolean holdJoin(String address, Runnable join) {
+        HotwireEngine started = findEngine();
+        return started != null && started.switchBeforeJoining(address, join);
+    }
+
     public static void onTitleScreen() {
         if (StartTimes.hasMark(TITLE)) {
             return;
@@ -355,6 +373,11 @@ public final class HotwireClient implements ClientModInitializer {
             long began = System.nanoTime();
             try {
                 String lost = LostHooks.findLost();
+
+                String shape = EventShape.findFault();
+                if (shape != null) {
+                    lost = lost == null ? shape : lost + "\n" + shape;
+                }
                 if (lost != null) {
                     throw new IllegalStateException("Hotwire's hooks could not all be put in:\n" + lost);
                 }
@@ -369,6 +392,7 @@ public final class HotwireClient implements ClientModInitializer {
             StartTimes.add("engine start, in all", began);
             StartTimes.mark("Hotwire's engine start ends");
             engine = started;
+            EngineApi.finishStart(started);
             HotwireEngine made = started;
             GameParts.getCommands().readOffFrom(id -> !made.isOn(id) || Tripwire.isWatched(id));
         }

@@ -38,6 +38,10 @@ public final class PlayerMessages {
 
             case ModSwitcher.Result.Failed failed when !failed.cause().getNotFitting().isEmpty() ->
                     String.valueOf(failed.cause().getMessage());
+
+            case ModSwitcher.Result.Failed failed when !off && !failed.cause().getLosing().isEmpty() -> Lang.get(
+                    "hotwire.switch.losing_on", joinNames(listAskedFirst(failed.plan()), nameOf),
+                    joinNames(List.copyOf(failed.cause().getLosing()), nameOf));
             case ModSwitcher.Result.Failed failed -> Lang.get(off ? "hotwire.switch.failed_off"
                     : "hotwire.switch.failed_on", joinNames(listAskedFirst(failed.plan()), nameOf),
                     String.valueOf(failed.cause().getMessage()).replaceFirst("[.]$", "")) + findKiltHint();
@@ -78,6 +82,7 @@ public final class PlayerMessages {
             case Refusal.NotInstalled missing -> Lang.get("hotwire.refusal.not_installed", missing.mod());
             case Refusal.Protected retained -> Lang.get(off ? "hotwire.refusal.protected_off"
                     : "hotwire.refusal.protected_on", nameOf.apply(retained.mod()));
+            case Refusal.Staying staying -> Lang.get("hotwire.refusal.staying_off", nameOf.apply(staying.mod()));
             case Refusal.Breaks breaks -> Lang.get("hotwire.refusal.breaks", nameOf.apply(breaks.mod()),
                     nameOf.apply(breaks.other()));
             case Refusal.MissingDependency missing -> Lang.get("hotwire.refusal.missing", nameOf.apply(missing.mod()),

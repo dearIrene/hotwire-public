@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.moon.hotwire.engine.CrashGuard;
+import dev.moon.hotwire.fabric.mixin.core.client.MultiPlayerGameModeAccessor;
 import dev.moon.hotwire.fabric.screen.HotwireScreen;
 import dev.moon.hotwire.fabric.version.Frames;
 import dev.moon.hotwire.fabric.version.Spellings;
@@ -10,7 +11,10 @@ import dev.moon.hotwire.switching.CrashPolicy;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notices;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,7 +29,8 @@ public final class FrameRecovery {
     public static boolean recover(Minecraft game, Throwable thrown) {
         Frames.endRenderPass();
         boolean closed = closeThrowingScreen(thrown);
-        if (!CrashGuard.handle(thrown, CrashPolicy.Site.FRAME) && !closed && !leaveIfHalfJoined(game)) {
+
+        if (!leaveIfHalfJoined(game) && !CrashGuard.handle(thrown, CrashPolicy.Site.FRAME) && !closed) {
             return false;
         }
         end(game);
@@ -38,11 +43,28 @@ public final class FrameRecovery {
         }
         LOGGER.warn("[Hotwire] a throw the crash net kept ended the world's join part way, so the world is left");
         try {
+            if (game.level == null && game.gameMode != null) {
+                ((MultiPlayerGameModeAccessor) game.gameMode).hotwire$getConnection().getConnection()
+                        .disconnect(Component.translatable("disconnect.quitting"));
+                IntegratedServer server = game.getSingleplayerServer();
+                if (server != null && server.isRunning()) {
+                    server.halt(false);
+                }
+            }
             Spellings.leaveWorld(game);
         } catch (RuntimeException e) {
             LOGGER.warn("[Hotwire] the half-joined world could not be left", e);
         }
         Notices.show(Lang.get("hotwire.crash.title"), Lang.get("hotwire.crash.left_half_joined"));
+
+        if (!CrashGuard.onWorldLeft()) {
+            game.execute(() -> {
+                Screen back = ModViews.openScreen();
+                ModViews.show(new AlertScreen(() -> ModViews.show(back),
+                        Component.literal(Lang.get("hotwire.crash.left_half_joined.title")),
+                        Component.literal(Lang.get("hotwire.crash.left_half_joined.unknown"))));
+            });
+        }
         return true;
     }
 

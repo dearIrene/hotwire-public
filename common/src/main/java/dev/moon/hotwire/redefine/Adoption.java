@@ -324,6 +324,15 @@ public final class Adoption {
         return at;
     }
 
+    static void rewriteAdoptedNews(ClassNode node, Set<String> adopted) {
+        if (adopted.isEmpty()) {
+            return;
+        }
+        for (MethodNode method : node.methods) {
+            rewriteNews(method, call -> adopted.contains(call.owner), false);
+        }
+    }
+
     static void rewriteAddedNews(ClassNode node, Set<String> added) {
         for (MethodNode method : node.methods) {
             rewriteNews(method, call -> added.contains(call.owner + "<init>" + call.desc), true);

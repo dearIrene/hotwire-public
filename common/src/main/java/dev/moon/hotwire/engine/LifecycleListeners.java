@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -19,10 +21,14 @@ import org.slf4j.LoggerFactory;
 
 public final class LifecycleListeners {
     private static final Logger LOGGER = LoggerFactory.getLogger(LifecycleListeners.class);
+
+    private static final long STALLED_SECONDS = 55;
     private static final Listeners<ModLifecycleListener> LISTENERS = new Listeners<>();
 
     private static final Set<String> TOLD_OFF = ConcurrentHashMap.newKeySet();
     private static final Set<String> CAME_ON = ConcurrentHashMap.newKeySet();
+
+    private static final Set<String> TOLD_ON = ConcurrentHashMap.newKeySet();
     private static final Map<String, Boolean> STARTING = new ConcurrentHashMap<>();
     private static final ThreadLocal<int[]> DEPTH = ThreadLocal.withInitial(() -> new int[1]);
     private static volatile Predicate<String> isOn = id -> true;
@@ -106,6 +112,7 @@ public final class LifecycleListeners {
         if (depth[0] > 0) {
             return;
         }
+        TOLD_ON.clear();
         List<String> back = new ArrayList<>();
         for (String id : List.copyOf(TOLD_OFF)) {
             if (TOLD_OFF.remove(id) && on.test(id) && !STARTING.containsKey(id)) {
@@ -134,12 +141,23 @@ public final class LifecycleListeners {
         }
         AtomicBoolean begun = new AtomicBoolean();
         AtomicBoolean dropped = new AtomicBoolean();
+        CountDownLatch told = new CountDownLatch(1);
         boolean done = tell("beforeOff", listener -> {
             if (!dropped.get()) {
                 begun.set(true);
                 listener.prepareOff(List.copyOf(fresh));
             }
-        });
+        }, told::countDown);
+
+        if (!done && !begun.get()) {
+            LOGGER.info("[Hotwire] the game's thread runs nothing (a window not drawn?); the off of {} waits for it",
+                    fresh);
+            try {
+                done = told.await(STALLED_SECONDS, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
         if (done) {
             return null;
         }
@@ -158,7 +176,21 @@ public final class LifecycleListeners {
     }
 
     public static void markOn(List<String> order) {
-        CAME_ON.addAll(order);
+        order.stream().filter(id -> !TOLD_ON.contains(id)).forEach(CAME_ON::add);
+    }
+
+    public static void finishOnNow(List<String> order) {
+        List<String> back = new ArrayList<>();
+        for (String id : order) {
+            if (!STARTING.containsKey(id) && TOLD_ON.add(id)) {
+                TOLD_OFF.remove(id);
+                CAME_ON.remove(id);
+                back.add(id);
+            }
+        }
+        if (!back.isEmpty()) {
+            tell("afterOn", listener -> listener.finishOn(List.copyOf(back)));
+        }
     }
 
     public static void beginStarting(List<String> ids) {
@@ -206,13 +238,21 @@ public final class LifecycleListeners {
     }
 
     private static boolean tell(String what, Consumer<ModLifecycleListener> call) {
+        return tell(what, call, () -> { });
+    }
+
+    private static boolean tell(String what, Consumer<ModLifecycleListener> call, Runnable after) {
         if (LISTENERS.isEmpty()) {
             return true;
         }
         long asked = System.nanoTime();
         Runnable each = () -> {
             long began = System.nanoTime();
-            LISTENERS.tell(what, isOn, call);
+            try {
+                LISTENERS.tell(what, isOn, call);
+            } finally {
+                after.run();
+            }
             LOGGER.debug("[Hotwire] the lifecycle listeners' {} waited {} ms for the game's thread, ran {} ms, at {}",
                     what, (began - asked) / 1_000_000, (System.nanoTime() - began) / 1_000_000,
                     System.currentTimeMillis());

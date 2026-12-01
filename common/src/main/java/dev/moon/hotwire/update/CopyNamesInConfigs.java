@@ -1,0 +1,84 @@
+package dev.moon.hotwire.update;
+
+import dev.moon.hotwire.config.AtomicFiles;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public final class CopyNamesInConfigs {
+    private static final Logger LOGGER = LoggerFactory.getLogger(CopyNamesInConfigs.class);
+    private static final byte[] MARK = "hotwire_live".getBytes(StandardCharsets.ISO_8859_1);
+
+    static final Pattern PREFIX = Pattern.compile("hotwire_live([./])[A-Za-z0-9_$-]+\\1");
+
+    private static final long LARGEST = 4L << 20;
+    private static final int DEPTH = 6;
+
+    private CopyNamesInConfigs() {
+    }
+
+    public static List<Path> fixUnder(List<Path> folders) {
+        List<Path> fixed = new ArrayList<>();
+        for (Path folder : folders) {
+            if (!Files.isDirectory(folder)) {
+                continue;
+            }
+            try (Stream<Path> files = Files.walk(folder, DEPTH)) {
+                files.filter(Files::isRegularFile).forEach(file -> {
+                    if (fix(file)) {
+                        fixed.add(file);
+                    }
+                });
+            } catch (IOException | RuntimeException e) {
+                LOGGER.warn("[Hotwire] {} could not be looked through for copies' names", folder, e);
+            }
+        }
+        if (!fixed.isEmpty()) {
+            LOGGER.warn("[Hotwire] settings files named a live copy's classes and were put back to the mods' own"
+                    + " names: {}", fixed);
+        }
+        return fixed;
+    }
+
+    static boolean fix(Path file) {
+        try {
+            if (Files.size(file) > LARGEST) {
+                return false;
+            }
+            byte[] bytes = Files.readAllBytes(file);
+            if (!contains(bytes)) {
+                return false;
+            }
+            String text = new String(bytes, StandardCharsets.ISO_8859_1);
+            String fixedText = PREFIX.matcher(text).replaceAll("");
+            if (fixedText.equals(text)) {
+                return false;
+            }
+            AtomicFiles.write(file, fixedText.getBytes(StandardCharsets.ISO_8859_1));
+            return true;
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("[Hotwire] {} could not be looked through for copies' names", file, e);
+            return false;
+        }
+    }
+
+    private static boolean contains(byte[] bytes) {
+        outer:
+        for (int i = 0; i + MARK.length <= bytes.length; i++) {
+            for (int j = 0; j < MARK.length; j++) {
+                if (bytes[i + j] != MARK[j]) {
+                    continue outer;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+}

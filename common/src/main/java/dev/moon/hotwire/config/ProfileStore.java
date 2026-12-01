@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -66,10 +65,19 @@ public final class ProfileStore {
     private static final String CURRENT = "#current";
     private boolean loaded;
 
+    private long readStamp = -1;
+
     private boolean unread;
+
+    private final ProfileLooks looks;
 
     public ProfileStore(Path file) {
         this.file = file;
+        this.looks = new ProfileLooks(file.resolveSibling("profile-looks.json"));
+    }
+
+    public ProfileLooks getLooks() {
+        return this.looks;
     }
 
     public Optional<String> findInstanceName() {
@@ -97,8 +105,10 @@ public final class ProfileStore {
             return;
         }
         this.profiles.put(cleaned, new LinkedHashSet<>(modsOn));
+        String was = this.current;
         this.current = cleaned;
         this.write();
+        this.looks.onSwitch(was, cleaned);
     }
 
     public synchronized @Nullable String getCurrent() {
@@ -109,8 +119,10 @@ public final class ProfileStore {
     public synchronized void setCurrent(String name) throws IOException {
         this.load();
         if (this.profiles.containsKey(name) && !name.equals(this.current)) {
+            String was = this.current;
             this.current = name;
             this.write();
+            this.looks.onSwitch(was, name);
         }
     }
 
@@ -141,6 +153,7 @@ public final class ProfileStore {
             this.servers.put(wanted, moved);
         }
         this.write();
+        this.looks.rename(from, wanted);
         return true;
     }
 
@@ -152,6 +165,7 @@ public final class ProfileStore {
             this.current = null;
         }
         this.write();
+        this.looks.delete(name);
     }
 
     public synchronized List<String> getServersOf(String name) {
@@ -230,10 +244,15 @@ public final class ProfileStore {
     }
 
     private void load() {
-        if (this.loaded) {
+        long stamp = this.findStamp();
+        if (this.loaded && stamp == this.readStamp) {
             return;
         }
         this.loaded = true;
+        this.readStamp = stamp;
+        this.profiles.clear();
+        this.servers.clear();
+        this.current = null;
         if (Files.notExists(this.file)) {
             return;
         }
@@ -287,8 +306,11 @@ public final class ProfileStore {
 
     private void write() throws IOException {
         if (this.unread) {
-            Files.copy(this.file, this.file.resolveSibling(this.file.getFileName() + ".unread"),
-                    StandardCopyOption.REPLACE_EXISTING);
+            Path copy = this.file.resolveSibling(this.file.getFileName() + ".unread");
+            for (int number = 2; Files.exists(copy); number++) {
+                copy = this.file.resolveSibling(this.file.getFileName() + ".unread." + number);
+            }
+            Files.copy(this.file, copy);
             this.unread = false;
         }
         List<String> lines = new ArrayList<>(HEAD);
@@ -302,5 +324,14 @@ public final class ProfileStore {
             }
         });
         AtomicFiles.writeString(this.file, String.join(System.lineSeparator(), lines) + System.lineSeparator());
+        this.readStamp = this.findStamp();
+    }
+
+    private long findStamp() {
+        try {
+            return Files.getLastModifiedTime(this.file).toMillis() * 31 + Files.size(this.file);
+        } catch (IOException e) {
+            return 0;
+        }
     }
 }

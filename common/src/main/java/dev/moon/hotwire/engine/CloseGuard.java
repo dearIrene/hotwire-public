@@ -15,19 +15,17 @@ public final class CloseGuard {
     }
 
     public static void watch(Thread closing, boolean someOff) {
-        if (!someOff) {
-            return;
-        }
         Thread.ofPlatform().name("hotwire-close").daemon().start(() -> {
             try {
                 long began = System.nanoTime();
                 long lastBusy = began;
                 while (closing.isAlive() && !isDestroying()) {
                     long now = System.nanoTime();
-                    if (closing.getState() == Thread.State.RUNNABLE || isServerRunning()) {
+                    boolean saving = isServerRunning();
+                    if (closing.getState() == Thread.State.RUNNABLE || saving) {
                         lastBusy = now;
                     }
-                    if (isGivenUp(now - began, now - lastBusy)) {
+                    if (isGivenUp(now - began, now - lastBusy, saving)) {
                         break;
                     }
                     Thread.sleep(100);
@@ -43,6 +41,12 @@ public final class CloseGuard {
                     .filter(thread -> thread.isAlive() && !thread.isDaemon() && !thread.equals(Thread.currentThread())
                             && !thread.getName().equals("DestroyJavaVM"))
                     .map(Thread::getName).toList();
+            if (!someOff) {
+                if (closing.isAlive() || !holding.isEmpty()) {
+                    LOGGER.warn("[Hotwire] the game's close has not ended; what holds it: {}", describe(closing));
+                }
+                return;
+            }
             if (!holding.isEmpty()) {
                 LOGGER.info("[Hotwire] The game closed with mods off, and threads still kept it open: {}; it ends now,"
                         + " as those mods' own shutdown would have ended them", holding);
@@ -51,8 +55,23 @@ public final class CloseGuard {
         });
     }
 
-    static boolean isGivenUp(long waited, long quiet) {
-        return waited > LONGEST.toNanos() || (waited > CLOSING.toNanos() && quiet > QUIET.toNanos());
+    private static String describe(Thread closing) {
+        StringBuilder out = new StringBuilder();
+        Thread.getAllStackTraces().forEach((thread, frames) -> {
+            boolean holds = thread.equals(closing) || (!thread.isDaemon() && !thread.getName().equals("DestroyJavaVM")
+                    && !thread.equals(Thread.currentThread()));
+            if (thread.isAlive() && holds) {
+                out.append("\n  ").append(thread.getName()).append(' ').append(thread.getState());
+                for (int at = 0; at < Math.min(8, frames.length); at++) {
+                    out.append("\n      ").append(frames[at]);
+                }
+            }
+        });
+        return out.toString();
+    }
+
+    static boolean isGivenUp(long waited, long quiet, boolean saving) {
+        return !saving && (waited > LONGEST.toNanos() || (waited > CLOSING.toNanos() && quiet > QUIET.toNanos()));
     }
 
     private static boolean isServerRunning() {

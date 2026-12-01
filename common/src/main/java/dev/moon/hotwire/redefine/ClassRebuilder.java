@@ -7,6 +7,7 @@ import dev.moon.hotwire.mixin_copy.AppliedMixins;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.mixin_copy.MixinCopyException;
 import dev.moon.hotwire.report.StageTimes;
+import dev.moon.hotwire.seam.Games;
 import java.lang.instrument.ClassDefinition;
 import java.lang.instrument.Instrumentation;
 import java.lang.instrument.UnmodifiableClassException;
@@ -26,6 +27,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -77,6 +79,8 @@ public final class ClassRebuilder {
 
     private final Map<String, Set<String>> reloadedWith = new ConcurrentHashMap<>();
 
+    private final Map<String, Map<String, Long>> droppedAt = new ConcurrentHashMap<>();
+
     private final DefinedClasses firstDefined = new DefinedClasses();
 
     private volatile boolean toLaunch;
@@ -113,8 +117,39 @@ public final class ClassRebuilder {
         });
     }
 
-    public boolean isReloadedWith(String className, Set<String> fields) {
-        return this.reloadedWith.getOrDefault(className, Set.of()).containsAll(fields);
+    public void limitReloadedWith(String className, Set<String> fields, long epoch) {
+        this.reloadedWith.computeIfPresent(className, (name, had) -> {
+            Set<String> both = new TreeSet<>(had);
+            both.retainAll(fields);
+            Map<String, Long> dropped = this.droppedAt.computeIfAbsent(name, any -> new ConcurrentHashMap<>());
+            for (String field : had) {
+                if (!both.contains(field)) {
+                    dropped.put(field, epoch);
+                }
+            }
+            return Set.copyOf(both);
+        });
+    }
+
+    public boolean isReloadedWith(String className, Set<String> fields, long epoch) {
+        Set<String> noted = this.reloadedWith.getOrDefault(className, Set.of());
+        if (noted.containsAll(fields)) {
+            return true;
+        }
+        Map<String, Long> dropped = this.droppedAt.getOrDefault(className, Map.of());
+        Set<String> back = new TreeSet<>();
+        for (String field : fields) {
+            if (noted.contains(field)) {
+                continue;
+            }
+            Long at = dropped.get(field);
+            if (epoch < 0 || at == null || at != epoch) {
+                return false;
+            }
+            back.add(field);
+        }
+        this.noteReloadedWith(className, back);
+        return true;
     }
 
     public void launchChanged() {
@@ -606,7 +641,21 @@ public final class ClassRebuilder {
                             type.getName());
                 }
             }
-            FieldHolders.carryOver(prepared.splits().keySet());
+
+            AtomicReference<@Nullable Throwable> threw = new AtomicReference<>();
+            Games.getNow().runOnGameAndWait(() -> {
+                try {
+                    FieldHolders.carryOver(prepared.splits().keySet());
+                } catch (RuntimeException | LinkageError e) {
+                    threw.set(e);
+                }
+            });
+            if (threw.get() instanceof RuntimeException failed) {
+                throw failed;
+            }
+            if (threw.get() instanceof LinkageError failed) {
+                throw failed;
+            }
             installed = System.nanoTime();
             riding = BatchRider.takeFrom(this.rider, prepared.splits().keySet());
 

@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 
 abstract class JarSheet<P> extends Sheet {
     private final Runnable onChange;
+    private boolean picked = true;
     private final Runnable onCancel;
     private @Nullable Path jar;
     private CompletableFuture<P> reading = new CompletableFuture<>();
@@ -28,6 +29,11 @@ abstract class JarSheet<P> extends Sheet {
     }
 
     public void read(Path jar, CompletableFuture<P> dryRun) {
+        this.read(jar, dryRun, true);
+    }
+
+    public void read(Path jar, CompletableFuture<P> dryRun, boolean picked) {
+        this.picked = picked;
         this.jar = jar;
         this.reading = dryRun;
         this.preview = null;
@@ -50,8 +56,12 @@ abstract class JarSheet<P> extends Sheet {
     }
 
     protected void setButtons(@Nullable Push lead) {
-        this.buttons.clear().with(Kit.push(Lang.get("hotwire.button.pick_another"), this.onChange)
-                .active(this.preview != null), Kit.space());
+        this.buttons.clear();
+        if (this.picked) {
+            this.buttons.with(Kit.push(Lang.get("hotwire.button.pick_another"), this.onChange)
+                    .active(this.preview != null));
+        }
+        this.buttons.with(Kit.space());
         this.setLead(lead);
         if (lead != null) {
             this.buttons.with(lead);

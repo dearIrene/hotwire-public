@@ -140,6 +140,8 @@ public final class ReportWriter {
         return switch (refusal) {
             case Refusal.NotInstalled missing -> missing.mod() + " is not installed";
             case Refusal.Protected retained -> this.report.nameOf(retained.mod()) + " is needed by the game";
+            case Refusal.Staying staying -> this.report.nameOf(staying.mod())
+                    + " patches the graphics backend the game runs, and stays until the game closes";
             case Refusal.Breaks breaks -> this.report.nameOf(breaks.mod()) + " breaks "
                     + this.report.nameOf(breaks.other());
             case Refusal.MissingDependency missing -> this.report.nameOf(missing.mod()) + " needs "

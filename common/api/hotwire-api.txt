@@ -70,6 +70,7 @@ public abstract interface dev.moon.hotwire.api.HotwireApi
   public abstract dev.moon.hotwire.api.SwitchPreview dev.moon.hotwire.api.HotwireApi.previewOff(java.util.Collection<java.lang.String>)
   public abstract dev.moon.hotwire.api.SwitchPreview dev.moon.hotwire.api.HotwireApi.previewOn(java.util.Collection<java.lang.String>)
   public abstract dev.moon.hotwire.api.SwitchProgress dev.moon.hotwire.api.HotwireApi.getProgress()
+  public abstract dev.moon.hotwire.api.UrgentHotwire dev.moon.hotwire.api.HotwireApi.findUrgentHotwire()
   public abstract int dev.moon.hotwire.api.HotwireApi.getRevision()
   public abstract java.lang.String dev.moon.hotwire.api.HotwireApi.findNewerHotwire()
   public abstract java.lang.String dev.moon.hotwire.api.HotwireApi.findOwnName(java.lang.Class<?>)
@@ -94,8 +95,10 @@ public abstract interface dev.moon.hotwire.api.HotwireApi
   public abstract java.util.concurrent.CompletableFuture<java.nio.file.Path> dev.moon.hotwire.api.HotwireApi.writeReport(java.lang.String)
   public abstract java.util.concurrent.CompletableFuture<java.util.List<java.lang.String>> dev.moon.hotwire.api.HotwireApi.findStoreGameVersions()
   public abstract java.util.concurrent.CompletableFuture<java.util.Optional<dev.moon.hotwire.api.StoreProject>> dev.moon.hotwire.api.HotwireApi.findStoreProject(dev.moon.hotwire.api.StoreQuery,java.lang.String)
+  public abstract void dev.moon.hotwire.api.HotwireApi.hideUrgentNotice()
   public abstract void dev.moon.hotwire.api.HotwireApi.openDownloads()
   public abstract void dev.moon.hotwire.api.HotwireApi.openScreen()
+  public abstract void dev.moon.hotwire.api.HotwireApi.skipOnboarding()
   public default boolean dev.moon.hotwire.api.HotwireApi.hasRevision(int)
   public default java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.SwitchResult> dev.moon.hotwire.api.HotwireApi.fetchPack(dev.moon.hotwire.api.StoreKind,java.lang.String)
   public default java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.SwitchResult> dev.moon.hotwire.api.HotwireApi.queueForNextStart(java.lang.String)
@@ -336,3 +339,10 @@ public static final dev.moon.hotwire.api.SwitchResult$Kind
   public static final dev.moon.hotwire.api.SwitchResult$Kind dev.moon.hotwire.api.SwitchResult$Kind.FAILED
   public static final dev.moon.hotwire.api.SwitchResult$Kind dev.moon.hotwire.api.SwitchResult$Kind.NEEDS_REOPEN
   public static final dev.moon.hotwire.api.SwitchResult$Kind dev.moon.hotwire.api.SwitchResult$Kind.REFUSED
+public final dev.moon.hotwire.api.UrgentHotwire
+  public dev.moon.hotwire.api.UrgentHotwire(java.lang.String,java.lang.String)
+  public final boolean dev.moon.hotwire.api.UrgentHotwire.equals(java.lang.Object)
+  public final int dev.moon.hotwire.api.UrgentHotwire.hashCode()
+  public final java.lang.String dev.moon.hotwire.api.UrgentHotwire.toString()
+  public java.lang.String dev.moon.hotwire.api.UrgentHotwire.message()
+  public java.lang.String dev.moon.hotwire.api.UrgentHotwire.version()

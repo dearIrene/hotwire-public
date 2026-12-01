@@ -286,24 +286,34 @@ public final class StoreJars {
     }
 
     public List<ModAdder.Result> queueForNextStart(List<Path> jars, List<String> projects,
-            List<PendingChange> pending) {
+            Supplier<List<PendingChange>> pending) {
+        return this.tellQueued(jars, projects, this.prepareForNextStart(jars), pending);
+    }
+
+    List<ModAdder.Result> prepareForNextStart(List<Path> jars) {
         List<ModAdder.Result> results = new ArrayList<>();
-        for (int i = 0; i < jars.size(); i++) {
-            this.projects.put(jars.get(i), projects.get(i));
-            results.add(this.changes.queueAdd(jars.get(i)));
+        for (Path jar : jars) {
+            results.add(this.changes.queueAdd(jar));
         }
 
         Map<String, String> dropped = this.changes.checkQueue();
         for (int i = 0; i < jars.size(); i++) {
-            ModAdder.Result queued = results.get(i);
-            if (queued instanceof ModAdder.Result.Queued one && dropped.containsKey(one.id())) {
-                queued = new ModAdder.Result.Refused(dropped.get(one.id()));
-                results.set(i, queued);
+            if (results.get(i) instanceof ModAdder.Result.Queued one && dropped.containsKey(one.id())) {
+                results.set(i, new ModAdder.Result.Refused(dropped.get(one.id())));
             }
+        }
+        return results;
+    }
+
+    List<ModAdder.Result> tellQueued(List<Path> jars, List<String> projects, List<ModAdder.Result> results,
+            Supplier<List<PendingChange>> pending) {
+        for (int i = 0; i < jars.size(); i++) {
+            this.projects.put(jars.get(i), projects.get(i));
+            ModAdder.Result queued = results.get(i);
             boolean ok = queued instanceof ModAdder.Result.Queued;
             this.say.accept(ModAdder.describe(queued), !ok);
             if (ok) {
-                this.markQueued(jars.get(i), pending);
+                this.markQueued(jars.get(i), pending.get());
             }
         }
         return results;

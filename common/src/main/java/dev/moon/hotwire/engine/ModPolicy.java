@@ -126,6 +126,32 @@ public final class ModPolicy {
         }
     }
 
+    private static final SwitchPlanner.Versions VERSIONS = new SwitchPlanner.Versions() {
+        @Override
+        public boolean matches(String version, List<String> ranges) {
+            return satisfies(version, ranges);
+        }
+
+        @Override
+        public boolean isNamedBy(String version, List<String> ranges) {
+            return ModPolicy.isNamedBy(version, ranges);
+        }
+    };
+
+    public static boolean isNamedBy(String version, List<String> ranges) {
+        try {
+            Version parsed = Version.parse(version);
+            for (String range : ranges) {
+                if (VersionPredicate.parse(range).test(parsed)) {
+                    return true;
+                }
+            }
+            return ranges.isEmpty();
+        } catch (VersionParsingException e) {
+            return false;
+        }
+    }
+
     public static ModManifest.Environment getSide() {
         return FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT
                 ? ModManifest.Environment.CLIENT : ModManifest.Environment.SERVER;
@@ -176,7 +202,7 @@ public final class ModPolicy {
         graph.getIds().stream().filter(ModPolicy::isGuarded).forEach(guarded::add);
         guarded.addAll(findNeededByUnread(graph.getIds()));
         SwitchPlanner planner = new SwitchPlanner(graph, new SwitchPlanner.Settings(nestedJars,
-                findBuiltIn(graph.getIds()), guarded, ModPolicy::satisfies,
+                findBuiltIn(graph.getIds()), guarded, VERSIONS,
                 seenUses != null ? seenUses : KnownUses.NONE, ModPolicy::isStaying,
                 mod -> !back.contains(mod) && isGone(mod)));
 

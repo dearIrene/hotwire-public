@@ -12,6 +12,7 @@ import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.engine.DevSetups;
 import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.engine.InstalledMods;
+import dev.moon.hotwire.engine.InstanceFolder;
 import dev.moon.hotwire.engine.JvmParts;
 import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.engine.ModPolicy;
@@ -36,6 +37,7 @@ import dev.moon.hotwire.fabric.registration.LiveConnections;
 import dev.moon.hotwire.fabric.registration.MixinPlugins;
 
 import dev.moon.hotwire.fabric.registration.NetworkHandlers;
+import dev.moon.hotwire.fabric.registration.PixelState;
 
 import dev.moon.hotwire.fabric.registration.RegistryEntries;
 import dev.moon.hotwire.fabric.registration.RegistryHolders;
@@ -60,6 +62,7 @@ import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.FinalWrites;
 import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.InitHookReplay;
+import dev.moon.hotwire.redefine.InitHookRuns;
 import dev.moon.hotwire.redefine.Linker;
 import dev.moon.hotwire.redefine.LoadedClassBytes;
 import dev.moon.hotwire.redefine.ReplacedStatics;
@@ -86,6 +89,7 @@ import dev.moon.hotwire.report.HotwireLog;
 import dev.moon.hotwire.report.LoggedFaults;
 import dev.moon.hotwire.report.StartTimes;
 import dev.moon.hotwire.seam.Games;
+import dev.moon.hotwire.store.PrismIndex;
 import dev.moon.hotwire.switching.BestTimes;
 import dev.moon.hotwire.switching.ModMixins;
 import dev.moon.hotwire.switching.ModSwitcher;
@@ -346,7 +350,7 @@ final class EngineStart {
         }
     }
 
-    private static @Nullable Path findSwapperJar(UpdateFolders folders) {
+    static @Nullable Path findSwapperJar(UpdateFolders folders) {
         Path known = findHotwireJarIfKnown();
         if (known != null && Files.isRegularFile(known)) {
             return known;
@@ -407,7 +411,7 @@ final class EngineStart {
         Progress progress = new Progress();
         LoggedFaults.install();
         GameReports reports = new GameReports(installed::nameOf, new MachineDetails());
-        UpdateFolders folders = UpdateFolders.ofMods(ModsFolder.find(loader));
+        UpdateFolders folders = InstanceFolder.findUpdateFolders(ModsFolder.find(loader));
         UpdateQueue queue = new UpdateQueue(folders.queueFile());
         SwitchHistory.open(loader.getConfigDir().resolve("hotwire/history.json"));
         BestTimes.open(loader.getConfigDir().resolve("hotwire/records.txt"));
@@ -437,6 +441,8 @@ final class EngineStart {
             HotwireEngine made = engine;
             ElementLook.useMods(made::findSwitchable);
             parts.runner().getSwitcher().prepareLookWith(() -> parts.runner().prepareLook());
+            SoundRestart.findChangedWith(parts.runner().getSwitcher()::findChangedBy);
+            InitHookRuns.runAsAtStartWith(PixelState::runAsAtStart);
             new SwapAtClose(queue, folders, findHotwireJar()).arm();
             QuietThreads.install();
             laps.endLap("look, swap at close, quiet threads");
@@ -526,8 +532,10 @@ final class EngineStart {
                 started.checkQueueAfterOff();
             });
             ready.runner().setBeforeOn(started.getDisabled()::restore);
+            ready.adds().setBeforeOn(started.getDisabled()::restore);
         }
         CrashReports.watch(engine.getTasks(), engine.getZips());
+        engine.getTasks().run("Prism's notes", PrismIndex::putBackUnused);
         laps.endLap("crash guards and notices");
         return engine;
     }

@@ -1,6 +1,8 @@
 package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.add.ModAdder;
+import dev.moon.hotwire.add.WorldBackups;
+import dev.moon.hotwire.api.Reason;
 import dev.moon.hotwire.api.SwitchResult;
 import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.config.HotwireSettings;
@@ -27,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -105,11 +108,15 @@ final class SwitchRequests {
                 false));
     }
 
-    private @Nullable CheckedResult turnOnBringingBack(SwitchRunner runner, List<String> ids) {
+    private @Nullable CheckedResult turnOnBringingBack(SwitchRunner runner, List<String> ids,
+            List<ModAdder.Result> brought, boolean told) {
         List<String> back = this.orderByNeeds(ids.stream().filter(this.disabled::isDisabledSinceStart).toList());
         for (String id : back) {
             ModAdder.Result added = this.disabled.enableNow(id, this.engine.getChanges()::addNow);
-            this.say.show(ModAdder.describe(added), !(added instanceof ModAdder.Result.Added), "");
+            brought.add(added);
+            if (told) {
+                this.say.show(ModAdder.describe(added), !(added instanceof ModAdder.Result.Added), "");
+            }
         }
         List<String> rest = ids.stream().filter(id -> !back.contains(id)).toList();
         return rest.isEmpty() ? null : runner.turnOn(rest);
@@ -165,8 +172,8 @@ final class SwitchRequests {
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
-    void run(Function<SwitchRunner, CheckedResult> work) {
-        this.run(work, false, List.of(), false, false);
+    CompletableFuture<SwitchResult> run(Function<SwitchRunner, CheckedResult> work) {
+        return this.run(work, false, List.of(), false, false);
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
@@ -218,6 +225,11 @@ final class SwitchRequests {
                     Notices.show(Lang.get("hotwire.switch.stayed_on.title"), Lang.get("hotwire.switch.stayed_on",
                             stayed.stream().map(this.installed::nameOf).collect(Collectors.joining(", "))));
                 }
+            } else if (off && current != null && result.result() instanceof ModSwitcher.Result.Refused refused
+                    && isStayingOnly(refused.plan(), ids)) {
+                LOGGER.info("[Hotwire] {}", said);
+                current.offerReopen(ReopenPanel.Offer.ofNextStart(ids, PlayerMessages.joinNames(ids,
+                        this.installed::nameOf), said));
             } else if (off && !ids.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed failed
                     && failed.cause().isRestartOnly() && current != null) {
                 LOGGER.info("[Hotwire] {}", said);
@@ -250,12 +262,18 @@ final class SwitchRequests {
                 }
             }
             this.engine.refreshScreen();
-            EngineApi.endSwitch(this.engine, ended, EngineApi.toResult(result.result(), said, result.faults()));
+
+            SwitchResult answer = EngineApi.toResult(result.result(), said, result.faults());
+            EngineApi.endSwitch(this.engine, ended, !stayed.isEmpty() && answer.reason() == Reason.NONE
+                    ? answer.withReason(Reason.NEEDS_RESTART) : answer);
         }).whenComplete((done, error) -> EngineApi.endIfFailed(this.engine, ended, error));
         return ended;
     }
 
     private void followInProfile(ModSwitcher.Result result) {
+        if (!this.settings.getSearchSetup().isEmpty()) {
+            return;
+        }
         if (result instanceof ModSwitcher.Result.Done done) {
             try {
                 this.engine.profiles.follow(done.plan().order(),
@@ -274,6 +292,11 @@ final class SwitchRequests {
         String listed = named.size() == 1 ? named.getFirst() : String.join(", ", named.subList(0, named.size() - 1))
                 + " and " + named.getLast();
         return Lang.get("hotwire.reopen.why.content_off", listed);
+    }
+
+    static boolean isStayingOnly(SwitchPlan plan, List<String> ids) {
+        return !ids.isEmpty() && plan.refusals().size() == ids.size() && plan.refusals().stream().allMatch(
+                one -> one instanceof SwitchPlan.Refusal.Staying staying && ids.contains(staying.mod()));
     }
 
     private String describeWhyAtStart(List<String> order, SwitchRunner runner) {
@@ -314,18 +337,37 @@ final class SwitchRequests {
     CompletableFuture<SwitchResult> switchWithReopen(SwitchRunner runner, boolean off, List<String> ids,
             boolean byPlayer) {
         CompletableFuture<SwitchResult> ended = EngineApi.beginSwitch(this.engine);
+        List<ModAdder.Result> brought = new CopyOnWriteArrayList<>();
+        WorldBackups.takeNotReopened();
         this.tasks.submit("save and switch", () -> {
             try {
                 return Optional.ofNullable(runSwitchWithReopen(runner, off, ids, byPlayer,
-                        on -> this.turnOnBringingBack(runner, on)));
+                        on -> this.turnOnBringingBack(runner, on, brought, byPlayer)));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("the switch was interrupted while the world closed or opened", e);
             }
         }, result -> {
-            String said = result.map(done -> PlayerMessages.describe(done.result(), this.installed::nameOf)
-                    + PlayerMessages.describe(done.check())).orElse(Lang.get("hotwire.reopen.world_open_again"));
-            this.say.show(said, result.map(done -> PlayerMessages.isBad(done.result())).orElse(false), "");
+            String notOpened = WorldBackups.takeNotReopened();
+            int faults = result.map(done -> done.faults().size()).orElse(0);
+
+            String said = (result.map(done -> PlayerMessages.describe(done.result(), this.installed::nameOf)
+                    + PlayerMessages.describe(done.check()) + PlayerMessages.describeFaults(done.result(), faults))
+                    .orElse(notOpened.isEmpty() ? Lang.get("hotwire.reopen.world_open_again") : "")
+                    + (byPlayer ? "" : brought.stream().filter(added -> !(added instanceof ModAdder.Result.Added))
+                            .map(added -> " " + ModAdder.describe(added)).collect(Collectors.joining()))
+                    + (notOpened.isEmpty() ? "" : " " + Lang.get("hotwire.reopen.not_reopened", notOpened))).strip();
+            boolean bad = faults > 0 || !notOpened.isEmpty()
+                    || result.map(done -> PlayerMessages.isBad(done.result())).orElse(false);
+            if (result.map(done -> done.result() instanceof ModSwitcher.Result.Failed failed
+                    ? FailureReports.isUnplanned(failed.cause()) : done.faults().size() > 0).orElse(false)) {
+                FailureReports.report(this.engine, Lang.get("hotwire.report.file.switch_failed"), said, !byPlayer);
+            }
+            if (byPlayer) {
+                this.say.show(said, bad, "");
+            } else {
+                LOGGER.info("[Hotwire] for the mod that asked: {}", said);
+            }
 
             result.ifPresent(done -> SwitchHistory.get().recordDone(done.result(), byPlayer
                     ? SwitchHistory.Cause.PLAYER : SwitchHistory.Cause.MOD, ""));
@@ -333,11 +375,32 @@ final class SwitchRequests {
                 result.ifPresent(done -> this.followInProfile(done.result()));
             }
             this.engine.refreshScreen();
-            EngineApi.endSwitch(this.engine, ended, result.map(done -> EngineApi.toResult(done.result(), said,
-                    done.faults()))
-                    .orElse(new SwitchResult(SwitchResult.Kind.DONE, List.of(), said)));
+            EngineApi.endSwitch(this.engine, ended, withBrought(result.map(done -> EngineApi.toResult(
+                    done.result(), said, done.faults()))
+                    .orElse(new SwitchResult(SwitchResult.Kind.DONE, List.of(), said)), brought,
+                    !notOpened.isEmpty()));
         }).whenComplete((done, error) -> EngineApi.endIfFailed(this.engine, ended, error));
         return ended;
+    }
+
+    static SwitchResult withBrought(SwitchResult switched, List<ModAdder.Result> brought, boolean worldClosed) {
+        List<String> all = new ArrayList<>(switched.switched());
+        List<String> now = new ArrayList<>(switched.appliedNow());
+        SwitchResult.Kind kind = switched.kind();
+        Reason reason = switched.reason();
+        for (ModAdder.Result added : brought) {
+            SwitchResult one = EngineApi.toResult(added);
+            one.switched().stream().filter(id -> !all.contains(id)).forEach(all::add);
+            one.switched().stream().filter(id -> !now.contains(id)).forEach(now::add);
+            if (kind == SwitchResult.Kind.DONE && !one.isDone()) {
+                kind = one.kind();
+                reason = one.reason();
+            }
+        }
+        if (worldClosed && reason == Reason.NONE) {
+            reason = Reason.FAULTS;
+        }
+        return new SwitchResult(kind, reason, all, switched.message(), now, switched.atNextStart());
     }
 
     static @Nullable CheckedResult runSwitchWithReopen(SwitchRunner runner, boolean off, List<String> ids,

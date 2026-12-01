@@ -138,6 +138,8 @@ public final class UpdateText {
                     new Object[] {nested.path()});
             case UpdateBlocker.AccessWidenerChanged widener -> say.apply("hotwire.update.blocker.widener",
                     new Object[0]);
+            case UpdateBlocker.NativeLibraryChanged library -> say.apply("hotwire.update.blocker.native",
+                    new Object[0]);
             case UpdateBlocker.BoundByDependents bound -> say.apply("hotwire.update.blocker.dependents",
                     new Object[] {String.join(", ", bound.mods())});
             case UpdateBlocker.Downgrade downgrade -> say.apply("hotwire.update.blocker.downgrade",
@@ -174,8 +176,8 @@ public final class UpdateText {
             case UpdateNotice.EntrypointRuns entrypoint -> say.apply("hotwire.update.note.entrypoint",
                     new Object[] {entrypoint.key()});
             case UpdateNotice.WidenerOpens widener -> say.apply("hotwire.update.note.widener", new Object[0]);
-            case UpdateNotice.SetupKept kept -> say.apply("hotwire.update.note.setup_kept", new Object[] {
-                kept.classes().stream().map(UpdateText::getSimpleName).collect(Collectors.joining(", "))});
+            case UpdateNotice.SetupCarried carried -> say.apply("hotwire.update.note.setup_kept", new Object[] {
+                carried.classes().stream().map(UpdateText::getSimpleName).collect(Collectors.joining(", "))});
             case UpdateNotice.AccessOpens access -> "";
             case UpdateNotice.AbstractsGained abstracts -> "";
             case UpdateNotice.ConstructorChains chains -> "";

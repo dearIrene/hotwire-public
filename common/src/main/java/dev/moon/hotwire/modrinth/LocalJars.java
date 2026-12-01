@@ -23,7 +23,10 @@ import org.slf4j.LoggerFactory;
 
 public final class LocalJars {
     private static final Logger LOGGER = LoggerFactory.getLogger(LocalJars.class);
-    private static final List<String> MODS = List.of("mods", ".minecraft/mods", "minecraft/mods");
+    private static final List<String> GAMES = List.of("", ".minecraft/", "minecraft/");
+
+    private static final List<String> OWN_FOLDERS = List.of("hotwire/store", "hotwire/replaced", "hotwire/added",
+            "hotwire/staging");
 
     private final @Nullable Path gameDir;
     private final List<Path> launcherHomes;
@@ -133,10 +136,18 @@ public final class LocalJars {
             List<Path> instances = new ArrayList<>(isNearRoot(home) ? List.<Path>of() : list(home));
             instances.addFirst(home);
             for (Path instance : instances) {
-                for (String mods : MODS) {
-                    Path folder = instance.resolve(mods);
+                for (String game : GAMES) {
+                    Path folder = instance.resolve(game + "mods");
                     if (Files.isDirectory(folder)) {
                         out.add(folder.normalize());
+                    }
+                    for (String own : OWN_FOLDERS) {
+                        Path folderOfOwn = instance.resolve(game + own);
+                        if (Files.isDirectory(folderOfOwn)) {
+                            out.add(folderOfOwn.normalize());
+                            list(folderOfOwn).stream().filter(Files::isDirectory)
+                                    .forEach(one -> out.add(one.normalize()));
+                        }
                     }
                 }
             }

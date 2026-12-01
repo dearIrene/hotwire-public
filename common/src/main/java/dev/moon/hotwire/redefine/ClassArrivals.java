@@ -59,6 +59,17 @@ public final class ClassArrivals {
         return found;
     }
 
+    public synchronized @Nullable List<Class<?>> peek() {
+        if (!this.listening) {
+            return null;
+        }
+        List<Class<?>> found = new ArrayList<>();
+        this.unsettled.forEach(defined -> this.addFound(defined, found, null));
+        this.arrived.forEach(defined -> this.addFound(defined, found, null));
+
+        return this.listening ? found : null;
+    }
+
     private void addFound(NewClass defined, List<Class<?>> found, @Nullable List<NewClass> later) {
         if (!this.loaded.test(defined.binaryName())) {
             if (later != null) {

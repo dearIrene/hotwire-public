@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,8 +22,14 @@ final class TakeCandidates {
     private int lastReached;
     private final ReflectedOwners reflected;
 
+    private volatile @Nullable Supplier<Class<?>[]> loaded;
+
     TakeCandidates(ReflectedOwners reflected) {
         this.reflected = reflected;
+    }
+
+    void readLoadedWith(Supplier<Class<?>[]> loaded) {
+        this.loaded = loaded;
     }
 
     void forgetObjects() {
@@ -83,7 +90,7 @@ final class TakeCandidates {
     }
 
     void beginWalk() {
-        this.reach = new CandidateReach(this.lastReached);
+        this.reach = new CandidateReach(this.lastReached, this.loaded);
         this.differed = 0;
     }
 
@@ -102,7 +109,7 @@ final class TakeCandidates {
 
         if (walked != null && !walked.equals(reached) && this.differed++ < 5) {
             LOGGER.warn("[Hotwire] candidates of a {} differ: {} once, {} afresh, {} walked",
-                    element.getClass().getName(), reached, new CandidateReach(0).find(element), walked);
+                    element.getClass().getName(), reached, new CandidateReach(0, this.loaded).find(element), walked);
         }
     }
 

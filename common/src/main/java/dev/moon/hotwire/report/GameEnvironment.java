@@ -62,7 +62,7 @@ public final class GameEnvironment {
         all.addAll(this.installed.getJarsByTopLevel().values());
         for (Path jar : all) {
             try {
-                if (FileHashes.findHashedSha1(jar) == null) {
+                if (Files.exists(jar) && FileHashes.findHashedSha1(jar) == null) {
                     FileHashes.findSha1(jar);
                     bytes += Files.size(jar);
                     count++;

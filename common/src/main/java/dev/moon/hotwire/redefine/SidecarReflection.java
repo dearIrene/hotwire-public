@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 
@@ -24,6 +25,20 @@ public final class SidecarReflection {
         if (Tripwire.isOfHiddenMod(type)) {
             throw new NoSuchMethodException(name + ": its mod is off");
         }
+    }
+
+    public static Class<?> forName(String name, Class<?> caller) throws ClassNotFoundException {
+        return forName(name, true, caller.getClassLoader(), caller);
+    }
+
+    public static Class<?> forName(String name, boolean initialize, @Nullable ClassLoader loader, Class<?> caller)
+            throws ClassNotFoundException {
+        Class<?> found = Class.forName(name, false, loader);
+        if (Tripwire.isOfHiddenMod(found)
+                && !Objects.equals(Tripwire.findOwner(found), Tripwire.findOwner(caller))) {
+            throw new ClassNotFoundException(name);
+        }
+        return initialize ? Class.forName(name, true, loader) : found;
     }
 
     public static Method getDeclaredMethod(Class<?> type, String name, Class<?>... params)
@@ -310,16 +325,35 @@ public final class SidecarReflection {
 
     private static MethodHandle openAsCaller(IllegalAccessException refused, Unreflect unreflect)
             throws IllegalAccessException {
-        Class<?> caller = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames
+        Class<?> caller = StackWalker.getInstance(Set.of(StackWalker.Option.RETAIN_CLASS_REFERENCE,
+                StackWalker.Option.SHOW_HIDDEN_FRAMES)).walk(frames -> frames
                 .map(StackWalker.StackFrame::getDeclaringClass)
-                .filter(type -> type != SidecarReflection.class).findFirst().orElse(null));
+                .filter(type -> type != SidecarReflection.class && type.getClassLoader() != null).findFirst()
+                .orElse(null));
         if (caller == null) {
             throw refused;
         }
         try {
             return unreflect.open(MethodHandles.privateLookupIn(caller, MethodHandles.lookup()));
         } catch (IllegalAccessException notAllowed) {
-            throw refused;
+            if (!caller.isHidden()) {
+                throw refused;
+            }
+        }
+        try {
+            return unreflect.open(MethodHandles.privateLookupIn(caller.getNestHost(), MethodHandles.lookup()));
+        } catch (IllegalAccessException notAllowed) {
+            Class<?> shown = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames
+                    .map(StackWalker.StackFrame::getDeclaringClass)
+                    .filter(type -> type != SidecarReflection.class).findFirst().orElse(null));
+            if (shown == null) {
+                throw refused;
+            }
+            try {
+                return unreflect.open(MethodHandles.privateLookupIn(shown, MethodHandles.lookup()));
+            } catch (IllegalAccessException stillNot) {
+                throw refused;
+            }
         }
     }
 

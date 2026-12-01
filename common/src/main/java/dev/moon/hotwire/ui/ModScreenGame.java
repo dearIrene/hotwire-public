@@ -51,6 +51,10 @@ public interface ModScreenGame {
 
     void turnOn(List<String> ids);
 
+    default String findOnWarning(List<String> ids) {
+        return "";
+    }
+
     default void prepareAhead(List<String> ids, boolean off) {
     }
 
@@ -101,6 +105,13 @@ public interface ModScreenGame {
 
     default String describeOthers() {
         return "";
+    }
+
+    default String describeWorldBackups() {
+        return "";
+    }
+
+    default void openWorldBackups() {
     }
 
     default List<SharedChange> findHostChanges() {
@@ -231,13 +242,6 @@ public interface ModScreenGame {
     }
 
     default void markChoicesMade() {
-    }
-
-    default boolean isOwnerNoteSeen() {
-        return true;
-    }
-
-    default void markOwnerNoteSeen() {
     }
 
     default String findDescription(String id) {

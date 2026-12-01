@@ -30,7 +30,9 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
@@ -68,10 +70,15 @@ public final class UpdateCheck {
 
     private volatile Map<String, String> projectById = Map.of();
     private volatile Map<String, Path> namedJars = Map.of();
+    private volatile Set<String> namedHashes = Set.of();
     private volatile long nameAgainAt;
     private final AtomicBoolean naming = new AtomicBoolean();
 
-    private record OfferMatch(Map<String, Path> jars, long atNanos, List<UpdateOffer> offers) {
+    private record OfferMatch(Map<String, Path> jars, long atNanos, List<UpdateOffer> offers, String asked) {
+    }
+
+    private static String describeAsked() {
+        return Channel.findAllowed() + " " + ignoredUpdates.get();
     }
 
     public UpdateCheck(InstalledMods installed) {
@@ -135,6 +142,8 @@ public final class UpdateCheck {
         Map<String, Path> files = new LinkedHashMap<>();
         Map<String, String> idByName = nameEach(jars, files);
         Map<String, String> hashByName = FileHashes.findSha512ByName(files);
+        this.namedHashes = hashByName.values().stream().map(hash -> hash.toLowerCase(Locale.ROOT))
+                .collect(Collectors.toUnmodifiableSet());
         UpdateMemory memory = UpdateMemory.read(this.findMemoryFile());
         Map<String, String> named = new HashMap<>();
         Map<String, String> unheard = new HashMap<>();
@@ -164,6 +173,24 @@ public final class UpdateCheck {
         }
     }
 
+    public void nameInstalledNow() {
+        if (this.naming.compareAndSet(false, true)) {
+            try {
+                this.nameJars(this.installed.getJarsByTopLevel());
+            } finally {
+                this.naming.set(false);
+            }
+        }
+    }
+
+    public Set<String> getNamedProjects() {
+        return Set.copyOf(this.projectById.values());
+    }
+
+    public Set<String> getNamedHashes() {
+        return this.namedHashes;
+    }
+
     public long findWaitSeconds() {
         return this.client.findWaitSeconds();
     }
@@ -175,7 +202,7 @@ public final class UpdateCheck {
     public List<UpdateOffer> findRecent() throws IOException {
         OfferMatch last = this.lastFound;
         if (last != null && System.nanoTime() - last.atNanos() < RECENT_NANOS
-                && last.jars().equals(this.installed.getJarsByTopLevel())) {
+                && last.jars().equals(this.installed.getJarsByTopLevel()) && last.asked().equals(describeAsked())) {
             return last.offers();
         }
         return this.find();
@@ -209,7 +236,7 @@ public final class UpdateCheck {
         long now = System.currentTimeMillis();
         installedSince.forEach(project -> memory.markCurrent(project, now));
         memory.retain(hashByName.values());
-        Map<String, ModrinthClient.Version> newest = this.recall(memory, hashByName);
+        Map<String, ModrinthClient.Version> newest = this.recall(memory, hashByName, idByName);
         Set<String> known = new HashSet<>();
         Map<String, String> ids = new HashMap<>();
         newest.forEach((name, version) -> {
@@ -236,19 +263,20 @@ public final class UpdateCheck {
         }
         this.newlyFound.addAndGet(fresh);
         memory.write();
-        this.lastFound = new OfferMatch(Map.copyOf(jars), System.nanoTime(), List.copyOf(found));
+        this.lastFound = new OfferMatch(Map.copyOf(jars), System.nanoTime(), List.copyOf(found), describeAsked());
         return found;
     }
 
-    private Map<String, ModrinthClient.Version> recall(UpdateMemory memory, Map<String, String> hashByName)
-            throws IOException {
+    private Map<String, ModrinthClient.Version> recall(UpdateMemory memory, Map<String, String> hashByName,
+            Map<String, String> idByName) throws IOException {
         Set<String> projects = memory.findProjects();
         Map<String, String> stamps = projects.isEmpty() ? Map.of() : this.client.findChanges(projects);
         Map<String, String> ask = memory.findToAsk(hashByName, stamps, Instant.now());
         if (!ask.isEmpty()) {
             Map<String, ModrinthClient.Version> answered = new HashMap<>(this.client.findNewest(ask,
                     Channel.findAllowed()));
-            this.keepFromGoingBack(answered, ask);
+            this.preventGoingBack(answered, ask);
+            this.askByName(answered, ask, idByName);
             Set<String> unstamped = new HashSet<>();
             answered.values().forEach(version -> {
                 if (!stamps.containsKey(version.projectId())) {
@@ -282,6 +310,51 @@ public final class UpdateCheck {
         return newest;
     }
 
+    private static final Pattern COPY_MARK = Pattern.compile("\\s*\\(\\d+\\)\\.jar$");
+
+    private void askByName(Map<String, ModrinthClient.Version> answered, Map<String, String> ask,
+            Map<String, String> idByName) {
+        ModrinthClient own = this.client.asOwn();
+        ask.forEach((name, hash) -> {
+            String id = idByName.get(name);
+            if (answered.containsKey(name) || id == null) {
+                return;
+            }
+            try {
+                ModrinthClient.Version newer = findNewerByFile(own.findVersions(ModrinthClient.Kind.MOD, id), name,
+                        Channel::allows);
+                if (newer != null) {
+                    answered.put(name, newer);
+                    LOGGER.info("[Hotwire] Modrinth does not know {}'s bytes; its project {} has the file by name,"
+                            + " and {} is newer", name, id, newer.number());
+                }
+            } catch (IOException | RuntimeException e) {
+                LOGGER.debug("[Hotwire] no project named {} answers for {}: {}", id, name, e.toString());
+            }
+        });
+    }
+
+    static ModrinthClient.@Nullable Version findNewerByFile(List<ModrinthClient.Version> newestFirst, String jarName,
+            Predicate<ModrinthClient.Version> allowed) {
+        String wanted = cleanFileName(jarName);
+        ModrinthClient.Version mine = newestFirst.stream()
+                .filter(version -> cleanFileName(version.fileName()).equals(wanted)).findFirst().orElse(null);
+        if (mine == null) {
+            return null;
+        }
+        for (ModrinthClient.Version version : newestFirst) {
+            if (allowed.test(version) && version.published().compareTo(mine.published()) > 0) {
+                return version;
+            }
+        }
+        return null;
+    }
+
+    static String cleanFileName(String name) {
+        String file = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
+        return COPY_MARK.matcher(file).replaceFirst(".jar").toLowerCase(Locale.ROOT);
+    }
+
     public int takeNewlyFound() {
         return this.newlyFound.getAndSet(0);
     }
@@ -298,7 +371,7 @@ public final class UpdateCheck {
         return this.idByProject;
     }
 
-    private void keepFromGoingBack(Map<String, ModrinthClient.Version> answered, Map<String, String> ask)
+    private void preventGoingBack(Map<String, ModrinthClient.Version> answered, Map<String, String> ask)
             throws IOException {
         if (answered.isEmpty() || Channel.findAllowed().contains("alpha")) {
             return;
@@ -465,8 +538,13 @@ public final class UpdateCheck {
     public List<Path> fetchWithNeeds(UpdateOffer offer, Consumer<String> saying) throws IOException {
         List<Path> jars = new ArrayList<>();
         Set<String> seen = new HashSet<>();
+
+        Map<String, String> pinned = offer.requiredProjects().isEmpty() ? Map.of()
+                : this.client.findVersions(ModrinthClient.Kind.MOD, offer.projectId()).stream()
+                        .filter(version -> version.id().equals(offer.versionId())).findFirst()
+                        .map(ModrinthClient.Version::requiredVersions).orElse(Map.of());
         for (String needed : offer.requiredProjects()) {
-            this.fetchNeeded(needed, offer.name(), seen, jars, saying);
+            this.fetchNeeded(needed, pinned.get(needed), offer.name(), seen, jars, saying);
         }
         saying.accept(Lang.get("hotwire.updates.getting", offer.name(), offer.newVersion()));
         Path fetched = this.fetch(offer);
@@ -475,8 +553,8 @@ public final class UpdateCheck {
         return jars;
     }
 
-    private void fetchNeeded(String projectId, String neededBy, Set<String> seen, List<Path> into,
-            Consumer<String> saying) throws IOException {
+    private void fetchNeeded(String projectId, @Nullable String pinned, String neededBy, Set<String> seen,
+            List<Path> into, Consumer<String> saying) throws IOException {
         if (!seen.add(projectId) || this.isInstalled(projectId)) {
             return;
         }
@@ -491,9 +569,10 @@ public final class UpdateCheck {
             }
             throw new IOException(Lang.get("hotwire.store.needs_no_version", project.title()));
         }
-        ModrinthClient.Version newest = Channel.pick(versions);
+        ModrinthClient.Version newest = versions.stream().filter(version -> version.id().equals(pinned))
+                .findFirst().orElseGet(() -> Channel.pick(versions));
         for (String deeper : newest.requiredProjects()) {
-            this.fetchNeeded(deeper, project.title(), seen, into, saying);
+            this.fetchNeeded(deeper, newest.requiredVersions().get(deeper), project.title(), seen, into, saying);
         }
         saying.accept(Lang.get("hotwire.updates.getting_needed", project.title(), neededBy));
         into.add(this.write(newest));

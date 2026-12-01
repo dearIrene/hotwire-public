@@ -88,8 +88,8 @@ public record UpdatePlan(String modId, String runningVersion, String incomingVer
             }
         }
 
-        record SetupKept(List<String> classes) implements UpdateNotice {
-            public SetupKept {
+        record SetupCarried(List<String> classes) implements UpdateNotice {
+            public SetupCarried {
                 classes = List.copyOf(classes);
             }
         }
@@ -108,6 +108,7 @@ public record UpdatePlan(String modId, String runningVersion, String incomingVer
                 case ComponentAdded c -> UpdateTier.NEXT_START;
                 case NestedJarChanged n -> UpdateTier.RESTART_MOD;
                 case AccessWidenerChanged a -> UpdateTier.NEXT_START;
+                case NativeLibraryChanged n -> UpdateTier.NEXT_START;
                 case BoundByDependents b -> UpdateTier.NEXT_START;
                 case Downgrade d -> UpdateTier.NEXT_START;
                 case DependencyUnmet u -> UpdateTier.NEXT_START;
@@ -146,6 +147,9 @@ public record UpdatePlan(String modId, String runningVersion, String incomingVer
         }
 
         record AccessWidenerChanged() implements UpdateBlocker {
+        }
+
+        record NativeLibraryChanged(String path) implements UpdateBlocker {
         }
 
         record BoundByDependents(Set<String> mods) implements UpdateBlocker {

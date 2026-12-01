@@ -3,6 +3,7 @@ package dev.moon.hotwire.engine;
 import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.api.SwitchResult;
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.modrinth.ModrinthClient;
 import dev.moon.hotwire.seam.Games;
@@ -25,13 +26,15 @@ final class SelfUpdateRequests {
     private final Supplier<@Nullable ModScreen> screen;
     private final BiConsumer<String, Boolean> say;
     private final EngineGame units;
+    private final Tasks tasks;
 
     private boolean toldInChat;
 
-    private @Nullable List<PendingChange> waiting;
+    private @Nullable Supplier<List<PendingChange>> waiting;
 
     SelfUpdateRequests(StoreJars jars, Supplier<@Nullable ModScreen> screen, BiConsumer<String, Boolean> say,
-            EngineGame units) {
+            EngineGame units, Tasks tasks) {
+        this.tasks = tasks;
         this.units = units;
         this.jars = jars;
         this.screen = screen;
@@ -45,7 +48,7 @@ final class SelfUpdateRequests {
                 current.showNewerHotwire();
             }
             this.showInChat();
-            List<PendingChange> asked = this.waiting;
+            Supplier<List<PendingChange>> asked = this.waiting;
             if (asked != null) {
                 this.waiting = null;
                 this.updateAtNextStart(asked, null);
@@ -59,7 +62,7 @@ final class SelfUpdateRequests {
     }
 
     void showInChat() {
-        UrgentUpdate urgent = this.units.findUrgent();
+        UrgentUpdate urgent = EngineApi.isUrgentSilenced() ? null : this.units.findUrgent();
         String newer = this.findNewer();
         if (this.toldInChat || (newer.isEmpty() && urgent == null)
                 || !this.units.showUpdateInChat(urgent != null ? urgent.version() : newer, urgent != null)) {
@@ -78,7 +81,8 @@ final class SelfUpdateRequests {
         return this.check.getChanges();
     }
 
-    void updateAtNextStart(List<PendingChange> pending, @Nullable CompletableFuture<SwitchResult> done) {
+    @SuppressWarnings("FutureReturnValueIgnored")
+    void updateAtNextStart(Supplier<List<PendingChange>> pending, @Nullable CompletableFuture<SwitchResult> done) {
         ModrinthClient.Version newer = this.check.getNewer();
         if (newer == null) {
             if (done != null) {
@@ -103,8 +107,8 @@ final class SelfUpdateRequests {
         Thread.ofPlatform().name("hotwire-self-update-fetch").daemon().start(() -> {
             try {
                 Path jar = this.check.fetch(newer);
-                Games.getNow().runOnGame(() -> {
-                    ModAdder.Result queued = this.jars.queueForNextStart(List.of(jar), List.of(newer.projectId()),
+                this.tasks.submit("self-update", () -> this.jars.prepareForNextStart(List.of(jar)), staged -> {
+                    ModAdder.Result queued = this.jars.tellQueued(List.of(jar), List.of(newer.projectId()), staged,
                             pending).getFirst();
                     ModScreen current = this.screen.get();
                     if (current != null && queued instanceof ModAdder.Result.Queued) {
@@ -115,6 +119,10 @@ final class SelfUpdateRequests {
                                 ? new SwitchResult(SwitchResult.Kind.DONE, List.of(), ModAdder.describe(queued),
                                         List.of(), List.of(GameNames.HOTWIRE))
                                 : EngineApi.toResult(queued));
+                    }
+                }).whenComplete((ignored, error) -> {
+                    if (error != null && done != null) {
+                        done.complete(new SwitchResult(SwitchResult.Kind.FAILED, List.of(), String.valueOf(error)));
                     }
                 });
             } catch (IOException | RuntimeException e) {

@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric.registration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
@@ -22,8 +23,16 @@ public final class OffKeyBindings {
 
     public KeyMapping[] withRemoved(KeyMapping[] all) {
         List<KeyMapping> out = new ArrayList<>(Arrays.asList(all));
+        Set<String> names = new HashSet<>();
+        for (KeyMapping binding : all) {
+            names.add(binding.getName());
+        }
         synchronized (this.removed) {
-            out.addAll(this.removed);
+            for (KeyMapping binding : this.removed) {
+                if (names.add(binding.getName())) {
+                    out.add(binding);
+                }
+            }
         }
         return out.toArray(KeyMapping[]::new);
     }

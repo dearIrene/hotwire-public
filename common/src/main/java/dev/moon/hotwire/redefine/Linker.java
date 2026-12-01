@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
@@ -112,6 +113,8 @@ public final class Linker {
 
     private static volatile WidenerUses.Openings openings = WidenerUses.Openings.NONE;
     private static final Set<String> ADDED_CONSTRUCTORS = ConcurrentHashMap.newKeySet();
+
+    private static volatile Supplier<Set<String>> adopted = Set::of;
 
     private Linker() {
     }
@@ -573,6 +576,14 @@ public final class Linker {
         return Set.copyOf(ADDED_CONSTRUCTORS);
     }
 
+    public static void useAdopted(Supplier<Set<String>> classes) {
+        adopted = classes;
+    }
+
+    public static Set<String> getAdopted() {
+        return adopted.get();
+    }
+
     static CallSite bootstrapMethod(MethodHandles.Lookup caller, String name, MethodType type)
             throws ReflectiveOperationException {
         return SidecarCallSites.bind(getHostOf(caller.lookupClass()),
@@ -591,6 +602,10 @@ public final class Linker {
         try {
             handle = LinkerLookups.findMember(caller, name, type, owner, kind);
         } catch (IllegalAccessException notPublic) {
+            if (kind == VIRTUAL && notPublic.getCause() instanceof IncompatibleClassChangeError) {
+                return bootstrapMoved(caller, name, type, owner.getName(), name,
+                        type.dropParameterTypes(0, 1).toMethodDescriptorString(), 0);
+            }
             MethodHandles.Lookup host = MethodHandles.privateLookupIn(getHostOf(caller.lookupClass()),
                     MethodHandles.lookup());
             try {

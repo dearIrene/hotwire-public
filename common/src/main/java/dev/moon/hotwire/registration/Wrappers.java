@@ -24,6 +24,8 @@ public final class Wrappers {
 
     private static final int BUDGET = 5_000;
 
+    private static final int NEAR_STEPS = 2;
+
     private final IdentityHashMap<Object, Integer> barren = new IdentityHashMap<>();
 
     private final List<Object> open = new ArrayList<>();
@@ -34,6 +36,8 @@ public final class Wrappers {
     private long lookedAt;
     private int overBudget;
     private int budget;
+
+    private int steps = LookRoots.WRAPPER_STEPS;
 
     private boolean reached;
 
@@ -171,15 +175,24 @@ public final class Wrappers {
         this.reach(item, this.barren);
         if (this.budget <= 0) {
             this.overBudget++;
-            this.barren.put(item, LookRoots.WRAPPER_STEPS);
+            this.barren.put(item, this.steps);
             return null;
         }
         return this.reached ? this.reachedMod : null;
     }
 
+    @Nullable String findNear(Object item, List<String> mods) {
+        this.steps = NEAR_STEPS;
+        try {
+            return this.find(item, mods);
+        } finally {
+            this.steps = LookRoots.WRAPPER_STEPS;
+        }
+    }
+
     @SuppressWarnings("ReferenceEquality")
     private int reach(@Nullable Object value, IdentityHashMap<Object, Integer> known) {
-        int further = LookRoots.WRAPPER_STEPS - this.open.size();
+        int further = this.steps - this.open.size();
 
         if (value instanceof Enum<?> constant) {
             String owner = findThereFor(constant.getDeclaringClass(), this.mods);
@@ -288,12 +301,17 @@ public final class Wrappers {
     private int reachThroughAField(Object value, IdentityHashMap<Object, Integer> known) {
         int rests = NONE_OPEN;
         boolean isOfTheMods = this.isOfTheMods(value.getClass());
+        boolean asked = this.open.size() == 1;
         for (FieldSlots.Slot field : Fields.getReferenceFields(value.getClass(), false)) {
             if (!isOfTheMods && this.isOfTheMods(field.getType()) && this.isAddedByTheirMixin(field)) {
                 continue;
             }
             try {
-                rests = Math.min(rests, this.reach(field.get(value), known));
+                Object inside = field.get(value);
+                if (asked && isRegistry(inside)) {
+                    continue;
+                }
+                rests = Math.min(rests, this.reach(inside, known));
                 if (this.reached) {
                     return NONE_OPEN;
                 }
@@ -302,6 +320,10 @@ public final class Wrappers {
         }
         this.reached = false;
         return rests;
+    }
+
+    static boolean isRegistry(@Nullable Object inside) {
+        return inside instanceof Collection<?> || inside instanceof Map<?, ?>;
     }
 
     private static volatile Function<String, Set<String>> targetsOf = mod -> Set.of();

@@ -37,7 +37,31 @@ public final class FreezeDump {
 
     private static boolean dumped;
 
+    private static volatile Runnable saveWorld = () -> { };
+    private static final long SAVE_WAIT_MS = 30_000;
+
     private FreezeDump() {
+    }
+
+    public static void saveWorldWith(Runnable save) {
+        saveWorld = save;
+    }
+
+    private static void saveBeforeHalt() {
+        Thread save = new Thread(() -> {
+            try {
+                saveWorld.run();
+            } catch (RuntimeException | LinkageError e) {
+                LOGGER.warn("[Hotwire] the world could not be saved before the game is ended", e);
+            }
+        }, "hotwire-freeze-save");
+        save.setDaemon(true);
+        save.start();
+        try {
+            save.join(SAVE_WAIT_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     public static void start(Path logs) {
@@ -111,7 +135,8 @@ public final class FreezeDump {
             while (!Thread.currentThread().isInterrupted()) {
                 Thread.sleep(LOOK_EVERY_MS);
                 long now = Games.getNow().countFrames();
-                if (now != frames) {
+
+                if (now != frames || !StartWatch.isReached()) {
                     frames = now;
                     since = System.nanoTime();
                     stuck = 0;
@@ -122,6 +147,7 @@ public final class FreezeDump {
                 if (stuck >= STUCK_LOOKS) {
                     write(logs.resolve(FILE), "The graphics driver stopped answering after a switch, and Hotwire"
                             + " ended the game to give the desktop back");
+                    saveBeforeHalt();
                     Runtime.getRuntime().halt(1);
                 }
                 if ((System.nanoTime() - since) / 1_000_000 >= FROZEN_AFTER_MS) {

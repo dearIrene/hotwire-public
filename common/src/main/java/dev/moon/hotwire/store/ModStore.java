@@ -33,6 +33,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -87,6 +88,23 @@ public final class ModStore {
     }
 
     public void checkInstalled() {
+        if (!this.updateChecks.getAsBoolean()) {
+            Thread.ofPlatform().name("hotwire-naming").daemon().start(() -> {
+                try {
+                    this.check.nameInstalledNow();
+                } finally {
+                    this.model.run(() -> {
+                        try {
+                            this.model.setInstalledHashes(this.check.getNamedHashes());
+                            this.model.setInstalled(this.check.getNamedProjects(), Map.of());
+                        } finally {
+                            this.installedKnown.complete(null);
+                        }
+                    });
+                }
+            });
+            return;
+        }
         this.check.start(offers -> this.model.run(() -> {
             try {
                 Map<String, ModrinthClient.Version> updates = new HashMap<>();
@@ -101,6 +119,12 @@ public final class ModStore {
                 this.installedKnown.complete(null);
             }
         }));
+    }
+
+    private BooleanSupplier updateChecks = () -> true;
+
+    public void setUpdateChecks(BooleanSupplier on) {
+        this.updateChecks = on;
     }
 
     private final CompletableFuture<Void> installedKnown = new CompletableFuture<>();

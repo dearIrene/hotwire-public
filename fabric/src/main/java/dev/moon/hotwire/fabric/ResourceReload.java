@@ -61,6 +61,8 @@ public final class ResourceReload {
 
     private static volatile boolean reloadedWhilePaused;
 
+    private static volatile List<Throwable> failedTwice = List.of();
+
     private static volatile boolean leavingReload;
     private static volatile @Nullable String waitingReload;
 
@@ -163,7 +165,7 @@ public final class ResourceReload {
                             }
                         });
                     } else {
-                        reloadWhilePaused(game, renderersOnly, packsAlone);
+                        reloadWhilePaused(game, renderersOnly, packsAlone, reloadAsked && !packsAlone);
                     }
                 }
                 if (particles) {
@@ -232,7 +234,7 @@ public final class ResourceReload {
         }
         GameHold.onGameAndWait(() -> {
             GameParts.getOngoingReload().awaitBegun(game);
-            reloadWhilePaused(game, false, false);
+            reloadWhilePaused(game, false, false, false);
         });
     }
 
@@ -251,7 +253,7 @@ public final class ResourceReload {
             return;
         }
         LOGGER.info("[Hotwire] {}; the game reloads its resources before its next frame", why);
-        reloadWhilePaused(game, false, false);
+        reloadWhilePaused(game, false, false, false);
     }
 
     public static void leaveReloadToNext(boolean leaves) {
@@ -325,19 +327,27 @@ public final class ResourceReload {
         String manager = ReloadableResourceManager.class.getName();
         Level was = LogManager.getLogger(manager).getLevel();
         if (!was.isLessSpecificThan(Level.DEBUG)) {
-            start.run();
+            PackChoices.runReselecting(start);
             return;
         }
         Configurator.setLevel(manager, Level.INFO);
         try {
-            start.run();
+            PackChoices.runReselecting(start);
         } finally {
             Configurator.setLevel(manager, was);
         }
     }
 
+    public static List<Throwable> takeFailedTwice() {
+        List<Throwable> failed = failedTwice;
+        failedTwice = List.of();
+        return failed;
+    }
+
     @SuppressWarnings("FutureReturnValueIgnored")
-    private static void reloadWhilePaused(Minecraft game, boolean renderersOnly, boolean packsAlone) {
+
+    private static void reloadWhilePaused(Minecraft game, boolean renderersOnly, boolean packsAlone,
+            boolean madeWithout) {
         long began = System.nanoTime();
         if (!renderersOnly && !packsAlone) {
             waitingReload = null;
@@ -351,7 +361,7 @@ public final class ResourceReload {
 
         GameParts.getOngoingReload().clearDoneOverlay();
 
-        if (comingOn.isEmpty()) {
+        if (comingOn.isEmpty() && !madeWithout) {
             reloadedWhilePaused = true;
 
             if (awaitingAssets.isEmpty()) {
@@ -388,7 +398,8 @@ public final class ResourceReload {
         boolean isWhole = !run.partial;
         ReloadInstance reload = run.reload;
         awaitWhilePaused(game, reload);
-        if (reload.isDone() && ReloadFailures.findFailure(reload) != null) {
+        Throwable first = reload.isDone() ? ReloadFailures.findFailure(reload) : null;
+        if (first != null) {
             reload = runAgainWhilePaused(game, reload);
             isWhole = true;
         }
@@ -406,6 +417,7 @@ public final class ResourceReload {
         if (failure != null) {
             LOGGER.error("[Hotwire] the resource reload run again under the hold failed as well; the game answers it"
                     + " as it answers any", failure);
+            failedTwice = first == null ? List.of(failure) : List.of(first, failure);
             return;
         }
         LOGGER.info("[Hotwire] the resources were reloaded with the game held in {} ms{}",

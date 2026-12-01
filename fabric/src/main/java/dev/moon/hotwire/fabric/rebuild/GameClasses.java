@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import net.fabricmc.loader.api.FabricLoader;
@@ -48,8 +49,8 @@ import net.minecraft.world.level.chunk.storage.IOWorker;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jspecify.annotations.Nullable;
-import org.spongepowered.asm.mixin.Mixins;
-import org.spongepowered.asm.mixin.transformer.Config;
+import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
+import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 public final class GameClasses implements SwitchApplier.Game {
     private final Map<String, byte[]> updatedConfigs = new ConcurrentHashMap<>();
@@ -183,6 +184,11 @@ public final class GameClasses implements SwitchApplier.Game {
     }
 
     @Override
+    public Runnable dropLaunchMixins(Set<String> configs) {
+        return MixinInternals.dropMixinsOf(configs);
+    }
+
+    @Override
     public void restoreConfigs(Set<String> names, Map<String, byte[]> before) {
         names.forEach(this.updatedConfigs::remove);
         this.updatedConfigs.putAll(before);
@@ -194,11 +200,10 @@ public final class GameClasses implements SwitchApplier.Game {
         if (asked != null) {
             return asked;
         }
-        for (Config live : Mixins.getConfigs()) {
+        for (IMixinConfig live : MixinInternals.findLiveConfigs()) {
             if (live.getName().equals(config)) {
                 try {
-                    String named = PrivateField.of(live.getConfig().getClass(), "refMapperConfig")
-                            .get(live.getConfig(), String.class);
+                    String named = PrivateField.of(live.getClass(), "refMapperConfig").get(live, String.class);
                     return named == null || named.equals(DEFAULT_REFMAP) ? null : named;
                 } catch (RuntimeException e) {
                     return null;
@@ -209,6 +214,30 @@ public final class GameClasses implements SwitchApplier.Game {
     }
 
     private static final String DEFAULT_REFMAP = "mixin.refmap.json";
+
+    @Override
+    public @Nullable Set<String> findLaunchMixinsOf(String config, String target) {
+        for (IMixinConfig live : MixinInternals.findLiveConfigs()) {
+            if (live.getName().equals(config)) {
+                try {
+                    Object known = PrivateField.of(live.getClass(), "mixinMapping").get(live, Map.class)
+                            .get(target.replace('/', '.'));
+                    Set<String> names = new TreeSet<>();
+                    if (known instanceof List<?> mixins) {
+                        for (Object mixin : mixins) {
+                            if (mixin instanceof IMixinInfo info) {
+                                names.add(info.getClassName());
+                            }
+                        }
+                    }
+                    return names;
+                } catch (RuntimeException e) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
 
     @Override
     public byte @Nullable [] findConfigBytes(String config) {
@@ -239,6 +268,9 @@ public final class GameClasses implements SwitchApplier.Game {
 
     @Override
     public boolean isMadeOnce(Class<?> type) {
+        if (type == Minecraft.class) {
+            return true;
+        }
         Minecraft client = Minecraft.getInstance();
         for (Field field : Minecraft.class.getDeclaredFields()) {
             if (Modifier.isFinal(field.getModifiers()) && !Modifier.isStatic(field.getModifiers())

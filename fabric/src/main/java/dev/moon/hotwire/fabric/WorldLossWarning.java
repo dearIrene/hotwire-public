@@ -2,10 +2,12 @@ package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.engine.WorldContentRecord;
+import dev.moon.hotwire.fabric.registration.WorldContent;
 import dev.moon.hotwire.ui.Lang;
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Predicate;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -61,6 +63,12 @@ public final class WorldLossWarning extends ConfirmScreen {
         allowed = level;
     }
 
+    public static void endAllowance(String level) {
+        if (level.equals(allowed)) {
+            allowed = null;
+        }
+    }
+
     public static boolean isAsking(String level) {
         if (level.equals(allowed)) {
             allowed = null;
@@ -69,14 +77,36 @@ public final class WorldLossWarning extends ConfirmScreen {
         Minecraft client = Minecraft.getInstance();
         HotwireEngine engine = HotwireClient.findEngine();
         FabricLoader loader = FabricLoader.getInstance();
+
+        List<String> older = engine == null ? List.of() : engine.findRunningOlder();
+        if (!older.isEmpty()) {
+            LOGGER.warn("[Hotwire] the world {} waits for the player: this start runs older versions of {}", level,
+                    older);
+            Screen from = ModViews.openScreen();
+            ModViews.show(new WorldLossWarning(open -> {
+                if (!open) {
+                    ModViews.show(from);
+                    return;
+                }
+                LOGGER.warn("[Hotwire] the player opened {} anyway, with older versions of {}", level, older);
+                allowOnce(level);
+                client.createWorldOpenFlows().openWorld(level, () -> ModViews.show(from));
+            }, Component.literal(Lang.get("hotwire.world_older.title")).withStyle(ChatFormatting.RED),
+                    Component.literal(Lang.get("hotwire.world_older.text", String.join("\n", older)))));
+            return true;
+        }
         Path world = client.getLevelSource().getBaseDir().resolve(level);
+
+        Predicate<String> on = id -> WorldContentNotes.isThere(id, engine);
         List<WorldContentRecord.Entry> missing = WorldContentRecord.findMissing(world,
-                id -> loader.isModLoaded(id) && (engine == null || engine.isOn(id)));
+                id -> on.test(id) && (WorldContent.isWorldDataOnly(id)
+                        || !WorldContent.findNoted(List.of(id)).isEmpty()));
         if (missing.isEmpty()) {
             return false;
         }
-        List<String> lines = missing.stream().map(one -> Lang.get(loader.isModLoaded(one.id())
-                ? "hotwire.world_loss.mod_off" : "hotwire.world_loss.mod_gone", one.name())).toList();
+        List<String> lines = missing.stream().map(one -> Lang.get(on.test(one.id()) ? "hotwire.world_loss.mod_empty"
+                : loader.isModLoaded(one.id()) ? "hotwire.world_loss.mod_off" : "hotwire.world_loss.mod_gone",
+                one.name())).toList();
         LOGGER.warn("[Hotwire] the world {} holds content of mods not on now, so its open waits for the player: {}",
                 level, String.join(", ", lines));
         Screen back = ModViews.openScreen();

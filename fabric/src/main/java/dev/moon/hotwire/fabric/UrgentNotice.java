@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.config.Flags;
+import dev.moon.hotwire.engine.EngineApi;
 import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.update.UrgentUpdate;
@@ -70,14 +71,15 @@ public final class UrgentNotice {
         Minecraft game = Minecraft.getInstance();
         if (ModViews.openScreen() instanceof TitleScreen) {
             showIfDue();
-        } else if (game.player != null) {
+        } else if (game.player != null && !EngineApi.isUrgentSilenced()) {
             UpdateChat.showUrgent(found.get().version());
         }
     }
 
     public static void showIfDue() {
         UrgentUpdate urgent = find();
-        if (urgent == null || shown) {
+
+        if (urgent == null || shown || EngineApi.isUrgentSilenced()) {
             return;
         }
         shown = true;

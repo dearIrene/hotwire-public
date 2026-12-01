@@ -13,6 +13,7 @@ import dev.moon.hotwire.redefine.OffWindowReplay;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.ReplacedStatics;
 import dev.moon.hotwire.redefine.StopPoint;
+import dev.moon.hotwire.registration.ClassAges;
 import dev.moon.hotwire.registration.CollectionParts;
 import dev.moon.hotwire.registration.Fields;
 import java.lang.reflect.Field;
@@ -66,6 +67,13 @@ final class LiveObjects {
 
         Predicate<Class<?>> alive = makeAliveCheck(rebuilder::getLoadedClasses, game::isKnownAlive);
         Map<Class<?>, InitHookReplay.Due> hooked = findHooked(prepared);
+
+        Set<String> remade = new TreeSet<>();
+        hooked.forEach((type, due) -> {
+            if (recomputed.test(type) && (!due.onObjects().isEmpty() || !due.missed().isEmpty())) {
+                remade.add(Type.getInternalName(type));
+            }
+        });
         hooked.keySet().removeIf(recomputed);
 
         Set<String> byReload = new TreeSet<>();
@@ -109,6 +117,7 @@ final class LiveObjects {
 
         targets.keySet().removeIf(type -> game.isMadeByReload(type) && byReload.add(Type.getInternalName(type)));
         ClassRebuilder.PreparedRebuild out = reloading;
+        byReload.addAll(remade);
         if (!byReload.isEmpty()) {
             LOGGER.info("[Hotwire] objects of {} a reload makes anew meet their new hooks then", byReload);
             Set<String> classes = new TreeSet<>(reloading.pausedReloads());
@@ -231,17 +240,20 @@ final class LiveObjects {
             Function<String, byte @Nullable []> originalOf, ClassRebuilder rebuilder,
             Map<String, byte[]> current) {
         Set<String> reload = new TreeSet<>();
+        long epoch = ClassAges.findQuietEpoch();
         retained.forEach((type, split) -> {
             String name = Type.getInternalName(type);
 
             byte[] mixed = prepared.mixed().getOrDefault(name, split.target());
+            rebuilder.limitReloadedWith(name, ConstructedFields.findFieldKeys(mixed), epoch);
             byte[] original = originalOf.apply(name);
             byte[] launched = rebuilder.findLaunchBytes(name);
 
-            Set<String> sinceLaunch = launched == null || OffWindowObjects.isMadeElsewhere(name) ? Set.of()
+            Set<String> sinceLaunch = launched == null || OffWindowObjects.isMadeElsewhere(name)
+                    || ClassAges.isMadeElsewhere(name) ? Set.of()
                     : ConstructedFields.findSetOutsideConstructors(mixed, launched);
             boolean madeWithout = OffWindowObjects.countAliveFromReload(name) > 0
-                    || !rebuilder.isReloadedWith(name, sinceLaunch);
+                    || !rebuilder.isReloadedWith(name, sinceLaunch, epoch);
             byte[] running = current.get(name);
             byte[] base = running != null ? running : original;
             Set<String> missing = base == null || game.isWorldObject(type) || !madeWithout ? Set.of()
@@ -255,6 +267,8 @@ final class LiveObjects {
         }
         LOGGER.info("[Hotwire] objects of {} made without a mod's setup (the fields named) are made anew by a resource"
                 + " reload", reload);
+        reload.forEach(one -> LOGGER.debug("[Hotwire] the age of {}: {}", one.substring(0, one.indexOf(' ')),
+                ClassAges.describe(one.substring(0, one.indexOf(' ')))));
         Set<String> classes = new TreeSet<>();
         reload.forEach(one -> classes.add(one.substring(0, one.indexOf(' '))));
         return prepared.withPausedReloads(classes);

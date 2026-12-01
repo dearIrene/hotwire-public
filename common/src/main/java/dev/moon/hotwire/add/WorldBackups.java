@@ -7,14 +7,25 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 public final class WorldBackups {
+    private static final AtomicReference<String> NOT_REOPENED = new AtomicReference<>("");
+
     private static final long LEFT_OVER = 512L * 1024 * 1024;
 
     private WorldBackups() {
+    }
+
+    public static void noteNotReopened(String why) {
+        NOT_REOPENED.set(why);
+    }
+
+    public static String takeNotReopened() {
+        return NOT_REOPENED.getAndSet("");
     }
 
     public static long findRoomNeeded(long size) {
@@ -57,10 +68,36 @@ public final class WorldBackups {
         }
     }
 
-    public static List<Path> deleteNewZips(Path backups, Set<Path> before) throws IOException {
+    public record Copies(Path folder, int count, long bytes) {
+    }
+
+    public static Copies findCopies(Path backups, String level) {
+        int count = 0;
+        long bytes = 0;
+        try {
+            for (Path file : list(backups)) {
+                String name = file.getFileName().toString();
+                if (isBackupOf(name, level)) {
+                    count++;
+                    bytes += findFileSize(file);
+                }
+            }
+        } catch (IOException e) {
+            return new Copies(backups, 0, 0);
+        }
+        return new Copies(backups, count, bytes);
+    }
+
+    static boolean isBackupOf(String name, String level) {
+        return name.endsWith(".zip")
+                && (name.contains("_" + level) || name.contains("_" + level.replaceAll("[./\"]", "_")));
+    }
+
+    public static List<Path> deleteNewZips(Path backups, Set<Path> before, String level) throws IOException {
         List<Path> deleted = new ArrayList<>();
         for (Path file : list(backups)) {
-            if (!before.contains(file) && file.getFileName().toString().endsWith(".zip")) {
+            String name = file.getFileName().toString();
+            if (!before.contains(file) && isBackupOf(name, level)) {
                 Files.deleteIfExists(file);
                 deleted.add(file);
             }

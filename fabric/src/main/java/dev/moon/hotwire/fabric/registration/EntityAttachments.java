@@ -3,9 +3,13 @@ package dev.moon.hotwire.fabric.registration;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
 import dev.moon.hotwire.redefine.Tripwire;
+import dev.moon.hotwire.registration.CollectionParts;
 import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.RegistrationJournal;
+import dev.moon.hotwire.update.LiveNames;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -169,14 +173,25 @@ public final class EntityAttachments {
     }
 
     public static void register() {
-        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> giveBack(entity, mod -> !Tripwire.isWatched(mod)));
+        try {
+            for (Field field : AttachmentRegistryImpl.class.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) && Map.class.isAssignableFrom(field.getType())) {
+                    field.setAccessible(true);
+                    CollectionParts.leaveWhole(field.get(null));
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOGGER.warn("[Hotwire] Fabric's attachment types could not be read; an off may take a mod's own", e);
+        }
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> giveBack(entity, mod -> !Tripwire.isWatched(mod),
+                true));
     }
 
     public static void giveBack(Collection<String> mods) {
         IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
         if (server != null) {
             GameHold.onServerAndWait(server, () -> WorldWrappers.findServerEntities(server)
-                    .forEach(entity -> giveBack(entity, mods::contains)));
+                    .forEach(entity -> giveBack(entity, mods::contains, false)));
         }
     }
 
@@ -221,14 +236,15 @@ public final class EntityAttachments {
         }
     }
 
-    private static void giveBack(Entity entity, Predicate<String> on) {
+    private static void giveBack(Entity entity, Predicate<String> on, boolean atLoad) {
         for (AttachmentType<Map<String, Tag>> under : ASIDES) {
-            giveBack(entity, on, under);
+            giveBack(entity, on, under, atLoad);
         }
     }
 
     @SuppressWarnings("unchecked")
-    private static void giveBack(Entity entity, Predicate<String> on, AttachmentType<Map<String, Tag>> under) {
+    private static void giveBack(Entity entity, Predicate<String> on, AttachmentType<Map<String, Tag>> under,
+            boolean atLoad) {
         AttachmentTarget target = (AttachmentTarget) entity;
         Map<String, Tag> aside = target.getAttached(under);
         if (aside == null) {
@@ -239,12 +255,15 @@ public final class EntityAttachments {
             Identifier name = space < 0 ? null : Identifier.tryParse(entry.getKey().substring(space + 1));
             AttachmentType<?> type = name == null ? null : findType(name);
             Codec<?> codec = type == null ? null : type.persistenceCodec();
-            if (type == null || codec == null || !on.test(entry.getKey().substring(0, space))) {
+
+            String owner = space < 0 ? "" : entry.getKey().substring(0, space);
+            if (type == null || codec == null
+                    || !(on.test(owner) || LiveNames.findCopiesOf(owner).stream().anyMatch(on))) {
                 continue;
             }
             Tripwire.runAsHotwire(() -> {
                 try {
-                    Object value = target.hasAttached(type) ? null : codec.parse(
+                    Object value = target.hasAttached(type) && !atLoad ? null : codec.parse(
                             entity.registryAccess().createSerializationContext(NbtOps.INSTANCE), entry.getValue())
                             .result().orElse(null);
                     if (value != null) {

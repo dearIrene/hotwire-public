@@ -148,7 +148,7 @@ public final class WorldReopen {
             try (LevelStorageSource.LevelStorageAccess access = client.getLevelSource().createAccess(level)) {
                 size = access.makeWorldBackup();
             } catch (IOException | RuntimeException e) {
-                deleteFailedBackup(backups, before);
+                deleteFailedBackup(backups, before, level);
                 throw e;
             }
         } catch (IOException | RuntimeException e) {
@@ -165,9 +165,9 @@ public final class WorldReopen {
         Notices.show("Hotwire", Lang.get("hotwire.reopen.backed_up", level));
     }
 
-    private static void deleteFailedBackup(Path backups, Set<Path> before) {
+    private static void deleteFailedBackup(Path backups, Set<Path> before, String level) {
         try {
-            for (Path gone : WorldBackups.deleteNewZips(backups, before)) {
+            for (Path gone : WorldBackups.deleteNewZips(backups, before, level)) {
                 LOGGER.info("[Hotwire] deleted the failed backup {}", gone);
             }
         } catch (IOException e) {
@@ -218,6 +218,7 @@ public final class WorldReopen {
                 } catch (IllegalStateException e) {
                     LOGGER.warn("[Hotwire] the world {} did not open again: {}", level, e.getMessage());
                     Notices.show("Hotwire", Lang.get("hotwire.reopen.not_reopened", e.getMessage()));
+                    WorldBackups.noteNotReopened(String.valueOf(e.getMessage()));
                     return result;
                 }
             } finally {
@@ -330,6 +331,7 @@ public final class WorldReopen {
         } catch (IllegalStateException e) {
             LOGGER.warn("[Hotwire] the world {} did not open again: {}", level, e.getMessage());
             Notices.show("Hotwire", Lang.get("hotwire.reopen.not_reopened", e.getMessage()));
+            WorldBackups.noteNotReopened(String.valueOf(e.getMessage()));
         }
     }
 
@@ -431,8 +433,16 @@ public final class WorldReopen {
         return out.toString();
     }
 
-    @SuppressWarnings("ReferenceEquality")
     public static void open(Minecraft client, String level) throws InterruptedException {
+        try {
+            openAndAwait(client, level);
+        } finally {
+            WorldLossWarning.endAllowance(level);
+        }
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private static void openAndAwait(Minecraft client, String level) throws InterruptedException {
         long deadline = System.nanoTime() + WAIT.toNanos();
         while (ModViews.openOverlay() != null) {
             if (System.nanoTime() > deadline) {
@@ -470,7 +480,7 @@ public final class WorldReopen {
             }
 
             if (ModViews.openScreen() instanceof DisconnectedScreen dropped && dropped != before) {
-                throw new IllegalStateException("the join of the world " + level + " was disconnected");
+                throw new WorldRefusal("the join of the world " + level + " was disconnected");
             }
             if (System.nanoTime() > deadline) {
                 Object shown = ModViews.openScreen();

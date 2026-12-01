@@ -7,6 +7,7 @@ import dev.moon.hotwire.redefine.FieldHolders;
 import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.OpenGameClasses;
 import dev.moon.hotwire.redefine.RebuildException;
+import dev.moon.hotwire.registration.ClassAges;
 import java.lang.instrument.ClassFileTransformer;
 import java.util.HashSet;
 import java.util.List;
@@ -45,6 +46,7 @@ final class LoadTimeMixer {
                 (name, bytes, inGame) -> {
             if (inGame != null) {
                 rebuilder.getArrivals().note(name, inGame);
+                ClassAges.noteDefined(name);
             }
 
             if (inGame == GAME && GameNames.isGameInternal(name)

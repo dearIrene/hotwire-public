@@ -28,10 +28,10 @@ import dev.moon.hotwire.ui.panels.DownloadsWarningPanel;
 import dev.moon.hotwire.ui.panels.FindBrokenPanel;
 import dev.moon.hotwire.ui.panels.FirstOpenPanel;
 import dev.moon.hotwire.ui.panels.HostPanel;
-import dev.moon.hotwire.ui.panels.OwnerNotePanel;
 import dev.moon.hotwire.ui.panels.ProfilesPanel;
 import dev.moon.hotwire.ui.panels.ReopenPanel;
 import dev.moon.hotwire.ui.panels.SelfUpdatePanel;
+import dev.moon.hotwire.ui.panels.SurePanel;
 import dev.moon.hotwire.ui.panels.TourPanel;
 import dev.moon.hotwire.ui.panels.UpdatePanel;
 import dev.moon.hotwire.ui.panels.UpdateSummaryPanel;
@@ -89,6 +89,7 @@ public final class ModScreen implements JarHost {
     private final List<Element> panels;
     private final ReopenPanel reopenPanel;
     private final AlsoOffPanel alsoOffPanel;
+    private final SurePanel surePanel;
     private final DeletePanel deletePanel;
     private final CrashPanel crashPanel;
     private final ProfilesPanel profilesPanel;
@@ -99,7 +100,6 @@ public final class ModScreen implements JarHost {
 
     private static final float ROWS_IN_BY = 6;
     private final FirstOpenPanel firstOpen;
-    private final OwnerNotePanel ownerNote;
     private final ChoicesPanel choices;
     private final DownloadsWarningPanel downloadsWarning;
     private final Entrance entrance = new Entrance();
@@ -149,7 +149,8 @@ public final class ModScreen implements JarHost {
         });
         this.updatePanel = new UpdatePanel(this::confirmUpdate, game::updateMod, this::skipOffered);
         this.pendingActions = new PendingActions(game, this::showMessage);
-        this.reopenPanel = new ReopenPanel(game::describeOthers, offer -> {
+        this.reopenPanel = new ReopenPanel(game::describeOthers, game::describeWorldBackups, game::openWorldBackups,
+                offer -> {
             this.closePanels();
             Path jar = offer.jar();
 
@@ -168,6 +169,10 @@ public final class ModScreen implements JarHost {
             this.game.cancelReopen();
         });
         this.alsoOffPanel = new AlsoOffPanel(game::turnOff, this::callOff, game.getProgress(), game::findIcon);
+        this.surePanel = new SurePanel(ids -> {
+            this.closePanels();
+            this.game.turnOn(ids);
+        }, this::callOff);
         this.profilesPanel = new ProfilesPanel(profiles, this.mods, game::findJoinedAddress, this::closePanels);
         this.carriedPanel = new CarriedPanel(ids -> {
             this.closePanels();
@@ -203,11 +208,6 @@ public final class ModScreen implements JarHost {
             game.acceptFirstOpen();
             this.presentChoices();
         });
-
-        this.ownerNote = new OwnerNotePanel(() -> {
-            game.markOwnerNoteSeen();
-            this.presentFirst();
-        });
         this.selfUpdate = new SelfUpdatePanel(game::updateHotwireAtNextStart, this::closePanels,
                 game::closeGame);
         this.findBroken = new FindBrokenPanel(this, game);
@@ -223,20 +223,15 @@ public final class ModScreen implements JarHost {
         this.root.getBase().add(this.message);
 
         this.panels = List.of(this.findBroken, this.addPanel, this.updatePanel, this.progress,
-                this.reopenPanel, this.carriedPanel, this.alsoOffPanel, this.firstOpen, this.ownerNote, this.choices,
+                this.reopenPanel, this.carriedPanel, this.alsoOffPanel, this.surePanel, this.firstOpen,
+                this.choices,
                 this.tour,
                 this.selfUpdate, this.profilesPanel, this.hostPanel, this.downloadsWarning, this.deletePanel,
                 this.crashPanel);
         this.panels.forEach(this.root.getModal()::add);
         this.root.getModal().add(this.closePanel);
         this.root.getModal().add(this.updateSummary);
-
-        boolean due = ModifiedClients.takeNoteDue();
-        if (due || (!game.isOwnerNoteSeen() && game.isFirstOpenAccepted())) {
-            this.ownerNote.present();
-        } else {
-            this.presentFirst();
-        }
+        this.presentFirst();
         this.showNewerHotwire();
         this.offerHostChanges();
         this.findBroken.resume();
@@ -330,16 +325,23 @@ public final class ModScreen implements JarHost {
         }
     }
 
-    public void showCrashReport(String where, boolean ours) {
+    public void showCrashReport(String where, boolean ours, boolean notOurs) {
         boolean froze = where.contains(Lang.get("hotwire.report.file.last_freeze"));
         String title = "hotwire.report.crash_unsure_title";
         if (froze) {
             title = "hotwire.report.freeze_title";
         } else if (ours) {
             title = "hotwire.report.crash_title";
+        } else if (notOurs) {
+            title = "hotwire.report.crash_not_ours_title";
         }
-        this.report.show(Lang.get(title), where,
-                Lang.get(froze || ours ? "hotwire.report.crash_blame" : "hotwire.report.crash_unsure_blame"));
+        String blame = "hotwire.report.crash_unsure_blame";
+        if (froze || ours) {
+            blame = "hotwire.report.crash_blame";
+        } else if (notOurs) {
+            blame = "hotwire.report.crash_not_ours_blame";
+        }
+        this.report.show(Lang.get(title), where, Lang.get(blame));
         this.turnTo(REPORT, 2);
     }
 
@@ -574,7 +576,7 @@ public final class ModScreen implements JarHost {
     @Override
     public void offerAdd(Path jar, CompletableFuture<AddPreview> preview) {
         this.closeStorePage();
-        this.addPanel.read(jar, preview);
+        this.addPanel.read(jar, preview, false);
     }
 
     void onJarToUpdate(Path jar) {
@@ -725,6 +727,15 @@ public final class ModScreen implements JarHost {
         this.pending.set(now);
     }
 
+    public void turnOnAsking(List<String> ids) {
+        String warning = this.game.findOnWarning(ids);
+        if (warning.isEmpty()) {
+            this.game.turnOn(ids);
+        } else {
+            this.surePanel.present(ids, warning);
+        }
+    }
+
     public void turnOffAsking(List<String> ids) {
         List<Progress.Entry> queue = this.game.previewOff(ids);
         if (queue.size() > ids.size()) {
@@ -774,7 +785,7 @@ public final class ModScreen implements JarHost {
 
     void closePanels() {
         this.panels.stream().filter(panel -> panel != this.progress && panel != this.firstOpen
-                && panel != this.ownerNote && panel != this.choices
+                && panel != this.choices
                 && panel != this.tour && panel != this.findBroken)
                 .forEach(Element::dismiss);
     }

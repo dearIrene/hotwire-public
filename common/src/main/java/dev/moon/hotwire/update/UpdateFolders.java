@@ -7,11 +7,23 @@ import java.util.Set;
 
 public record UpdateFolders(Path mods, Path queueFile, Path staging, Path replaced, Path swapper) {
     public static UpdateFolders ofMods(Path mods) {
+        return ofMods(mods, findBeside(mods));
+    }
+
+    public static UpdateFolders ofMods(Path mods, Path apart) {
+        Path hotwire = findBeside(mods);
+        return new UpdateFolders(mods, hotwire.resolve("updates.json"), hotwire.resolve("staging"),
+                apart.resolve("replaced"), apart.resolve("swapper"));
+    }
+
+    public static Path findBeside(Path mods) {
         Path folder = mods.toAbsolutePath().normalize();
         Path beside = folder.getParent();
-        Path hotwire = (beside == null ? folder : beside).resolve("hotwire");
-        return new UpdateFolders(mods, hotwire.resolve("updates.json"), hotwire.resolve("staging"),
-                hotwire.resolve("replaced"), hotwire.resolve("swapper"));
+        return (beside == null ? folder : beside).resolve("hotwire");
+    }
+
+    public Path removedJars() {
+        return JarSwapper.findRemovedJars(this.replaced);
     }
 
     public Path swapperJar() {

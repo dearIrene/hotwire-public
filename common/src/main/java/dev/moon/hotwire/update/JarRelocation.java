@@ -566,7 +566,8 @@ public final class JarRelocation {
             put(into, name, this.makeManifest(manifest, renamed, goingAlong.keySet()));
         } else if (name.endsWith(CLASS_SUFFIX)) {
             ClassWriter writer = new ClassWriter(0);
-            new ClassReader(body).accept(makeNamesOwn(new ClassRemapper(writer, this.remapper)), 0);
+            new ClassReader(body).accept(makeNamesOwn(new ClassRemapper(writer, this.remapper), true, () -> { }),
+                    0);
             String internal = name.substring(0, name.length() - CLASS_SUFFIX.length());
 
             if (this.pinned.has(internal)) {
@@ -637,7 +638,7 @@ public final class JarRelocation {
         manifest.add("depends", depends);
     }
 
-    private static ClassVisitor makeNamesOwn(ClassVisitor next) {
+    private static ClassVisitor makeNamesOwn(ClassVisitor next, boolean own, Runnable routed) {
         return new ClassVisitor(Opcodes.ASM9, next) {
             private String asking = "";
 
@@ -659,13 +660,16 @@ public final class JarRelocation {
                             boolean isInterface) {
                         String byName = findByName(owner, called, calledDescriptor);
                         if (byName != null) {
+                            routed.run();
                             super.visitLdcInsn(Type.getObjectType(asking));
+                            String finder = called.equals("forName") ? "findClass" : "loadClass";
                             super.visitMethodInsn(Opcodes.INVOKESTATIC, LIVE_NAMES,
-                                    called.equals("forName") ? "findClass" : called, byName, false);
+                                    own ? finder : finder.replace("Class", "RunningClass"), byName, false);
                             return;
                         }
                         super.visitMethodInsn(opcode, owner, called, calledDescriptor, isInterface);
                         if (isNameOf(owner, called, calledDescriptor)) {
+                            routed.run();
                             super.visitMethodInsn(Opcodes.INVOKESTATIC, LIVE_NAMES, "findOwnName",
                                     "(Ljava/lang/String;)Ljava/lang/String;", false);
                         }
@@ -678,6 +682,38 @@ public final class JarRelocation {
                 };
             }
         };
+    }
+
+    public static byte @Nullable [] routeNames(byte[] body) {
+        ClassReader reader = new ClassReader(body);
+        if (reader.readUnsignedShort(6) < Opcodes.V1_5 || namesMixin(body)) {
+            return null;
+        }
+        boolean[] asks = new boolean[1];
+        ClassWriter writer = new ClassWriter(0);
+        reader.accept(makeNamesOwn(writer, false, () -> asks[0] = true), 0);
+        return asks[0] ? writer.toByteArray() : null;
+    }
+
+    private static final byte[] MIXIN = "org/spongepowered/asm/".getBytes(StandardCharsets.UTF_8);
+
+    private static final byte[] MIXIN_DOTTED = "org.spongepowered.asm.".getBytes(StandardCharsets.UTF_8);
+
+    private static boolean namesMixin(byte[] body) {
+        return contains(body, MIXIN) || contains(body, MIXIN_DOTTED);
+    }
+
+    private static boolean contains(byte[] body, byte[] part) {
+        outer:
+        for (int at = 0; at <= body.length - part.length; at++) {
+            for (int one = 0; one < part.length; one++) {
+                if (body[at + one] != part[one]) {
+                    continue outer;
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     private static @Nullable String findByName(String owner, String called, String descriptor) {

@@ -12,6 +12,8 @@ public final class CrashBlame {
     private CrashBlame() {
     }
 
+    private static final int MOST_SAID = 300;
+
     public enum Answer { OURS, TIED, UNTIED, NOT_OURS }
 
     public record Session(@Nullable String underWay, @Nullable String proof, List<String> ties, String lastChange,
@@ -21,6 +23,27 @@ public final class CrashBlame {
         public Session {
             ties = List.copyOf(ties);
         }
+    }
+
+    public static String describeFirst(String name, String site, Throwable thrown) {
+        Throwable deepest = thrown;
+        int depth = 0;
+        for (Throwable cause = thrown.getCause(); cause != null && depth < 32; cause = cause.getCause()) {
+            deepest = cause;
+            depth++;
+        }
+        String said = name + " threw at " + site + ": " + cut(String.valueOf(thrown));
+        return depth == 0 ? said : said + "; at its root " + cut(String.valueOf(deepest));
+    }
+
+    private static String cut(String line) {
+        String first = line.lines().findFirst().orElse("");
+        return first.length() <= MOST_SAID ? first : first.substring(0, MOST_SAID) + "...";
+    }
+
+    public static CrashSection.Detail withFirst(CrashSection.Detail decided, String what) {
+        return what.isEmpty() ? decided
+                : new CrashSection.Detail(decided.name(), decided.value() + " The first crash: " + what);
     }
 
     public static Answer answerOf(String decision) {
@@ -60,6 +83,9 @@ public final class CrashBlame {
             });
         }
         if (CrashSection.isHotwires(said)) {
+            return trace;
+        }
+        if (said.contains(CrashSection.LEFT_OUT)) {
             return trace;
         }
         boolean changed = !session.lastChange().isEmpty() || session.caughtEarlier();

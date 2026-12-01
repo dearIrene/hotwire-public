@@ -82,7 +82,8 @@ final class IdChangedUpdate {
 
     private @Nullable String findRefusal(ModManifest incoming, String replaced) {
         SortedSet<String> dependents = this.engine.getGraph().getDependents(replaced);
-        if (!dependents.isEmpty()) {
+
+        if (!dependents.isEmpty() && !incoming.provides().contains(replaced)) {
             return Lang.get("hotwire.update.new_id_needed", incoming.name(), incoming.id(),
                     String.join(", ", dependents));
         }

@@ -35,12 +35,19 @@ public final class InitHookRuns {
     private static volatile BooleanSupplier isLaterAllowed = () -> false;
 
     private static volatile @Nullable List<IntSupplier> waitingLate;
+    private static volatile Consumer<Runnable> asAtStart = Runnable::run;
 
     private static final Map<Class<?>, Due> WAITING = new LinkedHashMap<>();
 
     private static final Map<String, Set<Object>> ALIVE_AT_OFF = new ConcurrentHashMap<>();
 
     private static volatile Set<String> comingOn = Set.of();
+
+    private static volatile boolean saidBefore;
+
+    public static void setSaidBefore(boolean said) {
+        saidBefore = said;
+    }
 
     private InitHookRuns() {
     }
@@ -140,10 +147,20 @@ public final class InitHookRuns {
         return failed.get();
     }
 
+    public static void runAsAtStartWith(Consumer<Runnable> runner) {
+        asAtStart = runner;
+    }
+
     private static int runNow(Map<Class<?>, Due> hooked) {
         if (hooked.isEmpty()) {
             return 0;
         }
+        AtomicInteger failed = new AtomicInteger();
+        asAtStart.accept(() -> failed.set(runNowAsAtStart(hooked)));
+        return failed.get();
+    }
+
+    private static int runNowAsAtStart(Map<Class<?>, Due> hooked) {
         List<Object> made = InitHookReplay.getLongLived();
         List<Class<?>> order = new ArrayList<>(hooked.keySet());
         order.sort(Comparator.comparingInt(type -> {
@@ -169,12 +186,14 @@ public final class InitHookRuns {
             failed += run(type, Objects.requireNonNull(hooked.get(type)), List.of(), false);
         }
         IntSupplier late = () -> {
-            int lateFailed = 0;
-            for (Class<?> type : order) {
-                lateFailed += runLate(type, Objects.requireNonNull(hooked.get(type)),
-                        objects.getOrDefault(type, List.of()));
-            }
-            return lateFailed;
+            AtomicInteger lateFailed = new AtomicInteger();
+            asAtStart.accept(() -> {
+                for (Class<?> type : order) {
+                    lateFailed.addAndGet(runLate(type, Objects.requireNonNull(hooked.get(type)),
+                            objects.getOrDefault(type, List.of())));
+                }
+            });
+            return lateFailed.get();
         };
         List<IntSupplier> waiting = waitingLate;
         if (waiting != null) {
@@ -328,6 +347,9 @@ public final class InitHookRuns {
             } else if (without.isEmpty()) {
                 LOGGER.info("[Hotwire] {} objects of {} were alive at the mod's last off: their moments passed with its"
                         + " hooks, or before it was there, as was said then: {}", objects.size(), name, due.missed());
+            } else if (saidBefore) {
+                LOGGER.info("[Hotwire] {} objects of {} made before them go without hooks that read their moment's"
+                        + " arguments, as the add's window said: {}", without.size(), name, due.missed());
             } else {
                 LOGGER.warn("[Hotwire] {} objects of {} made before them go without hooks that read their moment's"
                         + " arguments: {}", without.size(), name, due.missed());

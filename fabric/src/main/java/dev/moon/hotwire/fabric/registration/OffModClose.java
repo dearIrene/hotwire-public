@@ -3,6 +3,8 @@ package dev.moon.hotwire.fabric.registration;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.registration.RegistrationJournal;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
@@ -17,6 +19,8 @@ public final class OffModClose {
 
     private static final long EXIT_AFTER_MILLIS = 10_000;
 
+    private static final long WORKING_NANOS = 20_000_000;
+
     public static void exitWhenStuck(Minecraft client) {
         MinecraftServer server = client.getSingleplayerServer();
         Thread game = Thread.currentThread();
@@ -27,8 +31,12 @@ public final class OffModClose {
                 }
 
                 long quiet = 0;
+                long spent = countWork();
                 for (long waited = 0; quiet < EXIT_AFTER_MILLIS && waited < 6 * EXIT_AFTER_MILLIS; waited += 100) {
-                    quiet = game.isAlive() && game.getState() == Thread.State.RUNNABLE ? 0 : quiet + 100;
+                    long now = countWork();
+                    boolean working = now - spent > WORKING_NANOS;
+                    spent = now;
+                    quiet = working || (game.isAlive() && game.getState() == Thread.State.RUNNABLE) ? 0 : quiet + 100;
                     Thread.sleep(100);
                 }
                 LOGGER.warn("[Hotwire] the game was told to stop {} s ago, yet {} keep it up: it exits now",
@@ -49,6 +57,18 @@ public final class OffModClose {
         }, "hotwire-close-watch");
         watch.setDaemon(true);
         watch.start();
+    }
+
+    private static long countWork() {
+        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+        if (!threads.isThreadCpuTimeSupported() || !threads.isThreadCpuTimeEnabled()) {
+            return 0;
+        }
+        long all = 0;
+        for (long id : threads.getAllThreadIds()) {
+            all += Math.max(0, threads.getThreadCpuTime(id));
+        }
+        return all;
     }
 
     public static void run(Minecraft client) {

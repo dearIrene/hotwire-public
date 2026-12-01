@@ -56,6 +56,10 @@ public final class SwitchApplier {
 
         byte @Nullable [] findConfigBytes(String config);
 
+        default @Nullable Set<String> findLaunchMixinsOf(String config, String target) {
+            return null;
+        }
+
         default @Nullable String findPluginRefmap(String config) {
             return null;
         }
@@ -65,6 +69,10 @@ public final class SwitchApplier {
         }
 
         default void restoreConfigs(Set<String> names, Map<String, byte[]> before) {
+        }
+
+        default Runnable dropLaunchMixins(Set<String> configs) {
+            return () -> { };
         }
 
         String getSide();
@@ -184,7 +192,7 @@ public final class SwitchApplier {
     }
 
     @SuppressWarnings("ReferenceEquality")
-    private Runnable holdGameOrRefuse() throws RebuildException {
+    Runnable holdGameOrRefuse() throws RebuildException {
         if (this.redefinitionHold != OWN_HOLD) {
             return this.holdGame();
         }
@@ -323,18 +331,25 @@ public final class SwitchApplier {
         }
         boolean atLaunch = this.onAtLaunch.contains(id);
         Map<String, byte[]> before = this.game.useConfigs(configs);
+
+        Set<String> launched = new TreeSet<>(configs.keySet());
+        if (old != null) {
+            launched.addAll(old.configs());
+        }
+        Runnable putBack = this.game.dropLaunchMixins(launched);
         this.learn(id, mixins);
         this.onAtLaunch.remove(id);
         this.on = this.makeOnState(this.on.mods());
-        return new Adoption(id, old, atLaunch, Set.copyOf(configs.keySet()), before, targets);
+        return new Adoption(id, old, atLaunch, Set.copyOf(configs.keySet()), before, targets, putBack);
     }
 
     public record Adoption(String id, @Nullable ModMixins mixins, boolean atLaunch, Set<String> configs,
-            Map<String, byte[]> configsBefore, Set<String> targets) {
+            Map<String, byte[]> configsBefore, Set<String> targets, Runnable putBack) {
     }
 
     public synchronized void revertAdoption(Adoption adoption) {
         this.game.restoreConfigs(adoption.configs(), adoption.configsBefore());
+        adoption.putBack().run();
         this.forget(adoption.id());
         ModMixins mixins = adoption.mixins();
         if (mixins != null) {
@@ -360,7 +375,7 @@ public final class SwitchApplier {
         return this.game.isInWorld();
     }
 
-    Game getGame() {
+    public Game getGame() {
         return this.game;
     }
 
@@ -563,6 +578,14 @@ public final class SwitchApplier {
         return replaced != null ? replaced : this.game.findOriginalBytes(internalName);
     }
 
+    LaunchDecisions getDecisions() {
+        return this.decisions;
+    }
+
+    @Nullable String findOwnerOfConfig(String config) {
+        return this.ownerOfConfig.get(config);
+    }
+
     List<String> findPatching(List<String> configs, Set<String> classes) {
         return MixinLists.findPatching(this.mods, this.ownerOfConfig, configs, classes);
     }
@@ -588,6 +611,7 @@ public final class SwitchApplier {
 
     public void adopt(String internalName) {
         this.adopted.add(internalName);
+        Linker.useAdopted(this::getAdopted);
     }
 
     Set<String> getAdopted() {

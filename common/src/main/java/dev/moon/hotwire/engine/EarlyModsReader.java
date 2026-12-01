@@ -54,6 +54,7 @@ public final class EarlyModsReader {
     }
 
     public static EarlyModsReader start(FabricLoader loader, HotwireSettings settings) {
+        BytecodeLibrary.loadWhole();
         if (DevSetups.get().inSetup()) {
             return new EarlyModsReader(null);
         }

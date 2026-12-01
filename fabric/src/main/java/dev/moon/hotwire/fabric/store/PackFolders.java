@@ -21,6 +21,8 @@ import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.repository.PackRepository;
+import net.minecraft.world.level.DataPackConfig;
+import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.storage.LevelResource;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -131,7 +133,19 @@ public final class PackFolders implements StoreModel.Packs {
                         .orElseThrow(() -> new IOException(Lang.get("hotwire.store.no_version", title)));
                 String name = version.fileName().replaceAll("[^A-Za-z0-9._+ ()-]", "_");
                 Files.createDirectories(folder);
-                this.client.fetchTo(version, folder.resolve(name), this.downloads);
+
+                Path into = folder.resolve(name);
+                for (int copy = 2; Files.exists(into)
+                        && !FileHashes.findSha512(into).equals(version.sha512()); copy++) {
+                    int dot = name.lastIndexOf('.');
+                    into = folder.resolve(dot < 0 ? name + " (" + copy + ")"
+                            : name.substring(0, dot) + " (" + copy + ")" + name.substring(dot));
+                }
+                name = String.valueOf(into.getFileName());
+                this.client.fetchTo(version, into, this.downloads);
+                if (kind == ModrinthClient.Kind.DATA_PACK) {
+                    markOff(name);
+                }
                 this.findFiles(kind).put(projectId, name);
                 game.execute(() -> this.say.accept(Lang.get("hotwire.store.pack.downloaded", title), false));
             } catch (Downloads.DownloadStop e) {
@@ -219,7 +233,26 @@ public final class PackFolders implements StoreModel.Packs {
         });
     }
 
-    private static @Nullable Class<?> findIris() {
+    private static void markOff(String name) {
+        MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null) {
+            return;
+        }
+        String id = "file/" + name;
+        server.execute(() -> {
+            server.getPackRepository().reload();
+            WorldDataConfiguration was = server.getWorldData().getDataConfiguration();
+            if (was.dataPacks().getEnabled().contains(id) || was.dataPacks().getDisabled().contains(id)) {
+                return;
+            }
+            List<String> off = new ArrayList<>(was.dataPacks().getDisabled());
+            off.add(id);
+            server.getWorldData().setDataConfiguration(new WorldDataConfiguration(
+                    new DataPackConfig(was.dataPacks().getEnabled(), off), was.enabledFeatures()));
+        });
+    }
+
+    static @Nullable Class<?> findIris() {
         try {
             return Class.forName("net.irisshaders.iris.Iris", false, PackFolders.class.getClassLoader());
         } catch (ClassNotFoundException | LinkageError e) {
@@ -227,7 +260,7 @@ public final class PackFolders implements StoreModel.Packs {
         }
     }
 
-    private static @Nullable Object findIrisConfig() throws ReflectiveOperationException {
+    static @Nullable Object findIrisConfig() throws ReflectiveOperationException {
         Class<?> iris = findIris();
         return iris == null ? null : iris.getMethod("getIrisConfig").invoke(null);
     }

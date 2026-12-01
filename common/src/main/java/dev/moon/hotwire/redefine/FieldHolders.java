@@ -38,7 +38,17 @@ public final class FieldHolders {
 
     record Holder(Class<?> type, MethodHandles.Lookup lookup, WeakIdentityMap instances,
             AtomicReference<@Nullable Holder> previous, @Nullable BiConsumer<Object, Object> initInstance,
-            Map<Object, Boolean> awaiting, Set<String> restarted, AtomicBoolean started, AtomicBoolean starting) {
+            Map<Object, Boolean> awaiting, Set<String> restarted, AtomicBoolean started, AtomicBoolean starting,
+            OffValues left) {
+    }
+
+    record OffValues(WeakIdentityMap ofObjects, Map<String, OffValue> statics) {
+        static OffValues of() {
+            return new OffValues(new WeakIdentityMap(), new ConcurrentHashMap<>());
+        }
+    }
+
+    record OffValue(Class<?> type, Object value) {
     }
 
     private static @Nullable Holder findHolder(Class<?> target) {
@@ -91,12 +101,14 @@ public final class FieldHolders {
             }
         }, ClassReader.SKIP_CODE);
         ADDED_BY_NAME.put(Type.getInternalName(target), Set.copyOf(names));
+
+        holderBytes = Adoption.rewrite(holderBytes, Linker.getAdopted());
         MethodHandles.Lookup lookup = host.defineHiddenClass(holderBytes, true,
                 MethodHandles.Lookup.ClassOption.NESTMATE);
         Class<?> type = lookup.lookupClass();
         Holder holder = new Holder(type, lookup, new WeakIdentityMap(), new AtomicReference<>(previous),
                 initInstance(lookup, type, target), new MapMaker().weakKeys().makeMap(), Set.copyOf(restarted),
-                new AtomicBoolean(), new AtomicBoolean());
+                new AtomicBoolean(), new AtomicBoolean(), OffValues.of());
         Linker.link(target).holder = holder;
         TARGET_OF.put(type, target);
         NOW.clear();
@@ -118,12 +130,78 @@ public final class FieldHolders {
                     && putFilled(holder, instance, makeHolder(holder.type())) == null) {
                 holder.awaiting().put(instance, Boolean.TRUE);
             }
+            saveOffValues(holder, last, instance, earlier);
         });
 
         Holder before = last.started().get() ? null : last.previous().get();
         holder.previous().set(new Holder(last.type(), last.lookup(), new WeakIdentityMap(),
                 new AtomicReference<>(before), last.initInstance(), new MapMaker().weakKeys().makeMap(),
-                last.restarted(), last.started(), last.starting()));
+                last.restarted(), last.started(), last.starting(),
+                new OffValues(new WeakIdentityMap(), last.left().statics())));
+    }
+
+    private static void saveOffValues(Holder holder, Holder last, Object instance, Object earlier) {
+        Map<String, OffValue> saved = new HashMap<>();
+        if (last.left().ofObjects().get(instance) instanceof Map<?, ?> before) {
+            before.forEach((name, value) -> saved.put((String) name, (OffValue) value));
+        }
+        readInto(saved, earlier.getClass(), earlier);
+        dropDeclared(saved, holder.type(), false);
+        if (!saved.isEmpty()) {
+            holder.left().ofObjects().putIfAbsent(instance, saved);
+        }
+    }
+
+    private static void saveOffStatics(Holder holder, Holder last) {
+        Map<String, OffValue> saved = new HashMap<>(last.left().statics());
+        readInto(saved, last.type(), null);
+        putBack(saved, holder.type(), null, holder.restarted());
+        dropDeclared(saved, holder.type(), true);
+        holder.left().statics().putAll(saved);
+    }
+
+    private static void readInto(Map<String, OffValue> saved, Class<?> type, @Nullable Object source) {
+        for (Field field : type.getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers()) != (source == null)) {
+                continue;
+            }
+            try {
+                field.setAccessible(true);
+                Object value = field.get(source);
+                if (value != null) {
+                    saved.put(field.getName(), new OffValue(field.getType(), value));
+                }
+            } catch (ReflectiveOperationException | RuntimeException unread) {
+            }
+        }
+    }
+
+    private static void dropDeclared(Map<String, OffValue> saved, Class<?> type, boolean statics) {
+        for (Field field : type.getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers()) == statics) {
+                saved.remove(field.getName());
+            }
+        }
+    }
+
+    private static void putBack(Map<?, ?> saved, Class<?> type, @Nullable Object target, Set<String> restarted) {
+        for (Field field : type.getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers()) != (target == null) || restarted.contains(field.getName())
+                    || !(saved.get(field.getName()) instanceof OffValue off) || off.type() != field.getType()) {
+                continue;
+            }
+            Object value = off.value();
+            try {
+                field.setAccessible(true);
+                MethodHandle setter = DuckCalls.loosen(MethodHandles.lookup().unreflectSetter(field));
+                if (target == null) {
+                    call(setter, value);
+                } else {
+                    call(setter, target, value);
+                }
+            } catch (ReflectiveOperationException unset) {
+            }
+        }
     }
 
     public static int forgetInstances(Predicate<Object> gone) {
@@ -131,6 +209,7 @@ public final class FieldHolders {
         for (Linker.Link link : Linker.LINKS.values()) {
             for (Holder holder = link.holder; holder != null; holder = holder.previous().get()) {
                 count += holder.instances().removeIf(gone);
+                holder.left().ofObjects().removeIf(gone);
             }
         }
         return count;
@@ -339,6 +418,7 @@ public final class FieldHolders {
                     if (last != null) {
                         startStatics(last);
                         copyStatics(last.type(), holder.type(), holder.restarted());
+                        saveOffStatics(holder, last);
                         holder.started().set(true);
                     }
                 }
@@ -490,6 +570,9 @@ public final class FieldHolders {
         Object earlier = before == null ? null : before.instances().get(self);
         if (earlier != null) {
             copyFields(earlier, made, holder.restarted());
+        }
+        if (before != null && before.left().ofObjects().get(self) instanceof Map<?, ?> left) {
+            putBack(left, holder.type(), made, holder.restarted());
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.update;
 
+import dev.moon.hotwire.add.NativeLibraries;
 import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.jar.ModJarException;
 import dev.moon.hotwire.jar.ModJarReader;
@@ -24,8 +25,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipInputStream;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -54,11 +57,56 @@ public final class UpdateDiffer {
                     resources.add(path);
                 }
             }
+            resources.addAll(findNestedNatives(before, after, List.copyOf(resources)));
             return compare(readEntries(before, UpdateDiffer::isLookedInto),
                     readEntries(after, UpdateDiffer::isLookedInto), resources);
         } catch (IOException e) {
             throw new ModJarException(ModJarException.Reason.UNREADABLE, String.valueOf(incoming.getFileName()),
                     "it could not be read as a jar", e);
+        }
+    }
+
+    private static List<String> findNestedNatives(ZipFile before, ZipFile after, List<String> changed)
+            throws IOException {
+        Map<String, Long> was = new HashMap<>();
+        Map<String, Long> now = new HashMap<>();
+        Map<String, String> where = new HashMap<>();
+        for (String path : changed) {
+            if (path.endsWith(".jar")) {
+                readNatives(before, path, was, where);
+                readNatives(after, path, now, where);
+            }
+        }
+        Set<String> names = new TreeSet<>(was.keySet());
+        names.addAll(now.keySet());
+        List<String> found = new ArrayList<>();
+        for (String name : names) {
+            if (!Objects.equals(was.get(name), now.get(name))) {
+                found.add(where.get(name) + "!/" + name);
+            }
+        }
+        return found;
+    }
+
+    private static void readNatives(ZipFile jar, String path, Map<String, Long> into, Map<String, String> where)
+            throws IOException {
+        ZipEntry nested = jar.getEntry(path);
+        if (nested == null) {
+            return;
+        }
+        byte[] buffer = new byte[1 << 16];
+        try (ZipInputStream in = new ZipInputStream(jar.getInputStream(nested))) {
+            for (ZipEntry entry = in.getNextEntry(); entry != null; entry = in.getNextEntry()) {
+                if (entry.isDirectory() || !NativeLibraries.isForThisSystem(entry.getName())) {
+                    continue;
+                }
+                CRC32 sum = new CRC32();
+                for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
+                    sum.update(buffer, 0, read);
+                }
+                into.put(entry.getName(), sum.getValue());
+                where.put(entry.getName(), path);
+            }
         }
     }
 

@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.ConcurrentModificationException;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -68,8 +69,16 @@ public final class CollectionParts {
         }
     };
 
+    private static final Set<Object> WHOLE = Collections.synchronizedSet(
+            Collections.newSetFromMap(new IdentityHashMap<>()));
+
+    public static void leaveWhole(Object collection) {
+        WHOLE.add(collection);
+    }
+
     static boolean holdsNoTake(Object container) {
-        return container instanceof Object[] && HOLDS_NO_TAKE.get(container.getClass());
+        return (container instanceof Object[] && HOLDS_NO_TAKE.get(container.getClass()))
+                || (!WHOLE.isEmpty() && WHOLE.contains(container));
     }
 
     static boolean isFixedSize(List<?> list) {

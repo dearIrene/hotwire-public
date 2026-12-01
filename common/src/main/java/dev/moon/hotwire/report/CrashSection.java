@@ -18,6 +18,11 @@ public record CrashSection(List<Detail> details) {
             "BootstrapMethodError", "Could not initialize class", "ExceptionInInitializerError");
     private static final Pattern OWN_MIXIN = Pattern.compile("from mod (hotwire[\\w-]*)");
 
+    private static final Pattern MISSING = Pattern.compile(
+            "Missing element ResourceKey\\[([^\\]/ ]+) / ([a-z0-9_.-]+):([^\\]]+)\\]");
+
+    public static final String LEFT_OUT = "leaves it out";
+
     public record Detail(String name, String value) {
     }
 
@@ -87,6 +92,24 @@ public record CrashSection(List<Detail> details) {
             if (mod != null && switched.contains(mod)) {
                 mods.add(nameOf.apply(mod));
             }
+        }
+
+        for (String message : messages) {
+            Matcher lost = MISSING.matcher(message);
+            if (!own.isEmpty() || mixin != null || !lost.find() || lost.group(2).equals("minecraft")) {
+                continue;
+            }
+            String thing = lost.group(1) + " " + lost.group(2) + ":" + lost.group(3);
+            String mod = nameOf.apply(lost.group(2));
+            if (switched.contains(lost.group(2))) {
+                return new Detail("This crash", "Hotwire involved? YES. The game looked for " + thing + " and it was"
+                        + " not there, and " + mod + " was switched this session. To tell whose bug: reproduce"
+                        + " without that switch; still crashes, the mod's; does not, Hotwire's, send the newest report"
+                        + " under hotwire/reports.");
+            }
+            return new Detail("This crash", "Hotwire involved? NO. The game looked for " + thing + ", which " + mod
+                    + " adds, and it was not there; Hotwire did not switch that mod this session. A server or a world"
+                    + " without the mod, or with another version of it, " + LEFT_OUT + ".");
         }
 
         if (own.isEmpty() && mixin == null && messages.stream().anyMatch(one -> one.startsWith(OUT_OF_MEMORY))) {

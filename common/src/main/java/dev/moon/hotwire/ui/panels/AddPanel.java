@@ -39,7 +39,7 @@ public final class AddPanel extends JarSheet<AddPreview> {
     }
 
     static boolean isPlain(AddPreview preview) {
-        return preview.mode() == AddMode.NOW && preview.lateReach().isEmpty();
+        return preview.mode() == AddMode.NOW && preview.lateReach().isEmpty() && preview.warning().isEmpty();
     }
 
     static String describeHeadsUp(List<String> late) {
@@ -88,6 +88,12 @@ public final class AddPanel extends JarSheet<AddPreview> {
         } else if (!refused && !preview.lateReach().isEmpty()) {
             this.body.with(Kit.row(new Kit.Fill(HEED).width(2), Kit.column(Kit.text(describeHeadsUp(
                     preview.lateReach()), HEED).wrap()).pad(8, 2).grow(1)).cross(Line.Cross.STRETCH));
+        }
+
+        if (!refused && !preview.warning().isEmpty()) {
+            this.body.with(Kit.row(new Kit.Fill(HEED).width(2), Kit.column(Kit.text(preview.warning(), HEED).wrap(),
+                    new Part().height(4), Kit.text(Lang.get("hotwire.add.sure")).wrap()).pad(8, 2).grow(1))
+                    .cross(Line.Cross.STRETCH));
         }
         if (plain) {
             this.body.with(new Part().height(2), Kit.push(Lang.get("hotwire.add.ask_setting"), this.onSettings));

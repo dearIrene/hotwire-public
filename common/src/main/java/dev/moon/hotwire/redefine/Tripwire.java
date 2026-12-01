@@ -6,6 +6,7 @@ import java.lang.management.LockInfo;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MonitorInfo;
 import java.lang.management.ThreadInfo;
+import java.lang.management.ThreadMXBean;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -59,6 +60,8 @@ public final class Tripwire {
     private static final class ModWatch {
         volatile @Nullable AtomicLong calls;
 
+        volatile long since;
+
         volatile @Nullable CountDownLatch gate;
 
         volatile @Nullable Set<String> libraries;
@@ -73,8 +76,12 @@ public final class Tripwire {
         volatile int ons;
 
         volatile boolean goingOff;
+
+        volatile boolean stopping;
         final Map<String, WeakReference<Thread>> loaders = new ConcurrentHashMap<>();
         final Set<Thread> waiting = ConcurrentHashMap.newKeySet();
+
+        final Set<Thread> joined = ConcurrentHashMap.newKeySet();
     }
 
     private static final Map<String, ModWatch> MODS = new ConcurrentHashMap<>();
@@ -125,12 +132,16 @@ public final class Tripwire {
 
     private static final ThreadLocal<Boolean> HOTWIRE_WORK = ThreadLocal.withInitial(() -> false);
 
+    private static final ThreadLocal<@Nullable String> GATED_IN_WORK = new ThreadLocal<>();
+
     private static final String SELF = Type.getInternalName(Tripwire.class);
 
     private static final Set<Class<?>> LINKERS = Set.of(Tripwire.class, TripwireSites.class, Linker.class,
             DuckCalls.class, MovedSites.class, Live.class);
     private static final String HOTWIRE = "hotwire";
     private static final int FRAMES = 28;
+
+    private static final long REST_NANOS = 10_000_000_000L;
     private static final ThreadLocal<@Nullable String> SENDING = new ThreadLocal<>();
 
     private static volatile boolean paused;
@@ -175,7 +186,8 @@ public final class Tripwire {
             return false;
         }
 
-        if (EXPECTED.get().contains(mod) || IN_HIT.get() || HOTWIRE_WORK.get()) {
+        if (EXPECTED.get().contains(mod) || IN_HIT.get()
+                || (HOTWIRE_WORK.get() && !mod.equals(GATED_IN_WORK.get()))) {
             return false;
         }
         IN_HIT.set(true);
@@ -219,7 +231,7 @@ public final class Tripwire {
 
     private static boolean hitOnce(String mod, boolean runs) {
         ModWatch watch = MODS.get(mod);
-        if (watch == null || isAsked(mod, watch)) {
+        if (watch == null || isAsked(mod, watch) || watch.stopping) {
             return false;
         }
         CountDownLatch gate = watch.gate;
@@ -236,8 +248,8 @@ public final class Tripwire {
                         Thread.currentThread().getName(), whose, String.join(" < ", findCallers()));
             }
 
-            if (whose == Whose.OWN && !onGameThread.getAsBoolean()) {
-                waitUntilOn(mod, gate);
+            if (whose == Whose.OWN && !onGameThread.getAsBoolean()
+                    && !watch.joined.contains(Thread.currentThread()) && waitUntilOn(mod, gate)) {
                 return false;
             }
             if (whose == Whose.OTHERS && !paused) {
@@ -248,10 +260,18 @@ public final class Tripwire {
         }
         AtomicLong calls = watch.calls;
         if (calls != null) {
+            if (!runs && isRestOfACall(mod, watch)) {
+                return false;
+            }
             count(mod, watch, calls, runs);
             return true;
         }
         return false;
+    }
+
+    private static boolean isRestOfACall(String mod, ModWatch watch) {
+        return System.nanoTime() - watch.since < REST_NANOS && !onGameThread.getAsBoolean()
+                && WALKER.walk(frames -> TripwireSites.isUnderGatedFrame(mod, frames));
     }
 
     static boolean holdCaller() {
@@ -306,6 +326,10 @@ public final class Tripwire {
             }
         }
         return false;
+    }
+
+    static boolean isStartedByNative(Class<?> outermost) {
+        return !isJdk(outermost) && !Thread.class.isAssignableFrom(outermost);
     }
 
     private static boolean isJdk(Class<?> type) {
@@ -373,7 +397,7 @@ public final class Tripwire {
 
     static boolean canWaitForOn(String mod) {
         return !onGameThread.getAsBoolean() && !EXPECTED.get().contains(mod) && !HOTWIRE_WORK.get()
-                && !IN_HIT.get();
+                && !IN_HIT.get() && !isStopping(mod);
     }
 
     public static void runAsHotwire(Runnable work) {
@@ -388,6 +412,12 @@ public final class Tripwire {
     public static boolean markHotwireWork(boolean on) {
         boolean before = HOTWIRE_WORK.get();
         HOTWIRE_WORK.set(on);
+        return before;
+    }
+
+    public static @Nullable String setGatedInWork(@Nullable String mod) {
+        String before = GATED_IN_WORK.get();
+        GATED_IN_WORK.set(mod);
         return before;
     }
 
@@ -413,6 +443,19 @@ public final class Tripwire {
 
     public static void setOwnLocks(Function<String, Set<Integer>> locks) {
         locksOf = locks;
+    }
+
+    public static void beginStopping(Collection<String> mods) {
+        mods.forEach(mod -> of(mod).stopping = true);
+    }
+
+    public static void endStopping(Collection<String> mods) {
+        mods.forEach(mod -> of(mod).stopping = false);
+    }
+
+    private static boolean isStopping(String mod) {
+        ModWatch watch = MODS.get(mod);
+        return watch != null && watch.stopping;
     }
 
     public static void beginOff(Collection<String> mods) {
@@ -473,6 +516,7 @@ public final class Tripwire {
                 watch.gate = null;
             }
             watch.libraries = null;
+            watch.joined.clear();
             if (gate != null) {
                 if (countWaiting(mod) > 0) {
                     LOGGER.info("[Hotwire] {} of {}'s threads go on", countWaiting(mod), mod);
@@ -549,6 +593,9 @@ public final class Tripwire {
         }
 
         Thread thread = Thread.currentThread();
+        if (!frames.isEmpty() && isStartedByNative(frames.getLast().getDeclaringClass())) {
+            return Whose.UNSAFE;
+        }
         if (unsafe || (thread instanceof ForkJoinWorkerThread worker
                 && worker.getPool() == ForkJoinPool.commonPool())) {
             return Whose.UNSAFE;
@@ -609,7 +656,25 @@ public final class Tripwire {
         }
     }
 
-    private static void waitUntilOn(String mod, CountDownLatch gate) {
+    private static final long JOIN_LOOK_MILLIS = 500;
+    private static final long JOIN_LOOK_MOST_MILLIS = 2_000;
+
+    private static boolean isJoined(Thread thread) {
+        int self = System.identityHashCode(thread);
+        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+        for (ThreadInfo other : threads.getThreadInfo(threads.getAllThreadIds(), 0)) {
+            LockInfo lock = other == null ? null : other.getLockInfo();
+            if (lock != null && lock.getIdentityHashCode() == self
+                    && lock.getClassName().equals(thread.getClass().getName())) {
+                LOGGER.info("[Hotwire] {} waits for the thread {} to end, so it goes on", other.getThreadName(),
+                        thread.getName());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean waitUntilOn(String mod, CountDownLatch gate) {
         Thread thread = Thread.currentThread();
         Set<Thread> waiting = of(mod).waiting;
         if (waiting.add(thread)) {
@@ -620,14 +685,20 @@ public final class Tripwire {
                             .collect(Collectors.joining(" < "))));
         }
         boolean interrupted = false;
+        long look = JOIN_LOOK_MILLIS;
         try {
             while (gate.getCount() > 0 && !exiting) {
                 try {
-                    gate.await();
+                    if (!gate.await(look, TimeUnit.MILLISECONDS) && isJoined(thread)) {
+                        of(mod).joined.add(thread);
+                        return false;
+                    }
+                    look = Math.min(JOIN_LOOK_MOST_MILLIS, look * 2);
                 } catch (InterruptedException e) {
                     interrupted = true;
                 }
             }
+            return true;
         } finally {
             waiting.remove(thread);
             if (interrupted) {
@@ -789,6 +860,7 @@ public final class Tripwire {
             if (watch.calls == null) {
                 WATCHED.incrementAndGet();
             }
+            watch.since = System.nanoTime();
             watch.calls = new AtomicLong();
         }
     }

@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -60,8 +61,16 @@ public final class WorldContentNotes {
         }
         LocalDate today = LocalDate.now(ZoneId.systemDefault());
         List<WorldContentRecord.Entry> content = new ArrayList<>();
-        WorldContent.find(on).keySet().forEach(id -> content.add(new WorldContentRecord.Entry(id, findNameOf(id),
-                findVersionOf(id), today)));
+        Set<String> noted = new LinkedHashSet<>(WorldContent.findNoted(on));
+
+        Set<String> packs = Set.copyOf(server.getPackRepository().getSelectedIds());
+        for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
+            String id = mod.getMetadata().getId();
+            if (packs.contains(id) && WorldContent.isWorldDataOnly(id)) {
+                noted.add(id);
+            }
+        }
+        noted.forEach(id -> content.add(new WorldContentRecord.Entry(id, findNameOf(id), findVersionOf(id), today)));
         FabricLoader loader = FabricLoader.getInstance();
         try {
             Path world = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
@@ -83,9 +92,13 @@ public final class WorldContentNotes {
         }
         if (logged.get() != screen) {
             logged = new WeakReference<>(screen);
-            LOGGER.warn("[Hotwire] the world {} would not load. The cause, as Hotwire knows it: {}", opening,
-                    String.join(" ", all));
-            openHistory(String.valueOf(opening)).addRefused(String.join(" ", all));
+
+            String level = opening;
+            LOGGER.warn("[Hotwire] {} would not load. The cause, as Hotwire knows it: {}",
+                    level == null ? "a world" : "the world " + level, String.join(" ", all));
+            if (level != null) {
+                openHistory(level).addRefused(String.join(" ", all));
+            }
         }
         List<String> said = all.subList(0, Math.min(MOST_SAID, all.size()));
         Minecraft client = Minecraft.getInstance();
@@ -108,12 +121,16 @@ public final class WorldContentNotes {
         }
         Path world = Minecraft.getInstance().getLevelSource().getBaseDir().resolve(level);
         FabricLoader loader = FabricLoader.getInstance();
-        for (WorldContentRecord.Entry gone : WorldContentRecord.findMissing(world,
-                id -> loader.isModLoaded(id) && (engine == null || engine.isOn(id)))) {
+        for (WorldContentRecord.Entry gone : WorldContentRecord.findMissing(world, id -> isThere(id, engine))) {
             String key = loader.isModLoaded(gone.id()) ? "hotwire.world_fail.off" : "hotwire.world_fail.gone";
             said.add(Lang.get(key, DAY.format(gone.lastSeen()), gone.name()));
         }
         return said;
+    }
+
+    static boolean isThere(String id, @Nullable HotwireEngine engine) {
+        return FabricLoader.getInstance().isModLoaded(id)
+                && (engine == null || engine.isOn(id) || WorldContent.isWorldDataOnly(id));
     }
 
     static WorldContentRecord.History openHistory(String world) {

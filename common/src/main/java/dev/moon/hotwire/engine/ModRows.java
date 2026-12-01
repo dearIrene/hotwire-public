@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -46,8 +47,16 @@ public final class ModRows {
         out.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
 
         Set<String> ids = out.stream().map(ModStatus::id).collect(Collectors.toSet());
-        out.removeIf(row -> row.library() && ids.stream().anyMatch(other -> row.id().startsWith(other + "-")));
+        out.removeIf(row -> row.library() && ids.stream().anyMatch(other -> row.id().startsWith(other + "-")
+                && !this.isBeside(row.id(), other)));
         return out;
+    }
+
+    private boolean isBeside(String id, String other) {
+        Path jar = this.installed.findJarOf(id);
+        Path theirs = this.installed.findJarOf(other);
+        return jar != null && theirs != null
+                && Objects.equals(jar.toAbsolutePath().getParent(), theirs.toAbsolutePath().getParent());
     }
 
     public Badges getBadges() {

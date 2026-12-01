@@ -8,6 +8,13 @@ don't relaunch, you don't copy jars anywhere, you build and it's in.
 Put the Hotwire jar in your run folder's mods folder (`run/mods` with Loom) and start the game like you always do,
 with `runClient` or your IDE's run button. Hotwire sees which mod runs from your build folders and watches them.
 
+Or let Gradle fetch it, add Modrinth's Maven (`https://api.modrinth.com/maven`) to your repositories and:
+
+```groovy
+localRuntime "maven.modrinth:irenehotwire:VERSION"      // 26.x
+modLocalRuntime "maven.modrinth:irenehotwire:VERSION"   // 1.21.x
+```
+
 Then build the way you normally would, `gradlew classes` or the IDE's Build, and a popup tells you when it's in. That
 usually takes a second or two after the build finishes.
 

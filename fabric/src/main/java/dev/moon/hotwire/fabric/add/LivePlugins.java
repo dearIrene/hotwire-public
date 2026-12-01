@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric.add;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jar.PluginQuestions;
 import dev.moon.hotwire.redefine.Tripwire;
+import dev.moon.hotwire.update.LiveNames;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -118,8 +119,10 @@ public final class LivePlugins {
         for (String mixin : mixins) {
             Set<String> targets = questions.targets().getOrDefault(mixin, Set.of());
             boolean applies = targets.isEmpty();
+
+            String named = String.valueOf(LiveNames.findOwnName(mixin));
             for (String target : targets) {
-                applies |= plugin.shouldApplyMixin(target, mixin);
+                applies |= plugin.shouldApplyMixin(target, named);
                 mine.add(target);
             }
             if (applies) {
