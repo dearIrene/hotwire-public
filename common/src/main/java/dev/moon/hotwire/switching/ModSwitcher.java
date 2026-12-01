@@ -118,6 +118,9 @@ public final class ModSwitcher {
 
         void onStopping(String id);
 
+        default void onServerStopping(String id) {
+        }
+
         void onStarted(String id);
 
         default void prepareSwitch(SwitchPlan plan) {
@@ -848,13 +851,30 @@ public final class ModSwitcher {
             this.checkReopenFirst(plan, onAfter);
 
             AtomicBoolean stopped = new AtomicBoolean();
+
+            AtomicReference<@Nullable Runnable> ahead = new AtomicReference<>();
+            AtomicReference<@Nullable RebuildException> refused = new AtomicReference<>();
+            Supplier<Runnable> ownHold = this.applier.getRedefinitionHold();
             Runnable beforeHold = !goingOff ? () -> { } : () -> {
                 stopped.set(true);
                 this.tickEach(plan.order(), this.lifecycle::onStopping);
                 SwitchTimes.mark("stop listeners");
                 this.afterStopListeners.run();
                 SwitchTimes.mark("stop listeners' reloads");
-                this.withGamePaused(() -> this.tickEach(plan.order(), this.registrations::remove));
+
+                try {
+                    ahead.set(this.applier.holdGameOrRefuse());
+                } catch (RebuildException e) {
+                    refused.set(e);
+                    throw new IllegalStateException(e);
+                }
+                this.applier.holdRedefinitionWith(() -> {
+                    Runnable begun = ahead.getAndSet(null);
+                    return begun != null ? begun : ownHold.get();
+                });
+                plan.order().forEach(this.lifecycle::onServerStopping);
+                SwitchTimes.mark("server stop listeners");
+                this.tickEach(plan.order(), this.registrations::remove);
                 SwitchTimes.mark("registrations out");
             };
             SwitchApplier.ApplyResult applied;
@@ -870,7 +890,8 @@ public final class ModSwitcher {
                 applied = this.applier.apply(Set.copyOf(plan.order()), onAfter, beforeHold, whilePaused);
                 whilePaused.run();
             } catch (RebuildException | RuntimeException | LinkageError e) {
-                RebuildException failure = e instanceof RebuildException known ? known
+                RebuildException failure = refused.get() != null ? refused.get()
+                        : e instanceof RebuildException known ? known
                         : isOverBudget(e) ? new RebuildException(plan.order() + " took longer than the hold's"
                         + " budget to take out of what others hold; it stays as it was, and changes with the world"
                         + " saved and opened again", e, true)
@@ -883,11 +904,20 @@ public final class ModSwitcher {
                     plan.order().forEach(this.lifecycle::onStarted);
                 } else if (!goingOff && ran.get()) {
                     plan.order().forEach(this.lifecycle::onStopping);
+                    plan.order().forEach(this.lifecycle::onServerStopping);
                     this.withGamePaused(() -> plan.order().forEach(this.registrations::remove));
                 }
                 throw failure;
             } finally {
                 this.applier.getRebuilder().toLaunch(false);
+                if (goingOff) {
+                    this.applier.holdRedefinitionWith(ownHold);
+
+                    Runnable left = ahead.getAndSet(null);
+                    if (left != null) {
+                        left.run();
+                    }
+                }
             }
             Set<String> offAfter = new HashSet<>(this.graph.getIds());
             offAfter.removeAll(onAfter);

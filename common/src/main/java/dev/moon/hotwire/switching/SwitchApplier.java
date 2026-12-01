@@ -192,7 +192,7 @@ public final class SwitchApplier {
     }
 
     @SuppressWarnings("ReferenceEquality")
-    private Runnable holdGameOrRefuse() throws RebuildException {
+    Runnable holdGameOrRefuse() throws RebuildException {
         if (this.redefinitionHold != OWN_HOLD) {
             return this.holdGame();
         }
