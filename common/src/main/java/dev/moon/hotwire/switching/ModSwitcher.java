@@ -6,6 +6,7 @@ import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.plan.SwitchPlanner;
 import dev.moon.hotwire.redefine.RebuildException;
+import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.RegistrationJournal;
 import dev.moon.hotwire.report.Causes;
@@ -831,6 +832,22 @@ public final class ModSwitcher {
         return Causes.hasCause(thrown, HoldBudgetException.class);
     }
 
+    private void stopServers(SwitchPlan plan, AtomicReference<@Nullable Runnable> ahead,
+            AtomicReference<@Nullable RebuildException> refused, Supplier<Runnable> ownHold) {
+        try {
+            ahead.set(this.applier.holdGameOrRefuse());
+        } catch (RebuildException e) {
+            refused.set(e);
+            throw new IllegalStateException(e);
+        }
+        this.applier.holdRedefinitionWith(() -> {
+            Runnable begun = ahead.getAndSet(null);
+            return begun != null ? begun : ownHold.get();
+        });
+        plan.order().forEach(this.lifecycle::onServerStopping);
+        SwitchTimes.mark("server stop listeners");
+    }
+
     private Result runAlone(SwitchPlan plan, Consumer<List<String>> theirs, boolean isWorldBound) {
         if (plan.isRefused()) {
             return new Result.Refused(plan);
@@ -857,23 +874,16 @@ public final class ModSwitcher {
             Supplier<Runnable> ownHold = this.applier.getRedefinitionHold();
             Runnable beforeHold = !goingOff ? () -> { } : () -> {
                 stopped.set(true);
-                this.tickEach(plan.order(), this.lifecycle::onStopping);
-                SwitchTimes.mark("stop listeners");
-                this.afterStopListeners.run();
-                SwitchTimes.mark("stop listeners' reloads");
-
+                Tripwire.beginStopping(plan.order());
                 try {
-                    ahead.set(this.applier.holdGameOrRefuse());
-                } catch (RebuildException e) {
-                    refused.set(e);
-                    throw new IllegalStateException(e);
+                    this.tickEach(plan.order(), this.lifecycle::onStopping);
+                    SwitchTimes.mark("stop listeners");
+                    this.afterStopListeners.run();
+                    SwitchTimes.mark("stop listeners' reloads");
+                    this.stopServers(plan, ahead, refused, ownHold);
+                } finally {
+                    Tripwire.endStopping(plan.order());
                 }
-                this.applier.holdRedefinitionWith(() -> {
-                    Runnable begun = ahead.getAndSet(null);
-                    return begun != null ? begun : ownHold.get();
-                });
-                plan.order().forEach(this.lifecycle::onServerStopping);
-                SwitchTimes.mark("server stop listeners");
                 this.tickEach(plan.order(), this.registrations::remove);
                 SwitchTimes.mark("registrations out");
             };

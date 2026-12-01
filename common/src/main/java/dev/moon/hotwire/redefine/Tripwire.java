@@ -76,6 +76,8 @@ public final class Tripwire {
         volatile int ons;
 
         volatile boolean goingOff;
+
+        volatile boolean stopping;
         final Map<String, WeakReference<Thread>> loaders = new ConcurrentHashMap<>();
         final Set<Thread> waiting = ConcurrentHashMap.newKeySet();
 
@@ -229,7 +231,7 @@ public final class Tripwire {
 
     private static boolean hitOnce(String mod, boolean runs) {
         ModWatch watch = MODS.get(mod);
-        if (watch == null || isAsked(mod, watch)) {
+        if (watch == null || isAsked(mod, watch) || watch.stopping) {
             return false;
         }
         CountDownLatch gate = watch.gate;
@@ -395,7 +397,7 @@ public final class Tripwire {
 
     static boolean canWaitForOn(String mod) {
         return !onGameThread.getAsBoolean() && !EXPECTED.get().contains(mod) && !HOTWIRE_WORK.get()
-                && !IN_HIT.get();
+                && !IN_HIT.get() && !isStopping(mod);
     }
 
     public static void runAsHotwire(Runnable work) {
@@ -441,6 +443,19 @@ public final class Tripwire {
 
     public static void setOwnLocks(Function<String, Set<Integer>> locks) {
         locksOf = locks;
+    }
+
+    public static void beginStopping(Collection<String> mods) {
+        mods.forEach(mod -> of(mod).stopping = true);
+    }
+
+    public static void endStopping(Collection<String> mods) {
+        mods.forEach(mod -> of(mod).stopping = false);
+    }
+
+    private static boolean isStopping(String mod) {
+        ModWatch watch = MODS.get(mod);
+        return watch != null && watch.stopping;
     }
 
     public static void beginOff(Collection<String> mods) {
