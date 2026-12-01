@@ -321,7 +321,8 @@ public final class ClassRebuilder {
         Map<String, Set<String>> carried = new HashMap<>();
         mixed.forEach((name, bytes) -> carried.put(name, AppliedMixins.of(bytes, readable.get(name))));
         splitting.end("marks");
-        Map<Class<?>, ClassSplit.Result> splits = this.splitAll(byName, current, mixed, anyClass, splitting);
+        Map<Class<?>, ClassSplit.Result> splits = this.splitAll(byName, originals, current, mixed, anyClass,
+                splitting);
         Set<String> newlyBuilt = this.findNewlyBuilt(splits, originals, current);
         splitting.end("constructors");
         if (splitting.getMillis() > SLOW_SPLIT.toMillis()) {
@@ -445,8 +446,9 @@ public final class ClassRebuilder {
         return retained;
     }
 
-    private Map<Class<?>, ClassSplit.Result> splitAll(Map<String, Class<?>> byName, Map<String, byte[]> current,
-            Map<String, byte[]> mixed, Function<String, byte @Nullable []> anyClass, StageTimes times)
+    private Map<Class<?>, ClassSplit.Result> splitAll(Map<String, Class<?>> byName, Map<Class<?>, byte[]> originals,
+            Map<String, byte[]> current, Map<String, byte[]> mixed, Function<String, byte @Nullable []> anyClass,
+            StageTimes times)
             throws RebuildException {
         Set<String> batchDucks = BatchShapes.findDucksGained(current, mixed, anyClass);
         if (!batchDucks.isEmpty()) {
@@ -483,7 +485,7 @@ public final class ClassRebuilder {
                 byte[] launched = this.launch.find(name);
                 split = launched == null ? split : StaleFields.reset(launched,
                         Objects.requireNonNull(mixed.get(name)), split);
-                split = launched == null ? split : SwappedFields.guard(launched,
+                split = launched == null ? split : SwappedFields.guard(originals.get(byName.get(name)), launched,
                         Objects.requireNonNull(mixed.get(name)), split);
                 split = StaleFields.markRestarted(this.mixedNow.get(name), Objects.requireNonNull(mixed.get(name)),
                         split);

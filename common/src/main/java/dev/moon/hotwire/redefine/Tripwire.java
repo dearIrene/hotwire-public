@@ -238,12 +238,12 @@ public final class Tripwire {
         if ((gate != null || watch.calls != null) && isCoroutineHandover()) {
             return false;
         }
-        if (gate != null) {
-            boolean gameThread = onGameThread.getAsBoolean();
-            if (paused && gameThread) {
-                return false;
-            }
+        boolean gameThread = onGameThread.getAsBoolean();
 
+        if (gate != null && paused && gameThread && comingOn.contains(mod)) {
+            return false;
+        }
+        if (gate != null && !(paused && gameThread)) {
             AtomicLong counted = watch.calls;
             if (gameThread && !runs && counted != null) {
                 count(mod, watch, counted, false);
