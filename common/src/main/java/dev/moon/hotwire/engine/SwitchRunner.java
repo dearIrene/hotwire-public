@@ -112,7 +112,7 @@ public final class SwitchRunner {
 
     @SuppressWarnings("ThreadPriorityCheck")
     private final ExecutorService looking = Executors.newSingleThreadExecutor(
-            Thread.ofPlatform().name("hotwire-look").daemon().priority(Thread.NORM_PRIORITY - 1).factory());
+            Thread.ofPlatform().name("hotwire-look").daemon().priority(Thread.MIN_PRIORITY).factory());
 
     private final AtomicBoolean preloading = new AtomicBoolean();
 

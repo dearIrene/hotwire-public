@@ -401,6 +401,7 @@ final class EngineStart {
         return colon < 0 ? key : key.substring(0, colon);
     }
 
+    @SuppressWarnings("ThreadPriorityCheck")
     static HotwireEngine start(Early early) throws IOException {
         FabricLoader loader = FabricLoader.getInstance();
         Path gameDir = loader.getGameDir();
@@ -479,7 +480,7 @@ final class EngineStart {
                 AheadWork.ask();
             } else if (settings.countSession(SESSIONS_UNUSED) < SESSIONS_UNUSED && !Flags.NO_LOOK_EARLY) {
                 AheadWork.setLookEarly();
-                Thread.ofPlatform().name("hotwire-look-warm").daemon()
+                Thread.ofPlatform().name("hotwire-look-warm").daemon().priority(Thread.MIN_PRIORITY)
                         .start(() -> parts.runner().prepareLook());
             }
             laps.endLap("switch cache");
