@@ -9,6 +9,7 @@ import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.HotwireLoaders;
 import dev.moon.hotwire.redefine.Linker;
 import dev.moon.hotwire.redefine.OldClasses;
+import dev.moon.hotwire.redefine.PassThroughMarks;
 import dev.moon.hotwire.redefine.ReflectionBridge;
 import dev.moon.hotwire.redefine.Relocations;
 import dev.moon.hotwire.redefine.ShutOverrides;
@@ -64,8 +65,11 @@ final class LoadTimeBridge implements ClassFileTransformer {
     @Override
     public byte @Nullable [] transform(@Nullable ClassLoader loader, @Nullable String className,
             @Nullable Class<?> redefining, @Nullable ProtectionDomain domain, byte[] bytes) {
-        if (className == null || redefining != null) {
+        if (className == null) {
             return null;
+        }
+        if (redefining != null) {
+            return PassThroughMarks.strip(bytes);
         }
         if (!MIXING.get().add(className)) {
             LOGGER.error("[Hotwire] {} was asked for while it was being mixed", className,
@@ -77,7 +81,8 @@ final class LoadTimeBridge implements ClassFileTransformer {
             byte[] made = this.bridge(loader, className, domain, bytes);
             this.defined.accept(className, made == null ? bytes : made,
                     loader != null && this.loaders.seesHotwire(loader) ? loader : null);
-            return made;
+            byte[] unmarked = made == null ? null : PassThroughMarks.stripLoaded(className, made);
+            return unmarked == null ? made : unmarked;
         } catch (RuntimeException | LinkageError e) {
             LOGGER.error("[Hotwire] {} loaded as the game made it, with the game's own mix and no bridge to what"
                     + " switches added", className, e);

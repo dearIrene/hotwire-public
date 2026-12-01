@@ -16,6 +16,7 @@ import dev.moon.hotwire.jvm.JvmAccessException;
 import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.LoadedClassBytes;
 import dev.moon.hotwire.redefine.OpenGameClasses;
+import dev.moon.hotwire.redefine.PassThroughMarks;
 import dev.moon.hotwire.redefine.SiteCache;
 import dev.moon.hotwire.redefine.SiteCode;
 import dev.moon.hotwire.redefine.TripwireSites;
@@ -180,7 +181,9 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                     }
                     StartTimes.add("early watcher: keep the bytes", rewritten);
                     StartTimes.addBytes("early watcher: keep the bytes", written ? recorded.length : 0);
-                    return made;
+
+                    byte[] unmarked = PassThroughMarks.stripLoaded(name, recorded);
+                    return unmarked == null ? made : unmarked;
                 }
             };
 
