@@ -21,9 +21,11 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.tree.FrameNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -246,6 +248,26 @@ public final class AccessBridge {
         return null;
     }
 
+    private static void setNullInFrames(MethodNode method, TypeInsnNode made) {
+        Set<LabelNode> places = new HashSet<>();
+        for (AbstractInsnNode before = made.getPrevious(); before != null && before.getOpcode() < 0;
+                before = before.getPrevious()) {
+            if (before instanceof LabelNode label) {
+                places.add(label);
+            }
+        }
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof FrameNode frame) {
+                if (frame.local != null) {
+                    frame.local.replaceAll(slot -> places.contains(slot) ? Opcodes.NULL : slot);
+                }
+                if (frame.stack != null) {
+                    frame.stack.replaceAll(slot -> places.contains(slot) ? Opcodes.NULL : slot);
+                }
+            }
+        }
+    }
+
     private static void rewrite(MethodNode method, WidenerUses.Openings openings, String host,
             @Nullable Set<String> declared) {
         boolean modCode = declared != null;
@@ -259,6 +281,7 @@ public final class AccessBridge {
                     boolean reached = modCode ? openings.opensThrough(call.owner, call.name, call.desc) : opened;
                     if (made != null && opened) {
                         AbstractInsnNode dup = made.getNext();
+                        setNullInFrames(method, made);
                         method.instructions.set(made, new InsnNode(Opcodes.ACONST_NULL));
                         method.instructions.set(dup, new InsnNode(Opcodes.ACONST_NULL));
                         String shape = "(" + OBJECT + OBJECT + call.desc.substring(1, call.desc.lastIndexOf(')')) + ")L"
