@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "これは次の起動時にオフになります",
   "hotwire.reopen.plan.next_start": "ゲームを閉じたときに Hotwire がオフにします。保留中のタスクからいつでも取り消せます。",
   "hotwire.reopen.safe.next_start": "これなしで開いたワールドでは、これが追加したものがなくなります。mods フォルダから取り出したときと同じです。",
-  "hotwire.reopen.why.content": "これはワールドに %s を追加していて、それは動いているゲームから取り除けません。",
+  "hotwire.reopen.why.content": "これはワールドに %s を追加しています。安全のため、それらはゲームを再起動するまで残るので、まだ見えて置くこともできます。今後のアップデートで変わります。",
   "hotwire.reopen.why.restart_only": "これが変えたものを元に戻せるのは再起動だけです。",
   "hotwire.reopen.why.world_data": "ワールドの生き物がこれのデータを持っていて、それは動いているゲームから取り除けません。",
   "hotwire.pending.off_at_start": "ゲームを閉じたときにオフになり、オンに戻すまでオフのままです。",

@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Den här stängs av vid din nästa start",
   "hotwire.reopen.plan.next_start": "Hotwire stänger av den när du stänger spelet. Du kan ångra det när du vill under Väntande uppgifter.",
   "hotwire.reopen.safe.next_start": "Världar du öppnar utan den förlorar det den lade till, precis som om du tog ut den ur din mods-mapp.",
-  "hotwire.reopen.why.content": "Den lägger till %s i dina världar, och de kan inte lämna ett spel som körs.",
+  "hotwire.reopen.why.content": "Den lägger till %s i dina världar. Av säkerhetsskäl stannar de i spelet tills du startar om, så du kan fortfarande se och placera dem. En framtida uppdatering ändrar detta.",
   "hotwire.reopen.why.restart_only": "Bara en omstart kan ångra det den ändrade.",
   "hotwire.reopen.why.world_data": "Varelserna i din värld bär på dess data, och den kan inte lämna ett spel som körs.",
   "hotwire.pending.off_at_start": "Stängs av när du stänger spelet och förblir av tills du slår på den igen.",

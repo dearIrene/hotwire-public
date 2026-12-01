@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Tohle se vypne při příštím spuštění",
   "hotwire.reopen.plan.next_start": "Hotwire ho vypne, až zavřeš hru. Kdykoli to můžeš vrátit v Čekajících úkolech.",
   "hotwire.reopen.safe.next_start": "Světy, které otevřeš bez něj, přijdou o to, co přidal, jako když ho vyndáš ze složky s mody.",
-  "hotwire.reopen.why.content": "Přidává do tvých světů: %s, a to nemůže z běžící hry zmizet.",
+  "hotwire.reopen.why.content": "Přidává do tvých světů: %s. Z bezpečnostních důvodů to ve hře zůstane až do restartu, takže to pořád uvidíš a můžeš to pokládat. Budoucí aktualizace to změní.",
   "hotwire.reopen.why.restart_only": "Jen restart může vrátit to, co změnil.",
   "hotwire.reopen.why.world_data": "Stvoření ve tvém světě nesou jeho data a ta nemůžou z běžící hry zmizet.",
   "hotwire.pending.off_at_start": "Vypne se, až zavřeš hru, a zůstane vypnutý, dokud ho zase nezapneš.",

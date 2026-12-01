@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Ini akan mati saat kamu mulai lagi nanti",
   "hotwire.reopen.plan.next_start": "Hotwire mematikannya saat kamu menutup game. Kamu bisa membatalkannya kapan saja di Tugas tertunda.",
   "hotwire.reopen.safe.next_start": "Dunia yang kamu buka tanpanya akan kehilangan apa yang ditambahkannya, sama seperti mengeluarkannya dari folder mods.",
-  "hotwire.reopen.why.content": "Mod ini menambahkan %s ke dunia kamu, dan itu tidak bisa keluar dari game yang sedang berjalan.",
+  "hotwire.reopen.why.content": "Mod ini menambahkan %s ke dunia kamu. Demi keamanan, itu tetap ada di game sampai kamu memulai ulang, jadi kamu masih bisa melihat dan menaruhnya. Pembaruan mendatang akan mengubah ini.",
   "hotwire.reopen.why.restart_only": "Hanya mulai ulang yang bisa membatalkan apa yang diubahnya.",
   "hotwire.reopen.why.world_data": "Makhluk di dunia kamu membawa datanya, dan itu tidak bisa keluar dari game yang sedang berjalan.",
   "hotwire.pending.off_at_start": "Mati saat kamu menutup game, dan tetap mati sampai kamu menyalakannya lagi.",

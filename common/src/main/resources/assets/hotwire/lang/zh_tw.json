@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "這個會在你下次啟動時關閉",
   "hotwire.reopen.plan.next_start": "Hotwire 會在你關閉遊戲時把它關掉。你隨時可以在待處理工作裡復原。",
   "hotwire.reopen.safe.next_start": "沒有它時開啟的世界會失去它加進去的東西，就跟把它從 mods 資料夾拿出來一樣。",
-  "hotwire.reopen.why.content": "它在你的世界裡加入了%s，而那些沒辦法從執行中的遊戲移除。",
+  "hotwire.reopen.why.content": "它在你的世界裡加入了%s。為了安全，這些會留在遊戲裡直到你重新啟動，所以你仍然看得到也放得下它們。之後的更新會改變這一點。",
   "hotwire.reopen.why.restart_only": "只有重新啟動才能復原它所做的改變。",
   "hotwire.reopen.why.world_data": "你世界裡的生物帶著它的資料，而那沒辦法從執行中的遊戲移除。",
   "hotwire.pending.off_at_start": "關閉遊戲時會關閉，並保持關閉直到你重新開啟它。",

@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Questa si disattiva al tuo prossimo avvio",
   "hotwire.reopen.plan.next_start": "Hotwire la disattiva quando chiudi il gioco. Puoi annullarlo quando vuoi in Attività in sospeso.",
   "hotwire.reopen.safe.next_start": "I mondi che apri senza di lei perdono quello che ha aggiunto, come toglierla dalla tua cartella mods.",
-  "hotwire.reopen.why.content": "Aggiunge %s ai tuoi mondi, e quelli non possono lasciare un gioco in esecuzione.",
+  "hotwire.reopen.why.content": "Aggiunge %s ai tuoi mondi. Per sicurezza, restano nel gioco finché non lo riavvii, quindi puoi ancora vederli e piazzarli. Un aggiornamento futuro cambierà questo.",
   "hotwire.reopen.why.restart_only": "Solo un riavvio può annullare quello che ha cambiato.",
   "hotwire.reopen.why.world_data": "Le creature del tuo mondo portano i suoi dati, e quelli non possono lasciare un gioco in esecuzione.",
   "hotwire.pending.off_at_start": "Si disattiva quando chiudi il gioco, e resta disattivata finché non la riattivi.",

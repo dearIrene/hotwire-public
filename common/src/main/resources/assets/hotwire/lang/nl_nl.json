@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Dit gaat uit bij je volgende start",
   "hotwire.reopen.plan.next_start": "Hotwire zet hem uit als je het spel sluit. Je kunt dit altijd ongedaan maken onder Wachtende taken.",
   "hotwire.reopen.safe.next_start": "Werelden die je zonder hem opent, verliezen wat hij toevoegde, net alsof je hem uit je modsmap haalt.",
-  "hotwire.reopen.why.content": "Hij voegt %s toe aan je werelden, en die kunnen een draaiend spel niet verlaten.",
+  "hotwire.reopen.why.content": "Hij voegt %s toe aan je werelden. Voor de veiligheid blijven die in het spel tot je opnieuw opstart, dus je kunt ze nog zien en plaatsen. Een toekomstige update verandert dit.",
   "hotwire.reopen.why.restart_only": "Alleen een herstart kan terugdraaien wat hij veranderde.",
   "hotwire.reopen.why.world_data": "De wezens in je wereld dragen zijn data mee, en die kan een draaiend spel niet verlaten.",
   "hotwire.pending.off_at_start": "Gaat uit als je het spel sluit, en blijft uit tot je hem weer aanzet.",

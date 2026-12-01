@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "To wyłączy się przy następnym uruchomieniu",
   "hotwire.reopen.plan.next_start": "Hotwire wyłączy go, kiedy zamkniesz grę. Możesz to cofnąć w każdej chwili w Oczekujących zadaniach.",
   "hotwire.reopen.safe.next_start": "Światy, które otworzysz bez niego, stracą to, co dodał, tak jak po wyjęciu go z folderu modów.",
-  "hotwire.reopen.why.content": "Dodaje do twoich światów: %s, a to nie może zniknąć z działającej gry.",
+  "hotwire.reopen.why.content": "Dodaje do twoich światów: %s. Ze względów bezpieczeństwa zostaje to w grze do restartu, więc nadal to widzisz i możesz to stawiać. Przyszła aktualizacja to zmieni.",
   "hotwire.reopen.why.restart_only": "Tylko restart może cofnąć to, co zmienił.",
   "hotwire.reopen.why.world_data": "Stworzenia w twoim świecie noszą jego dane, a to nie może zniknąć z działającej gry.",
   "hotwire.pending.off_at_start": "Wyłączy się, kiedy zamkniesz grę, i zostanie wyłączony, dopóki go nie włączysz.",

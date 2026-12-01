@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Asta se oprește la următoarea pornire",
   "hotwire.reopen.plan.next_start": "Hotwire îl oprește când închizi jocul. Poți anula oricând din Sarcini în așteptare.",
   "hotwire.reopen.safe.next_start": "Lumile pe care le deschizi fără el pierd ce a adăugat, ca și cum l-ai scoate din folderul mods.",
-  "hotwire.reopen.why.content": "Adaugă %s în lumile tale, iar astea nu pot ieși dintr-un joc care rulează.",
+  "hotwire.reopen.why.content": "Adaugă %s în lumile tale. Din motive de siguranță, acestea rămân în joc până îl repornești, așa că le poți vedea și plasa în continuare. O actualizare viitoare va schimba asta.",
   "hotwire.reopen.why.restart_only": "Doar o repornire poate anula ce a schimbat.",
   "hotwire.reopen.why.world_data": "Creaturile din lumea ta poartă datele lui, iar astea nu pot ieși dintr-un joc care rulează.",
   "hotwire.pending.off_at_start": "Se oprește când închizi jocul și rămâne oprit până îl pornești din nou.",

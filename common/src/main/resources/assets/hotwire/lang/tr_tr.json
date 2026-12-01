@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Bu, bir sonraki açılışında kapanır",
   "hotwire.reopen.plan.next_start": "Hotwire bunu oyunu kapattığında kapatır. İstediğin zaman Bekleyen görevler'den geri alabilirsin.",
   "hotwire.reopen.safe.next_start": "Onsuz açtığın dünyalar, onun eklediklerini kaybeder, tıpkı onu mods klasöründen çıkarmak gibi.",
-  "hotwire.reopen.why.content": "Dünyalarına şunları ekliyor: %s. Bunlar çalışan bir oyundan çıkarılamaz.",
+  "hotwire.reopen.why.content": "Dünyalarına şunları ekliyor: %s. Güvenlik için bunlar yeniden başlatana kadar oyunda kalır, yani onları hâlâ görebilir ve yerleştirebilirsin. Gelecek bir güncelleme bunu değiştirecek.",
   "hotwire.reopen.why.restart_only": "Değiştirdiklerini yalnızca yeniden başlatma geri alabilir.",
   "hotwire.reopen.why.world_data": "Dünyandaki canlılar onun verisini taşıyor ve bu veri çalışan bir oyundan çıkarılamaz.",
   "hotwire.pending.off_at_start": "Oyunu kapattığında kapanır ve sen tekrar açana kadar kapalı kalır.",

@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "This turns off at your next start",
   "hotwire.reopen.plan.next_start": "Hotwire turns it off when you close the game. You can undo this any time under Pending tasks.",
   "hotwire.reopen.safe.next_start": "Worlds you open without it lose what it added, like taking it out of your mods folder.",
-  "hotwire.reopen.why.content": "It adds %s to your worlds, and those can't leave a running game.",
+  "hotwire.reopen.why.content": "It adds %s to your worlds. For safety, those stay in the game until you restart, so you can still see and place them. A future update will change this.",
   "hotwire.reopen.why.restart_only": "Only a restart can undo what it changed.",
   "hotwire.reopen.why.world_data": "Your world's creatures carry its data, and that can't leave a running game.",
   "hotwire.pending.off_at_start": "Turns off when you close the game, and stays off until you turn it back on.",

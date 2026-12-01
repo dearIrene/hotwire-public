@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Ça se désactive à ton prochain lancement",
   "hotwire.reopen.plan.next_start": "Hotwire le désactive quand tu fermes le jeu. Tu peux annuler ça quand tu veux dans Tâches en attente.",
   "hotwire.reopen.safe.next_start": "Les mondes que tu ouvres sans lui perdent ce qu'il a ajouté, comme si tu le retirais de ton dossier mods.",
-  "hotwire.reopen.why.content": "Il ajoute %s à tes mondes, et ça ne peut pas quitter un jeu en cours.",
+  "hotwire.reopen.why.content": "Il ajoute %s à tes mondes. Par sécurité, ça reste dans le jeu jusqu'à ton prochain redémarrage, tu peux donc encore le voir et le placer. Une future mise à jour changera ça.",
   "hotwire.reopen.why.restart_only": "Seul un redémarrage peut défaire ce qu'il a changé.",
   "hotwire.reopen.why.world_data": "Les créatures de ton monde portent ses données, et ça ne peut pas quitter un jeu en cours.",
   "hotwire.pending.off_at_start": "Se désactive quand tu fermes le jeu, et reste désactivé jusqu'à ce que tu le réactives.",

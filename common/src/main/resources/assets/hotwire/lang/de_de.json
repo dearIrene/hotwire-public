@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Das wird beim nächsten Start ausgeschaltet",
   "hotwire.reopen.plan.next_start": "Hotwire schaltet ihn aus, wenn du das Spiel schließt. Du kannst das jederzeit unter Ausstehende Aufgaben rückgängig machen.",
   "hotwire.reopen.safe.next_start": "Welten, die du ohne ihn öffnest, verlieren, was er hinzugefügt hat, als würdest du ihn aus deinem Mods-Ordner nehmen.",
-  "hotwire.reopen.why.content": "Er fügt deinen Welten %s hinzu, und das kann ein laufendes Spiel nicht verlassen.",
+  "hotwire.reopen.why.content": "Er fügt deinen Welten %s hinzu. Aus Sicherheitsgründen bleibt das bis zum Neustart im Spiel, du kannst es also weiter sehen und platzieren. Ein künftiges Update ändert das.",
   "hotwire.reopen.why.restart_only": "Nur ein Neustart kann rückgängig machen, was er geändert hat.",
   "hotwire.reopen.why.world_data": "Die Kreaturen deiner Welt tragen seine Daten, und die können ein laufendes Spiel nicht verlassen.",
   "hotwire.pending.off_at_start": "Geht aus, wenn du das Spiel schließt, und bleibt aus, bis du ihn wieder anschaltest.",

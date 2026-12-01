@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Denne slås av ved neste oppstart",
   "hotwire.reopen.plan.next_start": "Hotwire slår den av når du lukker spillet. Du kan angre dette når som helst under Ventende oppgaver.",
   "hotwire.reopen.safe.next_start": "Verdener du åpner uten den mister det den la til, akkurat som om du tok den ut av mods-mappen.",
-  "hotwire.reopen.why.content": "Den legger til %s i verdenene dine, og de kan ikke forlate et spill som kjører.",
+  "hotwire.reopen.why.content": "Den legger til %s i verdenene dine. Av sikkerhetshensyn blir de i spillet til du starter på nytt, så du kan fortsatt se og plassere dem. En fremtidig oppdatering endrer dette.",
   "hotwire.reopen.why.restart_only": "Bare en omstart kan angre det den endret.",
   "hotwire.reopen.why.world_data": "Skapningene i verdenen din bærer dataene dens, og de kan ikke forlate et spill som kjører.",
   "hotwire.pending.off_at_start": "Slås av når du lukker spillet, og forblir av til du slår den på igjen.",

@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Cái này sẽ tắt ở lần mở sau",
   "hotwire.reopen.plan.next_start": "Hotwire sẽ tắt nó khi bạn đóng game. Bạn có thể hoàn tác bất cứ lúc nào trong Việc đang chờ.",
   "hotwire.reopen.safe.next_start": "Các thế giới bạn mở khi không có nó sẽ mất những gì nó đã thêm, giống như lấy nó ra khỏi thư mục mods.",
-  "hotwire.reopen.why.content": "Nó thêm %s vào thế giới của bạn, và mấy thứ đó không thể rời khỏi game đang chạy.",
+  "hotwire.reopen.why.content": "Nó thêm %s vào thế giới của bạn. Vì an toàn, mấy thứ đó vẫn ở trong game cho đến khi bạn khởi động lại, nên bạn vẫn thấy và đặt được chúng. Một bản cập nhật sau sẽ thay đổi điều này.",
   "hotwire.reopen.why.restart_only": "Chỉ khởi động lại mới gỡ được những gì nó đã thay đổi.",
   "hotwire.reopen.why.world_data": "Các sinh vật trong thế giới của bạn mang dữ liệu của nó, và thứ đó không thể rời khỏi game đang chạy.",
   "hotwire.pending.off_at_start": "Sẽ tắt khi bạn đóng game, và tắt luôn cho tới khi bạn bật lại.",

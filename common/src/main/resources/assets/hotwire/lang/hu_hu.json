@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Ez a következő indításkor kapcsol ki",
   "hotwire.reopen.plan.next_start": "A Hotwire akkor kapcsolja ki, amikor bezárod a játékot. Ezt bármikor visszavonhatod a Függő feladatok alatt.",
   "hotwire.reopen.safe.next_start": "Azok a világok, amelyeket nélküle nyitsz meg, elveszítik, amit hozzáadott, mintha kivennéd a mods mappádból.",
-  "hotwire.reopen.why.content": "Ezeket adja a világaidhoz: %s, és ezek nem távolíthatók el futó játékból.",
+  "hotwire.reopen.why.content": "Ezeket adja a világaidhoz: %s. Biztonsági okokból ezek újraindításig a játékban maradnak, így továbbra is látod és lerakhatod őket. Egy későbbi frissítés ezt megváltoztatja.",
   "hotwire.reopen.why.restart_only": "Csak egy újraindítás tudja visszacsinálni, amit megváltoztatott.",
   "hotwire.reopen.why.world_data": "A világod lényei hordozzák az adatait, és ez nem távolítható el futó játékból.",
   "hotwire.pending.off_at_start": "Kikapcsol, amikor bezárod a játékot, és ki is marad, amíg vissza nem kapcsolod.",

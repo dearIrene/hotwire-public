@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Den her slås fra ved din næste start",
   "hotwire.reopen.plan.next_start": "Hotwire slår den fra, når du lukker spillet. Du kan fortryde det når som helst under Ventende opgaver.",
   "hotwire.reopen.safe.next_start": "Verdener, du åbner uden den, mister det, den tilføjede, ligesom hvis du tog den ud af din mods-mappe.",
-  "hotwire.reopen.why.content": "Den tilføjer %s til dine verdener, og de kan ikke forlade et spil, der kører.",
+  "hotwire.reopen.why.content": "Den tilføjer %s til dine verdener. Af sikkerhedshensyn bliver de i spillet, til du genstarter, så du kan stadig se og placere dem. En fremtidig opdatering ændrer det.",
   "hotwire.reopen.why.restart_only": "Kun en genstart kan fortryde det, den ændrede.",
   "hotwire.reopen.why.world_data": "Væsnerne i din verden bærer dens data, og de kan ikke forlade et spil, der kører.",
   "hotwire.pending.off_at_start": "Slås fra, når du lukker spillet, og forbliver slået fra, indtil du slår den til igen.",

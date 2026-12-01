@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Tämä kytkeytyy pois seuraavalla käynnistyksellä",
   "hotwire.reopen.plan.next_start": "Hotwire kytkee sen pois, kun suljet pelin. Voit perua tämän milloin tahansa kohdassa Odottavat tehtävät.",
   "hotwire.reopen.safe.next_start": "Maailmat, jotka avaat ilman sitä, menettävät sen lisäämät asiat, ihan kuin ottaisit sen pois mods-kansiostasi.",
-  "hotwire.reopen.why.content": "Se lisää maailmoihisi: %s. Niitä ei voi poistaa käynnissä olevasta pelistä.",
+  "hotwire.reopen.why.content": "Se lisää maailmoihisi: %s. Turvallisuussyistä ne pysyvät pelissä uudelleenkäynnistykseen asti, joten näet ne yhä ja voit asettaa niitä. Tuleva päivitys muuttaa tämän.",
   "hotwire.reopen.why.restart_only": "Vain uudelleenkäynnistys voi perua sen tekemät muutokset.",
   "hotwire.reopen.why.world_data": "Maailmasi olennot kantavat sen dataa, eikä sitä voi poistaa käynnissä olevasta pelistä.",
   "hotwire.pending.off_at_start": "Kytkeytyy pois, kun suljet pelin, ja pysyy pois päältä, kunnes kytket sen takaisin päälle.",

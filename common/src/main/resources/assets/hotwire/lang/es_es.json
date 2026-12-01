@@ -455,7 +455,7 @@
   "hotwire.reopen.title.next_start": "Esto se desactiva en tu próximo inicio",
   "hotwire.reopen.plan.next_start": "Hotwire lo desactiva cuando cierres el juego. Puedes deshacerlo cuando quieras en Tareas pendientes.",
   "hotwire.reopen.safe.next_start": "Los mundos que abras sin él pierden lo que añadió, como si lo quitaras de tu carpeta de mods.",
-  "hotwire.reopen.why.content": "Añade %s a tus mundos, y eso no puede salir de un juego abierto.",
+  "hotwire.reopen.why.content": "Añade %s a tus mundos. Por seguridad, eso se queda en el juego hasta que lo reinicies, así que aún puedes verlo y colocarlo. Una actualización futura cambiará esto.",
   "hotwire.reopen.why.restart_only": "Solo reiniciando se puede deshacer lo que cambió.",
   "hotwire.reopen.why.world_data": "Las criaturas de tu mundo llevan sus datos, y eso no puede salir de un juego abierto.",
   "hotwire.pending.off_at_start": "Se desactiva cuando cierres el juego, y sigue desactivado hasta que lo vuelvas a activar.",
