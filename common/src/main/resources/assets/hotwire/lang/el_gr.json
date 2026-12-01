@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "Η νέα έκδοση προσθέτει το entrypoint %s %s.",
   "hotwire.update.blocker.nested": "Ένα jar μέσα του, το %s, άλλαξε.",
   "hotwire.update.blocker.widener": "Τα access wideners του άλλαξαν.",
+  "hotwire.update.blocker.native": "Ο εγγενής κώδικάς του άλλαξε και το παιχνίδι κρατά τον παλιό φορτωμένο μέχρι να κλείσει.",
   "hotwire.update.blocker.dependents": "Το χρειάζεται το %s, που θα μείνει ενεργό.",
   "hotwire.update.blocker.downgrade": "Η %s είναι παλαιότερη από την %s που τρέχει.",
   "hotwire.update.blocker.unmet": "Η νέα έκδοση χρειάζεται %s %s, που δεν είναι εγκατεστημένο!",

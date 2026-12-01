@@ -7,6 +7,7 @@ import dev.moon.hotwire.mixin_copy.AppliedMixins;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.mixin_copy.MixinCopyException;
 import dev.moon.hotwire.report.StageTimes;
+import dev.moon.hotwire.seam.Games;
 import java.lang.instrument.ClassDefinition;
 import java.lang.instrument.Instrumentation;
 import java.lang.instrument.UnmodifiableClassException;
@@ -26,6 +27,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -639,7 +641,21 @@ public final class ClassRebuilder {
                             type.getName());
                 }
             }
-            FieldHolders.carryOver(prepared.splits().keySet());
+
+            AtomicReference<@Nullable Throwable> threw = new AtomicReference<>();
+            Games.getNow().runOnGameAndWait(() -> {
+                try {
+                    FieldHolders.carryOver(prepared.splits().keySet());
+                } catch (RuntimeException | LinkageError e) {
+                    threw.set(e);
+                }
+            });
+            if (threw.get() instanceof RuntimeException failed) {
+                throw failed;
+            }
+            if (threw.get() instanceof LinkageError failed) {
+                throw failed;
+            }
             installed = System.nanoTime();
             riding = BatchRider.takeFrom(this.rider, prepared.splits().keySet());
 

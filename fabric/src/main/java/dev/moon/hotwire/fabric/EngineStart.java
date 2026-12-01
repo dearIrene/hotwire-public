@@ -37,6 +37,7 @@ import dev.moon.hotwire.fabric.registration.LiveConnections;
 import dev.moon.hotwire.fabric.registration.MixinPlugins;
 
 import dev.moon.hotwire.fabric.registration.NetworkHandlers;
+import dev.moon.hotwire.fabric.registration.PixelState;
 
 import dev.moon.hotwire.fabric.registration.RegistryEntries;
 import dev.moon.hotwire.fabric.registration.RegistryHolders;
@@ -61,6 +62,7 @@ import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.FinalWrites;
 import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.InitHookReplay;
+import dev.moon.hotwire.redefine.InitHookRuns;
 import dev.moon.hotwire.redefine.Linker;
 import dev.moon.hotwire.redefine.LoadedClassBytes;
 import dev.moon.hotwire.redefine.ReplacedStatics;
@@ -439,6 +441,8 @@ final class EngineStart {
             HotwireEngine made = engine;
             ElementLook.useMods(made::findSwitchable);
             parts.runner().getSwitcher().prepareLookWith(() -> parts.runner().prepareLook());
+            SoundRestart.findChangedWith(parts.runner().getSwitcher()::findChangedBy);
+            InitHookRuns.runAsAtStartWith(PixelState::runAsAtStart);
             new SwapAtClose(queue, folders, findHotwireJar()).arm();
             QuietThreads.install();
             laps.endLap("look, swap at close, quiet threads");

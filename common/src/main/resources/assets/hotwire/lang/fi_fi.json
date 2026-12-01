@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "Uusi versio lisää tyypin %s entrypointin %s.",
   "hotwire.update.blocker.nested": "Sen sisällä oleva jar-tiedosto %s on muuttunut.",
   "hotwire.update.blocker.widener": "Sen access widenereita muutettiin.",
+  "hotwire.update.blocker.native": "Sen natiivikoodi muuttui, ja peli pitää vanhan ladattuna, kunnes se suljetaan.",
   "hotwire.update.blocker.dependents": "Tarvitsija: %s, joka pysyy päällä.",
   "hotwire.update.blocker.downgrade": "%s on vanhempi kuin käynnissä oleva %s.",
   "hotwire.update.blocker.unmet": "Uusi versio vaatii: %s %s, eikä sitä ole asennettu!",

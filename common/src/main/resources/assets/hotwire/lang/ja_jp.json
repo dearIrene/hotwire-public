@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "新しいバージョンは %s エントリポイント %s を追加します。",
   "hotwire.update.blocker.nested": "中に入っている jar の %s が変わりました。",
   "hotwire.update.blocker.widener": "Access Widener が変更されました。",
+  "hotwire.update.blocker.native": "ネイティブコードが変更されましたが、ゲームは終了するまで古いものを読み込んだままにします。",
   "hotwire.update.blocker.dependents": "オンのままの %s に必要です。",
   "hotwire.update.blocker.downgrade": "%s は動いている %s より古いです。",
   "hotwire.update.blocker.unmet": "新しいバージョンには %s %s が必要ですが、入っていません！",

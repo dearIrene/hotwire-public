@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "Az új verzió hozzáad egy %s belépési pontot: %s.",
   "hotwire.update.blocker.nested": "Egy jar megváltozott benne: %s.",
   "hotwire.update.blocker.widener": "Az access widenerei megváltoztak.",
+  "hotwire.update.blocker.native": "A natív kódja megváltozott, és a játék a régit tartja betöltve, amíg be nem zárul.",
   "hotwire.update.blocker.dependents": "Ennek kell, ami bekapcsolva marad: %s.",
   "hotwire.update.blocker.downgrade": "%s régebbi, mint a futó %s.",
   "hotwire.update.blocker.unmet": "Az új verzió igényli ezt: %s %s, de nincs telepítve!",

@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "De nieuwe versie voegt het %s-entrypoint %s toe.",
   "hotwire.update.blocker.nested": "Een jar erin, %s, is veranderd.",
   "hotwire.update.blocker.widener": "Zijn access wideners zijn veranderd.",
+  "hotwire.update.blocker.native": "De native code is gewijzigd, en het spel houdt de oude geladen totdat het sluit.",
   "hotwire.update.blocker.dependents": "Nodig voor %s, die aan blijft.",
   "hotwire.update.blocker.downgrade": "%s is ouder dan de draaiende %s.",
   "hotwire.update.blocker.unmet": "De nieuwe versie heeft %s %s nodig, en die is niet geïnstalleerd!",

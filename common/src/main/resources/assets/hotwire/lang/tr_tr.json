@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "Yeni sürüm %s giriş noktasını ekliyor: %s.",
   "hotwire.update.blocker.nested": "İçindeki bir jar değişti: %s.",
   "hotwire.update.blocker.widener": "Access widener'ları değişti.",
+  "hotwire.update.blocker.native": "Yerel kodu değişti ve oyun kapanana kadar eskisini yüklü tutuyor.",
   "hotwire.update.blocker.dependents": "Açık kalacak olan şunlar için gerekli: %s.",
   "hotwire.update.blocker.downgrade": "%s, çalışan %s sürümünden daha eski.",
   "hotwire.update.blocker.unmet": "Yeni sürüm için %s %s gerekiyor ama kurulu değil!",

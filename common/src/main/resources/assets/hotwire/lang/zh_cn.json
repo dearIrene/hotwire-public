@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "新版本添加了 %s 入口点 %s。",
   "hotwire.update.blocker.nested": "它内部的 jar %s 变了。",
   "hotwire.update.blocker.widener": "它的 Access Widener 变了。",
+  "hotwire.update.blocker.native": "它的原生代码已更改，而游戏在关闭前会一直加载着旧的。",
   "hotwire.update.blocker.dependents": "被保持开启的 %s 需要。",
   "hotwire.update.blocker.downgrade": "%s 比正在运行的 %s 更旧。",
   "hotwire.update.blocker.unmet": "新版本需要 %s %s，但它没有安装！",

@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "Нова версія додає entrypoint %s %s.",
   "hotwire.update.blocker.nested": "Змінився jar усередині нього, %s.",
   "hotwire.update.blocker.widener": "Його access wideners змінилися.",
+  "hotwire.update.blocker.native": "Його нативний код змінився, а гра тримає старий завантаженим, доки не закриється.",
   "hotwire.update.blocker.dependents": "Потрібен для %s, який лишиться увімкненим.",
   "hotwire.update.blocker.downgrade": "%s старіша за запущену %s.",
   "hotwire.update.blocker.unmet": "Нова версія потребує %s %s, а його не встановлено!",

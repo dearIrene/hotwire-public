@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "Versi baru menambahkan entrypoint %s %s.",
   "hotwire.update.blocker.nested": "Sebuah jar di dalamnya, %s, berubah.",
   "hotwire.update.blocker.widener": "Access widener-nya diubah.",
+  "hotwire.update.blocker.native": "Kode native-nya berubah, dan game tetap memuat yang lama sampai ditutup.",
   "hotwire.update.blocker.dependents": "Dibutuhkan oleh %s, yang akan tetap nyala.",
   "hotwire.update.blocker.downgrade": "%s lebih lama dari %s yang sedang berjalan.",
   "hotwire.update.blocker.unmet": "Versi baru butuh %s %s, yang tidak terpasang!",

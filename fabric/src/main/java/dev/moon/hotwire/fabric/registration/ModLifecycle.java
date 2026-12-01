@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import dev.moon.hotwire.add.HostLists;
 import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.fabric.GameParts;
+import dev.moon.hotwire.fabric.SoundRestart;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.registration.ArchitecturyEventRegistration;
@@ -394,6 +395,9 @@ public final class ModLifecycle {
             @Override
             public void tellBackOn(List<String> order) {
                 LifecycleListeners.finishOnNow(order);
+
+                Set<String> starting = LifecycleListeners.findStarting();
+                SoundRestart.restartIfChangedBy(order.stream().filter(id -> !starting.contains(id)).toList());
             }
 
             @Override

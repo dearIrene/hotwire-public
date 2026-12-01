@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "เวอร์ชันใหม่เพิ่ม entrypoint %s %s",
   "hotwire.update.blocker.nested": "jar ที่อยู่ข้างในมัน %s เปลี่ยนไป",
   "hotwire.update.blocker.widener": "Access wideners ของมันถูกเปลี่ยน",
+  "hotwire.update.blocker.native": "โค้ดเนทีฟของม็อดนี้เปลี่ยนไป และเกมจะยังโหลดตัวเก่าไว้จนกว่าจะปิดเกม",
   "hotwire.update.blocker.dependents": "%s ต้องใช้ ซึ่งจะยังเปิดอยู่",
   "hotwire.update.blocker.downgrade": "%s เก่ากว่า %s ที่รันอยู่",
   "hotwire.update.blocker.unmet": "เวอร์ชันใหม่ต้องใช้ %s %s ซึ่งไม่ได้ติดตั้งไว้!",

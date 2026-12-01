@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "Phiên bản mới thêm entrypoint %s %s.",
   "hotwire.update.blocker.nested": "Một jar bên trong nó, %s, đã thay đổi.",
   "hotwire.update.blocker.widener": "Access wideners của nó đã bị thay đổi.",
+  "hotwire.update.blocker.native": "Mã native của nó đã thay đổi, và game vẫn giữ bản cũ được tải cho đến khi đóng.",
   "hotwire.update.blocker.dependents": "%s cần nó, mà mod đó vẫn bật.",
   "hotwire.update.blocker.downgrade": "%s cũ hơn %s đang chạy.",
   "hotwire.update.blocker.unmet": "Phiên bản mới cần %s %s, mà nó chưa được cài!",

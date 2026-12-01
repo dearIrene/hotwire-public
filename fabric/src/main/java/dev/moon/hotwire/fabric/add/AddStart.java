@@ -5,7 +5,9 @@ import dev.moon.hotwire.add.YumiStarts;
 import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.fabric.AddedWords;
 import dev.moon.hotwire.fabric.GameParts;
+import dev.moon.hotwire.fabric.SoundRestart;
 import dev.moon.hotwire.fabric.registration.GameHold;
+import dev.moon.hotwire.fabric.registration.PixelState;
 import dev.moon.hotwire.fabric.screen.HoldFrame;
 import dev.moon.hotwire.jar.ModManifest;
 import java.util.ArrayList;
@@ -95,7 +97,7 @@ final class AddStart {
             AddedWords.addFor(ids);
             try {
                 for (Runnable start : starts) {
-                    start.run();
+                    PixelState.runAsAtStart(start);
                     HoldFrame.drawIfDue();
                 }
                 configs.markStarted();
@@ -131,7 +133,8 @@ final class AddStart {
                 LifecycleListeners.finishStart(ids, true);
 
                 try {
-                    LaunchSteps.run("the add of " + ids, steps, Set.of(steps.getFirst().name()));
+                    PixelState.runAsAtStart(() -> LaunchSteps.run("the add of " + ids, steps,
+                            Set.of(steps.getFirst().name())));
                 } catch (RuntimeException | Error e) {
                     started.completeExceptionally(e);
                     GameHold.holdGameUntil(backedOut);
@@ -139,6 +142,7 @@ final class AddStart {
                     return;
                 }
                 started.complete(setUp);
+                SoundRestart.restartIfChangedBy(ids);
             } else {
                 started.completeExceptionally(failed);
                 GameHold.holdGameUntil(backedOut);

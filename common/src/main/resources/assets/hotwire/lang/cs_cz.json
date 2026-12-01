@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "Nová verze přidává entrypoint %s: %s.",
   "hotwire.update.blocker.nested": "Změnil se jar uvnitř: %s.",
   "hotwire.update.blocker.widener": "Jeho access wideners se změnily.",
+  "hotwire.update.blocker.native": "Změnil se jeho nativní kód a hra drží ten starý načtený, dokud se nezavře.",
   "hotwire.update.blocker.dependents": "Vyžaduje ho %s, který zůstane zapnutý.",
   "hotwire.update.blocker.downgrade": "%s je starší než běžící %s.",
   "hotwire.update.blocker.unmet": "Nová verze vyžaduje %s %s, který není nainstalovaný!",

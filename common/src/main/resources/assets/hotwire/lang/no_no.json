@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "Den nye versjonen legger til %s-entrypointen %s.",
   "hotwire.update.blocker.nested": "En jar-fil inne i den, %s, ble endret.",
   "hotwire.update.blocker.widener": "Access wideners ble endret.",
+  "hotwire.update.blocker.native": "Den native koden er endret, og spillet beholder den gamle lastet til det lukkes.",
   "hotwire.update.blocker.dependents": "Kreves av %s, som forblir på.",
   "hotwire.update.blocker.downgrade": "%s er eldre enn %s som kjører.",
   "hotwire.update.blocker.unmet": "Den nye versjonen krever %s %s, som ikke er installert!",

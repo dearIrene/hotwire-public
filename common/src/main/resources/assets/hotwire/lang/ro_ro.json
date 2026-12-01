@@ -653,6 +653,7 @@
   "hotwire.update.blocker.entrypoint": "Versiunea nouă adaugă entrypoint-ul %s %s.",
   "hotwire.update.blocker.nested": "Un jar din el, %s, s-a schimbat.",
   "hotwire.update.blocker.widener": "Access widener-ele lui au fost schimbate.",
+  "hotwire.update.blocker.native": "Codul său nativ s-a schimbat, iar jocul îl păstrează încărcat pe cel vechi până se închide.",
   "hotwire.update.blocker.dependents": "Cerut de %s, care va rămâne pornit.",
   "hotwire.update.blocker.downgrade": "%s e mai vechi decât %s care rulează.",
   "hotwire.update.blocker.unmet": "Versiunea nouă are nevoie de %s %s, care nu e instalat!",
