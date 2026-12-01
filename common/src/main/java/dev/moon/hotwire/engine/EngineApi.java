@@ -22,6 +22,7 @@ import dev.moon.hotwire.api.StoreQuery;
 import dev.moon.hotwire.api.SwitchPreview;
 import dev.moon.hotwire.api.SwitchProgress;
 import dev.moon.hotwire.api.SwitchResult;
+import dev.moon.hotwire.api.UrgentHotwire;
 import dev.moon.hotwire.concurrent.AheadWork;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.plan.ModGraph;
@@ -42,6 +43,7 @@ import dev.moon.hotwire.ui.PromptScreen;
 import dev.moon.hotwire.ui.list.ModCatalog;
 import dev.moon.hotwire.ui.panels.FirstOpenPanel;
 import dev.moon.hotwire.update.LiveNames;
+import dev.moon.hotwire.update.UrgentUpdate;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -84,7 +86,21 @@ public class EngineApi implements HotwireApi {
         startFailed = true;
     }
 
-    private static final int REVISION = 2;
+    private static final int REVISION = 3;
+
+    private static volatile boolean onboardingSkipped;
+
+    private static volatile boolean urgentSilenced;
+
+    public static boolean isUrgentSilenced() {
+        return urgentSilenced;
+    }
+
+    public static void finishStart(HotwireEngine engine) {
+        if (onboardingSkipped) {
+            engine.getSettings().markOnboardingSeen();
+        }
+    }
     private static final StackWalker STACK = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
     private static final Logger LOGGER = LoggerFactory.getLogger(EngineApi.class);
     private static final Listeners<Consumer<SwitchResult>> LISTENERS = new Listeners<>();
@@ -354,6 +370,34 @@ public class EngineApi implements HotwireApi {
         }
         Games.getNow().runOnGame(() -> openPrompt(engine));
         return true;
+    }
+
+    @Override
+    public void skipOnboarding() {
+        onboardingSkipped = true;
+        HotwireEngine engine = findEngine();
+        LOGGER.info("[Hotwire] {} asked that Hotwire's first-time screens are not shown{}",
+                Objects.requireNonNullElse(findCallers().findAsker(), "a mod"),
+                engine == null ? "; marked as Hotwire starts" : "");
+        if (engine != null) {
+            engine.getSettings().markOnboardingSeen();
+        }
+    }
+
+    @Override
+    public @Nullable UrgentHotwire findUrgentHotwire() {
+        HotwireEngine engine = findEngine();
+        UrgentUpdate urgent = engine == null ? null : engine.units.findUrgent();
+        return urgent == null ? null : new UrgentHotwire(urgent.version(), urgent.message());
+    }
+
+    @Override
+    public void hideUrgentNotice() {
+        if (!urgentSilenced) {
+            urgentSilenced = true;
+            LOGGER.info("[Hotwire] {} tells the player of an urgent Hotwire itself; Hotwire's own notice stays silent",
+                    Objects.requireNonNullElse(findCallers().findAsker(), "a mod"));
+        }
     }
 
     @Override

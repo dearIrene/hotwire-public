@@ -381,6 +381,7 @@ public final class HotwireClient implements ClientModInitializer {
             StartTimes.add("engine start, in all", began);
             StartTimes.mark("Hotwire's engine start ends");
             engine = started;
+            EngineApi.finishStart(started);
             HotwireEngine made = started;
             GameParts.getCommands().readOffFrom(id -> !made.isOn(id) || Tripwire.isWatched(id));
         }

@@ -65,6 +65,12 @@ public interface HotwireApi {
 
     @Nullable OpeningPrompt findOpeningPrompt();
 
+    void skipOnboarding();
+
+    @Nullable UrgentHotwire findUrgentHotwire();
+
+    void hideUrgentNotice();
+
     @Nullable OpeningPrompt findDownloadsWarning();
 
     String findOwnName(Class<?> type);

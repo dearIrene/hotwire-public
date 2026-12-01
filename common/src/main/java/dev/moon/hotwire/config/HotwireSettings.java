@@ -542,6 +542,16 @@ public final class HotwireSettings {
         this.save();
     }
 
+    public void markOnboardingSeen() {
+        if (this.tourSeen && this.choicesMade && this.keyCardShown) {
+            return;
+        }
+        this.tourSeen = true;
+        this.choicesMade = true;
+        this.keyCardShown = true;
+        this.save();
+    }
+
     public boolean isSharingMods() {
         return this.shareMods;
     }

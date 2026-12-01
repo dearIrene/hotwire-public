@@ -62,7 +62,7 @@ final class SelfUpdateRequests {
     }
 
     void showInChat() {
-        UrgentUpdate urgent = this.units.findUrgent();
+        UrgentUpdate urgent = EngineApi.isUrgentSilenced() ? null : this.units.findUrgent();
         String newer = this.findNewer();
         if (this.toldInChat || (newer.isEmpty() && urgent == null)
                 || !this.units.showUpdateInChat(urgent != null ? urgent.version() : newer, urgent != null)) {
