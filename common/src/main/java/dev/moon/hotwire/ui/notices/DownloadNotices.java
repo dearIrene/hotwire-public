@@ -29,6 +29,8 @@ public final class DownloadNotices {
             case GETTING, PAUSED -> {
                 if (!quiet) {
                     this.showGetting(job, key);
+                } else {
+                    this.dropCard(job, key);
                 }
             }
             case STOPPED -> {
@@ -45,6 +47,8 @@ public final class DownloadNotices {
                 if (inHand && !quiet) {
                     Notices.show(new Notice(Notice.Kind.DONE, job.name(), Lang.get("hotwire.notice.downloaded"),
                             key));
+                } else if (inHand) {
+                    Notices.drop(new Notice(Notice.Kind.DONE, job.name(), "", key));
                 }
             }
             case FAILED -> {
@@ -53,6 +57,13 @@ public final class DownloadNotices {
                 Notices.show(new Notice(Notice.Kind.BAD, job.name(), Lang.get("hotwire.notice.download_failed"),
                         key));
             }
+        }
+    }
+
+    private void dropCard(Downloads.Job job, String key) {
+        if (this.holding.remove(job.id()) != null) {
+            this.gone.add(job.id());
+            Notices.drop(new Notice(Notice.Kind.DONE, job.name(), "", key));
         }
     }
 
