@@ -326,6 +326,10 @@ public final class Tripwire {
         return false;
     }
 
+    static boolean isStartedByNative(Class<?> outermost) {
+        return !isJdk(outermost) && !Thread.class.isAssignableFrom(outermost);
+    }
+
     private static boolean isJdk(Class<?> type) {
         ClassLoader loader = type.getClassLoader();
         return loader == null || loader.equals(ClassLoader.getPlatformClassLoader());
@@ -574,6 +578,9 @@ public final class Tripwire {
         }
 
         Thread thread = Thread.currentThread();
+        if (!frames.isEmpty() && isStartedByNative(frames.getLast().getDeclaringClass())) {
+            return Whose.UNSAFE;
+        }
         if (unsafe || (thread instanceof ForkJoinWorkerThread worker
                 && worker.getPool() == ForkJoinPool.commonPool())) {
             return Whose.UNSAFE;
