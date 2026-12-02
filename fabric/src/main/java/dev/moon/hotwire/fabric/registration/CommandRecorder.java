@@ -34,6 +34,12 @@ public final class CommandRecorder {
     private CommandRecorder() {
     }
 
+    public interface DispatcherRoot {
+        boolean hotwire$isOfDispatcher();
+
+        void hotwire$markOfDispatcher();
+    }
+
     private static final ThreadLocal<Boolean> SERVER_TREE = ThreadLocal.withInitial(() -> false);
 
     public static void runForServerTree(Runnable reading) {
