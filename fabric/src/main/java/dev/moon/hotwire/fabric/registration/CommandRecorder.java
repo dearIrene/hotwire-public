@@ -48,6 +48,9 @@ public final class CommandRecorder {
 
     @SuppressWarnings("ReferenceEquality")
     public static void onAdded(RootCommandNode<?> root, CommandNode<?> node) {
+        if (Minecraft.getInstance() == null) {
+            return;
+        }
         if (SERVER_TREE.get() || root.getChild(node.getName()) != node || !RecorderSupport.isFirst(node)
                 || isSuggestionTree(root)) {
             return;
