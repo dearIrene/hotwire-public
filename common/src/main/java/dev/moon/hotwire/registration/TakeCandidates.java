@@ -2,6 +2,7 @@ package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.redefine.SetupHandlerStatics;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -45,6 +46,7 @@ final class TakeCandidates {
         }
         Class<?> type = element instanceof Class<?> named ? named : element.getClass();
         Set<String> all = new HashSet<>(this.reflected.findAllOwnersOf(type));
+        add(all, SetupHandlerStatics.findOwner(element));
         if (deep && !(element instanceof Class<?>) && Wrappers.isAsked(type)) {
             CandidateReach walk = this.reach;
             if (walk != null) {
@@ -90,6 +92,7 @@ final class TakeCandidates {
     }
 
     void beginWalk() {
+        SetupHandlerStatics.lookUp();
         this.reach = new CandidateReach(this.lastReached, this.loaded);
         this.differed = 0;
     }

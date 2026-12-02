@@ -1,0 +1,139 @@
+package dev.moon.hotwire.redefine;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Predicate;
+import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public final class SetupHandlerStatics {
+    private static final Logger LOGGER = LoggerFactory.getLogger(SetupHandlerStatics.class);
+
+    private static final SetupHandlerStatics NOTES = new SetupHandlerStatics();
+
+    private record Read(String target, String owner, String field, String mod) {
+    }
+
+    private final Set<Read> waiting = new LinkedHashSet<>();
+    private final Set<Read> noted = new LinkedHashSet<>();
+    private volatile IdentityHashMap<Object, String> found = new IdentityHashMap<>();
+    private volatile Predicate<Class<?>> initialized = type -> false;
+
+    private volatile boolean changed;
+
+    private SetupHandlerStatics() {
+    }
+
+    static void note(ClassNode node, MethodInsnNode call, String mod) {
+        synchronized (NOTES) {
+            for (MethodNode method : node.methods) {
+                if (method.name.equals(call.name) && method.desc.equals(call.desc)) {
+                    NOTES.noteReads(node.name, method, mod);
+                }
+            }
+        }
+    }
+
+    private void noteReads(String target, MethodNode method, String mod) {
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof FieldInsnNode read && read.getOpcode() == Opcodes.GETSTATIC
+                    && !read.owner.equals(target) && (read.desc.charAt(0) == 'L' || read.desc.charAt(0) == '[')) {
+                Read one = new Read(target, read.owner, read.name, mod);
+                if (this.noted.add(one)) {
+                    this.waiting.add(one);
+                    this.changed = true;
+                }
+            }
+        }
+    }
+
+    public static void useCheck(Predicate<Class<?>> check) {
+        NOTES.initialized = check;
+        NOTES.changed = true;
+    }
+
+    public static void lookUp() {
+        synchronized (NOTES) {
+            NOTES.lookUpWaiting();
+        }
+    }
+
+    public static @Nullable String findOwner(Object value) {
+        if (NOTES.changed) {
+            lookUp();
+        }
+        IdentityHashMap<Object, String> now = NOTES.found;
+        return now.isEmpty() ? null : now.get(value);
+    }
+
+    private void lookUpWaiting() {
+        this.changed = false;
+        if (this.waiting.isEmpty()) {
+            return;
+        }
+        IdentityHashMap<Object, String> next = new IdentityHashMap<>(this.found);
+        List<Read> done = new ArrayList<>();
+        for (Read one : this.waiting) {
+            Class<?> target = findLoaded(one.target());
+            Class<?> owner = target == null ? null : findLoaded(one.owner());
+            if (target == null || owner == null || !this.initialized.test(target) || !this.initialized.test(owner)) {
+                continue;
+            }
+
+            String mod = Tripwire.findOwner(owner);
+            if (mod == null) {
+                continue;
+            }
+            done.add(one);
+            Object value = mod.equals(one.mod()) ? readStatic(owner, one.field()) : null;
+            if (value != null && !isShared(value, one.mod())) {
+                next.put(value, one.mod());
+                LOGGER.debug("[Hotwire] {}.{} is {}'s, handed to the game by its handler in {}'s setup", one.owner(),
+                        one.field(), one.mod(), one.target());
+            }
+        }
+        done.forEach(this.waiting::remove);
+        this.found = next;
+    }
+
+    private static boolean isShared(Object value, String mod) {
+        if (value instanceof String || value instanceof Number || value instanceof Boolean
+                || value instanceof Character || value instanceof Class<?>) {
+            return true;
+        }
+        return value instanceof Enum<?> constant && !mod.equals(Tripwire.findOwner(constant.getDeclaringClass()));
+    }
+
+    private static @Nullable Class<?> findLoaded(String internalName) {
+        try {
+            return Class.forName(internalName.replace('/', '.'), false, SetupHandlerStatics.class.getClassLoader());
+        } catch (ClassNotFoundException | LinkageError e) {
+            return null;
+        }
+    }
+
+    private static @Nullable Object readStatic(Class<?> owner, String name) {
+        try {
+            Field field = owner.getDeclaredField(name);
+            if (!Modifier.isStatic(field.getModifiers())) {
+                return null;
+            }
+            field.setAccessible(true);
+            return field.get(null);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+}

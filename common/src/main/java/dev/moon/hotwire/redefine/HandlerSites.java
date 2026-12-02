@@ -218,6 +218,9 @@ final class HandlerSites {
             return Outcome.LEFT;
         }
         if (method.name.equals("<clinit>")) {
+            if (handlerMod != null) {
+                SetupHandlerStatics.note(node, call, handlerMod);
+            }
             return Outcome.refuse("handler in the class's setup");
         }
         if (method.name.equals("<init>")) {

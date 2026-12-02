@@ -3,6 +3,7 @@ package dev.moon.hotwire.registration;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.redefine.SetupHandlerStatics;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.seam.ClassKinds;
 import dev.moon.hotwire.seam.Game;
@@ -49,6 +50,7 @@ final class ElementOwners {
         this.out = out;
         this.names = new ModNames(mods, LiveNames::findOwnIds);
         this.reflected = reflected;
+        SetupHandlerStatics.lookUp();
     }
 
     private @Nullable String findClaimed(@Nullable String mod) {
@@ -137,6 +139,10 @@ final class ElementOwners {
         String left = this.findOutOwner(item);
         if (left != null) {
             return left;
+        }
+        String handed = this.findClaimed(SetupHandlerStatics.findOwner(item));
+        if (handed != null) {
+            return handed;
         }
 
         if (isGameObject(item)) {
@@ -327,6 +333,10 @@ final class ElementOwners {
             String left = this.findOutOwner(element);
             if (left != null) {
                 return left;
+            }
+            String handed = this.findClaimed(SetupHandlerStatics.findOwner(element));
+            if (handed != null) {
+                return handed;
             }
             String mod = this.findOwnerAmong(element);
             return mod != null && ElementTakes.findWrappedValue(element, mod) != null ? mod : null;

@@ -8,6 +8,7 @@ import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.FieldHolders;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.ReplacedStatics;
+import dev.moon.hotwire.redefine.SetupHandlerStatics;
 import dev.moon.hotwire.redefine.WrappedReads;
 import dev.moon.hotwire.seam.ClassKinds;
 import dev.moon.hotwire.seam.Game;
@@ -100,6 +101,7 @@ public final class FieldReferences {
         Wrappers.readTargetsWith(mixinTargets);
         this.handedTo = handedTo;
         this.roots = new LookRoots(mixinTargets, handedTo, this::isInitialized);
+        SetupHandlerStatics.useCheck(this::isInitialized);
         this.lambdas = new Lambdas(instrumentation);
         this.arrivals = rebuilder.getArrivals();
         this.rebuilder = rebuilder;
