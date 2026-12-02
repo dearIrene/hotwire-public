@@ -37,7 +37,7 @@ public final class OffWords {
     static void loadAgain() {
         Minecraft game = Minecraft.getInstance();
         LanguageManager manager = game.getLanguageManager();
-        ResourceManager resources = game.getResourceManager();
+        ResourceManager resources = OffPacks.leaveOut(game.getResourceManager());
         Language was = Language.getInstance();
         long began = System.nanoTime();
         CompletableFuture.supplyAsync(() -> load(manager, resources)).thenAcceptAsync(made -> {

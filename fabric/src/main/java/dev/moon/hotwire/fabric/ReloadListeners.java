@@ -49,7 +49,7 @@ final class ReloadListeners {
     @SuppressWarnings({"unchecked", "FutureReturnValueIgnored"})
     private static void listSoundsAgain(Minecraft game) {
         SoundManager sounds = game.getSoundManager();
-        ResourceManager packs = game.getResourceManager();
+        ResourceManager packs = OffPacks.leaveOut(game.getResourceManager());
         for (FieldSlots.Slot field : Fields.getDeclared(SoundManager.class)) {
             try {
                 if (!field.isStatic() && field.get(sounds) instanceof Map<?, ?> files && !files.isEmpty()

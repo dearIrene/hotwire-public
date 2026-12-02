@@ -37,7 +37,8 @@ final class FontReload {
         long began = System.nanoTime();
         try {
             Executor applying = task -> game.execute(() -> Tripwire.expect(closing, task));
-            SimpleReloadInstance.create(game.getResourceManager(), List.of(fonts), ForkJoinPool.commonPool(),
+            SimpleReloadInstance.create(OffPacks.leaveOut(game.getResourceManager()), List.of(fonts),
+                    ForkJoinPool.commonPool(),
                     applying, CompletableFuture.completedFuture(Unit.INSTANCE),
                             false).done().get(ResourceReload.WAIT.toMillis(),
                     TimeUnit.MILLISECONDS);
