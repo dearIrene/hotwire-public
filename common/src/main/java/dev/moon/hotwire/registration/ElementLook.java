@@ -4,7 +4,6 @@ import com.google.common.collect.MapMaker;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.redefine.FieldSlots;
-import dev.moon.hotwire.seam.ClassKinds;
 import dev.moon.hotwire.seam.Game;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.switching.HoldBudgetException;

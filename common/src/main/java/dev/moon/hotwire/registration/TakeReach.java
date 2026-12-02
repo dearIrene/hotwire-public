@@ -1,6 +1,7 @@
 package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.io.Serializable;
 import java.lang.constant.Constable;
 import java.lang.constant.ConstantDesc;
@@ -22,7 +23,7 @@ final class TakeReach {
 
     private static final Set<Class<?>> NOTHING_TO_CALL = Set.of(Object.class, Record.class, Enum.class,
             Comparable.class, Serializable.class, Cloneable.class, Constable.class, ConstantDesc.class);
-    private static final ClassValue<Optional<Set<String>>> CALLED_THROUGH = new ClassValue<>() {
+    private static final ClassMemo<Optional<Set<String>>> CALLED_THROUGH = new ClassMemo<>() {
         @Override
         protected Optional<Set<String>> computeValue(Class<?> type) {
             Set<String> mods = new HashSet<>();

@@ -1,8 +1,8 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.jvm.ClassPathIndex;
 import dev.moon.hotwire.redefine.FieldSlots;
-import dev.moon.hotwire.seam.ClassKinds;
 import dev.moon.hotwire.seam.Game;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
@@ -44,7 +44,7 @@ final class ClosedTypes {
     private long nanos;
     private long listingNanos;
 
-    private static final ClassValue<Optional<Set<String>>> FIELD_TYPES = new ClassValue<>() {
+    private static final ClassMemo<Optional<Set<String>>> FIELD_TYPES = new ClassMemo<>() {
         @Override
         protected Optional<Set<String>> computeValue(Class<?> type) {
             return Optional.ofNullable(Fields.findInstanceTypes(type));

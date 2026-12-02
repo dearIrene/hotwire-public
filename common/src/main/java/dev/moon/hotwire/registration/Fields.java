@@ -4,6 +4,7 @@ import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.FieldTable;
 import dev.moon.hotwire.classfile.PlainTypes;
 import dev.moon.hotwire.config.Flags;
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.FieldFacts;
@@ -79,7 +80,7 @@ public final class Fields {
             List<FieldSlots.Read> from, boolean complete) {
     }
 
-    private static final ClassValue<List<FieldSlots.Slot>> RECORD_PARTS = new ClassValue<>() {
+    private static final ClassMemo<List<FieldSlots.Slot>> RECORD_PARTS = new ClassMemo<>() {
         @Override
         protected List<FieldSlots.Slot> computeValue(Class<?> type) {
             if (!type.isRecord()) {

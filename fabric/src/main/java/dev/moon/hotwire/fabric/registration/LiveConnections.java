@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric.registration;
 
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.StaticCopies;
@@ -181,7 +182,7 @@ public final class LiveConnections {
         return null;
     }
 
-    private static final ClassValue<Boolean> FOLLOWED = new ClassValue<>() {
+    private static final ClassMemo<Boolean> FOLLOWED = new ClassMemo<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
             String name = type.getName();

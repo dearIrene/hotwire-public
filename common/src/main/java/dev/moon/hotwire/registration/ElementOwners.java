@@ -5,7 +5,6 @@ import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.SetupHandlerStatics;
 import dev.moon.hotwire.redefine.Tripwire;
-import dev.moon.hotwire.seam.ClassKinds;
 import dev.moon.hotwire.seam.Game;
 import dev.moon.hotwire.update.LiveNames;
 import java.lang.reflect.Member;

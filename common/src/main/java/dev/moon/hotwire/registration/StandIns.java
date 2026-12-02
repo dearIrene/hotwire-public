@@ -1,6 +1,7 @@
 package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.ClassHeader;
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.redefine.FieldSlots;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -19,7 +20,7 @@ public final class StandIns {
     private StandIns() {
     }
 
-    private static final ClassValue<Boolean> FITS = new ClassValue<>() {
+    private static final ClassMemo<Boolean> FITS = new ClassMemo<>() {
         @Override
         protected Boolean computeValue(Class<?> face) {
             return findFits(face);

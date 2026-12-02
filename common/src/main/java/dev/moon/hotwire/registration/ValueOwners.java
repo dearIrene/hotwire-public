@@ -2,7 +2,6 @@ package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.redefine.FieldSlots;
-import dev.moon.hotwire.seam.ClassKinds;
 import dev.moon.hotwire.seam.Game;
 import java.util.HashSet;
 import java.util.Set;

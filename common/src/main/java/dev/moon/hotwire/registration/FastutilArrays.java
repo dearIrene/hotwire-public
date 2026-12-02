@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.redefine.FieldSlots;
 import java.lang.reflect.Array;
 import java.util.List;
@@ -23,7 +24,7 @@ final class FastutilArrays {
             FieldSlots.@Nullable Slot nullKey, FieldSlots.Slot size, boolean linked) {
     }
 
-    private static final ClassValue<Optional<Shape>> SHAPES = new ClassValue<>() {
+    private static final ClassMemo<Optional<Shape>> SHAPES = new ClassMemo<>() {
         @Override
         protected Optional<Shape> computeValue(Class<?> type) {
             return Optional.ofNullable(findShape(type));

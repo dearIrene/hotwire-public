@@ -1,6 +1,7 @@
 package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.redefine.ClassFacts;
 import java.nio.file.Path;
 import java.util.HashSet;
@@ -31,14 +32,14 @@ final class ReflectedOwners {
 
     private volatile Map<Class<?>, Set<String>> allAnswers = new ConcurrentHashMap<>();
 
-    private static final ClassValue<Set<String>> NAMED = new ClassValue<>() {
+    private static final ClassMemo<Set<String>> NAMED = new ClassMemo<>() {
         @Override
         protected Set<String> computeValue(Class<?> type) {
             return readWithOuter(type, ReflectedOwners::readNames, true);
         }
     };
 
-    private static final ClassValue<Set<String>> POOLED = new ClassValue<>() {
+    private static final ClassMemo<Set<String>> POOLED = new ClassMemo<>() {
         @Override
         protected Set<String> computeValue(Class<?> type) {
             return readWithOuter(type, ReflectedOwners::readPooled, false);

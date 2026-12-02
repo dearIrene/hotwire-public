@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Linker;
@@ -16,7 +17,7 @@ public final class Lambdas {
     private boolean asked;
     private @Nullable ConstantPools pools;
 
-    private final ClassValue<Optional<String>> told = new ClassValue<>() {
+    private final ClassMemo<Optional<String>> told = new ClassMemo<>() {
         @Override
         protected Optional<String> computeValue(Class<?> type) {
             return Optional.ofNullable(Lambdas.this.tell(type));

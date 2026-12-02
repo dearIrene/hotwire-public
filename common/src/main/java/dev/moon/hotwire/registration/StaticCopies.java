@@ -1,10 +1,10 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.FinalWrites;
-import dev.moon.hotwire.seam.ClassKinds;
 import dev.moon.hotwire.seam.Game;
 import dev.moon.hotwire.seam.Games;
 import java.lang.instrument.Instrumentation;
@@ -220,14 +220,14 @@ public final class StaticCopies {
         }
     }
 
-    private static final ClassValue<Boolean> WALKED_KIND = new ClassValue<>() {
+    private static final ClassMemo<Boolean> WALKED_KIND = new ClassMemo<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
             return !ClassKinds.isClass(type, Game.NOT_ENTERED) && !Thread.class.isAssignableFrom(type)
                     && type != Class.class && !ClassLoader.class.isAssignableFrom(type) && isWalked(type.getName());
         }
     };
-    private static final ClassValue<Boolean> FOLLOWED = new ClassValue<>() {
+    private static final ClassMemo<Boolean> FOLLOWED = new ClassMemo<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
             if (Collection.class.isAssignableFrom(type) || Map.class.isAssignableFrom(type)) {

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandleInfo;
@@ -29,7 +30,7 @@ final class DuckCalls {
     }
 
     private static final AtomicInteger CHANGES = new AtomicInteger();
-    private static final ClassValue<AtomicReference<Answers>> ANSWERS = new ClassValue<>() {
+    private static final ClassMemo<AtomicReference<Answers>> ANSWERS = new ClassMemo<>() {
         @Override
         protected AtomicReference<Answers> computeValue(Class<?> type) {
             return new AtomicReference<>(new Answers(-1, Map.of(), Map.of()));

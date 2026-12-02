@@ -3,8 +3,8 @@ package dev.moon.hotwire.registration;
 import com.google.common.collect.ImmutableCollection;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.classfile.PlainTypes;
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.redefine.FieldSlots;
-import dev.moon.hotwire.seam.ClassKinds;
 import dev.moon.hotwire.seam.Game;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
@@ -40,7 +40,7 @@ public final class CollectionParts {
     private static final Set<String> JDK_FIXED = Set.of(Collections.singletonList(0).getClass().getName(),
             Collections.nCopies(1, 0).getClass().getName(), Arrays.asList(0).getClass().getName(),
             Collections.emptyList().getClass().getName());
-    private static final ClassValue<Boolean> REFUSES = new ClassValue<>() {
+    private static final ClassMemo<Boolean> REFUSES = new ClassMemo<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
             String name = type.getName();
@@ -49,7 +49,7 @@ public final class CollectionParts {
         }
     };
 
-    private static final ClassValue<Boolean> PRIMITIVE_ONLY = new ClassValue<>() {
+    private static final ClassMemo<Boolean> PRIMITIVE_ONLY = new ClassMemo<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
             return PlainTypes.isPrimitiveCollection(type.getName());
@@ -60,7 +60,7 @@ public final class CollectionParts {
         return PRIMITIVE_ONLY.get(container.getClass());
     }
 
-    private static final ClassValue<Boolean> HOLDS_NO_TAKE = new ClassValue<>() {
+    private static final ClassMemo<Boolean> HOLDS_NO_TAKE = new ClassMemo<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
             Class<?> slot = type.getComponentType();

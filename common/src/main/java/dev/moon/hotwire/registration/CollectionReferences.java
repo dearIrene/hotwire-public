@@ -5,7 +5,6 @@ import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Tripwire;
-import dev.moon.hotwire.seam.ClassKinds;
 import dev.moon.hotwire.seam.Game;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.update.LiveNames;

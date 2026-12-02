@@ -1,12 +1,13 @@
 package dev.moon.hotwire.fabric.registration;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.util.Objects;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
 import org.jspecify.annotations.Nullable;
 
 public final class SyncedDataSlots {
-    private static final ClassValue<Slots> FIRST = new ClassValue<>() {
+    private static final ClassMemo<Slots> FIRST = new ClassMemo<>() {
         @Override
         protected Slots computeValue(Class<?> type) {
             return new Slots();

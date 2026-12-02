@@ -2,6 +2,7 @@ package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -55,7 +56,7 @@ public final class AddedOverrides {
     private static final Set<String> REACHED = ConcurrentHashMap.newKeySet();
 
     private static final AtomicInteger GENERATION = new AtomicInteger();
-    private static final ClassValue<Map<String, Answer>> FOUND = new ClassValue<>() {
+    private static final ClassMemo<Map<String, Answer>> FOUND = new ClassMemo<>() {
         @Override
         protected Map<String, Answer> computeValue(Class<?> type) {
             return new ConcurrentHashMap<>();

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.LambdaConversionException;
 import java.lang.invoke.LambdaMetafactory;
@@ -30,7 +31,7 @@ public final class LambdaSites {
             + "Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;";
     private static final Handle REMEMBERING = new Handle(Opcodes.H_INVOKESTATIC, Live.NAME, NAME, DESCRIPTOR, false);
 
-    private static final ClassValue<Map<String, CallSite>> LINKED = new ClassValue<>() {
+    private static final ClassMemo<Map<String, CallSite>> LINKED = new ClassMemo<>() {
         @Override
         protected Map<String, CallSite> computeValue(Class<?> type) {
             return new ConcurrentHashMap<>();

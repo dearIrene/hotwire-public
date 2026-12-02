@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -297,7 +298,7 @@ public final class SidecarReflection {
         }
     }
 
-    private static final ClassValue<String> INTERNAL = new ClassValue<>() {
+    private static final ClassMemo<String> INTERNAL = new ClassMemo<>() {
         @Override
         protected String computeValue(Class<?> type) {
             return Type.getInternalName(type);
