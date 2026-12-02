@@ -148,13 +148,20 @@ public final class OpenKey {
 
     public static void pressInWorld(Predicate<KeyMapping> pressed) {
         KeyMapping made = key;
-        if (made == null || Minecraft.getInstance().level == null || ModViews.openScreen() != null
-                || !pressed.test(made)) {
+        KeyMapping store = storeKey;
+        if (made == null || Minecraft.getInstance().level == null || ModViews.openScreen() != null) {
+            return;
+        }
+        boolean opening = pressed.test(made);
+        if (!opening && (store == null || !pressed.test(store))) {
             return;
         }
         openedSincePress = false;
         ModViews.runSoon(() -> ModViews.runSoon(() -> {
-            if (!openedSincePress && !(ModViews.openScreen() instanceof HotwireScreen)) {
+            if (ModViews.openScreen() == null) {
+                onPressed();
+            }
+            if (opening && !openedSincePress && !(ModViews.openScreen() instanceof HotwireScreen)) {
                 tellNotOpened(made);
             }
         }));
