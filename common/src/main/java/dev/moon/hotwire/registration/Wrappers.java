@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -403,7 +404,8 @@ public final class Wrappers {
         List<FieldSlots.Slot> parts = Fields.getRecordParts(item.getClass());
         String owner = null;
         try {
-            for (FieldSlots.Slot field : parts) {
+            for (int at = 0; at < parts.size(); at++) {
+                FieldSlots.Slot field = parts.get(at);
                 if (field.getType().isPrimitive()) {
                     continue;
                 }
@@ -428,7 +430,9 @@ public final class Wrappers {
 
     static @Nullable Object findFirstPart(Object item) {
         try {
-            for (FieldSlots.Slot field : Fields.getRecordParts(item.getClass())) {
+            List<FieldSlots.Slot> parts = Fields.getRecordParts(item.getClass());
+            for (int at = 0; at < parts.size(); at++) {
+                FieldSlots.Slot field = parts.get(at);
                 if (field.getType().isPrimitive()) {
                     continue;
                 }
@@ -480,6 +484,18 @@ public final class Wrappers {
         }
         boolean makesValues = makesValues(map);
         List<Map.Entry<Object, Object>> pairs = new ArrayList<>(map.size());
+
+        if (map instanceof EnumMap<?, ?> byConstant) {
+            for (Object key : byConstant.keySet()) {
+                pairs.add(new AbstractMap.SimpleEntry<>(key, map.get(key)));
+            }
+            return pairs;
+        }
+
+        if (!makesValues && FastutilArrays.forEachEntry(map,
+                (key, value) -> pairs.add(new AbstractMap.SimpleEntry<>(key, value)))) {
+            return pairs;
+        }
         for (Map.Entry<Object, Object> entry : map.entrySet()) {
             Object value = null;
             if (!makesValues) {
@@ -522,6 +538,10 @@ public final class Wrappers {
             List<Object> values = GuavaCaches.readItems(map);
             return values == null ? List.of() : values;
         }
+        List<Object> read = new ArrayList<>();
+        if (FastutilArrays.forEachObject(map, read::add)) {
+            return read;
+        }
         try {
             return new ArrayList<>(map.values());
         } catch (RuntimeException refused) {
@@ -531,7 +551,11 @@ public final class Wrappers {
 
     static void addParts(Object value, List<Object> into) {
         switch (value) {
-            case Collection<?> all -> into.addAll(all);
+            case Collection<?> all -> {
+                if (!FastutilArrays.forEachObject(all, into::add)) {
+                    into.addAll(all);
+                }
+            }
             case Map<?, ?> map -> addValues(map, into);
             case Object[] array -> Collections.addAll(into, array);
             default -> {
@@ -557,6 +581,9 @@ public final class Wrappers {
             }
             return;
         }
+        if (FastutilArrays.forEachObject(map, into::add)) {
+            return;
+        }
         try {
             map.forEach((key, value) -> into.add(value));
         } catch (RuntimeException refused) {
@@ -568,6 +595,11 @@ public final class Wrappers {
         if (GuavaCaches.isCache(items)) {
             List<Object> read = GuavaCaches.readItems(items);
             return read == null ? List.of() : (Collection<T>) read;
+        }
+
+        List<Object> read = new ArrayList<>();
+        if (FastutilArrays.forEachObject(items, read::add)) {
+            return (Collection<T>) read;
         }
         return new ArrayList<>(items);
     }

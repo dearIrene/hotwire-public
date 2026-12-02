@@ -1,6 +1,7 @@
 package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassHeader;
+import dev.moon.hotwire.classfile.FieldTable;
 import dev.moon.hotwire.jvm.JvmAccess;
 import java.lang.instrument.Instrumentation;
 import java.lang.invoke.CallSite;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
@@ -30,14 +32,57 @@ public final class FieldSlots {
     private FieldSlots() {
     }
 
-    private static volatile Predicate<Class<?>> setUp = type -> true;
+    private static volatile Predicate<Class<?>> setUp = FieldSlots::isSetUpByJdk;
     public static void readStaticsWhen(Predicate<Class<?>> isSetUp) {
         setUp = isSetUp;
     }
 
-    static boolean isSetUp(Class<?> type) {
+    public static boolean isSetUp(Class<?> type) {
         return setUp.test(type);
     }
+
+    private static final class SetUpCheck {
+        private static final @Nullable MethodHandle SHOULD_INITIALIZE = find();
+
+        private SetUpCheck() {
+        }
+
+        private static @Nullable MethodHandle find() {
+            Instrumentation open = JvmAccess.findCurrent();
+            if (open == null) {
+                return null;
+            }
+            try {
+                open.redefineModule(Object.class.getModule(), Set.of(), Map.of("jdk.internal.misc",
+                        Set.of(FieldSlots.class.getModule())), Map.of(), Set.of(), Map.of());
+                Class<?> type = Class.forName("jdk.internal.misc.Unsafe");
+                Object unsafe = type.getMethod("getUnsafe").invoke(null);
+                return MethodHandles.lookup().unreflect(type.getMethod("shouldBeInitialized", Class.class))
+                        .bindTo(unsafe);
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                return null;
+            }
+        }
+    }
+
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private static boolean isSetUpByJdk(Class<?> type) {
+        MethodHandle check = SetUpCheck.SHOULD_INITIALIZE;
+        if (check == null) {
+            return true;
+        }
+        try {
+            return !(boolean) check.invokeExact(type);
+        } catch (RuntimeException e) {
+            return true;
+        } catch (Error e) {
+            throw e;
+        } catch (Throwable e) {
+            return true;
+        }
+    }
+
+    public static final String NOT_SET_UP = "<not set up>";
 
     static boolean readsByPlace() {
         return Places.GET != null;
@@ -48,10 +93,13 @@ public final class FieldSlots {
         private static final @Nullable PlaceReader GET_VOLATILE;
         private static final @Nullable MethodHandle FIND;
 
+        private static final @Nullable MethodHandle FIND_NAMED;
+
         static {
             PlaceReader get = null;
             PlaceReader getVolatile = null;
             MethodHandle find = null;
+            MethodHandle findNamed = null;
 
             Instrumentation open = JvmAccess.findCurrent();
             try {
@@ -64,16 +112,20 @@ public final class FieldSlots {
                     get = makeReader(lookup, type, unsafe, "getReference");
                     getVolatile = makeReader(lookup, type, unsafe, "getReferenceVolatile");
                     find = lookup.unreflect(type.getMethod("objectFieldOffset", Field.class)).bindTo(unsafe);
+                    findNamed = lookup.unreflect(type.getMethod("objectFieldOffset", Class.class, String.class))
+                            .bindTo(unsafe);
                 }
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 get = null;
                 getVolatile = null;
                 find = null;
+                findNamed = null;
             }
             boolean all = get != null && getVolatile != null && find != null;
             GET = all ? get : null;
             GET_VOLATILE = all ? getVolatile : null;
             FIND = all ? find : null;
+            FIND_NAMED = all ? findNamed : null;
         }
 
         private Places() {
@@ -100,6 +152,19 @@ public final class FieldSlots {
             }
             try {
                 return (long) find.invokeExact(field);
+            } catch (Throwable e) {
+                return Slot.NO_PLACE;
+            }
+        }
+
+        @SuppressWarnings("checkstyle:IllegalCatch")
+        static long find(Class<?> owner, String name) {
+            MethodHandle find = FIND_NAMED;
+            if (find == null) {
+                return Slot.NO_PLACE;
+            }
+            try {
+                return (long) find.invokeExact(owner, name);
             } catch (Throwable e) {
                 return Slot.NO_PLACE;
             }
@@ -132,6 +197,8 @@ public final class FieldSlots {
 
         private final boolean plainOnly;
 
+        private final boolean placeNamed;
+
         private volatile long place = UNASKED;
         private static final long UNASKED = -2;
         static final long NO_PLACE = -1;
@@ -148,10 +215,11 @@ public final class FieldSlots {
             this.modifiers = field.getModifiers();
             this.lookup = null;
             this.plainOnly = plainOnly;
+            this.placeNamed = false;
         }
 
         private Slot(Class<?> owner, String name, Class<?> type, int modifiers, @Nullable VarHandle handle,
-                MethodHandles.@Nullable Lookup lookup, boolean plainOnly) {
+                MethodHandles.@Nullable Lookup lookup, boolean plainOnly, boolean placeNamed) {
             this.handle = handle;
             this.lookup = lookup;
             this.owner = owner;
@@ -159,6 +227,7 @@ public final class FieldSlots {
             this.type = type;
             this.modifiers = modifiers;
             this.plainOnly = plainOnly;
+            this.placeNamed = placeNamed;
         }
 
         public boolean isPlainOnly() {
@@ -262,8 +331,8 @@ public final class FieldSlots {
                 return UNASKED;
             }
             Field reflected = this.field;
-            long at = reflected == null || this.isStatic() || this.type.isPrimitive() ? NO_PLACE
-                    : Places.find(reflected);
+            long at = this.isStatic() || this.type.isPrimitive() ? NO_PLACE : reflected != null
+                    ? Places.find(reflected) : this.placeNamed ? Places.find(this.owner, this.name) : NO_PLACE;
             this.place = at;
             return at;
         }
@@ -278,7 +347,9 @@ public final class FieldSlots {
             try {
                 made = reflected != null
                         ? MethodHandles.privateLookupIn(this.owner, LOOKUP).unreflectVarHandle(reflected)
-                        : Objects.requireNonNull(found).findStaticVarHandle(this.owner, this.name, this.type);
+                        : this.isStatic() ? Objects.requireNonNull(found).findStaticVarHandle(this.owner, this.name,
+                                this.type) : Objects.requireNonNull(found).findVarHandle(this.owner, this.name,
+                                this.type);
                 this.handle = made;
             } catch (ReflectiveOperationException | RuntimeException e) {
                 this.unhandled = true;
@@ -309,23 +380,31 @@ public final class FieldSlots {
         }
     }
 
-    private record Entry(int access, String name, String descriptor, boolean plainOnly) {
-    }
-
     public static Read read(Class<?> type, byte @Nullable [] bytes, Predicate<String> loaded) {
+        if (!isSetUp(type)) {
+            if (bytes == null) {
+                return new Read(List.of(), Set.of(NOT_SET_UP));
+            }
+            ClassLoader loader = type.getClassLoader();
+            Read made = readFields(type, FieldTable.findFields(bytes), binary -> isLoaded(binary, loaded)
+                    ? findType("L" + binary.replace('.', '/') + ";", loader) : null);
+            Set<String> left = new LinkedHashSet<>(made.unloaded());
+            left.add(NOT_SET_UP);
+            return new Read(made.slots(), left);
+        }
         if (bytes == null) {
             return new Read(readByReflection(type, Set.of()), Set.of());
         }
-        List<Entry> declared = listFields(bytes);
+        List<ClassHeader.Member> declared = FieldTable.findFields(bytes);
         Set<String> plain = new HashSet<>();
-        for (Entry field : declared) {
+        for (ClassHeader.Member field : declared) {
             if (field.plainOnly()) {
                 plain.add(field.name());
             }
         }
         Set<String> unloaded = new LinkedHashSet<>();
-        for (Entry field : declared) {
-            String binary = findClassName(field.descriptor());
+        for (ClassHeader.Member field : declared) {
+            String binary = findClassName(field.desc());
             if (binary != null && !isLoaded(binary, loaded)) {
                 unloaded.add(binary);
             }
@@ -340,12 +419,12 @@ public final class FieldSlots {
         } catch (IllegalAccessException | SecurityException e) {
             return new Read(slots, unloaded);
         }
-        for (Entry field : declared) {
-            String binary = findClassName(field.descriptor());
+        for (ClassHeader.Member field : declared) {
+            String binary = findClassName(field.desc());
             if (binary != null && unloaded.contains(binary)) {
                 continue;
             }
-            Class<?> fieldType = findType(field.descriptor(), type.getClassLoader());
+            Class<?> fieldType = findType(field.desc(), type.getClassLoader());
             if (fieldType == null) {
                 continue;
             }
@@ -356,11 +435,57 @@ public final class FieldSlots {
                 }
                 VarHandle handle = isStatic ? null : lookup.findVarHandle(type, field.name(), fieldType);
                 slots.add(new Slot(type, field.name(), fieldType, field.access(), handle, isStatic ? lookup : null,
-                        field.plainOnly()));
+                        field.plainOnly(), false));
             } catch (ReflectiveOperationException | SecurityException e) {
             }
         }
         return new Read(slots, unloaded);
+    }
+
+    public static Read readFields(Class<?> type, List<ClassHeader.Member> fields,
+            Function<String, @Nullable Class<?>> typeOf) {
+        List<Slot> slots = new ArrayList<>();
+        Set<String> unloaded = new LinkedHashSet<>();
+        MethodHandles.Lookup lookup = null;
+        for (ClassHeader.Member field : fields) {
+            Class<?> fieldType = findLoadedType(field.desc(), typeOf);
+            if (fieldType == null) {
+                unloaded.add(Objects.requireNonNull(findClassName(field.desc())));
+                continue;
+            }
+            try {
+                if (lookup == null) {
+                    lookup = MethodHandles.privateLookupIn(type, LOOKUP);
+                }
+
+                slots.add(new Slot(type, field.name(), fieldType, field.access(), null, lookup, field.plainOnly(),
+                        (field.access() & Opcodes.ACC_STATIC) == 0 && isNamedOnce(fields, field.name())));
+            } catch (ReflectiveOperationException | SecurityException e) {
+            }
+        }
+        return new Read(slots, unloaded);
+    }
+
+    private static @Nullable Class<?> findLoadedType(String descriptor, Function<String, @Nullable Class<?>> typeOf) {
+        int dimensions = 0;
+        while (descriptor.charAt(dimensions) == '[') {
+            dimensions++;
+        }
+        Class<?> found = switch (descriptor.charAt(dimensions)) {
+            case 'Z' -> boolean.class;
+            case 'B' -> byte.class;
+            case 'C' -> char.class;
+            case 'S' -> short.class;
+            case 'I' -> int.class;
+            case 'J' -> long.class;
+            case 'F' -> float.class;
+            case 'D' -> double.class;
+            default -> typeOf.apply(descriptor.substring(dimensions + 1, descriptor.length() - 1).replace('/', '.'));
+        };
+        for (int at = 0; found != null && at < dimensions; at++) {
+            found = found.arrayType();
+        }
+        return found;
     }
 
     private static List<Slot> readByReflection(Class<?> type, Set<String> plain) {
@@ -378,11 +503,14 @@ public final class FieldSlots {
         return out;
     }
 
-    private static List<Entry> listFields(byte[] bytes) {
-        List<Entry> out = new ArrayList<>();
-        ClassHeader.of(bytes).fields().forEach(field -> out.add(new Entry(field.access(), field.name(), field.desc(),
-                field.plainOnly())));
-        return out;
+    private static boolean isNamedOnce(List<ClassHeader.Member> fields, String name) {
+        int named = 0;
+        for (ClassHeader.Member field : fields) {
+            if (field.name().equals(name) && ++named > 1) {
+                return false;
+            }
+        }
+        return true;
     }
 
     static @Nullable String findClassName(String descriptor) {

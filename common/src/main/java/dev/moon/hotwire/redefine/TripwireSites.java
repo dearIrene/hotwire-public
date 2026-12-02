@@ -4,6 +4,7 @@ import dev.moon.hotwire.classfile.ClassNodes;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -445,7 +446,7 @@ public final class TripwireSites {
         if (known != null) {
             return known;
         }
-        String holder = HOLDER_PREFIX + WATCHES.size();
+        String holder = nameHolder(mod);
         try {
             MethodHandles.Lookup lookup = MethodHandles.lookup();
             Class<?> made = lookup.defineClass(makeHolder(holder, mod));
@@ -459,6 +460,19 @@ public final class TripwireSites {
 
     static String findHolder(String mod) {
         return findWatch(mod).holder();
+    }
+
+    static String nameHolder(String mod) {
+        StringBuilder name = new StringBuilder(HOLDER_PREFIX).append('$');
+        for (int at = 0; at < mod.length(); at++) {
+            char one = mod.charAt(at);
+            if (one < 128 && Character.isLetterOrDigit(one)) {
+                name.append(one);
+            } else {
+                name.append('_').append(String.format(Locale.ROOT, "%04x", (int) one));
+            }
+        }
+        return name.toString();
     }
 
     private static byte[] makeHolder(String holder, String mod) {

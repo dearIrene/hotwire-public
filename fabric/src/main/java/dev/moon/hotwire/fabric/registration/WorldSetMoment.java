@@ -1,9 +1,9 @@
 package dev.moon.hotwire.fabric.registration;
 
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 
 public final class WorldSetMoment {
     public static final String NAME = findName();
@@ -12,12 +12,7 @@ public final class WorldSetMoment {
     }
 
     private static String findName() {
-        for (Method method : Minecraft.class.getDeclaredMethods()) {
-            if (Modifier.isPrivate(method.getModifiers()) && method.getParameterCount() == 1
-                    && method.getParameterTypes()[0] == ClientLevel.class && method.getReturnType() == void.class) {
-                return method.getName();
-            }
-        }
-        return "updateLevelInEngines";
+        return MethodNames.find(Minecraft.class, Type.getMethodDescriptor(Type.VOID_TYPE,
+                Type.getType(ClientLevel.class)), Opcodes.ACC_PRIVATE, "updateLevelInEngines");
     }
 }

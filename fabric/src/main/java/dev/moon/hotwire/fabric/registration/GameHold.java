@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric.registration;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.ModViews;
+import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.fabric.screen.HoldFrame;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.redefine.Tripwire;
@@ -155,7 +156,7 @@ public final class GameHold {
             case GAME_BEFORE_FRAME -> onGameBeforeFrameAndWait(work, count + " entries put back");
             case GAME -> onGameAndWait(work);
             case SERVER -> {
-                MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+                MinecraftServer server = GameClasses.findServer(Minecraft.getInstance());
                 if (server != null) {
                     onServerAndWait(server, work);
                 }
@@ -307,7 +308,7 @@ public final class GameHold {
     }
 
     private void takeTurn(Minecraft client) {
-        MinecraftServer server = client.getSingleplayerServer();
+        MinecraftServer server = GameClasses.findServer(client);
         if (client.isSameThread() || (server != null && server.isSameThread())) {
             return;
         }
@@ -325,7 +326,7 @@ public final class GameHold {
     }
 
     private void pauseThreads(Minecraft client) {
-        MinecraftServer server = client.getSingleplayerServer();
+        MinecraftServer server = GameClasses.findServer(client);
         if (server != null && !server.isSameThread() && !server.isStopped()) {
             CountDownLatch paused = new CountDownLatch(1);
             CountDownLatch latch = this.pause();

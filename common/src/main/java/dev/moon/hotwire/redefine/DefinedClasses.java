@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.CRC32;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +30,8 @@ final class DefinedClasses {
         long room = -1;
 
         volatile @Nullable Path jar;
+
+        volatile long sum = -1;
     }
     private final @Nullable Jars jars;
 
@@ -73,10 +76,11 @@ final class DefinedClasses {
                 ASKING.remove();
             }
         }
-        return this.putFound(name, bytes, jar);
+
+        return this.putFound(name, bytes, jar, jar != null ? -1 : findSum(bytes));
     }
 
-    private synchronized boolean putFound(String name, byte[] bytes, @Nullable Path jar) {
+    private synchronized boolean putFound(String name, byte[] bytes, @Nullable Path jar, long sum) {
         if (this.closed || this.writing) {
             return false;
         }
@@ -86,6 +90,7 @@ final class DefinedClasses {
             if (jar != null) {
                 of.jar = jar;
                 of.place = -1;
+                of.sum = -1;
                 return false;
             }
             of.jar = null;
@@ -100,6 +105,7 @@ final class DefinedClasses {
                     into.write(flip(bytes.clone(), bytes.length));
                 }
                 of.place = lay << LENGTH_BITS | bytes.length;
+                of.sum = sum;
                 return true;
             }
             if (this.blockLength + bytes.length > BLOCK) {
@@ -118,6 +124,7 @@ final class DefinedClasses {
             this.end = at + bytes.length;
             of.place = at << LENGTH_BITS | bytes.length;
             of.room = of.place;
+            of.sum = sum;
             return true;
         } catch (IOException | RuntimeException e) {
             this.closed = true;
@@ -211,6 +218,22 @@ final class DefinedClasses {
         }
     }
 
+    long findSum(String name) {
+        Entry of = this.entries.get(name);
+        return of == null || of.place < 0 ? -1 : of.sum;
+    }
+
+    static long findSum(byte[] bytes) {
+        CRC32 sum = new CRC32();
+        sum.update(bytes);
+        return (long) bytes.length << 32 | sum.getValue();
+    }
+
+    @Nullable Path findJar(String name) {
+        Entry of = this.entries.get(name);
+        return of == null ? null : of.jar;
+    }
+
     synchronized void putIfAbsent(String name, byte[] bytes) {
         if (!this.has(name)) {
             this.put(name, bytes);
@@ -264,6 +287,7 @@ final class DefinedClasses {
             Entry of = this.entries.computeIfAbsent(name, made -> new Entry());
             of.place = at << LENGTH_BITS | bytes.length;
             of.room = of.place;
+            of.sum = findSum(bytes);
             of.jar = null;
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("[Hotwire] {} could not be kept as its jar left the path", name, e);

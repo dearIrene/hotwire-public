@@ -24,29 +24,31 @@ public final class CollectionNotes {
     private static final Object NOWHERE = new Object();
 
     private static final class Frame {
-        private final Object container;
-        private final @Nullable Note note;
-        private final List<Runnable> before;
-        private final List<Runnable> now;
-        private final boolean fresh;
-        private final long print;
-        private final Origin origin;
-        private final boolean ofWorld;
-        private final Set<String> readers;
+        private Object container = NOWHERE;
+        private @Nullable Note note;
+        private List<Runnable> before = List.of();
+        private final List<Runnable> now = new ArrayList<>();
+        private boolean fresh;
+        private long print;
+        private Origin origin = Origin.NONE;
+        private boolean ofWorld;
+        private Set<String> readers = Set.of();
         private int wrapped;
         private boolean lookedInto;
 
-        private Frame(Object container, @Nullable Note note, List<Runnable> before, List<Runnable> now, boolean fresh,
-                long print, Origin origin, boolean ofWorld, Set<String> readers) {
+        private void set(Object container, @Nullable Note note, List<Runnable> before, boolean fresh, Origin origin,
+                boolean ofWorld, Set<String> readers) {
             this.container = container;
             this.note = note;
             this.before = before;
-            this.now = now;
+            this.now.clear();
             this.fresh = fresh;
-            this.print = print;
+            this.print = Fingerprints.UNKNOWN;
             this.origin = origin;
             this.ofWorld = ofWorld;
             this.readers = readers;
+            this.wrapped = 0;
+            this.lookedInto = false;
         }
     }
 
@@ -91,6 +93,25 @@ public final class CollectionNotes {
 
     private final Map<Object, Note> notes = new MapMaker().weakKeys().makeMap();
 
+    private @Nullable Object asked;
+    private @Nullable Note askedNote;
+
+    @SuppressWarnings("ReferenceEquality")
+    private @Nullable Note findNote(Object container) {
+        if (container == this.asked) {
+            return this.askedNote;
+        }
+        Note note = this.notes.get(container);
+        this.asked = container;
+        this.askedNote = note;
+        return note;
+    }
+
+    private void forgetAsked() {
+        this.asked = null;
+        this.askedNote = null;
+    }
+
     private final ReferenceQueue<Object> gone = new ReferenceQueue<>();
 
     private int dead;
@@ -113,6 +134,10 @@ public final class CollectionNotes {
     private List<Note> toRead = List.of();
     private final Deque<Frame> open = new ArrayDeque<>();
 
+    private final Deque<Frame> spare = new ArrayDeque<>();
+
+    private final Set<String> filedUnder = new HashSet<>();
+
     private boolean inWorld;
     private int leftUnchanged;
 
@@ -130,6 +155,7 @@ public final class CollectionNotes {
 
     synchronized void startLook(boolean newWorld, long owners, Collection<String> walked, boolean whole) {
         this.looks++;
+        this.forgetAsked();
         Set<String> asked = Set.copyOf(walked);
         if (!asked.equals(this.lookFor)) {
             this.lookFor = asked;
@@ -193,14 +219,17 @@ public final class CollectionNotes {
             this.open.push(outer);
             return;
         }
-        Note note = this.notes.get(container);
+        Note note = this.findNote(container);
         boolean fresh = note == null;
         if (note == null && isCollection(container)) {
             note = new Note(container, origin, this.gone);
             this.notes.put(container, note);
+            this.forgetAsked();
         }
         List<Runnable> before = note == null ? List.of() : note.takes;
-        List<Runnable> now = new ArrayList<>();
+        Frame frame = this.spare.isEmpty() ? new Frame() : this.spare.pop();
+        frame.set(container, note, before, fresh, origin, this.inWorld, readers);
+        List<Runnable> now = frame.now;
 
         boolean anyOff = !before.isEmpty() && !Tripwire.findWatched().isEmpty();
         for (Runnable take : anyOff ? before : List.<Runnable>of()) {
@@ -215,9 +244,9 @@ public final class CollectionNotes {
             note.ofWorld |= this.inWorld;
             note.readers = TakeReach.join(note.readers, readers);
         }
-        long print = this.printed == container ? this.printedAs : Fingerprints.of(container);
+        frame.print = this.printed == container ? this.printedAs : Fingerprints.of(container);
         this.printed = null;
-        this.open.push(new Frame(container, note, before, now, fresh, print, origin, this.inWorld, readers));
+        this.open.push(frame);
     }
 
     @SuppressWarnings("ReferenceEquality")
@@ -236,6 +265,13 @@ public final class CollectionNotes {
         if (frame == this.open.peek()) {
             return;
         }
+        this.close(container, frame, completed);
+
+        frame.set(NOWHERE, null, List.of(), false, Origin.NONE, false, Set.of());
+        this.spare.push(frame);
+    }
+
+    private void close(Object container, Frame frame, boolean completed) {
         Note note = frame.note;
         if (note == null) {
             if (completed && frame.now.isEmpty()) {
@@ -247,6 +283,7 @@ public final class CollectionNotes {
             note.lookedInto = frame.lookedInto;
             note.readers = frame.readers;
             this.notes.put(container, note);
+            this.forgetAsked();
         }
         if (!completed) {
             note.takes = frame.before;
@@ -265,7 +302,8 @@ public final class CollectionNotes {
             this.pruneOrder();
         }
 
-        Set<String> under = new HashSet<>();
+        Set<String> under = this.filedUnder;
+        under.clear();
         addCandidates(under, note.takes);
         if (!completed) {
             addCandidates(under, frame.now);
@@ -388,7 +426,7 @@ public final class CollectionNotes {
     }
 
     synchronized Set<String> findReaders(Object container) {
-        Note note = this.notes.get(container);
+        Note note = this.findNote(container);
         return note == null || note.readers.isEmpty() ? TakeReach.GAME : note.readers;
     }
 
@@ -398,7 +436,7 @@ public final class CollectionNotes {
     }
 
     synchronized boolean isReadBy(Object container, Set<String> readers) {
-        Note note = this.notes.get(container);
+        Note note = this.findNote(container);
         return note != null && !note.readers.isEmpty() && note.readers.equals(TakeReach.join(note.readers, readers));
     }
 
@@ -502,7 +540,7 @@ public final class CollectionNotes {
     }
 
     synchronized boolean isUnchanged(Object container) {
-        Note note = this.notes.get(container);
+        Note note = this.findNote(container);
         if (this.whole || note == null || note.print == Fingerprints.UNKNOWN || !this.isPrintedFor(note)) {
             return false;
         }
@@ -696,6 +734,7 @@ public final class CollectionNotes {
 
     private void remove(Object container, Note note) {
         this.notes.remove(container, note);
+        this.forgetAsked();
 
         note.clear();
         note.filed = false;

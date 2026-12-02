@@ -220,6 +220,44 @@ public final class ClassPathIndex implements Function<String, @Nullable URL>, Au
         }
     }
 
+    public static boolean isActive() {
+        return active != null;
+    }
+
+    public static boolean isListed(String name) {
+        return findJarOf(name) != null;
+    }
+
+    public static @Nullable Path findJarOf(String name) {
+        ClassPathIndex index = active;
+        if (index == null || !isAnswered(name)) {
+            return null;
+        }
+        int at = index.find(hash(name));
+        OpenJar jar = at < 0 ? null : index.jars[(int) (index.keys[at] & ((1 << JAR_BITS) - 1))];
+        try {
+            JarFile file = jar == null ? null : jar.file();
+            return jar != null && file != null && file.getJarEntry(name) != null ? jar.path() : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    public static @Nullable ZipEntry findListed(String name, Path from) {
+        ClassPathIndex index = active;
+        if (index == null || !isAnswered(name)) {
+            return null;
+        }
+        int at = index.find(hash(name));
+        OpenJar jar = at < 0 ? null : index.jars[(int) (index.keys[at] & ((1 << JAR_BITS) - 1))];
+        try {
+            JarFile file = jar == null || !jar.path().equals(from) ? null : jar.file();
+            return file == null ? null : file.getJarEntry(name);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     public static byte @Nullable [] read(String name, Path from) {
         ClassPathIndex index = active;
         if (index == null) {

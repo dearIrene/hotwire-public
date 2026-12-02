@@ -181,7 +181,7 @@ public final class ModPolicy {
         stayingThrough = Set.copyOf(libraries);
     }
 
-    private static boolean isStaying(String mod) {
+    public static boolean isStaying(String mod) {
         return staying.test(mod) || stayingThrough.contains(mod);
     }
 

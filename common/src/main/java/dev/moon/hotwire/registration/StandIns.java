@@ -1,5 +1,7 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.classfile.ClassHeader;
+import dev.moon.hotwire.redefine.FieldSlots;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -8,16 +10,65 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 
 public final class StandIns {
     private StandIns() {
     }
 
+    private static final ClassValue<Boolean> FITS = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> face) {
+            return findFits(face);
+        }
+    };
+
     public static boolean fits(Class<?> face) {
+        return FITS.get(face);
+    }
+
+    private static boolean findFits(Class<?> face) {
         if (!face.isInterface()) {
             return false;
         }
+        byte[] bytes = Fields.findClassBytes(face);
+        if (bytes == null) {
+            return (isOfTheJdk(face) || FieldSlots.isSetUp(face)) && fitsByReflection(face);
+        }
+        for (ClassHeader.Member method : ClassHeader.of(bytes).methods()) {
+            if ((method.access() & Opcodes.ACC_ABSTRACT) != 0 && !isNothing(Type.getReturnType(method.desc()))) {
+                return false;
+            }
+        }
+        for (Class<?> above : face.getInterfaces()) {
+            if (!fits(above)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isNothing(Type answer) {
+        return switch (answer.getSort()) {
+            case Type.OBJECT -> OPTIONALS.contains(answer.getInternalName());
+            case Type.ARRAY, Type.METHOD -> false;
+            default -> true;
+        };
+    }
+
+    private static final Set<String> OPTIONALS = Set.of("java/util/Optional", "java/util/OptionalInt",
+            "java/util/OptionalLong", "java/util/OptionalDouble");
+
+    private static boolean isOfTheJdk(Class<?> type) {
+        String name = type.getName();
+        return name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("jdk.")
+                || name.startsWith("sun.") || name.startsWith("com.sun.");
+    }
+
+    private static boolean fitsByReflection(Class<?> face) {
         for (Method method : face.getMethods()) {
             Class<?> type = method.getReturnType();
             boolean nothing = type == void.class || type.isPrimitive() || type == Optional.class

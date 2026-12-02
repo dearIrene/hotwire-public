@@ -140,7 +140,8 @@ public final class CacheStore {
         synchronized (this.lock) {
             WaitingEntry waiting = this.pending.get(key);
             if (waiting != null) {
-                byte[] value = expand(waiting.packed(), (waiting.flags() & WITH_DICTIONARY) != 0 ? dictionary : null);
+                byte[] value = expand(waiting.packed(), 0,
+                        (waiting.flags() & WITH_DICTIONARY) != 0 ? dictionary : null);
                 if (value == null || check(value) != waiting.check()) {
                     this.misses++;
                     return null;
@@ -207,10 +208,11 @@ public final class CacheStore {
         return (int) crc.getValue();
     }
 
-    private int sign(CacheKey key, byte flags, int valueCheck, byte[] packed) {
+    private int sign(CacheKey key, byte flags, int valueCheck, byte[] packed, int from) {
         this.mac.update(ByteBuffer.allocate(2 * Long.BYTES + 1 + Integer.BYTES).putLong(key.high())
                 .putLong(key.low()).put(flags).putInt(valueCheck).array());
-        return ByteBuffer.wrap(this.mac.doFinal(packed)).getInt();
+        this.mac.update(packed, from, packed.length - from);
+        return ByteBuffer.wrap(this.mac.doFinal()).getInt();
     }
 
     private static byte[] readSecret(Path folder, String kind) {
@@ -430,10 +432,10 @@ public final class CacheStore {
             if ((flags & VALUE_KEYED) == 0) {
                 return null;
             }
-            byte[] packed = new byte[place.length()];
-            at.get(packed);
-            byte[] value = expand(packed, (flags & WITH_DICTIONARY) != 0 ? dictionary : null);
-            return value == null || this.sign(key, flags, check(value), packed) != signed ? null : value;
+
+            byte[] value = expand(raw, at.position(), (flags & WITH_DICTIONARY) != 0 ? dictionary : null);
+            return value == null || this.sign(key, flags, check(value), raw, at.position()) != signed ? null
+                    : value;
         } catch (RuntimeException e) {
             return null;
         }
@@ -483,7 +485,7 @@ public final class CacheStore {
                 WaitingEntry waiting = entry.getValue();
                 byte[] value = waiting.packed();
                 ByteBuffer entryHeader = ByteBuffer.allocate(5)
-                        .putInt(this.sign(entry.getKey(), waiting.flags(), waiting.check(), value))
+                        .putInt(this.sign(entry.getKey(), waiting.flags(), waiting.check(), value, 0))
                         .put(waiting.flags());
                 written.put(entry.getKey(), new Place(next, at, value.length, this.start, this.user));
                 pack.write(entryHeader.array());
@@ -613,18 +615,20 @@ public final class CacheStore {
             deflater.setInput(value);
             deflater.finish();
             ByteArrayOutputStream out = new ByteArrayOutputStream(value.length / 3 + 16);
+
+            out.writeBytes(ByteBuffer.allocate(4).putInt(value.length).array());
             byte[] chunk = new byte[16_384];
             while (!deflater.finished()) {
                 out.write(chunk, 0, deflater.deflate(chunk));
             }
-            return ByteBuffer.allocate(4 + out.size()).putInt(value.length).put(out.toByteArray()).array();
+            return out.toByteArray();
         } finally {
             deflater.end();
         }
     }
 
-    private static byte @Nullable [] expand(byte[] packed, byte @Nullable [] dictionary) {
-        ByteBuffer read = ByteBuffer.wrap(packed);
+    private static byte @Nullable [] expand(byte[] packed, int from, byte @Nullable [] dictionary) {
+        ByteBuffer read = ByteBuffer.wrap(packed, from, packed.length - from);
         int length = read.getInt();
         if (length < 0 || length > MOST_VALUE_BYTES) {
             return null;
@@ -635,7 +639,7 @@ public final class CacheStore {
                 inflater.setDictionary(dictionary, Math.max(0, dictionary.length - 32_768),
                         Math.min(dictionary.length, 32_768));
             }
-            inflater.setInput(packed, 4, packed.length - 4);
+            inflater.setInput(packed, from + 4, packed.length - from - 4);
             byte[] out = new byte[length];
             int made = 0;
             while (made < length && !inflater.finished()) {

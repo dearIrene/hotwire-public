@@ -28,6 +28,8 @@ public final class ModGraph {
 
     private final Map<String, ModManifest> mods = new TreeMap<>();
     private final Map<String, SortedSet<String>> getContainers = new TreeMap<>();
+
+    private final Map<String, SortedSet<String>> carries = new HashMap<>();
     private final Set<String> installed = new TreeSet<>();
     private final Map<String, String> aliases = new HashMap<>();
     private final Map<String, SortedSet<String>> dependents = new TreeMap<>();
@@ -67,6 +69,9 @@ public final class ModGraph {
         }
         this.patches.forEach((mod, patched) -> patched.hardPatches().forEach(type ->
                 this.hardPatchersByClass.computeIfAbsent(type, key -> new TreeSet<>()).add(mod)));
+        this.getContainers.forEach((child, carriedBy) -> carriedBy.forEach(container ->
+                this.carries.computeIfAbsent(container, key -> new TreeSet<>()).add(child)));
+        this.carries.replaceAll((container, children) -> Collections.unmodifiableSortedSet(children));
         this.addCalls();
     }
 
@@ -299,13 +304,7 @@ public final class ModGraph {
     }
 
     SortedSet<String> getChildrenOf(String container) {
-        SortedSet<String> out = new TreeSet<>();
-        this.getContainers.forEach((child, carriedBy) -> {
-            if (carriedBy.contains(container)) {
-                out.add(child);
-            }
-        });
-        return out;
+        return this.carries.getOrDefault(container, Collections.emptySortedSet());
     }
 
     Map<String, String> getPatchersOf(String owner) {

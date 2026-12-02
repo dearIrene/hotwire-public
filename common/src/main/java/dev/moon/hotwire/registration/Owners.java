@@ -15,6 +15,7 @@ import java.security.CodeSource;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -62,6 +63,8 @@ public final class Owners {
         private final Map<Path, String> nestedOf = new HashMap<>();
 
         private final AtomicInteger learned = new AtomicInteger();
+
+        private final Set<Path> notRenamed = Collections.newSetFromMap(new IdentityHashMap<>());
 
         private final Map<CodeSource, Optional<Path>> jarOf = Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -116,8 +119,7 @@ public final class Owners {
 
         private void answer(Class<?> type, Kind into) {
             int before = this.learned.get();
-            CodeSource source = type.getProtectionDomain().getCodeSource();
-            Path jar = source == null ? null : this.jarOf.computeIfAbsent(source, Owners::findJarOf).orElse(null);
+            Path jar = this.findJar(type);
             String mod = jar == null ? null : this.lookUp(jar);
 
             if (NEOFORGE.equals(mod) && GameNames.isGame(type.getName())) {
@@ -129,6 +131,11 @@ public final class Owners {
             into.shipper = jar == null ? null : this.shipperOf.get(jar);
             into.mod = game ? null : mod;
             into.learned = before;
+        }
+
+        @Nullable Path findJar(Class<?> type) {
+            CodeSource source = type.getProtectionDomain().getCodeSource();
+            return source == null ? null : this.jarOf.computeIfAbsent(source, Owners::findJarOf).orElse(null);
         }
 
         synchronized void learn(Path jar, String modId) {
@@ -148,10 +155,19 @@ public final class Owners {
 
         private synchronized @Nullable String lookUp(Path jar) {
             String mod = this.byJar.get(jar);
+            if (mod != null) {
+                return mod;
+            }
 
+            if (this.notRenamed.contains(jar)) {
+                return null;
+            }
             String name = String.valueOf(jar.getFileName());
-            return mod != null || !name.endsWith(DISABLED) ? mod
-                    : this.byJar.get(jar.resolveSibling(name.substring(0, name.length() - DISABLED.length())));
+            if (!name.endsWith(DISABLED)) {
+                this.notRenamed.add(jar);
+                return null;
+            }
+            return this.byJar.get(jar.resolveSibling(name.substring(0, name.length() - DISABLED.length())));
         }
     }
 
@@ -178,6 +194,11 @@ public final class Owners {
     private static Kind of(Class<?> type) {
         getCallers();
         return Objects.requireNonNull(jars).find(type);
+    }
+
+    public static @Nullable Path findCodeJar(Class<?> type) {
+        getCallers();
+        return Objects.requireNonNull(jars).findJar(type);
     }
 
     static Fields.FieldCache findFields(Class<?> type) {

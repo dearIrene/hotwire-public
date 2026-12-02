@@ -408,7 +408,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     }
 
     public String measureLooks(int times, long gapMillis) throws InterruptedException {
-        return this.requireSwitching().runner().measureLooks(times, gapMillis);
+        return this.requireSwitching().runner().measureLooks(Math.abs(times), gapMillis, times < 0);
     }
 
     public ModTripwire getTripwire() {

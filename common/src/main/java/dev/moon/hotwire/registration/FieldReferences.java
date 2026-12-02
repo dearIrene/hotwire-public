@@ -3,7 +3,9 @@ package dev.moon.hotwire.registration;
 import com.google.common.collect.MapMaker;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.jvm.LoadedClassList;
+import dev.moon.hotwire.jvm.ThreadCost;
 import dev.moon.hotwire.redefine.ClassArrivals;
+import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.FieldHolders;
 import dev.moon.hotwire.redefine.FieldSlots;
@@ -108,7 +110,7 @@ public final class FieldReferences {
         this.recomputer = new StaticRecomputer(rebuilder, this.lambdas::findModOf, generatedBy);
         this.loadedChecks = new LoadedCheckAnswers(instrumentation, originalBytes, this::write);
         this.elements = new CollectionReferences(this::write);
-        this.elements.candidates.readLoadedWith(instrumentation::getAllLoadedClasses);
+        this.elements.candidates.readLoadedWith(() -> LoadedClassList.of(instrumentation));
         ValueOwners.setLambdaOwners(this.lambdas::findModOf);
         ReflectedOwners.readBytesWith(originalBytes);
         FieldHolders.readBytesWith(originalBytes);
@@ -337,11 +339,18 @@ public final class FieldReferences {
     public void lookForEvery(Collection<String> mods, Predicate<String> on) {
         this.loadedChecks.beginEvery();
         this.arrivals.listen();
+        ThreadCost checks = new ThreadCost();
         this.loadedChecks.readForEvery(mods, this.lambdas.open());
+        String checked = checks.toString();
         ElementLook.stopIfAsked();
+        ThreadCost used = new ThreadCost();
         LoadedClasses scan = this.findLoaded(mods);
+        String scanned = used.toString();
         ElementLook.stopIfAsked();
+        ThreadCost walk = new ThreadCost();
         this.removeElements(mods, on, scan, Map.of(), true);
+        LOGGER.info("[Hotwire] the look for every mod by part: what is worked out from whether a mod is there {}; the"
+                + " classes each mod's use {}; the walk {}", checked, scanned, walk);
     }
 
     public boolean refreshEvery(Collection<String> mods, Predicate<String> on) {
@@ -420,12 +429,49 @@ public final class FieldReferences {
     }
 
     private LoadedClasses findLoaded(Collection<String> mods) {
-        return LoadedClasses.scan(this.instrumentation, mods, name -> this.usedBy.computeIfAbsent(name,
-                this::findClassesUsed));
+        return LoadedClasses.scan(this.instrumentation, mods, (type, name) -> this.usedBy.computeIfAbsent(name,
+                any -> this.findClassesUsed(type, name)));
     }
 
-    private Set<String> findClassesUsed(String internalName) {
-        byte[] bytes = this.readOnce.apply(internalName);
+    private volatile ClassFacts.@Nullable Kind<Set<String>> usedFacts;
+    private volatile @Nullable ClassFacts usedFactsOf;
+
+    private Set<String> findClassesUsed(Class<?> type, String internalName) {
+        ClassFacts facts = Fields.findClassFacts();
+        if (facts == null) {
+            return this.readClassesUsed(internalName);
+        }
+        Set<String> used = this.findUsedFacts(facts).find(type, (one, size, crc) -> {
+            byte[] bytes = this.readOnce.apply(internalName);
+
+            return new ClassFacts.Worked<>(findUsedIn(bytes), bytes != null && ClassFacts.isOf(bytes, size, crc));
+        });
+        return used == null ? this.readClassesUsed(internalName) : used;
+    }
+
+    private ClassFacts.Kind<Set<String>> findUsedFacts(ClassFacts facts) {
+        ClassFacts.Kind<Set<String>> kind = this.usedFacts;
+        if (kind == null || this.usedFactsOf != facts) {
+            synchronized (this) {
+                kind = this.usedFacts;
+                if (kind == null || this.usedFactsOf != facts) {
+                    kind = facts.kind("classes used 2", "the classes each class's code names", ClassFacts.Source.FILE,
+                            name -> name.startsWith("dev/moon/hotwire/registration/ClassFileSummary")
+                                    || name.startsWith("dev/moon/hotwire/rebuild/PreMixinReads")
+                                    || name.startsWith("dev/moon/hotwire/rebuild/KnotInternals"), ClassFacts.NAME_SET);
+                    this.usedFacts = kind;
+                    this.usedFactsOf = facts;
+                }
+            }
+        }
+        return kind;
+    }
+
+    private Set<String> readClassesUsed(String internalName) {
+        return findUsedIn(this.readOnce.apply(internalName));
+    }
+
+    private static Set<String> findUsedIn(byte @Nullable [] bytes) {
         if (bytes == null) {
             return Set.of();
         }

@@ -1,6 +1,8 @@
 package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.redefine.ClassFacts;
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -32,16 +34,20 @@ final class ReflectedOwners {
     private static final ClassValue<Set<String>> NAMED = new ClassValue<>() {
         @Override
         protected Set<String> computeValue(Class<?> type) {
-            return readWithOuter(type, ReflectedOwners::readNames);
+            return readWithOuter(type, ReflectedOwners::readNames, true);
         }
     };
 
     private static final ClassValue<Set<String>> POOLED = new ClassValue<>() {
         @Override
         protected Set<String> computeValue(Class<?> type) {
-            return readWithOuter(type, ReflectedOwners::readPooled);
+            return readWithOuter(type, ReflectedOwners::readPooled, false);
         }
     };
+
+    private static volatile @Nullable ClassFacts kindsOf;
+    private static volatile ClassFacts.@Nullable Kind<Set<String>> pooledKind;
+    private static volatile ClassFacts.@Nullable Kind<Set<String>> namedKind;
 
     static void readBytesWith(Function<String, byte @Nullable []> bytes) {
         bytesOf = bytes;
@@ -57,7 +63,12 @@ final class ReflectedOwners {
         if (this.modOfName.isEmpty() || type.isArray() || type.isPrimitive()) {
             return null;
         }
-        String answer = this.answers.computeIfAbsent(type, this::findAfresh);
+
+        Map<Class<?>, String> known = this.answers;
+        String answer = known.get(type);
+        if (answer == null) {
+            answer = known.computeIfAbsent(type, this::findAfresh);
+        }
         return answer.isEmpty() ? null : answer;
     }
 
@@ -65,7 +76,9 @@ final class ReflectedOwners {
         if (this.modOfName.isEmpty() || type.isArray() || type.isPrimitive()) {
             return Set.of();
         }
-        return this.allAnswers.computeIfAbsent(type, this::findAllAfresh);
+        Map<Class<?>, Set<String>> known = this.allAnswers;
+        Set<String> answer = known.get(type);
+        return answer != null ? answer : known.computeIfAbsent(type, this::findAllAfresh);
     }
 
     private Set<String> findAllAfresh(Class<?> type) {
@@ -105,16 +118,64 @@ final class ReflectedOwners {
         return false;
     }
 
-    private static Set<String> readWithOuter(Class<?> type, BiConsumer<String, Set<String>> reader) {
+    private static Set<String> readWithOuter(Class<?> type, BiConsumer<byte[], Set<String>> reader, boolean code) {
         Set<String> names = new HashSet<>();
         Class<?> own = type.isHidden() ? type.getNestHost() : type;
         String name = own.getName();
-        reader.accept(name, names);
+        Path jar = Owners.findCodeJar(own);
+        names.addAll(read(jar, name.replace('.', '/'), reader, code));
         int inner = name.indexOf('$');
         if (inner > 0) {
-            reader.accept(name.substring(0, inner), names);
+            names.addAll(read(jar, name.substring(0, inner).replace('.', '/'), reader, code));
         }
         return Set.copyOf(names);
+    }
+
+    private static Set<String> read(@Nullable Path jar, String internalName, BiConsumer<byte[], Set<String>> reader,
+            boolean code) {
+        ClassFacts.Kind<Set<String>> kind = jar == null ? null : findKind(code);
+        if (jar == null || kind == null) {
+            return readFrom(bytesOf.apply(internalName), reader);
+        }
+        Set<String> found = kind.findFiled(jar, internalName, (size, crc) -> {
+            byte[] bytes = bytesOf.apply(internalName);
+            return new ClassFacts.Worked<>(readFrom(bytes, reader), bytes != null && ClassFacts.isOf(bytes, size, crc));
+        });
+        return found == null ? Set.of() : found;
+    }
+
+    private static Set<String> readFrom(byte @Nullable [] bytes, BiConsumer<byte[], Set<String>> reader) {
+        if (bytes == null) {
+            return Set.of();
+        }
+        Set<String> names = new HashSet<>();
+        reader.accept(bytes, names);
+        return Set.copyOf(names);
+    }
+
+    private static ClassFacts.@Nullable Kind<Set<String>> findKind(boolean code) {
+        ClassFacts facts = Fields.findClassFacts();
+        if (facts == null) {
+            return null;
+        }
+        if (kindsOf != facts) {
+            synchronized (ReflectedOwners.class) {
+                if (kindsOf != facts) {
+                    pooledKind = facts.kind("pooled names 1", "the classes each class file's pool names",
+                            ClassFacts.Source.FILE, ReflectedOwners::isRecipe, ClassFacts.NAME_SET);
+                    namedKind = facts.kind("code names 1", "the classes each class file's code names",
+                            ClassFacts.Source.FILE, ReflectedOwners::isRecipe, ClassFacts.NAME_SET);
+                    kindsOf = facts;
+                }
+            }
+        }
+        return code ? namedKind : pooledKind;
+    }
+
+    private static boolean isRecipe(String name) {
+        return name.startsWith("dev/moon/hotwire/registration/ReflectedOwners")
+                || name.startsWith("dev/moon/hotwire/classfile/GameNames")
+                || name.startsWith("dev/moon/hotwire/rebuild/PreMixinReads");
     }
 
     private static void addName(String name, Set<String> into) {
@@ -124,11 +185,7 @@ final class ReflectedOwners {
         }
     }
 
-    private static void readPooled(String binaryName, Set<String> into) {
-        byte[] bytes = bytesOf.apply(binaryName.replace('.', '/'));
-        if (bytes == null) {
-            return;
-        }
+    private static void readPooled(byte[] bytes, Set<String> into) {
         try {
             ClassReader reader = new ClassReader(bytes);
             char[] buffer = new char[reader.getMaxStringLength()];
@@ -154,11 +211,7 @@ final class ReflectedOwners {
         }
     }
 
-    private static void readNames(String binaryName, Set<String> into) {
-        byte[] bytes = bytesOf.apply(binaryName.replace('.', '/'));
-        if (bytes == null) {
-            return;
-        }
+    private static void readNames(byte[] bytes, Set<String> into) {
         try {
             new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
                 @Override

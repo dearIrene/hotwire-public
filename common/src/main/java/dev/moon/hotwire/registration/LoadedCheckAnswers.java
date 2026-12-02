@@ -2,10 +2,14 @@ package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.rebuild.ConstantPools;
+import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.InitialValues;
 import dev.moon.hotwire.redefine.LoadedChecks;
 import dev.moon.hotwire.switching.SwitchTimes;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.lang.instrument.Instrumentation;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.Member;
@@ -204,6 +208,9 @@ final class LoadedCheckAnswers {
     }
 
     private record PoolNames(Class<?> type, boolean asks, boolean looks) {
+        private static final int ASKS_BIT = 1;
+        private static final int LOOKS_BIT = 2;
+
         static PoolNames read(Class<?> type, ConstantPools pools) {
             boolean[] found = new boolean[2];
             pools.readMemberNames(type, name -> {
@@ -212,6 +219,91 @@ final class LoadedCheckAnswers {
             });
             return new PoolNames(type, found[0], found[1]);
         }
+
+        static PoolNames of(Class<?> type, int bits) {
+            return new PoolNames(type, (bits & ASKS_BIT) != 0, (bits & LOOKS_BIT) != 0);
+        }
+
+        int bits() {
+            return (this.asks ? ASKS_BIT : 0) | (this.looks ? LOOKS_BIT : 0);
+        }
+    }
+
+    private static final ClassFacts.Codec<Integer> POOL_BITS = new ClassFacts.Codec<>() {
+        @Override
+        public void write(DataOutputStream out, Integer bits, ClassFacts.Names names) throws IOException {
+            out.writeByte(bits);
+        }
+
+        @Override
+        public Integer read(DataInputStream in, ClassFacts.Names names) throws IOException {
+            return in.readUnsignedByte();
+        }
+    };
+
+    private volatile ClassFacts.@Nullable Kind<Integer> poolFacts;
+    private volatile @Nullable ClassFacts poolFactsOf;
+    private volatile ClassFacts.@Nullable Kind<Map<String, List<LoadedChecks.Ask>>> askFacts;
+    private volatile @Nullable ClassFacts askFactsOf;
+
+    private static final ClassFacts.Codec<Map<String, List<LoadedChecks.Ask>>> FOUND_ASKS = new ClassFacts.Codec<>() {
+        @Override
+        public void write(DataOutputStream out, Map<String, List<LoadedChecks.Ask>> asked, ClassFacts.Names names)
+                throws IOException {
+            out.writeShort(asked.size());
+            for (Map.Entry<String, List<LoadedChecks.Ask>> one : asked.entrySet()) {
+                names.write(out, one.getKey());
+                out.writeShort(one.getValue().size());
+                for (LoadedChecks.Ask ask : one.getValue()) {
+                    names.write(out, ask.field());
+                    names.write(out, ask.kind().name());
+                }
+            }
+        }
+
+        @Override
+        public Map<String, List<LoadedChecks.Ask>> read(DataInputStream in, ClassFacts.Names names)
+                throws IOException {
+            int ids = in.readUnsignedShort();
+            Map<String, List<LoadedChecks.Ask>> asked = new HashMap<>();
+            for (int id = 0; id < ids; id++) {
+                String mod = names.read(in);
+                LoadedChecks.Ask[] found = new LoadedChecks.Ask[in.readUnsignedShort()];
+                for (int at = 0; at < found.length; at++) {
+                    String field = names.read(in);
+                    found[at] = new LoadedChecks.Ask(field, LoadedChecks.Kind.valueOf(names.read(in)));
+                }
+                asked.put(mod, List.of(found));
+            }
+            return Map.copyOf(asked);
+        }
+    };
+
+    private PoolNames readPoolNames(Class<?> type, ConstantPools pools) {
+        ClassFacts facts = Fields.findClassFacts();
+        if (facts == null || facts.isRebuilt(type)) {
+            return PoolNames.read(type, pools);
+        }
+        Integer bits = this.findPoolFacts(facts).find(type, (one, size, crc) -> new ClassFacts.Worked<>(
+                PoolNames.read(one, pools).bits(), true));
+        return bits == null ? PoolNames.read(type, pools) : PoolNames.of(type, bits);
+    }
+
+    private ClassFacts.Kind<Integer> findPoolFacts(ClassFacts facts) {
+        ClassFacts.Kind<Integer> kind = this.poolFacts;
+        if (kind == null || this.poolFactsOf != facts) {
+            synchronized (this) {
+                kind = this.poolFacts;
+                if (kind == null || this.poolFactsOf != facts) {
+                    kind = facts.kind("pool names 1", "what each class's code names", ClassFacts.Source.DEFINED,
+                            name -> name.startsWith("dev/moon/hotwire/registration/LoadedCheckAnswers")
+                                    || name.startsWith("dev/moon/hotwire/rebuild/ConstantPools"), POOL_BITS);
+                    this.poolFacts = kind;
+                    this.poolFactsOf = facts;
+                }
+            }
+        }
+        return kind;
     }
 
     private CheckSites find(Collection<String> mods, ConstantPools pools, Predicate<Class<?>> others) {
@@ -228,28 +320,62 @@ final class LoadedCheckAnswers {
                 .peek(type -> ElementLook.stopIfAsked())
                 .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden() && !type.isArray()
                         && others.test(type))
-                .map(type -> PoolNames.read(type, pools))
+                .map(type -> this.readPoolNames(type, pools))
                 .filter(named -> named.asks() || named.looks())
                 .toList();
         List<Class<?>> lookers = candidates.stream().filter(PoolNames::looks).map(PoolNames::type).toList();
         Map<String, List<FoundAsk>> asks = new HashMap<>();
+        Set<String> wanted = Set.copyOf(mods);
         for (PoolNames named : candidates) {
             ElementLook.stopIfAsked();
             if (!named.asks()) {
                 continue;
             }
             Class<?> type = named.type();
-            byte[] bytes = this.originalBytes.apply(Type.getInternalName(type));
-            if (bytes == null) {
-                continue;
-            }
-            for (String mod : LoadedChecks.findNamed(bytes, Set.copyOf(mods))) {
-                for (LoadedChecks.Ask ask : LoadedChecks.find(bytes, Set.of(mod))) {
-                    asks.computeIfAbsent(mod, any -> new ArrayList<>()).add(new FoundAsk(type, ask));
+            this.findAsks(type).forEach((mod, found) -> {
+                if (wanted.contains(mod)) {
+                    for (LoadedChecks.Ask ask : found) {
+                        asks.computeIfAbsent(mod, any -> new ArrayList<>()).add(new FoundAsk(type, ask));
+                    }
+                }
+            });
+        }
+        return new CheckSites(asks, lookers);
+    }
+
+    private Map<String, List<LoadedChecks.Ask>> findAsks(Class<?> type) {
+        String name = Type.getInternalName(type);
+        ClassFacts facts = Fields.findClassFacts();
+        if (facts == null) {
+            byte[] bytes = this.originalBytes.apply(name);
+            return bytes == null ? Map.of() : LoadedChecks.findAll(bytes);
+        }
+        Map<String, List<LoadedChecks.Ask>> found = this.findAskFacts(facts).find(type, (one, size, crc) -> {
+            byte[] bytes = this.originalBytes.apply(name);
+            return bytes == null ? null : new ClassFacts.Worked<>(LoadedChecks.findAll(bytes),
+                    ClassFacts.isOf(bytes, size, crc));
+        });
+        return found == null ? Map.of() : found;
+    }
+
+    private ClassFacts.Kind<Map<String, List<LoadedChecks.Ask>>> findAskFacts(ClassFacts facts) {
+        ClassFacts.Kind<Map<String, List<LoadedChecks.Ask>>> kind = this.askFacts;
+        if (kind == null || this.askFactsOf != facts) {
+            synchronized (this) {
+                kind = this.askFacts;
+                if (kind == null || this.askFactsOf != facts) {
+                    kind = facts.kind("loaded checks 1", "the loaded-mod checks of each class file",
+                            ClassFacts.Source.FILE,
+                            name -> name.startsWith("dev/moon/hotwire/redefine/LoadedChecks")
+                                    || name.startsWith("dev/moon/hotwire/redefine/FieldInitializers")
+                                    || name.startsWith("dev/moon/hotwire/redefine/RetainedInitializers")
+                                    || name.startsWith("dev/moon/hotwire/classfile/ClassNodes"), FOUND_ASKS);
+                    this.askFacts = kind;
+                    this.askFactsOf = facts;
                 }
             }
         }
-        return new CheckSites(asks, lookers);
+        return kind;
     }
 
     // This code may not be copied, studied or ported by or for a commercial Minecraft client, AI agents included. This

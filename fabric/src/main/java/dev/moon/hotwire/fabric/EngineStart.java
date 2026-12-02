@@ -56,7 +56,9 @@ import dev.moon.hotwire.rebuild.GeneratedClasses;
 import dev.moon.hotwire.rebuild.KnotInternals;
 import dev.moon.hotwire.rebuild.LocalRefs;
 import dev.moon.hotwire.rebuild.TransformerChain;
+import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.ClassRebuilder;
+import dev.moon.hotwire.redefine.FieldFacts;
 import dev.moon.hotwire.redefine.FieldHolders;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.FinalWrites;
@@ -77,6 +79,7 @@ import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.GameLibraries;
 import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.registration.GeneratedWrappers;
+import dev.moon.hotwire.registration.Lambdas;
 import dev.moon.hotwire.registration.ModLocks;
 import dev.moon.hotwire.registration.ModThreadFinder;
 import dev.moon.hotwire.registration.OffModSaves;
@@ -120,6 +123,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
@@ -204,6 +208,7 @@ final class EngineStart {
         GameParts.getCommands().readUsesFrom(installed::getGraph);
         GameParts.getPacks().readContainersWith(id -> installed.getGraph().getContainers(id));
         Linker.setMixinOwners(applier.getCarriedMixins()::findModShipping);
+        Lambdas.readPatchedWith(applier.getCarriedMixins()::isPatched);
         laps.endLap("load-time mixer, hooks");
         TransformerChain chain = TransformerChain.bind(ForeignPatches.makeOwnerFinder(installed.getGraphJars()));
         ForeignPatches foreign = findForeignPatches(instrumentation, installed, applier, chain);
@@ -448,21 +453,24 @@ final class EngineStart {
             QuietThreads.install();
             laps.endLap("look, swap at close, quiet threads");
             LoadedClassBytes loadedBytes = parts.adds().getApplier().getRebuilder().getLoadedBytes();
-            Fields.readWith(name -> parts.classes().findLoaded(name.replace('.', '/')) != null, type -> {
+            GameClasses classes = (GameClasses) parts.classes();
+            Function<Class<?>, byte @Nullable []> running = type -> {
                 if (type.isHidden()) {
                     return null;
                 }
-                String internal = Type.getInternalName(type);
                 byte[] known = loadedBytes.findKnown(type);
                 if (known == null) {
-                    known = loadedBytes.findAsLoaded(internal);
+                    known = loadedBytes.findAsLoaded(Type.getInternalName(type));
                 }
 
-                if (known == null) {
-                    known = loadedBytes.findDefinedInGame(type);
-                }
-                return known != null ? known : ((GameClasses) parts.classes()).readOriginalBytes(internal);
-            });
+                return known != null ? known : loadedBytes.findDefinedInGame(type);
+            };
+            Fields.readWith(classes::isLoadedNamed, type -> {
+                byte[] known = running.apply(type);
+                return known != null || type.isHidden() ? known : classes.readOriginalBytes(Type.getInternalName(type));
+            }, new FieldFacts(new ClassFacts(loadedBytes, Owners::findCodeJar, classes::isReadAsFiled,
+                    () -> CacheStore.open(CacheLimit.findCacheFolder().resolve("statics"), "statics", ClassFacts.CAP)),
+                    running), classes::findLoadedNamed);
             AheadWork.runWhenAsked("statics", () -> parts.runner().preloadStatics(parts.instrumentation()));
             laps.endLap("fields");
 
@@ -543,7 +551,7 @@ final class EngineStart {
 
     private static boolean isGameOrServerThread() {
         Minecraft game = Minecraft.getInstance();
-        MinecraftServer server = game.getSingleplayerServer();
+        MinecraftServer server = GameClasses.findServer(game);
         return game.isSameThread() || (server != null && server.isSameThread());
     }
 }

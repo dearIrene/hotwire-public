@@ -34,11 +34,15 @@ final class CandidateReach {
 
     private final List<List<Object>> partsAt = new ArrayList<>();
 
+    private final List<BitSet> answerAt = new ArrayList<>();
+    private final BitSet byId = new BitSet();
+
     CandidateReach(int expected, @Nullable Supplier<Class<?>[]> loaded) {
         this.reached = new IdentityHashMap<>(expected);
         this.closed = loaded == null ? null : new ClosedTypes(loaded);
         for (int level = 0; level <= LookRoots.WRAPPER_STEPS; level++) {
             this.partsAt.add(new ArrayList<>());
+            this.answerAt.add(new BitSet());
         }
     }
 
@@ -52,7 +56,12 @@ final class CandidateReach {
             return null;
         }
         BitSet answer = this.reach(item, LookRoots.WRAPPER_STEPS);
-        return this.over ? null : this.named.computeIfAbsent(answer, this::toNames);
+        if (this.over) {
+            return null;
+        }
+
+        Set<String> names = this.named.get(answer);
+        return names != null ? names : this.named.computeIfAbsent(answer, this::toNames);
     }
 
     String describe() {
@@ -76,13 +85,10 @@ final class CandidateReach {
         }
 
         if (value instanceof Class<?> type) {
-            BitSet own = this.add(null, Owners.findModOf(type));
-            own = this.add(own, type.isHidden() ? ValueOwners.findLambdaOwner(type) : null);
-            return own == null ? NONE : this.share(own);
+            return this.findAnswer(Owners.findModOf(type), type.isHidden() ? ValueOwners.findLambdaOwner(type) : null);
         }
         if (value instanceof Enum<?> constant) {
-            BitSet own = this.add(null, Owners.findModOf(constant.getDeclaringClass()));
-            return own == null ? NONE : this.share(own);
+            return this.findAnswer(Owners.findModOf(constant.getDeclaringClass()), null);
         }
         if (ValueOwners.isPlain(value)) {
             return NONE;
@@ -93,9 +99,10 @@ final class CandidateReach {
             if (named == null) {
                 return kind.own();
             }
-            BitSet with = (BitSet) kind.own().clone();
-            with.set(this.findNumber(named));
-            return this.share(with);
+            this.byId.clear();
+            this.byId.or(kind.own());
+            this.byId.set(this.findNumber(named));
+            return this.shareCopy(this.byId);
         }
 
         if (kind.closed()) {
@@ -121,7 +128,13 @@ final class CandidateReach {
         }
         this.computed++;
 
-        BitSet all = this.add(copy(kind.own()), ValueOwners.findIdOwner(value));
+        BitSet all = this.answerAt.get(left);
+        all.clear();
+        all.or(kind.own());
+        String named = ValueOwners.findIdOwner(value);
+        if (named != null) {
+            all.set(this.findNumber(named));
+        }
         if (left > 0) {
             List<Object> parts = this.partsAt.get(left);
             parts.clear();
@@ -129,13 +142,12 @@ final class CandidateReach {
             for (int at = 0; at < parts.size(); at++) {
                 BitSet theirs = this.reach(parts.get(at), left - 1);
                 if (!theirs.isEmpty()) {
-                    all = all == null ? (BitSet) theirs.clone() : all;
                     all.or(theirs);
                 }
             }
             parts.clear();
         }
-        BitSet answer = all == null ? NONE : this.share(all);
+        BitSet answer = this.shareCopy(all);
         if (known == null) {
             known = new BitSet[LookRoots.WRAPPER_STEPS + 1];
             this.reached.put(value, known);
@@ -165,10 +177,6 @@ final class CandidateReach {
         return kind;
     }
 
-    private static @Nullable BitSet copy(BitSet answer) {
-        return answer.isEmpty() ? null : (BitSet) answer.clone();
-    }
-
     private @Nullable BitSet add(@Nullable BitSet into, @Nullable String mod) {
         if (mod == null) {
             return into;
@@ -189,6 +197,33 @@ final class CandidateReach {
             this.singles.add(single);
         }
         return number;
+    }
+
+    private BitSet findAnswer(@Nullable String mod, @Nullable String other) {
+        if (mod == null || other == null || mod.equals(other)) {
+            String one = mod != null ? mod : other;
+            return one == null ? NONE : this.singles.get(this.findNumber(one));
+        }
+        this.byId.clear();
+        this.byId.set(this.findNumber(mod));
+        this.byId.set(this.findNumber(other));
+        return this.shareCopy(this.byId);
+    }
+
+    private BitSet shareCopy(BitSet bits) {
+        int first = bits.nextSetBit(0);
+        if (first < 0) {
+            return NONE;
+        }
+        if (bits.nextSetBit(first + 1) < 0) {
+            return this.singles.get(first);
+        }
+        BitSet known = this.shared.get(bits);
+        if (known == null) {
+            known = (BitSet) bits.clone();
+            this.shared.put(known, known);
+        }
+        return known;
     }
 
     private BitSet share(BitSet bits) {

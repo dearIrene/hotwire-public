@@ -48,9 +48,12 @@ final class LookRoots {
         Map<String, List<Class<?>>> classesOf = scan.classesOf();
 
         Set<String> patched = new HashSet<>(targets);
+
+        Map<String, Set<String>> talks = new HashMap<>();
         for (String mod : mods) {
-            this.findTalksTo(mod, used.getOrDefault(mod, Set.of()), loaded, mods, on, every)
-                    .forEach(other -> patched.addAll(this.mixinTargets.apply(other)));
+            Set<String> talked = this.findTalksTo(mod, used.getOrDefault(mod, Set.of()), loaded, mods, on, every);
+            talks.put(mod, talked);
+            talked.forEach(other -> patched.addAll(this.mixinTargets.apply(other)));
         }
         List<Object> holders = findHolders(entities, patched);
         Set<Class<?>> statics = new LinkedHashSet<>();
@@ -72,7 +75,10 @@ final class LookRoots {
             Set<String> names = used.getOrDefault(mod, Set.of());
             names.stream().map(loaded::get).filter(Objects::nonNull).filter(others).forEach(statics::add);
 
-            Set<String> talked = this.findTalksTo(mod, names, loaded, mods, on, every);
+            Set<String> talked = talks.remove(mod);
+            if (talked == null) {
+                talked = this.findTalksTo(mod, names, loaded, mods, on, every);
+            }
 
             List<String> talksTo = List.copyOf(talked);
             staying.forEach(talked::add);

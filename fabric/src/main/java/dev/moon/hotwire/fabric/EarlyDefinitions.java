@@ -13,6 +13,7 @@ import dev.moon.hotwire.engine.GameClassIndex;
 import dev.moon.hotwire.jar.ZipBytes;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
+import dev.moon.hotwire.rebuild.KnotInternals;
 import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.LoadedClassBytes;
 import dev.moon.hotwire.redefine.OpenGameClasses;
@@ -20,6 +21,7 @@ import dev.moon.hotwire.redefine.PassThroughMarks;
 import dev.moon.hotwire.redefine.SiteCache;
 import dev.moon.hotwire.redefine.SiteCode;
 import dev.moon.hotwire.redefine.TripwireSites;
+import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.HotwireLog;
 import dev.moon.hotwire.report.StartTimes;
@@ -81,6 +83,17 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
     }
 
     private static volatile @Nullable String failure;
+
+    private static void readEarly() {
+        try {
+            KnotInternals knot = KnotInternals.bind();
+            Fields.readEarlyWith(name -> knot.findLoadedClass(name) != null, LoadedClassBytes::findDefinedEarly,
+                    knot::findLoadedNamed);
+        } catch (IllegalStateException e) {
+            LOGGER.debug("[Hotwire] the game's classes are read by reflection until the engine starts: {}",
+                    e.toString());
+        }
+    }
 
     static @Nullable String findFailure() {
         return failure;
@@ -189,6 +202,7 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
 
             found.addTransformer(new OpenGameClasses(game));
             found.addTransformer(watcher);
+            readEarly();
             reached = new Early(found, watcher, settings, EarlyModsReader.start(fabric, settings));
             GameClassIndex.begin(found, game);
             if (HandlerGuards.ENABLED && !DevSetups.get().inSetup() && game.getParent() instanceof URLClassLoader jars

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.store;
 
+import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.modrinth.ModrinthClient;
@@ -81,7 +82,7 @@ public final class PackFolders implements StoreModel.Packs {
             case RESOURCE_PACK -> game.getResourcePackDirectory();
             case SHADER -> game.gameDirectory.toPath().resolve("shaderpacks");
             case DATA_PACK -> {
-                MinecraftServer server = game.getSingleplayerServer();
+                MinecraftServer server = GameClasses.findServer(game);
                 yield server == null ? null : server.getWorldPath(LevelResource.DATAPACK_DIR);
             }
             case MOD -> game.gameDirectory.toPath().resolve("mods");
@@ -191,7 +192,7 @@ public final class PackFolders implements StoreModel.Packs {
         return switch (kind) {
             case RESOURCE_PACK -> game.getResourcePackRepository().getSelectedIds().contains("file/" + name);
             case DATA_PACK -> {
-                MinecraftServer server = game.getSingleplayerServer();
+                MinecraftServer server = GameClasses.findServer(game);
                 yield server != null && server.getPackRepository().getSelectedIds().contains("file/" + name);
             }
             case SHADER -> isShaderOn(name);
@@ -212,7 +213,7 @@ public final class PackFolders implements StoreModel.Packs {
     }
 
     private static void toggleDataPack(String name, boolean on) {
-        MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+        MinecraftServer server = GameClasses.findServer(Minecraft.getInstance());
         if (server == null) {
             throw new IllegalStateException("no world is open");
         }
@@ -234,7 +235,7 @@ public final class PackFolders implements StoreModel.Packs {
     }
 
     private static void markOff(String name) {
-        MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+        MinecraftServer server = GameClasses.findServer(Minecraft.getInstance());
         if (server == null) {
             return;
         }

@@ -48,6 +48,10 @@ public final class Flags {
     public static final boolean VERIFY_CANDIDATES =
             Boolean.parseBoolean(System.getProperty("hotwire.verifyCandidates"));
 
+    public static final boolean VERIFY_STATICS = Boolean.parseBoolean(System.getProperty("hotwire.verifyStatics"));
+
+    public static final boolean VERIFY_FACTS = Boolean.parseBoolean(System.getProperty("hotwire.verifyFacts"));
+
     public static final boolean SHADERS_AGAIN =
             Boolean.parseBoolean(System.getProperty("hotwire.shadersAgain", "true"));
 

@@ -17,6 +17,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.loader.api.ModContainer;
 import org.jspecify.annotations.Nullable;
 
@@ -36,6 +37,8 @@ final class ElementOwners {
     private final Wrappers wrappers = new Wrappers();
     private final ReflectedOwners reflected;
 
+    private final Map<String, Set<String>> librariesOf = new ConcurrentHashMap<>();
+
     ElementOwners(List<String> mods, Set<Object> registered, IdentityHashMap<Object, String> out,
             ReflectedOwners reflected) {
         this.mods = List.copyOf(mods);
@@ -44,13 +47,17 @@ final class ElementOwners {
         mods.forEach(mod -> LiveNames.findOwnIds(mod).forEach(own -> standIns.putIfAbsent(own, mod)));
         this.standIns = Map.copyOf(standIns);
         Set<String> libraries = new HashSet<>();
-        mods.forEach(mod -> libraries.addAll(Tripwire.getLibrariesOf(mod)));
+        mods.forEach(mod -> libraries.addAll(this.findLibrariesOf(mod)));
         this.libraryOfSome = Set.copyOf(libraries);
         this.registered = registered;
         this.out = out;
         this.names = new ModNames(mods, LiveNames::findOwnIds);
         this.reflected = reflected;
         SetupHandlerStatics.lookUp();
+    }
+
+    private Set<String> findLibrariesOf(String mod) {
+        return this.librariesOf.computeIfAbsent(mod, Tripwire::getLibrariesOf);
     }
 
     private @Nullable String findClaimed(@Nullable String mod) {
@@ -236,27 +243,25 @@ final class ElementOwners {
         return owner;
     }
 
-    Set<String> findRecordedCandidates(@Nullable Object item) {
+    void addRecordedCandidates(@Nullable Object item, List<String> found) {
         if (item == null) {
-            return Set.of();
+            return;
         }
 
         if (ValueOwners.isLambda(item)) {
-            Set<String> found = new HashSet<>();
             for (FieldSlots.Slot captured : Fields.getReferenceFields(item.getClass(), false)) {
                 Object part = CollectionParts.read(captured, item);
                 if (part != null && !ValueOwners.isLambda(part)) {
-                    found.addAll(this.findRecordedCandidates(part));
+                    this.addRecordedCandidates(part, found);
                 }
             }
-            return found;
+            return;
         }
         String library = Owners.findModOf(item.getClass());
         boolean nested = library == null && Owners.findShippedBy(item.getClass()) != null;
         if (!nested && (library == null || !this.libraryOfSome.contains(library))) {
-            return Set.of();
+            return;
         }
-        Set<String> found = new HashSet<>();
         for (FieldSlots.Slot field : Fields.getReferenceFields(item.getClass(), false)) {
             Object inner = CollectionParts.read(field, item);
             addRecorded(found, inner);
@@ -266,10 +271,9 @@ final class ElementOwners {
                 }
             }
         }
-        return found;
     }
 
-    private static void addRecorded(Set<String> found, @Nullable Object value) {
+    private static void addRecorded(List<String> found, @Nullable Object value) {
         if (value == null || value instanceof CharSequence || value instanceof Number || value instanceof Boolean) {
             return;
         }
@@ -297,7 +301,9 @@ final class ElementOwners {
         }
 
         String self = nested ? Owners.findNestedModOf(item.getClass()) : library;
-        for (FieldSlots.Slot field : Fields.getReferenceFields(item.getClass(), false)) {
+        List<FieldSlots.Slot> fields = Fields.getReferenceFields(item.getClass(), false);
+        for (int at = 0; at < fields.size(); at++) {
+            FieldSlots.Slot field = fields.get(at);
             try {
                 Object inner = field.get(item);
                 String mod = inner == null ? null : this.findRecordedOwner(inner, nested);
@@ -311,7 +317,7 @@ final class ElementOwners {
                 }
 
                 if (mod != null && (nested
-                        || (!mod.equals(library) && Tripwire.getLibrariesOf(mod).contains(library)))) {
+                        || (!mod.equals(library) && this.findLibrariesOf(mod).contains(library)))) {
                     return mod;
                 }
             } catch (IllegalAccessException | RuntimeException e) {

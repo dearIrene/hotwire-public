@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric.add;
 
 import dev.moon.hotwire.add.LoaderModList;
+import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.fabric.registration.ContentRemovals;
 import dev.moon.hotwire.fabric.registration.WorldContent;
 import dev.moon.hotwire.fabric.version.ReloadBands;
@@ -103,7 +104,7 @@ public final class HiddenPacks {
 
     private Set<String> findWorldPacks() {
         Set<String> used = new HashSet<>(this.opening);
-        MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+        MinecraftServer server = GameClasses.findServer(Minecraft.getInstance());
         if (server != null) {
             used.addAll(server.getPackRepository().getSelectedIds());
         }

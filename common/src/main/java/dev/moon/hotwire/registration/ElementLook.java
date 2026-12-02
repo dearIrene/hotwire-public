@@ -182,6 +182,10 @@ public final class ElementLook {
         return lookedEveryAt != last;
     }
 
+    public static void forgetWorldLooked() {
+        lookedEveryWorld = NO_WORLD;
+    }
+
     public static void findAhead(FieldReferences references, Collection<String> mods, Predicate<String> on) {
         if (!NO_LOOK && !switchUnderWay.getAsBoolean()) {
             look(references, findEvery(mods), on, false, true);

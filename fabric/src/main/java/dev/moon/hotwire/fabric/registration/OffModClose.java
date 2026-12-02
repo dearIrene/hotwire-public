@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.registration;
 
+import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.registration.RegistrationJournal;
@@ -22,7 +23,7 @@ public final class OffModClose {
     private static final long WORKING_NANOS = 20_000_000;
 
     public static void exitWhenStuck(Minecraft client) {
-        MinecraftServer server = client.getSingleplayerServer();
+        MinecraftServer server = GameClasses.findServer(client);
         Thread game = Thread.currentThread();
         Thread watch = new Thread(() -> {
             try {

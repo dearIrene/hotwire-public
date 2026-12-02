@@ -1,8 +1,8 @@
 package dev.moon.hotwire.redefine;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -63,16 +63,37 @@ public final class LoadedChecks {
         return List.copyOf(found.values());
     }
 
-    public static Set<String> findNamed(byte[] bytes, Set<String> mods) {
-        Set<String> named = new HashSet<>();
+    public static Map<String, List<Ask>> findAll(byte[] bytes) {
+        Set<String> asked = new LinkedHashSet<>();
         for (MethodNode method : RetainedInitializers.read(bytes).methods) {
             for (AbstractInsnNode insn : method.instructions) {
-                if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String id && mods.contains(id)) {
-                    named.add(id);
+                if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String id && isAskWithin(insn)) {
+                    asked.add(id);
                 }
             }
         }
-        return named;
+        Map<String, List<Ask>> all = new LinkedHashMap<>();
+        for (String id : asked) {
+            List<Ask> asks = find(bytes, Set.of(id));
+            if (!asks.isEmpty()) {
+                all.put(id, asks);
+            }
+        }
+        return Map.copyOf(all);
+    }
+
+    private static boolean isAskWithin(AbstractInsnNode constant) {
+        int seen = 0;
+        for (AbstractInsnNode next = constant.getNext(); next != null && seen <= REACH; next = next.getNext()) {
+            if (next.getOpcode() < 0) {
+                continue;
+            }
+            if (next instanceof MethodInsnNode call && ASKS.contains(call.name)) {
+                return true;
+            }
+            seen++;
+        }
+        return false;
     }
 
     private static boolean isBoolean(String field) {

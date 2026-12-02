@@ -9,6 +9,7 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -27,7 +28,11 @@ import org.slf4j.LoggerFactory;
 public final class ClassPathListing {
     private static final Logger LOGGER = LoggerFactory.getLogger(ClassPathListing.class);
     private static final String VERSIONED = "META-INF/versions/";
+
+    private static final @Nullable MethodHandle LOADER_PATH = findLoaderPath();
     private static final @Nullable Supplier<URL[]> SEARCH_PATH = findSearchPath();
+
+    private static final @Nullable MethodHandle PATH_LENGTH = findPathLength();
     private static final Set<String> JDK = findJdkPackages();
     private static @Nullable Listing listed;
     private static int listedFor = -1;
@@ -102,6 +107,7 @@ public final class ClassPathListing {
         return hash;
     }
 
+    @SuppressWarnings("checkstyle:IllegalCatch")
     private static synchronized @Nullable Listing findListed() {
         Supplier<URL[]> searchPath = SEARCH_PATH;
         if (searchPath == null) {
@@ -109,9 +115,17 @@ public final class ClassPathListing {
         }
         URL[] path;
         try {
+            MethodHandle length = PATH_LENGTH;
+            if (length != null && (int) length.invokeExact() == listedFor) {
+                return listed;
+            }
             path = searchPath.get();
         } catch (RuntimeException e) {
             return null;
+        } catch (Error e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new IllegalStateException(e);
         }
         if (path.length != listedFor) {
             Map<String, Integer> names = listFirst(path);
@@ -206,23 +220,52 @@ public final class ClassPathListing {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static @Nullable Supplier<URL[]> findSearchPath() {
+    private static @Nullable MethodHandle findLoaderPath() {
         try {
-            MethodHandles.Lookup trusted = JvmAccess.findTrustedLookup();
             ClassLoader system = ClassLoader.getSystemClassLoader();
             Class<?> builtin = Class.forName("jdk.internal.loader.BuiltinClassLoader");
-            Class<?> classPath = Class.forName("jdk.internal.loader.URLClassPath");
             if (!builtin.isInstance(system)) {
                 return null;
             }
-            MethodHandle ucp = trusted.findGetter(builtin, "ucp", classPath).bindTo(system);
-            MethodHandle urls = trusted.findVirtual(classPath, "getURLs", MethodType.methodType(URL[].class));
-            return MethodHandleProxies.asInterfaceInstance(Supplier.class, MethodHandles.filterReturnValue(ucp,
+            return JvmAccess.findTrustedLookup().findGetter(builtin, "ucp",
+                    Class.forName("jdk.internal.loader.URLClassPath")).bindTo(system);
+        } catch (JvmAccessException | ReflectiveOperationException | RuntimeException e) {
+            LOGGER.debug("[Hotwire] the system loader's search path cannot be read, so it answers for every class: {}",
+                    e.toString());
+            return null;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static @Nullable Supplier<URL[]> findSearchPath() {
+        MethodHandle path = LOADER_PATH;
+        if (path == null) {
+            return null;
+        }
+        try {
+            MethodHandle urls = JvmAccess.findTrustedLookup().findVirtual(path.type().returnType(), "getURLs",
+                    MethodType.methodType(URL[].class));
+            return MethodHandleProxies.asInterfaceInstance(Supplier.class, MethodHandles.filterReturnValue(path,
                     urls));
         } catch (JvmAccessException | ReflectiveOperationException | RuntimeException e) {
             LOGGER.debug("[Hotwire] the system loader's search path cannot be read, so it answers for every class: {}",
                     e.toString());
+            return null;
+        }
+    }
+
+    private static @Nullable MethodHandle findPathLength() {
+        MethodHandle path = LOADER_PATH;
+        if (path == null) {
+            return null;
+        }
+        try {
+            MethodHandles.Lookup trusted = JvmAccess.findTrustedLookup();
+            MethodHandle list = MethodHandles.filterReturnValue(path,
+                    trusted.findGetter(path.type().returnType(), "path", ArrayList.class));
+            return MethodHandles.filterReturnValue(list,
+                    trusted.findVirtual(ArrayList.class, "size", MethodType.methodType(int.class)));
+        } catch (JvmAccessException | ReflectiveOperationException | RuntimeException e) {
             return null;
         }
     }

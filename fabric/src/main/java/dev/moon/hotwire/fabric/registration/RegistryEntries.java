@@ -4,6 +4,7 @@ import com.mojang.serialization.Decoder;
 import com.mojang.serialization.Encoder;
 import com.mojang.serialization.MapDecoder;
 import com.mojang.serialization.MapEncoder;
+import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.registration.Owners;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -72,7 +73,7 @@ public final class RegistryEntries {
         Set<MobEffect> worn = new HashSet<>();
         try {
             Minecraft client = Minecraft.getInstance();
-            MinecraftServer server = client.getSingleplayerServer();
+            MinecraftServer server = GameClasses.findServer(client);
             List<Iterable<? extends Entity>> worlds = new ArrayList<>();
             if (server != null) {
                 server.getAllLevels().forEach(level -> worlds.add(level.getAllEntities()));

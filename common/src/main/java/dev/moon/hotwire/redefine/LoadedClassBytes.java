@@ -100,6 +100,15 @@ public final class LoadedClassBytes {
         recordDefinedInGame(internal, bytes, loader);
     }
 
+    public static byte @Nullable [] findDefinedEarly(Class<?> type) {
+        if (type.isHidden()) {
+            return null;
+        }
+        String name = Type.getInternalName(type);
+        Integer loader = IN_GAME.get(name);
+        return loader != null && loader == System.identityHashCode(type.getClassLoader()) ? DEFINED.find(name) : null;
+    }
+
     public byte @Nullable [] findAsLoaded(String internal) {
         return this.loadedAs.contains(internal) ? this.definedAs.find(internal) : null;
     }
@@ -109,6 +118,22 @@ public final class LoadedClassBytes {
         Integer loader = this.definedInGame.get(name);
         return loader != null && loader == System.identityHashCode(type.getClassLoader()) ? this.definedAs.find(name)
                 : null;
+    }
+
+    public @Nullable Path findJarCopy(Class<?> type) {
+        String name = Type.getInternalName(type);
+        return this.isDefinitionKnown(type, name) ? this.definedAs.findJar(name) : null;
+    }
+
+    public long findDefinedSum(Class<?> type) {
+        String name = Type.getInternalName(type);
+        return this.isDefinitionKnown(type, name) ? this.definedAs.findSum(name) : -1;
+    }
+
+    private boolean isDefinitionKnown(Class<?> type, String name) {
+        Integer loader = this.definedInGame.get(name);
+        return this.loadedAs.contains(name)
+                || (loader != null && loader == System.identityHashCode(type.getClassLoader()));
     }
 
     void remember(Class<?> type, byte[] bytes) {

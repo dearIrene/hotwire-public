@@ -27,7 +27,15 @@ public final class RegisteredContent {
         if (size == foundAt) {
             return found;
         }
-        Set<Object> registered = Collections.newSetFromMap(new IdentityHashMap<>());
+
+        int expected = 0;
+        for (Registry<?> registry : BuiltInRegistries.REGISTRY) {
+            expected += registry.size() * 2;
+        }
+        for (Block block : BuiltInRegistries.BLOCK) {
+            expected += block.getStateDefinition().getPossibleStates().size();
+        }
+        Set<Object> registered = Collections.newSetFromMap(new IdentityHashMap<>(expected));
         for (Registry<?> registry : BuiltInRegistries.REGISTRY) {
             addAll(registry, registered);
         }

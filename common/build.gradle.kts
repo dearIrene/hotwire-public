@@ -79,6 +79,8 @@ dependencies {
     testImplementation("org.ow2.asm:asm-commons:9.8")
     testImplementation("org.ow2.asm:asm-analysis:9.8")
     testImplementation("com.google.guava:guava:32.1.2-jre")
+
+    testImplementation("it.unimi.dsi:fastutil:8.5.18")
     testRuntimeOnly("org.slf4j:slf4j-simple:2.0.17")
 }
 

@@ -2,6 +2,7 @@ package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.config.Flags;
+import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.seam.ClassKinds;
@@ -521,20 +522,29 @@ final class CollectionReferences implements FixedLists.Walk {
         }
         ordered.addAll(ofMods);
         int unchanged = 0;
+        StaticsTimes times = new StaticsTimes();
         for (Class<?> owner : ordered) {
             ElementLook.stopIfAsked();
 
+            long listsBegan = System.nanoTime();
+            List<FieldSlots.Slot> fields = Fields.getReferenceFields(owner, true);
+            long printBegan = System.nanoTime();
+            times.lists += printBegan - listsBegan;
+
             long print = notes == null ? Fingerprints.UNKNOWN : printFields(owner);
+            long ownerBegan = System.nanoTime();
+            times.prints += ownerBegan - printBegan;
             if (notes != null && !this.rereading && notes.isStaticsUnchanged(owner, print)) {
                 unchanged++;
                 continue;
             }
-            long ownerBegan = System.nanoTime();
             boolean game = GameNames.isGame(owner.getName());
 
             this.readingStaticsOf = Owners.findModOrShipper(owner);
             this.reader = notes == null ? TakeReach.GAME : TakeReach.findReaders(owner, TakeReach.GAME);
-            for (FieldSlots.Slot field : Fields.getReferenceFields(owner, true)) {
+            long readsBegan = System.nanoTime();
+            times.owners += readsBegan - ownerBegan;
+            for (FieldSlots.Slot field : fields) {
                 Object value = CollectionParts.read(field, null);
                 if (value != null && this.visit(value)) {
                     this.readStatic(field, value, game);
@@ -543,8 +553,18 @@ final class CollectionReferences implements FixedLists.Walk {
             if (notes != null) {
                 notes.noteStatics(owner, print);
             }
+            long ended = System.nanoTime();
+            times.reads += ended - readsBegan;
+            if (fields.isEmpty()) {
+                times.empty++;
+                times.emptyNanos += ended - listsBegan;
+            }
             this.report.time(ownerBegan, owner.getName());
         }
+        LOGGER.info("[Hotwire] the statics walk by part: field lists {} ms, prints {} ms, owners {} ms, reads and"
+                + " below {} ms; {} classes with no reference statics took {} ms of it; read the old way: {}",
+                times.lists / 1_000_000, times.prints / 1_000_000, times.owners / 1_000_000, times.reads / 1_000_000,
+                times.empty, times.emptyNanos / 1_000_000, Fields.takeOldWay());
         if (notes != null) {
             this.readNotedAgain(notes, unchanged);
         }
@@ -556,6 +576,15 @@ final class CollectionReferences implements FixedLists.Walk {
         }
         this.report.end(ElementLook.isLooking(), mods, statics.size(), began, this.owners.getWrappers().describe(),
                 this.candidates);
+    }
+
+    private static final class StaticsTimes {
+        private long lists;
+        private long prints;
+        private long owners;
+        private long reads;
+        private int empty;
+        private long emptyNanos;
     }
 
     @SuppressWarnings("checkstyle:IllegalCatch")
@@ -664,8 +693,10 @@ final class CollectionReferences implements FixedLists.Walk {
 
     private void takeOrNote(String owner, @Nullable Set<String> candidates, Supplier<@Nullable String> asked,
             Consumer<String> take, @Nullable Object element, @Nullable Set<String> calledThrough) {
-        Set<String> under = this.candidates.withAll(this.candidates.withOwner(candidates, owner),
-                this.owners.findRecordedCandidates(element));
+        List<String> recorded = this.recorded;
+        recorded.clear();
+        this.owners.addRecordedCandidates(element, recorded);
+        Set<String> under = this.candidates.withEach(this.candidates.withOwner(candidates, owner), recorded);
         if (ElementLook.isLooking() && this.collecting != null && TakeReach.isNeverNeeded(owner, under, calledThrough,
                 this.look.getNotes().findReaders(this.collecting))) {
             this.report.countOwnLeft();
@@ -692,8 +723,14 @@ final class CollectionReferences implements FixedLists.Walk {
     }
 
     private boolean isOwnPlain(String mod, Object item) {
-        return !this.inSmall && mod.equals(this.readingStaticsOf) && Fields.getRecordParts(item.getClass()).isEmpty()
-                && !ValueOwners.isLambda(item) && mod.equals(Owners.findModOrShipper(item.getClass()));
+        String statics = this.readingStaticsOf;
+        return !this.inSmall && statics != null && (mod.equals(statics) || isCarrier(statics, item))
+                && Fields.getRecordParts(item.getClass()).isEmpty() && !ValueOwners.isLambda(item)
+                && mod.equals(Owners.findModOrShipper(item.getClass()));
+    }
+
+    private static boolean isCarrier(String statics, Object item) {
+        return statics.equals(Owners.findShippedBy(item.getClass())) && !ModPolicy.isStaying(statics);
     }
 
     private @Nullable Class<?> ownClassAsked;
@@ -712,8 +749,9 @@ final class CollectionReferences implements FixedLists.Walk {
             this.ownClassAsked = type;
             this.ownStaticsAsked = statics;
             this.ownOwnersAsked = this.owners;
-            this.ownClassAnswer = !ElementOwners.isGameObject(item) && !ValueOwners.isLambda(item)
-                    && statics.equals(this.owners.findOwnOwner(item)) && this.isOwnPlain(statics, item);
+            String owner = ElementOwners.isGameObject(item) || ValueOwners.isLambda(item) ? null
+                    : this.owners.findOwnOwner(item);
+            this.ownClassAnswer = owner != null && this.isOwnPlain(owner, item);
         }
         return this.ownClassAnswer;
     }
@@ -1003,8 +1041,12 @@ final class CollectionReferences implements FixedLists.Walk {
                 return;
             }
         }
-        this.readChanging(value, this::collectOnce);
+        this.readChanging(value, this.collectOnceRead);
     }
+
+    private final List<String> recorded = new ArrayList<>();
+
+    private final Consumer<Object> collectOnceRead = this::collectOnce;
 
     private void readChanging(Object value, Consumer<Object> read) {
         CollectionParts.readChanging(value, read, this.look, this.mods);
@@ -1207,7 +1249,9 @@ final class CollectionReferences implements FixedLists.Walk {
 
     @SuppressWarnings("ReferenceEquality")
     void noteWrappedFields(Object holder, int steps) {
-        for (FieldSlots.Slot field : Fields.getReferenceFields(holder.getClass(), false)) {
+        List<FieldSlots.Slot> fields = Fields.getReferenceFields(holder.getClass(), false);
+        for (int at = 0; at < fields.size(); at++) {
+            FieldSlots.Slot field = fields.get(at);
             Object value;
             try {
                 value = field.get(holder);

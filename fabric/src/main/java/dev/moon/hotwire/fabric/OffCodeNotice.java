@@ -58,7 +58,7 @@ final class OffCodeNotice {
         Tripwire.setOffCheck(LoaderModList::isHidden);
         Tripwire.setGameThreads(() -> {
             Minecraft client = Minecraft.getInstance();
-            MinecraftServer server = client.getSingleplayerServer();
+            MinecraftServer server = GameClasses.findServer(client);
             return client.isSameThread() || (server != null && server.isSameThread());
         });
         Tripwire.setLibraries(mod -> installed.getGraph().getUses(mod));

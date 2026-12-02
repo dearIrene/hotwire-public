@@ -133,7 +133,7 @@ public final class CollectionParts {
     }
 
     static void readChanging(Object value, Consumer<Object> read, ElementLook look, List<String> mods) {
-        Set<String> writers = new LinkedHashSet<>();
+        Set<String> writers = null;
         for (int attempt = 1; ; attempt++) {
             try {
                 read.accept(value);
@@ -153,6 +153,9 @@ public final class CollectionParts {
                     }
                 })) {
                     return;
+                }
+                if (writers == null) {
+                    writers = new LinkedHashSet<>();
                 }
                 addWriters(value.getClass().getName(), writers);
 

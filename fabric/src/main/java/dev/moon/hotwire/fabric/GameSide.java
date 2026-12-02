@@ -76,7 +76,7 @@ public final class GameSide implements Game {
             bits |= CREATIVE_TAB;
         }
         if (Level.class.isAssignableFrom(type) || Entity.class.isAssignableFrom(type)
-                || Minecraft.class.isAssignableFrom(type) || MinecraftServer.class.isAssignableFrom(type)
+                || Minecraft.class.isAssignableFrom(type) || GameClasses.isServer(type)
                 || Channel.class.isAssignableFrom(type)) {
             bits |= NOT_ENTERED;
         }
@@ -208,7 +208,7 @@ public final class GameSide implements Game {
 
     @Override
     public double findServerTickMillis() {
-        MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+        MinecraftServer server = GameClasses.findServer(Minecraft.getInstance());
         return server == null ? 0 : server.getAverageTickTimeNanos() / 1_000_000.0;
     }
 
@@ -395,8 +395,10 @@ public final class GameSide implements Game {
     @Override
     @SuppressWarnings("ReferenceEquality")
     public boolean isOfClosedWorld(Object made) {
+        if (GameClasses.isServer(made.getClass())) {
+            return ((MinecraftServer) made).isStopped();
+        }
         return switch (made) {
-            case MinecraftServer server -> server.isStopped();
             case ServerLevel level -> level.getServer().isStopped();
             case ClientLevel level -> level != Minecraft.getInstance().level;
             case Entity entity -> entity.level() != null && this.isOfClosedWorld(entity.level());

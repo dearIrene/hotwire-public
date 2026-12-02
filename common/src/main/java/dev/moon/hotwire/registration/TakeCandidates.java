@@ -5,6 +5,7 @@ import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.SetupHandlerStatics;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,6 +18,11 @@ final class TakeCandidates {
     private static final Logger LOGGER = LoggerFactory.getLogger(TakeCandidates.class);
 
     private final Map<Set<String>, Set<String>> shared = new HashMap<>();
+
+    private final IdentityHashMap<Set<String>, Map<String, Set<String>>> withMod = new IdentityHashMap<>();
+    private final IdentityHashMap<Set<String>, IdentityHashMap<Set<String>, Set<String>>> withSet =
+            new IdentityHashMap<>();
+    private final IdentityHashMap<Set<String>, Set<String>> keptOf = new IdentityHashMap<>();
 
     private @Nullable CandidateReach reach;
 
@@ -45,8 +51,8 @@ final class TakeCandidates {
             return null;
         }
         Class<?> type = element instanceof Class<?> named ? named : element.getClass();
-        Set<String> all = new HashSet<>(this.reflected.findAllOwnersOf(type));
-        add(all, SetupHandlerStatics.findOwner(element));
+        Set<String> all = this.kept(this.reflected.findAllOwnersOf(type));
+        all = this.with(all, SetupHandlerStatics.findOwner(element));
         if (deep && !(element instanceof Class<?>) && Wrappers.isAsked(type)) {
             CandidateReach walk = this.reach;
             if (walk != null) {
@@ -57,23 +63,23 @@ final class TakeCandidates {
                 if (VERIFY) {
                     this.verify(element, reached);
                 }
-                all.addAll(reached);
+                all = this.withAll(all, this.kept(reached));
             } else {
                 Set<String> reached = Wrappers.findCandidates(element);
                 if (reached == null) {
                     return null;
                 }
-                all.addAll(reached);
+                all = this.withAll(all, this.keep(reached));
             }
-            return this.share(this.count(all, element));
+            return this.count(all, element);
         }
-        add(all, Owners.findModOf(type));
-        add(all, type.isHidden() ? ValueOwners.findLambdaOwner(type) : null);
+        all = this.with(all, Owners.findModOf(type));
+        all = this.with(all, type.isHidden() ? ValueOwners.findLambdaOwner(type) : null);
         if (!Fields.getRecordParts(element.getClass()).isEmpty()) {
-            add(all, Wrappers.findWhollyOwner(element));
+            all = this.with(all, Wrappers.findWhollyOwner(element));
         }
         if (ValueOwners.isLambda(element)) {
-            add(all, ValueOwners.findForwardedTo(element));
+            all = this.with(all, ValueOwners.findForwardedTo(element));
 
             for (FieldSlots.Slot field : Fields.getReferenceFields(type, false)) {
                 Object part = CollectionParts.read(field, element);
@@ -85,10 +91,10 @@ final class TakeCandidates {
                 if (captured == null) {
                     return null;
                 }
-                all.addAll(captured);
+                all = this.withAll(all, captured);
             }
         }
-        return this.share(this.count(all, element));
+        return this.count(all, element);
     }
 
     void beginWalk() {
@@ -100,10 +106,14 @@ final class TakeCandidates {
     void endWalk() {
         CandidateReach walk = this.reach;
         this.reach = null;
+
+        this.keptOf.clear();
         if (walk != null) {
             this.lastReached = walk.countReached();
             LOGGER.info("[Hotwire] the walk's candidates: {}{}", walk.describe(),
-                    VERIFY ? ", " + this.differed + " differed from a walk of each" : "");
+                    VERIFY ? ", " + this.differed + " differed from a walk of each, " + this.unjoined
+                            + " kept sets not the sets joined" : "");
+            this.unjoined = 0;
         }
     }
 
@@ -123,12 +133,6 @@ final class TakeCandidates {
         return all;
     }
 
-    private static void add(Set<String> all, @Nullable String mod) {
-        if (mod != null) {
-            all.add(mod);
-        }
-    }
-
     private static final int WIDE = 50;
     private final Map<String, Integer> wide = new HashMap<>();
 
@@ -141,43 +145,104 @@ final class TakeCandidates {
     }
 
     @Nullable Set<String> withOwner(@Nullable Set<String> candidates, String owner) {
-        if (candidates == null || candidates.contains(owner)) {
-            return candidates;
-        }
-        Set<String> all = new HashSet<>(candidates);
-        all.add(owner);
-        return this.share(all);
+        return candidates == null ? null : this.with(this.keep(candidates), owner);
     }
 
-    @Nullable Set<String> withAll(@Nullable Set<String> candidates, Set<String> more) {
-        if (candidates == null || candidates.containsAll(more)) {
-            return candidates;
+    @Nullable Set<String> withEach(@Nullable Set<String> candidates, List<String> more) {
+        Set<String> all = candidates;
+        for (int at = 0; all != null && at < more.size(); at++) {
+            all = this.with(all, more.get(at));
         }
-        Set<String> all = new HashSet<>(candidates);
-        all.addAll(more);
-        return this.share(all);
+        return all;
     }
 
-    private @Nullable Set<String> share(@Nullable Set<String> candidates) {
-        return candidates == null ? null : this.shared.computeIfAbsent(candidates, Set::copyOf);
+    private Set<String> keep(Set<String> candidates) {
+        Set<String> kept = this.shared.get(candidates);
+        if (kept == null) {
+            kept = Set.copyOf(candidates);
+            this.shared.put(kept, kept);
+        }
+        return kept;
+    }
+
+    private Set<String> kept(Set<String> held) {
+        Set<String> kept = this.keptOf.get(held);
+        if (kept == null) {
+            kept = this.keep(held);
+            this.keptOf.put(held, kept);
+        }
+        if (VERIFY && !kept.equals(held)) {
+            this.unjoined++;
+        }
+        return kept;
+    }
+
+    private Set<String> with(Set<String> kept, @Nullable String mod) {
+        if (mod == null || kept.contains(mod)) {
+            return kept;
+        }
+        Map<String, Set<String>> more = this.withMod.computeIfAbsent(kept, any -> new HashMap<>());
+        Set<String> found = more.get(mod);
+        if (found == null) {
+            Set<String> all = new HashSet<>(kept);
+            all.add(mod);
+            found = this.keep(all);
+            more.put(mod, found);
+        }
+        if (VERIFY && !this.isJoined(found, kept, Set.of(mod))) {
+            this.unjoined++;
+        }
+        return found;
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private Set<String> withAll(Set<String> kept, Set<String> more) {
+        if (more.isEmpty() || more == kept) {
+            return kept;
+        }
+        IdentityHashMap<Set<String>, Set<String>> with = this.withSet.computeIfAbsent(kept,
+                any -> new IdentityHashMap<>());
+        Set<String> found = with.get(more);
+        if (found == null) {
+            if (kept.containsAll(more)) {
+                found = kept;
+            } else {
+                Set<String> all = new HashSet<>(kept);
+                all.addAll(more);
+                found = this.keep(all);
+            }
+            with.put(more, found);
+        }
+        if (VERIFY && !this.isJoined(found, kept, more)) {
+            this.unjoined++;
+        }
+        return found;
+    }
+
+    private int unjoined;
+
+    private boolean isJoined(Set<String> found, Set<String> one, Set<String> other) {
+        Set<String> joined = new HashSet<>(one);
+        joined.addAll(other);
+        return found.equals(joined);
     }
 
     @Nullable Set<String> findForEntry(@Nullable Object key, @Nullable Object element, boolean deep, ModNames names) {
         if (!ElementLook.isLooking()) {
             return null;
         }
-        Set<String> all = new HashSet<>();
-        if (key instanceof String name && element != null && !ValueOwners.isPlain(element)
-                && Wrappers.isOfAnotherMod(element.getClass())) {
-            all.addAll(names.findAll(name));
-        }
-        Set<String> ofKey = key == null ? Set.of() : this.find(key, false);
+        Set<String> ofKey = key == null ? this.keep(Set.of()) : this.find(key, false);
         Set<String> ofValue = element == null ? Set.of() : this.find(element, deep);
         if (ofKey == null || ofValue == null) {
             return null;
         }
-        all.addAll(ofKey);
-        all.addAll(ofValue);
-        return this.share(all);
+        Set<String> all = this.withAll(ofKey, ofValue);
+        if (key instanceof String name && element != null && !ValueOwners.isPlain(element)
+                && Wrappers.isOfAnotherMod(element.getClass())) {
+            for (String mod : names.findAll(name)) {
+                all = this.with(all, mod);
+            }
+        }
+        return all;
     }
 }

@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 
@@ -29,7 +29,7 @@ record LoadedClasses(Map<String, Class<?>> byName, Map<String, Set<String>> used
     }
 
     static LoadedClasses scan(Instrumentation instrumentation, Collection<String> mods,
-            Function<String, Set<String>> usedBy) {
+            BiFunction<Class<?>, String, Set<String>> usedBy) {
         Class<?>[] all = LoadedClassList.of(instrumentation);
 
         Set<String> wanted = Set.copyOf(mods);
@@ -47,7 +47,7 @@ record LoadedClasses(Map<String, Class<?>> byName, Map<String, Set<String>> used
                 classesOf.computeIfAbsent(kind.group(), any -> new ArrayList<>()).add(type);
             }
             if (kind.mod() != null && wanted.contains(kind.mod())) {
-                used.computeIfAbsent(kind.mod(), any -> new HashSet<>()).addAll(usedBy.apply(kind.internal()));
+                used.computeIfAbsent(kind.mod(), any -> new HashSet<>()).addAll(usedBy.apply(type, kind.internal()));
             }
         }
         return new LoadedClasses(loaded, used, classesOf);

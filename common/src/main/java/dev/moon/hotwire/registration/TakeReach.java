@@ -52,6 +52,11 @@ final class TakeReach {
         return mod == null ? reachedBy : share(Set.of(mod));
     }
 
+    private record Joined(Set<String> one, Set<String> other, Set<String> both) {
+    }
+
+    private static final Joined[] JOINED = new Joined[1024];
+
     @SuppressWarnings("ReferenceEquality")
     static Set<String> join(Set<String> one, Set<String> other) {
         if (one == other || one == GAME) {
@@ -60,15 +65,23 @@ final class TakeReach {
         if (other == GAME) {
             return other;
         }
+        int slot = (System.identityHashCode(one) * 31 + System.identityHashCode(other)) & (JOINED.length - 1);
+        Joined last = JOINED[slot];
+        if (last != null && last.one() == one && last.other() == other) {
+            return last.both();
+        }
+        Set<String> both;
         if (one.containsAll(other)) {
-            return one;
+            both = one;
+        } else if (other.containsAll(one)) {
+            both = other;
+        } else {
+            Set<String> all = new HashSet<>(one);
+            all.addAll(other);
+            both = share(all);
         }
-        if (other.containsAll(one)) {
-            return other;
-        }
-        Set<String> both = new HashSet<>(one);
-        both.addAll(other);
-        return share(both);
+        JOINED[slot] = new Joined(one, other, both);
+        return both;
     }
 
     static @Nullable Set<String> findCalledThrough(@Nullable Object one) {

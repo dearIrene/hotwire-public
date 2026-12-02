@@ -4,11 +4,14 @@ import dev.moon.hotwire.jvm.ClassPathIndex;
 import dev.moon.hotwire.redefine.ClassBytes;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Field;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.CodeSource;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.impl.FabricLoaderImpl;
@@ -25,6 +28,8 @@ public final class PreMixinReads {
     private final boolean development;
     private final EnvType environment;
     private final ClassLoader gameLoader;
+
+    private volatile @Nullable Set<String> patchedNames;
 
     private PreMixinReads(GameTransformer patches, boolean development, EnvType environment,
             ClassLoader gameLoader) {
@@ -84,12 +89,7 @@ public final class PreMixinReads {
     }
 
     byte @Nullable [] readSamePool(String internal, Class<?> loaded) {
-        try {
-            if (this.patches.transform(internal.replace('/', '.')) != null
-                    || FabricLoaderImpl.INSTANCE.getClassTweaker().getTargets().contains(internal)) {
-                return null;
-            }
-        } catch (RuntimeException | LinkageError e) {
+        if (!this.isReadAsFiled(internal)) {
             return null;
         }
         URL from = findFile(loaded);
@@ -100,6 +100,66 @@ public final class PreMixinReads {
             return this.readWhole(internal, loaded, from);
         } catch (IOException | RuntimeException e) {
             return null;
+        }
+    }
+
+    boolean isReadAsFiled(String internal) {
+        try {
+            return !this.isPatched(internal)
+                    && !FabricLoaderImpl.INSTANCE.getClassTweaker().getTargets().contains(internal);
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
+    private boolean isPatched(String internal) {
+        Set<String> names = this.patchedNames;
+        if (names == null) {
+            names = PatchedNames.read(this.patches);
+            if (names == null) {
+                return this.patches.transform(internal.replace('/', '.')) != null;
+            }
+            this.patchedNames = names;
+        }
+        return names.contains(internal);
+    }
+
+    private static final class PatchedNames {
+        private static final @Nullable Field LOCATED = find("entrypointsLocated");
+        private static final @Nullable Field CLASSES = find("patchedClasses");
+
+        private PatchedNames() {
+        }
+
+        private static @Nullable Field find(String name) {
+            try {
+                Field field = GameTransformer.class.getDeclaredField(name);
+                field.setAccessible(true);
+                return field;
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return null;
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        static @Nullable Set<String> read(GameTransformer patches) {
+            Field located = LOCATED;
+            Field classes = CLASSES;
+            if (located == null || classes == null) {
+                return null;
+            }
+            try {
+                if (!located.getBoolean(patches)) {
+                    return null;
+                }
+                Set<String> names = new HashSet<>();
+                for (String name : ((Map<String, byte[]>) classes.get(patches)).keySet()) {
+                    names.add(name.replace('.', '/'));
+                }
+                return Set.copyOf(names);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return null;
+            }
         }
     }
 

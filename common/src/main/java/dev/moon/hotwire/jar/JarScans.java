@@ -2,33 +2,26 @@ package dev.moon.hotwire.jar;
 
 import dev.moon.hotwire.cache.CacheKey;
 import dev.moon.hotwire.cache.CacheStore;
+import dev.moon.hotwire.cache.CodeRecipe;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.URISyntaxException;
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.security.CodeSource;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassWriter;
 
 public final class JarScans {
     private static final String KEYS = "jar scans 6";
@@ -230,34 +223,6 @@ public final class JarScans {
     }
 
     private static byte @Nullable [] findRecipe() {
-        CacheKey.Builder recipe = CacheKey.of("jar scanner 1");
-        boolean any = false;
-        try {
-            CodeSource source = JarScans.class.getProtectionDomain().getCodeSource();
-            Path own = source == null ? null : Path.of(source.getLocation().toURI());
-            if (own == null || !Files.isRegularFile(own)) {
-                return null;
-            }
-
-            try (ZipFile zip = new ZipFile(own.toFile())) {
-                for (ZipEntry entry : Collections.list(zip.entries())) {
-                    if (entry.getName().startsWith(SCANNER) && entry.getName().endsWith(".class")) {
-                        ClassWriter bare = new ClassWriter(0);
-                        try (InputStream in = zip.getInputStream(entry)) {
-                            new ClassReader(ZipBytes.readEntry(in)).accept(bare, ClassReader.SKIP_DEBUG);
-                        }
-                        recipe.add(entry.getName()).add(bare.toByteArray());
-                        any = true;
-                    }
-                }
-            }
-        } catch (IOException | URISyntaxException | RuntimeException e) {
-            return null;
-        }
-        if (!any) {
-            return null;
-        }
-        CacheKey made = recipe.build();
-        return (Long.toHexString(made.high()) + Long.toHexString(made.low())).getBytes(StandardCharsets.UTF_8);
+        return CodeRecipe.find("jar scanner 1", name -> name.startsWith(SCANNER));
     }
 }

@@ -7,6 +7,7 @@ import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 
@@ -26,6 +27,12 @@ public final class Lambdas {
         this.instrumentation = instrumentation;
     }
 
+    private static volatile Predicate<String> patched = name -> true;
+
+    public static void readPatchedWith(Predicate<String> isPatched) {
+        patched = isPatched;
+    }
+
     public @Nullable String findModOf(Class<?> type) {
         return this.told.get(type).orElse(null);
     }
@@ -39,9 +46,19 @@ public final class Lambdas {
             return null;
         }
         Class<?> host = type.getNestHost();
-        String target = this.findTarget(type, host);
-        if (target == null) {
+        String[] member = this.findTarget(type, host);
+        if (member == null) {
             return this.findModCalled(type, host);
+        }
+        String target = member[1];
+
+        MergedMembers.Marks marks = MergedMembers.findMarks(host);
+        if (marks != null) {
+            return marks.findMergedMod(target, member[2]);
+        }
+
+        if (!patched.test(Type.getInternalName(host))) {
+            return null;
         }
         try {
             for (Method method : host.getDeclaredMethods()) {
@@ -65,13 +82,11 @@ public final class Lambdas {
             if (member[0].equals(hostName) || member[1].startsWith("<")) {
                 continue;
             }
-            try {
-                String mod = Owners.findModOf(Class.forName(member[0].replace('/', '.'), false,
-                        lambda.getClassLoader()));
-                if (mod != null) {
-                    return mod;
-                }
-            } catch (ClassNotFoundException | LinkageError e) {
+
+            Class<?> named = Fields.findLoadedNamed(member[0].replace('/', '.'));
+            String mod = named == null ? null : Owners.findModOf(named);
+            if (mod != null) {
+                return mod;
             }
         }
         return null;
@@ -103,7 +118,7 @@ public final class Lambdas {
         return found;
     }
 
-    private @Nullable String findTarget(Class<?> lambda, Class<?> host) {
+    private String @Nullable [] findTarget(Class<?> lambda, Class<?> host) {
         ConstantPools opened = this.open();
         if (opened == null) {
             return null;
@@ -111,7 +126,7 @@ public final class Lambdas {
         String hostName = Type.getInternalName(host);
         for (String[] member : opened.getMembers(lambda)) {
             if (member[0].equals(hostName) && !member[1].startsWith("<")) {
-                return member[1];
+                return member;
             }
         }
         return null;
