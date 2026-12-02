@@ -16,6 +16,10 @@ public record UpdateFolders(Path mods, Path queueFile, Path staging, Path replac
                 apart.resolve("replaced"), apart.resolve("swapper"));
     }
 
+    public Path liveCopies() {
+        return this.staging.resolve("live");
+    }
+
     public static Path findBeside(Path mods) {
         Path folder = mods.toAbsolutePath().normalize();
         Path beside = folder.getParent();

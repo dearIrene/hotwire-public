@@ -326,7 +326,7 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
             PinnedClasses pinned = this.updater.getCopies().findPinned(group, offs);
             return new LiveCopies(group, liveIds,
                     JarRelocation.write(this.updater.getCopies().findRestartJars(group, given),
-                    this.folders.staging().resolve("live"), tag, this.updater.getCopies()::takesCarried,
+                    this.folders.liveCopies(), tag, this.updater.getCopies()::takesCarried,
                             this.updater::findReadable, this.updater.getCopies().getOwnPatches(), pinned),
                     offs, tag, pinned);
         } catch (IOException | RuntimeException e) {

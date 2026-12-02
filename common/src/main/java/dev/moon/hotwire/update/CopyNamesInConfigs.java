@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -21,17 +22,42 @@ public final class CopyNamesInConfigs {
     private static final long LARGEST = 4L << 20;
     private static final int DEPTH = 6;
 
+    private static final long SLACK_MILLIS = 10_000;
+    private static final long NO_COPY = Long.MAX_VALUE;
+
     private CopyNamesInConfigs() {
     }
 
-    public static List<Path> fixUnder(List<Path> folders) {
+    public static List<Path> fixAfterCopies(Path liveCopies, List<Path> folders) {
+        long first = findFirstCopy(liveCopies);
+        return first == NO_COPY ? List.of() : fixUnder(folders, first - SLACK_MILLIS);
+    }
+
+    static long findFirstCopy(Path liveCopies) {
+        if (!Files.isDirectory(liveCopies)) {
+            return NO_COPY;
+        }
+        try (Stream<Path> files = Files.find(liveCopies, DEPTH, (path, attributes) -> attributes.isRegularFile())) {
+            long first = NO_COPY;
+            for (Path file : (Iterable<Path>) files::iterator) {
+                first = Math.min(first, Files.getLastModifiedTime(file).toMillis());
+            }
+            return first;
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("[Hotwire] {} could not be read; every settings file is looked through", liveCopies, e);
+            return Long.MIN_VALUE + SLACK_MILLIS;
+        }
+    }
+
+    static List<Path> fixUnder(List<Path> folders, long since) {
         List<Path> fixed = new ArrayList<>();
         for (Path folder : folders) {
             if (!Files.isDirectory(folder)) {
                 continue;
             }
-            try (Stream<Path> files = Files.walk(folder, DEPTH)) {
-                files.filter(Files::isRegularFile).forEach(file -> {
+            try (Stream<Path> files = Files.find(folder, DEPTH, (path, attributes) -> isWrittenSince(attributes,
+                    since))) {
+                files.forEach(file -> {
                     if (fix(file)) {
                         fixed.add(file);
                     }
@@ -45,6 +71,10 @@ public final class CopyNamesInConfigs {
                     + " names: {}", fixed);
         }
         return fixed;
+    }
+
+    private static boolean isWrittenSince(BasicFileAttributes attributes, long since) {
+        return attributes.isRegularFile() && attributes.lastModifiedTime().toMillis() >= since;
     }
 
     static boolean fix(Path file) {

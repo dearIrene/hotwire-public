@@ -10,6 +10,7 @@ import dev.moon.hotwire.engine.CacheLimit;
 import dev.moon.hotwire.engine.DevSetups;
 import dev.moon.hotwire.engine.EarlyModsReader;
 import dev.moon.hotwire.engine.GameClassIndex;
+import dev.moon.hotwire.engine.ModsFolder;
 import dev.moon.hotwire.jar.ZipBytes;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
@@ -27,6 +28,7 @@ import dev.moon.hotwire.report.HotwireLog;
 import dev.moon.hotwire.report.StartTimes;
 import dev.moon.hotwire.report.StartWatch;
 import dev.moon.hotwire.update.CopyNamesInConfigs;
+import dev.moon.hotwire.update.UpdateFolders;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.instrument.ClassFileTransformer;
@@ -66,8 +68,12 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
         }
 
         try {
-            Path game = FabricLoader.getInstance().getGameDir();
-            CopyNamesInConfigs.fixUnder(List.of(game.resolve("config"), game.resolve("oneconfig")));
+            FabricLoader fabric = FabricLoader.getInstance();
+            Path game = fabric.getGameDir();
+            long fixing = System.nanoTime();
+            CopyNamesInConfigs.fixAfterCopies(UpdateFolders.ofMods(ModsFolder.find(fabric)).liveCopies(),
+                    List.of(game.resolve("config"), game.resolve("oneconfig")));
+            StartTimes.add("pre-launch: settings files after a live copy", fixing);
             StartWatch.begin(FabricLoader.getInstance().getGameDir(), StartLoadCheck::isLoaded);
             StartRevert.listen();
             LostHooks.listen();
