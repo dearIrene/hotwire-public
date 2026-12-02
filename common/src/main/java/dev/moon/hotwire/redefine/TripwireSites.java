@@ -19,6 +19,7 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.FrameNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
@@ -107,6 +108,7 @@ public final class TripwireSites {
         boolean armed = false;
         boolean inserted = false;
         Set<String> asked = findAsked(node);
+        FieldNode inner = WrapperForwards.findInner(node);
         for (MethodNode method : node.methods) {
             if ((method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0 || method.instructions.size() == 0) {
                 continue;
@@ -116,7 +118,14 @@ public final class TripwireSites {
                 armed = true;
                 continue;
             }
-            if (isAsked(asked, method) && !hasJdkBody(node.superName, method.name, method.desc)) {
+            MethodInsnNode forwarded = inner == null ? null : WrapperForwards.findForwardedCall(method, inner);
+            if (inner != null && forwarded == null && WrapperForwards.isBridgeOfForwarded(node, method, inner)) {
+                armed = true;
+                continue;
+            }
+            if (inner != null && forwarded != null) {
+                method.instructions.insert(WrapperForwards.make(node.name, method, forwarded, inner, holder));
+            } else if (isAsked(asked, method) && !hasJdkBody(node.superName, method.name, method.desc)) {
                 addAsked(method, holder);
             } else if (isGated(method)) {
                 method.instructions.insert(makeGate(method, holder));

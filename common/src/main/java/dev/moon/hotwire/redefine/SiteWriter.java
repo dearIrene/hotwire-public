@@ -76,7 +76,12 @@ final class SiteWriter {
             interfaces.add(this.readText(this.readShort(this.pool[this.readShort(poolEnd + 8 + 2 * at)] + 1)));
         }
         this.asked = JdkContracts.find(this.superName, interfaces);
-        int methodsAt = this.skipFields(poolEnd + 6 + 2 + 2 * this.readShort(poolEnd + 6));
+        int fieldsAt = poolEnd + 6 + 2 + 2 * this.readShort(poolEnd + 6);
+
+        if (this.isWrapper(fieldsAt, interfaces)) {
+            return null;
+        }
+        int methodsAt = this.skipFields(fieldsAt);
         int methods = this.readShort(methodsAt);
 
         int[] sites = new int[methods];
@@ -199,6 +204,25 @@ final class SiteWriter {
             place = this.skipAttributes(place + 6);
         }
         return place;
+    }
+
+    private boolean isWrapper(int at, List<String> interfaces) {
+        if (interfaces.isEmpty()) {
+            return false;
+        }
+        int fields = this.readShort(at);
+        int place = at + 2;
+        @Nullable String found = null;
+        for (int field = 0; field < fields; field++) {
+            if ((this.readShort(place) & Opcodes.ACC_STATIC) == 0) {
+                if (found != null) {
+                    return false;
+                }
+                found = this.readText(this.readShort(place + 4));
+            }
+            place = this.skipAttributes(place + 6);
+        }
+        return found != null && WrapperForwards.isOwnKind(interfaces, found);
     }
 
     private int skipAttributes(int at) {
