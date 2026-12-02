@@ -638,7 +638,8 @@ public final class GameReports {
         LastThrow about = lastSession ? null : this.lastThrow;
         if (about == null && !extra.isEmpty()) {
             String crash = read(extra.get(0));
-            about = new LastThrow(Diagnosis.readMessages(crash), Diagnosis.readFrames(crash), List.of(), List.of());
+            about = new LastThrow(Diagnosis.readMessages(crash), Diagnosis.readFrames(crash),
+                    Diagnosis.readSuspectedMods(crash), List.of());
         }
         Path whole = logs.resolve(lastSession ? HotwireLog.LAST : HotwireLog.FILE);
 

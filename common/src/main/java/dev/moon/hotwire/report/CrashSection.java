@@ -14,8 +14,17 @@ public record CrashSection(List<Detail> details) {
     public static final String TITLE = "Hotwire";
     private static final String OWN_PACKAGE = "dev.moon.hotwire.";
     private static final String OUT_OF_MEMORY = OutOfMemoryError.class.getName();
+
     private static final List<String> LOAD_FAILURES = List.of("ClassFormatError", "VerifyError",
-            "BootstrapMethodError", "Could not initialize class", "ExceptionInInitializerError");
+            "BootstrapMethodError");
+
+    private static final List<String> SET_UP_FAILURES = List.of("Could not initialize class",
+            "ExceptionInInitializerError");
+    private static final String CAUSED_BY = "Caused by: ";
+    private static final Set<String> LINK_FAILURES = Set.of("LinkageError", "VerifyError", "ClassFormatError",
+            "UnsupportedClassVersionError", "BootstrapMethodError", "NoClassDefFoundError",
+            "IncompatibleClassChangeError", "NoSuchMethodError", "NoSuchFieldError", "AbstractMethodError",
+            "IllegalAccessError", "InstantiationError", "ClassCircularityError", "ExceptionInInitializerError");
     private static final Pattern OWN_MIXIN = Pattern.compile("from mod (hotwire[\\w-]*)");
 
     private static final Pattern MISSING = Pattern.compile(
@@ -132,8 +141,8 @@ public record CrashSection(List<Detail> details) {
                     + " runs out, not Hotwire's; does not, send the newest report under hotwire/reports.");
         }
 
-        if (own.isEmpty() && mixin == null && HandlerGuards.ENABLED && messages.stream().anyMatch(
-                one -> LOAD_FAILURES.stream().anyMatch(one::contains))) {
+        if (own.isEmpty() && mixin == null && HandlerGuards.ENABLED && (isAny(messages, LOAD_FAILURES)
+                || (isAny(messages, SET_UP_FAILURES) && (!switched.isEmpty() || isLinkFailure(messages))))) {
             return new Detail("This crash", "Hotwire involved? MAYBE. A class failed to load or set up, and Hotwire"
                     + " changes classes as they load. To tell: start the game once without Hotwire; still crashes,"
                     + " not Hotwire's; does not, send the newest report under hotwire/reports.");
@@ -169,6 +178,18 @@ public record CrashSection(List<Detail> details) {
         }
         return new Detail("This crash", out + " To tell whose bug: reproduce without that switch; still"
                 + " crashes, the mod's; does not, Hotwire's, send the newest report under hotwire/reports.");
+    }
+
+    private static boolean isAny(Collection<String> messages, List<String> words) {
+        return messages.stream().anyMatch(one -> words.stream().anyMatch(one::contains));
+    }
+
+    private static boolean isLinkFailure(Collection<String> messages) {
+        String last = messages.stream().reduce((outer, inner) -> inner).orElse("LinkageError");
+        String innermost = last.startsWith(CAUSED_BY) ? last.substring(CAUSED_BY.length()) : last;
+        int colon = innermost.indexOf(':');
+        String type = colon < 0 ? innermost.strip() : innermost.substring(0, colon);
+        return LINK_FAILURES.contains(type.substring(type.lastIndexOf('.') + 1));
     }
 
     private static String describeLastOperation(Report last) {
