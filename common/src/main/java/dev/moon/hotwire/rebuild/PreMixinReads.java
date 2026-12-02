@@ -1,14 +1,18 @@
 package dev.moon.hotwire.rebuild;
 
 import dev.moon.hotwire.jvm.ClassPathIndex;
+import dev.moon.hotwire.redefine.ClassBytes;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.CodeSource;
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.impl.FabricLoaderImpl;
+import net.fabricmc.loader.impl.game.GameProvider;
 import net.fabricmc.loader.impl.game.patch.GameTransformer;
 import net.fabricmc.loader.impl.launch.FabricLauncher;
 import net.fabricmc.loader.impl.launch.FabricLauncherBase;
@@ -16,6 +20,7 @@ import net.fabricmc.loader.impl.transformer.FabricTransformer;
 import org.jspecify.annotations.Nullable;
 
 public final class PreMixinReads {
+    private static final byte[] ENVIRONMENT = "net/fabricmc/api/Environment".getBytes(StandardCharsets.ISO_8859_1);
     private final GameTransformer patches;
     private final boolean development;
     private final EnvType environment;
@@ -53,9 +58,28 @@ public final class PreMixinReads {
             if (input == null) {
                 input = this.readWhole(internal, loaded, from);
             }
-            return FabricTransformer.transform(this.development, this.environment, name, input);
+            return isUntouched(name, input) ? input
+                    : FabricTransformer.transform(this.development, this.environment, name, input);
         } catch (IOException | RuntimeException | LinkageError e) {
             return null;
+        }
+    }
+
+    private static boolean isUntouched(String name, byte[] input) {
+        if (ClassBytes.mentions(input, ENVIRONMENT)) {
+            return false;
+        }
+        try {
+            Set<GameProvider.BuiltinTransform> builtin = FabricLoaderImpl.INSTANCE.getGameProvider()
+                    .getBuiltinTransforms(name);
+            if (builtin.contains(GameProvider.BuiltinTransform.WIDEN_ALL_PACKAGE_ACCESS)
+                    && FabricLauncherBase.getLauncher().getMappingConfiguration().requiresPackageAccessHack()) {
+                return false;
+            }
+            return !builtin.contains(GameProvider.BuiltinTransform.CLASS_TWEAKS)
+                    || !FabricLoaderImpl.INSTANCE.getClassTweaker().getTargets().contains(name.replace('.', '/'));
+        } catch (RuntimeException | LinkageError e) {
+            return false;
         }
     }
 
