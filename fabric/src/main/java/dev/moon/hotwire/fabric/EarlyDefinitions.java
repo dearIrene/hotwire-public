@@ -177,7 +177,8 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                         StartTimes.add("early watcher: handler sites", began);
                     }
                     long sited = System.nanoTime();
-                    String mod = HandlerGuards.ENABLED ? TripwireSites.findModOfClass(name) : null;
+                    String mod = HandlerGuards.ENABLED && !Flags.NO_ARM_AT_LOAD ? TripwireSites.findModOfClass(name)
+                            : null;
                     if (mod != null) {
                         try {
                             byte[] armed = TripwireSites.arm(name, made == null ? bytes : made, mod);

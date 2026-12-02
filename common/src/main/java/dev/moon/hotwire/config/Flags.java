@@ -37,6 +37,8 @@ public final class Flags {
 
     public static final boolean NO_LOOK_EARLY = Boolean.parseBoolean(System.getProperty("hotwire.noLookEarly"));
 
+    public static final boolean NO_ARM_AT_LOAD = Boolean.parseBoolean(System.getProperty("hotwire.noArmAtLoad"));
+
     public static final boolean NO_LOOK = Boolean.parseBoolean(System.getProperty("hotwire.noLook"));
 
     public static final boolean CONTENT_LEAVES = Boolean.parseBoolean(System.getProperty("hotwire.contentLeaves"));
