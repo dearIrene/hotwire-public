@@ -506,6 +506,7 @@ public final class Tripwire {
     private static volatile Set<String> comingOn = Set.of();
 
     public static void noteComingOn(Collection<String> mods) {
+        WrappedReads.release(mods);
         comingOn = Set.copyOf(mods);
     }
 

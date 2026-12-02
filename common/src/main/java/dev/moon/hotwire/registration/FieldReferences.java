@@ -8,6 +8,7 @@ import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.FieldHolders;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.ReplacedStatics;
+import dev.moon.hotwire.redefine.WrappedReads;
 import dev.moon.hotwire.seam.ClassKinds;
 import dev.moon.hotwire.seam.Game;
 import dev.moon.hotwire.seam.Games;
@@ -28,6 +29,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -77,6 +79,7 @@ public final class FieldReferences {
     private final AtomicBoolean refreshDue = new AtomicBoolean();
     private final LoadedCheckAnswers loadedChecks;
     private final StaticRecomputer recomputer;
+    private final ClassRebuilder rebuilder;
     private final Function<String, Set<String>> mixinTargets;
     final Lambdas lambdas;
     private final Function<String, Set<String>> handedTo;
@@ -99,6 +102,7 @@ public final class FieldReferences {
         this.roots = new LookRoots(mixinTargets, handedTo, this::isInitialized);
         this.lambdas = new Lambdas(instrumentation);
         this.arrivals = rebuilder.getArrivals();
+        this.rebuilder = rebuilder;
         this.recomputer = new StaticRecomputer(rebuilder, this.lambdas::findModOf, generatedBy);
         this.loadedChecks = new LoadedCheckAnswers(instrumentation, originalBytes, this::write);
         this.elements = new CollectionReferences(this::write);
@@ -109,6 +113,7 @@ public final class FieldReferences {
     }
 
     public void takeOut(Collection<String> mods, Predicate<String> on) {
+        WrappedReads.armFor(this.rebuilder, mods);
         LoadedClasses scan = this.findLoadedAhead(mods);
         SwitchTimes.mark("field references: classes");
         Map<String, List<Replacement>> planned = new HashMap<>();
@@ -234,8 +239,56 @@ public final class FieldReferences {
                 this.fieldGiveBacks.giveBack(owner, null, mod, mine, retained, false);
             }
         }
+        this.readThroughWrappers(mod, retained);
         FieldGiveBacks.checkSameAsGiven(retained, mine);
         return mine;
+    }
+
+    private void readThroughWrappers(String mod, List<RemainingReference> retained) {
+        Set<Class<?>> holders = new LinkedHashSet<>();
+        retained.removeIf(one -> {
+            FieldSlots.Slot inner = one.holder() == null ? null : findOneWrapped(one, mod);
+            if (inner == null) {
+                return false;
+            }
+            if (WrappedReads.note(one.field(), one.value().getClass(), inner, mod)) {
+                holders.add(one.field().getDeclaringClass());
+            }
+            return true;
+        });
+        WrappedReads.guardRunning(this.rebuilder, holders);
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private static FieldSlots.@Nullable Slot findOneWrapped(RemainingReference one, String mod) {
+        FieldSlots.Slot same = null;
+        FieldSlots.Slot fits = null;
+        int sames = 0;
+        int fitting = 0;
+        for (FieldSlots.Slot field : Fields.getDeclared(one.value().getClass())) {
+            if (field.isStatic() || !one.field().getType().isAssignableFrom(field.getType())) {
+                continue;
+            }
+            Object inner;
+            try {
+                inner = field.get(one.value());
+            } catch (IllegalAccessException | RuntimeException e) {
+                return null;
+            }
+            if (inner == null || inner == one.holder() || mod.equals(Owners.findModOf(inner.getClass()))) {
+                continue;
+            }
+            fitting++;
+            fits = field;
+            if (field.getType() == one.field().getType()) {
+                sames++;
+                same = field;
+            }
+        }
+        if (sames == 1) {
+            return same;
+        }
+        return fitting == 1 ? fits : null;
     }
 
     public void finishEveryLook() {

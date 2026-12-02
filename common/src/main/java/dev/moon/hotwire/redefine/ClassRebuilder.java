@@ -487,6 +487,7 @@ public final class ClassRebuilder {
                         Objects.requireNonNull(mixed.get(name)), split);
                 split = launched == null ? split : SwappedFields.guard(originals.get(byName.get(name)), launched,
                         Objects.requireNonNull(mixed.get(name)), split);
+                split = WrappedReads.guard(name, split);
                 split = StaleFields.markRestarted(this.mixedNow.get(name), Objects.requireNonNull(mixed.get(name)),
                         split);
                 splitOrFailure.put(name, split);
