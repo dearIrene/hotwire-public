@@ -32,9 +32,14 @@ final class CandidateReach {
     private final @Nullable ClosedTypes closed;
     private long skipped;
 
+    private final List<List<Object>> partsAt = new ArrayList<>();
+
     CandidateReach(int expected, @Nullable Supplier<Class<?>[]> loaded) {
         this.reached = new IdentityHashMap<>(expected);
         this.closed = loaded == null ? null : new ClosedTypes(loaded);
+        for (int level = 0; level <= LookRoots.WRAPPER_STEPS; level++) {
+            this.partsAt.add(new ArrayList<>());
+        }
     }
 
     int countReached() {
@@ -118,15 +123,17 @@ final class CandidateReach {
 
         BitSet all = this.add(copy(kind.own()), ValueOwners.findIdOwner(value));
         if (left > 0) {
-            List<Object> parts = new ArrayList<>();
+            List<Object> parts = this.partsAt.get(left);
+            parts.clear();
             Wrappers.addParts(value, parts);
-            for (Object part : parts) {
-                BitSet theirs = this.reach(part, left - 1);
+            for (int at = 0; at < parts.size(); at++) {
+                BitSet theirs = this.reach(parts.get(at), left - 1);
                 if (!theirs.isEmpty()) {
                     all = all == null ? (BitSet) theirs.clone() : all;
                     all.or(theirs);
                 }
             }
+            parts.clear();
         }
         BitSet answer = all == null ? NONE : this.share(all);
         if (known == null) {
