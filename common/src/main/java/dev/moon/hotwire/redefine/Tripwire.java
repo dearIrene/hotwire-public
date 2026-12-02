@@ -182,6 +182,11 @@ public final class Tripwire {
     }
 
     private static boolean hitOrSkip(String mod, boolean runs) {
+        ModWatch watch = MODS.get(mod);
+        if (watch == null || (watch.calls == null && watch.gate == null)) {
+            return false;
+        }
+
         if (exiting) {
             return false;
         }
