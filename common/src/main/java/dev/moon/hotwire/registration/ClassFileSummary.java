@@ -12,7 +12,10 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TryCatchBlockNode;
 
 final class ClassFileSummary {
     private static final Set<Integer> MEMBER_REFS = Set.of(9, 10, 11);
@@ -57,6 +60,67 @@ final class ClassFileSummary {
                     return true;
                 }
             }
+        }
+        return false;
+    }
+
+    static Set<String> findLookupsGuarding(byte[] bytes, String name, String descriptor) {
+        ClassNode node = ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        Set<String> names = new HashSet<>();
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (!(insn instanceof FieldInsnNode put) || put.getOpcode() != Opcodes.PUTSTATIC
+                        || !put.owner.equals(node.name) || !put.name.equals(name) || !put.desc.equals(descriptor)
+                        || isNullBefore(put)) {
+                    continue;
+                }
+                String looked = method.name.equals("<clinit>") ? null : findLookupGuarding(method, put);
+                if (looked == null) {
+                    return Set.of();
+                }
+                names.add(looked);
+            }
+        }
+        return names;
+    }
+
+    private static boolean isNullBefore(AbstractInsnNode insn) {
+        AbstractInsnNode before = insn.getPrevious();
+        while (before != null && before.getOpcode() < 0) {
+            before = before.getPrevious();
+        }
+        return before != null && before.getOpcode() == Opcodes.ACONST_NULL;
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private static @Nullable String findLookupGuarding(MethodNode method, AbstractInsnNode store) {
+        int at = method.instructions.indexOf(store);
+        for (TryCatchBlockNode block : method.tryCatchBlocks) {
+            int start = method.instructions.indexOf(block.start);
+            int end = method.instructions.indexOf(block.end);
+            if (at < start || at >= end) {
+                continue;
+            }
+            for (AbstractInsnNode insn = block.start; insn != null && insn != store; insn = insn.getNext()) {
+                if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String looked && isLookupNext(ldc)) {
+                    return looked;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isLookupNext(AbstractInsnNode constant) {
+        AbstractInsnNode next = constant.getNext();
+        for (int steps = 0; next != null && steps < 3; next = next.getNext()) {
+            if (next.getOpcode() < 0) {
+                continue;
+            }
+            if (next instanceof MethodInsnNode call && ((call.owner.equals("java/lang/Class")
+                    && call.name.equals("forName")) || call.name.equals("loadClass"))) {
+                return true;
+            }
+            steps++;
         }
         return false;
     }

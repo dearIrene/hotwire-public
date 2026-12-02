@@ -345,8 +345,11 @@ final class LoadedCheckAnswers {
 
     private void makeHolderAgain(Class<?> type, FieldSlots.Slot field, Object value, Collection<String> mods,
             List<String> changed) {
-        String mod = Objects.equals(Owners.findModOf(value.getClass()), Owners.findModOf(type)) ? null
-                : findLookupWithin(value, mods);
+        if (Objects.equals(Owners.findModOf(value.getClass()), Owners.findModOf(type))) {
+            this.clearFoundBy(type, field, value, mods, changed);
+            return;
+        }
+        String mod = findLookupWithin(value, mods);
         if (mod == null) {
             return;
         }
@@ -366,6 +369,40 @@ final class LoadedCheckAnswers {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] {}.{} keeps what it looked up: {}", type.getName(), field.getName(), e.toString());
         }
+    }
+
+    private void clearFoundBy(Class<?> type, FieldSlots.Slot field, Object value, Collection<String> mods,
+            List<String> changed) {
+        if (Modifier.isFinal(field.getModifiers())) {
+            return;
+        }
+        byte[] bytes = this.originalBytes.apply(Type.getInternalName(type));
+        if (bytes == null) {
+            return;
+        }
+        String mod = null;
+        for (String looked : ClassFileSummary.findLookupsGuarding(bytes, field.getName(),
+                field.getType().descriptorString())) {
+            try {
+                String owner = Owners.findModOf(Class.forName(looked, false, type.getClassLoader()));
+                mod = owner != null && mods.contains(owner) ? owner : mod;
+            } catch (ClassNotFoundException | LinkageError e) {
+            }
+        }
+        if (mod == null) {
+            return;
+        }
+        try {
+            this.writer.write(field, null, null);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOGGER.warn("[Hotwire] {}.{} keeps what it found of {}: {}", type.getName(), field.getName(), mod,
+                    e.toString());
+            return;
+        }
+        LOGGER.info("[Hotwire] {}.{} was set once {} was found: as if it was never there while it is off",
+                type.getName(), field.getName(), mod);
+        changed.add(type.getSimpleName() + "." + field.getName());
+        this.cleared.computeIfAbsent(mod, any -> new ArrayList<>()).add(new ClearedFlag(field, value, null, false));
     }
 
     private static @Nullable String findLookupWithin(Object start, Collection<String> mods) {
