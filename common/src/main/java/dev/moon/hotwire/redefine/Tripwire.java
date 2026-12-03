@@ -376,7 +376,7 @@ public final class Tripwire {
     }
 
     private static void count(String mod, ModWatch watch, AtomicLong calls, boolean runs) {
-        if (paused) {
+        if (paused || watch.goingOff) {
             return;
         }
 
