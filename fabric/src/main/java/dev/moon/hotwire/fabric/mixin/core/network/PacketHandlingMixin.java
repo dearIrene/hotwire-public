@@ -6,6 +6,7 @@ import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.switching.CrashPolicy;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerPacketListener;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 //? if <1.21.10 {
@@ -30,6 +31,10 @@ public abstract class PacketHandlingMixin {
     *///?}
     @SuppressWarnings("checkstyle:IllegalCatch")
     private static void hotwire$catchPacketThrow(Packet<?> packet, PacketListener listener, Operation<Void> original) {
+        if (listener instanceof ServerPacketListener) {
+            original.call(packet, listener);
+            return;
+        }
         try {
             original.call(packet, listener);
         } catch (RuntimeException | Error e) {
