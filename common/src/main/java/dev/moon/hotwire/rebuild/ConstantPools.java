@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
@@ -47,7 +48,12 @@ public final class ConstantPools {
     private final MethodHandle fieldMarks;
 
     private final Map<Class<?>, Owners> owners = new MapMaker().weakKeys().makeMap();
+
     private final Map<String, Integer> ids = new ConcurrentHashMap<>();
+
+    private final Map<String, String> asked = new ConcurrentHashMap<>();
+
+    private final AtomicReference<@Nullable Scratch> scratch = new AtomicReference<>();
 
     private ConstantPools(Object access, MethodHandle poolOf, MethodHandle oopOf, MethodHandle sizeOf,
             MethodHandle tagAt, MethodHandle ownerIndexAt, MethodHandle memberAt, MethodHandle utf8At,
@@ -130,19 +136,24 @@ public final class ConstantPools {
             }
             return;
         }
-        this.readPool(type, (pool, oop, size) -> {
-            boolean[] read = new boolean[size];
-            for (int at = 1; at < size; at++) {
-                if (isMember((byte) this.tagAt.invokeExact(pool, oop, at))) {
-                    int named = (int) indexAt.invokeExact(pool, oop, at);
-                    if (named > 0 && named < size && !read[named]) {
-                        read[named] = true;
-                        to.accept(((String[]) infoAt.invokeExact(pool, oop, named))[0]);
+        Scratch work = this.takeScratch();
+        try {
+            this.readPool(type, (pool, oop, size) -> {
+                boolean[] read = work.mark(size);
+                for (int at = 1; at < size; at++) {
+                    if (isMember((byte) this.tagAt.invokeExact(pool, oop, at))) {
+                        int named = (int) indexAt.invokeExact(pool, oop, at);
+                        if (named > 0 && named < size && !read[named]) {
+                            read[named] = true;
+                            to.accept(((String[]) infoAt.invokeExact(pool, oop, named))[0]);
+                        }
                     }
                 }
-            }
-            return true;
-        });
+                return true;
+            });
+        } finally {
+            this.giveBack(work);
+        }
     }
 
     public List<String[]> getMembers(Class<?> type) {
@@ -186,21 +197,28 @@ public final class ConstantPools {
     }
 
     public boolean namesField(Class<?> type, Map<String, Set<String>> fieldsByOwner) {
-        Integer size = this.readSize(type);
-        if (size == null) {
+        Owners known = this.owners.get(type);
+        Owners now = this.readOwners(type, known);
+        if (now == null) {
             return this.readsField(type, fieldsByOwner);
         }
-        Owners known = this.owners.get(type);
-        if (known == null || known.size != size) {
-            known = this.readOwners(type, size);
-            this.owners.put(type, known);
+        if (now != known) {
+            this.owners.put(type, now);
         }
-        boolean asked = false;
+        boolean named = false;
         for (String owner : fieldsByOwner.keySet()) {
-            Integer id = this.ids.get(owner);
-            asked |= id != null && Arrays.binarySearch(known.ids, id) >= 0;
+            Integer id = this.findAskedId(owner);
+            named |= id != null && Arrays.binarySearch(now.ids, id) >= 0;
         }
-        return asked && this.readsField(type, fieldsByOwner);
+        return named && this.readsField(type, fieldsByOwner);
+    }
+
+    private @Nullable Integer findAskedId(String internalName) {
+        return this.ids.get(this.asked.computeIfAbsent(internalName, ConstantPools::toBinaryName));
+    }
+
+    private static String toBinaryName(String internalName) {
+        return internalName.replace('/', '.');
     }
 
     private static final class Owners {
@@ -289,53 +307,86 @@ public final class ConstantPools {
         String read(int index) throws Throwable;
     }
 
-    @SuppressWarnings("checkstyle:IllegalCatch")
-
-    private @Nullable Integer readSize(Class<?> type) {
+    private @Nullable Owners readOwners(Class<?> type, @Nullable Owners known) {
+        Scratch work = this.takeScratch();
         try {
-            Object pool = this.poolOf.invokeExact(this.access, type);
-            Object oop = this.oopOf.invokeExact(pool);
-            return (int) this.sizeOf.invokeExact(pool, oop);
-        } catch (RuntimeException | Error e) {
-            return null;
-        } catch (Throwable e) {
-            throw new IllegalStateException(e);
+            Owners[] read = {null};
+            this.readPool(type, (pool, oop, entries) -> {
+                if (known != null && known.size == entries) {
+                    read[0] = known;
+                    return true;
+                }
+                boolean[] seen = work.mark(entries);
+                for (int at = 1; at < entries; at++) {
+                    if ((byte) this.tagAt.invokeExact(pool, oop, at) != FIELD) {
+                        continue;
+                    }
+                    int owner = (int) this.ownerIndexAt.invokeExact(pool, oop, at);
+                    boolean inside = owner > 0 && owner < entries;
+                    if (inside && seen[owner]) {
+                        continue;
+                    }
+                    if (inside) {
+                        seen[owner] = true;
+                    }
+                    work.add(this.findOwnerId(pool, oop, at, owner));
+                }
+                read[0] = new Owners(entries, work.takeDistinct());
+                return true;
+            });
+            return read[0];
+        } finally {
+            this.giveBack(work);
         }
     }
 
-    private Owners readOwners(Class<?> type, int size) {
-        int[][] found = {new int[16]};
-        int[] count = {0};
-        this.readPool(type, (pool, oop, entries) -> {
-            boolean[] seen = new boolean[entries];
-            for (int at = 1; at < entries; at++) {
-                if ((byte) this.tagAt.invokeExact(pool, oop, at) != FIELD) {
-                    continue;
-                }
-                int owner = (int) this.ownerIndexAt.invokeExact(pool, oop, at);
-                boolean inside = owner > 0 && owner < entries;
-                if (inside && seen[owner]) {
-                    continue;
-                }
-                if (inside) {
-                    seen[owner] = true;
-                }
-                if (count[0] == found[0].length) {
-                    found[0] = Arrays.copyOf(found[0], count[0] * 2);
-                }
-                found[0][count[0]++] = this.findOwnerId(pool, oop, at, owner);
+    private Scratch takeScratch() {
+        Scratch work = this.scratch.getAndSet(null);
+        return work != null ? work : new Scratch();
+    }
+
+    private void giveBack(Scratch work) {
+        work.clear();
+        this.scratch.set(work);
+    }
+
+    private static final class Scratch {
+        private boolean[] marks = new boolean[1024];
+        private int marked;
+        private int[] found = new int[256];
+        private int count;
+
+        boolean[] mark(int size) {
+            if (this.marks.length < size) {
+                this.marks = new boolean[Math.max(size, this.marks.length * 2)];
             }
-            return true;
-        });
-        int[] ids = Arrays.copyOf(found[0], count[0]);
-        Arrays.sort(ids);
-        int distinct = 0;
-        for (int id : ids) {
-            if (distinct == 0 || ids[distinct - 1] != id) {
-                ids[distinct++] = id;
-            }
+            this.marked = size;
+            return this.marks;
         }
-        return new Owners(size, distinct == ids.length ? ids : Arrays.copyOf(ids, distinct));
+
+        void add(int number) {
+            if (this.count == this.found.length) {
+                this.found = Arrays.copyOf(this.found, this.count * 2);
+            }
+            this.found[this.count++] = number;
+        }
+
+        int[] takeDistinct() {
+            Arrays.sort(this.found, 0, this.count);
+            int distinct = 0;
+            for (int at = 0; at < this.count; at++) {
+                if (distinct == 0 || this.found[distinct - 1] != this.found[at]) {
+                    this.found[distinct++] = this.found[at];
+                }
+            }
+            return Arrays.copyOf(this.found, distinct);
+        }
+
+        void clear() {
+            Arrays.fill(this.marks, 0, Math.min(this.marked, this.marks.length), false);
+            this.marked = 0;
+            this.count = 0;
+        }
     }
 
     private int findOwnerId(Object pool, Object oop, int field, int owner) throws Throwable {
@@ -347,11 +398,12 @@ public final class ConstantPools {
             } catch (RuntimeException e) {
             }
         }
-        String name = named != null ? named.getName().replace('.', '/')
-                : ((String[]) this.memberAt.invokeExact(pool, oop, field))[0].replace('.', '/');
-        Integer id = this.ids.get(name);
 
-        return id != null ? id : this.ids.computeIfAbsent(name.intern(), each -> this.ids.size());
+        String name = named != null ? named.getName()
+                : toBinaryName(((String[]) this.memberAt.invokeExact(pool, oop, field))[0]);
+        Integer id = this.ids.get(name);
+        return id != null ? id : this.ids.computeIfAbsent(named != null ? name : name.intern(),
+                each -> this.ids.size());
     }
 
     private boolean readsField(Class<?> type, Map<String, Set<String>> fieldsByOwner) {
