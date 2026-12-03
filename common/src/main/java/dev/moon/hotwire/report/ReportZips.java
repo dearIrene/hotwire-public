@@ -4,7 +4,9 @@ import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.list.ModStatus;
+import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -188,20 +190,37 @@ public final class ReportZips {
         if (Flags.ONECLIENT) {
             return;
         }
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        String opener = "xdg-open";
-        if (os.contains("win")) {
-            opener = "explorer";
-        } else if (os.contains("mac")) {
-            opener = "open";
-        }
+        List<String> command = findOpenCommand(folder);
         try {
-            new ProcessBuilder(List.of(opener, folder.toString())).start().waitFor(2, TimeUnit.SECONDS);
+            new ProcessBuilder(command).start().waitFor(2, TimeUnit.SECONDS);
         } catch (IOException e) {
-            LOGGER.warn("[Hotwire] {} could not open {}: {}", opener, folder, e.toString());
+            LOGGER.warn("[Hotwire] {} could not open {}: {}", command.getFirst(), folder, e.toString());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    static List<String> findOpenCommand(Path folder) {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (os.contains("win")) {
+            return List.of("rundll32", "url.dll,FileProtocolHandler", makeFileUri(folder));
+        }
+        return List.of(os.contains("mac") ? "open" : "xdg-open", folder.toAbsolutePath().toString());
+    }
+
+    static String makeFileUri(Path folder) {
+        String path = folder.toAbsolutePath().toString().replace(File.separatorChar, '/');
+        StringBuilder uri = new StringBuilder(path.startsWith("/") ? "file://" : "file:///");
+        for (byte one : path.getBytes(StandardCharsets.UTF_8)) {
+            int unit = one & 0xff;
+            if (unit < 0x80 && (Character.isLetterOrDigit(unit) || "/:-._~".indexOf(unit) >= 0)) {
+                uri.append((char) unit);
+            } else {
+                uri.append('%').append(Character.toUpperCase(Character.forDigit(unit >> 4, 16)))
+                        .append(Character.toUpperCase(Character.forDigit(unit & 0xf, 16)));
+            }
+        }
+        return uri.toString();
     }
 
     private static void reveal(Path zip) {

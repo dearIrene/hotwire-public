@@ -338,14 +338,12 @@ public final class StartWatch {
     }
 
     private static void openFolder(Path given) {
-        Path zip = given.toAbsolutePath().normalize();
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-
-        List<String> command = os.contains("win") ? List.of("explorer.exe", String.valueOf(zip.getParent()))
-                : os.contains("mac") ? List.of("open", "-R", zip.toString())
-                : List.of("xdg-open", String.valueOf(zip.getParent()));
+        Path folder = given.toAbsolutePath().normalize().getParent();
+        if (folder == null) {
+            return;
+        }
         try {
-            new ProcessBuilder(command).start();
+            new ProcessBuilder(ReportZips.findOpenCommand(folder)).start();
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] the reports folder could not be opened", e);
         }
