@@ -44,6 +44,7 @@ import org.lwjgl.glfw.GLFW;
 public final class HoldFrame {
     private static final Logger LOGGER = LoggerFactory.getLogger(HoldFrame.class);
     private static final long EVERY_NANOS = 16_000_000L;
+    private static final long SLOW_DRAW_NANOS = 250_000_000L;
     private static long drawnAt;
     private static boolean failed;
     //? if >=26.2 {
@@ -72,6 +73,13 @@ public final class HoldFrame {
         drawnAt = System.nanoTime();
         try {
             draw();
+            long took = System.nanoTime() - drawnAt;
+
+            if (took > SLOW_DRAW_NANOS) {
+                failed = true;
+                LOGGER.info("[Hotwire] the screen is not drawn for the rest of this hold: a frame took {} ms",
+                        took / 1_000_000);
+            }
         } catch (Exception | LinkageError e) {
             failed = true;
             LOGGER.info("[Hotwire] the screen is not drawn while the game is held: {}", e.toString());
