@@ -55,6 +55,10 @@ public interface ModScreenGame {
         return "";
     }
 
+    default String findCrashedOnWarning(List<String> ids) {
+        return "";
+    }
+
     default void prepareAhead(List<String> ids, boolean off) {
     }
 

@@ -63,6 +63,7 @@ import dev.moon.hotwire.update.UpdatePreview;
 import dev.moon.hotwire.update.UpdateQueue;
 import dev.moon.hotwire.update.UrgentUpdate;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -673,6 +674,13 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         return parts.runner().getSwitcher().findConflicts(ids).stream().map(pair -> Lang.get("hotwire.on.conflicts",
                 this.nameOfMod(pair.mod()), this.nameOfMod(pair.other()))).distinct()
                 .collect(Collectors.joining(" "));
+    }
+
+    @Override
+    public String findCrashedOnWarning(List<String> ids) {
+        long started = ManagementFactory.getRuntimeMXBean().getStartTime();
+        return ids.stream().filter(id -> SwitchHistory.get().isCrashedOffSince(id, started))
+                .map(id -> Lang.get("hotwire.on.crashed", this.nameOfMod(id))).collect(Collectors.joining(" "));
     }
 
     @Override

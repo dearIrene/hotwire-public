@@ -728,11 +728,15 @@ public final class ModScreen implements JarHost {
     }
 
     public void turnOnAsking(List<String> ids) {
+        String crashed = this.game.findCrashedOnWarning(ids);
         String warning = this.game.findOnWarning(ids);
-        if (warning.isEmpty()) {
+        if (!crashed.isEmpty()) {
+            this.surePanel.present(ids, Lang.get("hotwire.on.crashed.title"),
+                    warning.isEmpty() ? crashed : crashed + " " + warning, Lang.get("hotwire.on.crashed.ask"));
+        } else if (warning.isEmpty()) {
             this.game.turnOn(ids);
         } else {
-            this.surePanel.present(ids, warning);
+            this.surePanel.present(ids, Lang.get("hotwire.on.sure.title"), warning, Lang.get("hotwire.on.sure"));
         }
     }
 

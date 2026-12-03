@@ -111,6 +111,15 @@ public final class SwitchHistory {
         }
     }
 
+    public synchronized boolean isCrashedOffSince(String id, long sinceMillis) {
+        List<Entry> entries = this.mods.get(id);
+        if (entries == null || entries.isEmpty()) {
+            return false;
+        }
+        Entry last = entries.getLast();
+        return last.off() && last.cause() == Cause.ANTI_CRASH && last.atMillis() >= sinceMillis;
+    }
+
     public synchronized List<Entry> find(String id) {
         return List.copyOf(this.mods.getOrDefault(id, List.of()).reversed());
     }
