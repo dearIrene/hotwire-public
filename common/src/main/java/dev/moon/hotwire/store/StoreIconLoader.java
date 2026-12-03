@@ -48,6 +48,8 @@ public final class StoreIconLoader implements StoreIcons {
         this.model = model;
         this.cache = cache;
         this.local = local;
+
+        this.fetchers.execute(cache::trim);
     }
 
     @Override
@@ -100,11 +102,33 @@ public final class StoreIconLoader implements StoreIcons {
         return oldest.getKey();
     }
 
+    interface Fetch {
+        byte[] fetch(String url) throws IOException;
+    }
+
+    static byte[] readPicture(StoreCache cache, String url, Fetch fetch) throws IOException {
+        Optional<StoreCache.Entry> kept = cache.find(StoreCache.Kind.PICTURE, url);
+        if (kept.isPresent() && kept.get().fresh()) {
+            return kept.get().bytes();
+        }
+        byte[] bytes;
+        try {
+            bytes = fetch.fetch(url);
+        } catch (IOException e) {
+            if (kept.isPresent()) {
+                return kept.get().bytes();
+            }
+            throw e;
+        }
+        cache.save(StoreCache.Kind.PICTURE, url, bytes);
+        return bytes;
+    }
+
     private CompletableFuture<Optional<PagePicture>> loadPicture(String url) {
         CompletableFuture<Optional<PagePicture>> future = new CompletableFuture<>();
         this.fetchers.execute(() -> {
             try {
-                byte[] bytes = this.model.getClient().fetchPicture(url);
+                byte[] bytes = readPicture(this.cache, url, this.model.getClient()::fetchPicture);
                 future.complete(this.decoder.decodePicture("store-" + Integer.toHexString(url.hashCode()), url, bytes));
             } catch (IOException | RuntimeException e) {
                 LOGGER.info("[Hotwire] the store could not get a picture: {}", e.toString());
