@@ -3,9 +3,11 @@ package dev.moon.hotwire.redefine;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -225,8 +227,67 @@ final class DefinedClasses {
 
     static long findSum(byte[] bytes) {
         CRC32 sum = new CRC32();
-        sum.update(bytes);
+        int from = 0;
+        for (int at : findSessions(bytes)) {
+            sum.update(bytes, from, at - from);
+            from = at + UUID_LENGTH;
+        }
+        sum.update(bytes, from, bytes.length - from);
         return (long) bytes.length << 32 | sum.getValue();
+    }
+
+    private static final int UUID_LENGTH = 36;
+    private static final int[] NONE = {};
+    private static final byte[] MERGED = "Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;"
+            .getBytes(StandardCharsets.UTF_8);
+
+    static int[] findSessions(byte[] bytes) {
+        if (bytes.length < 10 || !ClassBytes.mentions(bytes, MERGED)) {
+            return NONE;
+        }
+        int[] found = NONE;
+        int count = 0;
+        try {
+            int size = ((bytes[8] & 0xff) << 8) | (bytes[9] & 0xff);
+            int at = 10;
+            for (int index = 1; index < size; index++) {
+                int tag = bytes[at];
+                switch (tag) {
+                    case 1 -> {
+                        int length = ((bytes[at + 1] & 0xff) << 8) | (bytes[at + 2] & 0xff);
+                        if (length == UUID_LENGTH && isUuid(bytes, at + 3)) {
+                            found = count == found.length ? Arrays.copyOf(found, count + 2) : found;
+                            found[count++] = at + 3;
+                        }
+                        at += 3 + length;
+                    }
+                    case 3, 4, 9, 10, 11, 12, 17, 18 -> at += 5;
+                    case 5, 6 -> {
+                        at += 9;
+                        index++;
+                    }
+                    case 7, 8, 16, 19, 20 -> at += 3;
+                    case 15 -> at += 4;
+                    default -> {
+                        return NONE;
+                    }
+                }
+            }
+        } catch (ArrayIndexOutOfBoundsException e) {
+            return NONE;
+        }
+        return count == found.length ? found : Arrays.copyOf(found, count);
+    }
+
+    private static boolean isUuid(byte[] bytes, int from) {
+        for (int at = 0; at < UUID_LENGTH; at++) {
+            byte one = bytes[from + at];
+            boolean dash = at == 8 || at == 13 || at == 18 || at == 23;
+            if (dash ? one != '-' : !((one >= '0' && one <= '9') || (one >= 'a' && one <= 'f'))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Nullable Path findJar(String name) {
