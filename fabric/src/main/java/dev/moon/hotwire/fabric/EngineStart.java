@@ -45,6 +45,7 @@ import dev.moon.hotwire.fabric.report.MachineDetails;
 import dev.moon.hotwire.fabric.screen.ModIcons;
 import dev.moon.hotwire.fabric.screen.RootScreen;
 import dev.moon.hotwire.fabric.update.UpdateGameSide;
+import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jvm.JarChannels;
 import dev.moon.hotwire.jvm.JvmAccess;
@@ -198,6 +199,7 @@ final class EngineStart {
                 CacheStore.open(CacheLimit.findCacheFolder().resolve("mixed"), "mixed",
                         CacheBudget.findOwnCap(CacheLimit.findCacheFolder(), limit)), shapes::ask);
         CacheLimit.fitLater(CacheLimit.findCacheFolder(), limit);
+        FileHashes.storeIn(CacheLimit.findCacheFolder().resolve("jar-hashes.txt"));
         laps.endLap("open the switch cache");
         applier.getRebuilder().getHooks()
                 .sendGeneratedTo(new GeneratedClasses(gameDir.resolve("hotwire").resolve("generated")) ::write);
