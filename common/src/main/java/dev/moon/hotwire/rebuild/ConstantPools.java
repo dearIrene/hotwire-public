@@ -12,7 +12,6 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +41,8 @@ public final class ConstantPools {
     private final @Nullable MethodHandle nameIndexAt;
     private final @Nullable MethodHandle nameAt;
 
+    private final @Nullable MethodHandle classAtIfLoaded;
+
     private final MethodHandle methodMarks;
     private final MethodHandle fieldMarks;
 
@@ -51,7 +52,8 @@ public final class ConstantPools {
     private ConstantPools(Object access, MethodHandle poolOf, MethodHandle oopOf, MethodHandle sizeOf,
             MethodHandle tagAt, MethodHandle ownerIndexAt, MethodHandle memberAt, MethodHandle utf8At,
             MethodHandle methodMarks, MethodHandle fieldMarks, @Nullable MethodHandle nameIndexAt,
-            @Nullable MethodHandle nameAt) {
+            @Nullable MethodHandle nameAt, @Nullable MethodHandle classAtIfLoaded) {
+        this.classAtIfLoaded = classAtIfLoaded;
         this.nameIndexAt = nameIndexAt;
         this.nameAt = nameAt;
         this.access = access;
@@ -100,7 +102,9 @@ public final class ConstantPools {
                     findOrNull(lookup, pool, "getNameAndTypeRefIndexAt0", read.changeReturnType(int.class),
                             int.class),
                     findOrNull(lookup, pool, "getNameAndTypeRefInfoAt0", read.changeReturnType(String[].class),
-                            String[].class));
+                            String[].class),
+                    findOrNull(lookup, pool, "getClassAtIfLoaded0", read.changeReturnType(Class.class),
+                            Class.class));
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOGGER.error("[Hotwire] the JDK will not show classes' constant pools: {}", e.toString());
             return null;
@@ -300,28 +304,54 @@ public final class ConstantPools {
     }
 
     private Owners readOwners(Class<?> type, int size) {
-        Set<Integer> found = new HashSet<>();
-        this.readPool(type, (pool, oop, count) -> {
-            Set<Integer> seen = new HashSet<>();
-            for (int at = 1; at < count; at++) {
-                if ((byte) this.tagAt.invokeExact(pool, oop, at) == FIELD
-                        && seen.add((int) this.ownerIndexAt.invokeExact(pool, oop, at))) {
-                    String[] member = (String[]) this.memberAt.invokeExact(pool, oop, at);
-                    String owner = member[0].replace('.', '/');
-                    Integer id = this.ids.get(owner);
-
-                    found.add(id != null ? id : this.ids.computeIfAbsent(owner.intern(), name -> this.ids.size()));
+        int[][] found = {new int[16]};
+        int[] count = {0};
+        this.readPool(type, (pool, oop, entries) -> {
+            boolean[] seen = new boolean[entries];
+            for (int at = 1; at < entries; at++) {
+                if ((byte) this.tagAt.invokeExact(pool, oop, at) != FIELD) {
+                    continue;
                 }
+                int owner = (int) this.ownerIndexAt.invokeExact(pool, oop, at);
+                boolean inside = owner > 0 && owner < entries;
+                if (inside && seen[owner]) {
+                    continue;
+                }
+                if (inside) {
+                    seen[owner] = true;
+                }
+                if (count[0] == found[0].length) {
+                    found[0] = Arrays.copyOf(found[0], count[0] * 2);
+                }
+                found[0][count[0]++] = this.findOwnerId(pool, oop, at, owner);
             }
             return true;
         });
-        int[] ids = new int[found.size()];
-        int at = 0;
-        for (int id : found) {
-            ids[at++] = id;
-        }
+        int[] ids = Arrays.copyOf(found[0], count[0]);
         Arrays.sort(ids);
-        return new Owners(size, ids);
+        int distinct = 0;
+        for (int id : ids) {
+            if (distinct == 0 || ids[distinct - 1] != id) {
+                ids[distinct++] = id;
+            }
+        }
+        return new Owners(size, distinct == ids.length ? ids : Arrays.copyOf(ids, distinct));
+    }
+
+    private int findOwnerId(Object pool, Object oop, int field, int owner) throws Throwable {
+        MethodHandle loaded = this.classAtIfLoaded;
+        Class<?> named = null;
+        if (loaded != null) {
+            try {
+                named = (Class<?>) loaded.invokeExact(pool, oop, owner);
+            } catch (RuntimeException e) {
+            }
+        }
+        String name = named != null ? named.getName().replace('.', '/')
+                : ((String[]) this.memberAt.invokeExact(pool, oop, field))[0].replace('.', '/');
+        Integer id = this.ids.get(name);
+
+        return id != null ? id : this.ids.computeIfAbsent(name.intern(), each -> this.ids.size());
     }
 
     private boolean readsField(Class<?> type, Map<String, Set<String>> fieldsByOwner) {
