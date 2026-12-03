@@ -232,10 +232,10 @@ public final class CollectionNotes {
         List<Runnable> now = frame.now;
 
         boolean anyOff = !before.isEmpty() && !Tripwire.findWatched().isEmpty();
-        for (Runnable take : anyOff ? before : List.<Runnable>of()) {
-            if (take instanceof ElementTakes.NotedTake filed && (filed.candidates() == null
+        for (int at = 0; anyOff && at < before.size(); at++) {
+            if (before.get(at) instanceof ElementTakes.NotedTake filed && (filed.candidates() == null
                     || filed.candidates().stream().anyMatch(Tripwire::isWatched))) {
-                now.add(take);
+                now.add(filed);
             }
         }
         if (note != null) {
