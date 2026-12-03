@@ -11,6 +11,8 @@ public final class Flags {
 
     public static final boolean SITE_CACHE = Boolean.parseBoolean(System.getProperty("hotwire.siteCache", "true"));
 
+    public static final boolean VERIFY_SITE_NOTES = Boolean.parseBoolean(System.getProperty("hotwire.verifySiteNotes"));
+
     public static final boolean CLASS_INDEX = Boolean.parseBoolean(System.getProperty("hotwire.classIndex", "true"));
 
     public static final @Nullable String CACHE_FOLDER = System.getProperty("hotwire.cacheFolder");

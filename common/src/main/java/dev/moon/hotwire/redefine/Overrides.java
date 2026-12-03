@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.cache.CacheKey;
 import dev.moon.hotwire.classfile.ClassHeader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -8,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,6 +28,10 @@ import org.objectweb.asm.tree.VarInsnNode;
 
 final class Overrides {
     private static final Map<String, Optional<ClassHeader>> JDK = new ConcurrentHashMap<>();
+
+    private static volatile @Nullable ShippedMemo memo = new ShippedMemo(name -> null, Map.of(), Map.of());
+
+    private static final ThreadLocal<@Nullable Map<String, Long>> READS = new ThreadLocal<>();
     private static final int SKIPPED = Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE | Opcodes.ACC_ABSTRACT
             | Opcodes.ACC_NATIVE;
 
@@ -192,10 +198,111 @@ final class Overrides {
     }
 
     static @Nullable ClassHeader read(String internalName, Function<String, byte @Nullable []> classBytes) {
-        byte[] bytes = classBytes.apply(internalName);
-        if (bytes != null) {
-            return ClassHeader.of(bytes);
+        if (internalName.startsWith("java/")) {
+            ClassHeader jdk = readJdk(internalName);
+            if (jdk != null) {
+                return jdk;
+            }
         }
+        ShippedMemo now = findMemo(classBytes);
+        ClassHeader read = now == null ? null : now.headers().get(internalName);
+        if (read != null) {
+            noteRead(internalName);
+            return read;
+        }
+        byte[] bytes = classBytes.apply(internalName);
+        read = bytes == null ? readJdk(internalName) : ClassHeader.of(bytes);
+        if (now != null && bytes != null) {
+            now.headers().put(internalName, read);
+        }
+        return read;
+    }
+
+    static Function<String, byte @Nullable []> recordReads(Function<String, byte @Nullable []> reader) {
+        return new Function<>() {
+            @Override
+            public byte @Nullable [] apply(String internalName) {
+                byte[] bytes = reader.apply(internalName);
+                Map<String, Long> reads = READS.get();
+                if (reads != null && !reads.containsKey(internalName)) {
+                    reads.put(internalName, hashOf(internalName, bytes, findMemo(this)));
+                }
+                return bytes;
+            }
+        };
+    }
+
+    static void noteRead(String internalName) {
+        Map<String, Long> reads = READS.get();
+        if (reads == null || reads.containsKey(internalName)) {
+            return;
+        }
+        Function<String, byte @Nullable []> reader = HandlerGuards.originals;
+        ShippedMemo now = findMemo(reader);
+        Long hash = now == null ? null : now.hashes().get(internalName);
+        reads.put(internalName, hash != null ? hash : hashOf(internalName, reader.apply(internalName), now));
+    }
+
+    static long readHash(String internalName) {
+        Function<String, byte @Nullable []> reader = HandlerGuards.originals;
+        ShippedMemo now = findMemo(reader);
+        Long hash = now == null ? null : now.hashes().get(internalName);
+        return hash != null ? hash : hashOf(internalName, reader.apply(internalName), now);
+    }
+
+    static @Nullable Map<String, Long> beginReads() {
+        Map<String, Long> before = READS.get();
+        READS.set(new LinkedHashMap<>());
+        return before;
+    }
+
+    static Map<String, Long> endReads(@Nullable Map<String, Long> before) {
+        Map<String, Long> reads = READS.get();
+        if (before == null) {
+            READS.remove();
+        } else {
+            READS.set(before);
+        }
+        return reads == null ? Map.of() : reads;
+    }
+
+    private static long hashOf(String internalName, byte @Nullable [] bytes, @Nullable ShippedMemo now) {
+        if (bytes == null) {
+            return 0;
+        }
+        Long known = now == null ? null : now.hashes().get(internalName);
+        if (known != null) {
+            return known;
+        }
+        long hash = CacheKey.of("shipped class 1").add(bytes).build().low();
+        hash = hash == 0 ? 1 : hash;
+        if (now != null) {
+            now.hashes().put(internalName, hash);
+        }
+        return hash;
+    }
+
+    private record ShippedMemo(Function<String, byte @Nullable []> reader, Map<String, ClassHeader> headers,
+            Map<String, Long> hashes) {
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private static @Nullable ShippedMemo findMemo(Function<String, byte @Nullable []> reader) {
+        ShippedMemo now = memo;
+        if (now == null || reader != HandlerGuards.originals || now.reader() == reader) {
+            return now == null || now.reader() != reader ? null : now;
+        }
+        synchronized (Overrides.class) {
+            now = memo;
+            if (now != null && now.reader() != reader) {
+                now = new ShippedMemo(reader, new ConcurrentHashMap<>(), new ConcurrentHashMap<>());
+                memo = now;
+            }
+            return now;
+        }
+    }
+
+    private static @Nullable ClassHeader readJdk(String internalName) {
         return JDK.computeIfAbsent(internalName, name -> {
             try (InputStream in = ClassLoader.getSystemResourceAsStream(name + ".class")) {
                 return in == null ? Optional.empty() : Optional.of(ClassHeader.of(in.readAllBytes()));
@@ -203,5 +310,11 @@ final class Overrides {
                 return Optional.empty();
             }
         }).orElse(null);
+    }
+
+    static void endStart() {
+        synchronized (Overrides.class) {
+            memo = null;
+        }
     }
 }

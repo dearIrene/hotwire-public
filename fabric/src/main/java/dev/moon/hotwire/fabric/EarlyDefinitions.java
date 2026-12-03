@@ -261,7 +261,7 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             }
             Path folder = CacheLimit.findCacheFolder().resolve("sites");
             tellChanged(folder.resolve("sites.jars"), told);
-            SiteCache.open(CacheStore.open(folder, "sites", SITES_CAP), stamp.build(),
+            SiteCache.open(CacheStore.open(folder, "sites", SITES_CAP), stamp.build(), code,
                     folder.resolve("sites.distrust"));
         } catch (IOException | URISyntaxException | RuntimeException e) {
             LOGGER.debug("[Hotwire] call sites are made as classes load: {}", e.toString());
@@ -296,7 +296,7 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
         List<String> changed = new ArrayList<>(jars);
         changed.removeAll(before);
         if (!before.isEmpty()) {
-            LOGGER.info("[Hotwire] call sites are made again for {} jars new or changed since the last start: {}",
+            LOGGER.info("[Hotwire] call sites are checked again for {} jars new or changed since the last start: {}",
                     changed.size(), changed.subList(0, Math.min(5, changed.size())));
         }
         Files.createDirectories(file.getParent());

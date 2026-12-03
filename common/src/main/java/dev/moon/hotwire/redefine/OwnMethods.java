@@ -23,7 +23,7 @@ import org.objectweb.asm.tree.MethodNode;
 final class OwnMethods {
     private static final Map<String, List<OwnMethod>> REACHED = new ConcurrentHashMap<>();
 
-    private record OwnMethod(String mixin, String method, Set<String> declarers) {
+    record OwnMethod(String mixin, String method, Set<String> declarers) {
         boolean isReachedFor(Set<String> owns) {
             return this.declarers.isEmpty() || !owns.containsAll(this.declarers);
         }
@@ -37,11 +37,10 @@ final class OwnMethods {
         if (working.isEmpty()) {
             return Set.of();
         }
-        byte[] shippedBytes = HandlerGuards.originals.apply(internalName);
-        if (shippedBytes == null) {
+        ClassHeader shipped = Overrides.read(internalName, HandlerGuards.originals);
+        if (shipped == null) {
             return Set.copyOf(working.values());
         }
-        ClassHeader shipped = ClassHeader.of(shippedBytes);
         Set<String> called = findCalledByOthers(internalName, node);
         List<OwnMethod> reached = new ArrayList<>();
         Set<String> always = new HashSet<>();
@@ -72,6 +71,18 @@ final class OwnMethods {
 
     static void forget(String internalName) {
         REACHED.remove(internalName);
+    }
+
+    static List<OwnMethod> findNoted(String internalName) {
+        return REACHED.getOrDefault(internalName, List.of());
+    }
+
+    static void restore(String internalName, List<OwnMethod> noted) {
+        if (noted.isEmpty()) {
+            REACHED.remove(internalName);
+        } else {
+            REACHED.put(internalName, List.copyOf(noted));
+        }
     }
 
     static Set<String> findReachedAt(String internalName, Set<String> owns) {

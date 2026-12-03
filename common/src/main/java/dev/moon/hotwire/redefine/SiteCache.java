@@ -2,6 +2,7 @@ package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.cache.CacheKey;
 import dev.moon.hotwire.cache.CacheStore;
+import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.report.StartTimes;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -38,8 +39,12 @@ public final class SiteCache {
 
     private static volatile @Nullable CacheStore last;
 
+    private static volatile String lastSaid = "";
+
     private final CacheStore store;
     private final CacheKey stamp;
+
+    private final long code;
     private final Path distrust;
 
     private volatile @Nullable Thread noting;
@@ -51,16 +56,20 @@ public final class SiteCache {
         return thread;
     });
     private final AtomicInteger given = new AtomicInteger();
+    private final AtomicInteger byParents = new AtomicInteger();
+    private final AtomicInteger restored = new AtomicInteger();
     private final AtomicInteger made = new AtomicInteger();
     private final AtomicInteger differing = new AtomicInteger();
+    private final AtomicInteger notesDiffering = new AtomicInteger();
 
-    private SiteCache(CacheStore store, CacheKey stamp, Path distrust) {
+    private SiteCache(CacheStore store, CacheKey stamp, long code, Path distrust) {
         this.store = store;
         this.stamp = stamp;
+        this.code = code;
         this.distrust = distrust;
     }
 
-    public static void open(CacheStore store, CacheKey stamp, Path distrust) {
+    public static void open(CacheStore store, CacheKey stamp, long code, Path distrust) {
         last = store;
         try {
             if (Files.isRegularFile(distrust) && Files.readString(distrust).equals(stamp.toString())) {
@@ -71,7 +80,7 @@ public final class SiteCache {
         } catch (IOException | RuntimeException e) {
             return;
         }
-        opened = new SiteCache(store, stamp, distrust);
+        opened = new SiteCache(store, stamp, code, distrust);
         active = opened;
     }
 
@@ -95,12 +104,20 @@ public final class SiteCache {
         if (names == null) {
             return HandlerGuards.rewriteOrThrow(internalName, bytes, true);
         }
+        long plain = names.findPlainHash();
         CacheKey key = CacheKey.of(RECIPE).add(this.stamp.high()).add(this.stamp.low()).add(internalName)
-                .add(names.findPlainHash()).build();
+                .add(plain).build();
         long keyed = System.nanoTime();
         byte[] named = this.store.get(key, null);
-        byte[] saved = named == null || named.length != 2 * Long.BYTES ? null
-                : this.store.get(readKey(named), null);
+        CacheKey sites = named == null || named.length != 2 * Long.BYTES ? null : readKey(named);
+        CacheKey parents = null;
+        CacheKey fromParents = null;
+        if (sites == null) {
+            parents = this.findParentsKey(internalName, plain);
+            fromParents = this.findByParents(parents);
+            sites = fromParents;
+        }
+        byte[] saved = sites == null ? null : this.store.get(sites, null);
         long read = System.nanoTime();
         Fit fit = saved == null ? null : fit(saved, names);
         StartTimes.add("call sites: tell the class from its last start", began, keyed);
@@ -108,23 +125,39 @@ public final class SiteCache {
         StartTimes.add("call sites: put this start's names in", read);
         if (fit != null) {
             this.given.incrementAndGet();
-            this.note(internalName, bytes, fit.getBytes());
+            if (fromParents != null) {
+                this.byParents.incrementAndGet();
+                this.store.put(key, writeKey(fromParents), null);
+            }
+            byte[] stored = fromParents != null ? null : this.store.get(findNotesKey(key), null);
+            if (stored != null && !Flags.VERIFY_SITE_NOTES && SiteNotes.restore(internalName, stored)) {
+                this.restored.incrementAndGet();
+            } else {
+                this.note(internalName, bytes, fit.getBytes(), key, stored);
+            }
             return fit.getBytes();
         }
-        byte[] sited = HandlerGuards.rewriteOrThrow(internalName, bytes, true);
+        Map<String, Long> before = Overrides.beginReads();
+        byte[] sited;
+        Map<String, Long> reads;
+        try {
+            sited = HandlerGuards.rewriteOrThrow(internalName, bytes, true);
+        } finally {
+            reads = Overrides.endReads(before);
+        }
 
         long sitesHash = 0;
         if (sited != null) {
             MixedNames sitedNames = MixedNames.read(sited);
             sitesHash = sitedNames == null ? CacheKey.of("whole").add(sited).build().low() : sitedNames.findPlainHash();
         }
-        CacheKey sites = CacheKey.of("call sites of 1").add(internalName).add(names.findPlainHash()).add(sitesHash)
+        CacheKey madeSites = CacheKey.of("call sites of 1").add(internalName).add(plain).add(sitesHash)
                 .add(sited == null ? 0L : 1L).build();
-        if (this.store.findSize(sites) == 0) {
-            this.store.put(sites, pack(names, sited), null);
+        if (this.store.findSize(madeSites) == 0) {
+            this.store.put(madeSites, pack(names, sited), null);
         }
-        this.store.put(key, ByteBuffer.allocate(2 * Long.BYTES).putLong(sites.high()).putLong(sites.low()).array(),
-                null);
+        this.store.put(key, writeKey(madeSites), null);
+        this.putParents(parents == null ? this.findParentsKey(internalName, plain) : parents, madeSites, reads);
         this.made.incrementAndGet();
         return sited;
     }
@@ -134,12 +167,71 @@ public final class SiteCache {
         return new CacheKey(read.getLong(), read.getLong());
     }
 
-    private void note(String internalName, byte[] bytes, byte @Nullable [] given) {
+    private static byte[] writeKey(CacheKey key) {
+        return ByteBuffer.allocate(2 * Long.BYTES).putLong(key.high()).putLong(key.low()).array();
+    }
+
+    private static CacheKey findNotesKey(CacheKey key) {
+        return CacheKey.of("call site notes 1").add(key.high()).add(key.low()).build();
+    }
+
+    private CacheKey findParentsKey(String internalName, long plain) {
+        return CacheKey.of("call site parents 1").add(this.code).add(Runtime.version().toString()).add(internalName)
+                .add(plain).build();
+    }
+
+    private @Nullable CacheKey findByParents(CacheKey parents) {
+        byte[] stored = this.store.get(parents, null);
+        if (stored == null) {
+            return null;
+        }
+        try (DataInputStream data = new DataInputStream(new ByteArrayInputStream(stored))) {
+            CacheKey sites = new CacheKey(data.readLong(), data.readLong());
+            for (int count = data.readInt(), at = 0; at < count; at++) {
+                String name = data.readUTF();
+                if (Overrides.readHash(name) != data.readLong()) {
+                    return null;
+                }
+            }
+            return sites;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private void putParents(CacheKey parents, CacheKey sites, Map<String, Long> reads) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(64 + reads.size() * 48);
+        try (DataOutputStream data = new DataOutputStream(out)) {
+            data.writeLong(sites.high());
+            data.writeLong(sites.low());
+            data.writeInt(reads.size());
+            for (Map.Entry<String, Long> read : reads.entrySet()) {
+                data.writeUTF(read.getKey());
+                data.writeLong(read.getValue());
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        this.store.remove(parents);
+        this.store.put(parents, out.toByteArray(), null);
+    }
+
+    private void note(String internalName, byte[] bytes, byte @Nullable [] given, CacheKey key,
+            byte @Nullable [] stored) {
         Runnable task = () -> {
             long began = System.nanoTime();
             try {
                 if (!Arrays.equals(HandlerGuards.rewriteOrThrow(internalName, bytes, true), given)) {
                     this.markDistrusted(internalName, "they are not the sites made now");
+                } else {
+                    byte[] now = SiteNotes.capture(internalName);
+                    if (stored == null) {
+                        this.store.put(findNotesKey(key), now, null);
+                    } else if (!Arrays.equals(stored, now)) {
+                        this.notesDiffering.incrementAndGet();
+                        LOGGER.warn("[Hotwire] {}'s notes from the store are not the notes made now: {}", internalName,
+                                SiteNotes.findDifference(internalName, stored, now));
+                    }
                 }
             } catch (RuntimeException | LinkageError e) {
                 this.markDistrusted(internalName, "making them now failed: " + e);
@@ -167,6 +259,10 @@ public final class SiteCache {
         }
     }
 
+    static String findLastSaid() {
+        return lastSaid;
+    }
+
     public static void clear() {
         CacheStore store = last;
         if (store != null) {
@@ -178,6 +274,7 @@ public final class SiteCache {
     public static void finish() {
         SiteCache cache = opened;
         if (cache == null) {
+            Overrides.endStart();
             return;
         }
         opened = null;
@@ -194,8 +291,12 @@ public final class SiteCache {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        StartTimes.mark("call sites: " + cache.given.get() + " classes given theirs, " + cache.made.get() + " made"
-                + ", " + cache.differing.get() + " differing");
+        Overrides.endStart();
+        lastSaid = "call sites: " + cache.given.get() + " classes given theirs (" + cache.byParents.get()
+                + " by their parents, " + cache.restored.get() + " with their notes), " + cache.made.get() + " made, "
+                + cache.differing.get() + " differing" + (Flags.VERIFY_SITE_NOTES ? ", "
+                + cache.notesDiffering.get() + " with other notes" : "");
+        StartTimes.mark(lastSaid);
 
         Thread.ofPlatform().daemon().name("hotwire-sites-flush").start(cache.store::flush);
     }

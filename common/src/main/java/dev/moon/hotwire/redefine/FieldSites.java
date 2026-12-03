@@ -302,6 +302,7 @@ final class FieldSites {
     private static @Nullable String findDeclaring(String key, Set<String> merged) {
         for (String mixin : merged) {
             Set<String> fields = MIXIN_FIELDS.computeIfAbsent(mixin, FieldSites::readFields);
+            Overrides.noteRead(mixin.replace('.', '/'));
             if (fields.contains(key)) {
                 return mixin;
             }

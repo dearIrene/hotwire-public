@@ -23,7 +23,7 @@ public final class SetupHandlerStatics {
 
     private static final SetupHandlerStatics NOTES = new SetupHandlerStatics();
 
-    private record Read(String target, String owner, String field, String mod) {
+    record Read(String target, String owner, String field, String mod) {
     }
 
     private final Set<Read> waiting = new LinkedHashSet<>();
@@ -54,6 +54,29 @@ public final class SetupHandlerStatics {
                 if (this.noted.add(one)) {
                     this.waiting.add(one);
                     this.changed = true;
+                }
+            }
+        }
+    }
+
+    static List<Read> findNoted(String target) {
+        synchronized (NOTES) {
+            List<Read> found = new ArrayList<>();
+            for (Read one : NOTES.noted) {
+                if (one.target().equals(target)) {
+                    found.add(one);
+                }
+            }
+            return found;
+        }
+    }
+
+    static void restore(List<Read> reads) {
+        synchronized (NOTES) {
+            for (Read one : reads) {
+                if (NOTES.noted.add(one)) {
+                    NOTES.waiting.add(one);
+                    NOTES.changed = true;
                 }
             }
         }

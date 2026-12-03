@@ -150,7 +150,7 @@ public final class HandlerGuards {
     }
 
     public static void readOriginalsWith(Function<String, byte @Nullable []> reader) {
-        originals = SiteInputs.writeAsked(reader);
+        originals = Overrides.recordReads(SiteInputs.writeAsked(reader));
     }
 
     public static void readOverwritersWith(Function<String, Set<String>> reader) {
