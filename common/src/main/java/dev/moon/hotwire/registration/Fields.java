@@ -140,12 +140,20 @@ public final class Fields {
                 }
             } finally {
                 job.end();
+                endPreload();
                 done.run();
             }
         }, "hotwire-preload-fields");
         preloader.setDaemon(true);
         preloader.setPriority(Thread.MIN_PRIORITY);
         preloader.start();
+    }
+
+    private static void endPreload() {
+        FieldFacts facts = fieldFacts;
+        if (facts != null && notLoaded == null) {
+            facts.endLook();
+        }
     }
 
     public static List<FieldSlots.Slot> getDeclared(Class<?> type) {
