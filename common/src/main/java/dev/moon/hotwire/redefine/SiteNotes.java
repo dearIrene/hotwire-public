@@ -154,27 +154,27 @@ final class SiteNotes {
                 Set<String> directMods = findOrEmpty(readSet(data));
                 Map<String, String> unflippable = new TreeMap<>();
                 for (int count = data.readInt(), at = 0; at < count; at++) {
-                    String mixin = data.readUTF();
-                    unflippable.put(mixin, data.readBoolean() ? data.readUTF() : "");
+                    String mixin = readName(data);
+                    unflippable.put(mixin, data.readBoolean() ? readName(data) : "");
                 }
                 Set<String> savesRun = findOrEmpty(readSet(data));
                 Map<String, String> savesLost = new TreeMap<>();
                 for (int count = data.readInt(), at = 0; at < count; at++) {
-                    savesLost.put(data.readUTF(), data.readUTF());
+                    savesLost.put(readName(data), readName(data));
                 }
                 noted = new ClassNotes(guarded, present, putIn, behaving, unsited, sited, examined, directMods,
                         unflippable, savesRun, savesLost, data.readBoolean());
             }
             List<OwnMethods.OwnMethod> reached = new ArrayList<>();
             for (int count = data.readInt(), at = 0; at < count; at++) {
-                String mixin = data.readUTF();
-                String method = data.readUTF();
+                String mixin = readName(data);
+                String method = readName(data);
                 reached.add(new OwnMethods.OwnMethod(mixin, method, findOrEmpty(readSet(data))));
             }
             List<SetupHandlerStatics.Read> setupReads = new ArrayList<>();
             for (int count = data.readInt(), at = 0; at < count; at++) {
-                setupReads.add(new SetupHandlerStatics.Read(internalName, data.readUTF(), data.readUTF(),
-                        data.readUTF()));
+                setupReads.add(new SetupHandlerStatics.Read(internalName, readName(data), readName(data),
+                        readName(data)));
             }
             if (data.available() != 0) {
                 throw new IOException("notes longer than they read");
@@ -202,9 +202,13 @@ final class SiteNotes {
         int count = data.readInt();
         Set<String> set = new HashSet<>(Math.max(4, count * 2));
         for (int at = 0; at < count; at++) {
-            set.add(data.readUTF());
+            set.add(readName(data));
         }
         return Set.copyOf(set);
+    }
+
+    private static String readName(DataInputStream data) throws IOException {
+        return data.readUTF().intern();
     }
 
     private static Set<String> findOrEmpty(@Nullable Set<String> set) {

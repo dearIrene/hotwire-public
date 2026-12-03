@@ -49,7 +49,8 @@ final class ClassState {
         if (found != null && found != UNMIXED) {
             return found;
         }
-        return ALL.compute(internalName, (name, was) -> {
+
+        return ALL.compute(internalName.intern(), (name, was) -> {
             if (was != null && was != UNMIXED) {
                 return was;
             }
@@ -60,7 +61,10 @@ final class ClassState {
     }
 
     static boolean markUnmixed(String internalName) {
-        ClassState was = ALL.putIfAbsent(internalName, UNMIXED);
+        ClassState was = ALL.get(internalName);
+        if (was == null) {
+            was = ALL.putIfAbsent(internalName.intern(), UNMIXED);
+        }
         return was == null || was == UNMIXED;
     }
 

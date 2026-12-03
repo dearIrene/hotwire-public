@@ -24,7 +24,8 @@ record LoadedClasses(Map<String, Class<?>> byName, Map<String, Set<String>> used
         String mod = Owners.findModOf(type);
         String shipper = mod == null && Owners.isNestedLibrary(type)
                 ? Owners.findShippedBy(type) : null;
-        return new Kind(Type.getInternalName(type), mod, mod != null ? mod
+
+        return new Kind(Type.getInternalName(type).intern(), mod, mod != null ? mod
                 : shipper != null ? NESTED + shipper : null);
     }
 

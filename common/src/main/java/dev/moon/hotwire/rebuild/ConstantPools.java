@@ -307,7 +307,10 @@ public final class ConstantPools {
                 if ((byte) this.tagAt.invokeExact(pool, oop, at) == FIELD
                         && seen.add((int) this.ownerIndexAt.invokeExact(pool, oop, at))) {
                     String[] member = (String[]) this.memberAt.invokeExact(pool, oop, at);
-                    found.add(this.ids.computeIfAbsent(member[0].replace('.', '/'), name -> this.ids.size()));
+                    String owner = member[0].replace('.', '/');
+                    Integer id = this.ids.get(owner);
+
+                    found.add(id != null ? id : this.ids.computeIfAbsent(owner.intern(), name -> this.ids.size()));
                 }
             }
             return true;
