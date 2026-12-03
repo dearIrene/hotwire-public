@@ -15,6 +15,7 @@ import dev.moon.hotwire.jar.ZipBytes;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
 import dev.moon.hotwire.rebuild.KnotInternals;
+import dev.moon.hotwire.redefine.EarlyCasts;
 import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.LoadedClassBytes;
 import dev.moon.hotwire.redefine.OpenGameClasses;
@@ -193,13 +194,19 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                     if (mod != null) {
                         StartTimes.add("early watcher: mod flags", sited, rewritten);
                     }
-                    byte[] recorded = made == null ? bytes : made;
-                    boolean written = LoadedClassBytes.recordDefinedInGame(name, recorded, loader);
                     StartTimes.add("early watcher: call sites", began, rewritten);
                     if (made != null) {
                         StartTimes.add("early watcher: call sites, classes given sites", began, rewritten);
                     }
-                    StartTimes.add("early watcher: keep the bytes", rewritten);
+                    byte[] asked = EarlyCasts.bridge(name, made == null ? bytes : made);
+                    long recording = System.nanoTime();
+                    if (asked != null) {
+                        made = asked;
+                        StartTimes.add("early watcher: questions of a Class bridged", rewritten, recording);
+                    }
+                    byte[] recorded = made == null ? bytes : made;
+                    boolean written = LoadedClassBytes.recordDefinedInGame(name, recorded, loader);
+                    StartTimes.add("early watcher: keep the bytes", recording);
                     StartTimes.addBytes("early watcher: keep the bytes", written ? recorded.length : 0);
 
                     byte[] unmarked = PassThroughMarks.stripLoaded(name, recorded);

@@ -3,6 +3,7 @@ package dev.moon.hotwire.redefine;
 import dev.moon.hotwire.classfile.ClassNodes;
 import java.util.Map;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
@@ -49,6 +50,9 @@ public final class ReflectionBridge {
             Map.entry(FIELD + ".setFloat", "(Ljava/lang/reflect/Field;Ljava/lang/Object;F)V"));
     private static final Set<String> OWNERS = Set.of(CLASS, METHOD, FIELD);
 
+    private static final Set<String> ASKS = Set.of(CLASS + ".cast", CLASS + ".isInstance",
+            CLASS + ".isAssignableFrom");
+
     static final Map<String, String> FOR_NAME = Map.of(
             "(Ljava/lang/String;)Ljava/lang/Class;", "(Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/Class;",
             "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;",
@@ -85,14 +89,29 @@ public final class ReflectionBridge {
         return writer.toByteArray();
     }
 
+    public static byte[] rewriteAsks(byte[] classBytes) {
+        ClassNode node = ClassNodes.read(classBytes, 0);
+        if (!rewrite(node, ASKS)) {
+            return classBytes;
+        }
+        ClassWriter writer = new ClassWriter(0);
+        node.accept(writer);
+        return writer.toByteArray();
+    }
+
     static boolean rewrite(ClassNode node) {
+        return rewrite(node, null);
+    }
+
+    private static boolean rewrite(ClassNode node, @Nullable Set<String> only) {
         if (node.name.equals(BRIDGE)) {
             return false;
         }
         boolean changed = false;
         for (MethodNode method : node.methods) {
             for (AbstractInsnNode insn : method.instructions.toArray()) {
-                if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKEVIRTUAL) {
+                if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKEVIRTUAL
+                        && (only == null || only.contains(call.owner + "." + call.name))) {
                     String descriptor = CALLS.get(call.owner + "." + call.name);
                     if (descriptor != null && hasSameArgs(descriptor, call)) {
                         method.instructions.set(insn, new MethodInsnNode(Opcodes.INVOKESTATIC, BRIDGE, call.name,
@@ -100,7 +119,7 @@ public final class ReflectionBridge {
                         changed = true;
                     }
                 }
-                if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESTATIC
+                if (only == null && insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESTATIC
                         && call.owner.equals(CLASS) && call.name.equals("forName")
                         && FOR_NAME.containsKey(call.desc) && (node.version & 0xFFFF) >= CLASS_CONSTANTS) {
                     method.instructions.insertBefore(insn, new LdcInsnNode(Type.getObjectType(node.name)));
