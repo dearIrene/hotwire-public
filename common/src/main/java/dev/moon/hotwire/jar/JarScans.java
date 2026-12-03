@@ -35,7 +35,7 @@ public final class JarScans {
     private final byte @Nullable [] recipe;
 
     public JarScans(CacheStore store) {
-        this(store, findRecipe());
+        this(store, findRecipe(store));
     }
 
     JarScans(CacheStore store, byte @Nullable [] recipe) {
@@ -222,7 +222,7 @@ public final class JarScans {
         return bytes;
     }
 
-    private static byte @Nullable [] findRecipe() {
-        return CodeRecipe.find("jar scanner 1", name -> name.startsWith(SCANNER));
+    private static byte @Nullable [] findRecipe(CacheStore store) {
+        return CodeRecipe.find("jar scanner 1", name -> name.startsWith(SCANNER), store);
     }
 }

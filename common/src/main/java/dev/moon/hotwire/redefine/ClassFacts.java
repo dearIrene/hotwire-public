@@ -43,7 +43,8 @@ public final class ClassFacts {
     private final Function<Class<?>, @Nullable Path> codeJar;
     private final Predicate<String> readAsFiled;
     private final Supplier<CacheStore> opener;
-    private final BiFunction<String, Predicate<String>, byte @Nullable []> recipes;
+
+    private final @Nullable BiFunction<String, Predicate<String>, byte @Nullable []> recipes;
     private volatile @Nullable CacheStore store;
     private final List<Kind<?>> kinds = new CopyOnWriteArrayList<>();
 
@@ -51,11 +52,11 @@ public final class ClassFacts {
 
     public ClassFacts(LoadedClassBytes defined, Function<Class<?>, @Nullable Path> codeJar,
             Predicate<String> readAsFiled, Supplier<CacheStore> store) {
-        this(defined, codeJar, readAsFiled, store, CodeRecipe::find);
+        this(defined, codeJar, readAsFiled, store, null);
     }
 
     ClassFacts(LoadedClassBytes defined, Function<Class<?>, @Nullable Path> codeJar, Predicate<String> readAsFiled,
-            Supplier<CacheStore> store, BiFunction<String, Predicate<String>, byte @Nullable []> recipes) {
+            Supplier<CacheStore> store, @Nullable BiFunction<String, Predicate<String>, byte @Nullable []> recipes) {
         this.defined = defined;
         this.codeJar = codeJar;
         this.readAsFiled = readAsFiled;
@@ -461,7 +462,9 @@ public final class ClassFacts {
 
         private byte @Nullable [] findRecipe() {
             if (!this.recipeAsked) {
-                this.recipe = ClassFacts.this.recipes.apply(this.keys, this.recipeClasses);
+                BiFunction<String, Predicate<String>, byte @Nullable []> given = ClassFacts.this.recipes;
+                this.recipe = given != null ? given.apply(this.keys, this.recipeClasses)
+                        : CodeRecipe.find(this.keys, this.recipeClasses, ClassFacts.this.findStore());
                 this.recipeAsked = true;
             }
             return this.recipe;
