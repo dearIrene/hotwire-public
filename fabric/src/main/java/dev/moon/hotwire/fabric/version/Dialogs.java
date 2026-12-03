@@ -59,13 +59,17 @@ public final class Dialogs {
     }
 
     public static boolean showCrashBox(String title, String shown, String showFile, String close, String ask) {
+        boolean one = showFile.equals(close);
         //? if >=26.3 {
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            SDL_MessageBoxButtonData.Buffer buttons = SDL_MessageBoxButtonData.calloc(2, stack);
-            buttons.get(0).flags(SDLMessageBox.SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT).buttonID(1)
+            SDL_MessageBoxButtonData.Buffer buttons = SDL_MessageBoxButtonData.calloc(one ? 1 : 2, stack);
+            buttons.get(0).flags(SDLMessageBox.SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT
+                    | (one ? SDLMessageBox.SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT : 0)).buttonID(one ? 0 : 1)
                     .text(stack.UTF8(showFile));
-            buttons.get(1).flags(SDLMessageBox.SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT).buttonID(0)
-                    .text(stack.UTF8(close));
+            if (!one) {
+                buttons.get(1).flags(SDLMessageBox.SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT).buttonID(0)
+                        .text(stack.UTF8(close));
+            }
             SDL_MessageBoxData box = SDL_MessageBoxData.calloc(stack).flags(SDLMessageBox.SDL_MESSAGEBOX_ERROR)
                     .window(0).title(stack.UTF8(title)).message(stack.UTF8(shown)).buttons(buttons);
             IntBuffer pressed = stack.mallocInt(1);
@@ -73,11 +77,13 @@ public final class Dialogs {
         }
         //?} else if >=26.1 {
         /*synchronized (TINYFD) {
-            return TinyFileDialogs.tinyfd_messageBox(title, shown + "\n\n" + ask, "yesno", "error", 1) == 1;
+            return TinyFileDialogs.tinyfd_messageBox(title, one ? shown : shown + "\n\n" + ask,
+                    one ? "ok" : "yesno", "error", 1) == 1 && !one;
         }
         *///?} else {
         /*synchronized (TINYFD) {
-            return TinyFileDialogs.tinyfd_messageBox(title, shown + "\n\n" + ask, "yesno", "error", true);
+            return TinyFileDialogs.tinyfd_messageBox(title, one ? shown : shown + "\n\n" + ask,
+                    one ? "ok" : "yesno", "error", true) && !one;
         }
         *///?}
     }
