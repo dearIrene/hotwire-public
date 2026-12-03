@@ -92,9 +92,10 @@ final class GuardFlips {
                 return null;
             }
             Set<String> own = new HashSet<>();
+            boolean unloaded = false;
             for (String target : mixins.targets()) {
                 if (this.game.findLoaded(target) == null) {
-                    mixins.owns().forEach(mixin -> own.add(mixin.replace('/', '.')));
+                    unloaded = true;
                     continue;
                 }
                 Set<String> here = new HashSet<>();
@@ -118,6 +119,9 @@ final class GuardFlips {
                 } else if (!here.isEmpty()) {
                     flipped.add(target);
                 }
+            }
+            if (unloaded) {
+                mixins.owns().forEach(mixin -> own.add(mixin.replace('/', '.')));
             }
             flips.put(id, own);
         }
