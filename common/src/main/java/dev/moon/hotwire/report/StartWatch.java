@@ -153,7 +153,7 @@ public final class StartWatch {
         try {
             Files.createDirectories(zip.getParent());
             try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
-                put(out, "diagnostic.txt", describe(game, why), personal);
+                put(out, "diagnostic.txt", describe(game, why, slow), personal);
                 putFile(out, "logs/latest.log", game.resolve("logs").resolve("latest.log"), personal);
                 putFile(out, "logs/debug.log", game.resolve("logs").resolve("debug.log"), personal);
                 for (Path file : list(game.resolve("hotwire").resolve("logs"))) {
@@ -183,7 +183,7 @@ public final class StartWatch {
         return zip;
     }
 
-    private static String describe(Path game, String why) {
+    private static String describe(Path game, String why, boolean slow) {
         StringBuilder out = new StringBuilder();
         out.append("Hotwire start report\n").append(why).append(", at ").append(Instant.now()).append('\n');
         out.append("Started ").append(began).append("\n\n");
@@ -199,7 +199,8 @@ public final class StartWatch {
             out.append("  ").append(mod.getFileName()).append("  ").append(findSize(mod)).append('\n');
         }
         out.append("\nThreads:\n");
-        for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(true, true)) {
+
+        for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(true, !slow)) {
             out.append('"').append(thread.getThreadName()).append("\" ").append(thread.getThreadState()).append('\n');
             for (StackTraceElement frame : thread.getStackTrace()) {
                 out.append("    at ").append(frame).append('\n');
