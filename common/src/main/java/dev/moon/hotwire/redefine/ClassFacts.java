@@ -10,11 +10,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -88,6 +90,15 @@ public final class ClassFacts {
     public static final class Names {
         private final Map<String, Integer> numbers = new HashMap<>();
         private final List<String> names = new ArrayList<>();
+        private final @Nullable Part part;
+
+        public Names() {
+            this.part = null;
+        }
+
+        private Names(Part part) {
+            this.part = part;
+        }
 
         public void write(DataOutputStream out, String name) throws IOException {
             Integer number = this.numbers.get(name);
@@ -101,6 +112,9 @@ public final class ClassFacts {
 
         public String read(DataInputStream in) throws IOException {
             int number = readNumber(in);
+            if (this.part != null) {
+                return this.part.findName(number);
+            }
             if (number >= this.names.size()) {
                 throw new IOException("no name " + number);
             }
@@ -111,13 +125,6 @@ public final class ClassFacts {
             out.writeInt(this.names.size());
             for (String name : this.names) {
                 out.writeUTF(name);
-            }
-        }
-
-        private void readTable(DataInputStream in) throws IOException {
-            int count = in.readInt();
-            for (int one = 0; one < count; one++) {
-                this.names.add(in.readUTF().intern());
             }
         }
 
@@ -242,14 +249,212 @@ public final class ClassFacts {
 
     private static final class Kept<F> {
         private final String file;
-        private final Map<String, Facts<F>> classes;
+        private final List<Part> stored;
         private final int parts;
+
+        private final Map<String, Facts<F>> classes = new ConcurrentHashMap<>();
         private final Map<String, Facts<F>> added = new ConcurrentHashMap<>();
 
-        Kept(String file, Map<String, Facts<F>> classes, int parts) {
+        Kept(String file, List<Part> stored, int parts) {
             this.file = file;
-            this.classes = classes;
+            this.stored = stored;
             this.parts = parts;
+        }
+
+        @Nullable Facts<F> find(String name, Codec<F> codec) {
+            Facts<F> known = this.classes.get(name);
+            for (int at = this.stored.size() - 1; known == null && at >= 0; at--) {
+                Facts<F> read = this.stored.get(at).find(name, codec);
+                if (read != null) {
+                    known = Objects.requireNonNullElse(this.classes.putIfAbsent(name, read), read);
+                }
+            }
+            return known;
+        }
+
+        Map<String, Facts<F>> readAll(Codec<F> codec) {
+            Map<String, Facts<F>> all = new HashMap<>();
+            for (Part part : this.stored) {
+                part.readAll(codec, all);
+            }
+            all.putAll(this.classes);
+            return all;
+        }
+    }
+
+    private static final class Part {
+        private final byte[] bytes;
+        private final int[] nameStarts;
+        private final @Nullable String[] names;
+        private final int[] recordStarts;
+
+        private final int[] slots;
+        private final Names table;
+
+        private Part(byte[] bytes, int[] nameStarts, int[] recordStarts, int[] slots) {
+            this.bytes = bytes;
+            this.nameStarts = nameStarts;
+            this.names = new String[nameStarts.length];
+            this.recordStarts = recordStarts;
+            this.slots = slots;
+            this.table = new Names(this);
+        }
+
+        static @Nullable Part index(byte[] bytes) {
+            try {
+                int at = 0;
+                int count = readInt(bytes, at);
+                at += 4;
+                if (count < 0 || count > bytes.length / 2) {
+                    return null;
+                }
+                int[] nameStarts = new int[count];
+                for (int name = 0; name < count; name++) {
+                    nameStarts[name] = at;
+                    at += 2 + readShort(bytes, at);
+                }
+                int classes = readInt(bytes, at);
+                at += 4;
+                if (classes < 0 || classes > bytes.length / 22) {
+                    return null;
+                }
+                int[] recordStarts = new int[classes];
+                int[] slots = new int[Math.max(4, Integer.highestOneBit(Math.max(1, classes)) << 2)];
+                for (int record = 0; record < classes; record++) {
+                    recordStarts[record] = at;
+                    int length = readShort(bytes, at);
+                    int slot = hashBytes(bytes, at + 2, length) & (slots.length - 1);
+                    at += 2 + length + 16;
+                    int facts = readInt(bytes, at);
+                    at += 4 + facts;
+                    if (facts < 0 || at > bytes.length) {
+                        return null;
+                    }
+                    while (slots[slot] != 0) {
+                        slot = (slot + 1) & (slots.length - 1);
+                    }
+                    slots[slot] = record + 1;
+                }
+                return at == bytes.length ? new Part(bytes, nameStarts, recordStarts, slots) : null;
+            } catch (ArrayIndexOutOfBoundsException e) {
+                return null;
+            }
+        }
+
+        <F> @Nullable Facts<F> find(String name, Codec<F> codec) {
+            int mask = this.slots.length - 1;
+            for (int slot = hashName(name) & mask; this.slots[slot] != 0; slot = (slot + 1) & mask) {
+                int start = this.recordStarts[this.slots[slot] - 1];
+                if (isName(this.bytes, start, name)) {
+                    return this.read(start, codec);
+                }
+            }
+            return null;
+        }
+
+        <F> void readAll(Codec<F> codec, Map<String, Facts<F>> into) {
+            for (int start : this.recordStarts) {
+                Facts<F> facts = this.read(start, codec);
+                try {
+                    if (facts != null) {
+                        into.put(readUtf(this.bytes, start), facts);
+                    }
+                } catch (IOException e) {
+                }
+            }
+        }
+
+        private <F> @Nullable Facts<F> read(int start, Codec<F> codec) {
+            int at = start + 2 + readShort(this.bytes, start);
+            long size = readLong(this.bytes, at);
+            long crc = readLong(this.bytes, at + 8);
+            int length = readInt(this.bytes, at + 16);
+            try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(this.bytes, at + 20, length))) {
+                return new Facts<>(size, crc, codec.read(in, this.table));
+            } catch (IOException | RuntimeException e) {
+                return null;
+            }
+        }
+
+        String findName(int number) throws IOException {
+            if (number < 0 || number >= this.names.length) {
+                throw new IOException("no name " + number);
+            }
+            String name = this.names[number];
+            if (name == null) {
+                name = readUtf(this.bytes, this.nameStarts[number]).intern();
+                this.names[number] = name;
+            }
+            return name;
+        }
+
+        private static String readUtf(byte[] bytes, int start) throws IOException {
+            int length = readShort(bytes, start);
+            for (int at = start + 2; at < start + 2 + length; at++) {
+                if (bytes[at] < 0) {
+                    return new DataInputStream(new ByteArrayInputStream(bytes, start, 2 + length)).readUTF();
+                }
+            }
+            return new String(bytes, start + 2, length, StandardCharsets.ISO_8859_1);
+        }
+
+        private static boolean isName(byte[] bytes, int start, String name) {
+            int at = start + 2;
+            int end = at + readShort(bytes, start);
+            for (int one = 0; one < name.length(); one++) {
+                char c = name.charAt(one);
+                if (c >= 1 && c <= 0x7F) {
+                    if (at >= end || bytes[at++] != (byte) c) {
+                        return false;
+                    }
+                } else if (c <= 0x7FF) {
+                    if (at + 2 > end || bytes[at++] != (byte) (0xC0 | (c >> 6))
+                            || bytes[at++] != (byte) (0x80 | (c & 0x3F))) {
+                        return false;
+                    }
+                } else if (at + 3 > end || bytes[at++] != (byte) (0xE0 | (c >> 12))
+                        || bytes[at++] != (byte) (0x80 | ((c >> 6) & 0x3F))
+                        || bytes[at++] != (byte) (0x80 | (c & 0x3F))) {
+                    return false;
+                }
+            }
+            return at == end;
+        }
+
+        private static int hashName(String name) {
+            int hash = 0;
+            for (int one = 0; one < name.length(); one++) {
+                char c = name.charAt(one);
+                if (c >= 1 && c <= 0x7F) {
+                    hash = 31 * hash + c;
+                } else if (c <= 0x7FF) {
+                    hash = 31 * (31 * hash + (0xC0 | (c >> 6))) + (0x80 | (c & 0x3F));
+                } else {
+                    hash = 31 * (31 * (31 * hash + (0xE0 | (c >> 12))) + (0x80 | ((c >> 6) & 0x3F)))
+                            + (0x80 | (c & 0x3F));
+                }
+            }
+            return hash ^ (hash >>> 16);
+        }
+
+        private static int hashBytes(byte[] bytes, int start, int length) {
+            int hash = 0;
+            for (int at = start; at < start + length; at++) {
+                hash = 31 * hash + (bytes[at] & 0xFF);
+            }
+            return hash ^ (hash >>> 16);
+        }
+
+        private static int readShort(byte[] bytes, int at) {
+            return ((bytes[at] & 0xFF) << 8) | (bytes[at + 1] & 0xFF);
+        }
+
+        private static int readInt(byte[] bytes, int at) {
+            return (readShort(bytes, at) << 16) | readShort(bytes, at + 2);
+        }
+
+        private static long readLong(byte[] bytes, int at) {
+            return ((long) readInt(bytes, at) << 32) | (readInt(bytes, at + 4) & 0xFFFF_FFFFL);
         }
     }
 
@@ -332,7 +537,7 @@ public final class ClassFacts {
             Kept<F> kept = null;
             if (jar != null && size >= 0 && this.findRecipe() != null) {
                 kept = this.jars.computeIfAbsent(jar, this::load);
-                Facts<F> known = kept.classes.get(name);
+                Facts<F> known = kept.find(name, this.codec);
                 if (known != null && known.size() == size && known.crc() == crc) {
                     this.found.incrementAndGet();
                     if (Flags.VERIFY_FACTS) {
@@ -393,7 +598,7 @@ public final class ClassFacts {
 
         private boolean writeAdded(CacheStore open, Kept<F> kept) {
             boolean whole = kept.parts + 1 > PARTS;
-            byte[] written = this.write(Map.copyOf(whole ? kept.classes : kept.added));
+            byte[] written = this.write(whole ? kept.readAll(this.codec) : Map.copyOf(kept.added));
             if (written == null) {
                 return false;
             }
@@ -408,27 +613,16 @@ public final class ClassFacts {
 
         private Kept<F> load(Path jar) {
             String file = String.valueOf(jar.getFileName());
-            Map<String, Facts<F>> classes = new ConcurrentHashMap<>();
+            List<Part> stored = new ArrayList<>();
             int parts = 0;
-            for (byte[] stored = this.findPart(file, 0); stored != null; stored = this.findPart(file, parts)) {
+            for (byte[] bytes = this.findPart(file, 0); bytes != null; bytes = this.findPart(file, parts)) {
                 parts++;
-                Map<String, Facts<F>> read = new HashMap<>();
-                try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(stored))) {
-                    Names names = new Names();
-                    names.readTable(in);
-                    int count = in.readInt();
-                    for (int one = 0; one < count; one++) {
-                        String name = in.readUTF();
-                        long size = in.readLong();
-                        long crc = in.readLong();
-                        read.put(name, new Facts<>(size, crc, this.codec.read(in, names)));
-                    }
-                } catch (IOException | RuntimeException e) {
-                    continue;
+                Part part = Part.index(bytes);
+                if (part != null) {
+                    stored.add(part);
                 }
-                classes.putAll(read);
             }
-            return new Kept<>(file, classes, parts);
+            return new Kept<>(file, stored, parts);
         }
 
         private byte @Nullable [] findPart(String file, int part) {
@@ -437,15 +631,19 @@ public final class ClassFacts {
 
         private byte @Nullable [] write(Map<String, Facts<F>> classes) {
             ByteArrayOutputStream body = new ByteArrayOutputStream();
+            ByteArrayOutputStream one = new ByteArrayOutputStream();
             Names names = new Names();
-            try (DataOutputStream out = new DataOutputStream(body)) {
+            try (DataOutputStream out = new DataOutputStream(body); DataOutputStream facts = new DataOutputStream(one)) {
                 out.writeInt(classes.size());
-                for (Map.Entry<String, Facts<F>> one : classes.entrySet()) {
-                    Facts<F> facts = one.getValue();
-                    out.writeUTF(one.getKey());
-                    out.writeLong(facts.size());
-                    out.writeLong(facts.crc());
-                    this.codec.write(out, facts.facts(), names);
+                for (Map.Entry<String, Facts<F>> entry : classes.entrySet()) {
+                    Facts<F> kept = entry.getValue();
+                    out.writeUTF(entry.getKey());
+                    out.writeLong(kept.size());
+                    out.writeLong(kept.crc());
+                    one.reset();
+                    this.codec.write(facts, kept.facts(), names);
+                    out.writeInt(one.size());
+                    one.writeTo(out);
                 }
             } catch (IOException e) {
                 return null;
