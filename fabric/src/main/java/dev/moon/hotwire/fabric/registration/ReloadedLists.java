@@ -84,6 +84,10 @@ public final class ReloadedLists {
                 + " lists need {}; they are out of the lists until it is on", count, mod));
     }
 
+    public static Set<String> findLayerMakers(Collection<String> mods) {
+        return Set.copyOf(findLayersMadeBy(Set.copyOf(mods)).values());
+    }
+
     public static boolean takeOutUnmade(Collection<String> off) {
         ResourceManager resources = Minecraft.getInstance().getResourceManager();
         Set<Object> defined = findDefinedLayers();

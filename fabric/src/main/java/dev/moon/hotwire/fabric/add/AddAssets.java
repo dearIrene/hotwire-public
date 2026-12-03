@@ -5,6 +5,7 @@ import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.ResourceReload;
 import dev.moon.hotwire.fabric.WordsReload;
 import dev.moon.hotwire.fabric.mixin.core.client.ReloadableResourceManagerAccessor;
+import dev.moon.hotwire.fabric.registration.ReloadedLists;
 
 import dev.moon.hotwire.jar.ZipBytes;
 import dev.moon.hotwire.registration.GameRegistrations;
@@ -28,12 +29,16 @@ public final class AddAssets {
     }
 
     static void reloadForAssets(Collection<ModAdder.Part> parts) {
-        List<ModAdder.Part> shipping = parts.stream().filter(part -> ZipBytes.shipsAssets(part.path())).toList();
+        Set<String> layers = ReloadedLists.findLayerMakers(parts.stream().map(part -> part.jar().manifest().id())
+                .toList());
+        List<ModAdder.Part> shipping = parts.stream().filter(part -> ZipBytes.shipsAssets(part.path())
+                || layers.contains(part.jar().manifest().id())).toList();
         if (shipping.isEmpty()) {
             return;
         }
 
-        boolean wordsAlone = shipping.stream().allMatch(part -> WordsReload.isWordsAlone(part.path()))
+        boolean wordsAlone = layers.isEmpty()
+                && shipping.stream().allMatch(part -> WordsReload.isWordsAlone(part.path()))
                 && parts.stream().noneMatch(part -> GameRegistrations.getJournal()
                         .countByKind(part.jar().manifest().id()).containsKey("resource reloader"));
         List<String> ids = shipping.stream().map(part -> part.jar().manifest().id()).toList();
