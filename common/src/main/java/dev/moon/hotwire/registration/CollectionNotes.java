@@ -63,7 +63,7 @@ public final class CollectionNotes {
                 : this.staticsOrigins.computeIfAbsent(staticsOf, mod -> new Origin(mod, false, null));
     }
 
-    private static final class Note extends WeakReference<Object> {
+    private static final class Note extends WeakIdentityTable.Entry {
         private List<Runnable> takes = List.of();
         private Origin origin;
         private @Nullable Set<String> under;
@@ -91,7 +91,7 @@ public final class CollectionNotes {
         }
     }
 
-    private final Map<Object, Note> notes = new MapMaker().weakKeys().makeMap();
+    private final WeakIdentityTable<Note> notes = new WeakIdentityTable<>();
 
     private @Nullable Object asked;
     private @Nullable Note askedNote;
@@ -167,14 +167,14 @@ public final class CollectionNotes {
         this.leftUnchanged = 0;
         this.dropLook();
         if (owners != this.printedUnder) {
-            this.notes.values().forEach(note -> note.print = Fingerprints.UNKNOWN);
+            this.notes.forEach((container, note) -> note.print = Fingerprints.UNKNOWN);
             this.printedUnder = owners;
         }
         if (newWorld) {
             for (Note note : this.order) {
                 Object container = note.findFiled();
                 if (container != null && note.ofWorld) {
-                    this.remove(container, note);
+                    this.remove(note);
                 }
             }
             this.order.removeIf(note -> note.findFiled() == null);
@@ -195,7 +195,7 @@ public final class CollectionNotes {
                 continue;
             }
             if (frame.fresh) {
-                this.remove(frame.container, note);
+                this.remove(note);
             } else {
                 note.takes = frame.before;
             }
@@ -223,7 +223,7 @@ public final class CollectionNotes {
         boolean fresh = note == null;
         if (note == null && isCollection(container)) {
             note = new Note(container, origin, this.gone);
-            this.notes.put(container, note);
+            this.notes.put(note);
             this.forgetAsked();
         }
         List<Runnable> before = note == null ? List.of() : note.takes;
@@ -282,7 +282,7 @@ public final class CollectionNotes {
             note.wrapped = frame.wrapped;
             note.lookedInto = frame.lookedInto;
             note.readers = frame.readers;
-            this.notes.put(container, note);
+            this.notes.put(note);
             this.forgetAsked();
         }
         if (!completed) {
@@ -292,7 +292,7 @@ public final class CollectionNotes {
             note.print = now == frame.print ? now : Fingerprints.UNKNOWN;
             note.printedFor = this.lookFor;
             if (frame.now.isEmpty() && !isCollection(container)) {
-                this.remove(container, note);
+                this.remove(note);
                 return;
             }
             note.takes = List.copyOf(frame.now);
@@ -653,7 +653,7 @@ public final class CollectionNotes {
     }
 
     synchronized boolean isReached(Object container) {
-        return this.notes.containsKey(container);
+        return this.notes.get(container) != null;
     }
 
     synchronized boolean isOfWorld(Object container) {
@@ -725,15 +725,17 @@ public final class CollectionNotes {
     }
 
     synchronized int countTakes() {
-        return this.notes.values().stream().mapToInt(note -> note.takes.size()).sum() + this.nowhere.size();
+        int[] count = {this.nowhere.size()};
+        this.notes.forEach((container, note) -> count[0] += note.takes.size());
+        return count[0];
     }
 
     synchronized int countContainers() {
         return this.notes.size();
     }
 
-    private void remove(Object container, Note note) {
-        this.notes.remove(container, note);
+    private void remove(Note note) {
+        this.notes.remove(note);
         this.forgetAsked();
 
         note.clear();
@@ -751,6 +753,7 @@ public final class CollectionNotes {
     private void dropCleared() {
         for (Reference<?> cleared = this.gone.poll(); cleared != null; cleared = this.gone.poll()) {
             Note note = (Note) cleared;
+            this.notes.remove(note);
             note.filed = false;
             note.takes = List.of();
             note.under = null;

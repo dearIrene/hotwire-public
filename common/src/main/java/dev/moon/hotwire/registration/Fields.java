@@ -432,6 +432,9 @@ public final class Fields {
                 moving.add(field);
             }
         }
-        return new ReferenceFieldList(List.copyOf(out), List.copyOf(moving), List.copyOf(from), complete);
+
+        List<FieldSlots.Slot> slots = List.copyOf(out);
+        return new ReferenceFieldList(slots, moving.size() == out.size() ? slots : List.copyOf(moving),
+                List.copyOf(from), complete);
     }
 }
