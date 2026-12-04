@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
 final class CandidateReach {
     private static final BitSet NONE = new BitSet();
 
-    private final IdentityHashMap<Object, BitSet[]> reached;
+    private final IdentityHashMap<Object, Object> reached;
     private final IdentityHashMap<Class<?>, Kind> kinds = new IdentityHashMap<>();
     private final Map<String, Integer> numbers = new HashMap<>();
     private final List<String> mods = new ArrayList<>();
@@ -109,12 +109,21 @@ final class CandidateReach {
             this.skipped++;
             return kind.own();
         }
-        BitSet[] known = this.reached.get(value);
-        if (known != null) {
+        Object had = this.reached.get(value);
+        BitSet[] known = null;
+        if (had instanceof Reach one) {
+            if (one.left == left) {
+                return one.answer;
+            }
+
+            if (one.left > left && one.answer.isEmpty()) {
+                return NONE;
+            }
+        } else if (had != null) {
+            known = (BitSet[]) had;
             if (known[left] != null) {
                 return known[left];
             }
-
             for (int more = left + 1; more < known.length; more++) {
                 if (known[more] != null && known[more].isEmpty()) {
                     known[left] = NONE;
@@ -148,12 +157,20 @@ final class CandidateReach {
             parts.clear();
         }
         BitSet answer = this.shareCopy(all);
-        if (known == null) {
+        if (known != null) {
+            known[left] = answer;
+        } else if (had instanceof Reach one) {
             known = new BitSet[LookRoots.WRAPPER_STEPS + 1];
+            known[one.left] = one.answer;
+            known[left] = answer;
             this.reached.put(value, known);
+        } else {
+            this.reached.put(value, new Reach(left, answer));
         }
-        known[left] = answer;
         return answer;
+    }
+
+    private record Reach(int left, BitSet answer) {
     }
 
     private record Kind(boolean readInto, boolean closed, BitSet own) {
