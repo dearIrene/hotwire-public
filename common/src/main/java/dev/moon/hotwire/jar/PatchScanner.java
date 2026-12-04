@@ -89,6 +89,7 @@ final class PatchScanner {
         boolean callbacksOnly = true;
         Set<String> rebuildOnly = new TreeSet<>();
         Set<String> fieldsSetUp = new TreeSet<>();
+        Set<String> staticsSetUp = new TreeSet<>();
         Map<String, Set<String>> overwrites = new LinkedHashMap<>();
         Set<String> changed = new HashSet<>();
         for (MixinConfigRef ref : manifest.mixinConfigs()) {
@@ -117,6 +118,9 @@ final class PatchScanner {
                 if (read.fieldsSetUp()) {
                     fieldsSetUp.addAll(read.targets());
                 }
+                if (read.staticsSetUp()) {
+                    staticsSetUp.addAll(read.targets());
+                }
                 addOverwrites(read, mixin, overwrites);
                 if (!read.addsOnly()) {
                     changed.addAll(read.targets());
@@ -142,6 +146,9 @@ final class PatchScanner {
                         }
                         if (added.fieldsSetUp()) {
                             fieldsSetUp.addAll(added.targets());
+                        }
+                        if (added.staticsSetUp()) {
+                            staticsSetUp.addAll(added.targets());
                         }
                         addOverwrites(added, name, overwrites);
                         if (!added.addsOnly()) {
@@ -232,7 +239,7 @@ final class PatchScanner {
         byConfig.values().forEach(addsOnly::addAll);
         addsOnly.removeAll(changed);
         return new ModPatches(owns, patches, hooked, missing, byConfig, calls, asks, callbacksOnly, rebuildOnly,
-                CalledNames.of(calledNames), fieldsSetUp, overwrites, addsOnly);
+                CalledNames.of(calledNames), fieldsSetUp, overwrites, addsOnly, staticsSetUp);
     }
 
     private static void addOverwrites(Mixin read, String mixin, Map<String, Set<String>> into) {
@@ -461,7 +468,7 @@ final class PatchScanner {
     }
 
     private record Mixin(Set<String> targets, boolean hook, boolean callbacksOnly, boolean fieldsSetUp,
-            Set<String> overwrites, boolean addsOnly) {
+            boolean staticsSetUp, Set<String> overwrites, boolean addsOnly) {
     }
 
     static Set<String> readTargets(byte[] bytes) {
@@ -475,6 +482,7 @@ final class PatchScanner {
         boolean[] beyondCallbacks = {false};
         boolean[] ownInstanceField = {false};
         boolean[] changes = {false};
+        boolean[] staticsSetUp = {false};
         Set<String> overwrites = new TreeSet<>();
         ClassReader reader = new ClassReader(bytes);
         reader.accept(new ClassVisitor(Opcodes.ASM9) {
@@ -497,6 +505,7 @@ final class PatchScanner {
             @Override
             public MethodVisitor visitMethod(int access, String name, String descriptor, @Nullable String signature,
                     String @Nullable [] exceptions) {
+                staticsSetUp[0] |= name.equals("<clinit>");
                 boolean[] adds = {false};
                 return new MethodVisitor(Opcodes.ASM9) {
                     @Override
@@ -523,7 +532,7 @@ final class PatchScanner {
         }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         boolean fieldsSetUp = ownInstanceField[0] && setsOwnField(reader, mixin);
         return new Mixin(targets, pseudo[0] && reader.getInterfaces().length == 0 && !opens[0], !beyondCallbacks[0],
-                fieldsSetUp, overwrites, !changes[0] && !fieldsSetUp);
+                fieldsSetUp, staticsSetUp[0], overwrites, !changes[0] && !fieldsSetUp);
     }
 
     private static boolean setsOwnField(ClassReader reader, String mixin) {

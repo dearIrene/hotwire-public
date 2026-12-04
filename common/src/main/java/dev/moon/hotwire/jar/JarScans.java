@@ -146,6 +146,7 @@ public final class JarScans {
             writeAll(out, method.getValue());
         }
         writeAll(out, patches.addsOnly());
+        writeAll(out, patches.staticsSetUp());
         out.writeInt(scanned.nested().size());
         for (Scan nested : scanned.nested()) {
             writeJar(out, nested);
@@ -179,9 +180,10 @@ public final class JarScans {
             overwrites.put(in.readUTF(), Set.copyOf(readAll(in)));
         }
         List<String> addsOnly = readAll(in);
+        List<String> staticsSetUp = readAll(in);
         ModPatches patches = new ModPatches(Set.copyOf(owns), Set.copyOf(patched), Set.copyOf(hookOnly), missing,
                 byConfig, Set.copyOf(calls), Set.copyOf(asks), callbacksOnly, Set.copyOf(rebuildOnly), calledNames,
-                Set.copyOf(fieldsSetUp), overwrites, Set.copyOf(addsOnly));
+                Set.copyOf(fieldsSetUp), overwrites, Set.copyOf(addsOnly), Set.copyOf(staticsSetUp));
         List<ModJar> nested = new ArrayList<>();
         for (int count = in.readInt(); count > 0; count--) {
             nested.add(readJar(in));

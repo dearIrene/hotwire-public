@@ -269,7 +269,8 @@ public final class SwitchApplier {
         this.mods = new ConcurrentSkipListMap<>(mods);
         this.carriedMixins = new CarriedMixins(this.mods, game);
         this.guardFlips = new GuardFlips(this.mods, game, this.onAtLaunch,
-                (target, mod) -> rebuilder.isMixedWith(target, mod, this.onAtLaunch.contains(mod)));
+                (target, mod) -> rebuilder.isMixedWith(target, mod, this.onAtLaunch.contains(mod)),
+                rebuilder::isSetupToRun);
         this.mods.forEach((id, mixins) -> mixins.configs()
                 .forEach(config -> this.ownerOfConfig.putIfAbsent(config, id)));
         this.onAtLaunch.addAll(onAtLaunch);

@@ -10,14 +10,15 @@ import java.util.stream.Collectors;
 public record ModPatches(Set<String> owns, Set<String> patches, Set<String> hookOnly, List<String> missing,
         Map<String, Set<String>> byConfig, Set<String> calls, Set<String> asks, boolean callbacksOnly,
         Set<String> rebuildOnly, CalledNames calledNames, Set<String> fieldsSetUp,
-        Map<String, Set<String>> overwrites, Set<String> addsOnly) {
+        Map<String, Set<String>> overwrites, Set<String> addsOnly, Set<String> staticsSetUp) {
     public static final ModPatches NONE = new ModPatches(Set.of(), Set.of(), Set.of(), List.of(), Map.of(), Set.of(),
-            Set.of(), false, Set.of(), CalledNames.UNKNOWN, Set.of(), Map.of(), Set.of());
+            Set.of(), false, Set.of(), CalledNames.UNKNOWN, Set.of(), Map.of(), Set.of(), Set.of());
 
     public ModPatches {
         addsOnly = Set.copyOf(addsOnly);
         rebuildOnly = Set.copyOf(rebuildOnly);
         fieldsSetUp = Set.copyOf(fieldsSetUp);
+        staticsSetUp = Set.copyOf(staticsSetUp);
 
         owns = owns.stream().map(String::intern).collect(Collectors.toUnmodifiableSet());
         calls = Set.copyOf(calls);

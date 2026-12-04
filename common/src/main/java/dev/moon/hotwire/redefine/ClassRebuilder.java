@@ -69,6 +69,9 @@ public final class ClassRebuilder {
 
     private final Set<Class<?>> staticsToStart = ConcurrentHashMap.newKeySet();
 
+    private final Set<Class<?>> failedSetups =
+            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
     private final Map<Class<?>, Set<String>> atLaunch = Collections.synchronizedMap(new WeakHashMap<>());
     private final Map<String, Set<String>> launchAtLoad = new ConcurrentHashMap<>();
 
@@ -343,6 +346,10 @@ public final class ClassRebuilder {
         return prepared;
     }
 
+    public boolean isSetupToRun(Class<?> type) {
+        return !FieldSlots.isSetUp(type) && !this.failedSetups.contains(type);
+    }
+
     private Set<String> findFailedSetups(List<ClassDefinition> definitions) {
         Set<String> failed = new TreeSet<>();
         for (ClassDefinition definition : definitions) {
@@ -358,6 +365,7 @@ public final class ClassRebuilder {
                 }
             } catch (InternalError refused) {
                 failed.add(Type.getInternalName(type));
+                this.failedSetups.add(type);
                 LOGGER.warn("[Hotwire] {}'s own setup failed, and the JVM changes it no more", type.getName());
             } catch (ClassNotFoundException | UnmodifiableClassException | RuntimeException | LinkageError other) {
                 LOGGER.debug("[Hotwire] {} was not asked of the JVM: {}", type.getName(), other.toString());
