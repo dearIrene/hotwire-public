@@ -55,7 +55,7 @@ final class OffCodeNotice {
 
     static void install(HotwireEngine engine, InstalledMods installed) {
         Tripwire.setOwners(Owners::findModOrShipper);
-        Tripwire.setOffCheck(LoaderModList::isHidden);
+        Tripwire.setOffCheck(LoaderModList::isHidden, LoaderModList::isAnyHidden);
         Tripwire.setGameThreads(() -> {
             Minecraft client = Minecraft.getInstance();
             MinecraftServer server = GameClasses.findServer(client);

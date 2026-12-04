@@ -34,6 +34,9 @@ public final class SidecarReflection {
 
     public static Class<?> forName(String name, boolean initialize, @Nullable ClassLoader loader, Class<?> caller)
             throws ClassNotFoundException {
+        if (!Tripwire.isAnyOff()) {
+            return Class.forName(name, initialize, loader);
+        }
         Class<?> found = Class.forName(name, false, loader);
         if (Tripwire.isOfHiddenMod(found)
                 && !Objects.equals(Tripwire.findOwner(found), Tripwire.findOwner(caller))) {
@@ -306,7 +309,7 @@ public final class SidecarReflection {
     };
 
     public static boolean isInstance(Class<?> type, @Nullable Object object) {
-        return type.isInstance(object) || Linker.carries(INTERNAL.get(type), object);
+        return type.isInstance(object) || (Linker.isDucked() && Linker.carries(INTERNAL.get(type), object));
     }
 
     public static @Nullable Object cast(Class<?> type, @Nullable Object object) {
@@ -317,7 +320,7 @@ public final class SidecarReflection {
     }
 
     public static boolean isAssignableFrom(Class<?> type, Class<?> other) {
-        return type.isAssignableFrom(other) || DuckCalls.carries(INTERNAL.get(type), other);
+        return type.isAssignableFrom(other) || (Linker.isDucked() && DuckCalls.carries(INTERNAL.get(type), other));
     }
 
     private interface Unreflect {

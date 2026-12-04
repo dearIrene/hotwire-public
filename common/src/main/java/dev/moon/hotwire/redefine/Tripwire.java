@@ -117,6 +117,8 @@ public final class Tripwire {
 
     private static volatile Predicate<String> isOff = mod -> false;
 
+    private static volatile BooleanSupplier anyOff = () -> false;
+
     private static volatile BooleanSupplier onGameThread = () -> false;
 
     private static volatile Function<String, Set<String>> librariesOf = mod -> Set.of();
@@ -775,17 +777,28 @@ public final class Tripwire {
     }
 
     public static boolean isOfOffMod(Class<?> type) {
+        if (!isAnyOff()) {
+            return false;
+        }
         String mod = owner.apply(type);
         return mod != null && (isWatched(mod) || isOff.test(mod));
     }
 
     public static boolean isOfHiddenMod(Class<?> type) {
+        if (!anyOff.getAsBoolean()) {
+            return false;
+        }
         String mod = owner.apply(type);
         return mod != null && isOff.test(mod);
     }
 
-    public static void setOffCheck(Predicate<String> off) {
+    public static void setOffCheck(Predicate<String> off, BooleanSupplier any) {
         isOff = off;
+        anyOff = any;
+    }
+
+    public static boolean isAnyOff() {
+        return WATCHED.get() > 0 || anyOff.getAsBoolean();
     }
 
     public static boolean isAnyWatched() {

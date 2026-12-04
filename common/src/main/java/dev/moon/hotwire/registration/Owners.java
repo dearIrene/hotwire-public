@@ -258,6 +258,9 @@ public final class Owners {
     }
 
     public static boolean isOfOffMod(Class<?> type) {
+        if (!Tripwire.isAnyOff()) {
+            return false;
+        }
         String mod = findModOf(type);
         return (mod != null && Tripwire.isWatched(mod)) || Tripwire.isOfOffMod(type);
     }

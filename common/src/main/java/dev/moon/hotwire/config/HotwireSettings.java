@@ -212,7 +212,8 @@ public final class HotwireSettings {
         @Nullable String promptAcceptedFor;
         boolean keyCardShown;
         boolean tourSeen;
-        int sessionsUnused;
+
+        int sessionsUnused = Integer.MAX_VALUE;
         @Nullable Boolean shareMods;
 
         boolean storeNoteRead;

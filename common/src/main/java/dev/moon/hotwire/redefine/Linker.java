@@ -203,6 +203,9 @@ public final class Linker {
                         + "(Ljava/lang/Object;".length(), one.lastIndexOf(')')) + ")V");
             }
         }
+        if (!ducks.isEmpty()) {
+            ducked = true;
+        }
         setDucksOf(target, ducks);
         EVER_DUCKS.addAll(ducks);
         DuckCalls.forget();
@@ -274,6 +277,12 @@ public final class Linker {
     }
 
     private static final Set<String> EVER_DUCKS = ConcurrentHashMap.newKeySet();
+
+    private static volatile boolean ducked;
+
+    static boolean isDucked() {
+        return ducked;
+    }
 
     public static Set<String> getEverDucks() {
         return Set.copyOf(EVER_DUCKS);
