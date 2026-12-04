@@ -436,7 +436,13 @@ public final class ModTripwire {
         if (built != null) {
             LOGGER.debug("[Hotwire] {} classes of {} are wired as built ahead of the switch", built.wired().size(),
                     ids);
-            return this.finishWiring(ids, built.wired(), built.arming()) + bySites;
+
+            ARMING.set(true);
+            try {
+                return this.finishWiring(ids, built.wired(), built.arming()) + bySites;
+            } finally {
+                ARMING.remove();
+            }
         }
         LOGGER.debug("[Hotwire] {} classes of {} are wired now: {}", owned.size(), ids,
                 owned.keySet().stream().map(Class::getName).toList());
