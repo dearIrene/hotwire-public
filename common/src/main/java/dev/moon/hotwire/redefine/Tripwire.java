@@ -805,7 +805,8 @@ public final class Tripwire {
         while (at < stack.length && isLoadingFrame(stack[at])) {
             at++;
         }
-        for (; at < stack.length && frames.size() < FRAMES; at++) {
+
+        for (at = at < stack.length ? at : 1; at < stack.length && frames.size() < FRAMES; at++) {
             frames.add(stack[at].toString());
         }
         synchronized (watch) {
