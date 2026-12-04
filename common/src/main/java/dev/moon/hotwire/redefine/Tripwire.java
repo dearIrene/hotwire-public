@@ -805,15 +805,32 @@ public final class Tripwire {
         while (at < stack.length && isLoadingFrame(stack[at])) {
             at++;
         }
-
-        for (at = at < stack.length ? at : 1; at < stack.length && frames.size() < FRAMES; at++) {
+        for (; at < stack.length && frames.size() < FRAMES; at++) {
             frames.add(stack[at].toString());
+        }
+
+        for (int i = 1; frames.size() == 1 && i < stack.length; i++) {
+            if (!isLoaderFrame(stack[i])) {
+                for (int j = i; j < stack.length && frames.size() < FRAMES; j++) {
+                    frames.add(stack[j].toString());
+                }
+            }
         }
         synchronized (watch) {
             if (watch.firstLoad == null) {
                 watch.firstLoad = List.copyOf(frames);
             }
         }
+    }
+
+    private static boolean isLoaderFrame(StackTraceElement frame) {
+        String name = frame.getClassName();
+        return name.startsWith("java.lang.ClassLoader") || name.startsWith("java.security.SecureClassLoader")
+                || name.startsWith("jdk.internal.loader.") || name.startsWith("sun.instrument.")
+                || name.startsWith("java.lang.instrument.") || name.startsWith("net.fabricmc.loader.")
+                || name.startsWith("dev.moon.hotwire.engine.ModTripwire")
+                || name.startsWith("dev.moon.hotwire.engine.TripwireOwners")
+                || name.equals("dev.moon.hotwire.redefine.Tripwire");
     }
 
     private static boolean isLoadingFrame(StackTraceElement frame) {
