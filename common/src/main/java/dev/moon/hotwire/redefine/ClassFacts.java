@@ -547,7 +547,7 @@ public final class ClassFacts {
                 }
                 if (known != null) {
                     this.otherBytes.incrementAndGet();
-                    if (this.otherNamed.size() < NAMED) {
+                    if (Flags.NAME_MISSES || this.otherNamed.size() < NAMED) {
                         this.otherNamed.add(name);
                     }
                 }
