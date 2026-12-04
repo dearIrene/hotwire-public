@@ -238,6 +238,29 @@ api.updateHotwire().thenAccept(result -> {});   // fetched and queued for the ne
 
 When an update can't go in place Hotwire runs the new version as a copy under an id of its own until the next start. `getMods()` lists the copy with `copyOf()` set to the mod it stands in for so keep its settings under that id.
 
+## Changing a jar before it goes in
+
+A jar processor gets a mod jar before Hotwire reads it and can hand back another jar to use instead.
+
+```java
+Registration processing = api.addJarProcessor(jar -> {
+    if (!needsPorting(jar)) {
+        return Optional.empty();        // it goes in as it came
+    }
+    return Optional.of(port(jar));      // Hotwire reads and adds this one instead
+});
+processing.remove();   // when you don't want it anymore
+```
+
+How it works:
+
+- It gets every jar Hotwire downloads from the store, with the libraries it needs, and every jar passed with `ChangeRequest.jar`. Updates from the update check and jars already in the mods folder are left alone
+- It runs off the game thread, one jar at a time, and gets up to 60 seconds for each jar
+- Hand back a new `.jar` file and keep it where it is. It goes into the mods folder under its own file name
+- If it throws, runs out of time or hands back something that isn't the same Fabric mod, the jar goes in as it came and the log says why
+- With more than one processor each gets the jar the one before it handed back
+- While your mod is off it isn't called
+
 ## Waiting for the next start
 
 ```java
@@ -284,6 +307,6 @@ api.findOwnName(hud.getClass());           // the name in the mod's own jar, sav
 api.findRunningClass("occopy.CopyHud");    // the class it runs as now, empty when it isn't there
 ```
 
-`getRevision()` goes up when a call is added, so if you need a newer one ask `api.hasRevision(2)` first. Revision 2 added `finishOff`, `findDownloadsWarning`, `findOwnName` and `findRunningClass`.
+`getRevision()` goes up when a call is added, so if you need a newer one ask `api.hasRevision(2)` first. Revision 2 added `finishOff`, `findDownloadsWarning`, `findOwnName` and `findRunningClass`. Revision 4 added `addJarProcessor`.
 
 If something goes wrong on your side `api.writeReport("why")` writes a Hotwire report zip and gives you its path.

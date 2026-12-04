@@ -5,6 +5,7 @@ import dev.moon.hotwire.api.ApiStatus;
 import dev.moon.hotwire.api.ChangePlan;
 import dev.moon.hotwire.api.ChangeRequest;
 import dev.moon.hotwire.api.HotwireApi;
+import dev.moon.hotwire.api.JarProcessor;
 import dev.moon.hotwire.api.ModLifecycleListener;
 import dev.moon.hotwire.api.ModState;
 import dev.moon.hotwire.api.ModUpdates;
@@ -86,7 +87,7 @@ public class EngineApi implements HotwireApi {
         startFailed = true;
     }
 
-    private static final int REVISION = 3;
+    private static final int REVISION = 4;
 
     private static volatile boolean onboardingSkipped;
 
@@ -676,6 +677,11 @@ public class EngineApi implements HotwireApi {
     @Override
     public Registration addLifecycleListener(String modId, ModLifecycleListener listener) {
         return LifecycleListeners.add(modId, listener);
+    }
+
+    @Override
+    public Registration addJarProcessor(JarProcessor processor) {
+        return JarProcessors.add(processor);
     }
 
     @Override
