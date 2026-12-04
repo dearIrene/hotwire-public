@@ -18,7 +18,7 @@ public final class UpdateText {
     private UpdateText() {
     }
 
-    public static List<String> describeLines(UpdatePlan plan) {
+    public static List<String> describeLines(UpdatePlan plan, String name) {
         List<String> out = new ArrayList<>();
         int changed = (int) plan.actions().stream().filter(action -> action.kind() == ClassAction.Kind.REDEFINE
                 || action.kind() == ClassAction.Kind.SPLIT).count();
@@ -30,11 +30,30 @@ public final class UpdateText {
         plan.blockers().forEach(blocker -> byKind.computeIfAbsent(blocker.getClass(), any -> new ArrayList<>())
                 .add(blocker));
         byKind.values().forEach(same -> out.add(summarize(same)));
+
+        int patched = 0;
+        boolean setup = false;
         for (UpdateNotice notice : plan.notices()) {
-            if (!(notice instanceof UpdateNotice.AccessOpens || notice instanceof UpdateNotice.AbstractsGained
-                    || notice instanceof UpdateNotice.ConstructorChains)) {
-                out.add(describe(notice, plan.tier(), Lang::get));
+            switch (notice) {
+                case UpdateNotice.PatchedClass any -> patched++;
+                case UpdateNotice.SetupCarried any -> setup = true;
+                case UpdateNotice.ResourcesChanged resources -> out.add(describe(notice, plan.tier(), Lang::get));
+                case UpdateNotice.AccessOpens any -> { }
+                case UpdateNotice.AbstractsGained any -> { }
+                case UpdateNotice.ConstructorChains any -> { }
+                default -> {
+                    if (plan.tier() == UpdateTier.IN_PLACE) {
+                        out.add(describe(notice, plan.tier(), Lang::get));
+                    }
+                }
             }
+        }
+        if (plan.tier() == UpdateTier.IN_PLACE && patched > 0) {
+            out.add(patched == 1 ? Lang.get("hotwire.update.patched_one")
+                    : Lang.get("hotwire.update.patched", patched));
+        }
+        if (plan.tier() == UpdateTier.IN_PLACE && setup) {
+            out.add(Lang.get("hotwire.update.note.setup_kept", name));
         }
         return out;
     }

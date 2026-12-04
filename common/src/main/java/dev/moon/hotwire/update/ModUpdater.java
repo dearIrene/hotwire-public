@@ -249,7 +249,7 @@ public final class ModUpdater {
                 lines.add(Lang.get("hotwire.update.also", carried.manifest().name(), carried.manifest().version()));
             }
         }
-        lines.addAll(UpdateText.describeLines(whole.plan()));
+        lines.addAll(UpdateText.describeLines(whole.plan(), manifest.name()));
         LOGGER.info("[Hotwire] the update of {} to {}, in full, planned in {} ms: {}", manifest.name(),
                 manifest.version(), (System.nanoTime() - began) / 1_000_000, UpdateText.describeDetails(whole.plan()));
         return UpdatePreview.Ready.of(manifest.name(), this.engine.findIcon(manifest.id(), jar), installed,
