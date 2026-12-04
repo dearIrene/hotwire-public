@@ -50,18 +50,14 @@ public final class LoadedClassBytes {
     }
     private final DefinedClasses definedAs = DEFINED;
 
-    private static final Map<String, Integer> IN_GAME = new ConcurrentHashMap<>();
-
-    private static volatile @Nullable Integer lastLoader;
-    private final Map<String, Integer> definedInGame = IN_GAME;
-
     LoadedClassBytes(Instrumentation instrumentation) {
         this.instrumentation = instrumentation;
     }
 
     public void onLoaded(String internal, byte[] bytes) {
-        this.definedAs.put(internal, bytes);
-        this.loadedAs.add(internal);
+        String name = internal.intern();
+        this.definedAs.put(name, bytes);
+        this.loadedAs.add(name);
     }
 
     public void onDefined(String internal, byte[] bytes) {
@@ -70,8 +66,8 @@ public final class LoadedClassBytes {
                     internal);
             return;
         }
-        this.definedAs.put(internal, bytes);
-        this.definedInGame.remove(internal);
+        this.definedAs.put(internal.intern(), bytes);
+        this.definedAs.forgetInGame(internal);
     }
 
     public static void closeDefined() {
@@ -80,20 +76,11 @@ public final class LoadedClassBytes {
 
     @CanIgnoreReturnValue
     public static boolean recordDefinedInGame(String internal, byte[] bytes, ClassLoader loader) {
-        boolean written = DEFINED.put(internal, bytes);
+        String name = internal.intern();
+        boolean written = DEFINED.put(name, bytes);
 
-        IN_GAME.put(internal, findLoaderNumber(loader));
+        DEFINED.markInGame(name, System.identityHashCode(loader));
         return written;
-    }
-
-    private static Integer findLoaderNumber(ClassLoader loader) {
-        int number = System.identityHashCode(loader);
-        Integer last = lastLoader;
-        if (last == null || last != number) {
-            last = number;
-            lastLoader = last;
-        }
-        return last;
     }
 
     public void onDefinedInGame(String internal, byte[] bytes, ClassLoader loader) {
@@ -105,8 +92,7 @@ public final class LoadedClassBytes {
             return null;
         }
         String name = Type.getInternalName(type);
-        Integer loader = IN_GAME.get(name);
-        return loader != null && loader == System.identityHashCode(type.getClassLoader()) ? DEFINED.find(name) : null;
+        return DEFINED.isInGame(name, System.identityHashCode(type.getClassLoader())) ? DEFINED.find(name) : null;
     }
 
     public byte @Nullable [] findAsLoaded(String internal) {
@@ -115,8 +101,7 @@ public final class LoadedClassBytes {
 
     public byte @Nullable [] findDefinedInGame(Class<?> type) {
         String name = Type.getInternalName(type);
-        Integer loader = this.definedInGame.get(name);
-        return loader != null && loader == System.identityHashCode(type.getClassLoader()) ? this.definedAs.find(name)
+        return this.definedAs.isInGame(name, System.identityHashCode(type.getClassLoader())) ? this.definedAs.find(name)
                 : null;
     }
 
@@ -131,9 +116,8 @@ public final class LoadedClassBytes {
     }
 
     private boolean isDefinitionKnown(Class<?> type, String name) {
-        Integer loader = this.definedInGame.get(name);
         return this.loadedAs.contains(name)
-                || (loader != null && loader == System.identityHashCode(type.getClassLoader()));
+                || this.definedAs.isInGame(name, System.identityHashCode(type.getClassLoader()));
     }
 
     void remember(Class<?> type, byte[] bytes) {
@@ -218,8 +202,7 @@ public final class LoadedClassBytes {
             byte[] known = this.knownBytes.find(name);
             if (known == null) {
                 boolean asLoaded = this.loadedAs.remove(name);
-                Integer loader = this.definedInGame.remove(name);
-                boolean inGame = loader != null && loader == System.identityHashCode(type.getClassLoader());
+                boolean inGame = this.definedAs.takeInGame(name, System.identityHashCode(type.getClassLoader()));
                 known = asLoaded || inGame ? this.definedAs.find(name) : null;
                 if (known != null) {
                     this.knownBytes.putIfAbsent(name, known);

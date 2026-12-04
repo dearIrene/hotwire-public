@@ -34,7 +34,11 @@ final class DefinedClasses {
         volatile @Nullable Path jar;
 
         volatile long sum = -1;
+
+        volatile long inGame;
     }
+
+    private static final long IN_GAME = 1L << 32;
     private final @Nullable Jars jars;
 
     interface Jars {
@@ -57,7 +61,8 @@ final class DefinedClasses {
     private byte @Nullable [] block;
     private int blockLength;
     private long blockAt;
-    private static final int BLOCK = 1 << 20;
+
+    private static final int BLOCK = (1 << 19) - 64;
 
     private boolean writing;
 
@@ -217,6 +222,35 @@ final class DefinedClasses {
                 }
             }
         } catch (IOException e) {
+        }
+    }
+
+    void markInGame(String name, int loader) {
+        Entry of = this.entries.get(name);
+        if (of != null) {
+            of.inGame = IN_GAME | (loader & 0xFFFF_FFFFL);
+        }
+    }
+
+    boolean isInGame(String name, int loader) {
+        Entry of = this.entries.get(name);
+        return of != null && of.inGame == (IN_GAME | (loader & 0xFFFF_FFFFL));
+    }
+
+    boolean takeInGame(String name, int loader) {
+        Entry of = this.entries.get(name);
+        if (of == null) {
+            return false;
+        }
+        long was = of.inGame;
+        of.inGame = 0;
+        return was == (IN_GAME | (loader & 0xFFFF_FFFFL));
+    }
+
+    void forgetInGame(String name) {
+        Entry of = this.entries.get(name);
+        if (of != null) {
+            of.inGame = 0;
         }
     }
 

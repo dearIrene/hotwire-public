@@ -873,11 +873,7 @@ public final class Tripwire {
     }
 
     public static void noteSending(@Nullable String packet) {
-        if (packet == null) {
-            SENDING.remove();
-        } else {
-            SENDING.set(packet);
-        }
+        SENDING.set(packet);
     }
 
     private static List<String> findCallers() {

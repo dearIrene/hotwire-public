@@ -53,8 +53,11 @@ final class SiteInputs {
     }
 
     static void writeNeverSwitched(Set<String> mods, Set<String> mixins) {
+        if (FOLDER == null) {
+            return;
+        }
         mods.forEach(mod -> append("never.txt", "mod\t" + mod));
-        mixins.forEach(mixin -> append("never.txt", "mixin\t" + mixin));
+        mixins.forEach(mixin -> append("never.txt", "mixin\t" + mixin.replace('/', '.')));
     }
 
     static void writeClasses(String mod, Set<String> classes) {

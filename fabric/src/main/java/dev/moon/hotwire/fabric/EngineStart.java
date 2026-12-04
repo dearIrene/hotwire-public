@@ -172,7 +172,7 @@ final class EngineStart {
             Set<String> fixedMixins = new HashSet<>();
             mixins.forEach((id, mod) -> {
                 if (fixed.contains(id)) {
-                    mod.owns().forEach(name -> fixedMixins.add(name.replace('/', '.')));
+                    fixedMixins.addAll(mod.owns());
                 }
             });
             HandlerGuards.leaveHandlersOf(fixed, fixedMixins);

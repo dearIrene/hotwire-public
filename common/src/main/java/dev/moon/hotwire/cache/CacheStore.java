@@ -89,6 +89,8 @@ public final class CacheStore {
     private int start;
     private boolean used;
 
+    private boolean released;
+
     private boolean lost;
     private volatile long bytes;
     private long hits;
@@ -184,7 +186,7 @@ public final class CacheStore {
     public int put(CacheKey key, byte[] value, byte @Nullable [] dictionary) {
         byte[] packed = pack(value, dictionary);
         synchronized (this.lock) {
-            if (this.places.containsKey(key) || this.pending.containsKey(key)) {
+            if (this.released || this.places.containsKey(key) || this.pending.containsKey(key)) {
                 return 0;
             }
             this.pending.put(key, new WaitingEntry(packed,
@@ -273,6 +275,22 @@ public final class CacheStore {
 
     public void flush() {
         this.writeLocked(false);
+    }
+
+    public void release() {
+        synchronized (this.lock) {
+            this.released = true;
+            this.places.clear();
+            for (FileChannel pack : this.packs.values()) {
+                try {
+                    pack.close();
+                } catch (IOException e) {
+                    LOGGER.debug("[Hotwire] a {} pack did not close: {}", this.kind, e.toString());
+                }
+            }
+            this.packs.clear();
+            this.readBuffer = null;
+        }
     }
 
     public void trim() {

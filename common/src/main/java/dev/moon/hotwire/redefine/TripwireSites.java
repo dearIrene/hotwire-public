@@ -64,6 +64,9 @@ public final class TripwireSites {
     }
 
     public static synchronized void packClasses() {
+        if (MOD_BY_CLASS.isEmpty()) {
+            return;
+        }
         ModClassTable made = classTable.makeWith(MOD_BY_CLASS);
         if (made == null) {
             return;

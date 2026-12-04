@@ -298,7 +298,10 @@ public final class SiteCache {
                 + cache.notesDiffering.get() + " with other notes" : "");
         StartTimes.mark(lastSaid);
 
-        Thread.ofPlatform().daemon().name("hotwire-sites-flush").start(cache.store::flush);
+        Thread.ofPlatform().daemon().name("hotwire-sites-flush").start(() -> {
+            cache.store.flush();
+            cache.store.release();
+        });
     }
 
     static final class Fit {

@@ -146,7 +146,7 @@ public final class HandlerGuards {
     }
 
     static boolean isNeverSwitched(String mixin) {
-        return neverSwitchedMixins.contains(mixin);
+        return neverSwitchedMixins.contains(mixin) || neverSwitchedMixins.contains(mixin.replace('.', '/'));
     }
 
     public static void readOriginalsWith(Function<String, byte @Nullable []> reader) {
