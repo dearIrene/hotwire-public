@@ -47,6 +47,8 @@
     "core.server.TickTaskAccessor"
   ],
   "client": [
+    "core.lwjgl.openal.ALC10Mixin",
+    "core.lwjgl.openal.ALC11Mixin",
     "core.client.MinecraftAccessor",
     "core.client.gui.screens.ConnectScreenMixin",
     "core.client.gui.screens.DatapackLoadFailureScreenAccessor",

@@ -11,6 +11,7 @@ import dev.moon.hotwire.engine.EngineGame;
 import dev.moon.hotwire.engine.SettingsScreens;
 import dev.moon.hotwire.fabric.add.WorldReopen;
 import dev.moon.hotwire.fabric.registration.ModLifecycle;
+import dev.moon.hotwire.fabric.registration.SoundDevices;
 import dev.moon.hotwire.fabric.registration.WorldContent;
 import dev.moon.hotwire.fabric.screen.HotwireScreen;
 import dev.moon.hotwire.fabric.screen.ModFileChooser;
@@ -140,6 +141,8 @@ final class EngineGameSide implements EngineGame {
     @Override
     public void markClosing() {
         CrashReports.markClosing();
+
+        SoundDevices.closeOffMods();
     }
 
     @Override
