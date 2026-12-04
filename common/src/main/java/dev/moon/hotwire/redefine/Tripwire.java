@@ -834,10 +834,17 @@ public final class Tripwire {
     }
 
     private static boolean isLoadingFrame(StackTraceElement frame) {
-        String name = frame.getClassName();
+        return isLoadingFrame(frame.getClassName());
+    }
+
+    private static boolean isLoadingFrame(String name) {
         return name.startsWith("dev.moon.hotwire.") || name.startsWith("java.") || name.startsWith("jdk.")
                 || name.startsWith("sun.") || name.startsWith("net.fabricmc.loader.")
                 || name.startsWith("org.spongepowered.");
+    }
+
+    public static boolean isHotwiresOwnLoad() {
+        return StackWalker.getInstance().walk(frames -> frames.allMatch(frame -> isLoadingFrame(frame.getClassName())));
     }
 
     public static boolean hasSeenLoad(String mod, String className) {

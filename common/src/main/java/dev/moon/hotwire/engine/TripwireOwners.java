@@ -28,7 +28,7 @@ final class TripwireOwners {
             if (mod == null || TripwireSites.isArmed(name)) {
                 return null;
             }
-            if (ModTripwire.ARMING.get()) {
+            if (ModTripwire.ARMING.get() || Tripwire.isHotwiresOwnLoad()) {
                 this.owner.loadedWhileArming.put(name.replace('/', '.'), mod);
             } else {
                 Tripwire.onLoading(mod, name);
