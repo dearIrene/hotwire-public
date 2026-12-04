@@ -105,6 +105,8 @@ tasks.withType<Test>().configureEach {
     systemProperty("hotwire.mixinFixtures", mixinFixtures.output.classesDirs.asPath + File.pathSeparator
             + mixinFixtures.output.resourcesDir!!.path)
     dependsOn(mixinFixtures.output)
+
+    inputs.dir("../fabric/src/main").withPathSensitivity(PathSensitivity.RELATIVE)
     val testClasspath = sourceSets.test.get().runtimeClasspath
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dhotwire.testClasspath=" + testClasspath.asPath) })
 }
