@@ -2,6 +2,7 @@ package dev.moon.hotwire.registration;
 
 import com.google.common.collect.MapMaker;
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.jvm.ThreadCost;
 import dev.moon.hotwire.redefine.ClassArrivals;
@@ -119,6 +120,9 @@ public final class FieldReferences {
         WrappedReads.armFor(this.rebuilder, mods);
         LoadedClasses scan = this.findLoadedAhead(mods);
         SwitchTimes.mark("field references: classes");
+        if (Flags.FIND_USERS) {
+            this.sayUsers(mods, on, scan);
+        }
         Map<String, List<Replacement>> planned = new HashMap<>();
         Games.getNow().runOnGameAndWait(() -> planned.putAll(this.plan(mods, on, scan)));
         SwitchTimes.mark("field references: planned");
@@ -425,6 +429,27 @@ public final class FieldReferences {
         String mod = Owners.findModOf(owner);
         return mod == null || (!mod.equals(GameNames.HOTWIRE) && (!Owners.isRecordedMod(mod)
                 || on.test(mod)));
+    }
+
+    private void sayUsers(Collection<String> mods, Predicate<String> on, LoadedClasses scan) {
+        Set<String> theirs = new HashSet<>();
+        mods.forEach(mod -> scan.classesOf().getOrDefault(mod, List.of())
+                .forEach(type -> theirs.add(Type.getInternalName(type))));
+        Map<String, Set<String>> users = new java.util.TreeMap<>();
+        scan.byName().forEach((name, type) -> {
+            String mod = Owners.findModOf(type);
+            if (mod == null || mods.contains(mod) || !on.test(mod) || mod.equals(GameNames.HOTWIRE)) {
+                return;
+            }
+            for (String used : this.findClassesUsed(type, name)) {
+                if (theirs.contains(used)) {
+                    users.computeIfAbsent(mod, any -> new java.util.TreeSet<>()).add(name + " -> " + used);
+                    return;
+                }
+            }
+        });
+        users.forEach((user, how) -> LOGGER.info("[Hotwire] users: {} stays on and its loaded classes name {}'s: {}",
+                user, mods, how));
     }
 
     private LoadedClasses findLoaded(Collection<String> mods) {
