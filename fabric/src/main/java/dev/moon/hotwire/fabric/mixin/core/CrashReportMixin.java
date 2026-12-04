@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric.mixin.core;
 
 import dev.moon.hotwire.engine.AntiCrashOffer;
 import dev.moon.hotwire.fabric.CrashReports;
+import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.report.GameReports;
 import java.nio.file.Path;
 import java.util.List;
@@ -41,6 +42,7 @@ public abstract class CrashReportMixin {
     @Inject(method = "<init>", at = @At("TAIL"))
     private void hotwire$noteReported(CallbackInfo ci) {
         CrashReports.noteReported(this.getException());
+        Causes.dropCatchFrames(this.getException());
     }
 
     @Inject(method = "getDetails(Ljava/lang/StringBuilder;)V", at = @At("HEAD"), require = 0)
