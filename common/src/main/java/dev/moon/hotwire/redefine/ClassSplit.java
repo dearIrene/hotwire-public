@@ -436,6 +436,10 @@ public final class ClassSplit {
         return owner.equals(this.target) ? !this.declared.contains(member) : this.fromElsewhere(owner);
     }
 
+    private static boolean isBridged(String owner, String name, String desc) {
+        return Linker.getOpenings().opens(owner, name, desc);
+    }
+
     private boolean fromElsewhere(String owner) {
         return !owner.equals(this.target) && !getPackageOf(owner).equals(getPackageOf(this.target))
                 && !owner.startsWith("java/") && !owner.startsWith("[");
@@ -530,6 +534,7 @@ public final class ClassSplit {
                                 "(L" + this.target + ";" + field.desc + ")V", ClassSplit.FIELD,
                                         Linker.PUT_FINAL, field.desc));
                     } else if (inSidecar && this.isReachedAsInherited(field.owner, field.name + field.desc)
+                            && !isBridged(field.owner, field.name, field.desc)
                             && (field.getOpcode() == Opcodes.GETFIELD || field.getOpcode() == Opcodes.PUTFIELD)) {
                         boolean get = field.getOpcode() == Opcodes.GETFIELD;
                         String owner = "L" + field.owner + ";";
@@ -542,6 +547,7 @@ public final class ClassSplit {
                 case MethodInsnNode call -> {
                     if (inSidecar && call.getOpcode() == Opcodes.INVOKEVIRTUAL
                             && this.isReachedAsInherited(call.owner, call.name + call.desc)
+                            && !isBridged(call.owner, call.name, call.desc)
                             && !this.addedMethods.containsKey(call.name + call.desc)) {
                         method.instructions.set(call, new InvokeDynamicInsnNode(call.name,
                                 "(L" + call.owner + ";" + call.desc.substring(1), ClassSplit.INHERITED,
