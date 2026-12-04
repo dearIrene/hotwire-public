@@ -51,6 +51,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
@@ -255,18 +256,11 @@ public final class GameReports {
         List<String> messages = new ArrayList<>();
         ClassLoader game = GameReports.class.getClassLoader();
         for (Throwable at : Causes.list(crash)) {
-            boolean near = true;
             String handler = CrashSection.findOwnHandler(at.getStackTrace());
             if (handler != null) {
                 nearThrow.add(handler);
             }
-            for (StackTraceElement frame : at.getStackTrace()) {
-                frames.add(frame.getClassName());
-                if (near) {
-                    nearThrow.add(frame.getClassName());
-                    near = findModOf(frame.getClassName(), game) == null;
-                }
-            }
+            readFrames(at.getStackTrace(), name -> findModOf(name, game) != null, frames, nearThrow);
             messages.add(at.toString());
         }
         GameReports reports = current;
@@ -320,6 +314,27 @@ public final class GameReports {
 
     private static final String CAST_THROUGH = "Cannot cast ";
     private static final String CAST_TO = "cannot be cast to class ";
+
+    private static final Set<String> PASSED_THROUGH = Set.of("dev.moon.hotwire.rebuild.TransformerChain$Link");
+
+    static void readFrames(StackTraceElement[] trace, Predicate<String> isModsCode, Set<String> frames,
+            Set<String> nearThrow) {
+        boolean near = true;
+        boolean first = true;
+        for (StackTraceElement frame : trace) {
+            String type = frame.getClassName();
+            frames.add(type);
+            if (near && (first || !PASSED_THROUGH.contains(type))) {
+                nearThrow.add(type);
+                near = !isModsCode.test(type);
+            }
+            first &= isJdk(type);
+        }
+    }
+
+    private static boolean isJdk(String type) {
+        return type.startsWith("java.") || type.startsWith("jdk.") || type.startsWith("sun.");
+    }
 
     public static void noteEmptied(String owner, String field) {
         GameReports reports = current;
