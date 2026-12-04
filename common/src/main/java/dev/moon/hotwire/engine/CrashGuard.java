@@ -314,6 +314,18 @@ public final class CrashGuard {
     private static volatile long lastSwitchedAt;
     private static final long AFTER_SWITCH_NANOS = TimeUnit.SECONDS.toNanos(30);
 
+    private static @Nullable String findDuckOwner(Throwable thrown) {
+        String duck = GameReports.findDuckCastOf(thrown);
+        if (duck == null) {
+            return null;
+        }
+        try {
+            return Owners.findModOf(Class.forName(duck, false, CrashGuard.class.getClassLoader()));
+        } catch (ClassNotFoundException | LinkageError e) {
+            return null;
+        }
+    }
+
     private static @Nullable String findModBehind(Throwable thrown) {
         String broke = DataPackFaults.findModOf(CrashGuard::canLeave);
         if (broke != null) {
@@ -322,6 +334,10 @@ public final class CrashGuard {
         String unapplied = findUnappliedMixinOwner(thrown);
         if (unapplied != null) {
             return unapplied;
+        }
+        String ducked = findDuckOwner(thrown);
+        if (ducked != null) {
+            return ducked;
         }
         String merged = findMergedOwner(thrown);
         if (merged != null) {

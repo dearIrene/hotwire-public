@@ -488,7 +488,7 @@ public final class Linker {
         return object != null && DuckCalls.carries(duck, object.getClass());
     }
 
-    static boolean carriesClass(String duck, Class<?> type) {
+    public static boolean carriesClass(String duck, Class<?> type) {
         for (Class<?> container : DUCKS.getOrDefault(duck, Set.of())) {
             if (container.isAssignableFrom(type)) {
                 return true;

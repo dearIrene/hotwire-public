@@ -5,6 +5,7 @@ import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.engine.WorldContentRecord;
 import dev.moon.hotwire.plan.SwitchPlan;
+import dev.moon.hotwire.redefine.Linker;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.store.OutdatedNotice;
 import dev.moon.hotwire.switching.ModSwitcher;
@@ -270,11 +271,55 @@ public final class GameReports {
         }
         GameReports reports = current;
         String read = reports == null ? null : reports.findEmptiedRead(crash, game);
-        boolean isNull = Causes.findInnermost(crash) instanceof NullPointerException;
-        return describeTrace(frames, nearThrow, messages, read != null && isNull ? "Hotwire emptied " + read
-                + ", and the code that threw reads it" : null, read != null && !isNull
+        Throwable innermost = Causes.findInnermost(crash);
+        boolean isNull = innermost instanceof NullPointerException;
+        String duck = findDuckCastOf(crash);
+        String proof = read != null && isNull ? "Hotwire emptied " + read + ", and the code that threw reads it"
+                : duck != null ? "Hotwire gave loaded classes " + duck + " in a sidecar, and a cast to it was not"
+                        + " bridged" : null;
+        return describeTrace(frames, nearThrow, messages, proof, read != null && !isNull
                 ? List.of("the code that threw reads " + read + ", which Hotwire emptied") : List.of());
     }
+
+    public static @Nullable String findDuckCastOf(Throwable crash) {
+        String[] cast = findCast(Causes.findInnermost(crash));
+        if (cast == null) {
+            return null;
+        }
+        String duck = cast[1].replace('.', '/');
+        if (!Linker.getEverDucks().contains(duck)) {
+            return null;
+        }
+        try {
+            Class<?> type = Class.forName(cast[0], false, GameReports.class.getClassLoader());
+            return Linker.carriesClass(duck, type) ? cast[1] : null;
+        } catch (ClassNotFoundException | LinkageError e) {
+            return null;
+        }
+    }
+
+    static String @Nullable [] findCast(Throwable thrown) {
+        String message = thrown instanceof ClassCastException ? thrown.getMessage() : null;
+        if (message == null) {
+            return null;
+        }
+        if (message.startsWith(CAST_THROUGH)) {
+            int to = message.indexOf(" to ", CAST_THROUGH.length());
+            return to < 0 ? null : new String[] {message.substring(CAST_THROUGH.length(), to),
+                    message.substring(to + " to ".length()).trim()};
+        }
+        int at = message.indexOf(CAST_TO);
+        if (!message.startsWith("class ") || at < 0) {
+            return null;
+        }
+        int from = at + CAST_TO.length();
+        int end = message.indexOf(' ', from);
+        return new String[] {message.substring("class ".length(), at - 1),
+                end < 0 ? message.substring(from) : message.substring(from, end)};
+    }
+
+    private static final String CAST_THROUGH = "Cannot cast ";
+    private static final String CAST_TO = "cannot be cast to class ";
 
     public static void noteEmptied(String owner, String field) {
         GameReports reports = current;
