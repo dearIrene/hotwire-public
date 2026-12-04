@@ -45,25 +45,41 @@ final class FinalReaders {
         return read;
     }
 
+    static Map<String, Set<String>> findNamedThrough(Map<Class<?>, Set<String>> byClass, Class<?>[] loaded) {
+        Map<String, Set<String>> fields = new HashMap<>();
+        byClass.forEach((owner, names) -> fields.computeIfAbsent(Type.getInternalName(owner), name -> new HashSet<>())
+                .addAll(names));
+        Class<?>[] owners = byClass.keySet().toArray(Class<?>[]::new);
+        for (Class<?> type : loaded) {
+            for (Class<?> owner : owners) {
+                if (type != owner && !type.isArray() && owner.isAssignableFrom(type)) {
+                    fields.computeIfAbsent(Type.getInternalName(type), name -> new HashSet<>()).addAll(byClass.get(owner));
+                }
+            }
+        }
+        return fields;
+    }
+
     static void refresh(Instrumentation instrumentation, @Nullable ConstantPools pools, Set<Field> written,
             Set<Class<?>> refused) {
         if (written.isEmpty()) {
             return;
         }
         long began = System.nanoTime();
-        Map<String, Set<String>> fields = new HashMap<>();
+        Map<Class<?>, Set<String>> byClass = new HashMap<>();
         Set<Class<?>> readers = new LinkedHashSet<>();
         for (Field field : written) {
             readers.addAll(Arrays.asList(field.getDeclaringClass().getNestMembers()));
 
             if (!Modifier.isPrivate(field.getModifiers())) {
-                fields.computeIfAbsent(Type.getInternalName(field.getDeclaringClass()), owner -> new HashSet<>())
-                        .add(field.getName());
+                byClass.computeIfAbsent(field.getDeclaringClass(), owner -> new HashSet<>()).add(field.getName());
             }
         }
         ClassLoader game = FinalReaders.class.getClassLoader();
-        if (pools != null && !fields.isEmpty()) {
-            readers.addAll(Arrays.<Class<?>>stream(LoadedClassList.of(instrumentation)).parallel()
+        if (pools != null && !byClass.isEmpty()) {
+            Class<?>[] loaded = LoadedClassList.of(instrumentation);
+            Map<String, Set<String>> fields = findNamedThrough(byClass, loaded);
+            readers.addAll(Arrays.<Class<?>>stream(loaded).parallel()
                     .filter(type -> isRead(type, game, instrumentation) && pools.namesField(type, fields))
                     .toList());
         }

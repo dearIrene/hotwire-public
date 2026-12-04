@@ -76,6 +76,9 @@ public final class ClassFacts {
         if (size < 0 || bytes.length != size) {
             return false;
         }
+        if ((DefinedClasses.findSum(bytes) & 0xFFFF_FFFFL) == crc) {
+            return true;
+        }
         CRC32 sum = new CRC32();
         sum.update(bytes);
         return sum.getValue() == crc;
