@@ -9,13 +9,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = ALC11.class, remap = false)
 public abstract class ALC11Mixin {
-    @Inject(method = "nalcCaptureOpenDevice", at = @At("RETURN"))
+    @Inject(method = "nalcCaptureOpenDevice", at = @At("RETURN"), require = 0)
     private static void hotwire$noteOpened(long name, int frequency, int format, int samples,
             CallbackInfoReturnable<Long> info) {
         SoundDevices.noteOpened(info.getReturnValueJ(), true);
     }
 
-    @Inject(method = "alcCaptureCloseDevice", at = @At("HEAD"))
+    @Inject(method = "alcCaptureCloseDevice", at = @At("HEAD"), require = 0)
     private static void hotwire$noteClosed(long device, CallbackInfoReturnable<Boolean> info) {
         SoundDevices.noteClosed(device);
     }
