@@ -181,6 +181,7 @@ public final class LoaderModList {
         }
     }
 
+    @SuppressWarnings("ReferenceEquality")
     private static void carryMetadata(ModContainerImpl old, LoaderModMetadata now) {
         Object was = old.getMetadata();
         if (was == now || was.getClass() != now.getClass()) {
