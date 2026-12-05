@@ -2,6 +2,7 @@ package dev.moon.hotwire.add;
 
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jvm.PrivateField;
+import dev.moon.hotwire.redefine.FinalWrites;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Constructor;
@@ -143,6 +144,7 @@ public final class LoaderModList {
         synchronized (loader) {
             HiddenMod hidden = HIDDEN.get(id);
             if (hidden != null) {
+                carryMetadata(hidden.container(), metadata);
                 copyChildren(hidden.container(), container);
                 HIDDEN.put(id, new HiddenMod(container, findHiddenEntries(hidden, container, metadata, adapters)));
                 ANY_HIDDEN.set(true);
@@ -152,6 +154,7 @@ public final class LoaderModList {
             ModContainerImpl old = byId.get(id);
             int at = old == null ? -1 : mods.indexOf(old);
             if (old != null) {
+                carryMetadata(old, metadata);
                 copyChildren(old, container);
             }
             if (old != null && at >= 0) {
@@ -173,6 +176,27 @@ public final class LoaderModList {
                         LOGGER.warn("[Hotwire] the loader could not take the new {} entrypoint {} of {}", key,
                                 entrypoint.getValue(), id, e);
                     }
+                }
+            }
+        }
+    }
+
+    private static void carryMetadata(ModContainerImpl old, LoaderModMetadata now) {
+        Object was = old.getMetadata();
+        if (was == now || was.getClass() != now.getClass()) {
+            return;
+        }
+        for (Class<?> type = now.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers())) {
+                    continue;
+                }
+                try {
+                    field.setAccessible(true);
+                    FinalWrites.write(field, was, field.get(now));
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    LOGGER.info("[Hotwire] {} keeps its old {} after the update: {}", now.getId(), field.getName(),
+                            e.toString());
                 }
             }
         }
