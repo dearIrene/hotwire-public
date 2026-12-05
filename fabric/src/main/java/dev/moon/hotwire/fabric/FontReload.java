@@ -3,6 +3,8 @@ package dev.moon.hotwire.fabric;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.Fields;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -14,6 +16,7 @@ import java.util.concurrent.TimeoutException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.font.FontManager;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleReloadInstance;
 import net.minecraft.util.Unit;
 import org.jspecify.annotations.Nullable;
@@ -37,7 +40,7 @@ final class FontReload {
         long began = System.nanoTime();
         try {
             Executor applying = task -> game.execute(() -> Tripwire.expect(closing, task));
-            SimpleReloadInstance.create(OffPacks.leaveOut(game.getResourceManager()), List.of(fonts),
+            SimpleReloadInstance.create(makePlain(OffPacks.leaveOut(game.getResourceManager())), List.of(fonts),
                     ForkJoinPool.commonPool(),
                     applying, CompletableFuture.completedFuture(Unit.INSTANCE),
                             false).done().get(ResourceReload.WAIT.toMillis(),
@@ -50,6 +53,17 @@ final class FontReload {
             LOGGER.warn("[Hotwire] the fonts could not be made again ({}); the game reloads its resources", why, e);
             ResourceReload.run(why);
         }
+    }
+
+    private static ResourceManager makePlain(ResourceManager resources) {
+        return (ResourceManager) Proxy.newProxyInstance(ResourceManager.class.getClassLoader(),
+                new Class<?>[] {ResourceManager.class}, (proxy, method, args) -> {
+                    try {
+                        return method.invoke(resources, args);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
     }
 
     static @Nullable FontManager findFontManager() {
