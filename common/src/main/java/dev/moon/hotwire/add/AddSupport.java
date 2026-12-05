@@ -101,7 +101,7 @@ public final class AddSupport implements ModAdder.Engine {
     public Path findRunCopy(Path jar) throws IOException {
         Path picked = jar.toAbsolutePath().normalize();
         if (picked.startsWith(this.folders.mods().toAbsolutePath().normalize())
-                || picked.startsWith(this.addedJarsFolder.toAbsolutePath().normalize())) {
+                || picked.startsWith(this.addedJarsFolder.getParent().toAbsolutePath().normalize())) {
             return jar;
         }
         Path copy = this.addedJarsFolder.resolve(RUN_COPIES).resolve(FileHashes.findSha256(picked).substring(0, 16))

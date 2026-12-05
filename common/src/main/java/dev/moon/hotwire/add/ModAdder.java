@@ -189,6 +189,15 @@ public final class ModAdder {
     private final AddGame game;
     private final Reloads reloads = Games.getNow().getReloads();
 
+    public Path findRunCopy(Path jar) {
+        try {
+            return this.engine.findRunCopy(jar);
+        } catch (IOException e) {
+            LOGGER.warn("[Hotwire] {} runs from where it lies, not copied: {}", jar.getFileName(), e.toString());
+            return jar;
+        }
+    }
+
     public ModAdder(Engine engine, AddGame game) {
         this.engine = engine;
         this.game = game;
@@ -766,12 +775,7 @@ public final class ModAdder {
 
         for (Map.Entry<String, Part> one : parts.entrySet()) {
             Part part = one.getValue();
-            try {
-                one.setValue(new Part(this.engine.findRunCopy(part.path()), part.jar()));
-            } catch (IOException e) {
-                LOGGER.warn("[Hotwire] {} runs from where it lies, not copied: {}", part.path().getFileName(),
-                        e.toString());
-            }
+            one.setValue(new Part(this.findRunCopy(part.path()), part.jar()));
         }
         this.engine.showAddStep(1);
         CarriedLibraries asked = this.carriedLibraries;
