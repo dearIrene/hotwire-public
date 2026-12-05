@@ -146,6 +146,8 @@ public final class ModAdder {
 
         Path getAddedJarsFolder();
 
+        Path findRunCopy(Path jar) throws IOException;
+
         boolean isInWorld();
     }
 
@@ -761,6 +763,16 @@ public final class ModAdder {
         }
         String name = parts.values().stream().reduce((first, second) -> second).orElseThrow().jar().manifest().name();
         List<ModJar> jars = parts.values().stream().map(Part::jar).toList();
+
+        for (Map.Entry<String, Part> one : parts.entrySet()) {
+            Part part = one.getValue();
+            try {
+                one.setValue(new Part(this.engine.findRunCopy(part.path()), part.jar()));
+            } catch (IOException e) {
+                LOGGER.warn("[Hotwire] {} runs from where it lies, not copied: {}", part.path().getFileName(),
+                        e.toString());
+            }
+        }
         this.engine.showAddStep(1);
         CarriedLibraries asked = this.carriedLibraries;
         if (asked != null && !ready.libraries().isEmpty()) {

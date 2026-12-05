@@ -60,6 +60,7 @@ public final class AddSupport implements ModAdder.Engine {
     private final SwitchApplier.Game classes;
     private final GameReports reports;
     private final Path addedJarsFolder;
+    private static final String RUN_COPIES = "run";
     private final UpdateFolders folders;
     private final UpdateQueue queue;
     private final ModAdder adder;
@@ -87,10 +88,46 @@ public final class AddSupport implements ModAdder.Engine {
         this.classes = classes;
         this.reports = reports;
         this.addedJarsFolder = gameDir.resolve("hotwire").resolve("added");
+        clearRunCopies(this.addedJarsFolder.resolve(RUN_COPIES));
         this.folders = folders;
         this.queue = queue;
         this.game = game;
         this.adder = new ModAdder(this, game);
+    }
+
+    @Override
+    public Path findRunCopy(Path jar) throws IOException {
+        Path picked = jar.toAbsolutePath().normalize();
+        if (picked.startsWith(this.folders.mods().toAbsolutePath().normalize())
+                || picked.startsWith(this.addedJarsFolder.toAbsolutePath().normalize())) {
+            return jar;
+        }
+        Path copy = this.addedJarsFolder.resolve(RUN_COPIES).resolve(FileHashes.findSha256(picked).substring(0, 16))
+                .resolve(String.valueOf(picked.getFileName()));
+        if (!Files.isRegularFile(copy)) {
+            Files.createDirectories(copy.getParent());
+            Path part = copy.resolveSibling(copy.getFileName() + ".part");
+            Files.copy(picked, part, StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.moveInto(part, copy);
+        }
+        return copy;
+    }
+
+    private static void clearRunCopies(Path folder) {
+        if (!Files.isDirectory(folder)) {
+            return;
+        }
+        try (var all = Files.walk(folder)) {
+            for (Path one : all.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                try {
+                    Files.deleteIfExists(one);
+                } catch (IOException e) {
+                    LOGGER.debug("[Hotwire] {} stays: {}", one, e.toString());
+                }
+            }
+        } catch (IOException e) {
+            LOGGER.debug("[Hotwire] the run copies of earlier sessions stay: {}", e.toString());
+        }
     }
 
     public AddPreview preview(Path jar) {
@@ -167,6 +204,9 @@ public final class AddSupport implements ModAdder.Engine {
             ModManifest manifest = ModJarReader.read(jar).manifest();
 
             if (Files.exists(target) && !Files.isSameFile(target, jar)) {
+                if (Files.mismatch(target, jar) == -1) {
+                    return "";
+                }
                 ModManifest there = JarLookup.findManifest(target);
                 if (there != null && there.id().equals(manifest.id())) {
                     return " A file named " + jar.getFileName() + " is in your mods folder already, so its jar was"
