@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.fabric.CrashReports;
+import dev.moon.hotwire.fabric.FirstMenu;
 import dev.moon.hotwire.fabric.FrameRecovery;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.PackChoices;
@@ -51,6 +52,7 @@ public abstract class MinecraftMixin {
     private void hotwire$catchFrameThrow(Minecraft game, boolean advance, Operation<Void> original) {
         GameParts.getHoldWork().runAtFrameEdge();
         GameParts.getDisconnects().tellAtFrame(game);
+        FirstMenu.check();
 
         FrameRecovery.leaveIfHalfJoined(game);
         try {
