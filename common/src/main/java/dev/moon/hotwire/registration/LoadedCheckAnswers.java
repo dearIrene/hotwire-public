@@ -116,8 +116,8 @@ final class LoadedCheckAnswers {
 
     private void readGuards(List<Class<?>> lookers) {
         for (Class<?> type : lookers) {
-            if (ElementLook.isLooking()) {
-                ElementLook.stopIfAsked();
+            if (ElementLook.isLooking() && ElementLook.isStopAsked()) {
+                return;
             }
             String own = Owners.findModOf(type);
             for (FieldSlots.Slot field : Fields.getReferenceFields(type, true)) {
