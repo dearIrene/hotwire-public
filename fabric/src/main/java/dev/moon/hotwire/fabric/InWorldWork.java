@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric;
 import dev.moon.hotwire.concurrent.AheadWork;
 import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.engine.JvmParts;
+import dev.moon.hotwire.seam.Games;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -28,7 +29,9 @@ final class InWorldWork {
                 }
             };
             if (AheadWork.isLookEarly()) {
-                look.run();
+                if (!Games.getNow().isPlaying()) {
+                    look.run();
+                }
             } else {
                 AheadWork.runWhenAsked("look in a world", look);
             }
