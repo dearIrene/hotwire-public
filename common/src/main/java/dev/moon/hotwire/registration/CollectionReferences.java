@@ -728,18 +728,76 @@ final class CollectionReferences implements FixedLists.Walk {
                 && mod.equals(Owners.findModOrShipper(item.getClass()));
     }
 
-    private boolean isFiledUnderAnother(@Nullable Object key, Object element) {
+    private @Nullable Map<String, List<String>> fileUnderOthers(@Nullable Object key, Object element,
+            @Nullable Map<String, List<String>> filed) {
         if (!ElementLook.isLooking() || !(key instanceof String name) || ValueOwners.isPlain(element)
                 || !Wrappers.isOfAnotherMod(element.getClass())) {
-            return false;
+            return filed;
         }
         String own = Owners.findModOrShipper(element.getClass());
+        Map<String, List<String>> found = filed;
         for (String mod : this.owners.getNames().findAll(name)) {
             if (!mod.equals(own)) {
-                return true;
+                if (found == null) {
+                    found = new HashMap<>();
+                }
+                found.computeIfAbsent(mod, any -> new ArrayList<>()).add(name);
             }
         }
-        return false;
+        return found;
+    }
+
+    private void noteFiledUnder(Map<Object, Object> entries, Map<String, List<String>> filed) {
+        filed.forEach((mod, keys) -> this.takeOrNote(mod, Set.of(mod), ElementTakes.askWeak(entries, one -> mod),
+                new FiledEntries(entries, mod, Set.copyOf(keys)), null, null));
+    }
+
+    private final class FiledEntries implements ElementTakes.TwoStepTake, Consumer<String> {
+        private final WeakReference<Map<Object, Object>> map;
+        private final String mod;
+        private final Set<String> keys;
+        private @Nullable List<Map.Entry<Object, Object>> asked;
+
+        FiledEntries(Map<Object, Object> map, String mod, Set<String> keys) {
+            this.map = new WeakReference<>(map);
+            this.mod = mod;
+            this.keys = keys;
+        }
+
+        @Override
+        public void askAhead() {
+            this.asked = this.findTaken();
+        }
+
+        private @Nullable List<Map.Entry<Object, Object>> findTaken() {
+            Map<Object, Object> now = this.map.get();
+            if (now == null) {
+                return null;
+            }
+            List<Map.Entry<Object, Object>> taken = new ArrayList<>();
+            for (Map.Entry<Object, Object> entry : Wrappers.copyEntries(now)) {
+                Object value = entry.getValue();
+                if (entry.getKey() instanceof String key && value != null && this.keys.contains(key)
+                        && this.mod.equals(CollectionReferences.this.owners.findOwnerOfEntry(key, value, false))) {
+                    taken.add(entry);
+                }
+            }
+            return taken;
+        }
+
+        @Override
+        public void accept(String owner) {
+            List<Map.Entry<Object, Object>> found = this.asked != null ? this.asked : this.findTaken();
+            this.asked = null;
+            Map<Object, Object> now = this.map.get();
+            if (now == null || found == null) {
+                return;
+            }
+            for (Map.Entry<Object, Object> entry : found) {
+                ElementTakes.takeFromMap(now, entry.getKey(), entry.getValue(),
+                        CollectionReferences.this.getRemovalsOf(owner));
+            }
+        }
     }
 
     private static boolean isCarrier(String statics, Object item) {
@@ -1165,19 +1223,21 @@ final class CollectionReferences implements FixedLists.Walk {
                 }
                 case Map<?, ?> map when map.size() <= LookRoots.LARGEST -> {
                     Map<Object, Object> entries = (Map<Object, Object>) map;
+                    Map<String, List<String>> filed = null;
                     for (Map.Entry<Object, Object> entry : Wrappers.copyEntries(entries)) {
                         Object key = entry.getKey();
                         Object element = entry.getValue();
                         if (element != null && (key == null || ValueOwners.isPlain(key))
-                                && this.isOwnPlainByClass(element) && !this.isFiledUnderAnother(key, element)) {
+                                && this.isOwnPlainByClass(element)) {
+                            filed = this.fileUnderOthers(key, element, filed);
                             this.report.countOwnLeft();
                             continue;
                         }
                         String mod = this.owners.findOwnerOfEntry(key, element, this.inSmall);
 
                         if (mod != null && element != null && this.isOwnPlain(mod, element)
-                                && (key == null || ValueOwners.isPlain(key) || this.isOwnPlain(mod, key))
-                                && !this.isFiledUnderAnother(key, element)) {
+                                && (key == null || ValueOwners.isPlain(key) || this.isOwnPlain(mod, key))) {
+                            filed = this.fileUnderOthers(key, element, filed);
                             this.report.countOwnLeft();
                             continue;
                         }
@@ -1227,6 +1287,9 @@ final class CollectionReferences implements FixedLists.Walk {
                                 && Wrappers.isOfAnotherMod(element.getClass())) {
                             this.lookInto(element);
                         }
+                    }
+                    if (filed != null) {
+                        this.noteFiledUnder(entries, filed);
                     }
                 }
                 default -> { }
