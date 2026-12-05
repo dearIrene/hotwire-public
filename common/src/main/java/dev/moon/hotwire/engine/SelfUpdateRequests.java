@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -28,7 +29,8 @@ final class SelfUpdateRequests {
     private final EngineGame units;
     private final Tasks tasks;
 
-    private boolean toldInChat;
+    private long toldInChatAt;
+    private static final long TELL_AGAIN_AFTER = TimeUnit.MINUTES.toNanos(5);
 
     private @Nullable Supplier<List<PendingChange>> waiting;
 
@@ -64,12 +66,13 @@ final class SelfUpdateRequests {
     void showInChat() {
         UrgentUpdate urgent = EngineApi.isUrgentSilenced() ? null : this.units.findUrgent();
         String newer = this.findNewer();
-        if (this.toldInChat || (newer.isEmpty() && urgent == null)
+        boolean toldLately = this.toldInChatAt != 0 && System.nanoTime() - this.toldInChatAt < TELL_AGAIN_AFTER;
+        if (toldLately || (newer.isEmpty() && urgent == null)
                 || !this.units.showUpdateInChat(urgent != null ? urgent.version() : newer, urgent != null)) {
             this.start();
             return;
         }
-        this.toldInChat = true;
+        this.toldInChatAt = System.nanoTime();
     }
 
     String findNewer() {
