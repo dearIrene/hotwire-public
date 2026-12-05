@@ -728,6 +728,20 @@ final class CollectionReferences implements FixedLists.Walk {
                 && mod.equals(Owners.findModOrShipper(item.getClass()));
     }
 
+    private boolean isFiledUnderAnother(@Nullable Object key, Object element) {
+        if (!ElementLook.isLooking() || !(key instanceof String name) || ValueOwners.isPlain(element)
+                || !Wrappers.isOfAnotherMod(element.getClass())) {
+            return false;
+        }
+        String own = Owners.findModOrShipper(element.getClass());
+        for (String mod : this.owners.getNames().findAll(name)) {
+            if (!mod.equals(own)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean isCarrier(String statics, Object item) {
         return statics.equals(Owners.findShippedBy(item.getClass())) && !ModPolicy.isStaying(statics);
     }
@@ -1155,14 +1169,15 @@ final class CollectionReferences implements FixedLists.Walk {
                         Object key = entry.getKey();
                         Object element = entry.getValue();
                         if (element != null && (key == null || ValueOwners.isPlain(key))
-                                && this.isOwnPlainByClass(element)) {
+                                && this.isOwnPlainByClass(element) && !this.isFiledUnderAnother(key, element)) {
                             this.report.countOwnLeft();
                             continue;
                         }
                         String mod = this.owners.findOwnerOfEntry(key, element, this.inSmall);
 
                         if (mod != null && element != null && this.isOwnPlain(mod, element)
-                                && (key == null || ValueOwners.isPlain(key) || this.isOwnPlain(mod, key))) {
+                                && (key == null || ValueOwners.isPlain(key) || this.isOwnPlain(mod, key))
+                                && !this.isFiledUnderAnother(key, element)) {
                             this.report.countOwnLeft();
                             continue;
                         }
