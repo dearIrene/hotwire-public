@@ -1,6 +1,9 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.config.Flags;
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.seam.Game;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -12,13 +15,18 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class Wrappers {
+    private static final Logger LOGGER = LoggerFactory.getLogger(Wrappers.class);
+
     private static final int ELEMENTS = 64;
 
     private static final int NONE_OPEN = Integer.MAX_VALUE;
@@ -35,6 +43,9 @@ public final class Wrappers {
 
     private int asked;
     private long lookedAt;
+
+    private long inertPassed;
+    private int inertWrong;
     private int overBudget;
     private int budget;
 
@@ -312,7 +323,19 @@ public final class Wrappers {
                 if (asked && isRegistry(inside)) {
                     continue;
                 }
-                rests = Math.min(rests, this.reach(inside, known));
+                boolean inert = isInert(inside);
+                if (inert) {
+                    this.inertPassed++;
+                    if (!Flags.SHADOW_INERT) {
+                        continue;
+                    }
+                }
+                int rest = this.reach(inside, known);
+                if (inert && (this.reached || rest != NONE_OPEN) && this.inertWrong++ < 20) {
+                    LOGGER.warn("[Hotwire] a {} passed by as reaching nothing reached {}",
+                            Objects.requireNonNull(inside).getClass().getName(), this.reached ? this.reachedMod : rest);
+                }
+                rests = Math.min(rests, rest);
                 if (this.reached) {
                     return NONE_OPEN;
                 }
@@ -326,6 +349,25 @@ public final class Wrappers {
     static boolean isRegistry(@Nullable Object inside) {
         return inside instanceof Collection<?> || inside instanceof Map<?, ?>;
     }
+
+    static boolean isInert(@Nullable Object value) {
+        if (value == null || value instanceof Class<?>) {
+            return true;
+        }
+        if (value instanceof Enum<?> constant) {
+            return !isOfAMod(constant.getDeclaringClass());
+        }
+        return ValueOwners.isPlain(value) || INERT.get(value.getClass());
+    }
+
+    private static final ClassMemo<Boolean> INERT = new ClassMemo<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            return !type.isHidden() && !Collection.class.isAssignableFrom(type) && !Map.class.isAssignableFrom(type)
+                    && !Object[].class.isAssignableFrom(type) && !isOfAMod(type)
+                    && !ClassKinds.isClass(type, Game.ID | Game.KEY);
+        }
+    };
 
     private static volatile Function<String, Set<String>> targetsOf = mod -> Set.of();
 
@@ -628,8 +670,9 @@ public final class Wrappers {
 
     String describe() {
         return this.asked + " asked whether another mod's object is there for them, " + this.lookedAt
-                + " objects looked through" + (this.overBudget > 0 ? ", " + this.overBudget + " stopped at "
-                + BUDGET + " objects" : "");
+                + " objects looked through, " + this.inertPassed + " values passed by by class"
+                + (Flags.SHADOW_INERT ? " (" + this.inertWrong + " of them reached)" : "")
+                + (this.overBudget > 0 ? ", " + this.overBudget + " stopped at " + BUDGET + " objects" : "");
     }
 
     static boolean isOfAMod(Object value) {
