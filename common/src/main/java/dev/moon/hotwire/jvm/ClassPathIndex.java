@@ -435,6 +435,18 @@ public final class ClassPathIndex implements Function<String, @Nullable URL>, Au
         }
     }
 
+    public static List<String> listClasses(Path jar) {
+        List<String> names = new ArrayList<>();
+
+        try (JarFile file = new JarFile(jar.toFile(), false, ZipFile.OPEN_READ, JarFile.runtimeVersion())) {
+            file.versionedStream().map(JarEntry::getName)
+                    .filter(name -> name.endsWith(".class") && !name.startsWith("META-INF/"))
+                    .forEach(name -> names.add(name.substring(0, name.length() - ".class".length())));
+        } catch (IOException e) {
+        }
+        return names;
+    }
+
     public static void onLeaving(Consumer<Path> listener) {
         LEAVING.add(listener);
     }

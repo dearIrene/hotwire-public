@@ -43,6 +43,11 @@ public final class LoadedClassBytes {
         public byte @Nullable [] read(String name, Path jar) {
             return ClassPathIndex.read(name + ".class", jar);
         }
+
+        @Override
+        public Collection<String> list(Path jar) {
+            return ClassPathIndex.listClasses(jar);
+        }
     });
 
     static {
@@ -66,7 +71,7 @@ public final class LoadedClassBytes {
                     internal);
             return;
         }
-        this.definedAs.put(internal.intern(), bytes);
+        this.definedAs.put(internal, bytes);
         this.definedAs.forgetInGame(internal);
     }
 
@@ -76,10 +81,9 @@ public final class LoadedClassBytes {
 
     @CanIgnoreReturnValue
     public static boolean recordDefinedInGame(String internal, byte[] bytes, ClassLoader loader) {
-        String name = internal.intern();
-        boolean written = DEFINED.put(name, bytes);
+        boolean written = DEFINED.put(internal, bytes);
 
-        DEFINED.markInGame(name, System.identityHashCode(loader));
+        DEFINED.markInGame(internal, System.identityHashCode(loader));
         return written;
     }
 
