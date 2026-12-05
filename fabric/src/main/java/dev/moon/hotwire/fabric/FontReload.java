@@ -46,7 +46,7 @@ final class FontReload {
             Minecraft.getInstance().execute(ResourceReload::layOutChat);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (ExecutionException | TimeoutException e) {
+        } catch (ExecutionException | TimeoutException | RuntimeException e) {
             LOGGER.warn("[Hotwire] the fonts could not be made again ({}); the game reloads its resources", why, e);
             ResourceReload.run(why);
         }
