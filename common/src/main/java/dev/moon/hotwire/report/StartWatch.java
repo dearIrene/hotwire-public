@@ -18,11 +18,15 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +36,7 @@ public final class StartWatch {
     private static final long WAIT_MS = Flags.START_WATCH_MILLIS;
     private static final int MOST_FILE_BYTES = 16 << 20;
     private static final int CRASHES = 3;
+    private static final Set<String> NOT_MODS = Set.of("minecraft", "java", "fabricloader", "mixinextras");
     private static volatile Instant began = Instant.EPOCH;
     private static volatile boolean reached;
     private static volatile boolean written;
@@ -174,7 +179,9 @@ public final class StartWatch {
             if (slow) {
                 LOGGER.info("[Hotwire] {}; a report is kept ready in case it never does", why);
             } else {
-                LOGGER.error("[Hotwire] {}: everything that says why is in {}", why, zip);
+                String cause = describeCause(game);
+                LOGGER.error("[Hotwire] {}: everything that says why is in {}{}", why, zip,
+                        cause == null ? "" : "\n" + cause);
             }
         } catch (IOException | RuntimeException e) {
             LOGGER.error("[Hotwire] {}, and the start report could not be written", why, e);
@@ -187,6 +194,10 @@ public final class StartWatch {
         StringBuilder out = new StringBuilder();
         out.append("Hotwire start report\n").append(why).append(", at ").append(Instant.now()).append('\n');
         out.append("Started ").append(began).append("\n\n");
+        String cause = slow ? null : describeCause(game);
+        if (cause != null) {
+            out.append(cause).append("\n\n");
+        }
         for (String key : List.of("java.version", "java.vendor", "java.vm.name", "os.name", "os.version", "os.arch")) {
             out.append(key).append(": ").append(System.getProperty(key)).append('\n');
         }
@@ -283,6 +294,13 @@ public final class StartWatch {
                         zip);
                 return;
             }
+
+            StartCause cause = game == null ? null : findCause(game);
+            if (cause != null && cause.isOtherMods()) {
+                LOGGER.info("[Hotwire] {}: {} stopped it ({}); not Hotwire's, so it shows no window. Its report: {}",
+                        why, describeMod(Objects.requireNonNull(cause.mod())), cause.thrown(), zip);
+                return;
+            }
         } catch (RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] the failed start's own window could not be shown", e);
         }
@@ -298,6 +316,74 @@ public final class StartWatch {
                 Thread.currentThread().interrupt();
             }
         }
+    }
+
+    private static @Nullable StartCause findCause(Path game) {
+        StringBuilder text = new StringBuilder(read(game.resolve("logs").resolve("latest.log")));
+        for (Path crash : list(game.resolve("crash-reports"))) {
+            if (findModified(crash).isAfter(began)) {
+                text.append('\n').append(read(crash));
+            }
+        }
+        return StartCause.find(text.toString(), StartWatch::findModOf);
+    }
+
+    static @Nullable String describeCause(Path game) {
+        StartCause cause;
+        try {
+            cause = findCause(game);
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+        if (cause == null) {
+            return null;
+        }
+        StringBuilder said = new StringBuilder("What stopped it: ");
+        String mod = cause.mod();
+        said.append(mod != null ? describeMod(mod) : cause.named().isEmpty() ? "no mod's code is in the crash"
+                : "no mod's code is in the crash; its words name " + String.join(", ", cause.named()));
+        said.append("\n  ").append(cause.thrown());
+        if (cause.isOtherVersion()) {
+            said.append("\n  This Minecraft (").append(findVersion("minecraft")).append(") has no such class or member:"
+                    + " the mod is likely made for another version of the game.");
+        }
+        said.append(cause.hotwire() ? "\nHotwire's own code is in the crash."
+                : "\nHotwire's own code is not in the crash.");
+        return said.toString();
+    }
+
+    private static String describeMod(String id) {
+        Optional<ModContainer> found = FabricLoader.getInstance().getModContainer(id);
+        if (found.isEmpty()) {
+            return id;
+        }
+        ModContainer mod = found.get();
+        String said = mod.getMetadata().getName() + " (" + id + " "
+                + mod.getMetadata().getVersion().getFriendlyString();
+        try {
+            List<Path> paths = mod.getOrigin().getPaths();
+            if (!paths.isEmpty() && paths.getFirst().getFileName() != null) {
+                said += ", " + paths.getFirst().getFileName();
+            }
+        } catch (UnsupportedOperationException e) {
+        }
+        return said + ")";
+    }
+
+    private static String findVersion(String id) {
+        return FabricLoader.getInstance().getModContainer(id).map(mod -> mod.getMetadata().getVersion()
+                .getFriendlyString()).orElse("?");
+    }
+
+    private static @Nullable String findModOf(String type) {
+        String file = type.replace('.', '/') + ".class";
+        for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
+            String id = mod.getMetadata().getId();
+            if (!NOT_MODS.contains(id) && mod.findPath(file).isPresent()) {
+                return id;
+            }
+        }
+        return null;
     }
 
     static String findEvidence(Path game) {
