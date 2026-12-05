@@ -363,7 +363,7 @@ public final class Fields {
 
     private static void refresh(Class<?> type) {
         FieldCache cache = Owners.findFields(type);
-        if (isNowWhole(type, cache.read)) {
+        if (canReadMore(type, cache.read)) {
             cache.read = null;
         }
     }
@@ -372,7 +372,7 @@ public final class Fields {
     private static void refreshStatics(Class<?> type) {
         FieldCache cache = Owners.findFields(type);
         FieldSlots.Read read = cache.staticRead;
-        if (isNowWhole(type, read)) {
+        if (canReadMore(type, read)) {
             cache.staticRead = null;
             if (cache.read == read) {
                 cache.read = null;
@@ -380,7 +380,7 @@ public final class Fields {
         }
     }
 
-    private static boolean isNowWhole(Class<?> type, FieldSlots.@Nullable Read read) {
+    private static boolean canReadMore(Class<?> type, FieldSlots.@Nullable Read read) {
         if (read == null || read.unloaded().isEmpty()) {
             return false;
         }
@@ -392,16 +392,16 @@ public final class Fields {
         Set<String> missing = notLoaded;
         for (String name : read.unloaded()) {
             if (missing != null && missing.contains(name)) {
-                return false;
+                continue;
             }
-            if (!loaded.test(name)) {
-                if (missing != null) {
-                    missing.add(name);
-                }
-                return false;
+            if (loaded.test(name) && typeOf.apply(name) != null) {
+                return true;
+            }
+            if (missing != null) {
+                missing.add(name);
             }
         }
-        return true;
+        return false;
     }
 
     private static ReferenceFieldList findHolding(Class<?> owner, boolean statics) {
