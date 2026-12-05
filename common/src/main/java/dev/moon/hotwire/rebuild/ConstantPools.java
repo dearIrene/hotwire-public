@@ -506,6 +506,15 @@ public final class ConstantPools {
         });
     }
 
+    public int findSize(Class<?> type) {
+        int[] size = {-1};
+        this.readPool(type, (pool, oop, count) -> {
+            size[0] = count;
+            return true;
+        });
+        return size[0];
+    }
+
     @SuppressWarnings("checkstyle:IllegalCatch")
     private boolean readPool(Class<?> type, PoolRead read) {
         try {

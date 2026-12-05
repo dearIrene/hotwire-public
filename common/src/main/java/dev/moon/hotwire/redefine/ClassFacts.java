@@ -26,6 +26,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.ToIntFunction;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -185,15 +186,15 @@ public final class ClassFacts {
 
     public <F> Kind<F> kind(String keys, String told, Source source, Predicate<String> recipe, Codec<F> codec) {
         Kind<F> kind = new Kind<>(keys, told, source, name -> recipe.test(name)
-                || name.startsWith("dev/moon/hotwire/redefine/ClassFacts"), codec, null);
+                || name.startsWith("dev/moon/hotwire/redefine/ClassFacts"), codec, null, null);
         this.kinds.add(kind);
         return kind;
     }
 
     public <F> Kind<F> poolKind(String keys, String told, Predicate<String> recipe, Codec<F> codec,
-            Predicate<String> patched) {
+            Predicate<String> patched, ToIntFunction<Class<?>> poolSize) {
         Kind<F> kind = new Kind<>(keys, told, Source.DEFINED, name -> recipe.test(name)
-                || name.startsWith("dev/moon/hotwire/redefine/ClassFacts"), codec, patched);
+                || name.startsWith("dev/moon/hotwire/redefine/ClassFacts"), codec, patched, poolSize);
         this.kinds.add(kind);
         return kind;
     }
@@ -477,6 +478,7 @@ public final class ClassFacts {
         private final Codec<F> codec;
 
         private final @Nullable Predicate<String> patched;
+        private final @Nullable ToIntFunction<Class<?>> poolSize;
 
         private final Function<Path, Kept<F>> loader = this::load;
         private volatile byte @Nullable [] recipe;
@@ -493,13 +495,14 @@ public final class ClassFacts {
         private final Set<String> unkeptNamed = ConcurrentHashMap.newKeySet();
 
         private Kind(String keys, String told, Source source, Predicate<String> recipeClasses, Codec<F> codec,
-                @Nullable Predicate<String> patched) {
+                @Nullable Predicate<String> patched, @Nullable ToIntFunction<Class<?>> poolSize) {
             this.keys = keys;
             this.told = told;
             this.source = source;
             this.recipeClasses = recipeClasses;
             this.codec = codec;
             this.patched = patched;
+            this.poolSize = poolSize;
         }
 
         public @Nullable F find(Class<?> type, Afresh<F> afresh) {
@@ -537,6 +540,14 @@ public final class ClassFacts {
                 if (listed != null && listed.getSize() >= 0 && listed.getCrc() >= 0) {
                     size = listed.getSize();
                     crc = listed.getCrc();
+                }
+
+                ToIntFunction<Class<?>> sizes = this.poolSize;
+                int pool = sizes == null || this.source == Source.FILE || size < 0 ? 0 : sizes.applyAsInt(type);
+                if (pool < 0) {
+                    size = -1;
+                } else if (pool > 0) {
+                    crc |= ((long) pool << 32) | Long.MIN_VALUE;
                 }
             }
             Kept<F> kept = this.findKeptOf(jar, size);

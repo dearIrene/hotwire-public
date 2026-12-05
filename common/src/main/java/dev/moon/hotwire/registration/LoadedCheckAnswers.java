@@ -283,6 +283,8 @@ final class LoadedCheckAnswers {
 
     private volatile ClassFacts.@Nullable Kind<Integer> poolFacts;
     private volatile @Nullable ClassFacts poolFactsOf;
+
+    private volatile @Nullable ConstantPools sizes;
     private volatile ClassFacts.@Nullable Kind<Map<String, List<LoadedChecks.Ask>>> askFacts;
     private volatile @Nullable ClassFacts askFactsOf;
 
@@ -329,6 +331,11 @@ final class LoadedCheckAnswers {
         return bits == null ? PoolNames.read(type, pools) : PoolNames.of(type, bits);
     }
 
+    private int findPoolSize(Class<?> type) {
+        ConstantPools pools = this.sizes;
+        return pools == null ? -1 : pools.findSize(type);
+    }
+
     private ClassFacts.Kind<Integer> findPoolFacts(ClassFacts facts) {
         ClassFacts.Kind<Integer> kind = this.poolFacts;
         if (kind == null || this.poolFactsOf != facts) {
@@ -338,7 +345,7 @@ final class LoadedCheckAnswers {
                     kind = facts.poolKind("pool names 1", "what each class's code names",
                             name -> name.startsWith("dev/moon/hotwire/registration/LoadedCheckAnswers")
                                     || name.startsWith("dev/moon/hotwire/rebuild/ConstantPools"), POOL_BITS,
-                            Lambdas::isPatched);
+                            Lambdas::isPatched, this::findPoolSize);
                     this.poolFacts = kind;
                     this.poolFactsOf = facts;
                 }
@@ -353,6 +360,7 @@ final class LoadedCheckAnswers {
 
     private CheckSites find(Collection<String> mods, ConstantPools pools, Class<?>[] among,
             Predicate<Class<?>> others) {
+        this.sizes = pools;
         ClassLoader game = LoadedCheckAnswers.class.getClassLoader();
 
         Stream<Class<?>> loaded = Arrays.stream(among);
