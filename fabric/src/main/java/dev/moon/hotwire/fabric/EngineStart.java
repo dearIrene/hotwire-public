@@ -139,7 +139,7 @@ import org.slf4j.LoggerFactory;
 final class EngineStart {
     private static final Logger LOGGER = LoggerFactory.getLogger(EngineStart.class);
 
-    private static final int SESSIONS_UNUSED = 3;
+    static final int SESSIONS_UNUSED = 3;
 
     private EngineStart() {
     }

@@ -1,6 +1,7 @@
 package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jar.ClassNameSet;
 import dev.moon.hotwire.jar.ModClassTable;
 import java.lang.invoke.MethodHandles;
@@ -52,6 +53,8 @@ public final class TripwireSites {
 
     private static volatile List<ModClassTable.Told> pending = List.of();
     private static volatile ModClassTable classTable = ModClassTable.EMPTY;
+
+    private static volatile boolean armedAtLoad = !Flags.NO_ARM_AT_LOAD;
 
     private TripwireSites() {
     }
@@ -106,6 +109,14 @@ public final class TripwireSites {
 
         classTable = classTable.makeWith(now);
         pending = List.of();
+    }
+
+    public static boolean isArmedAtLoad() {
+        return armedAtLoad;
+    }
+
+    public static void skipArmAtLoad() {
+        armedAtLoad = false;
     }
 
     public static @Nullable String findModOfClass(String internalName) {

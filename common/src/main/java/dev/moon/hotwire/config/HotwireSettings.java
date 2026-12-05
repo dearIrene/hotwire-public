@@ -582,6 +582,10 @@ public final class HotwireSettings {
         return before;
     }
 
+    public int getSessionsUnused() {
+        return this.sessionsUnused;
+    }
+
     public void markUsed() {
         if (this.sessionsUnused != 0) {
             this.sessionsUnused = 0;

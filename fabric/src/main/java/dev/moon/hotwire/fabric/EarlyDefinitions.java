@@ -128,6 +128,11 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
         }
 
         HotwireSettings settings = new HotwireSettings(loader.getConfigDir().resolve("hotwire/settings.json"));
+        if (Flags.LITE && settings.getSessionsUnused() >= EngineStart.SESSIONS_UNUSED) {
+            TripwireSites.skipArmAtLoad();
+            LOGGER.info("[Hotwire] not used in the last {} sessions: mods' classes load as they are, and a mod's"
+                    + " first off wires them", EngineStart.SESSIONS_UNUSED);
+        }
         Early watched = null;
         if (watching) {
             if (Flags.findGuards() == null && settings.isRebuildEverySwitch(loader.isDevelopmentEnvironment())) {
@@ -178,8 +183,8 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                         StartTimes.add("early watcher: handler sites", began);
                     }
                     long sited = System.nanoTime();
-                    String mod = HandlerGuards.ENABLED && !Flags.NO_ARM_AT_LOAD ? TripwireSites.findModOfClass(name)
-                            : null;
+                    String mod = HandlerGuards.ENABLED && TripwireSites.isArmedAtLoad()
+                            ? TripwireSites.findModOfClass(name) : null;
                     if (mod != null) {
                         try {
                             byte[] armed = TripwireSites.arm(name, made == null ? bytes : made, mod);
