@@ -631,15 +631,18 @@ public final class FieldReferences {
         if (replaced.isEmpty()) {
             return;
         }
+        long began = System.nanoTime();
         Predicate<Class<?>> initialized = this::isInitialized;
         List<Class<?>> holders = this.recomputer.findHolders(names, this.lambdas.open(), this.instrumentation,
                 initialized.and(others));
+        long found = System.nanoTime();
         List<Runnable> undo = DeepCopies.swap(holders, replaced, this::write);
         if (!undo.isEmpty()) {
             ReplacedStatics.noteUndo(Set.copyOf(mods), undo);
         }
-        LOGGER.info("[Hotwire] {} copies further down of {} statics made again took the new ones, under {} classes",
-                undo.size(), names.size(), holders.size());
+        LOGGER.info("[Hotwire] {} copies further down of {} statics made again took the new ones, under {} classes,"
+                + " in {} ms ({} ms finding those classes)", undo.size(), names.size(), holders.size(),
+                (System.nanoTime() - began) / 1_000_000, (found - began) / 1_000_000);
     }
 
     public void writeStatic(Field field, Object value) throws IllegalAccessException {
