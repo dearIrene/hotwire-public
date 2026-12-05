@@ -478,6 +478,8 @@ public final class ClassFacts {
         private final AtomicInteger otherBytes = new AtomicInteger();
         private final Set<String> otherNamed = ConcurrentHashMap.newKeySet();
 
+        private final Set<String> unkeptNamed = ConcurrentHashMap.newKeySet();
+
         private Kind(String keys, String told, Source source, Predicate<String> recipeClasses, Codec<F> codec) {
             this.keys = keys;
             this.told = told;
@@ -562,6 +564,9 @@ public final class ClassFacts {
             this.worked.incrementAndGet();
             if (kept == null) {
                 this.unkept.incrementAndGet();
+                if (Flags.NAME_MISSES) {
+                    this.unkeptNamed.add(name + (jar == null ? " (no jar)" : size < 0 ? " (no size)" : " (no recipe)"));
+                }
             } else if (made.kept()) {
                 Facts<F> facts = new Facts<>(size, crc, made.facts());
                 kept.classes.put(name, facts);
@@ -589,6 +594,10 @@ public final class ClassFacts {
                         this.otherNamed.isEmpty() ? "" : " such as " + this.otherNamed);
             }
             this.otherNamed.clear();
+            if (!this.unkeptNamed.isEmpty()) {
+                LOGGER.info("[Hotwire] {} with nothing to be kept by: {}", this.told, this.unkeptNamed);
+                this.unkeptNamed.clear();
+            }
             boolean put = false;
             for (Kept<F> kept : this.jars.values()) {
                 if (open != null && !kept.added.isEmpty()) {
