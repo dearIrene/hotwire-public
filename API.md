@@ -69,8 +69,9 @@ How it works:
 - The player only sees it again when Hotwire gets a big update
 - Reading stuff (`getMods`, `getStatus`, the store's pages) doesn't need it
 - Adding a mod from Modrinth is refused until the player accepted it
+- Hotwire can't see your screen, so `accept()` is taken on trust: call it only when the player pressed your accept button
 
-Downloading from Modrinth also needs the warning Hotwire's own store shows before its first download. Same deal, take it as text if your mod has its own store:
+Adding mods and fetching packs from Modrinth also needs the warning Hotwire's own store shows before its first download. Updates of mods the player already has don't, same as Hotwire's own Updates panel. Same deal, take it as text if your mod has its own store:
 
 ```java
 OpeningPrompt warning = api.findDownloadsWarning();   // null once the player read it
