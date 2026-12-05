@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.ClassFacts;
@@ -369,6 +370,9 @@ final class LoadedCheckAnswers {
                 .peek(type -> ElementLook.stopIfAsked())
                 .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden() && !type.isArray()
                         && others.test(type))
+
+                .filter(type -> !type.getName().startsWith("dev.moon.hotwire.")
+                        || !GameNames.HOTWIRE.equals(Owners.findModOf(type)))
                 .map(type -> this.readPoolNames(type, pools))
                 .filter(named -> named.asks() || named.looks())
                 .toList();
