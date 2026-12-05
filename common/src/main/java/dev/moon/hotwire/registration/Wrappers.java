@@ -357,15 +357,14 @@ public final class Wrappers {
         if (value instanceof Enum<?> constant) {
             return !isOfAMod(constant.getDeclaringClass());
         }
-        return ValueOwners.isPlain(value) || INERT.get(value.getClass());
+        return ValueOwners.isPlain(value) || (HOLDS_NONE.get(value.getClass()) && !isOfAMod(value));
     }
 
-    private static final ClassMemo<Boolean> INERT = new ClassMemo<>() {
+    private static final ClassMemo<Boolean> HOLDS_NONE = new ClassMemo<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
             return !type.isHidden() && !Collection.class.isAssignableFrom(type) && !Map.class.isAssignableFrom(type)
-                    && !Object[].class.isAssignableFrom(type) && !isOfAMod(type)
-                    && !ClassKinds.isClass(type, Game.ID | Game.KEY);
+                    && !Object[].class.isAssignableFrom(type) && !ClassKinds.isClass(type, Game.ID | Game.KEY);
         }
     };
 
