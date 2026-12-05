@@ -109,13 +109,11 @@ public final class LoadedClassBytes {
                 : null;
     }
 
-    public @Nullable Path findJarCopy(Class<?> type) {
-        String name = Type.getInternalName(type);
+    public @Nullable Path findJarCopy(Class<?> type, String name) {
         return this.isDefinitionKnown(type, name) ? this.definedAs.findJar(name) : null;
     }
 
-    public long findDefinedSum(Class<?> type) {
-        String name = Type.getInternalName(type);
+    public long findDefinedSum(Class<?> type, String name) {
         return this.isDefinitionKnown(type, name) ? this.definedAs.findSum(name) : -1;
     }
 

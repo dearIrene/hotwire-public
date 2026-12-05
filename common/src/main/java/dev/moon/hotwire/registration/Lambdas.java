@@ -34,6 +34,10 @@ public final class Lambdas {
         patched = isPatched;
     }
 
+    static boolean isPatched(String internalName) {
+        return patched.test(internalName);
+    }
+
     public @Nullable String findModOf(Class<?> type) {
         return this.told.get(type).orElse(null);
     }

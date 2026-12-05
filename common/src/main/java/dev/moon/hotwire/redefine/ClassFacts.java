@@ -185,7 +185,15 @@ public final class ClassFacts {
 
     public <F> Kind<F> kind(String keys, String told, Source source, Predicate<String> recipe, Codec<F> codec) {
         Kind<F> kind = new Kind<>(keys, told, source, name -> recipe.test(name)
-                || name.startsWith("dev/moon/hotwire/redefine/ClassFacts"), codec);
+                || name.startsWith("dev/moon/hotwire/redefine/ClassFacts"), codec, null);
+        this.kinds.add(kind);
+        return kind;
+    }
+
+    public <F> Kind<F> poolKind(String keys, String told, Predicate<String> recipe, Codec<F> codec,
+            Predicate<String> patched) {
+        Kind<F> kind = new Kind<>(keys, told, Source.DEFINED, name -> recipe.test(name)
+                || name.startsWith("dev/moon/hotwire/redefine/ClassFacts"), codec, patched);
         this.kinds.add(kind);
         return kind;
     }
@@ -467,6 +475,10 @@ public final class ClassFacts {
         private final Source source;
         private final Predicate<String> recipeClasses;
         private final Codec<F> codec;
+
+        private final @Nullable Predicate<String> patched;
+
+        private final Function<Path, Kept<F>> loader = this::load;
         private volatile byte @Nullable [] recipe;
         private volatile boolean recipeAsked;
 
@@ -480,47 +492,62 @@ public final class ClassFacts {
 
         private final Set<String> unkeptNamed = ConcurrentHashMap.newKeySet();
 
-        private Kind(String keys, String told, Source source, Predicate<String> recipeClasses, Codec<F> codec) {
+        private Kind(String keys, String told, Source source, Predicate<String> recipeClasses, Codec<F> codec,
+                @Nullable Predicate<String> patched) {
             this.keys = keys;
             this.told = told;
             this.source = source;
             this.recipeClasses = recipeClasses;
             this.codec = codec;
+            this.patched = patched;
         }
 
         public @Nullable F find(Class<?> type, Afresh<F> afresh) {
             String name = Type.getInternalName(type);
             String file = name + ".class";
-            Path jar = this.source == Source.FILE ? null : ClassFacts.this.defined.findJarCopy(type);
+            Path jar = null;
             long size = -1;
             long crc = -1;
-            if (this.source == Source.FILE) {
+            boolean filed = this.source == Source.FILE;
+            if (!filed) {
+                jar = ClassFacts.this.defined.findJarCopy(type, name);
+                long sum = jar != null ? -1 : ClassFacts.this.defined.findDefinedSum(type, name);
+                if (jar != null) {
+                    ZipEntry listed = ClassPathIndex.findListed(file, jar);
+                    if (listed != null) {
+                        size = listed.getSize();
+                        crc = listed.getCrc();
+                    }
+                } else if (sum >= 0) {
+                    jar = ClassPathIndex.findJarOf(file);
+                    if (jar == null) {
+                        jar = ClassFacts.this.codeJar.apply(type);
+                    }
+                    if (jar != null) {
+                        size = sum >>> 32;
+                        crc = sum & 0xFFFF_FFFFL;
+                    }
+                } else {
+                    filed = this.patched != null && !this.patched.test(name);
+                }
+            }
+            if (filed) {
                 jar = ClassFacts.this.readAsFiled.test(name) ? ClassFacts.this.codeJar.apply(type) : null;
                 ZipEntry listed = jar == null ? null : ClassFacts.this.findListed(jar, file);
                 if (listed != null && listed.getSize() >= 0 && listed.getCrc() >= 0) {
                     size = listed.getSize();
                     crc = listed.getCrc();
                 }
-            } else if (jar != null) {
-                ZipEntry listed = ClassPathIndex.findListed(file, jar);
-                if (listed != null) {
-                    size = listed.getSize();
-                    crc = listed.getCrc();
-                }
-            } else {
-                long sum = ClassFacts.this.defined.findDefinedSum(type);
-                jar = sum < 0 ? null : ClassPathIndex.findJarOf(file);
-                if (jar == null && sum >= 0) {
-                    jar = ClassFacts.this.codeJar.apply(type);
-                }
-                if (jar != null) {
-                    size = sum >>> 32;
-                    crc = sum & 0xFFFF_FFFFL;
-                }
             }
-            long keptSize = size;
-            long keptCrc = crc;
-            return this.findKept(name, jar, size, crc, () -> afresh.work(type, keptSize, keptCrc));
+            Kept<F> kept = this.findKeptOf(jar, size);
+            F known = kept == null ? null : this.findKnown(kept, name, size, crc);
+            if (known != null) {
+                if (Flags.VERIFY_FACTS) {
+                    this.verify(name, known, afresh.work(type, size, crc));
+                }
+                return known;
+            }
+            return this.keep(kept, name, jar, size, crc, afresh.work(type, size, crc));
         }
 
         public @Nullable F findFiled(Path jar, String internalName, Filed<F> afresh) {
@@ -532,32 +559,43 @@ public final class ClassFacts {
                 size = listed.getSize();
                 crc = listed.getCrc();
             }
-            long keptSize = size;
-            long keptCrc = crc;
-            return this.findKept(internalName, size < 0 ? null : jar, size, crc, () -> afresh.work(keptSize, keptCrc));
+            Path keyed = size < 0 ? null : jar;
+            Kept<F> kept = this.findKeptOf(keyed, size);
+            F known = kept == null ? null : this.findKnown(kept, internalName, size, crc);
+            if (known != null) {
+                if (Flags.VERIFY_FACTS) {
+                    this.verify(internalName, known, afresh.work(size, crc));
+                }
+                return known;
+            }
+            return this.keep(kept, internalName, keyed, size, crc, afresh.work(size, crc));
         }
 
-        private @Nullable F findKept(String name, @Nullable Path jar, long size, long crc,
-                Supplier<@Nullable Worked<F>> afresh) {
-            Kept<F> kept = null;
-            if (jar != null && size >= 0 && this.findRecipe() != null) {
-                kept = this.jars.computeIfAbsent(jar, this::load);
-                Facts<F> known = kept.find(name, this.codec);
-                if (known != null && known.size() == size && known.crc() == crc) {
-                    this.found.incrementAndGet();
-                    if (Flags.VERIFY_FACTS) {
-                        this.verify(name, known.facts(), afresh);
-                    }
-                    return known.facts();
-                }
-                if (known != null) {
-                    this.otherBytes.incrementAndGet();
-                    if (Flags.NAME_MISSES || this.otherNamed.size() < NAMED) {
-                        this.otherNamed.add(name);
-                    }
+        private @Nullable Kept<F> findKeptOf(@Nullable Path jar, long size) {
+            if (jar == null || size < 0 || this.findRecipe() == null) {
+                return null;
+            }
+            Kept<F> kept = this.jars.get(jar);
+            return kept != null ? kept : this.jars.computeIfAbsent(jar, this.loader);
+        }
+
+        private @Nullable F findKnown(Kept<F> kept, String name, long size, long crc) {
+            Facts<F> known = kept.find(name, this.codec);
+            if (known != null && known.size() == size && known.crc() == crc) {
+                this.found.incrementAndGet();
+                return known.facts();
+            }
+            if (known != null) {
+                this.otherBytes.incrementAndGet();
+                if (Flags.NAME_MISSES || this.otherNamed.size() < NAMED) {
+                    this.otherNamed.add(name);
                 }
             }
-            Worked<F> made = afresh.get();
+            return null;
+        }
+
+        private @Nullable F keep(@Nullable Kept<F> kept, String name, @Nullable Path jar, long size, long crc,
+                @Nullable Worked<F> made) {
             if (made == null) {
                 return null;
             }
@@ -575,8 +613,7 @@ public final class ClassFacts {
             return made.facts();
         }
 
-        private void verify(String name, F kept, Supplier<@Nullable Worked<F>> afresh) {
-            Worked<F> now = afresh.get();
+        private void verify(String name, F kept, @Nullable Worked<F> now) {
             if (now != null && !now.facts().equals(kept)) {
                 LOGGER.warn("[Hotwire] {} of {} kept from before differ from what is worked out now: kept {}, now {}",
                         this.told, name, kept, now.facts());

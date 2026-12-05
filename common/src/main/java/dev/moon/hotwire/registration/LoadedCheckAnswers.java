@@ -335,9 +335,10 @@ final class LoadedCheckAnswers {
             synchronized (this) {
                 kind = this.poolFacts;
                 if (kind == null || this.poolFactsOf != facts) {
-                    kind = facts.kind("pool names 1", "what each class's code names", ClassFacts.Source.DEFINED,
+                    kind = facts.poolKind("pool names 1", "what each class's code names",
                             name -> name.startsWith("dev/moon/hotwire/registration/LoadedCheckAnswers")
-                                    || name.startsWith("dev/moon/hotwire/rebuild/ConstantPools"), POOL_BITS);
+                                    || name.startsWith("dev/moon/hotwire/rebuild/ConstantPools"), POOL_BITS,
+                            Lambdas::isPatched);
                     this.poolFacts = kind;
                     this.poolFactsOf = facts;
                 }
