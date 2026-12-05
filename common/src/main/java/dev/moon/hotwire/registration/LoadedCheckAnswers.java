@@ -17,6 +17,7 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -52,6 +54,8 @@ final class LoadedCheckAnswers {
 
     private final Set<FieldSlots.Slot> givenBack = new HashSet<>();
     private final InterfaceDefaults defaults;
+
+    private final Map<byte[], Map<String, Set<String>>> guards = Collections.synchronizedMap(new WeakHashMap<>());
 
     LoadedCheckAnswers(Instrumentation instrumentation, Function<String, byte @Nullable []> originalBytes,
             StaticRecomputer.Writer writer) {
@@ -103,16 +107,51 @@ final class LoadedCheckAnswers {
         this.everyRead = read;
         this.caughtUp = true;
         listFields(found.lookers());
+        this.readGuards(found.lookers());
     }
 
     private static void listFields(List<Class<?>> lookers) {
         lookers.forEach(type -> Fields.getReferenceFields(type, true));
     }
 
+    private void readGuards(List<Class<?>> lookers) {
+        for (Class<?> type : lookers) {
+            if (ElementLook.isLooking()) {
+                ElementLook.stopIfAsked();
+            }
+            String own = Owners.findModOf(type);
+            for (FieldSlots.Slot field : Fields.getReferenceFields(type, true)) {
+                Object value = null;
+                try {
+                    value = Modifier.isFinal(field.getModifiers()) ? null : field.get(null);
+                } catch (IllegalAccessException | RuntimeException e) {
+                }
+                if (value != null && Objects.equals(Owners.findModOf(value.getClass()), own)) {
+                    byte[] bytes = this.originalBytes.apply(Type.getInternalName(type));
+                    if (bytes != null) {
+                        this.findGuards(bytes);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    private Map<String, Set<String>> findGuards(byte[] bytes) {
+        Map<String, Set<String>> found = this.guards.get(bytes);
+        if (found == null) {
+            found = ClassFileSummary.findLookupsGuarding(bytes);
+            this.guards.put(bytes, found);
+        }
+        return found;
+    }
+
     void readAhead(Collection<String> mods, @Nullable ConstantPools pools, Predicate<Class<?>> others) {
         if (pools != null && !mods.isEmpty()) {
             long loads = countLoads();
-            this.ahead = this.find(mods, pools, others);
+            CheckSites found = this.find(mods, pools, others);
+            this.readGuards(found.lookers());
+            this.ahead = found;
             this.aheadFor = Set.copyOf(mods);
             this.aheadLoads = loads;
         }
@@ -204,6 +243,7 @@ final class LoadedCheckAnswers {
         CheckSites merged = new CheckSites(asks, lookers);
         this.every = merged;
         listFields(more.lookers());
+        this.readGuards(more.lookers());
         return merged;
     }
 
@@ -507,8 +547,8 @@ final class LoadedCheckAnswers {
             return;
         }
         String mod = null;
-        for (String looked : ClassFileSummary.findLookupsGuarding(bytes, field.getName(),
-                field.getType().descriptorString())) {
+        for (String looked : this.findGuards(bytes).getOrDefault(
+                ClassFileSummary.guardKey(field.getName(), field.getType().descriptorString()), Set.of())) {
             try {
                 String owner = Owners.findModOf(Class.forName(looked, false, type.getClassLoader()));
                 mod = owner != null && mods.contains(owner) ? owner : mod;

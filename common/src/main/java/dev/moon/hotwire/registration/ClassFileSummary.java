@@ -1,7 +1,9 @@
 package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -64,24 +66,31 @@ final class ClassFileSummary {
         return false;
     }
 
-    static Set<String> findLookupsGuarding(byte[] bytes, String name, String descriptor) {
+    static Map<String, Set<String>> findLookupsGuarding(byte[] bytes) {
         ClassNode node = ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-        Set<String> names = new HashSet<>();
+        Map<String, Set<String>> names = new HashMap<>();
+        Set<String> unguarded = new HashSet<>();
         for (MethodNode method : node.methods) {
             for (AbstractInsnNode insn : method.instructions) {
                 if (!(insn instanceof FieldInsnNode put) || put.getOpcode() != Opcodes.PUTSTATIC
-                        || !put.owner.equals(node.name) || !put.name.equals(name) || !put.desc.equals(descriptor)
-                        || isNullBefore(put)) {
+                        || !put.owner.equals(node.name) || isNullBefore(put)) {
                     continue;
                 }
+                String key = guardKey(put.name, put.desc);
                 String looked = method.name.equals("<clinit>") ? null : findLookupGuarding(method, put);
                 if (looked == null) {
-                    return Set.of();
+                    unguarded.add(key);
+                } else {
+                    names.computeIfAbsent(key, any -> new HashSet<>()).add(looked);
                 }
-                names.add(looked);
             }
         }
+        names.keySet().removeAll(unguarded);
         return names;
+    }
+
+    static String guardKey(String name, String descriptor) {
+        return name + ' ' + descriptor;
     }
 
     private static boolean isNullBefore(AbstractInsnNode insn) {
