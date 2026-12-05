@@ -8,6 +8,7 @@ import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -146,11 +147,35 @@ public final class ZipBytes {
     }
 
     public static byte[] readEntry(InputStream in) throws IOException {
-        byte[] bytes = in.readNBytes(MOST_ENTRY_BYTES + 1);
+        return readEntry(in, -1);
+    }
+
+    public static byte[] readEntry(InputStream in, long size) throws IOException {
+        byte[] bytes = readUpTo(in, size, MOST_ENTRY_BYTES);
         if (bytes.length > MOST_ENTRY_BYTES) {
             throw new ZipException("an entry of over " + MOST_ENTRY_BYTES / (1024 * 1024) + " MB");
         }
         return bytes;
+    }
+
+    static byte[] readUpTo(InputStream in, long size, int most) throws IOException {
+        if (size < 0 || size > most) {
+            return in.readNBytes(most + 1);
+        }
+        byte[] read = new byte[(int) size];
+        int got = in.readNBytes(read, 0, read.length);
+        if (got < read.length) {
+            return Arrays.copyOf(read, got);
+        }
+        int next = in.read();
+        if (next < 0) {
+            return read;
+        }
+        byte[] rest = in.readNBytes(most - got);
+        byte[] all = Arrays.copyOf(read, got + 1 + rest.length);
+        all[got] = (byte) next;
+        System.arraycopy(rest, 0, all, got + 1, rest.length);
+        return all;
     }
 
     public Set<String> getNames() {
@@ -162,6 +187,14 @@ public final class ZipBytes {
     }
 
     public byte @Nullable [] read(String name, ZipBudget budget) throws IOException {
+        return this.read(name, budget, null);
+    }
+
+    byte @Nullable [] readPassing(String name, ZipBudget budget, Scratch scratch) throws IOException {
+        return this.read(name, budget, scratch);
+    }
+
+    private byte @Nullable [] read(String name, ZipBudget budget, @Nullable Scratch scratch) throws IOException {
         Entry entry = this.entries.get(name);
         if (entry == null) {
             return null;
@@ -176,9 +209,10 @@ public final class ZipBytes {
             throw new ZipException(name + " says it is " + Integer.toUnsignedLong(entry.size()) + " bytes");
         }
         budget.count(entry.size());
-        byte[] out = new byte[entry.size()];
+        int size = entry.size();
+        byte[] out = scratch == null ? new byte[size] : scratch.take(size);
         if (entry.method() == STORED) {
-            this.bytes.get(start, out);
+            this.bytes.get(start, out, 0, size);
             return out;
         }
         if (entry.method() != DEFLATED) {
@@ -188,15 +222,15 @@ public final class ZipBytes {
         try {
             inflater.setInput(this.bytes.array(), start, entry.compressedSize());
             int read = 0;
-            while (read < out.length && !inflater.finished()) {
-                int n = inflater.inflate(out, read, out.length - read);
+            while (read < size && !inflater.finished()) {
+                int n = inflater.inflate(out, read, size - read);
                 if (n == 0 && (inflater.needsInput() || inflater.needsDictionary())) {
                     throw new ZipException(name + " ends early");
                 }
                 read += n;
             }
 
-            if (read < out.length) {
+            if (read < size) {
                 throw new ZipException(name + " ends early");
             }
             return out;

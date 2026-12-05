@@ -20,7 +20,7 @@ public record ModPatches(Set<String> owns, Set<String> patches, Set<String> hook
         fieldsSetUp = Set.copyOf(fieldsSetUp);
         staticsSetUp = Set.copyOf(staticsSetUp);
 
-        owns = owns.stream().map(String::intern).collect(Collectors.toUnmodifiableSet());
+        owns = ClassNameSet.of(owns);
         calls = Set.copyOf(calls);
         asks = Set.copyOf(asks);
         patches = Set.copyOf(patches);

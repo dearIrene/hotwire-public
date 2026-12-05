@@ -327,7 +327,8 @@ final class HandlerSites {
         }
         MethodNode method = null;
         for (MethodNode each : node.methods) {
-            if ((each.name + each.desc).equals(handler)
+            if (handler.length() == each.name.length() + each.desc.length() && handler.startsWith(each.name)
+                    && handler.startsWith(each.desc, each.name.length())
                     && (each.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) == 0) {
                 method = each;
             }

@@ -1,9 +1,11 @@
 package dev.moon.hotwire.plan;
 
+import dev.moon.hotwire.jar.ClassNameSet;
 import dev.moon.hotwire.jar.ModJar;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jar.ModManifest.Relation;
 import dev.moon.hotwire.jar.ModPatches;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -19,6 +21,7 @@ import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
@@ -79,14 +82,23 @@ public final class ModGraph {
         Map<String, String> ownerOf = new HashMap<>();
         Set<String> shared = new TreeSet<>();
         Map<String, Integer> tries = new HashMap<>();
-        this.patches.forEach((mod, patched) -> patched.owns().forEach(type -> {
-            int slash = type.lastIndexOf('/');
-            String in = slash < 0 ? "" : type.substring(0, slash);
+
+        ClassNameSet.Prefix packages = new ClassNameSet.Prefix();
+        this.patches.forEach((mod, patched) -> ClassNameSet.of(patched.owns()).walk((place, name, length) -> {
+            int slash = length - 1;
+            while (slash >= 0 && name[slash] != '/') {
+                slash--;
+            }
+            String in = packages.of(name, Math.max(slash, 0));
             String before = ownerOf.putIfAbsent(in, mod);
 
-            if ((before != null && !before.equals(mod)) || (!shared.contains(in)
-                    && tries.merge(in, 1, Integer::sum) <= GAME_TRIES && this.gameHas.test(type))) {
+            if (before != null && !before.equals(mod)) {
                 shared.add(in);
+            } else if (!shared.contains(in) && tries.getOrDefault(in, 0) < GAME_TRIES) {
+                tries.merge(in, 1, Integer::sum);
+                if (this.gameHas.test(new String(name, 0, length, StandardCharsets.UTF_8))) {
+                    shared.add(in);
+                }
             }
         }));
         shared.forEach(ownerOf::remove);
@@ -291,14 +303,16 @@ public final class ModGraph {
         return this.roots.computeIfAbsent(mod, any -> {
             Set<String> found = new HashSet<>();
             ModPatches patched = this.patches.get(mod);
-            for (String type : patched == null ? Set.<String>of() : patched.owns()) {
-                int first = type.indexOf('/');
-                int second = first < 0 ? -1 : type.indexOf('/', first + 1);
-                int third = second < 0 ? -1 : type.indexOf('/', second + 1);
-                if (third > 0) {
-                    found.add(type.substring(0, third));
+            ClassNameSet.Prefix root = new ClassNameSet.Prefix();
+            ClassNameSet.of(patched == null ? Set.of() : patched.owns()).walk((place, name, length) -> {
+                int slashes = 0;
+                for (int at = 0; at < length; at++) {
+                    if (name[at] == '/' && ++slashes == 3) {
+                        found.add(root.of(name, at));
+                        return;
+                    }
                 }
-            }
+            });
             return found;
         });
     }
@@ -307,15 +321,36 @@ public final class ModGraph {
         return this.carries.getOrDefault(container, Collections.emptySortedSet());
     }
 
+    private final Map<String, Map<String, String>> patchersOf = new ConcurrentHashMap<>();
+
     Map<String, String> getPatchersOf(String owner) {
-        Map<String, String> out = new TreeMap<>();
-        for (String type : this.patches.getOrDefault(owner, ModPatches.NONE).owns()) {
-            for (String patcher : this.hardPatchersByClass.getOrDefault(type, Collections.emptySortedSet())) {
-                if (!patcher.equals(owner)) {
-                    out.merge(patcher, type, (remaining, other) -> remaining.compareTo(other) <= 0 ? remaining : other);
+        return this.patchersOf.computeIfAbsent(owner, any -> {
+            Map<String, String> out = new TreeMap<>();
+            ClassNameSet owns = ClassNameSet.of(this.patches.getOrDefault(owner, ModPatches.NONE).owns());
+            BiConsumer<String, SortedSet<String>> add = (type, patchers) -> {
+                for (String patcher : patchers) {
+                    if (!patcher.equals(owner)) {
+                        out.merge(patcher, type,
+                                (remaining, other) -> remaining.compareTo(other) <= 0 ? remaining : other);
+                    }
+                }
+            };
+
+            if (this.hardPatchersByClass.size() < owns.size()) {
+                this.hardPatchersByClass.forEach((type, patchers) -> {
+                    if (owns.contains(type)) {
+                        add.accept(type, patchers);
+                    }
+                });
+            } else {
+                for (String type : owns) {
+                    SortedSet<String> patchers = this.hardPatchersByClass.get(type);
+                    if (patchers != null) {
+                        add.accept(type, patchers);
+                    }
                 }
             }
-        }
-        return out;
+            return out.isEmpty() ? Map.of() : Collections.unmodifiableMap(out);
+        });
     }
 }

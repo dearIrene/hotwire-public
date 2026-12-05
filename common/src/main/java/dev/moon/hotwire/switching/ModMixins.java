@@ -3,6 +3,7 @@ package dev.moon.hotwire.switching;
 import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.CalledNames;
+import dev.moon.hotwire.jar.ClassNameSet;
 import dev.moon.hotwire.jar.ModJar;
 import dev.moon.hotwire.jar.ModManifest;
 import java.util.ArrayList;
@@ -24,7 +25,8 @@ public record ModMixins(List<String> configs, Map<String, Set<String>> targetsOf
         fieldsSetUp = Set.copyOf(fieldsSetUp);
         configs = List.copyOf(configs);
         targetsOf = Map.copyOf(targetsOf);
-        owns = Set.copyOf(owns);
+
+        owns = ClassNameSet.of(owns);
         overwrites = Map.copyOf(overwrites);
         staticsSetUp = Set.copyOf(staticsSetUp);
     }

@@ -125,7 +125,7 @@ final class GuardFlips {
                     flipped.add(target);
                 }
             }
-            if (unloaded) {
+            if (unloaded && said) {
                 mixins.owns().forEach(mixin -> own.add(mixin.replace('/', '.')));
             }
             flips.put(id, own);
@@ -139,7 +139,7 @@ final class GuardFlips {
 
         for (String id : switched) {
             ModMixins mixins = this.mods.get(id);
-            if (mixins != null && onAfter.contains(id)) {
+            if (mixins != null && onAfter.contains(id) && said) {
                 Set<String> own = flips.computeIfAbsent(id, any -> new LinkedHashSet<>());
                 for (String mixin : mixins.owns()) {
                     own.add(mixin.replace('/', '.'));

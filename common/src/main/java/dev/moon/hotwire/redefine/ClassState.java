@@ -37,6 +37,8 @@ final class ClassState {
 
     private static final ClassState UNMIXED = new ClassState();
 
+    private static final Hashes UNMIXED_NAMES = new Hashes();
+
     static {
         UNMIXED.present = Set.of();
     }
@@ -46,34 +48,127 @@ final class ClassState {
 
     static ClassState of(String internalName) {
         ClassState found = ALL.get(internalName);
-        if (found != null && found != UNMIXED) {
+        if (found != null) {
             return found;
         }
-
-        return ALL.compute(internalName.intern(), (name, was) -> {
-            if (was != null && was != UNMIXED) {
-                return was;
+        synchronized (UNMIXED_NAMES) {
+            found = ALL.get(internalName);
+            if (found != null) {
+                return found;
             }
             ClassState made = new ClassState();
-            made.present = was == UNMIXED ? Set.of() : null;
+            made.present = UNMIXED_NAMES.remove(hash(internalName)) ? Set.of() : null;
+
+            ALL.put(internalName.intern(), made);
             return made;
-        });
+        }
     }
 
     static boolean markUnmixed(String internalName) {
-        ClassState was = ALL.get(internalName);
-        if (was == null) {
-            was = ALL.putIfAbsent(internalName.intern(), UNMIXED);
+        if (ALL.containsKey(internalName)) {
+            return false;
         }
-        return was == null || was == UNMIXED;
+        synchronized (UNMIXED_NAMES) {
+            if (ALL.containsKey(internalName)) {
+                return false;
+            }
+            UNMIXED_NAMES.add(hash(internalName));
+            return true;
+        }
     }
 
     static void forgetUnmixed(String internalName) {
-        ALL.remove(internalName, UNMIXED);
+        synchronized (UNMIXED_NAMES) {
+            UNMIXED_NAMES.remove(hash(internalName));
+        }
     }
 
     static @Nullable ClassState find(String internalName) {
-        return ALL.get(internalName);
+        ClassState found = ALL.get(internalName);
+        if (found != null) {
+            return found;
+        }
+        long hash = hash(internalName);
+        synchronized (UNMIXED_NAMES) {
+            found = ALL.get(internalName);
+            return found != null ? found : UNMIXED_NAMES.contains(hash) ? UNMIXED : null;
+        }
+    }
+
+    private static long hash(String internalName) {
+        long hash = 0xcbf29ce484222325L;
+        for (int at = 0; at < internalName.length(); at++) {
+            hash = (hash ^ internalName.charAt(at)) * 0x100000001b3L;
+        }
+        return hash == 0 ? 1 : hash;
+    }
+
+    static final class Hashes {
+        private long[] table = new long[1 << 12];
+        private int count;
+
+        boolean contains(long hash) {
+            int mask = this.table.length - 1;
+            for (int at = spread(hash) & mask; this.table[at] != 0; at = (at + 1) & mask) {
+                if (this.table[at] == hash) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void add(long hash) {
+            if ((this.count + 1) * 2 > this.table.length) {
+                long[] was = this.table;
+                this.table = new long[was.length * 2];
+                this.count = 0;
+                for (long held : was) {
+                    if (held != 0) {
+                        this.add(held);
+                    }
+                }
+            }
+            int mask = this.table.length - 1;
+            int at = spread(hash) & mask;
+            while (this.table[at] != 0) {
+                if (this.table[at] == hash) {
+                    return;
+                }
+                at = (at + 1) & mask;
+            }
+            this.table[at] = hash;
+            this.count++;
+        }
+
+        boolean remove(long hash) {
+            int mask = this.table.length - 1;
+            int at = spread(hash) & mask;
+            while (this.table[at] != hash) {
+                if (this.table[at] == 0) {
+                    return false;
+                }
+                at = (at + 1) & mask;
+            }
+            int gap = at;
+            for (int next = (gap + 1) & mask; this.table[next] != 0; next = (next + 1) & mask) {
+                int home = spread(this.table[next]) & mask;
+                if (((next - home) & mask) >= ((next - gap) & mask)) {
+                    this.table[gap] = this.table[next];
+                    gap = next;
+                }
+            }
+            this.table[gap] = 0;
+            this.count--;
+            return true;
+        }
+
+        int size() {
+            return this.count;
+        }
+
+        private static int spread(long hash) {
+            return (int) (hash ^ (hash >>> 32));
+        }
     }
 
     synchronized void addDirectMod(String mod) {

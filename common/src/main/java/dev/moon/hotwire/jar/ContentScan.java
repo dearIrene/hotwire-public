@@ -723,10 +723,10 @@ public final class ContentScan {
         for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
             String name = entry.getName();
             if (name.endsWith(".class") && !name.startsWith("META-INF/")) {
-                byte[] bytes = budget.read(zip);
+                byte[] bytes = budget.read(zip, entry.getSize());
                 into.putIfAbsent(name.substring(0, name.length() - ".class".length()), bytes);
             } else if (name.equals("fabric.mod.json")) {
-                addEntrypoints(budget.read(zip), entrypoints);
+                addEntrypoints(budget.read(zip, entry.getSize()), entrypoints);
             } else if (name.startsWith("META-INF/services/") && !name.endsWith("/")) {
                 for (String line : new String(budget.read(zip), StandardCharsets.UTF_8).lines().toList()) {
                     int comment = line.indexOf('#');

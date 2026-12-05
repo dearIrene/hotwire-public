@@ -229,8 +229,7 @@ public final class EarlyModsReader {
         loader.getAllMods().forEach(mod -> loadedIds.add(mod.getMetadata().getId()));
         ModMixins.readAll(installed.getGraphJars(), loadedIds).forEach((id, mod) -> {
             if (ModPolicy.isSwitchable(id)) {
-                TripwireSites.registerClasses(id, mod.owns().stream()
-                        .filter(name -> !GameLibraries.has(name, null)).collect(Collectors.toSet()));
+                TripwireSites.registerClasses(id, mod.owns(), (name, length) -> GameLibraries.has(name, length, null));
             }
         });
         TripwireSites.packClasses();

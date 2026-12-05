@@ -126,7 +126,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.impl.metadata.LoaderModMetadata;
@@ -178,15 +177,15 @@ final class EngineStart {
             HandlerGuards.leaveHandlersOf(fixed, fixedMixins);
             mixins.forEach((id, mod) -> {
                 if (ModPolicy.isSwitchable(id)) {
-                    TripwireSites.registerClasses(id, mod.owns().stream()
-                            .filter(name -> !GameLibraries.has(name, null)).collect(Collectors.toSet()));
+                    TripwireSites.registerClasses(id, mod.owns(), (name, length) -> GameLibraries.has(name, length, null));
                 }
             });
             TripwireSites.packClasses();
         }
         laps.endLap("read the mixin configs, call sites");
         GameClasses classes = new GameClasses(knot, HotwireEngine.class.getClassLoader());
-        HandlerGuards.readOriginalsWith(classes::findOriginalBytes);
+
+        HandlerGuards.readOriginalsWith(classes::readOriginalBytes);
         SwitchApplier applier = new SwitchApplier(
                 new ClassRebuilder(instrumentation, GameMixinCopy.create(mixin, MixinConfigs.readDecorations(
                         mixins, mixin), classes::findOriginalBytes), mixin::getArgsClassFor),

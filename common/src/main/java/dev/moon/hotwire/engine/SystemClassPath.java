@@ -1,5 +1,6 @@
 package dev.moon.hotwire.engine;
 
+import dev.moon.hotwire.jvm.ClassPathListing;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -17,7 +18,9 @@ import org.jspecify.annotations.Nullable;
 final class SystemClassPath {
     private static final String VERSIONED = "META-INF/versions/";
 
-    private static final @Nullable Set<String> PACKAGES = readPackages();
+    private static final class Packages {
+        static final @Nullable Set<String> READ = readPackages();
+    }
 
     private SystemClassPath() {
     }
@@ -27,8 +30,12 @@ final class SystemClassPath {
     }
 
     static boolean canHave(String internalName) {
+        if (!ClassPathListing.isUnlistable()) {
+            return ClassPathListing.canHaveClass(internalName, internalName.length());
+        }
+        Set<String> packages = Packages.READ;
         int slash = internalName.lastIndexOf('/');
-        return PACKAGES == null || PACKAGES.contains(slash < 0 ? "" : internalName.substring(0, slash));
+        return packages == null || packages.contains(slash < 0 ? "" : internalName.substring(0, slash));
     }
 
     private static @Nullable Set<String> readPackages() {

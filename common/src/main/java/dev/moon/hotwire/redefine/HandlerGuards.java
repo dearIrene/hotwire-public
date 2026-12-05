@@ -3,6 +3,7 @@ package dev.moon.hotwire.redefine;
 import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.config.Flags;
+import dev.moon.hotwire.jar.ClassNameSet;
 import dev.moon.hotwire.seam.Games;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.ConstantCallSite;
@@ -141,7 +142,7 @@ public final class HandlerGuards {
 
     public static void leaveHandlersOf(Set<String> mods, Set<String> mixins) {
         neverSwitched = Set.copyOf(mods);
-        neverSwitchedMixins = Set.copyOf(mixins);
+        neverSwitchedMixins = ClassNameSet.of(mixins);
         SiteInputs.writeNeverSwitched(mods, mixins);
     }
 
@@ -162,14 +163,21 @@ public final class HandlerGuards {
     }
 
     public static @Nullable String findModInHandlerName(String name) {
-        String[] parts = name.split("[$]", 4);
-        return isHandlerName(name) && parts.length == 4 && !parts[2].isEmpty() ? parts[2] : null;
+        if (!isHandlerName(name)) {
+            return null;
+        }
+        int second = name.indexOf('$', name.indexOf('$') + 1);
+        int third = name.indexOf('$', second + 1);
+        return third > second + 1 ? name.substring(second + 1, third) : null;
     }
 
     public static boolean isHandlerName(String name) {
-        String[] parts = name.split("[$]", 4);
-        return parts.length >= 3 && parts[1].length() == 6
-                && (KINDS.containsKey(parts[0]) || parts[0].equals("redirect"));
+        int first = name.indexOf('$');
+        if (first < 0 || name.indexOf('$', first + 1) != first + 7) {
+            return false;
+        }
+        String kind = name.substring(0, first);
+        return KINDS.containsKey(kind) || kind.equals("redirect");
     }
 
     private static void noteDirect(String internalName, String handlerName) {

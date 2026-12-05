@@ -1,8 +1,11 @@
 package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.jar.ClassNameSet;
+import dev.moon.hotwire.jar.ModClassTable;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -47,42 +50,80 @@ public final class TripwireSites {
 
     private static final Map<String, String> ARMED = new ConcurrentHashMap<>();
 
-    private static final Map<String, String> MOD_BY_CLASS = new ConcurrentHashMap<>();
+    private static volatile List<ModClassTable.Told> pending = List.of();
     private static volatile ModClassTable classTable = ModClassTable.EMPTY;
 
     private TripwireSites() {
     }
 
     public static void registerClasses(String mod, Set<String> classes) {
-        ModClassTable table = classTable;
-        classes.forEach(name -> {
-            if (table.find(name) == null) {
-                MOD_BY_CLASS.putIfAbsent(name, mod);
+        registerClasses(mod, classes, null);
+    }
+
+    public static void registerClasses(String mod, Set<String> classes, ModClassTable.@Nullable Left left) {
+        ClassNameSet names = ClassNameSet.of(classes);
+        if (holdNames(mod, names)) {
+            return;
+        }
+        int[] leftOut = ModClassTable.findLeft(names, left);
+        addTold(mod, names, leftOut);
+    }
+
+    private static synchronized boolean holdNames(String mod, ClassNameSet names) {
+        ModClassTable kept = classTable.withNames(mod, names);
+        if (kept != null) {
+            classTable = kept;
+            return true;
+        }
+        List<ModClassTable.Told> now = new ArrayList<>(pending);
+        for (int at = 0; at < now.size(); at++) {
+            ModClassTable.Told one = now.get(at);
+            if (one.getMod().equals(mod) && one.getNames().hasSameNames(names)) {
+                now.set(at, one.withNames(names));
+                pending = List.copyOf(now);
+                return true;
             }
-        });
-        SiteInputs.writeClasses(mod, classes);
+        }
+        return false;
+    }
+
+    private static synchronized void addTold(String mod, ClassNameSet names, int[] left) {
+        if (holdNames(mod, names)) {
+            return;
+        }
+        List<ModClassTable.Told> now = new ArrayList<>(pending);
+        ModClassTable.Told told = new ModClassTable.Told(mod, names, left);
+        now.add(told);
+        pending = List.copyOf(now);
+        SiteInputs.writeClasses(told);
     }
 
     public static synchronized void packClasses() {
-        if (MOD_BY_CLASS.isEmpty()) {
+        List<ModClassTable.Told> now = pending;
+        if (now.isEmpty()) {
             return;
         }
-        ModClassTable made = classTable.makeWith(MOD_BY_CLASS);
-        if (made == null) {
-            return;
-        }
-        classTable = made;
-        MOD_BY_CLASS.keySet().removeIf(name -> made.find(name) != null);
+
+        classTable = classTable.makeWith(now);
+        pending = List.of();
     }
 
     private static String findName(String internalName) {
-        String own = classTable.findName(internalName);
-        return own != null ? own : internalName.intern();
+        return internalName.intern();
     }
 
     public static @Nullable String findModOfClass(String internalName) {
+        List<ModClassTable.Told> waiting = pending;
         String mod = classTable.find(internalName);
-        return mod != null ? mod : MOD_BY_CLASS.get(internalName);
+        if (mod != null) {
+            return mod;
+        }
+        for (ModClassTable.Told one : waiting) {
+            if (one.isOwn(one.getNames().indexOf(internalName))) {
+                return one.getMod();
+            }
+        }
+        return null;
     }
 
     public static byte @Nullable [] arm(String internalName, byte[] classBytes, String mod) {

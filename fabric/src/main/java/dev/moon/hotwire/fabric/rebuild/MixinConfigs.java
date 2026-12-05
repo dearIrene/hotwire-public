@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.rebuild;
 
+import dev.moon.hotwire.jar.ClassNameSet;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.switching.ModMixins;
 import java.util.ArrayList;
@@ -80,12 +81,7 @@ public final class MixinConfigs {
     }
 
     private static boolean hasClassUnder(ModMixins mod, String prefix) {
-        for (String name : mod.owns()) {
-            if (name.startsWith(prefix)) {
-                return true;
-            }
-        }
-        return false;
+        return ClassNameSet.of(mod.owns()).hasNameStartingWith(prefix);
     }
 
     public static List<String> findUnowned(List<String> applied, Map<String, ModMixins> mixins) {

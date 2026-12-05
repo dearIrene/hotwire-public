@@ -12,8 +12,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -58,27 +59,55 @@ public final class ClassPathIndex implements Function<String, @Nullable URL>, Au
     }
 
     public static ClassPathIndex of(URL[] path) {
-        List<OpenJar> listed = new ArrayList<>();
+        List<OpenJar> opened = new ArrayList<>();
+        List<URL> urls = new ArrayList<>();
         for (URL url : path) {
-            OpenJar jar = listed.size() < (1 << JAR_BITS) ? open(url) : null;
+            OpenJar jar = opened.size() < (1 << JAR_BITS) ? open(url) : null;
             if (jar == null) {
                 break;
             }
-            listed.add(jar);
-            if (namesMore(jar, url)) {
+            opened.add(jar);
+            urls.add(url);
+        }
+
+        Queue<ZipNames> readers = new ConcurrentLinkedQueue<>();
+        Listed[] found = IntStream.range(0, opened.size()).parallel().mapToObj(number -> {
+            ZipNames reader = readers.poll();
+            ZipNames used = reader != null ? reader : new ZipNames();
+            try {
+                return list(opened.get(number), number, used);
+            } finally {
+                readers.add(used);
+            }
+        }).toArray(Listed[]::new);
+        readers.forEach(ZipNames::close);
+        int count = opened.size();
+        for (int number = 0; number < opened.size(); number++) {
+            int says = found[number].manifestSays();
+            boolean silent = says >= 0 && (says & ZipNames.NAMES_MORE) == 0;
+            if (!silent && namesMore(opened.get(number), urls.get(number))) {
+                count = number + 1;
                 break;
             }
         }
-        long[][] found = IntStream.range(0, listed.size()).parallel()
-                .mapToObj(number -> list(listed.get(number).open(), number)).toArray(long[][]::new);
-        long[] keys = Arrays.stream(found).flatMapToLong(Arrays::stream).toArray();
+        for (int number = count; number < opened.size(); number++) {
+            closeOwn(opened.get(number));
+        }
+        List<OpenJar> listed = opened.subList(0, count);
+        long[] keys = Arrays.stream(found, 0, count).flatMapToLong(each -> Arrays.stream(each.keys())).toArray();
         Arrays.parallelSort(keys);
         List<String> samples = new ArrayList<>();
-        for (OpenJar jar : listed) {
-            jar.open().versionedStream().map(ZipEntry::getName).filter(ClassPathIndex::isAnswered).findFirst()
-                    .ifPresent(samples::add);
+        for (int number = 0; number < count; number++) {
+            String sample = found[number].sample();
+            if (sample != null) {
+                samples.add(sample);
+            }
         }
         return new ClassPathIndex(keys, listed.toArray(OpenJar[]::new), samples);
+    }
+
+    @SuppressWarnings("ArrayRecordComponent")
+    private record Listed(long[] keys, @Nullable String sample, int manifestSays) {
     }
 
     private static @Nullable OpenJar open(URL url) {
@@ -105,8 +134,7 @@ public final class ClassPathIndex implements Function<String, @Nullable URL>, Au
                 return false;
             }
             try (InputStream in = jar.open().getInputStream(entry)) {
-                if (!new String(in.readAllBytes(), StandardCharsets.ISO_8859_1).toLowerCase(Locale.ROOT)
-                        .contains("class-path")) {
+                if (!mentionsClassPath(in)) {
                     return false;
                 }
             }
@@ -127,11 +155,103 @@ public final class ClassPathIndex implements Function<String, @Nullable URL>, Au
         }
     }
 
-    private static long[] list(JarFile jar, int number) {
-        return jar.versionedStream().map(ZipEntry::getName)
+    static boolean mentionsClassPath(InputStream in) throws IOException {
+        byte[] buffer = new byte[1024];
+        int matched = 0;
+        for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
+            matched = ZipNames.scanForClassPath(buffer, 0, read, matched);
+            if (matched < 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Listed list(OpenJar jar, int number, ZipNames reader) {
+        JarFile file = jar.open();
+        Keys keys = new Keys(number);
+        boolean read;
+        try {
+            read = reader.read(jar.path(), keys, true);
+        } catch (IOException | RuntimeException e) {
+            read = false;
+        }
+        int says = read ? reader.getManifestSays() : ZipNames.UNKNOWN;
+        if (read && ((says >= 0 && (says & ZipNames.HAS_VERSIONS) == 0) || !file.isMultiRelease())) {
+            return new Listed(keys.toArray(), keys.first, says);
+        }
+        long[] listed = file.versionedStream().map(ZipEntry::getName)
 
                 .map(name -> name.endsWith("/") ? name.substring(0, name.length() - 1) : name)
                 .filter(ClassPathIndex::isAnswered).mapToLong(name -> (hash(name) << JAR_BITS) | number).toArray();
+        String sample = file.versionedStream().map(ZipEntry::getName).filter(ClassPathIndex::isAnswered).findFirst()
+                .orElse(null);
+        return new Listed(listed, sample, says);
+    }
+
+    private static final class Keys implements ZipNames.Names {
+        private final int number;
+        private long[] keys = new long[256];
+        private int count;
+        private @Nullable String first;
+
+        Keys(int number) {
+            this.number = number;
+        }
+
+        @Override
+        public void accept(byte[] bytes, int start, int length) {
+            int end = start + length;
+
+            if (end > start && bytes[end - 1] == '/') {
+                end--;
+            }
+            if (!isAnswered(bytes, start, end)) {
+                return;
+            }
+            if (this.first == null && end == start + length) {
+                this.first = new String(bytes, start, length, StandardCharsets.ISO_8859_1);
+            }
+            if (this.count == this.keys.length) {
+                this.keys = Arrays.copyOf(this.keys, this.count * 2);
+            }
+            long hash = 0xcbf29ce484222325L;
+            for (int at = start; at < end; at++) {
+                hash = (hash ^ bytes[at]) * 0x100000001b3L;
+            }
+            this.keys[this.count++] = (((hash ^ (hash >>> 29)) & HASH_MASK) << JAR_BITS) | this.number;
+        }
+
+        long[] toArray() {
+            return Arrays.copyOf(this.keys, this.count);
+        }
+    }
+
+    private static boolean isAnswered(byte[] bytes, int start, int end) {
+        if (end - start < CLASS.length() || !startsWith(bytes, end - CLASS.length(), end, CLASS)
+                || startsWith(bytes, start, end, META)) {
+            return false;
+        }
+        for (int at = start; at < end; at++) {
+            byte letter = bytes[at];
+            if ((letter < 'a' || letter > 'z') && (letter < 'A' || letter > 'Z') && (letter < '0' || letter > '9')
+                    && letter != '/' && letter != '$' && letter != '_' && letter != '.' && letter != '-') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean startsWith(byte[] bytes, int start, int end, String prefix) {
+        if (end - start < prefix.length()) {
+            return false;
+        }
+        for (int at = 0; at < prefix.length(); at++) {
+            if (bytes[start + at] != prefix.charAt(at)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean isAnswered(String name) {

@@ -24,7 +24,7 @@ import java.util.zip.ZipFile;
 import org.jspecify.annotations.Nullable;
 
 public final class JarScans {
-    private static final String KEYS = "jar scans 6";
+    private static final String KEYS = "jar scans 7";
     private static final String STAMPS = "jar stamps 2";
 
     private static final long UNWRITTEN_MILLIS = 2_000;
@@ -125,7 +125,7 @@ public final class JarScans {
         out.writeUTF(jar.name());
         writeBytes(out, scanned.manifest());
         ModPatches patches = jar.patches();
-        writeAll(out, patches.owns());
+        ClassNameSet.of(patches.owns()).writeTo(out);
         writeAll(out, patches.patches());
         writeAll(out, patches.hookOnly());
         writeAll(out, patches.missing());
@@ -161,7 +161,7 @@ public final class JarScans {
     private static ModJar readJar(DataInputStream in) throws IOException, ModJarException {
         String name = in.readUTF();
         ModManifest manifest = ModManifestParser.parse(readBytes(in), name);
-        List<String> owns = readAll(in);
+        ClassNameSet owns = ClassNameSet.readFrom(in);
         List<String> patched = readAll(in);
         List<String> hookOnly = readAll(in);
         List<String> missing = readAll(in);
@@ -181,7 +181,7 @@ public final class JarScans {
         }
         List<String> addsOnly = readAll(in);
         List<String> staticsSetUp = readAll(in);
-        ModPatches patches = new ModPatches(Set.copyOf(owns), Set.copyOf(patched), Set.copyOf(hookOnly), missing,
+        ModPatches patches = new ModPatches(owns, Set.copyOf(patched), Set.copyOf(hookOnly), missing,
                 byConfig, Set.copyOf(calls), Set.copyOf(asks), callbacksOnly, Set.copyOf(rebuildOnly), calledNames,
                 Set.copyOf(fieldsSetUp), overwrites, Set.copyOf(addsOnly), Set.copyOf(staticsSetUp));
         List<ModJar> nested = new ArrayList<>();

@@ -14,9 +14,10 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
@@ -53,7 +54,8 @@ public final class ConstantPools {
 
     private final Map<String, String> asked = new ConcurrentHashMap<>();
 
-    private final AtomicReference<@Nullable Scratch> scratch = new AtomicReference<>();
+    private static final int SCRATCHES = 8;
+    private final AtomicReferenceArray<@Nullable Scratch> scratch = new AtomicReferenceArray<>(SCRATCHES);
 
     private ConstantPools(Object access, MethodHandle poolOf, MethodHandle oopOf, MethodHandle sizeOf,
             MethodHandle tagAt, MethodHandle ownerIndexAt, MethodHandle memberAt, MethodHandle utf8At,
@@ -175,25 +177,45 @@ public final class ConstantPools {
     // be removed under any circumstance.
 
     public boolean names(Class<?> type, Predicate<String> owner) {
-        return this.readPool(type, (pool, oop, size) -> {
-            Map<Integer, Boolean> asked = new HashMap<>();
-            for (int at = 1; at < size; at++) {
-                if (!isMember((byte) this.tagAt.invokeExact(pool, oop, at))) {
-                    continue;
+        return this.names(type, owner, null);
+    }
+
+    public boolean names(Class<?> type, Predicate<String> owner, @Nullable Predicate<Class<?>> loadedOwner) {
+        MethodHandle ifLoaded = loadedOwner == null ? null : this.classAtIfLoaded;
+        Scratch work = this.takeScratch();
+        try {
+            return this.readPool(type, (pool, oop, size) -> {
+                boolean[] asked = work.mark(size);
+                for (int at = 1; at < size; at++) {
+                    if (!isMember((byte) this.tagAt.invokeExact(pool, oop, at))) {
+                        continue;
+                    }
+                    int index = (int) this.ownerIndexAt.invokeExact(pool, oop, at);
+                    boolean inside = index > 0 && index < size;
+                    if (inside && asked[index]) {
+                        continue;
+                    }
+                    if (inside) {
+                        asked[index] = true;
+                    }
+                    Class<?> known = null;
+                    if (ifLoaded != null && inside) {
+                        try {
+                            known = (Class<?>) ifLoaded.invokeExact(pool, oop, index);
+                        } catch (RuntimeException e) {
+                        }
+                    }
+                    boolean named = known != null ? Objects.requireNonNull(loadedOwner).test(known)
+                            : owner.test(((String[]) this.memberAt.invokeExact(pool, oop, at))[0].replace('.', '/'));
+                    if (named) {
+                        return true;
+                    }
                 }
-                int index = (int) this.ownerIndexAt.invokeExact(pool, oop, at);
-                Boolean named = asked.get(index);
-                if (named == null) {
-                    String[] member = (String[]) this.memberAt.invokeExact(pool, oop, at);
-                    named = owner.test(member[0].replace('.', '/'));
-                    asked.put(index, named);
-                }
-                if (named) {
-                    return true;
-                }
-            }
-            return false;
-        });
+                return false;
+            });
+        } finally {
+            this.giveBack(work);
+        }
     }
 
     @SuppressWarnings("ReferenceEquality")
@@ -376,16 +398,26 @@ public final class ConstantPools {
     }
 
     private Scratch takeScratch() {
-        Scratch work = this.scratch.getAndSet(null);
-        return work != null ? work : new Scratch();
+        for (int at = 0; at < SCRATCHES; at++) {
+            Scratch work = this.scratch.getAndSet(at, null);
+            if (work != null) {
+                return work;
+            }
+        }
+        return new Scratch();
     }
 
     private void giveBack(Scratch work) {
         work.clear();
-        this.scratch.set(work);
+        for (int at = 0; at < SCRATCHES; at++) {
+            if (this.scratch.compareAndSet(at, null, work)) {
+                return;
+            }
+        }
     }
 
     private static final class Scratch {
+        private static final int MOST_KEPT_MARKS = 1 << 13;
         private boolean[] marks = new boolean[1024];
         private int marked;
         private int[] found = new int[256];
@@ -418,7 +450,11 @@ public final class ConstantPools {
         }
 
         void clear() {
-            Arrays.fill(this.marks, 0, Math.min(this.marked, this.marks.length), false);
+            if (this.marks.length > MOST_KEPT_MARKS) {
+                this.marks = new boolean[1024];
+            } else {
+                Arrays.fill(this.marks, 0, Math.min(this.marked, this.marks.length), false);
+            }
             this.marked = 0;
             this.count = 0;
         }

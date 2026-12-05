@@ -12,6 +12,8 @@ public final class CalledNames {
 
     private static final int BITS_PER_NAME = 10;
     private static final int HASHES = 7;
+
+    static final long START = 0xcbf29ce484222325L;
     private final long @Nullable [] bits;
     private final int hashes;
 
@@ -23,13 +25,67 @@ public final class CalledNames {
     public static CalledNames of(Collection<String> names) {
         long[] bits = new long[Math.max(1, (names.size() * BITS_PER_NAME + 63) / 64)];
         for (String name : names) {
-            long hash = hash(name);
-            for (int at = 0; at < HASHES; at++) {
-                long bit = indexOf(hash, at, bits.length);
-                bits[(int) (bit >>> 6)] |= 1L << bit;
+            add(bits, hash(name));
+        }
+        return new CalledNames(bits, HASHES);
+    }
+
+    static CalledNames of(Hashes names) {
+        long[] bits = new long[Math.max(1, (names.size() * BITS_PER_NAME + 63) / 64)];
+        if (names.hasZero) {
+            add(bits, 0);
+        }
+        for (long hash : names.table) {
+            if (hash != 0) {
+                add(bits, hash);
             }
         }
         return new CalledNames(bits, HASHES);
+    }
+
+    private static void add(long[] bits, long hash) {
+        for (int at = 0; at < HASHES; at++) {
+            long bit = indexOf(hash, at, bits.length);
+            bits[(int) (bit >>> 6)] |= 1L << bit;
+        }
+    }
+
+    static final class Hashes {
+        private long[] table = new long[64];
+        private int count;
+        private boolean hasZero;
+
+        void add(long hash) {
+            if (hash == 0) {
+                this.hasZero = true;
+                return;
+            }
+            if ((this.count + 1) * 2 > this.table.length) {
+                long[] was = this.table;
+                this.table = new long[was.length * 2];
+                this.count = 0;
+                for (long held : was) {
+                    if (held != 0) {
+                        this.add(held);
+                    }
+                }
+            }
+            int mask = this.table.length - 1;
+            for (int at = (int) (hash ^ (hash >>> 32)) & mask; ; at = (at + 1) & mask) {
+                if (this.table[at] == hash) {
+                    return;
+                }
+                if (this.table[at] == 0) {
+                    this.table[at] = hash;
+                    this.count++;
+                    return;
+                }
+            }
+        }
+
+        int size() {
+            return this.count + (this.hasZero ? 1 : 0);
+        }
     }
 
     public boolean canCall(String method) {
@@ -55,12 +111,16 @@ public final class CalledNames {
         return true;
     }
 
-    private static long hash(String name) {
-        long hash = 0xcbf29ce484222325L;
+    static long hash(String name) {
+        long hash = START;
         for (byte b : name.getBytes(StandardCharsets.UTF_8)) {
-            hash = (hash ^ (b & 0xFF)) * 0x100000001b3L;
+            hash = hash(hash, b & 0xFF);
         }
         return hash;
+    }
+
+    static long hash(long hash, int b) {
+        return (hash ^ b) * 0x100000001b3L;
     }
 
     private static long indexOf(long hash, int at, int words) {

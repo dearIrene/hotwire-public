@@ -1,6 +1,8 @@
 package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.jar.ClassNameSet;
+import dev.moon.hotwire.jar.ModClassTable;
 import dev.moon.hotwire.redefine.SaveHooks;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -37,7 +39,7 @@ public final class CarriedMixins {
     private final Map<String, ModMixins> mods;
     private final SwitchApplier.Game game;
 
-    private volatile @Nullable Map<String, String> shipping;
+    private volatile @Nullable ModClassTable shipping;
     private final Map<String, List<Map.Entry<String, Integer>>> nearest = new ConcurrentHashMap<>();
     private volatile @Nullable Map<String, Set<String>> overwriters;
 
@@ -199,8 +201,10 @@ public final class CarriedMixins {
         List<Map.Entry<String, Integer>> ranked = new ArrayList<>();
         for (Map.Entry<String, ModMixins> mod : this.mods.entrySet()) {
             int best = 2;
-            for (String own : mod.getValue().owns()) {
-                best = Math.max(best, countShared(parts, own.split("/", -1)));
+            ClassNameSet owns = ClassNameSet.of(mod.getValue().owns());
+            int place = owns.findPlace(internal);
+            for (int near = Math.max(0, place - 1); near <= Math.min(owns.size() - 1, place); near++) {
+                best = Math.max(best, countShared(parts, owns.nameAt(near).split("/", -1)));
             }
             if (best > 2) {
                 ranked.add(Map.entry(mod.getKey(), best));
@@ -219,22 +223,20 @@ public final class CarriedMixins {
     }
 
     public @Nullable String findModShipping(String internalName) {
-        Map<String, String> known = this.shipping;
+        ModClassTable known = this.shipping;
         if (known == null) {
             try {
-                Map<String, String> made = new HashMap<>();
+                List<ModClassTable.Told> told = new ArrayList<>();
                 for (Map.Entry<String, ModMixins> mod : this.mods.entrySet()) {
-                    for (String own : mod.getValue().owns()) {
-                        made.putIfAbsent(own, mod.getKey());
-                    }
+                    told.add(new ModClassTable.Told(mod.getKey(), ClassNameSet.of(mod.getValue().owns()), new int[0]));
                 }
-                known = Map.copyOf(made);
+                known = ModClassTable.EMPTY.makeWith(told);
                 this.shipping = known;
             } catch (ConcurrentModificationException e) {
                 return null;
             }
         }
-        return known.get(internalName);
+        return known.find(internalName);
     }
 
     public boolean isPatched(String internalName) {

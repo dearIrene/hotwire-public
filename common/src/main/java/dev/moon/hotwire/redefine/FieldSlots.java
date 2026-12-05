@@ -184,24 +184,24 @@ public final class FieldSlots {
     }
 
     public static final class Slot {
+        private static final int PLAIN_ONLY = 1 << 16;
+
+        private static final int PLACE_NAMED = 1 << 17;
+
+        private static final VarHandle UNHANDLED = MethodHandles.arrayElementVarHandle(Object[].class);
+        private static final int UNASKED = -2;
+        static final long NO_PLACE = -1;
+
         private volatile @Nullable Field field;
+
         private volatile @Nullable VarHandle handle;
-
-        private final MethodHandles.@Nullable Lookup lookup;
-
-        private volatile boolean unhandled;
         private final Class<?> owner;
         private final String name;
         private final Class<?> type;
-        private final int modifiers;
 
-        private final boolean plainOnly;
+        private final int bits;
 
-        private final boolean placeNamed;
-
-        private volatile long place = UNASKED;
-        private static final long UNASKED = -2;
-        static final long NO_PLACE = -1;
+        private volatile int place = UNASKED;
 
         public static Slot of(Field field) {
             return new Slot(field, false);
@@ -212,26 +212,20 @@ public final class FieldSlots {
             this.owner = field.getDeclaringClass();
             this.name = field.getName();
             this.type = field.getType();
-            this.modifiers = field.getModifiers();
-            this.lookup = null;
-            this.plainOnly = plainOnly;
-            this.placeNamed = false;
+            this.bits = (field.getModifiers() & 0xFFFF) | (plainOnly ? PLAIN_ONLY : 0);
         }
 
         private Slot(Class<?> owner, String name, Class<?> type, int modifiers, @Nullable VarHandle handle,
-                MethodHandles.@Nullable Lookup lookup, boolean plainOnly, boolean placeNamed) {
+                boolean plainOnly, boolean placeNamed) {
             this.handle = handle;
-            this.lookup = lookup;
             this.owner = owner;
             this.name = name;
             this.type = type;
-            this.modifiers = modifiers;
-            this.plainOnly = plainOnly;
-            this.placeNamed = placeNamed;
+            this.bits = (modifiers & 0xFFFF) | (plainOnly ? PLAIN_ONLY : 0) | (placeNamed ? PLACE_NAMED : 0);
         }
 
         public boolean isPlainOnly() {
-            return this.plainOnly;
+            return (this.bits & PLAIN_ONLY) != 0;
         }
 
         public String getName() {
@@ -243,7 +237,7 @@ public final class FieldSlots {
         }
 
         public int getModifiers() {
-            return this.modifiers;
+            return this.bits & 0xFFFF;
         }
 
         public Class<?> getDeclaringClass() {
@@ -251,18 +245,18 @@ public final class FieldSlots {
         }
 
         public boolean isStatic() {
-            return Modifier.isStatic(this.modifiers);
+            return Modifier.isStatic(this.bits);
         }
 
         public @Nullable Object get(@Nullable Object holder) throws IllegalAccessException {
             if (holder != null) {
-                long at = this.place;
+                int at = this.place;
                 if (at == UNASKED) {
                     at = this.findPlace();
                 }
 
                 if (at >= 0 && this.owner.isInstance(holder)) {
-                    return Places.read(holder, at, Modifier.isVolatile(this.modifiers));
+                    return Places.read(holder, at, Modifier.isVolatile(this.bits));
                 }
             }
             if (holder == null && this.isStatic() && !setUp.test(this.owner)) {
@@ -276,7 +270,7 @@ public final class FieldSlots {
                 }
                 return reflected.get(holder);
             }
-            boolean ordered = Modifier.isVolatile(this.modifiers);
+            boolean ordered = Modifier.isVolatile(this.bits);
             try {
                 if (this.isStatic()) {
                     return ordered ? (Object) read.getVolatile() : (Object) read.get();
@@ -298,8 +292,9 @@ public final class FieldSlots {
                 throw new IllegalAccessException(this.owner.getName() + "." + this.name + " is not set up");
             }
 
-            VarHandle write = Modifier.isFinal(this.modifiers) ? null
-                    : this.field != null ? this.handle : this.findHandle();
+            VarHandle made = this.handle;
+            VarHandle write = Modifier.isFinal(this.bits) ? null
+                    : this.field != null ? (made == UNHANDLED ? null : made) : this.findHandle();
             if (write == null) {
                 Field reflected;
                 try {
@@ -310,7 +305,7 @@ public final class FieldSlots {
                 reflected.set(holder, value);
                 return;
             }
-            boolean ordered = Modifier.isVolatile(this.modifiers);
+            boolean ordered = Modifier.isVolatile(this.bits);
             try {
                 if (this.isStatic() && ordered) {
                     write.setVolatile(value);
@@ -326,35 +321,36 @@ public final class FieldSlots {
             }
         }
 
-        private long findPlace() {
+        private int findPlace() {
             if (JvmAccess.findCurrent() == null) {
                 return UNASKED;
             }
             Field reflected = this.field;
-            long at = this.isStatic() || this.type.isPrimitive() ? NO_PLACE : reflected != null
-                    ? Places.find(reflected) : this.placeNamed ? Places.find(this.owner, this.name) : NO_PLACE;
+            long found = this.isStatic() || this.type.isPrimitive() ? NO_PLACE : reflected != null
+                    ? Places.find(reflected) : (this.bits & PLACE_NAMED) != 0 ? Places.find(this.owner, this.name)
+                    : NO_PLACE;
+            int at = found >= 0 && found <= Integer.MAX_VALUE ? (int) found : (int) NO_PLACE;
             this.place = at;
             return at;
         }
 
         private @Nullable VarHandle findHandle() {
             VarHandle made = this.handle;
+            if (made != null) {
+                return made == UNHANDLED ? null : made;
+            }
             Field reflected = this.field;
-            MethodHandles.Lookup found = this.lookup;
-            if (made != null || this.unhandled || (reflected == null && found == null)) {
-                return made;
-            }
             try {
-                made = reflected != null
-                        ? MethodHandles.privateLookupIn(this.owner, LOOKUP).unreflectVarHandle(reflected)
-                        : this.isStatic() ? Objects.requireNonNull(found).findStaticVarHandle(this.owner, this.name,
-                                this.type) : Objects.requireNonNull(found).findVarHandle(this.owner, this.name,
-                                this.type);
+                MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(this.owner, LOOKUP);
+                made = reflected != null ? lookup.unreflectVarHandle(reflected) : this.isStatic()
+                        ? lookup.findStaticVarHandle(this.owner, this.name, this.type)
+                        : lookup.findVarHandle(this.owner, this.name, this.type);
                 this.handle = made;
+                return made;
             } catch (ReflectiveOperationException | RuntimeException e) {
-                this.unhandled = true;
+                this.handle = UNHANDLED;
+                return null;
             }
-            return made;
         }
 
         public Field asField() throws NoSuchFieldException {
@@ -434,8 +430,7 @@ public final class FieldSlots {
                     lookup.findStaticGetter(type, field.name(), fieldType);
                 }
                 VarHandle handle = isStatic ? null : lookup.findVarHandle(type, field.name(), fieldType);
-                slots.add(new Slot(type, field.name(), fieldType, field.access(), handle, isStatic ? lookup : null,
-                        field.plainOnly(), false));
+                slots.add(new Slot(type, field.name(), fieldType, field.access(), handle, field.plainOnly(), false));
             } catch (ReflectiveOperationException | SecurityException e) {
             }
         }
@@ -458,7 +453,7 @@ public final class FieldSlots {
                     lookup = MethodHandles.privateLookupIn(type, LOOKUP);
                 }
 
-                slots.add(new Slot(type, field.name(), fieldType, field.access(), null, lookup, field.plainOnly(),
+                slots.add(new Slot(type, field.name(), fieldType, field.access(), null, field.plainOnly(),
                         (field.access() & Opcodes.ACC_STATIC) == 0 && isNamedOnce(fields, field.name())));
             } catch (ReflectiveOperationException | SecurityException e) {
             }
