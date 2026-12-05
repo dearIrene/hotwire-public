@@ -109,15 +109,26 @@ final class CandidateReach {
             this.skipped++;
             return kind.own();
         }
+
+        if (left == 0) {
+            String named = ValueOwners.findIdOwner(value);
+            if (named == null) {
+                return kind.own();
+            }
+            this.byId.clear();
+            this.byId.or(kind.own());
+            this.byId.set(this.findNumber(named));
+            return this.shareCopy(this.byId);
+        }
         Object had = this.reached.get(value);
         BitSet[] known = null;
+
         if (had instanceof Reach one) {
             if (one.left == left) {
                 return one.answer;
             }
-
-            if (one.left > left && one.answer.isEmpty()) {
-                return NONE;
+            if (one.left > left && one.answer.equals(kind.own())) {
+                return kind.own();
             }
         } else if (had != null) {
             known = (BitSet[]) had;
@@ -125,9 +136,9 @@ final class CandidateReach {
                 return known[left];
             }
             for (int more = left + 1; more < known.length; more++) {
-                if (known[more] != null && known[more].isEmpty()) {
-                    known[left] = NONE;
-                    return NONE;
+                if (known[more] != null && known[more].equals(kind.own())) {
+                    known[left] = kind.own();
+                    return kind.own();
                 }
             }
         }
