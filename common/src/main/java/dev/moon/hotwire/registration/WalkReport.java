@@ -81,6 +81,10 @@ final class WalkReport {
                     .stream().sorted(Comparator.comparingLong(one -> -one.getValue()[1])).limit(SLOWEST_NAMED)
                     .map(one -> one.getKey().getName() + " " + one.getValue()[0] + " in "
                             + one.getValue()[1] / 1_000_000 + " ms").toList());
+            LOGGER.info("[Hotwire] the game objects the walk looked into, most by class: {}", this.holders.entrySet()
+                    .stream().sorted(Comparator.comparingLong(one -> -one.getValue()[0])).limit(SLOWEST_NAMED * 2)
+                    .map(one -> one.getKey().getName() + " " + one.getValue()[0] + " in "
+                            + one.getValue()[1] / 1_000_000 + " ms").toList());
         }
     }
 }
