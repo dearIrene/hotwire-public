@@ -181,7 +181,8 @@ final class ApiChanges {
         Map<Path, String> asked = new HashMap<>();
 
         int addedFirst = 0;
-        for (Path jar : request.jars()) {
+        for (Path picked : request.jars()) {
+            Path jar = JarProcessors.process(picked);
             asked.put(jar, FileHashes.findSha256(jar));
             ModManifest manifest = JarLookup.findManifest(jar);
             Path installed = manifest == null ? null : engine.findJarOf(manifest.id());
