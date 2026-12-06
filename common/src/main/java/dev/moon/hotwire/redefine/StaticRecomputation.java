@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.Handle;
@@ -63,8 +64,8 @@ public final class StaticRecomputation {
         boolean[] found = {false};
         new ClassReader(launched).accept(new ClassVisitor(Opcodes.ASM9) {
             @Override
-            public MethodVisitor visitMethod(int access, String name, String descriptor, String signature,
-                    String[] exceptions) {
+            public @Nullable MethodVisitor visitMethod(int access, String name, String descriptor,
+                    String signature, String[] exceptions) {
                 return !name.equals("<clinit>") ? null : new MethodVisitor(Opcodes.ASM9) {
                     @Override
                     public void visitMethodInsn(int opcode, String owner, String called, String calledDescriptor,
