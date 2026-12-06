@@ -72,6 +72,7 @@ final class CollectionReferences implements FixedLists.Walk {
     private List<String> preparedFor = List.of();
 
     private static final boolean NO_PRINTS = Flags.NO_FINGERPRINTS;
+    private static final boolean COUNT_OWN_RECORDS = Flags.COUNT_OWN_RECORDS;
     private boolean inSmall;
 
     final TakeCandidates candidates = new TakeCandidates(this.reflected);
@@ -817,6 +818,15 @@ final class CollectionReferences implements FixedLists.Walk {
         return statics.equals(Owners.findShippedBy(item.getClass())) && !ModPolicy.isStaying(statics);
     }
 
+    private void leaveOwn(Object item) {
+        this.report.countOwnLeft();
+        if (COUNT_OWN_RECORDS && ElementLook.isLooking()) {
+            long began = System.nanoTime();
+            boolean records = this.owners.isRecordOfAnother(item);
+            this.report.countOwnRecord(item.getClass(), records, System.nanoTime() - began);
+        }
+    }
+
     private @Nullable Class<?> ownClassAsked;
     private @Nullable String ownStaticsAsked;
     private @Nullable ElementOwners ownOwnersAsked;
@@ -1159,12 +1169,12 @@ final class CollectionReferences implements FixedLists.Walk {
                     for (int index = items.size() - 1; index >= 0; index--) {
                         Object item = items.get(index);
                         if (item != null && this.isOwnPlainByClass(item)) {
-                            this.report.countOwnLeft();
+                            this.leaveOwn(item);
                             continue;
                         }
                         String mod = item == null ? null : this.owners.findOwnerOf(item, this.inSmall);
                         if (mod != null && this.isOwnPlain(mod, item)) {
-                            this.report.countOwnLeft();
+                            this.leaveOwn(item);
                         } else if (mod != null && fixed) {
                             this.cannotChange.merge(value.getClass().getName(), 1, Integer::sum);
                             break;
@@ -1190,12 +1200,12 @@ final class CollectionReferences implements FixedLists.Walk {
                     Collection<Object> items = (Collection<Object>) collection;
                     for (Object item : Wrappers.readItems(items)) {
                         if (item != null && this.isOwnPlainByClass(item)) {
-                            this.report.countOwnLeft();
+                            this.leaveOwn(item);
                             continue;
                         }
                         String mod = item == null ? null : this.owners.findOwnerOf(item, this.inSmall);
                         if (mod != null && this.isOwnPlain(mod, item)) {
-                            this.report.countOwnLeft();
+                            this.leaveOwn(item);
                         } else if (mod != null) {
                             this.takeOrNote(mod, this.candidates.find(item, this.inSmall),
                                     ElementTakes.askWeak(item, one -> this.owners.findOwnerOf(one, this.inSmall)),
@@ -1247,7 +1257,7 @@ final class CollectionReferences implements FixedLists.Walk {
                         if (element != null && (key == null || ValueOwners.isPlain(key))
                                 && this.isOwnPlainByClass(element)) {
                             filed = this.fileUnderOthers(key, element, filed);
-                            this.report.countOwnLeft();
+                            this.leaveOwn(element);
                             continue;
                         }
                         String mod = this.owners.findOwnerOfEntry(key, element, this.inSmall);
@@ -1255,7 +1265,7 @@ final class CollectionReferences implements FixedLists.Walk {
                         if (mod != null && element != null && this.isOwnPlain(mod, element)
                                 && (key == null || ValueOwners.isPlain(key) || this.isOwnPlain(mod, key))) {
                             filed = this.fileUnderOthers(key, element, filed);
-                            this.report.countOwnLeft();
+                            this.leaveOwn(element);
                             continue;
                         }
                         Object wrapped = mod == null || element == null ? null

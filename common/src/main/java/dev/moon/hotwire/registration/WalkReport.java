@@ -22,6 +22,10 @@ final class WalkReport {
 
     private int nestedRead;
 
+    private int ownAsked;
+    private long ownAskedNanos;
+    private final Map<String, Integer> ownRecording = new HashMap<>();
+
     private int filed;
     private int unfiled;
 
@@ -48,6 +52,14 @@ final class WalkReport {
         this.nestedRead++;
     }
 
+    void countOwnRecord(Class<?> type, boolean records, long nanos) {
+        this.ownAsked++;
+        this.ownAskedNanos += nanos;
+        if (records) {
+            this.ownRecording.merge(type.getName(), 1, Integer::sum);
+        }
+    }
+
     void count(boolean filed) {
         if (filed) {
             this.filed++;
@@ -71,6 +83,14 @@ final class WalkReport {
             LOGGER.info("[Hotwire] {} of each mod's own objects in its own lists were left where they are; {} takes"
                     + " were filed under the mods they could be, {} any hold asks", this.ownLeft, this.filed,
                     this.unfiled);
+            if (this.ownAsked > 0) {
+                LOGGER.info("[Hotwire] own elements left in place that a hold would take for a mod they record: {} of"
+                        + " {}, asked in {} ms; by class {}", this.ownRecording.values().stream()
+                        .mapToInt(Integer::intValue).sum(), this.ownAsked, this.ownAskedNanos / 1_000_000,
+                        this.ownRecording.entrySet().stream()
+                                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(SLOWEST_NAMED)
+                                .map(entry -> entry.getKey() + " " + entry.getValue()).toList());
+            }
             if (this.nestedRead > 0) {
                 LOGGER.info("[Hotwire] {} lists, maps and arrays inside lists and sets were read for their items",
                         this.nestedRead);

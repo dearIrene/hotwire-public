@@ -292,6 +292,10 @@ final class ElementOwners {
         }
     }
 
+    boolean isRecordOfAnother(Object item) {
+        return this.findRegisteredBy(item) != null;
+    }
+
     private @Nullable String findRegisteredBy(Object item) {
         String library = Owners.findModOf(item.getClass());
         boolean nested = library == null && Owners.findShippedBy(item.getClass()) != null;
