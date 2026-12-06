@@ -198,7 +198,7 @@ public final class Fields {
                 }
             }
             read = fields == null ? readOf(type)
-                    : FieldSlots.readFields(type, FieldTable.findStaticReferences(fields), typeOf);
+                    : FieldSlots.readFields(type, FieldTable.findStaticReferences(fields), fields, typeOf);
             if (Flags.VERIFY_STATICS && fields != null) {
                 verifyFields(type, read, true);
             }

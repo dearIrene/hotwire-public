@@ -14,6 +14,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InaccessibleObjectException;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -25,8 +26,11 @@ import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class FieldSlots {
+    private static final Logger LOGGER = LoggerFactory.getLogger(FieldSlots.class);
     private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
 
     private FieldSlots() {
@@ -95,11 +99,19 @@ public final class FieldSlots {
 
         private static final @Nullable MethodHandle FIND_NAMED;
 
+        private static final @Nullable MethodHandle FIND_STATIC;
+
+        private static final boolean STATICS_NAMED;
+
+        private static final List<String> PROBED = List.of("first", "second");
+
         static {
             PlaceReader get = null;
             PlaceReader getVolatile = null;
             MethodHandle find = null;
             MethodHandle findNamed = null;
+            MethodHandle findStatic = null;
+            MethodHandle staticBase = null;
 
             Instrumentation open = JvmAccess.findCurrent();
             try {
@@ -114,18 +126,62 @@ public final class FieldSlots {
                     find = lookup.unreflect(type.getMethod("objectFieldOffset", Field.class)).bindTo(unsafe);
                     findNamed = lookup.unreflect(type.getMethod("objectFieldOffset", Class.class, String.class))
                             .bindTo(unsafe);
+                    findStatic = lookup.unreflect(type.getMethod("staticFieldOffset", Field.class)).bindTo(unsafe);
+                    staticBase = lookup.unreflect(type.getMethod("staticFieldBase", Field.class)).bindTo(unsafe);
                 }
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 get = null;
                 getVolatile = null;
                 find = null;
                 findNamed = null;
+                findStatic = null;
+                staticBase = null;
             }
             boolean all = get != null && getVolatile != null && find != null;
             GET = all ? get : null;
             GET_VOLATILE = all ? getVolatile : null;
             FIND = all ? find : null;
             FIND_NAMED = all ? findNamed : null;
+            MethodHandle placeOfStatic = all && findStatic != null && isInClass(staticBase) ? findStatic : null;
+            FIND_STATIC = placeOfStatic;
+            STATICS_NAMED = placeOfStatic != null && isNamedAsByField(placeOfStatic, FIND_NAMED);
+            LOGGER.info("[Hotwire] fields read by place: {}, statics {}, statics read from bytes {}", all,
+                    placeOfStatic != null, STATICS_NAMED);
+        }
+
+        @SuppressWarnings("checkstyle:IllegalCatch")
+        private static boolean isInClass(@Nullable MethodHandle base) {
+            if (base == null) {
+                return false;
+            }
+            try {
+                for (String name : PROBED) {
+                    if (base.invoke(StaticProbe.class.getDeclaredField(name)) != StaticProbe.class) {
+                        return false;
+                    }
+                }
+                return true;
+            } catch (Throwable e) {
+                return false;
+            }
+        }
+
+        @SuppressWarnings("checkstyle:IllegalCatch")
+        private static boolean isNamedAsByField(MethodHandle byField, @Nullable MethodHandle byName) {
+            if (byName == null) {
+                return false;
+            }
+            try {
+                for (String name : PROBED) {
+                    if ((long) byName.invoke(StaticProbe.class, name)
+                            != (long) byField.invoke(StaticProbe.class.getDeclaredField(name))) {
+                        return false;
+                    }
+                }
+                return true;
+            } catch (Throwable e) {
+                return false;
+            }
         }
 
         private Places() {
@@ -170,6 +226,23 @@ public final class FieldSlots {
             }
         }
 
+        @SuppressWarnings("checkstyle:IllegalCatch")
+        static long findStatic(Field field) {
+            MethodHandle find = FIND_STATIC;
+            if (find == null) {
+                return Slot.NO_PLACE;
+            }
+            try {
+                return (long) find.invokeExact(field);
+            } catch (Throwable e) {
+                return Slot.NO_PLACE;
+            }
+        }
+
+        static long findStatic(Class<?> owner, String name) {
+            return STATICS_NAMED ? find(owner, name) : Slot.NO_PLACE;
+        }
+
         static @Nullable Object read(Object holder, long place, boolean ordered) throws IllegalAccessException {
             PlaceReader reader = ordered ? GET_VOLATILE : GET;
             if (reader == null) {
@@ -181,6 +254,15 @@ public final class FieldSlots {
 
     private interface PlaceReader {
         @Nullable Object read(Object holder, long place);
+    }
+
+    @SuppressWarnings({"unused", "FieldCanBeFinal"})
+    private static final class StaticProbe {
+        private int before;
+        private static @Nullable Object first;
+        private static long between;
+        private @Nullable Object inside;
+        private static volatile @Nullable Object second;
     }
 
     public static final class Slot {
@@ -249,18 +331,20 @@ public final class FieldSlots {
         }
 
         public @Nullable Object get(@Nullable Object holder) throws IllegalAccessException {
-            if (holder != null) {
+            boolean isStatic = this.isStatic();
+            if (holder == null && isStatic && !setUp.test(this.owner)) {
+                return null;
+            }
+
+            Object base = isStatic ? (holder == null ? this.owner : null) : holder;
+            if (base != null) {
                 int at = this.place;
                 if (at == UNASKED) {
                     at = this.findPlace();
                 }
-
-                if (at >= 0 && this.owner.isInstance(holder)) {
-                    return Places.read(holder, at, Modifier.isVolatile(this.bits));
+                if (at >= 0 && (isStatic || this.owner.isInstance(base))) {
+                    return Places.read(base, at, Modifier.isVolatile(this.bits));
                 }
-            }
-            if (holder == null && this.isStatic() && !setUp.test(this.owner)) {
-                return null;
             }
             VarHandle read = this.findHandle();
             if (read == null) {
@@ -283,8 +367,15 @@ public final class FieldSlots {
 
         public void prepareHandle() {
             if (this.isStatic() && setUp.test(this.owner)) {
-                this.findHandle();
+                int at = this.place == UNASKED ? this.findPlace() : this.place;
+                if (at < 0) {
+                    this.findHandle();
+                }
             }
+        }
+
+        boolean hasHandle() {
+            return this.handle != null;
         }
 
         public void set(@Nullable Object holder, @Nullable Object value) throws IllegalAccessException {
@@ -326,9 +417,17 @@ public final class FieldSlots {
                 return UNASKED;
             }
             Field reflected = this.field;
-            long found = this.isStatic() || this.type.isPrimitive() ? NO_PLACE : reflected != null
-                    ? Places.find(reflected) : (this.bits & PLACE_NAMED) != 0 ? Places.find(this.owner, this.name)
-                    : NO_PLACE;
+            boolean named = (this.bits & PLACE_NAMED) != 0;
+            long found;
+            if (this.type.isPrimitive()) {
+                found = NO_PLACE;
+            } else if (this.isStatic()) {
+                found = reflected != null ? Places.findStatic(reflected)
+                        : named ? Places.findStatic(this.owner, this.name) : NO_PLACE;
+            } else {
+                found = reflected != null ? Places.find(reflected)
+                        : named ? Places.find(this.owner, this.name) : NO_PLACE;
+            }
             int at = found >= 0 && found <= Integer.MAX_VALUE ? (int) found : (int) NO_PLACE;
             this.place = at;
             return at;
@@ -439,6 +538,12 @@ public final class FieldSlots {
 
     public static Read readFields(Class<?> type, List<ClassHeader.Member> fields,
             Function<String, @Nullable Class<?>> typeOf) {
+        return readFields(type, fields, fields, typeOf);
+    }
+
+    public static Read readFields(Class<?> type, List<ClassHeader.Member> fields, List<ClassHeader.Member> declared,
+            Function<String, @Nullable Class<?>> typeOf) {
+        boolean shared = isAnyNameShared(declared);
         List<Slot> slots = new ArrayList<>();
         Set<String> unloaded = new LinkedHashSet<>();
         MethodHandles.Lookup lookup = null;
@@ -454,7 +559,7 @@ public final class FieldSlots {
                 }
 
                 slots.add(new Slot(type, field.name(), fieldType, field.access(), null, field.plainOnly(),
-                        (field.access() & Opcodes.ACC_STATIC) == 0 && isNamedOnce(fields, field.name())));
+                        !shared || isNamedOnce(declared, field.name())));
             } catch (ReflectiveOperationException | SecurityException e) {
             }
         }
@@ -496,6 +601,32 @@ public final class FieldSlots {
         } catch (LinkageError e) {
         }
         return out;
+    }
+
+    private static boolean isAnyNameShared(List<ClassHeader.Member> fields) {
+        int count = fields.size();
+        if (count > 32) {
+            String[] names = new String[count];
+            for (int at = 0; at < count; at++) {
+                names[at] = fields.get(at).name();
+            }
+            Arrays.sort(names);
+            for (int at = 1; at < count; at++) {
+                if (names[at].equals(names[at - 1])) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        for (int at = 1; at < count; at++) {
+            String name = fields.get(at).name();
+            for (int before = 0; before < at; before++) {
+                if (fields.get(before).name().equals(name)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean isNamedOnce(List<ClassHeader.Member> fields, String name) {
