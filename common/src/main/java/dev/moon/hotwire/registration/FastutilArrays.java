@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.classfile.PlainTypes;
 import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.redefine.FieldSlots;
 import java.lang.reflect.Array;
@@ -11,8 +12,6 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 final class FastutilArrays {
-    private static final String FASTUTIL = "it.unimi.dsi.fastutil.";
-
     static final long CHANGING = Fingerprints.UNKNOWN;
 
     private FastutilArrays() {
@@ -32,7 +31,7 @@ final class FastutilArrays {
     };
 
     private static @Nullable Shape findShape(Class<?> type) {
-        if (!type.getName().startsWith(FASTUTIL) || type.getName().contains("$")) {
+        if (PlainTypes.findFastutilTypes(type.getName()) < 0 || type.getName().contains("$")) {
             return null;
         }
         FieldSlots.Slot keys = null;
@@ -81,7 +80,7 @@ final class FastutilArrays {
 
     private static @Nullable Shape shapeOf(Object container) {
         Class<?> type = container.getClass();
-        return type.getName().startsWith(FASTUTIL) ? SHAPES.get(type).orElse(null) : null;
+        return PlainTypes.findFastutilTypes(type.getName()) >= 0 ? SHAPES.get(type).orElse(null) : null;
     }
 
     static boolean isRead(Object container) {
