@@ -246,7 +246,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
             SwapAtClose.saveLastLogs(this.updateFolders.swapper(), hotwire.resolve("logs"));
             tellSwapProblems(hotwire.resolve("logs").resolve(SwapAtClose.LAST_LOGS), this.updateQueue.getEntries());
             this.pending.cleanAtStart(hotwire.resolve("store"), hotwire.resolve("added"));
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             LOGGER.warn("[Hotwire] the update folders under {} could not be cleaned", this.updateFolders.staging(), e);
         }
     }
