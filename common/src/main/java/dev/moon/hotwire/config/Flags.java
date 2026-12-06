@@ -51,6 +51,8 @@ public final class Flags {
 
     public static final boolean CHECK_SKIPS = System.getProperty("hotwire.checkSkips") != null;
 
+    public static final @Nullable String STATICS_ORDER = System.getProperty("hotwire.staticsOrder");
+
     public static final @Nullable String TRACE_ELEMENT = System.getProperty("hotwire.traceElement");
 
     public static final boolean VERIFY_LIBRARIES = Boolean.parseBoolean(System.getProperty("hotwire.verifyLibraries"));

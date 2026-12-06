@@ -57,6 +57,8 @@ final class CollectionReferences implements FixedLists.Walk {
 
     @Nullable String readingStaticsOf;
 
+    static volatile @Nullable String staticsOrder = Flags.STATICS_ORDER;
+
     private @Nullable Object collecting;
 
     private @Nullable String keptFor;
@@ -539,7 +541,17 @@ final class CollectionReferences implements FixedLists.Walk {
         for (Class<?> owner : statics) {
             (Owners.findModOf(owner) == null ? ordered : ofMods).add(owner);
         }
-        ordered.addAll(ofMods);
+        String order = staticsOrder;
+        if (order != null) {
+            Collections.reverse(ordered);
+            Collections.reverse(ofMods);
+        }
+        if ("backwards".equals(order)) {
+            ofMods.addAll(ordered);
+            ordered = ofMods;
+        } else {
+            ordered.addAll(ofMods);
+        }
         int unchanged = 0;
         StaticsTimes times = new StaticsTimes();
         for (Class<?> owner : ordered) {
