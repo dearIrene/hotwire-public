@@ -236,7 +236,7 @@ public final class Fields {
 
     private static void verifyFields(Class<?> type, FieldSlots.Read made, boolean statics) {
         byte[] bytes = bytesOf.apply(type);
-        if (!FieldSlots.isSetUp(type) || (bytes == null && findListed(type) == null)) {
+        if (!FieldSlots.isSetUp(type) || isFlightEvent(type) || (bytes == null && findListed(type) == null)) {
             return;
         }
         Map<String, String> was = new TreeMap<>();
@@ -258,6 +258,15 @@ public final class Fields {
         if (statics) {
             compareReads(type, made);
         }
+    }
+
+    private static boolean isFlightEvent(Class<?> type) {
+        for (Class<?> at = type.getSuperclass(); at != null; at = at.getSuperclass()) {
+            if (at.getName().equals("jdk.jfr.Event") || at.getName().equals("jdk.internal.event.Event")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @SuppressWarnings("ReferenceEquality")
