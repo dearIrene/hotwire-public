@@ -233,8 +233,8 @@ public final class CollectionNotes {
 
         boolean anyOff = !before.isEmpty() && !Tripwire.findWatched().isEmpty();
         for (int at = 0; anyOff && at < before.size(); at++) {
-            if (before.get(at) instanceof ElementTakes.NotedTake filed && (filed.candidates() == null
-                    || filed.candidates().stream().anyMatch(Tripwire::isWatched))) {
+            if (before.get(at) instanceof ElementTakes.NotedTake filed && (filed.getCandidates() == null
+                    || filed.getCandidates().stream().anyMatch(Tripwire::isWatched))) {
                 now.add(filed);
             }
         }
@@ -315,8 +315,8 @@ public final class CollectionNotes {
 
     private static void addCandidates(Set<String> under, List<Runnable> takes) {
         for (Runnable take : takes) {
-            if (take instanceof ElementTakes.NotedTake filed && filed.candidates() != null) {
-                under.addAll(filed.candidates());
+            if (take instanceof ElementTakes.NotedTake filed && filed.getCandidates() != null) {
+                under.addAll(filed.getCandidates());
             } else {
                 under.add(ANY);
             }
@@ -361,10 +361,10 @@ public final class CollectionNotes {
             Collection<String> mods, boolean all, boolean reachable, IdentityHashMap<Set<String>, Boolean> uncalled,
             Predicate<String> off) {
         for (Runnable take : takes) {
-            if (all || !(take instanceof ElementTakes.NotedTake filed) || filed.candidates() == null
-                    || !Collections.disjoint(filed.candidates(), mods)) {
-                if (!reachable && take instanceof ElementTakes.NotedTake filed && filed.calledThrough() != null
-                        && uncalled.computeIfAbsent(filed.calledThrough(),
+            if (all || !(take instanceof ElementTakes.NotedTake filed) || filed.getCandidates() == null
+                    || !Collections.disjoint(filed.getCandidates(), mods)) {
+                if (!reachable && take instanceof ElementTakes.NotedTake filed && filed.getCalledThrough() != null
+                        && uncalled.computeIfAbsent(filed.getCalledThrough(),
                                 one -> TakeReach.isCallableOnlyByOff(one, off))) {
                     this.lastLeft++;
                     this.leftIn.add(container);
@@ -386,8 +386,8 @@ public final class CollectionNotes {
             }
             int theirs = 0;
             for (Runnable take : note.takes) {
-                theirs += take instanceof ElementTakes.NotedTake filed && filed.candidates() != null
-                        && !Collections.disjoint(filed.candidates(), mods) ? 1 : 0;
+                theirs += take instanceof ElementTakes.NotedTake filed && filed.getCandidates() != null
+                        && !Collections.disjoint(filed.getCandidates(), mods) ? 1 : 0;
             }
             if (theirs > 0) {
                 counts.put(container, theirs);
@@ -415,10 +415,10 @@ public final class CollectionNotes {
             }
             boolean stillUnread = TakeReach.isAllOff(note.readers, after);
             for (Runnable take : note.takes) {
-                if (take instanceof ElementTakes.NotedTake filed && filed.calledThrough() != null
-                        && TakeReach.isCallableOnlyByOff(filed.calledThrough(), before)
-                        && !(stillUnread && TakeReach.isCallableOnlyByOff(filed.calledThrough(), after))
-                        && (filed.candidates() == null || filed.candidates().stream().anyMatch(after))) {
+                if (take instanceof ElementTakes.NotedTake filed && filed.getCalledThrough() != null
+                        && TakeReach.isCallableOnlyByOff(filed.getCalledThrough(), before)
+                        && !(stillUnread && TakeReach.isCallableOnlyByOff(filed.getCalledThrough(), after))
+                        && (filed.getCandidates() == null || filed.getCandidates().stream().anyMatch(after))) {
                     found.add(take);
                     containers.add(container);
                 }

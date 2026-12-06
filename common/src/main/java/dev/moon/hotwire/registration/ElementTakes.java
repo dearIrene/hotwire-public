@@ -30,17 +30,194 @@ final class ElementTakes {
     private ElementTakes() {
     }
 
-    record NotedTake(Supplier<@Nullable String> whose, Consumer<String> take, @Nullable Set<String> candidates,
-            @Nullable Set<String> calledThrough, boolean collected, @Nullable String keptBy) implements Runnable {
-        NotedTake(Supplier<@Nullable String> whose, Consumer<String> take, @Nullable Set<String> candidates) {
-            this(whose, take, candidates, null, false, null);
+    abstract static class NotedTake extends WeakReference<Object> implements Runnable {
+        private final @Nullable Set<String> candidates;
+        private final @Nullable Set<String> calledThrough;
+        private final @Nullable String keptBy;
+        private final boolean collected;
+
+        NotedTake(@Nullable Object element, @Nullable Set<String> candidates, @Nullable Set<String> calledThrough,
+                boolean collected, @Nullable String keptBy) {
+            super(element);
+            this.candidates = candidates;
+            this.calledThrough = calledThrough;
+            this.collected = collected;
+            this.keptBy = keptBy;
+        }
+
+        abstract @Nullable String ask();
+
+        abstract void take(String owner);
+
+        void askAhead() {
+        }
+
+        @Nullable Set<String> getCandidates() {
+            return this.candidates;
+        }
+
+        @Nullable Set<String> getCalledThrough() {
+            return this.calledThrough;
+        }
+
+        boolean isCollected() {
+            return this.collected;
+        }
+
+        @Nullable String getKeptBy() {
+            return this.keptBy;
         }
 
         @Override
         public void run() {
-            String now = this.whose.get();
+            String now = this.ask();
             if (now != null) {
-                this.take.accept(now);
+                this.take(now);
+            }
+        }
+    }
+
+    static final class FunctionTake extends NotedTake {
+        private final Supplier<@Nullable String> whose;
+        private final Consumer<String> take;
+
+        FunctionTake(Supplier<@Nullable String> whose, Consumer<String> take, @Nullable Set<String> candidates) {
+            this(whose, take, candidates, null, false, null);
+        }
+
+        FunctionTake(Supplier<@Nullable String> whose, Consumer<String> take, @Nullable Set<String> candidates,
+                @Nullable Set<String> calledThrough, boolean collected, @Nullable String keptBy) {
+            super(null, candidates, calledThrough, collected, keptBy);
+            this.whose = whose;
+            this.take = take;
+        }
+
+        @Override
+        @Nullable String ask() {
+            return this.whose.get();
+        }
+
+        @Override
+        void take(String owner) {
+            this.take.accept(owner);
+        }
+
+        @Override
+        void askAhead() {
+            if (this.take instanceof TwoStepTake ahead) {
+                ahead.askAhead();
+            }
+        }
+    }
+
+    static final class ItemTake extends NotedTake {
+        private final WeakReference<Object> container;
+        private final FixedLists.Walk walk;
+        private final boolean small;
+        private final boolean inList;
+
+        ItemTake(Object element, WeakReference<Object> container, FixedLists.Walk walk, boolean small, boolean inList,
+                @Nullable Set<String> candidates, @Nullable Set<String> calledThrough, @Nullable String keptBy) {
+            super(element, candidates, calledThrough, true, keptBy);
+            this.container = container;
+            this.walk = walk;
+            this.small = small;
+            this.inList = inList;
+        }
+
+        @Override
+        @Nullable String ask() {
+            Object one = this.get();
+            return one == null ? null : askOwner(this.walk, this.small, one, null, false);
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        void take(String owner) {
+            Object now = this.container.get();
+            Object one = this.get();
+            if (now == null || one == null) {
+                return;
+            }
+            if (this.inList) {
+                takeOrUnwrapInList((List<Object>) now, one, owner, this.walk.getRemovalsOf(owner));
+            } else {
+                takeFromCollection((Collection<Object>) now, one, this.walk.getRemovalsOf(owner));
+            }
+        }
+    }
+
+    static final class MapTake extends NotedTake {
+        private static final Object NONE = new Object();
+        private static final Object WEAK = new Object();
+
+        private final Object key;
+
+        private final Object value;
+        private final WeakReference<Object> container;
+        private final FixedLists.Walk walk;
+        private final boolean small;
+
+        MapTake(@Nullable Object key, @Nullable Object value, WeakReference<Object> container, FixedLists.Walk walk,
+                boolean small, @Nullable Set<String> candidates, @Nullable Set<String> calledThrough,
+                @Nullable String keptBy) {
+            super(value == null || isValue(value) ? null : value, candidates, calledThrough, true, keptBy);
+            this.key = key == null ? NONE : isValue(key) ? key : new WeakReference<>(key);
+            this.value = value == null ? NONE : isValue(value) ? value : WEAK;
+            this.container = container;
+            this.walk = walk;
+            this.small = small;
+        }
+
+        @SuppressWarnings("ReferenceEquality")
+        private boolean isGone() {
+            return (this.key instanceof WeakReference<?> weak && weak.refersTo(null))
+                    || (this.value == WEAK && this.refersTo(null));
+        }
+
+        @SuppressWarnings("ReferenceEquality")
+        private @Nullable Object readKey() {
+            return this.key == NONE ? null : this.key instanceof WeakReference<?> weak ? weak.get() : this.key;
+        }
+
+        @SuppressWarnings("ReferenceEquality")
+        private @Nullable Object readValue() {
+            return this.value == NONE ? null : this.value == WEAK ? this.get() : this.value;
+        }
+
+        @Override
+        @Nullable String ask() {
+            Object oneKey = this.readKey();
+            Object oneValue = this.readValue();
+            return this.isGone() ? null : askOwner(this.walk, this.small, oneValue, oneKey, true);
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        void take(String owner) {
+            Object now = this.container.get();
+            Object oneKey = this.readKey();
+            Object oneValue = this.readValue();
+            if (now != null && !this.isGone()) {
+                takeFromMap((Map<Object, Object>) now, oneKey, oneValue, this.walk.getRemovalsOf(owner));
+            }
+        }
+    }
+
+    private static @Nullable String askOwner(FixedLists.Walk walk, boolean small, @Nullable Object element,
+            @Nullable Object key, boolean entry) {
+        long began = System.nanoTime();
+        boolean was = walk.isInSmall();
+        walk.setInSmall(small);
+        try {
+            return entry ? walk.getOwners().findOwnerOfEntry(key, element, small)
+                    : element == null ? null : walk.getOwners().findOwnerOf(element, small);
+        } finally {
+            walk.setInSmall(was);
+            long millis = (System.nanoTime() - began) / 1_000_000;
+            if (millis >= SLOW_ASK_MILLIS) {
+                LOGGER.info("[Hotwire] asking whose a {} is took {} ms", element == null ? "null"
+                        : element.getClass().getName(), millis);
             }
         }
     }
@@ -178,35 +355,35 @@ final class ElementTakes {
             Object container = at < containers.size() ? containers.get(at) : NOWHERE;
             String owner = null;
             if (take instanceof NotedTake filed) {
-                if (filed.keptBy() != null && mods.contains(filed.keptBy())) {
+                if (filed.getKeptBy() != null && mods.contains(filed.getKeptBy())) {
                     continue;
                 }
-                if (filed.candidates() != null && Collections.disjoint(filed.candidates(), mods)) {
-                    String answer = isCheckingSkips() ? filed.whose().get() : null;
+                if (filed.getCandidates() != null && Collections.disjoint(filed.getCandidates(), mods)) {
+                    String answer = isCheckingSkips() ? filed.ask() : null;
                     if (answer == null || !mods.contains(answer)) {
                         continue;
                     }
-                    LOGGER.error("[Hotwire] a take filed under {} was {}'s, in a {}", filed.candidates(), answer,
+                    LOGGER.error("[Hotwire] a take filed under {} was {}'s, in a {}", filed.getCandidates(), answer,
                             container == NOWHERE ? "place of no collection" : describe(container));
                 }
 
-                if (filed.collected() && container != NOWHERE && ofRemoval.test(container)) {
+                if (filed.isCollected() && container != NOWHERE && ofRemoval.test(container)) {
                     continue;
                 }
 
-                owner = filed.candidates() != null && filed.candidates().size() == 1 && !isCheckingSkips()
-                        ? filed.candidates().iterator().next() : filed.whose().get();
+                owner = filed.getCandidates() != null && filed.getCandidates().size() == 1 && !isCheckingSkips()
+                        ? filed.getCandidates().iterator().next() : filed.ask();
                 if (owner == null) {
                     if (isCheckingSkips()) {
                         LOGGER.info("[Hotwire] a take filed under {} had no owner when asked, in a {}",
-                                filed.candidates(),
+                                filed.getCandidates(),
                                 container == NOWHERE ? "place of no collection" : describe(container));
                     }
                     continue;
                 }
             }
-            if (take instanceof NotedTake filed && filed.take() instanceof TwoStepTake ahead) {
-                ahead.askAhead();
+            if (take instanceof NotedTake filed) {
+                filed.askAhead();
             }
             takes.add(take);
             where.add(container);
@@ -256,12 +433,12 @@ final class ElementTakes {
                 if (take instanceof NotedTake filed) {
                     if (changed.containsKey(container)) {
                         askedAgain++;
-                        owner = filed.whose().get();
+                        owner = filed.ask();
                         if (owner == null) {
                             continue;
                         }
                     }
-                    filed.take().accept(owner);
+                    filed.take(owner);
                 } else {
                     take.run();
                 }
@@ -431,7 +608,9 @@ final class ElementTakes {
         return !type.isHidden() && !type.isRecord() && GameNames.isGame(name);
     }
 
-    static void takeFromMap(Map<Object, Object> entries, Object key, Object value, List<Removal> out) {
+    @SuppressWarnings("NullAway")
+    static void takeFromMap(Map<Object, Object> entries, @Nullable Object key, @Nullable Object value,
+            List<Removal> out) {
         changeOnItsThread(entries, () -> {
             Object game = isGameEntry(key, value) ? null : Games.getNow().getTables().findGameDefault(entries, key);
             if (game != null && entries.replace(key, value, game)) {

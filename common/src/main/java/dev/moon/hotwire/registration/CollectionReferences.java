@@ -241,16 +241,16 @@ final class CollectionReferences implements FixedLists.Walk {
         try {
             for (int at = 0; at < takes.size(); at++) {
                 Object container = containers.get(at);
-                if (takes.get(at) instanceof ElementTakes.NotedTake noted && noted.whose().get() != null
+                if (takes.get(at) instanceof ElementTakes.NotedTake noted && noted.ask() != null
                         && this.holdsOwned(container) && this.checkReport.isOnlyThroughNotes(container)) {
                     this.onlyThroughNotes.merge(container.getClass().getSimpleName() + " of " + describeSize(container)
                             + " from " + this.look.getNotes().findOrigin(container).staticsOf(), 1, Integer::sum);
-                } else if (takes.get(at) instanceof ElementTakes.NotedTake noted && noted.whose().get() != null
+                } else if (takes.get(at) instanceof ElementTakes.NotedTake noted && noted.ask() != null
                         && this.holdsOwned(container) && this.isReadOnlyBy(container, mods)) {
                     this.readOnlyByOff.merge(container.getClass().getSimpleName() + " of " + describeSize(container)
                             + " from " + this.look.getNotes().findOrigin(container).staticsOf() + " holding "
                             + this.findClassesOwned(container), 1, Integer::sum);
-                } else if (takes.get(at) instanceof ElementTakes.NotedTake noted && noted.whose().get() != null
+                } else if (takes.get(at) instanceof ElementTakes.NotedTake noted && noted.ask() != null
                         && this.holdsOwned(container)) {
                     CollectionNotes.Origin origin = this.look.getNotes().findOrigin(container);
                     found.merge(container.getClass().getSimpleName() + " of " + describeSize(container) + " from "
@@ -729,17 +729,12 @@ final class CollectionReferences implements FixedLists.Walk {
             Consumer<String> take, @Nullable Object element, @Nullable Set<String> calledThrough) {
         String kept = this.keptFor;
         this.keptFor = null;
-        Set<String> under = this.findUnder(candidates, owner, element);
-
-        if (ElementLook.isLooking() && under != null && under.size() == 1 && this.isInOwnCollection(under)) {
-            this.trace(element, "is its collection's own, of", owner);
-            this.report.countOwnLeft();
+        if (!ElementLook.isLooking()) {
+            this.takeNow(owner, element, take);
             return;
         }
-        if (ElementLook.isLooking() && this.collecting != null && TakeReach.isNeverNeeded(owner, under, calledThrough,
-                this.look.getNotes().findReaders(this.collecting))) {
-            this.trace(element, "is never needed, of", owner);
-            this.report.countOwnLeft();
+        Set<String> under = this.findUnder(candidates, owner, element);
+        if (this.isPassedInLook(owner, under, calledThrough, element)) {
             return;
         }
         boolean small = this.inSmall;
@@ -753,15 +748,99 @@ final class CollectionReferences implements FixedLists.Walk {
             }
         }, element == null ? "null" : element.getClass().getName());
         this.report.count(candidates != null);
-        if (!ElementLook.isLooking() || !this.look.hasNoted(new ElementTakes.NotedTake(whose, take, under,
-                calledThrough, true, kept))) {
-            this.trace(element, "is taken for", owner);
-            take.accept(owner);
+        this.note(new ElementTakes.FunctionTake(whose, take, under, calledThrough, true, kept), owner, element, under);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void takeOrNoteItem(String owner, Collection<Object> items, Object item, boolean inList) {
+        String kept = this.keptFor;
+        this.keptFor = null;
+        if (!ElementLook.isLooking()) {
+            this.trace(item, "is taken for", owner);
+            if (inList) {
+                ElementTakes.takeOrUnwrapInList((List<Object>) items, item, owner, this.getRemovalsOf(owner));
+            } else {
+                ElementTakes.takeFromCollection(items, item, this.getRemovalsOf(owner));
+            }
             this.look.getNotes().forgetPrint(this.collecting);
-        } else {
+            return;
+        }
+        Set<String> candidates = this.candidates.find(item, this.inSmall);
+        Set<String> calledThrough = TakeReach.findCalledThrough(item);
+        Set<String> under = this.findUnder(candidates, owner, item);
+        if (this.isPassedInLook(owner, under, calledThrough, item)) {
+            return;
+        }
+        this.report.count(candidates != null);
+        this.note(new ElementTakes.ItemTake(item, this.findCollectingRef(items), this, this.inSmall, inList, under,
+                calledThrough, kept), owner, item, under);
+    }
+
+    @SuppressWarnings("NullAway")
+    private void takeOrNoteEntry(String owner, Map<Object, Object> entries, @Nullable Object key,
+            @Nullable Object value) {
+        String kept = this.keptFor;
+        this.keptFor = null;
+        if (!ElementLook.isLooking()) {
+            this.trace(value, "is taken for", owner);
+            ElementTakes.takeFromMap(entries, key, value, this.getRemovalsOf(owner));
+            this.look.getNotes().forgetPrint(this.collecting);
+            return;
+        }
+        Set<String> candidates = this.candidates.findForEntry(key, value, this.inSmall, this.owners.getNames());
+        Set<String> calledThrough = TakeReach.findCalledThrough(key, value);
+        Set<String> under = this.findUnder(candidates, owner, value);
+        if (this.isPassedInLook(owner, under, calledThrough, value)) {
+            return;
+        }
+        this.report.count(candidates != null);
+        this.note(new ElementTakes.MapTake(key, value, this.findCollectingRef(entries), this, this.inSmall, under,
+                calledThrough, kept), owner, value, under);
+    }
+
+    private void takeNow(String owner, @Nullable Object element, Consumer<String> take) {
+        this.trace(element, "is taken for", owner);
+        take.accept(owner);
+        this.look.getNotes().forgetPrint(this.collecting);
+    }
+
+    private boolean isPassedInLook(String owner, @Nullable Set<String> under, @Nullable Set<String> calledThrough,
+            @Nullable Object element) {
+        if (under != null && under.size() == 1 && this.isInOwnCollection(under)) {
+            this.trace(element, "is its collection's own, of", owner);
+            this.report.countOwnLeft();
+            return true;
+        }
+
+        Set<String> readers = this.collectingReaders;
+        if (this.collecting != null && readers != null
+                && TakeReach.isNeverNeeded(owner, under, calledThrough, readers)) {
+            this.trace(element, "is never needed, of", owner);
+            this.report.countOwnLeft();
+            return true;
+        }
+        return false;
+    }
+
+    private void note(ElementTakes.NotedTake noted, String owner, @Nullable Object element,
+            @Nullable Set<String> under) {
+        if (this.look.hasNoted(noted)) {
             this.trace(element, "is noted under", under);
             this.report.countNoted(owner);
+        } else {
+            this.takeNow(owner, element, noted::take);
         }
+    }
+
+    private @Nullable WeakReference<Object> collectingRef;
+
+    private WeakReference<Object> findCollectingRef(Object container) {
+        WeakReference<Object> ref = this.collectingRef;
+        if (ref == null || !ref.refersTo(container)) {
+            ref = new WeakReference<>(container);
+            this.collectingRef = ref;
+        }
+        return ref;
     }
 
     private @Nullable Set<String> findUnder(@Nullable Set<String> candidates, String owner, @Nullable Object element) {
@@ -1296,12 +1375,7 @@ final class CollectionReferences implements FixedLists.Walk {
                             break;
                         } else if (mod != null) {
                             this.keptFor = kept;
-                            this.takeOrNote(mod, this.candidates.find(item, this.inSmall),
-                                    ElementTakes.askWeak(item, one -> this.owners.findOwnerOf(one, this.inSmall)),
-                                    ElementTakes.makeWeak(items, item, (now, one, owner) ->
-                                            ElementTakes.takeOrUnwrapInList(now, one, owner,
-                                                    this.getRemovalsOf(owner))), item,
-                                    TakeReach.findCalledThrough(item));
+                            this.takeOrNoteItem(mod, items, item, true);
                         } else if (this.isNestedRead(item)) {
                             this.collect(Objects.requireNonNull(item));
                         } else if (item != null) {
@@ -1328,11 +1402,7 @@ final class CollectionReferences implements FixedLists.Walk {
                             this.leaveOwn(item);
                         } else if (mod != null) {
                             this.keptFor = kept;
-                            this.takeOrNote(mod, this.candidates.find(item, this.inSmall),
-                                    ElementTakes.askWeak(item, one -> this.owners.findOwnerOf(one, this.inSmall)),
-                                    ElementTakes.makeWeak(items, item, (now, one, owner) ->
-                                            ElementTakes.takeFromCollection(now, one, this.getRemovalsOf(owner))),
-                                    item, TakeReach.findCalledThrough(item));
+                            this.takeOrNoteItem(mod, items, item, false);
                         } else if (this.isNestedRead(item)) {
                             this.collect(Objects.requireNonNull(item));
                         }
@@ -1411,13 +1481,7 @@ final class CollectionReferences implements FixedLists.Walk {
                         }
                         if (mod != null) {
                             this.keptFor = kept;
-                            this.takeOrNote(mod,
-                                    this.candidates.findForEntry(key, element, this.inSmall, this.owners.getNames()),
-                                    ElementTakes.askWeakEntry(key, element, (oneKey, one) ->
-                                            this.owners.findOwnerOfEntry(oneKey, one, this.inSmall)),
-                                    ElementTakes.makeWeakEntry(entries, key, element, (now, oneKey, one, owner) ->
-                                            ElementTakes.takeFromMap(now, oneKey, one, this.getRemovalsOf(owner))),
-                                    element, TakeReach.findCalledThrough(key, element));
+                            this.takeOrNoteEntry(mod, entries, key, element);
 
                             if (ElementLook.isLooking() && element != null && this.visit(element)) {
                                 if (element instanceof Map<?, ?> || element instanceof Collection<?>) {

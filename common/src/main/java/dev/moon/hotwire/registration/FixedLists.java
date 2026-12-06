@@ -114,7 +114,7 @@ final class FixedLists {
             return;
         }
 
-        walk.getLook().hasNoted(new ElementTakes.NotedTake(() -> {
+        walk.getLook().hasNoted(new ElementTakes.FunctionTake(() -> {
             Plan now = ask.get();
             return now == null ? null : now.out().keySet().iterator().next();
         }, new NotedList(current, ask, write), plan.under()));
