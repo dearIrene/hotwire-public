@@ -1,14 +1,17 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.config.Flags;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -42,6 +45,18 @@ final class CandidateReach {
     private final List<BitSet[]> grownAt = new ArrayList<>();
     private final List<BitSet[]> stepsAt = new ArrayList<>();
     private final BitSet byId = new BitSet();
+
+    private static final boolean COUNTS = Flags.REACH_COUNTS;
+    private long cuts;
+    private int againDepth;
+    private long againAsked;
+    private long againBelowAgain;
+    private long againBelowFirst;
+    private long againOfWhole;
+    private final long[] againBy = new long[LookRoots.WRAPPER_STEPS + 1];
+    private final @Nullable IdentityHashMap<Object, Integer> againOf = COUNTS ? new IdentityHashMap<>() : null;
+    private final @Nullable Set<Object> whole = COUNTS ? Collections.newSetFromMap(new IdentityHashMap<>()) : null;
+    private final @Nullable Map<String, Integer> againAskedClasses = COUNTS ? new HashMap<>() : null;
 
     CandidateReach(int expected, @Nullable Supplier<Class<?>[]> loaded) {
         this.reached = new IdentityHashMap<>(expected);
@@ -82,7 +97,20 @@ final class CandidateReach {
                 + " read again for more), " + (this.singles.size() + this.shared.size()) + " answers"
                 + (this.closed == null ? "" : ", " + this.skipped + " objects of closed classes not read ("
                         + this.closed.describe() + ")")
-                + (this.over ? ", over its budget: any mod from then on; most read: " + this.findMostRead() : "");
+                + (this.over ? ", over its budget: any mod from then on; most read: " + this.findMostRead() : "")
+                + (COUNTS ? this.describeAgain() : "");
+    }
+
+    private String describeAgain() {
+        int[] times = new int[4];
+        Objects.requireNonNull(this.againOf).values().forEach(count -> times[Math.min(count, 3)]++);
+        List<String> most = Objects.requireNonNull(this.againAskedClasses).entrySet().stream()
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(12)
+                .map(entry -> entry.getKey() + " " + entry.getValue()).toList();
+        return "; again for more: " + this.againAsked + " as asked, " + this.againBelowAgain + " below another, "
+                + this.againBelowFirst + " below a first read, " + this.againOfWhole + " of a read that cut nothing;"
+                + " by steps more " + Arrays.toString(this.againBy) + "; objects read again once " + times[1]
+                + ", twice " + times[2] + ", three times or more " + times[3] + "; asked again most: " + most;
     }
 
     private List<String> findMostRead() {
@@ -117,23 +145,34 @@ final class CandidateReach {
         }
 
         if (left == 0) {
+            this.cuts++;
             return this.findOwn(value, kind);
         }
         Reach had = this.reached.get(value);
+        boolean again = false;
         if (had != null) {
             if (had.left() >= left) {
                 if (had.left() > left) {
                     this.deeper++;
                 }
+                if (COUNTS && !Objects.requireNonNull(this.whole).contains(value)) {
+                    this.cuts++;
+                }
                 return had.answers();
             }
             this.shallower++;
+            again = COUNTS;
         }
         if (this.over || this.reached.size() >= MOST) {
             this.over = true;
+            this.cuts++;
             return NONE;
         }
+        if (again) {
+            this.countAgain(value, left - Objects.requireNonNull(had).left(), left);
+        }
         this.computed++;
+        long cutsBefore = this.cuts;
         BitSet own = this.findOwn(value, kind);
 
         BitSet same = this.sameAt.get(left);
@@ -169,7 +208,35 @@ final class CandidateReach {
         parts.clear();
         Object answers = this.makeAnswers(own, same, grows ? grown : null, left);
         this.reached.put(value, new Reach(left, answers));
+        if (COUNTS) {
+            Set<Object> cutNothing = Objects.requireNonNull(this.whole);
+            if (this.cuts == cutsBefore) {
+                cutNothing.add(value);
+            } else {
+                cutNothing.remove(value);
+            }
+            if (again) {
+                this.againDepth--;
+            }
+        }
         return answers;
+    }
+
+    private void countAgain(Object value, int more, int left) {
+        if (left == LookRoots.WRAPPER_STEPS) {
+            this.againAsked++;
+            Objects.requireNonNull(this.againAskedClasses).merge(value.getClass().getName(), 1, Integer::sum);
+        } else if (this.againDepth > 0) {
+            this.againBelowAgain++;
+        } else {
+            this.againBelowFirst++;
+        }
+        if (Objects.requireNonNull(this.whole).contains(value)) {
+            this.againOfWhole++;
+        }
+        this.againBy[more]++;
+        Objects.requireNonNull(this.againOf).merge(value, 1, Integer::sum);
+        this.againDepth++;
     }
 
     private Object makeAnswers(BitSet own, BitSet same, BitSet @Nullable [] grown, int left) {
