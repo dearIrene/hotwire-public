@@ -1344,6 +1344,11 @@ final class CollectionReferences implements FixedLists.Walk {
     }
 
     void noteWrappedInside(Object holder, int steps) {
+        if (holdsNoWrapper(holder.getClass())) {
+            this.report.countWrapperLook(false);
+            return;
+        }
+        this.report.countWrapperLook(true);
         CollectionNotes notes = ElementLook.isLooking() ? this.look.getNotes() : null;
         Set<String> was = this.enter(holder);
         if (notes != null) {
@@ -1358,6 +1363,19 @@ final class CollectionReferences implements FixedLists.Walk {
             }
             this.leave(was);
         }
+    }
+
+    static boolean holdsNoWrapper(Class<?> type) {
+        List<FieldSlots.Slot> fields = Fields.getReferenceFields(type, false);
+        for (int at = 0; at < fields.size(); at++) {
+            Class<?> held = fields.get(at).getType();
+            if (!held.isArray() && !Collection.class.isAssignableFrom(held) && !Map.class.isAssignableFrom(held)
+                    && !Number.class.isAssignableFrom(held) && !Enum.class.isAssignableFrom(held)
+                    && held != String.class && held != Boolean.class && held != Character.class) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @SuppressWarnings("ReferenceEquality")

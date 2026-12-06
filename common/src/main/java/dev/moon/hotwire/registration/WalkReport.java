@@ -22,6 +22,9 @@ final class WalkReport {
 
     private int nestedRead;
 
+    private int wrapperLooks;
+    private int wrapperPassed;
+
     private int ownAsked;
     private long ownAskedNanos;
     private final Map<String, Integer> ownRecording = new HashMap<>();
@@ -50,6 +53,14 @@ final class WalkReport {
 
     void countNestedRead() {
         this.nestedRead++;
+    }
+
+    void countWrapperLook(boolean read) {
+        if (read) {
+            this.wrapperLooks++;
+        } else {
+            this.wrapperPassed++;
+        }
     }
 
     void countOwnRecord(Class<?> type, boolean records, long nanos) {
@@ -91,6 +102,8 @@ final class WalkReport {
                                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(SLOWEST_NAMED)
                                 .map(entry -> entry.getKey() + " " + entry.getValue()).toList());
             }
+            LOGGER.info("[Hotwire] objects looked into for a wrapper in a field: {}, and {} passed by by their fields'"
+                    + " types", this.wrapperLooks, this.wrapperPassed);
             if (this.nestedRead > 0) {
                 LOGGER.info("[Hotwire] {} lists, maps and arrays inside lists and sets were read for their items",
                         this.nestedRead);
