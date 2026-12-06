@@ -16,6 +16,7 @@ import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToLongFunction;
 import org.jspecify.annotations.Nullable;
@@ -30,9 +31,9 @@ final class ElementTakes {
     }
 
     record NotedTake(Supplier<@Nullable String> whose, Consumer<String> take, @Nullable Set<String> candidates,
-            @Nullable Set<String> calledThrough) implements Runnable {
+            @Nullable Set<String> calledThrough, boolean collected) implements Runnable {
         NotedTake(Supplier<@Nullable String> whose, Consumer<String> take, @Nullable Set<String> candidates) {
-            this(whose, take, candidates, null);
+            this(whose, take, candidates, null, false);
         }
 
         @Override
@@ -167,7 +168,7 @@ final class ElementTakes {
     @SuppressWarnings("ReferenceEquality")
 
     static Answers prepare(List<Runnable> noted, Collection<String> mods, List<Object> containers,
-            ToLongFunction<Object> lookPrints) {
+            ToLongFunction<Object> lookPrints, Predicate<Object> ofRemoval) {
         List<Runnable> takes = new ArrayList<>();
         List<Object> where = new ArrayList<>();
         List<@Nullable String> owners = new ArrayList<>();
@@ -184,6 +185,10 @@ final class ElementTakes {
                     }
                     LOGGER.error("[Hotwire] a take filed under {} was {}'s, in a {}", filed.candidates(), answer,
                             container == NOWHERE ? "place of no collection" : describe(container));
+                }
+
+                if (filed.collected() && container != NOWHERE && ofRemoval.test(container)) {
+                    continue;
                 }
 
                 owner = filed.candidates() != null && filed.candidates().size() == 1 && !isCheckingSkips()

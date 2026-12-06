@@ -127,7 +127,7 @@ final class CollectionReferences implements FixedLists.Walk {
             } else {
                 this.begin(mods);
                 this.takeAll(ElementTakes.prepare(ahead, mods, this.look.takeContainersOfTakes(),
-                        this.look.getNotes()::findPrint), mods);
+                        this.look.getNotes()::findPrint, this::isOfRemoval), mods);
                 this.takeWrappedIn(holders);
             }
         } catch (RuntimeException | LinkageError e) {
@@ -351,8 +351,8 @@ final class CollectionReferences implements FixedLists.Walk {
             LOGGER.info("[Hotwire] {} coming on can reach {} objects of mods still off", coming, revealed.size());
             this.begin(stillOff);
             try {
-                this.takeAll(ElementTakes.prepare(revealed, stillOff, containers, this.look.getNotes()::findPrint),
-                        stillOff);
+                this.takeAll(ElementTakes.prepare(revealed, stillOff, containers, this.look.getNotes()::findPrint,
+                        this::isOfRemoval), stillOff);
             } finally {
                 this.endRemoval(stillOff);
             }
@@ -423,7 +423,8 @@ final class CollectionReferences implements FixedLists.Walk {
         this.begin(mods);
         long began = System.nanoTime();
         List<Object> containers = this.look.takeContainersOfTakes();
-        ElementTakes.Answers made = ElementTakes.prepare(ahead, mods, containers, this.look.getNotes()::findPrint);
+        ElementTakes.Answers made = ElementTakes.prepare(ahead, mods, containers, this.look.getNotes()::findPrint,
+                this::isOfRemoval);
         this.prepared = made;
         this.lastAnswered = ElementLook.isChecking() ? made : null;
         this.preparedFor = List.copyOf(mods);
@@ -711,6 +712,12 @@ final class CollectionReferences implements FixedLists.Walk {
         recorded.clear();
         this.owners.addRecordedCandidates(element, recorded);
         Set<String> under = this.candidates.withEach(this.candidates.withOwner(candidates, owner), recorded);
+
+        if (ElementLook.isLooking() && under != null && under.size() == 1 && this.isInOwnCollection(under)) {
+            this.trace(element, "is its collection's own, of", owner);
+            this.report.countOwnLeft();
+            return;
+        }
         if (ElementLook.isLooking() && this.collecting != null && TakeReach.isNeverNeeded(owner, under, calledThrough,
                 this.look.getNotes().findReaders(this.collecting))) {
             this.trace(element, "is never needed, of", owner);
@@ -729,7 +736,7 @@ final class CollectionReferences implements FixedLists.Walk {
         }, element == null ? "null" : element.getClass().getName());
         this.report.count(candidates != null);
         if (!ElementLook.isLooking() || !this.look.hasNoted(new ElementTakes.NotedTake(whose, take, under,
-                calledThrough))) {
+                calledThrough, true))) {
             this.trace(element, "is taken for", owner);
             take.accept(owner);
             this.look.getNotes().forgetPrint(this.collecting);
@@ -737,6 +744,20 @@ final class CollectionReferences implements FixedLists.Walk {
             this.trace(element, "is noted under", under);
             this.report.countNoted(owner);
         }
+    }
+
+    private boolean isOfRemoval(Object container) {
+        return (container instanceof Collection<?> || container instanceof Map<?, ?>)
+                && this.owners.findOwnerAmong(container) != null;
+    }
+
+    private boolean isInOwnCollection(Set<String> under) {
+        Object in = this.collecting;
+        if ((!(in instanceof Collection<?>) && !(in instanceof Map<?, ?>)) || !this.look.getNotes().isBeingRead(in)) {
+            return false;
+        }
+        String own = this.owners.findOwnerAmong(in);
+        return own != null && under.contains(own);
     }
 
     private boolean isOwnPlain(String mod, Object item) {
@@ -1139,8 +1160,9 @@ final class CollectionReferences implements FixedLists.Walk {
 
     private void collect(Object value) {
         ElementLook.stopIfAsked();
+
         if (CollectionParts.holdsPrimitivesOnly(value) || CollectionParts.holdsNoTake(value)
-                || this.owners.findOwnerAmong(value) != null
+                || (!ElementLook.isLooking() && this.owners.findOwnerAmong(value) != null)
                 || Owners.isOfOffMod(value.getClass()) || this.depth >= LookRoots.NESTED_STEPS) {
             return;
         }
