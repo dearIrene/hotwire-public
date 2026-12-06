@@ -475,6 +475,8 @@ public final class FieldSlots {
         }
     }
 
+    private static final Read NOTHING = new Read(List.of(), Set.of());
+
     public static Read read(Class<?> type, byte @Nullable [] bytes, Predicate<String> loaded) {
         if (!isSetUp(type)) {
             if (bytes == null) {
@@ -543,13 +545,19 @@ public final class FieldSlots {
 
     public static Read readFields(Class<?> type, List<ClassHeader.Member> fields, List<ClassHeader.Member> declared,
             Function<String, @Nullable Class<?>> typeOf) {
+        if (fields.isEmpty()) {
+            return NOTHING;
+        }
         boolean shared = isAnyNameShared(declared);
         boolean open = isOpen(type);
-        List<Slot> slots = new ArrayList<>();
-        Set<String> unloaded = new LinkedHashSet<>();
+        List<Slot> slots = new ArrayList<>(fields.size());
+        Set<String> unloaded = null;
         for (ClassHeader.Member field : fields) {
             Class<?> fieldType = findLoadedType(field.desc(), typeOf);
             if (fieldType == null) {
+                if (unloaded == null) {
+                    unloaded = new LinkedHashSet<>();
+                }
                 unloaded.add(Objects.requireNonNull(findClassName(field.desc())));
                 continue;
             }
@@ -559,7 +567,7 @@ public final class FieldSlots {
                         !shared || isNamedOnce(declared, field.name())));
             }
         }
-        return new Read(slots, unloaded);
+        return new Read(slots, unloaded == null ? Set.of() : unloaded);
     }
 
     private static boolean isOpen(Class<?> type) {
