@@ -217,6 +217,7 @@ public final class SwitchCacheFiller {
     @SuppressWarnings("ThreadPriorityCheck")
     private void fill(int current) throws InterruptedException {
         long began = System.nanoTime();
+        long stepsBefore = this.nanos.get();
         this.applier.getRebuilder().getCache().resetTimes();
         if (this.steps.isEmpty()) {
             this.plan();
@@ -281,7 +282,7 @@ public final class SwitchCacheFiller {
 
         this.healing = false;
         long[] times = this.applier.getRebuilder().getCache().findTimes();
-        long work = this.nanos.get() / 1_000_000;
+        long work = (this.nanos.get() - stepsBefore) / 1_000_000;
         LOGGER.info("[Hotwire] the switch cache filled {} of {} steps: {} classes in {} ms; planned {} classes, {}"
                 + " bytes before Mixin; plan {} ms, look {}, keys {}, read back {}, Mixin {}, saves {}, the rest of the"
                 + " steps {}", this.done.get(), planned.size(), mixed, (System.nanoTime() - began) / 1_000_000,
