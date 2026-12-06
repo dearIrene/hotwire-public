@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
@@ -46,6 +47,10 @@ public interface HotwireApi {
     List<PendingTask> getPendingTasks();
 
     boolean cancelPendingTask(String modId);
+
+    boolean revertPendingTask(String modId);
+
+    boolean cleanUpEarlierVersions(String modId);
 
     boolean isAddedThisSession(String modId);
 
@@ -120,4 +125,42 @@ public interface HotwireApi {
     boolean stopDownload(int id);
 
     CompletableFuture<Path> writeReport(String why);
+
+    List<SwitchEntry> findHistory(String modId);
+
+    List<SwitchEntry> getHistory();
+
+    Optional<SwitchCache> getSwitchCache();
+
+    boolean fillSwitchCache(boolean go);
+
+    boolean clearSwitchCache();
+
+    List<OtherPlayer> getPlayers();
+
+    CompletableFuture<ChangePlan> planMatchPlayer(UUID player);
+
+    List<String> findDependents(String modId);
+
+    List<Profile> getProfiles();
+
+    @Nullable String findCurrentProfile();
+
+    CompletableFuture<ChangePlan> planProfile(String name);
+
+    CompletableFuture<String> saveProfile(String name);
+
+    CompletableFuture<String> renameProfile(String from, String to);
+
+    CompletableFuture<String> deleteProfile(String name);
+
+    CompletableFuture<String> addProfileServer(String name, String address);
+
+    CompletableFuture<String> removeProfileServer(String name, String address);
+
+    CompletableFuture<String> setProfileLooks(String name, boolean packs, boolean shader);
+
+    List<SettingGroup> getSettings();
+
+    boolean chooseSetting(String id, int choice);
 }

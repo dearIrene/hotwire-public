@@ -602,6 +602,8 @@
   "hotwire.api.in_request": "%s nằm trong yêu cầu này, nên nó phải vẫn bật.",
   "hotwire.api.in_request_row": "Mã của nó đang thực hiện lệnh gọi này nên nó vẫn bật.",
   "hotwire.api.nested_row": "Đây là một phần của jar của %s và bật tắt cùng với nó.",
+  "hotwire.api.no_profile": "Không có hồ sơ nào tên '%s'.",
+  "hotwire.api.profile_needs_name": "Hồ sơ cần có tên.",
   "hotwire.api.no_prompt": "%s không hiện lời nhắc lúc mở, hãy bảo nhà phát triển cập nhật nó.",
   "hotwire.api.add.no_prompt": "Lời nhắc của Hotwire chưa được chấp nhận.",
   "hotwire.api.no_downloads_warning": "Bạn chưa đọc cảnh báo tải xuống của Hotwire, hãy mở cửa hàng của Hotwire trước.",

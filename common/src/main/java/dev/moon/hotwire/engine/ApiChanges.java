@@ -101,6 +101,11 @@ final class ApiChanges {
         return made;
     }
 
+    static ChangePlan refuse(String why, CallerBlocks.Callers callers) {
+        return new Plan(false, Reason.REFUSED, List.of(why), new ChangeRequest(), List.of(), callers, List.of(),
+                List.of(), false, Set.of(), Map.of(), 0);
+    }
+
     private static Plan work(ChangeRequest request, CallerBlocks.Callers callers) throws IOException {
         HotwireEngine engine = EngineApi.findEngine();
 
@@ -507,13 +512,48 @@ final class ApiChanges {
 
     static List<PendingTask> findPending() {
         HotwireEngine engine = EngineApi.findEngine();
-        return engine == null ? List.of() : engine.getPendingChanges().stream()
-                .map(change -> new PendingTask(change.modId(), change.name(), switch (change) {
-                    case PendingChange.Update update -> PendingTask.Kind.UPDATE;
-                    case PendingChange.Revertable older -> PendingTask.Kind.REVERTABLE;
-                    case PendingChange.Copied copied -> PendingTask.Kind.COPIED;
-                    case PendingChange.OffAtStart off -> PendingTask.Kind.OFF_AT_START;
-                })).toList();
+        return engine == null ? List.of() : engine.getPendingChanges().stream().map(ApiChanges::toTask).toList();
+    }
+
+    private static PendingTask toTask(PendingChange change) {
+        return switch (change) {
+            case PendingChange.Update update -> new PendingTask(update.modId(), update.name(), PendingTask.Kind.UPDATE,
+                    update.fromVersion(), update.toVersion(), update.oldJar().isEmpty() ? null : update.oldJar(),
+                    update.newJar(), update.queuedAtMillis(), update.reason());
+            case PendingChange.Revertable older -> new PendingTask(older.modId(), older.name(),
+                    PendingTask.Kind.REVERTABLE, older.oldVersion(), null, null, null, 0, "");
+            case PendingChange.Copied copied -> new PendingTask(copied.modId(), copied.name(),
+                    PendingTask.Kind.COPIED, null, null, null, copied.jar(), 0, "");
+            case PendingChange.OffAtStart off -> new PendingTask(off.modId(), off.name(),
+                    PendingTask.Kind.OFF_AT_START, null, null, null, null, 0, "");
+        };
+    }
+
+    static boolean revertPending(String modId) {
+        return actOnEarlier(modId, engine -> engine.revertAtNextStart(modId));
+    }
+
+    static boolean cleanUpEarlier(String modId) {
+        return actOnEarlier(modId, engine -> engine.cleanUpEarlier(modId));
+    }
+
+    private static boolean actOnEarlier(String modId, EarlierAction action) {
+        HotwireEngine engine = EngineApi.findEngine();
+        if (engine == null || ApiConsent.findRefusal(engine, false) != null) {
+            return false;
+        }
+        try {
+            action.run(engine);
+            return true;
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("[Hotwire] the kept versions of {} could not be changed", modId.isEmpty() ? "every mod" : modId,
+                    e);
+            return false;
+        }
+    }
+
+    private interface EarlierAction {
+        void run(HotwireEngine engine) throws IOException;
     }
 
     private static ModAdder.Result addOne(HotwireEngine engine, Path jar, AddMode mode, List<String> said) {

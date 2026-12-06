@@ -602,6 +602,8 @@
   "hotwire.api.in_request": "%s forma parte de esta petición, así que tiene que seguir activado.",
   "hotwire.api.in_request_row": "Su código está haciendo esta llamada, así que sigue activado.",
   "hotwire.api.nested_row": "Forma parte del jar de %s y se activa y desactiva con él.",
+  "hotwire.api.no_profile": "No hay ningún perfil llamado '%s'.",
+  "hotwire.api.profile_needs_name": "Un perfil necesita un nombre.",
   "hotwire.api.no_prompt": "%s no mostró el aviso de inicio, dile al desarrollador que lo actualice.",
   "hotwire.api.add.no_prompt": "Todavía no se ha aceptado el aviso de Hotwire.",
   "hotwire.api.no_downloads_warning": "Todavía no se ha leído el aviso de descargas de Hotwire, abre primero la tienda de Hotwire.",

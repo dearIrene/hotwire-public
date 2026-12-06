@@ -602,6 +602,8 @@
   "hotwire.api.in_request": "%s on osa tätä pyyntöä, joten sen täytyy pysyä päällä.",
   "hotwire.api.in_request_row": "Sen koodi tekee tämän kutsun, joten se pysyy päällä.",
   "hotwire.api.nested_row": "Se kuuluu modin %s jariin ja kytkeytyy päälle ja pois sen mukana.",
+  "hotwire.api.no_profile": "Profiilia nimeltä '%s' ei ole.",
+  "hotwire.api.profile_needs_name": "Profiililla täytyy olla nimi.",
   "hotwire.api.no_prompt": "%s ei näyttänyt avauskehotetta, pyydä kehittäjää päivittämään se.",
   "hotwire.api.add.no_prompt": "Hotwiren kehotetta ei ole vielä hyväksytty.",
   "hotwire.api.no_downloads_warning": "Hotwiren latausvaroitusta ei ole vielä luettu, avaa ensin Hotwiren kauppa.",

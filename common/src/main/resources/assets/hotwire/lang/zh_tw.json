@@ -602,6 +602,8 @@
   "hotwire.api.in_request": "%s 是這個要求的一部分，所以必須保持開啟。",
   "hotwire.api.in_request_row": "它的程式碼正在發出這次呼叫，因此會保持開啟。",
   "hotwire.api.nested_row": "它是 %s 的 jar 的一部分，會隨之開啟和關閉。",
+  "hotwire.api.no_profile": "沒有叫「%s」的設定檔。",
+  "hotwire.api.profile_needs_name": "設定檔需要一個名稱。",
   "hotwire.api.no_prompt": "%s 沒有顯示開啟提示，請告訴開發者更新它。",
   "hotwire.api.add.no_prompt": "Hotwire 的提示還沒有被接受。",
   "hotwire.api.no_downloads_warning": "還沒有讀過 Hotwire 的下載警告，請先開啟 Hotwire 的商店。",

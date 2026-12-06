@@ -799,8 +799,20 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
 
     @Override
     public void matchPlayer(List<SharedMod> chosen) {
-        ChangeRequest request = new ChangeRequest();
         List<String> adds = new ArrayList<>();
+        ChangeRequest request = this.findMatchRequest(chosen, adds);
+        this.hostOffers.apply(request, adds, (lines, yes, no) -> {
+            ModScreen open = this.screen;
+            if (open == null) {
+                no.run();
+            } else {
+                open.confirmHost(lines, yes, no);
+            }
+        }, () -> { });
+    }
+
+    public ChangeRequest findMatchRequest(List<SharedMod> chosen, List<String> adds) {
+        ChangeRequest request = new ChangeRequest();
         for (SharedMod mod : chosen) {
             boolean here = this.installed.find(mod.mod()).isPresent();
             if (!here && !mod.project().isEmpty()) {
@@ -810,14 +822,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
                 request = mod.on() ? request.on(mod.mod()) : request.off(mod.mod());
             }
         }
-        this.hostOffers.apply(request, adds, (lines, yes, no) -> {
-            ModScreen open = this.screen;
-            if (open == null) {
-                no.run();
-            } else {
-                open.confirmHost(lines, yes, no);
-            }
-        }, () -> { });
+        return request;
     }
 
     @Override
@@ -855,12 +860,16 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
 
     @Override
     public void applyProfile(String name, ProfileStore.ProfilePlan plan) {
+        this.noteProfile(name);
+        this.applyPlan(plan, SwitchHistory.Cause.PROFILE, name);
+    }
+
+    void noteProfile(String name) {
         try {
             this.profiles.setCurrent(name);
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] the profile picked could not be written down", e);
         }
-        this.applyPlan(plan, SwitchHistory.Cause.PROFILE, name);
     }
 
     @Override
@@ -908,11 +917,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         LOGGER.info("[Hotwire] the profile {} is switched to before joining {}: {}", name, address, plan.describe());
         Notices.show(Notice.ofAsk(Lang.get("hotwire.profiles.before_join", name),
                 Lang.get("hotwire.profiles.offer_how", plan.describe())));
-        try {
-            this.profiles.setCurrent(name);
-        } catch (IOException e) {
-            LOGGER.warn("[Hotwire] the profile picked could not be written down", e);
-        }
+        this.noteProfile(name);
         this.runPlan(plan, SwitchHistory.Cause.PROFILE, name).whenComplete((result, error) ->
                 Games.getNow().runOnGame(() -> {
                     ProfileStore.ProfilePlan left = this.planProfile(name);
@@ -930,7 +935,11 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         return true;
     }
 
-    private ProfileStore.ProfilePlan planProfile(String name) {
+    ProfileStore.ProfilePlan planProfile(String name) {
+        return this.profiles.planFor(name, this.findProfileMods(), this::isOn);
+    }
+
+    List<String> findProfileMods() {
         ModCatalog catalog = this.getCatalog();
         List<String> ids = new ArrayList<>();
         for (ModStatus mod : this.getMods()) {
@@ -938,7 +947,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
                 ids.add(mod.id());
             }
         }
-        return this.profiles.planFor(name, ids, this::isOn);
+        return ids;
     }
 
     public void offerProfileHere() {

@@ -602,6 +602,8 @@
   "hotwire.api.in_request": "%s er en del af denne forespørgsel, så den skal forblive slået til.",
   "hotwire.api.in_request_row": "Dens kode foretager dette kald, så den forbliver slået til.",
   "hotwire.api.nested_row": "Den er en del af %ss jar og slås til og fra sammen med den.",
+  "hotwire.api.no_profile": "Der er ingen profil, der hedder '%s'.",
+  "hotwire.api.profile_needs_name": "En profil skal have et navn.",
   "hotwire.api.no_prompt": "%s viste ikke åbningsprompten, bed udvikleren om at opdatere den.",
   "hotwire.api.add.no_prompt": "Hotwires prompt er ikke accepteret endnu.",
   "hotwire.api.no_downloads_warning": "Hotwires downloadadvarsel er ikke læst endnu, åbn Hotwires butik først.",

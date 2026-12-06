@@ -602,6 +602,8 @@
   "hotwire.api.in_request": "%s є частиною цього запиту, тож має лишатися увімкненим.",
   "hotwire.api.in_request_row": "Цей виклик робить його код, тому він лишається увімкненим.",
   "hotwire.api.nested_row": "Входить до jar мода %s і вмикається та вимикається разом із ним.",
+  "hotwire.api.no_profile": "Профілю '%s' немає.",
+  "hotwire.api.profile_needs_name": "Профіль повинен мати назву.",
   "hotwire.api.no_prompt": "%s не показав вступне вікно, скажи розробнику оновити його.",
   "hotwire.api.add.no_prompt": "Вступне вікно Hotwire ще не прийнято.",
   "hotwire.api.no_downloads_warning": "Попередження Hotwire про завантаження ще не прочитано, спершу відкрий магазин Hotwire.",

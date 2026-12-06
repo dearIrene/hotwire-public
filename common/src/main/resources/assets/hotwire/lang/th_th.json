@@ -602,6 +602,8 @@
   "hotwire.api.in_request": "%s เป็นส่วนหนึ่งของคำขอนี้ เลยต้องเปิดไว้",
   "hotwire.api.in_request_row": "โค้ดของมันกำลังเรียกคำสั่งนี้ จึงยังคงเปิดอยู่",
   "hotwire.api.nested_row": "เป็นส่วนหนึ่งของ jar ของ %s และเปิดปิดไปพร้อมกัน",
+  "hotwire.api.no_profile": "ไม่มีโปรไฟล์ชื่อ '%s'",
+  "hotwire.api.profile_needs_name": "โปรไฟล์ต้องมีชื่อ",
   "hotwire.api.no_prompt": "%s ไม่ได้แสดงข้อความตอนเปิด บอกคนทำให้อัปเดตมันนะ",
   "hotwire.api.add.no_prompt": "ยังไม่ได้ยอมรับข้อความของ Hotwire",
   "hotwire.api.no_downloads_warning": "ยังไม่ได้อ่านคำเตือนการดาวน์โหลดของ Hotwire เปิดร้านค้าของ Hotwire ก่อนนะ",

@@ -602,6 +602,8 @@
   "hotwire.api.in_request": "%s はこのリクエストに含まれているので、オンのままでなければなりません。",
   "hotwire.api.in_request_row": "このMODのコードがこの呼び出しを行っているため、オンのままです。",
   "hotwire.api.nested_row": "%s の jar の一部で、それと一緒にオン・オフされます。",
+  "hotwire.api.no_profile": "「%s」というプロファイルはありません。",
+  "hotwire.api.profile_needs_name": "プロファイルには名前が必要です。",
   "hotwire.api.no_prompt": "%s は最初の確認画面を表示しませんでした。開発者にアップデートするよう伝えてください。",
   "hotwire.api.add.no_prompt": "Hotwire の確認画面がまだ承諾されていません。",
   "hotwire.api.no_downloads_warning": "Hotwire のダウンロードの注意をまだ読んでいません。先に Hotwire のストアを開いてください。",

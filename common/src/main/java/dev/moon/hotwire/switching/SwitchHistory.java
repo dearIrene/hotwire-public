@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -122,5 +123,12 @@ public final class SwitchHistory {
 
     public synchronized List<Entry> find(String id) {
         return List.copyOf(this.mods.getOrDefault(id, List.of()).reversed());
+    }
+
+    public synchronized List<Map.Entry<String, Entry>> findAll() {
+        List<Map.Entry<String, Entry>> all = new ArrayList<>();
+        this.mods.forEach((id, entries) -> entries.forEach(entry -> all.add(Map.entry(id, entry))));
+        all.sort(Comparator.comparingLong((Map.Entry<String, Entry> one) -> one.getValue().atMillis()).reversed());
+        return List.copyOf(all);
     }
 }

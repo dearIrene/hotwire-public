@@ -602,6 +602,8 @@
   "hotwire.api.in_request": "%s er en del av denne forespørselen, så den må forbli på.",
   "hotwire.api.in_request_row": "Koden dens gjør dette kallet, så den forblir på.",
   "hotwire.api.nested_row": "Den er en del av jar-filen til %s og slås av og på sammen med den.",
+  "hotwire.api.no_profile": "Det finnes ingen profil som heter '%s'.",
+  "hotwire.api.profile_needs_name": "En profil må ha et navn.",
   "hotwire.api.no_prompt": "%s viste ikke åpningsvinduet, be utvikleren om å oppdatere den.",
   "hotwire.api.add.no_prompt": "Hotwires åpningsvindu er ikke godtatt ennå.",
   "hotwire.api.no_downloads_warning": "Hotwires nedlastingsvarsel er ikke lest ennå, åpne Hotwires butikk først.",

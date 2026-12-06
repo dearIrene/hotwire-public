@@ -120,7 +120,7 @@ public final class ModListModel {
         return null;
     }
 
-    Set<String> getDependentsOf(String id) {
+    public Set<String> getDependentsOf(String id) {
         Set<String> found = new LinkedHashSet<>();
         Set<String> walked = new LinkedHashSet<>();
         ArrayDeque<String> frontier = new ArrayDeque<>();

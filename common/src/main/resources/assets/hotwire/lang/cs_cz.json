@@ -602,6 +602,8 @@
   "hotwire.api.in_request": "%s je součástí téhle žádosti, takže musí zůstat zapnutý.",
   "hotwire.api.in_request_row": "Jeho kód toto volání provádí, takže zůstane zapnutý.",
   "hotwire.api.nested_row": "Je součástí jaru %s a zapíná se i vypíná s ním.",
+  "hotwire.api.no_profile": "Profil '%s' neexistuje.",
+  "hotwire.api.profile_needs_name": "Profil musí mít název.",
   "hotwire.api.no_prompt": "%s neukázal úvodní okno, řekni vývojáři, ať ho aktualizuje.",
   "hotwire.api.add.no_prompt": "Úvodní okno Hotwire ještě nebylo přijaté.",
   "hotwire.api.no_downloads_warning": "Varování Hotwire o stahování ještě nebylo přečtené, nejdřív otevři obchod Hotwire.",
