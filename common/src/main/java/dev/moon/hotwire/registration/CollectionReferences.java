@@ -1370,8 +1370,8 @@ final class CollectionReferences implements FixedLists.Walk {
     }
 
     private boolean isNestedRead(@Nullable Object item) {
-        if (item instanceof Collection<?>
-                || ((item instanceof Object[] || item instanceof Map<?, ?>) && this.visit(item))) {
+        if ((item instanceof Collection<?> || item instanceof Object[] || item instanceof Map<?, ?>)
+                && this.visit(item)) {
             this.report.countNestedRead();
             return true;
         }
