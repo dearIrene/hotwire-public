@@ -20,9 +20,11 @@ public final class GameLibraries {
         int nested = internalName.indexOf('$');
         int length = nested < 0 ? internalName.length() : nested;
         if (!ClassPathListing.canHaveClass(internalName, length)) {
-            String file = internalName.substring(0, length) + ".class";
-            if (VERIFY && ClassLoader.getSystemClassLoader().getResource(file) != null) {
-                LOGGER.warn("[Hotwire] the class path listing missed {}", file);
+            if (VERIFY) {
+                String file = internalName.substring(0, length) + ".class";
+                if (ClassLoader.getSystemClassLoader().getResource(file) != null) {
+                    LOGGER.warn("[Hotwire] the class path listing missed {}", file);
+                }
             }
             return false;
         }
