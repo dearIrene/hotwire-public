@@ -1,6 +1,7 @@
 package dev.moon.hotwire.update;
 
 import com.google.gson.JsonParseException;
+import dev.moon.hotwire.concurrent.AheadWork;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -155,6 +156,9 @@ public final class SwapAtClose {
     }
 
     private synchronized void watchClose() {
+        if (!AheadWork.isAsked()) {
+            return;
+        }
         Optional<String> java = findJava();
         if (java.isEmpty()) {
             return;
