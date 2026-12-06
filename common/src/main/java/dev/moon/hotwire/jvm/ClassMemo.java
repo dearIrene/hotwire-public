@@ -1,15 +1,20 @@
 package dev.moon.hotwire.jvm;
 
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 
 public abstract class ClassMemo<T extends @Nullable Object> {
     private static final Object NONE = new Object();
+
+    private static final int RECENT = 512;
     private static final @Nullable ClassLoader GAME = ClassMemo.class.getClassLoader();
     private static final ClassLoader PLATFORM = ClassLoader.getPlatformClassLoader();
     private static final ClassLoader APPLICATION = ClassLoader.getSystemClassLoader();
 
     private final ConcurrentHashMap<Class<?>, Object> kept = new ConcurrentHashMap<>();
+
+    private final Map.@Nullable Entry<?, ?> @Nullable [] recent;
     private final ClassValue<T> others = new ClassValue<>() {
         @Override
         protected T computeValue(Class<?> type) {
@@ -17,11 +22,29 @@ public abstract class ClassMemo<T extends @Nullable Object> {
         }
     };
 
+    protected ClassMemo() {
+        this(false);
+    }
+
+    protected ClassMemo(boolean keepsRecent) {
+        this.recent = keepsRecent ? new Map.Entry<?, ?>[RECENT] : null;
+    }
+
     protected abstract T computeValue(Class<?> type);
 
+    @SuppressWarnings("ReferenceEquality")
     public T get(Class<?> type) {
+        Map.@Nullable Entry<?, ?>[] slots = this.recent;
+        int slot = slots == null ? 0 : System.identityHashCode(type) & (RECENT - 1);
+        Map.Entry<?, ?> last = slots == null ? null : slots[slot];
+        if (last != null && last.getKey() == type) {
+            return this.unmask(last.getValue());
+        }
         Object known = this.kept.get(type);
         if (known != null) {
+            if (slots != null) {
+                slots[slot] = Map.entry(type, known);
+            }
             return this.unmask(known);
         }
         if (!isForGood(type)) {
@@ -29,8 +52,13 @@ public abstract class ClassMemo<T extends @Nullable Object> {
         }
 
         T made = this.computeValue(type);
-        Object was = this.kept.putIfAbsent(type, made == null ? NONE : made);
-        return was == null ? made : this.unmask(was);
+        Object masked = made == null ? NONE : made;
+        Object was = this.kept.putIfAbsent(type, masked);
+        Object stands = was == null ? masked : was;
+        if (slots != null) {
+            slots[slot] = Map.entry(type, stands);
+        }
+        return this.unmask(stands);
     }
 
     @SuppressWarnings({"unchecked", "NullAway", "ReferenceEquality"})

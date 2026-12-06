@@ -69,7 +69,7 @@ public final class Owners {
 
         private final Map<CodeSource, Optional<Path>> jarOf = Collections.synchronizedMap(new WeakHashMap<>());
 
-        private final ClassMemo<Kind> answers = new ClassMemo<>() {
+        private final ClassMemo<Kind> answers = new ClassMemo<>(true) {
             @Override
             protected Kind computeValue(Class<?> type) {
                 return new Kind();
