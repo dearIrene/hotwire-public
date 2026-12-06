@@ -260,6 +260,7 @@ public final class Fields {
         }
     }
 
+    @SuppressWarnings("ReferenceEquality")
     private static void compareReads(Class<?> type, FieldSlots.Read made) {
         for (FieldSlots.Slot field : made.slots()) {
             Object read;
