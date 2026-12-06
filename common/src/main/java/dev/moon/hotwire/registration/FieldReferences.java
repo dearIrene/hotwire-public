@@ -574,6 +574,7 @@ public final class FieldReferences {
                 return;
             }
             LookRoots.Roots roots = this.roots.find(mods, on, scan, targets, entities, others, every);
+            this.notSetUp.addAll(roots.notSetUp());
             this.elements.takeOut(List.copyOf(mods), roots.holders(), roots.statics(), roots.handed());
         } finally {
             hold.run();

@@ -27,7 +27,7 @@ final class LookRoots {
 
     static final int LARGEST = 100_000;
 
-    record Roots(List<Object> holders, Set<Class<?>> statics, HandedSearch handed) {
+    record Roots(List<Object> holders, Set<Class<?>> statics, HandedSearch handed, Set<Class<?>> notSetUp) {
     }
 
     private final Function<String, Set<String>> mixinTargets;
@@ -69,8 +69,18 @@ final class LookRoots {
         Map<String, List<Class<?>>> initialized = new HashMap<>();
 
         Set<String> listed = new HashSet<>();
-        Function<String, List<Class<?>>> initializedOf = group -> initialized.computeIfAbsent(group,
-                key -> classesOf.getOrDefault(key, List.of()).stream().filter(this.initialized).toList());
+        Set<Class<?>> notSetUp = every ? new LinkedHashSet<>() : Set.of();
+        Function<String, List<Class<?>>> initializedOf = group -> initialized.computeIfAbsent(group, key -> {
+            List<Class<?>> set = new ArrayList<>();
+            for (Class<?> type : classesOf.getOrDefault(key, List.of())) {
+                if (this.initialized.test(type)) {
+                    set.add(type);
+                } else if (every) {
+                    notSetUp.add(type);
+                }
+            }
+            return set;
+        });
         for (String mod : mods) {
             Set<String> names = used.getOrDefault(mod, Set.of());
             names.stream().map(loaded::get).filter(Objects::nonNull).filter(others).forEach(statics::add);
@@ -107,7 +117,18 @@ final class LookRoots {
         List<Class<?>> consumerClasses = new ArrayList<>();
         consumers.forEach(consumer -> consumerClasses.addAll(initializedOf.apply(consumer)));
         HandedSearch search = new HandedSearch(handed, consumers, consumerClasses);
-        return new Roots(holders.stream().filter(one -> others.test(one.getClass())).toList(), statics, search);
+
+        if (every) {
+            statics.removeIf(owner -> {
+                if (this.initialized.test(owner)) {
+                    return false;
+                }
+                notSetUp.add(owner);
+                return true;
+            });
+        }
+        return new Roots(holders.stream().filter(one -> others.test(one.getClass())).toList(), statics, search,
+                notSetUp);
     }
 
     private static List<Object> findHolders(List<Object> entities, Set<String> targets) {
