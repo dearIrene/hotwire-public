@@ -1,6 +1,7 @@
 package dev.moon.hotwire.registration;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collection;
 import java.util.HashMap;
@@ -15,7 +16,7 @@ import org.jspecify.annotations.Nullable;
 final class CandidateReach {
     private static final BitSet NONE = new BitSet();
 
-    private final IdentityHashMap<Object, Object> reached;
+    private final IdentityHashMap<Object, Reach> reached;
     private final IdentityHashMap<Class<?>, Kind> kinds = new IdentityHashMap<>();
     private final Map<String, Integer> numbers = new HashMap<>();
     private final List<String> mods = new ArrayList<>();
@@ -26,6 +27,9 @@ final class CandidateReach {
     private long asked;
     private long computed;
 
+    private long deeper;
+    private long shallower;
+
     private static final int MOST = 1_000_000;
     private boolean over;
 
@@ -34,7 +38,9 @@ final class CandidateReach {
 
     private final List<List<Object>> partsAt = new ArrayList<>();
 
-    private final List<BitSet> answerAt = new ArrayList<>();
+    private final List<BitSet> sameAt = new ArrayList<>();
+    private final List<BitSet[]> grownAt = new ArrayList<>();
+    private final List<BitSet[]> stepsAt = new ArrayList<>();
     private final BitSet byId = new BitSet();
 
     CandidateReach(int expected, @Nullable Supplier<Class<?>[]> loaded) {
@@ -42,7 +48,13 @@ final class CandidateReach {
         this.closed = loaded == null ? null : new ClosedTypes(loaded);
         for (int level = 0; level <= LookRoots.WRAPPER_STEPS; level++) {
             this.partsAt.add(new ArrayList<>());
-            this.answerAt.add(new BitSet());
+            this.sameAt.add(new BitSet());
+            BitSet[] grown = new BitSet[level + 1];
+            for (int steps = 0; steps <= level; steps++) {
+                grown[steps] = new BitSet();
+            }
+            this.grownAt.add(grown);
+            this.stepsAt.add(new BitSet[level + 1]);
         }
     }
 
@@ -55,7 +67,7 @@ final class CandidateReach {
         if (this.over) {
             return null;
         }
-        BitSet answer = this.reach(item, LookRoots.WRAPPER_STEPS);
+        BitSet answer = findWithin(this.reach(item, LookRoots.WRAPPER_STEPS), LookRoots.WRAPPER_STEPS);
         if (this.over) {
             return null;
         }
@@ -66,7 +78,8 @@ final class CandidateReach {
 
     String describe() {
         return this.reached.size() + " objects read into for " + this.asked + " elements, " + this.computed
-                + " worked out, " + (this.singles.size() + this.shared.size()) + " answers"
+                + " worked out (" + this.deeper + " asks within fewer steps than read for, " + this.shallower
+                + " read again for more), " + (this.singles.size() + this.shared.size()) + " answers"
                 + (this.closed == null ? "" : ", " + this.skipped + " objects of closed classes not read ("
                         + this.closed.describe() + ")")
                 + (this.over ? ", over its budget: any mod from then on; most read: " + this.findMostRead() : "");
@@ -79,7 +92,7 @@ final class CandidateReach {
                 .map(entry -> entry.getKey() + " " + entry.getValue()).toList();
     }
 
-    private BitSet reach(@Nullable Object value, int left) {
+    private Object reach(@Nullable Object value, int left) {
         if (value == null) {
             return NONE;
         }
@@ -95,14 +108,7 @@ final class CandidateReach {
         }
         Kind kind = this.findKind(value.getClass());
         if (!kind.readInto()) {
-            String named = ValueOwners.findIdOwner(value);
-            if (named == null) {
-                return kind.own();
-            }
-            this.byId.clear();
-            this.byId.or(kind.own());
-            this.byId.set(this.findNumber(named));
-            return this.shareCopy(this.byId);
+            return this.findOwn(value, kind);
         }
 
         if (kind.closed()) {
@@ -111,77 +117,104 @@ final class CandidateReach {
         }
 
         if (left == 0) {
-            String named = ValueOwners.findIdOwner(value);
-            if (named == null) {
-                return kind.own();
-            }
-            this.byId.clear();
-            this.byId.or(kind.own());
-            this.byId.set(this.findNumber(named));
-            return this.shareCopy(this.byId);
+            return this.findOwn(value, kind);
         }
-        Object had = this.reached.get(value);
-        BitSet[] known = null;
-
-        if (had instanceof Reach one) {
-            if (one.left == left) {
-                return one.answer;
-            }
-            if (one.left > left && one.answer.equals(kind.own())) {
-                return kind.own();
-            }
-        } else if (had != null) {
-            known = (BitSet[]) had;
-            if (known[left] != null) {
-                return known[left];
-            }
-            for (int more = left + 1; more < known.length; more++) {
-                if (known[more] != null && known[more].equals(kind.own())) {
-                    known[left] = kind.own();
-                    return kind.own();
+        Reach had = this.reached.get(value);
+        if (had != null) {
+            if (had.left() >= left) {
+                if (had.left() > left) {
+                    this.deeper++;
                 }
+                return had.answers();
             }
+            this.shallower++;
         }
         if (this.over || this.reached.size() >= MOST) {
             this.over = true;
             return NONE;
         }
         this.computed++;
+        BitSet own = this.findOwn(value, kind);
 
-        BitSet all = this.answerAt.get(left);
-        all.clear();
-        all.or(kind.own());
-        String named = ValueOwners.findIdOwner(value);
-        if (named != null) {
-            all.set(this.findNumber(named));
-        }
-        if (left > 0) {
-            List<Object> parts = this.partsAt.get(left);
-            parts.clear();
-            Wrappers.addParts(value, parts);
-            for (int at = 0; at < parts.size(); at++) {
-                BitSet theirs = this.reach(parts.get(at), left - 1);
-                if (!theirs.isEmpty()) {
-                    all.or(theirs);
+        BitSet same = this.sameAt.get(left);
+        same.clear();
+        same.or(own);
+        BitSet[] grown = this.grownAt.get(left);
+        boolean grows = false;
+        List<Object> parts = this.partsAt.get(left);
+        parts.clear();
+        Wrappers.addParts(value, parts);
+        for (int at = 0; at < parts.size(); at++) {
+            Object theirs = this.reach(parts.get(at), left - 1);
+            if (theirs instanceof BitSet alike) {
+                if (!alike.isEmpty()) {
+                    same.or(alike);
+                }
+                continue;
+            }
+            if (!grows) {
+                for (int steps = 1; steps <= left; steps++) {
+                    grown[steps].clear();
+                }
+                grows = true;
+            }
+            BitSet[] byCount = (BitSet[]) theirs;
+            for (int steps = 1; steps <= left; steps++) {
+                BitSet one = byCount[Math.min(steps - 1, byCount.length - 1)];
+                if (!one.isEmpty()) {
+                    grown[steps].or(one);
                 }
             }
-            parts.clear();
         }
-        BitSet answer = this.shareCopy(all);
-        if (known != null) {
-            known[left] = answer;
-        } else if (had instanceof Reach one) {
-            known = new BitSet[LookRoots.WRAPPER_STEPS + 1];
-            known[one.left] = one.answer;
-            known[left] = answer;
-            this.reached.put(value, known);
-        } else {
-            this.reached.put(value, new Reach(left, answer));
-        }
-        return answer;
+        parts.clear();
+        Object answers = this.makeAnswers(own, same, grows ? grown : null, left);
+        this.reached.put(value, new Reach(left, answers));
+        return answers;
     }
 
-    private record Reach(int left, BitSet answer) {
+    private Object makeAnswers(BitSet own, BitSet same, BitSet @Nullable [] grown, int left) {
+        BitSet[] steps = this.stepsAt.get(left);
+        steps[0] = own;
+        BitSet last = own;
+        int length = 1;
+        for (int count = 1; count <= left; count++) {
+            BitSet all = same;
+            if (grown != null) {
+                all = grown[count];
+                all.or(same);
+            }
+            if (!all.equals(last)) {
+                last = this.shareCopy(all);
+                length = count + 1;
+            }
+            steps[count] = last;
+            if (grown == null) {
+                break;
+            }
+        }
+        return length == 1 ? own : Arrays.copyOf(steps, length);
+    }
+
+    private static BitSet findWithin(Object answers, int steps) {
+        if (answers instanceof BitSet alike) {
+            return alike;
+        }
+        BitSet[] byCount = (BitSet[]) answers;
+        return byCount[Math.min(steps, byCount.length - 1)];
+    }
+
+    private BitSet findOwn(Object value, Kind kind) {
+        String named = ValueOwners.findIdOwner(value);
+        if (named == null) {
+            return kind.own();
+        }
+        this.byId.clear();
+        this.byId.or(kind.own());
+        this.byId.set(this.findNumber(named));
+        return this.shareCopy(this.byId);
+    }
+
+    private record Reach(int left, Object answers) {
     }
 
     private record Kind(boolean readInto, boolean closed, BitSet own) {
