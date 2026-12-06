@@ -228,9 +228,7 @@ public final class LoadedClassBytes {
             byName.clear();
         }
         long start = System.nanoTime();
-        if (!byName.isEmpty()) {
-            this.capture(byName, current, refused);
-        }
+        boolean stopped = !byName.isEmpty() && this.capture(byName, current, refused);
         this.fillRefused(byName, current, refused);
         refused.forEach((name, why) -> {
             Class<?> type = byName.get(name);
@@ -254,8 +252,9 @@ public final class LoadedClassBytes {
             }
         }
         if (!byName.isEmpty()) {
-            LOGGER.info("[Hotwire] the JVM gave back {} classes in {} ms, every thread stopped: {}", byName.size(),
-                    (end - start) / 1_000_000, List.copyOf(byName.keySet()).subList(0, Math.min(12, byName.size())));
+            LOGGER.info("[Hotwire] the JVM gave back {} classes in {} ms, {}: {}", byName.size(),
+                    (end - start) / 1_000_000, stopped ? "every thread stopped" : "no thread stopped",
+                    List.copyOf(byName.keySet()).subList(0, Math.min(12, byName.size())));
         }
         return current;
     }
@@ -277,13 +276,15 @@ public final class LoadedClassBytes {
         }
     }
 
-    void capture(Map<String, Class<?>> byName, Map<String, byte[]> current, Map<String, String> refused)
+    @CanIgnoreReturnValue
+    boolean capture(Map<String, Class<?>> byName, Map<String, byte[]> current, Map<String, String> refused)
             throws RebuildException {
-        RetransformReader.capture(this.instrumentation, byName, current, refused);
+        boolean stopped = RetransformReader.capture(this.instrumentation, byName, current, refused);
         for (String name : byName.keySet()) {
             if (!current.containsKey(name)) {
                 refused.putIfAbsent(name, "the JVM gave no bytes for it");
             }
         }
+        return stopped;
     }
 }

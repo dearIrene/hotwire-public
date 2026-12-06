@@ -122,7 +122,8 @@ pitest {
 
     excludedClasses = listOf("dev.moon.hotwire.jvm.JvmAccess")
 
-    excludedTestClasses = listOf("dev.moon.hotwire.jvm.FreshJvmTest", "dev.moon.hotwire.redefine.LiveRedefineTest",
+    excludedTestClasses = listOf("dev.moon.hotwire.jvm.FreshJvmTest",
+            "dev.moon.hotwire.redefine.RetransformReaderJvmTest", "dev.moon.hotwire.redefine.LiveRedefineTest",
             "dev.moon.hotwire.redefine.LiveRebuildTest", "dev.moon.hotwire.switching.LiveSwitchTest",
             "dev.moon.hotwire.api.ApiDumpTest", "dev.moon.hotwire.redefine.FieldSlotsTest",
             "dev.moon.hotwire.redefine.RebuildEvidenceTest")
