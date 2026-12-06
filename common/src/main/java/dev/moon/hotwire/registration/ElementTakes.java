@@ -31,9 +31,9 @@ final class ElementTakes {
     }
 
     record NotedTake(Supplier<@Nullable String> whose, Consumer<String> take, @Nullable Set<String> candidates,
-            @Nullable Set<String> calledThrough, boolean collected) implements Runnable {
+            @Nullable Set<String> calledThrough, boolean collected, @Nullable String keptBy) implements Runnable {
         NotedTake(Supplier<@Nullable String> whose, Consumer<String> take, @Nullable Set<String> candidates) {
-            this(whose, take, candidates, null, false);
+            this(whose, take, candidates, null, false, null);
         }
 
         @Override
@@ -178,6 +178,9 @@ final class ElementTakes {
             Object container = at < containers.size() ? containers.get(at) : NOWHERE;
             String owner = null;
             if (take instanceof NotedTake filed) {
+                if (filed.keptBy() != null && mods.contains(filed.keptBy())) {
+                    continue;
+                }
                 if (filed.candidates() != null && Collections.disjoint(filed.candidates(), mods)) {
                     String answer = isCheckingSkips() ? filed.whose().get() : null;
                     if (answer == null || !mods.contains(answer)) {

@@ -59,6 +59,8 @@ final class CollectionReferences implements FixedLists.Walk {
 
     private @Nullable Object collecting;
 
+    private @Nullable String keptFor;
+
     private @Nullable Set<Object> wrapping;
 
     private final CheckReport checkReport = new CheckReport();
@@ -188,6 +190,7 @@ final class CollectionReferences implements FixedLists.Walk {
         this.owners = new ElementOwners(List.of(), Set.of(), new IdentityHashMap<>(), this.reflected);
 
         this.ownClassAsked = null;
+        this.ownClassOwner = null;
         this.ownStaticsAsked = null;
         this.ownOwnersAsked = null;
         this.mine = Map.of();
@@ -460,6 +463,7 @@ final class CollectionReferences implements FixedLists.Walk {
     private @Nullable IdentityHashMap<Object, String> walkOut;
 
     private void begin(List<String> mods) {
+        this.keptFor = null;
         this.seen = new IdentityHashMap<>();
         this.readThrough = Collections.newSetFromMap(new IdentityHashMap<>());
         this.reader = TakeReach.GAME;
@@ -708,6 +712,8 @@ final class CollectionReferences implements FixedLists.Walk {
 
     private void takeOrNote(String owner, @Nullable Set<String> candidates, Supplier<@Nullable String> asked,
             Consumer<String> take, @Nullable Object element, @Nullable Set<String> calledThrough) {
+        String kept = this.keptFor;
+        this.keptFor = null;
         List<String> recorded = this.recorded;
         recorded.clear();
         this.owners.addRecordedCandidates(element, recorded);
@@ -736,7 +742,7 @@ final class CollectionReferences implements FixedLists.Walk {
         }, element == null ? "null" : element.getClass().getName());
         this.report.count(candidates != null);
         if (!ElementLook.isLooking() || !this.look.hasNoted(new ElementTakes.NotedTake(whose, take, under,
-                calledThrough, true))) {
+                calledThrough, true, kept))) {
             this.trace(element, "is taken for", owner);
             take.accept(owner);
             this.look.getNotes().forgetPrint(this.collecting);
@@ -865,6 +871,14 @@ final class CollectionReferences implements FixedLists.Walk {
         }
     }
 
+    private boolean isRecordOfAnother(Object item, @Nullable String owner) {
+        if (!ElementLook.isLooking() || !this.owners.canRecordAnother(item.getClass())) {
+            return false;
+        }
+        String recorded = this.owners.findRecordOfAnother(item);
+        return recorded != null && !recorded.equals(owner);
+    }
+
     private void trace(@Nullable Object item, String what, @Nullable Object answer) {
         if (TRACE == null || item == null || !item.getClass().getSimpleName().equals(TRACE)) {
             return;
@@ -879,12 +893,13 @@ final class CollectionReferences implements FixedLists.Walk {
     private @Nullable String ownStaticsAsked;
     private @Nullable ElementOwners ownOwnersAsked;
     private boolean ownClassAnswer;
+    private @Nullable String ownClassOwner;
 
     @SuppressWarnings("ReferenceEquality")
-    private boolean isOwnPlainByClass(Object item) {
+    private @Nullable String findOwnPlainOwner(Object item) {
         String statics = this.readingStaticsOf;
         if (this.inSmall || statics == null || this.owners.isRegistered(item)) {
-            return false;
+            return null;
         }
         Class<?> type = item.getClass();
         if (type != this.ownClassAsked || this.owners != this.ownOwnersAsked || !statics.equals(this.ownStaticsAsked)) {
@@ -894,8 +909,9 @@ final class CollectionReferences implements FixedLists.Walk {
             String owner = ElementOwners.isGameObject(item) || ValueOwners.isLambda(item) ? null
                     : this.owners.findOwnOwner(item);
             this.ownClassAnswer = owner != null && this.isOwnPlain(owner, item);
+            this.ownClassOwner = owner;
         }
-        return this.ownClassAnswer;
+        return this.ownClassAnswer ? this.ownClassOwner : null;
     }
 
     @Override
@@ -1217,19 +1233,21 @@ final class CollectionReferences implements FixedLists.Walk {
                     boolean fixed = CollectionParts.isFixedSize(items);
                     for (int index = items.size() - 1; index >= 0; index--) {
                         Object item = items.get(index);
-                        if (item != null && this.isOwnPlainByClass(item)) {
+                        String kept = item == null ? null : this.findOwnPlainOwner(item);
+                        if (item != null && kept != null && !this.isRecordOfAnother(item, kept)) {
                             this.trace(item, "is left as its class's own", null);
                             this.leaveOwn(item);
                             continue;
                         }
                         String mod = item == null ? null : this.owners.findOwnerOf(item, this.inSmall);
                         this.trace(item, "is owned by", mod);
-                        if (mod != null && this.isOwnPlain(mod, item)) {
+                        if (mod != null && this.isOwnPlain(mod, item) && !this.isRecordOfAnother(item, mod)) {
                             this.leaveOwn(item);
                         } else if (mod != null && fixed) {
                             this.cannotChange.merge(value.getClass().getName(), 1, Integer::sum);
                             break;
                         } else if (mod != null) {
+                            this.keptFor = kept;
                             this.takeOrNote(mod, this.candidates.find(item, this.inSmall),
                                     ElementTakes.askWeak(item, one -> this.owners.findOwnerOf(one, this.inSmall)),
                                     ElementTakes.makeWeak(items, item, (now, one, owner) ->
@@ -1250,16 +1268,18 @@ final class CollectionReferences implements FixedLists.Walk {
                 case Collection<?> collection when collection.size() <= LookRoots.LARGEST -> {
                     Collection<Object> items = (Collection<Object>) collection;
                     for (Object item : Wrappers.readItems(items)) {
-                        if (item != null && this.isOwnPlainByClass(item)) {
+                        String kept = item == null ? null : this.findOwnPlainOwner(item);
+                        if (item != null && kept != null && !this.isRecordOfAnother(item, kept)) {
                             this.trace(item, "is left as its class's own", null);
                             this.leaveOwn(item);
                             continue;
                         }
                         String mod = item == null ? null : this.owners.findOwnerOf(item, this.inSmall);
                         this.trace(item, "is owned by", mod);
-                        if (mod != null && this.isOwnPlain(mod, item)) {
+                        if (mod != null && this.isOwnPlain(mod, item) && !this.isRecordOfAnother(item, mod)) {
                             this.leaveOwn(item);
                         } else if (mod != null) {
+                            this.keptFor = kept;
                             this.takeOrNote(mod, this.candidates.find(item, this.inSmall),
                                     ElementTakes.askWeak(item, one -> this.owners.findOwnerOf(one, this.inSmall)),
                                     ElementTakes.makeWeak(items, item, (now, one, owner) ->
@@ -1310,8 +1330,9 @@ final class CollectionReferences implements FixedLists.Walk {
                     for (Map.Entry<Object, Object> entry : Wrappers.copyEntries(entries)) {
                         Object key = entry.getKey();
                         Object element = entry.getValue();
-                        if (element != null && (key == null || ValueOwners.isPlain(key))
-                                && this.isOwnPlainByClass(element)) {
+                        String kept = element != null && (key == null || ValueOwners.isPlain(key))
+                                ? this.findOwnPlainOwner(element) : null;
+                        if (element != null && kept != null && !this.isRecordOfAnother(element, kept)) {
                             filed = this.fileUnderOthers(key, element, filed);
                             this.leaveOwn(element);
                             continue;
@@ -1320,7 +1341,8 @@ final class CollectionReferences implements FixedLists.Walk {
                         this.trace(element, "as a value is owned by", mod);
 
                         if (mod != null && element != null && this.isOwnPlain(mod, element)
-                                && (key == null || ValueOwners.isPlain(key) || this.isOwnPlain(mod, key))) {
+                                && (key == null || ValueOwners.isPlain(key) || this.isOwnPlain(mod, key))
+                                && !this.isRecordOfAnother(element, mod)) {
                             filed = this.fileUnderOthers(key, element, filed);
                             this.leaveOwn(element);
                             continue;
@@ -1330,6 +1352,7 @@ final class CollectionReferences implements FixedLists.Walk {
 
                         if (mod != null && wrapped != null && key != null && !this.owners.isOut(key)) {
                             Object was = element;
+                            this.keptFor = kept;
                             this.takeOrNote(mod, this.candidates.findForEntry(key, element, this.inSmall,
                                     this.owners.getNames()), ElementTakes.askWeakEntry(key, was, (oneKey, one) ->
                                             this.owners.findOwnerOfEntry(oneKey, one, this.inSmall)),
@@ -1339,6 +1362,7 @@ final class CollectionReferences implements FixedLists.Walk {
                             continue;
                         }
                         if (mod != null) {
+                            this.keptFor = kept;
                             this.takeOrNote(mod,
                                     this.candidates.findForEntry(key, element, this.inSmall, this.owners.getNames()),
                                     ElementTakes.askWeakEntry(key, element, (oneKey, one) ->

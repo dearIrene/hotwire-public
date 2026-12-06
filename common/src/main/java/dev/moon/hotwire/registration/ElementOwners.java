@@ -38,6 +38,8 @@ final class ElementOwners {
 
     private final Map<String, Set<String>> librariesOf = new ConcurrentHashMap<>();
 
+    private final IdentityHashMap<Class<?>, Boolean> canRecord = new IdentityHashMap<>();
+
     ElementOwners(List<String> mods, Set<Object> registered, IdentityHashMap<Object, String> out,
             ReflectedOwners reflected) {
         this.mods = List.copyOf(mods);
@@ -294,6 +296,15 @@ final class ElementOwners {
 
     @Nullable String findRecordOfAnother(Object item) {
         return this.findRegisteredBy(item);
+    }
+
+    boolean canRecordAnother(Class<?> type) {
+        return this.canRecord.computeIfAbsent(type, any -> {
+            String library = Owners.findModOf(type);
+            boolean nested = library == null && Owners.findShippedBy(type) != null;
+            return (nested || (library != null && this.libraryOfSome.contains(library)))
+                    && !Fields.getReferenceFields(type, false).isEmpty();
+        });
     }
 
     private @Nullable String findRegisteredBy(Object item) {
