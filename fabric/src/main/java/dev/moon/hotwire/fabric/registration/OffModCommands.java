@@ -108,11 +108,6 @@ public final class OffModCommands {
             this.takeOut(dispatcher, dispatcher.getRoot(), command, off, client, removedNames, DEPTH);
 
             Set<String> all = CommandRecorder.findModsRun(command);
-            if (dispatcher.getRoot().getChild(command.getName()) != null
-                    && this.saidStaying.add(command.getName() + " " + all)) {
-                LOGGER.info("[Hotwire] /{} stays: it runs {} (off now: {}), its requirement {}", command.getName(),
-                        all, all.stream().filter(off).toList(), command.getRequirement().getClass().getName());
-            }
             if (dispatcher.getRoot().getChild(command.getName()) != null && all.stream().anyMatch(off)
                     && this.saidStaying.add(command.getName())) {
                 LOGGER.info("[Hotwire] /{} runs off mods' code and stays: it runs {}, of which off {}",
