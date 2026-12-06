@@ -66,7 +66,6 @@ import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -209,7 +208,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     }
 
     public List<String> findRunningOlder() {
-        long started = ProcessHandle.current().info().startInstant().map(Instant::toEpochMilli).orElse(0L);
+        long started = ManagementFactory.getRuntimeMXBean().getStartTime();
         Set<String> ran = this.updateQueue.getRanNew();
         List<String> older = new ArrayList<>();
         for (UpdateQueue.Entry entry : this.updateQueue.getEntries()) {
@@ -229,7 +228,8 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         } catch (IOException e) {
             LOGGER.debug("[Hotwire] the last close's log could not be read: {}", e.toString());
         }
-        long started = ProcessHandle.current().info().startInstant().map(Instant::toEpochMilli).orElse(0L);
+
+        long started = ManagementFactory.getRuntimeMXBean().getStartTime();
         List<String> missed = SwapProblems.findMissed(queued, started);
         if (problems.isEmpty() && missed.isEmpty()) {
             return;

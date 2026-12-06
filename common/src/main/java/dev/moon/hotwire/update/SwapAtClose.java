@@ -238,9 +238,13 @@ public final class SwapAtClose {
     }
 
     private static Optional<String> findJava() {
-        Optional<String> command = ProcessHandle.current().info().command();
-        if (command.isPresent()) {
-            return command;
+        try {
+            Optional<String> command = ProcessHandle.current().info().command();
+            if (command.isPresent()) {
+                return command;
+            }
+        } catch (RuntimeException e) {
+            LOGGER.debug("[Hotwire] the game's own command is not told: {}", e.toString());
         }
         Path bin = Path.of(System.getProperty("java.home", "")).resolve("bin");
         return Stream.of("javaw.exe", "java.exe", "java").map(bin::resolve).filter(Files::isRegularFile)
