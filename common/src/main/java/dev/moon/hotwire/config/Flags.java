@@ -35,9 +35,6 @@ public final class Flags {
 
     public static final boolean CHECK_LOOK = Boolean.parseBoolean(System.getProperty("hotwire.checkLook"));
 
-    public static final boolean PRELOAD_BESIDE_LOOK = Boolean.parseBoolean(
-            System.getProperty("hotwire.preloadBesideLook"));
-
     public static final boolean SHADOW_INERT = Boolean.parseBoolean(System.getProperty("hotwire.shadowInert"));
 
     public static final boolean AHEAD_AT_START = Boolean.parseBoolean(System.getProperty("hotwire.aheadAtStart"));
