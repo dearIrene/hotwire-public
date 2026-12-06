@@ -20,6 +20,8 @@ final class WalkReport {
 
     private int ownLeft;
 
+    private int nestedRead;
+
     private int filed;
     private int unfiled;
 
@@ -40,6 +42,10 @@ final class WalkReport {
 
     void countOwnLeft() {
         this.ownLeft++;
+    }
+
+    void countNestedRead() {
+        this.nestedRead++;
     }
 
     void count(boolean filed) {
@@ -65,6 +71,10 @@ final class WalkReport {
             LOGGER.info("[Hotwire] {} of each mod's own objects in its own lists were left where they are; {} takes"
                     + " were filed under the mods they could be, {} any hold asks", this.ownLeft, this.filed,
                     this.unfiled);
+            if (this.nestedRead > 0) {
+                LOGGER.info("[Hotwire] {} lists, maps and arrays inside lists and sets were read for their items",
+                        this.nestedRead);
+            }
             List<String> widest = candidates.takeWidest(SLOWEST_NAMED);
             if (!widest.isEmpty()) {
                 LOGGER.info("[Hotwire] takes filed under 50 mods or more, by their element's class: {}", widest);

@@ -1175,6 +1175,8 @@ final class CollectionReferences implements FixedLists.Walk {
                                             ElementTakes.takeOrUnwrapInList(now, one, owner,
                                                     this.getRemovalsOf(owner))), item,
                                     TakeReach.findCalledThrough(item));
+                        } else if (this.isNestedRead(item)) {
+                            this.collect(Objects.requireNonNull(item));
                         } else if (item != null) {
                             this.followLambda(item);
                             if (!(item instanceof Collection<?>) && !(item instanceof Map<?, ?>)
@@ -1200,6 +1202,8 @@ final class CollectionReferences implements FixedLists.Walk {
                                     ElementTakes.makeWeak(items, item, (now, one, owner) ->
                                             ElementTakes.takeFromCollection(now, one, this.getRemovalsOf(owner))),
                                     item, TakeReach.findCalledThrough(item));
+                        } else if (this.isNestedRead(item)) {
+                            this.collect(Objects.requireNonNull(item));
                         }
                     }
                 }
@@ -1318,6 +1322,15 @@ final class CollectionReferences implements FixedLists.Walk {
                 notes.end(value, completed);
             }
         }
+    }
+
+    private boolean isNestedRead(@Nullable Object item) {
+        if (item instanceof Collection<?>
+                || ((item instanceof Object[] || item instanceof Map<?, ?>) && this.visit(item))) {
+            this.report.countNestedRead();
+            return true;
+        }
+        return false;
     }
 
     void noteWrappedInside(Object holder, int steps) {
