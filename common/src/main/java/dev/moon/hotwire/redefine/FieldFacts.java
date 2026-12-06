@@ -62,9 +62,33 @@ public final class FieldFacts {
         return this.fields.find(type, (one, size, crc) -> {
             byte[] bytes = this.running.apply(one);
 
-            return bytes == null ? null : new ClassFacts.Worked<>(FieldTable.findFields(bytes),
-                    ClassFacts.isOf(bytes, size, crc));
+            if (bytes == null) {
+                return null;
+            }
+            List<ClassHeader.Member> fields = FieldTable.findFields(bytes);
+            return new ClassFacts.Worked<>(fields, ClassFacts.isOf(bytes, size, crc) && !namesSession(fields));
         });
+    }
+
+    static boolean namesSession(List<ClassHeader.Member> fields) {
+        for (ClassHeader.Member field : fields) {
+            String name = field.name();
+            if (name.length() > DefinedClasses.TOKEN_LENGTH + 2 && name.startsWith("fd")
+                    && name.charAt(DefinedClasses.TOKEN_LENGTH + 2) == '$' && isHex(name, 2)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isHex(String name, int from) {
+        for (int at = from; at < from + DefinedClasses.TOKEN_LENGTH; at++) {
+            char one = name.charAt(at);
+            if (!((one >= '0' && one <= '9') || (one >= 'a' && one <= 'f'))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public @Nullable Set<String> findInstanceTypes(Class<?> type) {

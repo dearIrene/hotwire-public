@@ -327,25 +327,33 @@ final class DefinedClasses {
     static long findSum(byte[] bytes) {
         CRC32 sum = new CRC32();
         int from = 0;
-        for (int at : findSessions(bytes)) {
-            sum.update(bytes, from, at - from);
-            from = at + UUID_LENGTH;
+        int[] skips = findSessions(bytes);
+        for (int at = 0; at < skips.length; at += 2) {
+            sum.update(bytes, from, skips[at] - from);
+            from = skips[at] + skips[at + 1];
         }
         sum.update(bytes, from, bytes.length - from);
         return (long) bytes.length << 32 | sum.getValue();
     }
 
     private static final int UUID_LENGTH = 36;
+
+    static final int TOKEN_LENGTH = 6;
     private static final int[] NONE = {};
     private static final byte[] MERGED = "Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;"
             .getBytes(StandardCharsets.UTF_8);
 
+    private static final byte[] PROXY = "Lorg/spongepowered/asm/mixin/transformer/meta/MixinProxy;"
+            .getBytes(StandardCharsets.UTF_8);
+
     static int[] findSessions(byte[] bytes) {
-        if (bytes.length < 10 || !ClassBytes.mentions(bytes, MERGED)) {
+        if (bytes.length < 10 || (!ClassBytes.mentions(bytes, MERGED) && !ClassBytes.mentions(bytes, PROXY))) {
             return NONE;
         }
-        int[] found = NONE;
-        int count = 0;
+        int[] uuids = NONE;
+        int uuidCount = 0;
+        int[] named = NONE;
+        int namedCount = 0;
         try {
             int size = ((bytes[8] & 0xff) << 8) | (bytes[9] & 0xff);
             int at = 10;
@@ -354,9 +362,17 @@ final class DefinedClasses {
                 switch (tag) {
                     case 1 -> {
                         int length = ((bytes[at + 1] & 0xff) << 8) | (bytes[at + 2] & 0xff);
-                        if (length == UUID_LENGTH && isUuid(bytes, at + 3)) {
-                            found = count == found.length ? Arrays.copyOf(found, count + 2) : found;
-                            found[count++] = at + 3;
+                        int text = at + 3;
+                        if (length == UUID_LENGTH && isUuid(bytes, text)) {
+                            uuids = uuidCount == uuids.length ? Arrays.copyOf(uuids, uuidCount + 2) : uuids;
+                            uuids[uuidCount++] = text;
+                        } else {
+                            for (int from = text + 2; from + TOKEN_LENGTH < text + length; from++) {
+                                if (isNamedBy(bytes, text, from)) {
+                                    named = namedCount == named.length ? Arrays.copyOf(named, namedCount + 4) : named;
+                                    named[namedCount++] = from;
+                                }
+                            }
                         }
                         at += 3 + length;
                     }
@@ -375,7 +391,54 @@ final class DefinedClasses {
         } catch (ArrayIndexOutOfBoundsException e) {
             return NONE;
         }
-        return count == found.length ? found : Arrays.copyOf(found, count);
+        return joinSessions(bytes, uuids, uuidCount, named, namedCount);
+    }
+
+    private static boolean isNamedBy(byte[] bytes, int text, int from) {
+        if (bytes[from + TOKEN_LENGTH] != '$') {
+            return false;
+        }
+        for (int at = from; at < from + TOKEN_LENGTH; at++) {
+            byte one = bytes[at];
+            if (!((one >= '0' && one <= '9') || (one >= 'a' && one <= 'f'))) {
+                return false;
+            }
+        }
+        boolean after = (bytes[from - 2] == 'm' || bytes[from - 2] == 'f') && bytes[from - 1] == 'd';
+        boolean prefixed = from - 3 >= text && bytes[from - 3] == 'm' && bytes[from - 2] == 'd'
+                && bytes[from - 1] == '$';
+        return after || prefixed;
+    }
+
+    private static int[] joinSessions(byte[] bytes, int[] uuids, int uuidCount, int[] named, int namedCount) {
+        if (uuidCount == 0) {
+            return NONE;
+        }
+        int[] joined = new int[(uuidCount + namedCount) * 2];
+        int count = 0;
+        int nextUuid = 0;
+        for (int at = 0; at <= namedCount; at++) {
+            int name = at < namedCount ? named[at] : Integer.MAX_VALUE;
+            while (nextUuid < uuidCount && uuids[nextUuid] < name) {
+                joined[count++] = uuids[nextUuid++];
+                joined[count++] = UUID_LENGTH;
+            }
+            if (at < namedCount && isEndOfAny(bytes, name, uuids, uuidCount)) {
+                joined[count++] = name;
+                joined[count++] = TOKEN_LENGTH;
+            }
+        }
+        return count == joined.length ? joined : Arrays.copyOf(joined, count);
+    }
+
+    private static boolean isEndOfAny(byte[] bytes, int from, int[] uuids, int uuidCount) {
+        for (int one = 0; one < uuidCount; one++) {
+            if (Arrays.equals(bytes, from, from + TOKEN_LENGTH, bytes, uuids[one] + UUID_LENGTH - TOKEN_LENGTH,
+                    uuids[one] + UUID_LENGTH)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isUuid(byte[] bytes, int from) {
