@@ -7,6 +7,8 @@ plugins {
 
 val mixinCopy: SourceSet by sourceSets.creating
 val mixinFixtures: SourceSet by sourceSets.creating
+
+val libraryFixtures: SourceSet by sourceSets.creating
 val mixinRuntime: Configuration by configurations.creating { isTransitive = false }
 
 val mixin = "net.fabricmc:sponge-mixin:0.17.4+mixin.0.8.7"
@@ -28,6 +30,7 @@ dependencies {
     mixinRuntime("com.google.code.gson:gson:2.14.0")
 
     testImplementation(mixinFixtures.output)
+    testImplementation(libraryFixtures.output)
     testRuntimeOnly(mixin)
     testRuntimeOnly(mixinExtras)
 }
@@ -35,7 +38,7 @@ dependencies {
 tasks.named<JavaCompile>("compileJava") { options.compilerArgs.add("-Xlint:-classfile") }
 tasks.named<JavaCompile>("compileTestJava") { options.compilerArgs.add("-Xlint:-classfile") }
 
-for (task in listOf("compileMixinCopyJava", "compileMixinFixturesJava")) {
+for (task in listOf("compileMixinCopyJava", "compileMixinFixturesJava", "compileLibraryFixturesJava")) {
     tasks.named<JavaCompile>(task) { options.errorprone.disable("NullAway") }
 }
 
@@ -105,6 +108,7 @@ tasks.withType<Test>().configureEach {
     systemProperty("hotwire.mixinFixtures", mixinFixtures.output.classesDirs.asPath + File.pathSeparator
             + mixinFixtures.output.resourcesDir!!.path)
     dependsOn(mixinFixtures.output)
+    dependsOn(libraryFixtures.output)
 
     inputs.dir("../fabric/src/main").withPathSensitivity(PathSensitivity.RELATIVE)
     val testClasspath = sourceSets.test.get().runtimeClasspath
@@ -139,6 +143,7 @@ pitest {
 
 tasks.named("pitest") {
     dependsOn(agentJar)
+    dependsOn(libraryFixtures.output)
 }
 
 tasks.named("check") {
