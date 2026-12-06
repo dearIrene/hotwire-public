@@ -828,7 +828,7 @@ final class CollectionReferences implements FixedLists.Walk {
             long began = System.nanoTime();
             String recorded = this.owners.findRecordOfAnother(item);
 
-            if (recorded != null && recorded.equals(Owners.findModOrShipper(item.getClass()))) {
+            if (recorded != null && recorded.equals(this.owners.findOwnOwner(item))) {
                 recorded = null;
             }
             long nanos = System.nanoTime() - began;
