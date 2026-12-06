@@ -25,6 +25,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
@@ -33,6 +34,9 @@ import org.slf4j.LoggerFactory;
 
 public final class Fields {
     private static final Logger LOGGER = LoggerFactory.getLogger(Fields.class);
+
+    private static final AtomicInteger COMPARED_READS = new AtomicInteger();
+    private static final AtomicInteger COMPARED_CLASSES = new AtomicInteger();
     private static volatile Predicate<String> loaded = name -> true;
 
     private static volatile @Nullable Set<String> notLoaded;
@@ -250,6 +254,37 @@ public final class Fields {
             lost.entrySet().removeAll(now.entrySet());
             LOGGER.warn("[Hotwire] the {} of {} from its bytes differ from reflection's: more {}, fewer {}; left out"
                     + " {}", statics ? "statics" : "fields", type.getName(), added, lost, made.unloaded());
+        }
+        if (statics) {
+            compareReads(type, made);
+        }
+    }
+
+    private static void compareReads(Class<?> type, FieldSlots.Read made) {
+        for (FieldSlots.Slot field : made.slots()) {
+            Object read;
+            Object reflected;
+            try {
+                read = field.get(null);
+                Field reference = type.getDeclaredField(field.getName());
+                if (!Modifier.isStatic(reference.getModifiers()) || reference.getType() != field.getType()) {
+                    continue;
+                }
+                reference.setAccessible(true);
+                reflected = reference.get(null);
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                continue;
+            }
+            COMPARED_READS.incrementAndGet();
+            if (read != reflected) {
+                LOGGER.warn("[Hotwire] a static's read differs from reflection's: {}.{}", type.getName(),
+                        field.getName());
+            }
+        }
+        int classes = COMPARED_CLASSES.incrementAndGet();
+        if (classes % 1000 == 0) {
+            LOGGER.info("[Hotwire] statics held against reflection's reads: {} in {} classes", COMPARED_READS.get(),
+                    classes);
         }
     }
 
