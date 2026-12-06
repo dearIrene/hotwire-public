@@ -603,6 +603,7 @@
   "hotwire.api.in_request_row": "Dess kod gör det här anropet, så den förblir på.",
   "hotwire.api.nested_row": "Den är en del av %ss jar och slås på och av tillsammans med den.",
   "hotwire.api.no_profile": "Det finns ingen profil som heter '%s'.",
+  "hotwire.api.search_running": "En sökning efter den trasiga moden körs redan.",
   "hotwire.api.profile_needs_name": "En profil måste ha ett namn.",
   "hotwire.api.no_prompt": "%s visade inte startrutan, be utvecklaren att uppdatera den.",
   "hotwire.api.add.no_prompt": "Hotwires startruta har inte godkänts än.",

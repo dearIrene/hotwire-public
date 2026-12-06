@@ -603,6 +603,7 @@
   "hotwire.api.in_request_row": "Codul lui face acest apel, așa că rămâne pornit.",
   "hotwire.api.nested_row": "Face parte din jar-ul lui %s și pornește și se oprește odată cu el.",
   "hotwire.api.no_profile": "Nu există niciun profil numit '%s'.",
+  "hotwire.api.search_running": "O căutare a modului stricat rulează deja.",
   "hotwire.api.profile_needs_name": "Un profil are nevoie de un nume.",
   "hotwire.api.no_prompt": "%s nu a arătat mesajul de început, spune-i dezvoltatorului să-l actualizeze.",
   "hotwire.api.add.no_prompt": "Mesajul Hotwire nu a fost acceptat încă.",

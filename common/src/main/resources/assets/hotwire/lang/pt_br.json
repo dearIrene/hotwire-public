@@ -603,6 +603,7 @@
   "hotwire.api.in_request_row": "O código dele está fazendo esta chamada, então ele continua ligado.",
   "hotwire.api.nested_row": "Faz parte do jar de %s e liga e desliga junto com ele.",
   "hotwire.api.no_profile": "Não existe nenhum perfil chamado '%s'.",
+  "hotwire.api.search_running": "Uma busca pelo mod quebrado já está em andamento.",
   "hotwire.api.profile_needs_name": "Um perfil precisa de um nome.",
   "hotwire.api.no_prompt": "%s não mostrou o aviso de abertura, fale pro desenvolvedor atualizar.",
   "hotwire.api.add.no_prompt": "O aviso do Hotwire ainda não foi aceito.",

@@ -603,6 +603,7 @@
   "hotwire.api.in_request_row": "Zijn code doet deze aanroep, dus hij blijft aan.",
   "hotwire.api.nested_row": "Het hoort bij de jar van %s en gaat samen daarmee aan en uit.",
   "hotwire.api.no_profile": "Er is geen profiel dat '%s' heet.",
+  "hotwire.api.search_running": "Er loopt al een zoektocht naar de kapotte mod.",
   "hotwire.api.profile_needs_name": "Een profiel heeft een naam nodig.",
   "hotwire.api.no_prompt": "%s liet het openingsscherm niet zien, zeg tegen de ontwikkelaar dat die hem moet updaten.",
   "hotwire.api.add.no_prompt": "Het scherm van Hotwire is nog niet geaccepteerd.",

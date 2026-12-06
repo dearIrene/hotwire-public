@@ -50,6 +50,7 @@ import dev.moon.hotwire.ui.list.ModStatus;
 import dev.moon.hotwire.ui.notices.Notice;
 import dev.moon.hotwire.ui.notices.Notices;
 import dev.moon.hotwire.ui.pages.StorePage;
+import dev.moon.hotwire.ui.panels.BrokenModRun;
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.IconSource;
 import dev.moon.hotwire.update.PendingChange;
@@ -393,6 +394,8 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         ModScreen current = this.screen;
         if (current != null) {
             current.onSwitched();
+        } else {
+            BrokenModRun.checkWithNoScreen();
         }
     }
 
@@ -1227,10 +1230,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
                     }
                 });
             }
-            ModScreen current = this.screen;
-            if (current != null) {
-                current.onSwitched();
-            }
+            this.refreshScreen();
         });
     }
 

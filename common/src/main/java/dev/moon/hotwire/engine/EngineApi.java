@@ -2,6 +2,8 @@ package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.api.ApiStatus;
+import dev.moon.hotwire.api.BrokenModPlan;
+import dev.moon.hotwire.api.BrokenModSearchRun;
 import dev.moon.hotwire.api.ChangePlan;
 import dev.moon.hotwire.api.ChangeRequest;
 import dev.moon.hotwire.api.HotwireApi;
@@ -53,6 +55,7 @@ import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.PromptScreen;
 import dev.moon.hotwire.ui.list.ModCatalog;
 import dev.moon.hotwire.ui.list.ModListModel;
+import dev.moon.hotwire.ui.panels.BrokenModRun;
 import dev.moon.hotwire.ui.panels.FirstOpenPanel;
 import dev.moon.hotwire.update.LiveNames;
 import dev.moon.hotwire.update.UrgentUpdate;
@@ -119,6 +122,7 @@ public class EngineApi implements HotwireApi {
     private static final StackWalker STACK = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
     private static final Logger LOGGER = LoggerFactory.getLogger(EngineApi.class);
     private static final Listeners<Consumer<SwitchResult>> LISTENERS = new Listeners<>();
+    private static final Listeners<Runnable> SEARCH_LISTENERS = new Listeners<>();
     private static final Waits WAITS = new Waits();
 
     private static final long MODS_FRESH_NANOS = 100_000_000L;
@@ -1055,6 +1059,104 @@ public class EngineApi implements HotwireApi {
         }
         Games.getNow().runOnGame(() -> engine.chooseSetting(id, choice));
         return true;
+    }
+
+    @Override
+    public CompletableFuture<BrokenModPlan> planBrokenModSearch(Collection<String> keepOn) {
+        Set<String> kept = findKeptOn(keepOn, findCallers());
+        return supplyOnGame(() -> {
+            HotwireEngine engine = findEngine();
+            return engine == null ? new BrokenModPlan(List.of(), List.of(), 0) : BrokenModRun.plan(engine, kept);
+        });
+    }
+
+    @Override
+    public CompletableFuture<String> startBrokenModSearch(Collection<String> keepOn) {
+        CallerBlocks.Callers callers = findCallers();
+        this.tellIfUnprompted(callers);
+        Set<String> kept = findKeptOn(keepOn, callers);
+        return supplyOnGame(() -> {
+            HotwireEngine engine = findEngine();
+            if (engine == null || engine.findParts() == null) {
+                return engine == null ? Lang.get("hotwire.api.starting") : engine.getSwitchRefusal();
+            }
+            String refused = ApiConsent.findRefusal(engine, false);
+            if (refused != null) {
+                return refused;
+            }
+            if (BrokenModRun.getCurrent() != null) {
+                return Lang.get("hotwire.api.search_running");
+            }
+            if (engine.getProgress().isBusy()) {
+                return Lang.get("hotwire.screen.still_switching");
+            }
+            BrokenModPlan plan = BrokenModRun.plan(engine, kept);
+            if (plan.tested().isEmpty()) {
+                return Lang.get("hotwire.find.nothing");
+            }
+            LOGGER.info("[Hotwire] {} started a search for the broken mod over {} mods",
+                    Objects.requireNonNullElse(callers.findAsker(), "a mod"), plan.tested().size());
+            BrokenModRun.start(engine, plan);
+            return "";
+        });
+    }
+
+    private static Set<String> findKeptOn(Collection<String> keepOn, CallerBlocks.Callers callers) {
+        Set<String> kept = new LinkedHashSet<>(keepOn);
+        kept.addAll(callers.mods());
+        return kept;
+    }
+
+    @Override
+    public Optional<BrokenModSearchRun> findBrokenModSearch() {
+        return Optional.ofNullable(BrokenModRun.getCurrent());
+    }
+
+    @Override
+    public Registration addBrokenModListener(Runnable listener) {
+        BrokenModRun.setOnChange(EngineApi::tellSearchMoved);
+        return SEARCH_LISTENERS.add(listener, Owners.findModOrShipper(listener.getClass()));
+    }
+
+    private static void tellSearchMoved() {
+        HotwireEngine engine = findEngine();
+        if (engine != null) {
+            SEARCH_LISTENERS.tell("a search for the broken mod", engine::isOn, Runnable::run);
+        }
+    }
+
+    @Override
+    public List<String> findCutOffSearch() {
+        HotwireEngine engine = findEngine();
+        return engine == null || BrokenModRun.getCurrent() != null ? List.of() : BrokenModRun.findCutOff(engine);
+    }
+
+    @Override
+    public void turnCutOffBackOn() {
+        this.endCutOff(true);
+    }
+
+    @Override
+    public void leaveCutOffOff() {
+        this.endCutOff(false);
+    }
+
+    private void endCutOff(boolean on) {
+        HotwireEngine engine = findConsented();
+        if (engine != null) {
+            Games.getNow().runOnGame(() -> {
+                List<String> off = BrokenModRun.findCutOff(engine);
+                engine.setSearchSetup(List.of());
+                if (on && !off.isEmpty()) {
+                    engine.turnOn(off);
+                }
+            });
+        }
+    }
+
+    private static <T> CompletableFuture<T> supplyOnGame(Supplier<T> work) {
+        return Games.isStarted() ? CompletableFuture.supplyAsync(work, Games.getNow()::runOnGame)
+                : CompletableFuture.completedFuture(work.get());
     }
 
     private static CompletableFuture<String> changeProfile(String name, boolean known, ProfileStep step) {

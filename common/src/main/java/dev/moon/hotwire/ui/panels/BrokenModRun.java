@@ -1,28 +1,35 @@
 package dev.moon.hotwire.ui.panels;
 
+import dev.moon.hotwire.api.BrokenModPlan;
+import dev.moon.hotwire.api.BrokenModSearchRun;
 import dev.moon.hotwire.plan.BrokenModSearch;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.ModScreenGame;
 import dev.moon.hotwire.ui.list.ModCatalog;
 import dev.moon.hotwire.ui.list.ModStatus;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-final class BrokenModRun {
-    enum Phase { SWITCHING, ASKING, RESTORING, DONE }
+public final class BrokenModRun implements BrokenModSearchRun {
+    public enum Tone { TEXT, DIM, FAINT, WARN, BAD }
 
-    record Skip(String id, String why) {
+    public record Line(String text, Tone tone) {
     }
 
-    record Plan(List<String> mods, List<Skip> skipped) {
+    public record End(String title, List<Line> lines) {
     }
 
     private static final int TRIES = 2;
+
+    private static final int MOST_NAMED = 6;
     private static @Nullable BrokenModRun current;
+
+    private static Runnable onChange = () -> { };
 
     private final ModScreenGame game;
     private final ModCatalog catalog;
@@ -45,12 +52,24 @@ final class BrokenModRun {
         this.search = new BrokenModSearch(mods, id -> findGoingWith(this.catalog, id));
     }
 
-    static @Nullable BrokenModRun getCurrent() {
+    public static @Nullable BrokenModRun getCurrent() {
         return current;
     }
 
-    static void end() {
+    public static void end() {
         current = null;
+        onChange.run();
+    }
+
+    public static void setOnChange(Runnable told) {
+        onChange = told;
+    }
+
+    public static void checkWithNoScreen() {
+        BrokenModRun run = current;
+        if (run != null) {
+            run.checkSwitch();
+        }
     }
 
     private static Set<String> findGoingWith(ModCatalog catalog, String id) {
@@ -59,11 +78,11 @@ final class BrokenModRun {
         return going;
     }
 
-    static Plan plan(ModScreenGame game, Set<String> pinned) {
+    public static BrokenModPlan plan(ModScreenGame game, Collection<String> pinned) {
         ModCatalog catalog = game.getCatalog();
         Set<String> restartOnly = game.findRestartOnly();
         List<String> mods = new ArrayList<>();
-        List<Skip> skipped = new ArrayList<>();
+        List<BrokenModPlan.Skip> skipped = new ArrayList<>();
         for (ModStatus mod : game.getMods()) {
             String id = mod.id();
             if (catalog.isHidden(id) || !catalog.isOn(id)) {
@@ -87,16 +106,16 @@ final class BrokenModRun {
             if (why == null) {
                 mods.add(id);
             } else {
-                skipped.add(new Skip(id, why));
+                skipped.add(new BrokenModPlan.Skip(id, why));
             }
         }
-        return new Plan(mods, skipped);
+        return new BrokenModPlan(mods, skipped, BrokenModSearch.countRounds(mods.size()));
     }
 
-    static List<String> findFirstOff(ModScreenGame game, Plan plan) {
+    static List<String> findFirstOff(ModScreenGame game, BrokenModPlan plan) {
         ModCatalog catalog = game.getCatalog();
-        return plan.mods().size() < 2 ? plan.mods()
-                : new BrokenModSearch(plan.mods(), id -> findGoingWith(catalog, id)).getOff();
+        return plan.tested().size() < 2 ? plan.tested()
+                : new BrokenModSearch(plan.tested(), id -> findGoingWith(catalog, id)).getOff();
     }
 
     private static String describeSkip(ModCatalog catalog, String id, String other) {
@@ -106,15 +125,32 @@ final class BrokenModRun {
         return Lang.get(catalog.isProtected(id) ? "hotwire.find.skip.never" : "hotwire.find.skip.locked");
     }
 
-    static BrokenModRun start(ModScreenGame game, Plan plan) {
-        BrokenModRun run = new BrokenModRun(game, plan.mods());
+    public static BrokenModRun start(ModScreenGame game, BrokenModPlan plan) {
+        BrokenModRun run = new BrokenModRun(game, plan.tested());
         current = run;
         game.setSearchSetup(run.mods);
         run.switchTo(Phase.SWITCHING);
+        onChange.run();
         return run;
     }
 
-    Phase getPhase() {
+    public static List<String> findCutOff(ModScreenGame game) {
+        Set<String> installed = new HashSet<>();
+        game.getMods().forEach(mod -> installed.add(mod.id()));
+        return game.getSearchSetup().stream().filter(installed::contains).filter(id -> !game.getCatalog().isOn(id))
+                .toList();
+    }
+
+    static String joinNames(ModCatalog catalog, List<String> ids) {
+        List<String> names = new ArrayList<>(ids.stream().limit(MOST_NAMED).map(catalog::name).toList());
+        if (ids.size() > MOST_NAMED) {
+            names.add(Lang.get("hotwire.find.more", ids.size() - MOST_NAMED));
+        }
+        return String.join(", ", names);
+    }
+
+    @Override
+    public Phase getPhase() {
         return this.phase;
     }
 
@@ -140,6 +176,176 @@ final class BrokenModRun {
 
     String getRefusal() {
         return this.refusal;
+    }
+
+    @Override
+    public int getRound() {
+        return this.search.getRound();
+    }
+
+    @Override
+    public int getRounds() {
+        return this.search.getRound() - 1 + this.search.countRoundsLeft();
+    }
+
+    @Override
+    public List<String> getTested() {
+        return this.search.getOrder();
+    }
+
+    @Override
+    public List<String> getOffNow() {
+        return List.copyOf(this.search.getOff());
+    }
+
+    @Override
+    public List<String> getQuestion() {
+        if (this.phase != Phase.ASKING) {
+            return List.of();
+        }
+        int off = this.search.getOff().size();
+        int suspects = this.search.getSuspects().size();
+        int suspectsOff = (int) this.search.getSuspects().stream().filter(this.search.getOff()::contains).count();
+        String why;
+        if (this.search.isLastCheck()) {
+            why = Lang.get("hotwire.find.reason.last");
+        } else if (this.search.getRound() == 1) {
+            why = Lang.get("hotwire.find.reason.first", suspectsOff, suspects);
+        } else if (this.search.isFurtherOn()) {
+            why = Lang.get("hotwire.find.reason.further", suspects, suspectsOff);
+        } else {
+            why = Lang.get("hotwire.find.reason.back", suspects, suspects - suspectsOff);
+        }
+        return List.of(why, off == 1 ? Lang.get("hotwire.find.question_one") : Lang.get("hotwire.find.question", off));
+    }
+
+    @Override
+    public @Nullable Outcome getOutcome() {
+        if (this.phase != Phase.DONE) {
+            return null;
+        }
+        BrokenModSearch.Result result = this.search.getResult();
+        if (this.failed) {
+            return Outcome.FAILED;
+        }
+        return switch (result) {
+            case null -> Outcome.STOPPED;
+            case BrokenModSearch.Result.Found found when !this.stopped -> Outcome.FOUND;
+            case BrokenModSearch.Result.Tied tied when !this.stopped -> Outcome.TIED;
+            case BrokenModSearch.Result.NotAmong none when !this.stopped -> Outcome.NONE;
+            default -> Outcome.STOPPED;
+        };
+    }
+
+    @Override
+    public List<String> getNamed() {
+        Outcome outcome = this.getOutcome();
+        return outcome == Outcome.FOUND || outcome == Outcome.TIED ? this.findNamed() : List.of();
+    }
+
+    private List<String> findNamed() {
+        return switch (this.search.getResult()) {
+            case BrokenModSearch.Result.Found found -> List.of(found.id());
+            case BrokenModSearch.Result.Tied tied -> tied.ids();
+            case null, default -> List.of();
+        };
+    }
+
+    @Override
+    public List<String> getEndLines() {
+        if (this.phase != Phase.DONE) {
+            return List.of();
+        }
+        End end = this.findEnd();
+        List<String> lines = new ArrayList<>(List.of(end.title()));
+        end.lines().forEach(line -> lines.add(line.text()));
+        return lines;
+    }
+
+    End findEnd() {
+        Outcome outcome = this.getOutcome();
+        List<Line> lines = new ArrayList<>();
+        String title;
+        if (outcome == Outcome.FAILED) {
+            title = Lang.get("hotwire.find.failed.title");
+            lines.add(new Line(Lang.get("hotwire.find.failed.line"), Tone.TEXT));
+            if (!this.refusal.isEmpty()) {
+                lines.add(new Line(this.refusal, Tone.DIM));
+            }
+        } else if (outcome == Outcome.NONE) {
+            title = Lang.get("hotwire.find.none.title");
+            lines.add(new Line(Lang.get("hotwire.find.none.line", this.search.getOrder().size()), Tone.TEXT));
+            lines.add(new Line(Lang.get("hotwire.find.none.could_be"), Tone.DIM));
+        } else if (outcome == Outcome.FOUND || outcome == Outcome.TIED) {
+            title = this.findNamedLines(outcome, lines);
+        } else {
+            title = Lang.get("hotwire.find.stopped.title");
+        }
+        if (!this.stuck.isEmpty()) {
+            lines.add(new Line(Lang.get("hotwire.find.stuck", joinNames(this.catalog, List.copyOf(this.stuck))),
+                    Tone.WARN));
+        }
+        List<String> unrestored = this.findUnrestored();
+        if (unrestored.isEmpty()) {
+            lines.add(new Line(Lang.get(this.leftOff.isEmpty() ? "hotwire.find.all_back" : "hotwire.find.rest_back"),
+                    Tone.DIM));
+        } else {
+            lines.add(new Line(Lang.get("hotwire.find.not_back", joinNames(this.catalog, unrestored)), Tone.BAD));
+        }
+        return new End(title, lines);
+    }
+
+    private String findNamedLines(Outcome outcome, List<Line> lines) {
+        List<String> named = this.findNamed();
+        String title;
+        if (outcome == Outcome.FOUND) {
+            String name = this.catalog.name(named.getFirst());
+            title = Lang.get("hotwire.find.found.title", name);
+            lines.add(new Line(Lang.get("hotwire.find.found.line", name), Tone.TEXT));
+            if (this.leftOff.size() > 1) {
+                List<String> along = this.leftOff.stream().filter(id -> !named.contains(id)).toList();
+                lines.add(new Line(Lang.get("hotwire.find.found.along", name, joinNames(this.catalog, along)),
+                        Tone.DIM));
+            }
+        } else {
+            title = Lang.get("hotwire.find.tied.title", named.size());
+            lines.add(new Line(Lang.get("hotwire.find.tied.line", joinNames(this.catalog, named)), Tone.TEXT));
+        }
+        if (this.isNamedOff()) {
+            lines.add(new Line(Lang.get(this.leftOff.size() == 1 ? "hotwire.find.off_now"
+                    : "hotwire.find.off_now_many"), Tone.TEXT));
+        }
+        lines.add(new Line(Lang.get("hotwire.find.again"), Tone.FAINT));
+        return title;
+    }
+
+    String findNamedName() {
+        List<String> named = this.findNamed();
+        return named.size() == 1 ? this.catalog.name(named.getFirst()) : joinNames(this.catalog, named);
+    }
+
+    @Override
+    public void turnBackOn() {
+        if (this.phase != Phase.DONE || current != this) {
+            return;
+        }
+        List<String> off = this.leftOff.stream().filter(id -> !this.catalog.isOn(id)).toList();
+        end();
+        if (!off.isEmpty()) {
+            this.game.turnOn(off);
+        }
+    }
+
+    @Override
+    public void leaveOff() {
+        if (this.phase == Phase.DONE && current == this) {
+            end();
+        }
+    }
+
+    @Override
+    public String writeReport() {
+        return this.game.report();
     }
 
     boolean refuse(String why) {
@@ -196,11 +402,11 @@ final class BrokenModRun {
         }
         boolean round = this.phase == Phase.SWITCHING;
         this.game.getStayedOn().stream().filter(this.mods::contains).forEach(this.stuck::add);
+        boolean asks = false;
         if (this.findToSwitch(true).isEmpty() && this.findToSwitch(false).isEmpty()) {
             this.arrive();
-            return round;
-        }
-        if (this.tries < TRIES && (!round || this.refusal.isEmpty())) {
+            asks = round;
+        } else if (this.tries < TRIES && (!round || this.refusal.isEmpty())) {
             this.switchTo(this.phase);
         } else if (round) {
             this.failed = true;
@@ -208,36 +414,41 @@ final class BrokenModRun {
         } else {
             this.arrive();
         }
-        return false;
+        onChange.run();
+        return asks;
     }
 
-    void answer(boolean stillThere) {
+    @Override
+    public boolean answer(boolean stillThere) {
         if (this.phase != Phase.ASKING) {
-            return;
+            return false;
         }
         this.search.answer(stillThere);
         this.tries = 0;
         if (!this.search.isDone()) {
             this.switchTo(Phase.SWITCHING);
-            return;
+            onChange.run();
+            return true;
         }
-        List<String> named = switch (this.search.getResult()) {
-            case BrokenModSearch.Result.Found found -> List.of(found.id());
-            case BrokenModSearch.Result.Tied tied -> tied.ids();
-            case null, default -> List.of();
-        };
 
         Set<String> off = new LinkedHashSet<>();
-        named.forEach(id -> off.addAll(BrokenModSearch.findAllGoing(id, one -> findGoingWith(this.catalog, one))));
+        this.findNamed().forEach(id -> off.addAll(BrokenModSearch.findAllGoing(id,
+                one -> findGoingWith(this.catalog, one))));
         this.leftOff = this.mods.stream().filter(off::contains).toList();
         this.restore();
+        onChange.run();
+        return true;
     }
 
-    void stop() {
-        if (this.phase == Phase.ASKING || this.phase == Phase.SWITCHING) {
-            this.stopped = true;
-            this.restore();
+    @Override
+    public boolean stop() {
+        if (this.phase != Phase.ASKING && this.phase != Phase.SWITCHING) {
+            return false;
         }
+        this.stopped = true;
+        this.restore();
+        onChange.run();
+        return true;
     }
 
     private void restore() {

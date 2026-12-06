@@ -1,5 +1,7 @@
 package dev.moon.hotwire.ui.panels;
 
+import dev.moon.hotwire.api.BrokenModPlan;
+import dev.moon.hotwire.api.BrokenModSearchRun;
 import dev.moon.hotwire.plan.BrokenModSearch;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.ModScreen;
@@ -25,7 +27,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import org.jspecify.annotations.Nullable;
 
 public final class FindBrokenPanel extends Sheet {
     private static final int SHOWN = 16;
@@ -35,8 +36,6 @@ public final class FindBrokenPanel extends Sheet {
             "hotwire.find.beat.again", "hotwire.find.beat.one");
     private static final int PINS_TALL = 120;
     private static final int PINS_WIDE = 230;
-
-    private static final int MOST_NAMED = 6;
 
     private static final float STUCK = 3;
     private static final String CARD = "find-broken";
@@ -49,7 +48,7 @@ public final class FindBrokenPanel extends Sheet {
     private final SearchSquares squares = new SearchSquares();
     private final Text caption = Kit.text("");
     private View view = View.OPENING;
-    private BrokenModRun.Plan plan = new BrokenModRun.Plan(List.of(), List.of());
+    private BrokenModPlan plan = new BrokenModPlan(List.of(), List.of(), 0);
 
     private final Set<String> pins = new LinkedHashSet<>();
     private final Line list = Kit.column().gap(3);
@@ -99,9 +98,9 @@ public final class FindBrokenPanel extends Sheet {
     private void planAgain() {
         this.plan = BrokenModRun.plan(this.game, this.pins);
         this.game.prepareAhead(BrokenModRun.findFirstOff(this.game, this.plan), true);
-        int count = this.plan.mods().size();
+        int count = this.plan.tested().size();
         String words = count == 1 ? Lang.get("hotwire.find.facts_one")
-                : Lang.get("hotwire.find.facts", count, BrokenModSearch.countRounds(count));
+                : Lang.get("hotwire.find.facts", count, this.plan.rounds());
         this.summary.set(count == 0 ? Lang.get("hotwire.find.nothing") : words);
         this.begin.active(count > 0);
         this.fillList();
@@ -109,7 +108,7 @@ public final class FindBrokenPanel extends Sheet {
 
     private void fillList() {
         Map<String, String> staying = new HashMap<>();
-        this.plan.skipped().forEach(skip -> staying.put(skip.id(), skip.why()));
+        this.plan.skipped().forEach(skip -> staying.put(skip.modId(), skip.why()));
         String typed = this.filter.getText().strip().toLowerCase(Locale.ROOT);
         this.list.clear();
         this.game.getMods().stream().filter(mod -> !this.catalog.isHidden(mod.id()) && this.catalog.isOn(mod.id()))
@@ -150,7 +149,8 @@ public final class FindBrokenPanel extends Sheet {
             });
         }
         this.squares.set(looks).ask(beat == 1);
-        this.caption.set(Lang.get(BEATS.get(beat), BrokenModSearch.countRounds(Math.max(2, this.plan.mods().size()))));
+        this.caption.set(Lang.get(BEATS.get(beat),
+                BrokenModSearch.countRounds(Math.max(2, this.plan.tested().size()))));
     }
 
     private static Look findLook(boolean suspect, boolean off) {
@@ -172,10 +172,7 @@ public final class FindBrokenPanel extends Sheet {
             this.showRun();
             return;
         }
-        Set<String> installed = new HashSet<>();
-        this.game.getMods().forEach(mod -> installed.add(mod.id()));
-        List<String> off = this.game.getSearchSetup().stream().filter(installed::contains)
-                .filter(id -> !this.catalog.isOn(id)).toList();
+        List<String> off = BrokenModRun.findCutOff(this.game);
         if (off.isEmpty()) {
             if (!this.game.getSearchSetup().isEmpty()) {
                 this.game.setSearchSetup(List.of());
@@ -188,7 +185,7 @@ public final class FindBrokenPanel extends Sheet {
         this.title.set(Lang.get("hotwire.find.cut_off.title"));
         this.setSub("");
         this.body.clear().with(Kit.text(Lang.get("hotwire.find.cut_off.line", off.size())).wrap(),
-                Kit.dim(this.joinNames(off)).wrap());
+                Kit.dim(BrokenModRun.joinNames(this.catalog, off)).wrap());
         this.buttons.clear().with(Kit.space(), this.setLead(Kit.lead(Lang.get("hotwire.find.cut_off.turn_on"), () -> {
             this.game.setSearchSetup(List.of());
             this.dismiss();
@@ -228,14 +225,6 @@ public final class FindBrokenPanel extends Sheet {
         Notices.show(new Notice(Notice.Kind.ASK, Lang.get("hotwire.find.card", round, rounds),
                 Lang.get("hotwire.find.card_detail"), CARD, (round - 1) / (float) rounds));
         this.game.onDone();
-    }
-
-    private String joinNames(List<String> ids) {
-        List<String> names = new ArrayList<>(ids.stream().limit(MOST_NAMED).map(this.catalog::name).toList());
-        if (ids.size() > MOST_NAMED) {
-            names.add(Lang.get("hotwire.find.more", ids.size() - MOST_NAMED));
-        }
-        return String.join(", ", names);
     }
 
     private void showRun() {
@@ -278,7 +267,7 @@ public final class FindBrokenPanel extends Sheet {
                 this.body.with(Kit.dim(Lang.get("hotwire.find.switching")));
             }
             case ASKING -> this.showQuestion(run, rounds);
-            case DONE -> this.showEnd(run, result);
+            case DONE -> this.showEnd(run);
         }
         this.show();
     }
@@ -292,23 +281,9 @@ public final class FindBrokenPanel extends Sheet {
     }
 
     private void showQuestion(BrokenModRun run, String rounds) {
-        BrokenModSearch search = run.getSearch();
-        int off = search.getOff().size();
-        int suspects = search.getSuspects().size();
-        int suspectsOff = (int) search.getSuspects().stream().filter(search.getOff()::contains).count();
         this.title.set(rounds);
-        String why;
-        if (search.isLastCheck()) {
-            why = Lang.get("hotwire.find.reason.last");
-        } else if (search.getRound() == 1) {
-            why = Lang.get("hotwire.find.reason.first", suspectsOff, suspects);
-        } else if (search.isFurtherOn()) {
-            why = Lang.get("hotwire.find.reason.further", suspects, suspectsOff);
-        } else {
-            why = Lang.get("hotwire.find.reason.back", suspects, suspects - suspectsOff);
-        }
-        this.body.with(Kit.dim(why).wrap(), Kit.text(off == 1 ? Lang.get("hotwire.find.question_one")
-                : Lang.get("hotwire.find.question", off)).wrap());
+        List<String> question = run.getQuestion();
+        this.body.with(Kit.dim(question.get(0)).wrap(), Kit.text(question.get(1)).wrap());
         this.buttons.with(Kit.lead(Lang.get("hotwire.find.still"), () -> this.answer(true)),
                 Kit.lead(Lang.get("hotwire.find.fixed"), () -> this.answer(false)),
                 Kit.push(Lang.get("hotwire.find.unsure"), this::leave), Kit.space(),
@@ -331,67 +306,34 @@ public final class FindBrokenPanel extends Sheet {
         }
     }
 
-    private void showEnd(BrokenModRun run, BrokenModSearch.@Nullable Result result) {
-        List<String> unrestored = run.findUnrestored();
-        Push close = Kit.push(Lang.get("hotwire.button.close"), this::close);
-        if (run.isFailed()) {
-            this.setRefused(true);
-            this.title.set(Lang.get("hotwire.find.failed.title"));
-            this.body.with(Kit.text(Lang.get("hotwire.find.failed.line")).wrap());
-            if (!run.getRefusal().isEmpty()) {
-                this.body.with(Kit.dim(run.getRefusal()).wrap());
-            }
-            this.buttons.with(Kit.space(), close);
-        } else if (run.isStopped() || result == null) {
-            this.title.set(Lang.get("hotwire.find.stopped.title"));
-            this.buttons.with(Kit.space(), close);
-        } else if (result instanceof BrokenModSearch.Result.NotAmong) {
-            this.title.set(Lang.get("hotwire.find.none.title"));
-            this.body.with(Kit.text(Lang.get("hotwire.find.none.line", run.getSearch().getOrder().size())).wrap(),
-                    Kit.dim(Lang.get("hotwire.find.none.could_be")).wrap());
-            this.buttons.with(Kit.space(), close);
-        } else {
-            this.showNamed(run, result);
+    private void showEnd(BrokenModRun run) {
+        BrokenModRun.End end = run.findEnd();
+        this.title.set(end.title());
+        for (BrokenModRun.Line line : end.lines()) {
+            this.body.with(switch (line.tone()) {
+                case TEXT -> Kit.text(line.text()).wrap();
+                case DIM -> Kit.dim(line.text()).wrap();
+                case FAINT -> Kit.text(line.text(), Palette.FAINT).wrap();
+                case WARN -> Kit.text(line.text(), Palette.WARN).wrap();
+                case BAD -> Kit.text(line.text(), Palette.BAD).wrap();
+            });
         }
-        if (!run.getStuck().isEmpty()) {
-            this.body.with(Kit.text(Lang.get("hotwire.find.stuck", this.joinNames(List.copyOf(run.getStuck()))),
-                    Palette.WARN).wrap());
+        BrokenModSearchRun.Outcome outcome = run.getOutcome();
+        this.setRefused(outcome == BrokenModSearchRun.Outcome.FAILED);
+        List<String> named = run.getNamed();
+        if (named.isEmpty()) {
+            this.buttons.with(Kit.space(), Kit.push(Lang.get("hotwire.button.close"), this::close));
+            return;
         }
-        if (unrestored.isEmpty()) {
-            this.body.with(Kit.dim(Lang.get(run.getLeftOff().isEmpty() ? "hotwire.find.all_back"
-                    : "hotwire.find.rest_back")).wrap());
-        } else {
-            this.body.with(Kit.text(Lang.get("hotwire.find.not_back", this.joinNames(unrestored)), Palette.BAD).wrap());
-        }
-    }
 
-    private void showNamed(BrokenModRun run, BrokenModSearch.Result result) {
-        List<String> off = run.getLeftOff();
-        String name;
-        if (result instanceof BrokenModSearch.Result.Found found) {
-            name = this.catalog.name(found.id());
-            this.setMark(ModScreen.Icons.MODS, () -> this.game.findIcon(found.id()));
-            this.title.set(Lang.get("hotwire.find.found.title", name));
-            this.body.with(Kit.text(Lang.get("hotwire.find.found.line", name)).wrap());
-            if (off.size() > 1) {
-                List<String> along = off.stream().filter(id -> !id.equals(found.id())).toList();
-                this.body.with(Kit.dim(Lang.get("hotwire.find.found.along", name, this.joinNames(along))).wrap());
-            }
-        } else {
-            List<String> tied = result instanceof BrokenModSearch.Result.Tied(List<String> ids) ? ids : List.of();
-            name = this.joinNames(tied);
-            this.title.set(Lang.get("hotwire.find.tied.title", tied.size()));
-            this.body.with(Kit.text(Lang.get("hotwire.find.tied.line", name)).wrap());
+        if (outcome == BrokenModSearchRun.Outcome.FOUND) {
+            this.setMark(ModScreen.Icons.MODS, () -> this.game.findIcon(named.getFirst()));
         }
-        if (run.isNamedOff()) {
-            this.body.with(Kit.text(Lang.get(off.size() == 1 ? "hotwire.find.off_now" : "hotwire.find.off_now_many"))
-                    .wrap());
-        }
-        this.body.with(Kit.text(Lang.get("hotwire.find.again"), Palette.FAINT).wrap());
+        String name = run.findNamedName();
         this.buttons.with(this.setLead(Kit.lead(Lang.get("hotwire.find.leave_off"), this::close)),
                 Kit.push(Lang.get("hotwire.find.turn_on"), () -> {
-                    this.close();
-                    this.game.turnOn(off.stream().filter(id -> !this.catalog.isOn(id)).toList());
+                    this.dismiss();
+                    run.turnBackOn();
                 }), Kit.space(), Kit.push(Lang.get("hotwire.find.report"), () -> {
                     this.close();
                     this.screen.showSearchReport(name);

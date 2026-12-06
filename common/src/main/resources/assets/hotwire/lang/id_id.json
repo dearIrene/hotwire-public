@@ -603,6 +603,7 @@
   "hotwire.api.in_request_row": "Kodenya yang melakukan panggilan ini, jadi tetap menyala.",
   "hotwire.api.nested_row": "Ini bagian dari jar %s dan ikut nyala dan mati bersamanya.",
   "hotwire.api.no_profile": "Tidak ada profil bernama '%s'.",
+  "hotwire.api.search_running": "Pencarian mod yang rusak sudah berjalan.",
   "hotwire.api.profile_needs_name": "Profil perlu nama.",
   "hotwire.api.no_prompt": "%s tidak menampilkan layar pembuka, minta developer-nya untuk memperbaruinya.",
   "hotwire.api.add.no_prompt": "Layar pembuka Hotwire belum diterima.",

@@ -325,6 +325,28 @@ api.clearSwitchCache();
 
 Show the prompt first, then the choices, then call `skipOnboarding()`. `ModState` also says `crashedOff()` (warn before turning it back on, it may crash again until a restart) and `authors()`, read from the jar so you have them for a mod that's been off since launch.
 
-`getRevision()` goes up when a call is added, so if you need a newer one ask `api.hasRevision(2)` first. Revision 2 added `finishOff`, `findDownloadsWarning`, `findOwnName` and `findRunningClass`. Revision 4 added everything under Hotwire's other pages, the history, the pending task details with `revertPendingTask` and `cleanUpEarlierVersions`, and `crashedOff` and `authors` on `ModState`.
+### Find the broken mod
+
+The search Hotwire's screen runs, for your own page. It's one search at a time and the same one on both, so an answer on either moves it on. Your mod and what it needs stay on through it.
+
+```java
+api.planBrokenModSearch(Set.of("sodium"));  // what it would test, what it leaves out and why, rounds at most
+api.startBrokenModSearch(Set.of("sodium")); // "" once it runs, else why not
+api.addBrokenModListener(() -> redraw());   // on the game's thread, each time it moves
+
+api.findBrokenModSearch().ifPresent(search -> {
+    search.getPhase();         // SWITCHING, ASKING, RESTORING or DONE
+    search.getQuestion();      // while ASKING: why these mods are off, then the question
+    search.answer(true);       // still broken; false for fixed. Not sure yet? Don't answer, the round waits
+    search.getOutcome();       // once DONE: FOUND, TIED, NONE, STOPPED or FAILED
+    search.getEndLines();      // what Hotwire's end says, title first
+    search.leaveOff();         // or turnBackOn(), either ends it; writeReport() for the mod's author
+});
+
+api.findCutOffSearch();        // mods a search left off when the game closed in the middle of it
+api.turnCutOffBackOn();        // or leaveCutOffOff()
+```
+
+`getRevision()` goes up when a call is added, so if you need a newer one ask `api.hasRevision(2)` first. Revision 2 added `finishOff`, `findDownloadsWarning`, `findOwnName` and `findRunningClass`. Revision 4 added everything under Hotwire's other pages, Find the broken mod among them, the history, the pending task details with `revertPendingTask` and `cleanUpEarlierVersions`, and `crashedOff` and `authors` on `ModState`.
 
 If something goes wrong on your side `api.writeReport("why")` writes a Hotwire report zip and gives you its path.

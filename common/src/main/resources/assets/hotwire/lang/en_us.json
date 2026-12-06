@@ -603,6 +603,7 @@
   "hotwire.api.in_request_row": "Its code is making this call, so it stays on.",
   "hotwire.api.nested_row": "It's part of %s's jar and goes on and off with it.",
   "hotwire.api.no_profile": "There's no profile called '%s'.",
+  "hotwire.api.search_running": "A search for the broken mod is already running.",
   "hotwire.api.profile_needs_name": "A profile needs a name.",
   "hotwire.api.no_prompt": "%s did not show the opening prompt, tell the developer to update it.",
   "hotwire.api.add.no_prompt": "Hotwire's prompt hasn't been accepted yet.",

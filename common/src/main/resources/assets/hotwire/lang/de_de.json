@@ -603,6 +603,7 @@
   "hotwire.api.in_request_row": "Sein Code macht diesen Aufruf, daher bleibt er an.",
   "hotwire.api.nested_row": "Gehört zur JAR von %s und wird mit ihr ein- und ausgeschaltet.",
   "hotwire.api.no_profile": "Es gibt kein Profil namens '%s'.",
+  "hotwire.api.search_running": "Eine Suche nach dem kaputten Mod läuft bereits.",
   "hotwire.api.profile_needs_name": "Ein Profil braucht einen Namen.",
   "hotwire.api.no_prompt": "%s hat den Startdialog nicht gezeigt, sag dem Entwickler, dass er ihn updaten soll.",
   "hotwire.api.add.no_prompt": "Der Hinweis von Hotwire wurde noch nicht bestätigt.",

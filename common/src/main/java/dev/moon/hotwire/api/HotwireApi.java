@@ -163,4 +163,18 @@ public interface HotwireApi {
     List<SettingGroup> getSettings();
 
     boolean chooseSetting(String id, int choice);
+
+    CompletableFuture<BrokenModPlan> planBrokenModSearch(Collection<String> keepOn);
+
+    CompletableFuture<String> startBrokenModSearch(Collection<String> keepOn);
+
+    Optional<BrokenModSearchRun> findBrokenModSearch();
+
+    Registration addBrokenModListener(Runnable listener);
+
+    List<String> findCutOffSearch();
+
+    void turnCutOffBackOn();
+
+    void leaveCutOffOff();
 }

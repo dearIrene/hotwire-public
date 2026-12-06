@@ -603,6 +603,7 @@
   "hotwire.api.in_request_row": "它的程式碼正在發出這次呼叫，因此會保持開啟。",
   "hotwire.api.nested_row": "它是 %s 的 jar 的一部分，會隨之開啟和關閉。",
   "hotwire.api.no_profile": "沒有叫「%s」的設定檔。",
+  "hotwire.api.search_running": "已經在尋找壞掉的模組了。",
   "hotwire.api.profile_needs_name": "設定檔需要一個名稱。",
   "hotwire.api.no_prompt": "%s 沒有顯示開啟提示，請告訴開發者更新它。",
   "hotwire.api.add.no_prompt": "Hotwire 的提示還沒有被接受。",

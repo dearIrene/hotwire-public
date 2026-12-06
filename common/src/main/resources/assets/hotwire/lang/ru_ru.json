@@ -603,6 +603,7 @@
   "hotwire.api.in_request_row": "Этот вызов делает его код, поэтому он остаётся включённым.",
   "hotwire.api.nested_row": "Входит в jar мода %s и включается и выключается вместе с ним.",
   "hotwire.api.no_profile": "Профиля «%s» нет.",
+  "hotwire.api.search_running": "Поиск сломанного мода уже идёт.",
   "hotwire.api.profile_needs_name": "У профиля должно быть название.",
   "hotwire.api.no_prompt": "%s не показал вступительное окно, скажи разработчику его обновить.",
   "hotwire.api.add.no_prompt": "Вступительное окно Hotwire ещё не принято.",

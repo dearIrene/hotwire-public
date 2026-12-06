@@ -603,6 +603,7 @@
   "hotwire.api.in_request_row": "Jego kod wykonuje to wywołanie, więc pozostaje włączony.",
   "hotwire.api.nested_row": "Jest częścią jara %s i włącza się oraz wyłącza razem z nim.",
   "hotwire.api.no_profile": "Nie ma profilu o nazwie '%s'.",
+  "hotwire.api.search_running": "Szukanie zepsutego moda już trwa.",
   "hotwire.api.profile_needs_name": "Profil musi mieć nazwę.",
   "hotwire.api.no_prompt": "%s nie pokazał okna startowego, powiedz twórcy, żeby go zaktualizował.",
   "hotwire.api.add.no_prompt": "Okno Hotwire nie zostało jeszcze zaakceptowane.",

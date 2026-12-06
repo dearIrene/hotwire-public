@@ -603,6 +603,7 @@
   "hotwire.api.in_request_row": "Ezt a hívást az ő kódja végzi, ezért bekapcsolva marad.",
   "hotwire.api.nested_row": "A(z) %s jarjának része, és vele együtt kapcsol be és ki.",
   "hotwire.api.no_profile": "Nincs ilyen nevű profil: '%s'.",
+  "hotwire.api.search_running": "A hibás mod keresése már fut.",
   "hotwire.api.profile_needs_name": "A profilnak kell egy név.",
   "hotwire.api.no_prompt": "%s nem mutatta meg a nyitó figyelmeztetést, szólj a fejlesztőnek, hogy frissítse.",
   "hotwire.api.add.no_prompt": "A Hotwire figyelmeztetését még nem fogadták el.",
