@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -52,10 +51,8 @@ final class CandidateReach {
     private long againAsked;
     private long againBelowAgain;
     private long againBelowFirst;
-    private long againOfWhole;
     private final long[] againBy = new long[LookRoots.WRAPPER_STEPS + 1];
     private final @Nullable IdentityHashMap<Object, Integer> againOf = COUNTS ? new IdentityHashMap<>() : null;
-    private final @Nullable Set<Object> whole = COUNTS ? Collections.newSetFromMap(new IdentityHashMap<>()) : null;
     private final @Nullable Map<String, Integer> againAskedClasses = COUNTS ? new HashMap<>() : null;
 
     CandidateReach(int expected, @Nullable Supplier<Class<?>[]> loaded) {
@@ -75,6 +72,10 @@ final class CandidateReach {
 
     int countReached() {
         return this.reached.size();
+    }
+
+    long countReadAgain() {
+        return this.shallower;
     }
 
     @Nullable Set<String> find(Object item) {
@@ -108,9 +109,9 @@ final class CandidateReach {
                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(12)
                 .map(entry -> entry.getKey() + " " + entry.getValue()).toList();
         return "; again for more: " + this.againAsked + " as asked, " + this.againBelowAgain + " below another, "
-                + this.againBelowFirst + " below a first read, " + this.againOfWhole + " of a read that cut nothing;"
-                + " by steps more " + Arrays.toString(this.againBy) + "; objects read again once " + times[1]
-                + ", twice " + times[2] + ", three times or more " + times[3] + "; asked again most: " + most;
+                + this.againBelowFirst + " below a first read; by steps more " + Arrays.toString(this.againBy)
+                + "; objects read again once " + times[1] + ", twice " + times[2] + ", three times or more " + times[3]
+                + "; asked again most: " + most;
     }
 
     private List<String> findMostRead() {
@@ -151,11 +152,11 @@ final class CandidateReach {
         Reach had = this.reached.get(value);
         boolean again = false;
         if (had != null) {
-            if (had.left() >= left) {
+            if (had.left() >= left || had.complete()) {
                 if (had.left() > left) {
                     this.deeper++;
                 }
-                if (COUNTS && !Objects.requireNonNull(this.whole).contains(value)) {
+                if (!had.complete() || canGrowPast(had.answers(), left)) {
                     this.cuts++;
                 }
                 return had.answers();
@@ -207,17 +208,9 @@ final class CandidateReach {
         }
         parts.clear();
         Object answers = this.makeAnswers(own, same, grows ? grown : null, left);
-        this.reached.put(value, new Reach(left, answers));
-        if (COUNTS) {
-            Set<Object> cutNothing = Objects.requireNonNull(this.whole);
-            if (this.cuts == cutsBefore) {
-                cutNothing.add(value);
-            } else {
-                cutNothing.remove(value);
-            }
-            if (again) {
-                this.againDepth--;
-            }
+        this.reached.put(value, new Reach(left, answers, this.cuts == cutsBefore));
+        if (again) {
+            this.againDepth--;
         }
         return answers;
     }
@@ -230,9 +223,6 @@ final class CandidateReach {
             this.againBelowAgain++;
         } else {
             this.againBelowFirst++;
-        }
-        if (Objects.requireNonNull(this.whole).contains(value)) {
-            this.againOfWhole++;
         }
         this.againBy[more]++;
         Objects.requireNonNull(this.againOf).merge(value, 1, Integer::sum);
@@ -262,6 +252,10 @@ final class CandidateReach {
         return length == 1 ? own : Arrays.copyOf(steps, length);
     }
 
+    private static boolean canGrowPast(Object answers, int steps) {
+        return answers instanceof BitSet[] byCount && byCount.length - 1 > steps;
+    }
+
     private static BitSet findWithin(Object answers, int steps) {
         if (answers instanceof BitSet alike) {
             return alike;
@@ -281,7 +275,7 @@ final class CandidateReach {
         return this.shareCopy(this.byId);
     }
 
-    private record Reach(int left, Object answers) {
+    private record Reach(int left, Object answers, boolean complete) {
     }
 
     private record Kind(boolean readInto, boolean closed, BitSet own) {
