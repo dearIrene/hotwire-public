@@ -57,7 +57,7 @@ final class CollectionReferences implements FixedLists.Walk {
 
     @Nullable String readingStaticsOf;
 
-    static volatile @Nullable String staticsOrder = Flags.STATICS_ORDER;
+    static volatile @Nullable String staticsOrder;
 
     private @Nullable Object collecting;
 
