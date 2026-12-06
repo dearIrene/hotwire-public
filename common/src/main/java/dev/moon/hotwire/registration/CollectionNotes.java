@@ -244,7 +244,9 @@ public final class CollectionNotes {
             note.ofWorld |= this.inWorld;
             note.readers = TakeReach.join(note.readers, readers);
         }
-        frame.print = this.printed == container ? this.printedAs : Fingerprints.of(container);
+
+        frame.print = this.printed == container ? this.printedAs
+                : note == null && !isCollection(container) ? Fingerprints.UNKNOWN : Fingerprints.of(container);
         this.printed = null;
         this.open.push(frame);
     }
@@ -288,13 +290,13 @@ public final class CollectionNotes {
         if (!completed) {
             note.takes = frame.before;
         } else {
-            long now = Fingerprints.of(container);
-            note.print = now == frame.print ? now : Fingerprints.UNKNOWN;
-            note.printedFor = this.lookFor;
             if (frame.now.isEmpty() && !isCollection(container)) {
                 this.remove(note);
                 return;
             }
+            long now = Fingerprints.of(container);
+            note.print = now == frame.print ? now : Fingerprints.UNKNOWN;
+            note.printedFor = this.lookFor;
             note.takes = List.copyOf(frame.now);
         }
         if (frame.fresh) {
