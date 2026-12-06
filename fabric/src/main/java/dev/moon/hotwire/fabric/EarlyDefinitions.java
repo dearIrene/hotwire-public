@@ -14,6 +14,7 @@ import dev.moon.hotwire.engine.ModsFolder;
 import dev.moon.hotwire.jar.ZipBytes;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
+import dev.moon.hotwire.jvm.ReleasePart;
 import dev.moon.hotwire.rebuild.KnotInternals;
 import dev.moon.hotwire.redefine.EarlyCasts;
 import dev.moon.hotwire.redefine.HandlerGuards;
@@ -296,6 +297,11 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                     own.add(jar);
                 }
             }
+        }
+
+        Path part = ReleasePart.findPath();
+        if (part != null) {
+            own.add(part.toAbsolutePath().normalize());
         }
         return own;
     }

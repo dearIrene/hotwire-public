@@ -5,6 +5,7 @@ import dev.moon.hotwire.dev.DevMod;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.JarPaths;
 import dev.moon.hotwire.jvm.ClassMemo;
+import dev.moon.hotwire.jvm.ReleasePart;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.seam.Games;
 import java.net.URI;
@@ -115,6 +116,11 @@ public final class Owners {
                         this.byJar.putIfAbsent(key, mod.getMetadata().getId());
                     }
                 }
+            }
+
+            Path part = ReleasePart.findPath();
+            for (Path key : part == null ? List.<Path>of() : JarPaths.findKeysOf(part)) {
+                this.byJar.putIfAbsent(key, GameNames.HOTWIRE);
             }
         }
 
