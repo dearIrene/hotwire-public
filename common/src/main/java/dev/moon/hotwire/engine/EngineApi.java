@@ -24,6 +24,7 @@ import dev.moon.hotwire.api.SwitchProgress;
 import dev.moon.hotwire.api.SwitchResult;
 import dev.moon.hotwire.api.UrgentHotwire;
 import dev.moon.hotwire.concurrent.AheadWork;
+import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.plan.SwitchPlan;
@@ -44,6 +45,7 @@ import dev.moon.hotwire.ui.list.ModCatalog;
 import dev.moon.hotwire.ui.panels.FirstOpenPanel;
 import dev.moon.hotwire.update.LiveNames;
 import dev.moon.hotwire.update.UrgentUpdate;
+import java.lang.management.ManagementFactory;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -86,7 +88,7 @@ public class EngineApi implements HotwireApi {
         startFailed = true;
     }
 
-    private static final int REVISION = 3;
+    private static final int REVISION = 4;
 
     private static volatile boolean onboardingSkipped;
 
@@ -286,7 +288,8 @@ public class EngineApi implements HotwireApi {
                     engine::nameOfMod);
             return new ModState(mod.id(), mod.name(), mod.version(), mod.on(),
                     engine.getDisabled().isDisabledSinceStart(mod.id()), blocked.isEmpty(), blocked,
-                    engine.findCopyOf(mod.id()), catalog.isLibrary(mod.id()));
+                    engine.findCopyOf(mod.id()), catalog.isLibrary(mod.id()), isCrashedOff(mod.id()),
+                    findAuthors(engine, mod.id()));
         }).toList());
 
         Set<String> listed = new HashSet<>();
@@ -297,16 +300,17 @@ public class EngineApi implements HotwireApi {
             }
             FabricLoader.getInstance().getModContainer(id).ifPresent(mod -> rows.add(new ModState(id,
                     mod.getMetadata().getName(), mod.getMetadata().getVersion().getFriendlyString(), true, false, false,
-                    Lang.get("hotwire.api.starting"), engine.findCopyOf(id), catalog.isLibrary(id))));
+                    Lang.get("hotwire.api.starting"), engine.findCopyOf(id), catalog.isLibrary(id), isCrashedOff(id),
+                    findAuthors(engine, id))));
         }
 
         engine.getCopies().forEach((id, of) -> {
             if (!listed.contains(id) && FabricLoader.getInstance().isModLoaded(id) && listed.add(id)) {
                 FabricLoader.getInstance().getModContainer(id).ifPresent(mod -> rows.add(new ModState(id,
                         mod.getMetadata().getName(), mod.getMetadata().getVersion().getFriendlyString(), true, false,
-                        false, Lang.get("hotwire.progress.why.nested", engine.getGraph().getContainers(id).stream()
+                        false, Lang.get("hotwire.api.nested_row", engine.getGraph().getContainers(id).stream()
                                 .findFirst().map(engine::nameOfMod).orElseGet(() -> Lang.get("hotwire.api.a_mod"))),
-                        of, catalog.isLibrary(id))));
+                        of, catalog.isLibrary(id), isCrashedOff(id), findAuthors(engine, id))));
             }
         });
 
@@ -322,10 +326,18 @@ public class EngineApi implements HotwireApi {
             }
             graph.find(id).ifPresent(manifest -> rows.add(new ModState(id, manifest.name(), manifest.version(),
                     engine.isOn(id), engine.getDisabled().isDisabledSinceStart(id), false,
-                    Lang.get("hotwire.progress.why.nested", engine.nameOfMod(containers.first())),
-                    engine.findCopyOf(id), catalog.isLibrary(id))));
+                    Lang.get("hotwire.api.nested_row", engine.nameOfMod(containers.first())),
+                    engine.findCopyOf(id), catalog.isLibrary(id), isCrashedOff(id), findAuthors(engine, id))));
         }
         return List.copyOf(rows);
+    }
+
+    private static boolean isCrashedOff(String id) {
+        return SwitchHistory.get().isCrashedOffSince(id, ManagementFactory.getRuntimeMXBean().getStartTime());
+    }
+
+    private static List<String> findAuthors(HotwireEngine engine, String id) {
+        return engine.getGraph().find(id).map(ModManifest::authors).orElse(List.of());
     }
 
     @Override
