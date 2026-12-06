@@ -31,6 +31,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
@@ -144,6 +145,8 @@ public final class SwitchApplier {
     private final Game game;
 
     final Map<String, ModMixins> mods;
+
+    private final AtomicInteger changes = new AtomicInteger();
     private final Map<String, String> ownerOfConfig = new ConcurrentHashMap<>();
 
     private final Set<String> bridged = ConcurrentHashMap.newKeySet();
@@ -305,6 +308,7 @@ public final class SwitchApplier {
     }
 
     public synchronized void learn(String id, ModMixins mixins) {
+        this.changes.incrementAndGet();
         this.decisions.forget();
         this.patched = null;
         this.mods.put(id, mixins);
@@ -363,6 +367,7 @@ public final class SwitchApplier {
     }
 
     public synchronized void forget(String id) {
+        this.changes.incrementAndGet();
         this.decisions.forget();
         this.patched = null;
         ModMixins mixins = this.mods.remove(id);
@@ -397,6 +402,8 @@ public final class SwitchApplier {
         try {
             return this.applyNow(switched, onAfter, beforeHold, inPause);
         } finally {
+            this.changes.incrementAndGet();
+
             HeapCensus.forget();
         }
     }
@@ -500,6 +507,7 @@ public final class SwitchApplier {
 
     public synchronized ApplyResult replace(Collection<String> ids, Map<String, byte[]> classes, Set<String> on,
             Set<String> targets, Runnable joined) throws RebuildException {
+        this.changes.incrementAndGet();
         TransformerChain.linkBeforeMixin();
         this.decisions.forget();
         Map<Class<?>, byte[]> originals = new LinkedHashMap<>();
@@ -630,6 +638,10 @@ public final class SwitchApplier {
             this.patched = names;
         }
         return names;
+    }
+
+    int getChanges() {
+        return this.changes.get();
     }
 
     int countLoaded(Collection<String> classes) {

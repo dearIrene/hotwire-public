@@ -66,6 +66,9 @@ public final class SwitchCacheFiller {
         }
     }
 
+    record Basis(Set<String> on, Set<String> ids, int changes, Set<String> targets, int loaded) {
+    }
+
     public record Fill(boolean running, long classesDone, long classes, long bytesDone, long bytes, long millis,
             boolean sampled, long filledBytes, boolean outdated) {
     }
@@ -87,6 +90,8 @@ public final class SwitchCacheFiller {
     private volatile boolean healing;
 
     private volatile boolean joining;
+
+    private volatile @Nullable Basis basis;
 
     private volatile boolean asked;
     private volatile int sample;
@@ -117,12 +122,25 @@ public final class SwitchCacheFiller {
         if (running != null && running.isAlive()) {
             return;
         }
+
+        Basis last = this.basis;
+        if (last != null && this.done.get() >= this.steps.size()
+                && stands(last, this.host.findOnNow(), Set.copyOf(this.host.getIds()), this.applier.getChanges(),
+                        this.applier.countLoaded(last.targets()))) {
+            LOGGER.debug("[Hotwire] the switch cache's plan stands: {} of the {} classes the mods on patch are loaded,"
+                    + " as when it was made", last.loaded(), last.targets().size());
+            return;
+        }
         this.steps = List.of();
         this.filledBytes = -1;
         this.healing = false;
         this.asked = false;
         this.joining = true;
         this.start();
+    }
+
+    static boolean stands(Basis last, Set<String> on, Set<String> ids, int changes, int loaded) {
+        return last.changes() == changes && last.loaded() == loaded && last.on().equals(on) && last.ids().equals(ids);
     }
 
     static boolean shouldHeal(int holding, int steps) {
@@ -148,6 +166,7 @@ public final class SwitchCacheFiller {
 
     public void restart() {
         this.run.incrementAndGet();
+        this.basis = null;
         this.paused = false;
         this.steps = List.of();
         this.done.set(0);
@@ -335,8 +354,12 @@ public final class SwitchCacheFiller {
     }
 
     private void plan() {
+        int changes = this.applier.getChanges();
         Set<String> on = this.host.findOnNow();
-        Map<String, Set<String>> patchers = this.applier.getPatchersOf(this.applier.findClassesPatchedBy(on), on, "");
+
+        Set<String> targets = this.applier.findClassesPatchedBy(on);
+        int loaded = this.applier.countLoaded(targets);
+        Map<String, Set<String>> patchers = this.applier.getPatchersOf(targets, on, "");
         Set<String> saved = new HashSet<>();
         Map<Set<String>, Step> offs = new LinkedHashMap<>();
 
@@ -406,6 +429,7 @@ public final class SwitchCacheFiller {
         CacheKey.Builder mods = CacheKey.of("fill mods 1");
         new TreeSet<>(this.host.getIds()).forEach(mods::add);
         this.mods = mods.build();
+        this.basis = new Basis(Set.copyOf(on), Set.copyOf(this.host.getIds()), changes, Set.copyOf(targets), loaded);
         long known = this.applier.getRebuilder().getCache().findFilled(this.plan);
         if (known >= 0) {
             this.filledBytes = known;
