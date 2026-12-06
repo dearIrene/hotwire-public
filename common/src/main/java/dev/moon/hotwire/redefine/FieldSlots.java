@@ -544,26 +544,28 @@ public final class FieldSlots {
     public static Read readFields(Class<?> type, List<ClassHeader.Member> fields, List<ClassHeader.Member> declared,
             Function<String, @Nullable Class<?>> typeOf) {
         boolean shared = isAnyNameShared(declared);
+        boolean open = isOpen(type);
         List<Slot> slots = new ArrayList<>();
         Set<String> unloaded = new LinkedHashSet<>();
-        MethodHandles.Lookup lookup = null;
         for (ClassHeader.Member field : fields) {
             Class<?> fieldType = findLoadedType(field.desc(), typeOf);
             if (fieldType == null) {
                 unloaded.add(Objects.requireNonNull(findClassName(field.desc())));
                 continue;
             }
-            try {
-                if (lookup == null) {
-                    lookup = MethodHandles.privateLookupIn(type, LOOKUP);
-                }
 
+            if (open) {
                 slots.add(new Slot(type, field.name(), fieldType, field.access(), null, field.plainOnly(),
                         !shared || isNamedOnce(declared, field.name())));
-            } catch (ReflectiveOperationException | SecurityException e) {
             }
         }
         return new Read(slots, unloaded);
+    }
+
+    private static boolean isOpen(Class<?> type) {
+        Module module = type.getModule();
+        Module own = FieldSlots.class.getModule();
+        return own.canRead(module) && (!module.isNamed() || module.isOpen(type.getPackageName(), own));
     }
 
     private static @Nullable Class<?> findLoadedType(String descriptor, Function<String, @Nullable Class<?>> typeOf) {
