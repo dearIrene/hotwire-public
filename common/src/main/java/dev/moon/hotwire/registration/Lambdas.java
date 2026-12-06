@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.FieldSlots;
@@ -11,8 +12,13 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class Lambdas {
+    private static final Logger LOGGER = LoggerFactory.getLogger(Lambdas.class);
+
+    private static final boolean VERIFY = Flags.VERIFY_FACTS;
     private final Instrumentation instrumentation;
     private boolean asked;
     private @Nullable ConstantPools pools;
@@ -57,13 +63,21 @@ public final class Lambdas {
         }
         String target = member[1];
 
+        if (!patched.test(Type.getInternalName(host))) {
+            if (VERIFY) {
+                MergedMembers.Marks marks = MergedMembers.findMarks(host);
+                String merged = marks == null ? null : marks.findMergedMod(target, member[2]);
+                if (merged != null) {
+                    LOGGER.warn("[Hotwire] {} is made in {}, which no mixin is known to patch, by a method {} merged",
+                            type.getName(), host.getName(), merged);
+                }
+            }
+            return null;
+        }
+
         MergedMembers.Marks marks = MergedMembers.findMarks(host);
         if (marks != null) {
             return marks.findMergedMod(target, member[2]);
-        }
-
-        if (!patched.test(Type.getInternalName(host))) {
-            return null;
         }
         try {
             for (Method method : host.getDeclaredMethods()) {
