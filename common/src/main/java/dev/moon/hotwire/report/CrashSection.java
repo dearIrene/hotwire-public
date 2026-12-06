@@ -57,8 +57,18 @@ public record CrashSection(List<Detail> details) {
                 new Detail("Last operation", last == null ? "none" : describeLastOperation(last))));
     }
 
+    public static final String QUESTION = "Was Hotwire involved? ";
+    private static final String OLDER_QUESTION = "Hotwire involved? ";
+
     public static boolean isCleared(String decision) {
-        return decision.startsWith("Hotwire involved? NO");
+        return findAnswer(decision).startsWith("NO");
+    }
+
+    private static String findAnswer(String decision) {
+        if (decision.startsWith(QUESTION)) {
+            return decision.substring(QUESTION.length());
+        }
+        return decision.startsWith(OLDER_QUESTION) ? decision.substring(OLDER_QUESTION.length()) : "";
     }
 
     private static final Pattern OWN_HANDLER = Pattern.compile("^\\w+\\$\\w+\\$hotwire\\$\\w+$");
@@ -76,7 +86,7 @@ public record CrashSection(List<Detail> details) {
     }
 
     public static boolean isHotwires(String decision) {
-        return decision.startsWith("Hotwire involved? YES");
+        return findAnswer(decision).startsWith("YES");
     }
 
     public static boolean isProven(String decision) {
@@ -125,40 +135,40 @@ public record CrashSection(List<Detail> details) {
             String thing = lost.group(1) + " " + lost.group(2) + ":" + lost.group(3);
             String mod = nameOf.apply(lost.group(2));
             if (switched.contains(lost.group(2))) {
-                return new Detail("This crash", "Hotwire involved? YES. The game looked for " + thing + " and it was"
+                return new Detail("This crash", QUESTION + "YES. The game looked for " + thing + " and it was"
                         + " not there, and " + mod + " was switched this session. To tell whose bug: reproduce"
                         + " without that switch; still crashes, the mod's; does not, Hotwire's, send the newest report"
                         + " under hotwire/reports.");
             }
-            return new Detail("This crash", "Hotwire involved? NO. The game looked for " + thing + ", which " + mod
+            return new Detail("This crash", QUESTION + "NO. The game looked for " + thing + ", which " + mod
                     + " adds, and it was not there; Hotwire did not switch that mod this session. A server or a world"
                     + " without the mod, or with another version of it, " + LEFT_OUT + ".");
         }
 
         if (own.isEmpty() && mixin == null && messages.stream().anyMatch(one -> one.startsWith(OUT_OF_MEMORY))) {
-            return new Detail("This crash", "Hotwire involved? UNKNOWN. The game ran out of memory, and the trace"
+            return new Detail("This crash", QUESTION + "UNKNOWN. The game ran out of memory, and the trace"
                     + " shows only where, not what filled it. To tell: play the same way without switching; still"
                     + " runs out, not Hotwire's; does not, send the newest report under hotwire/reports.");
         }
 
         if (own.isEmpty() && mixin == null && HandlerGuards.ENABLED && (isAny(messages, LOAD_FAILURES)
                 || (isAny(messages, SET_UP_FAILURES) && (!switched.isEmpty() || isLinkFailure(messages))))) {
-            return new Detail("This crash", "Hotwire involved? MAYBE. A class failed to load or set up, and Hotwire"
+            return new Detail("This crash", QUESTION + "MAYBE. A class failed to load or set up, and Hotwire"
                     + " changes classes as they load. To tell: start the game once without Hotwire; still crashes,"
                     + " not Hotwire's; does not, send the newest report under hotwire/reports.");
         }
         if (touched.isEmpty() && mods.isEmpty() && own.isEmpty() && mixin == null) {
             if (!callers.isEmpty()) {
-                return new Detail("This crash", "Hotwire involved? MAYBE. Another mod's code threw, and no class"
+                return new Detail("This crash", QUESTION + "MAYBE. Another mod's code threw, and no class"
                         + " near the throw was changed; classes Hotwire redefined are only further down, as callers: "
                         + String.join(", ", callers) + " (by '" + String.join("', '", by) + "'). To tell whose bug:"
                         + " reproduce without that switch; still crashes, not Hotwire's; does not, send the newest"
                         + " report under hotwire/reports.");
             }
-            return new Detail("This crash", "Hotwire involved? NO. No class Hotwire redefined, no mod it switched"
+            return new Detail("This crash", QUESTION + "NO. No class Hotwire redefined, no mod it switched"
                     + " and none of its own code is in the trace.");
         }
-        StringBuilder out = new StringBuilder("Hotwire involved? YES.");
+        StringBuilder out = new StringBuilder(QUESTION + "YES.");
         if (mixin != null) {
             out.append(" A mixin of ").append(mixin).append(" failed to apply.");
         }
