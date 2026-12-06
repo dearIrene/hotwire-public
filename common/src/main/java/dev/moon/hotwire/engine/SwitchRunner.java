@@ -272,6 +272,10 @@ public final class SwitchRunner {
         this.looking.execute(this::forgetClosedWorld);
     }
 
+    public int getWorldsOpened() {
+        return this.worldsOpened.get();
+    }
+
     private void forgetClosedWorld() {
         int opened = this.worldsOpened.get();
         if (opened != this.worldsForgotten && !this.switcher.isBusy()) {

@@ -253,8 +253,7 @@ public final class HotwireClient implements ClientModInitializer {
             started.onWorldOpened();
             OpenKey.tellConflicts(started.getSettings());
             GameParts.getCommands().readOffFrom(id -> !started.isOn(id) || Tripwire.isWatched(id));
-            InWorldWork.lookAheadSoon(started);
-            InWorldWork.fillCacheSoon(started);
+            InWorldWork.onJoined(started);
             started.showUpdateInChat();
 
             if (profiled.get() != connection) {
