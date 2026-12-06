@@ -645,7 +645,7 @@ public final class FieldReferences {
         List<Class<?>> holders = this.recomputer.findHolders(names, this.lambdas.open(), this.instrumentation,
                 initialized.and(others));
         long found = System.nanoTime();
-        List<Runnable> undo = DeepCopies.swap(holders, replaced, this::write);
+        List<Runnable> undo = StaticCopies.swapUnder(holders, replaced, this::write);
         if (!undo.isEmpty()) {
             ReplacedStatics.noteUndo(Set.copyOf(mods), undo);
         }
