@@ -24,6 +24,8 @@ final class ReflectedOwners {
     private static final byte CLASS_ENTRY = 7;
     private static final byte STRING_ENTRY = 8;
 
+    private static final String REFLECTION = "java.lang.reflect";
+
     private static volatile Function<String, byte @Nullable []> bytesOf = name -> null;
 
     private volatile Map<String, String> modOfName = Map.of();
@@ -120,16 +122,34 @@ final class ReflectedOwners {
     }
 
     private static Set<String> readWithOuter(Class<?> type, BiConsumer<byte[], Set<String>> reader, boolean code) {
-        Set<String> names = new HashSet<>();
         Class<?> own = type.isHidden() ? type.getNestHost() : type;
         String name = own.getName();
         Path jar = Owners.findCodeJar(own);
-        names.addAll(read(jar, name.replace('.', '/'), reader, code));
+        Set<String> names = new HashSet<>(read(jar, name.replace('.', '/'), reader, code));
         int inner = name.indexOf('$');
-        if (inner > 0) {
+        if (inner > 0 && (!code || isOuterRun(names, name))) {
             names.addAll(read(jar, name.substring(0, inner).replace('.', '/'), reader, code));
         }
         return Set.copyOf(names);
+    }
+
+    private static boolean isOuterRun(Set<String> names, String nested) {
+        if (names.contains(REFLECTION)) {
+            return true;
+        }
+        for (int at = nested.indexOf('$'); at > 0; at = nested.indexOf('$', at + 1)) {
+            if (names.contains(nested.substring(0, at))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isReflection(String owner, String name) {
+        return owner.startsWith("java/lang/reflect/") || owner.startsWith("java/lang/invoke/")
+                || (owner.equals("java/lang/Class") && (name.equals("forName") || name.equals("newInstance")
+                        || name.startsWith("getMethod") || name.startsWith("getField")
+                        || name.startsWith("getConstructor") || name.startsWith("getDeclared")));
     }
 
     private static Set<String> read(@Nullable Path jar, String internalName, BiConsumer<byte[], Set<String>> reader,
@@ -222,7 +242,11 @@ final class ReflectedOwners {
                         @Override
                         public void visitMethodInsn(int opcode, String owner, String name, String descriptor,
                                 boolean isInterface) {
-                            addName(owner.replace('/', '.'), into);
+                            if (isReflection(owner, name)) {
+                                into.add(REFLECTION);
+                            } else {
+                                addName(owner.replace('/', '.'), into);
+                            }
                         }
 
                         @Override
