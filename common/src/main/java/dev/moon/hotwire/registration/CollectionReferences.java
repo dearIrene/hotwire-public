@@ -823,6 +823,10 @@ final class CollectionReferences implements FixedLists.Walk {
         if (COUNT_OWN_RECORDS && ElementLook.isLooking()) {
             long began = System.nanoTime();
             String recorded = this.owners.findRecordOfAnother(item);
+
+            if (recorded != null && recorded.equals(Owners.findModOrShipper(item.getClass()))) {
+                recorded = null;
+            }
             long nanos = System.nanoTime() - began;
             Object in = this.collecting;
             int size = switch (in) {
