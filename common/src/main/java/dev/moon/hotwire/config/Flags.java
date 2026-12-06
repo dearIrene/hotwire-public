@@ -62,9 +62,6 @@ public final class Flags {
 
     public static final boolean VERIFY_FACTS = Boolean.parseBoolean(System.getProperty("hotwire.verifyFacts"));
 
-    public static final boolean COUNT_OWN_RECORDS =
-            Boolean.parseBoolean(System.getProperty("hotwire.countOwnRecords"));
-
     public static final boolean FIND_USERS = Boolean.parseBoolean(System.getProperty("hotwire.findUsers"));
     public static final boolean NAME_MISSES = Boolean.parseBoolean(System.getProperty("hotwire.nameMisses"));
 
