@@ -26,6 +26,11 @@ final class TakeCandidates {
 
     private @Nullable CandidateReach reach;
 
+    private @Nullable IdentityHashMap<Class<?>, ClassPart> ofClass;
+
+    private record ClassPart(Set<String> named, Set<String> whole, boolean record, boolean lambda) {
+    }
+
     private int lastReached;
     private final ReflectedOwners reflected;
 
@@ -41,6 +46,7 @@ final class TakeCandidates {
 
     void forgetObjects() {
         this.reach = null;
+        this.ofClass = null;
     }
 
     private static final boolean VERIFY = Flags.VERIFY_CANDIDATES;
@@ -50,9 +56,10 @@ final class TakeCandidates {
         if (!ElementLook.isLooking() || element == null) {
             return null;
         }
+        boolean isClass = element instanceof Class<?>;
         Class<?> type = element instanceof Class<?> named ? named : element.getClass();
-        Set<String> all = this.kept(this.reflected.findAllOwnersOf(type));
-        all = this.with(all, SetupHandlerStatics.findOwner(element));
+        ClassPart ofType = this.findClassPart(type);
+        Set<String> all = this.with(ofType.named(), SetupHandlerStatics.findOwner(element));
         if (deep && !(element instanceof Class<?>) && Wrappers.isAsked(type)) {
             CandidateReach walk = this.reach;
             if (walk != null) {
@@ -73,12 +80,12 @@ final class TakeCandidates {
             }
             return this.count(all, element);
         }
-        all = this.with(all, Owners.findModOf(type));
-        all = this.with(all, type.isHidden() ? ValueOwners.findLambdaOwner(type) : null);
-        if (!Fields.getRecordParts(element.getClass()).isEmpty()) {
+        all = this.withAll(all, ofType.whole());
+
+        if (!isClass && ofType.record()) {
             all = this.with(all, Wrappers.findWhollyOwner(element));
         }
-        if (ValueOwners.isLambda(element)) {
+        if (!isClass && ofType.lambda()) {
             all = this.with(all, ValueOwners.findForwardedTo(element));
 
             for (FieldSlots.Slot field : Fields.getReferenceFields(type, false)) {
@@ -100,12 +107,30 @@ final class TakeCandidates {
     void beginWalk() {
         SetupHandlerStatics.lookUp();
         this.reach = new CandidateReach(this.lastReached, this.loaded);
+        this.ofClass = new IdentityHashMap<>();
         this.differed = 0;
+    }
+
+    private ClassPart findClassPart(Class<?> type) {
+        IdentityHashMap<Class<?>, ClassPart> parts = this.ofClass;
+        ClassPart part = parts == null ? null : parts.get(type);
+        if (part == null) {
+            Set<String> named = this.kept(this.reflected.findAllOwnersOf(type));
+            Set<String> whole = this.with(this.with(named, Owners.findModOf(type)),
+                    type.isHidden() ? ValueOwners.findLambdaOwner(type) : null);
+            part = new ClassPart(named, whole, !Fields.getRecordParts(type).isEmpty(),
+                    type.isHidden() && type.getName().contains("$$Lambda"));
+            if (parts != null) {
+                parts.put(type, part);
+            }
+        }
+        return part;
     }
 
     void endWalk() {
         CandidateReach walk = this.reach;
         this.reach = null;
+        this.ofClass = null;
 
         this.keptOf.clear();
         if (walk != null) {
