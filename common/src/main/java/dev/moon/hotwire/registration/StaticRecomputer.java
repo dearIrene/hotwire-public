@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.concurrent.Parallel;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.ClassRebuilder;
@@ -138,8 +139,14 @@ final class StaticRecomputer {
                     .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden()
                             && !type.isArray() && !scan.looked.contains(type)).toList();
             long listed = System.nanoTime();
-            List<Class<?>> naming = unread.parallelStream().filter(type -> pools.getMembers(type).stream()
-                    .anyMatch(member -> asked.contains(member[0] + "." + member[1]))).toList();
+
+            Set<String> owners = new HashSet<>();
+            asked.forEach(name -> owners.add(name.substring(0, name.lastIndexOf('.'))));
+            Set<String> loadedNames = new HashSet<>();
+            owners.forEach(owner -> loadedNames.add(owner.replace('/', '.')));
+            List<Class<?>> naming = Parallel.filter(unread, type -> pools.names(type, owners::contains,
+                    loaded -> loadedNames.contains(loaded.getName())) && pools.getMembers(type).stream()
+                    .anyMatch(member -> asked.contains(member[0] + "." + member[1])));
             long scanned = System.nanoTime();
             scan.looked.addAll(unread);
             scan.readers.addAll(naming);
