@@ -35,6 +35,8 @@ final class FixedLists {
         StaticRecomputer.Writer getWriter();
 
         FirstLists getFirstLists();
+
+        @Nullable Set<String> joinUnder(@Nullable Set<String> so, Object item, String owner);
     }
 
     private FixedLists() {
@@ -69,7 +71,8 @@ final class FixedLists {
                 || name.startsWith("kotlin.collections.");
     }
 
-    private record Plan(List<Object> retained, Map<String, List<Removal>> out, List<?> first) {
+    private record Plan(List<Object> retained, Map<String, List<Removal>> out, List<?> first,
+            @Nullable Set<String> under) {
     }
 
     private static final class NotedList implements ElementTakes.TwoStepTake, Consumer<String> {
@@ -110,14 +113,15 @@ final class FixedLists {
             write.accept(plan);
             return;
         }
-        for (String mod : plan.out().keySet()) {
-            walk.getLook().hasNoted(new ElementTakes.NotedTake(() -> ask.get() == null ? null : mod,
-                    new NotedList(current, ask, write), Set.of(mod)));
-        }
+
+        walk.getLook().hasNoted(new ElementTakes.NotedTake(() -> {
+            Plan now = ask.get();
+            return now == null ? null : now.out().keySet().iterator().next();
+        }, new NotedList(current, ask, write), plan.under()));
     }
 
     static void removeFromValue(Walk walk, Map<Object, Object> entries, Object key) {
-        Plan plan = planValue(walk, entries, key);
+        Plan plan = planValue(walk, entries, key, ElementLook.isLooking());
         if (plan != null) {
             WeakReference<Map<Object, Object>> weak = new WeakReference<>(entries);
             noteOrWrite(walk, plan, () -> {
@@ -125,7 +129,7 @@ final class FixedLists {
                 return now == null ? null : now.get(key);
             }, () -> {
                 Map<Object, Object> now = weak.get();
-                return now == null ? null : planValue(walk, now, key);
+                return now == null ? null : planValue(walk, now, key, false);
             }, found -> {
                 Map<Object, Object> now = weak.get();
                 if (now != null) {
@@ -135,7 +139,7 @@ final class FixedLists {
         }
     }
 
-    private static @Nullable Plan planValue(Walk walk, Map<Object, Object> entries, Object key) {
+    private static @Nullable Plan planValue(Walk walk, Map<Object, Object> entries, Object key, boolean look) {
         if (!(entries.get(key) instanceof List<?> now) || !isPlainList(now)) {
             return null;
         }
@@ -143,10 +147,12 @@ final class FixedLists {
         walk.setInSmall(now.size() <= CollectionReferences.WRAPPERS_IN);
         List<Object> retained = new ArrayList<>();
         Map<String, List<Removal>> out = new LinkedHashMap<>();
+        @Nullable Set<String> under = Set.of();
         for (int index = 0; index < now.size(); index++) {
             Object item = now.get(index);
             String mod = item == null ? null : walk.getOwners().findOwnerOf(item, walk.isInSmall());
             if (mod != null) {
+                under = look ? walk.joinUnder(under, item, mod) : under;
                 out.computeIfAbsent(mod, any -> new ArrayList<>())
                         .add(new Removal.InFixedValue(entries, key, index, item, walk.getFirstLists().findFirst(now),
                                 walk.getFirstLists()));
@@ -155,7 +161,7 @@ final class FixedLists {
             }
         }
         walk.setInSmall(outer);
-        return out.isEmpty() ? null : new Plan(retained, out, walk.getFirstLists().findFirst(now));
+        return out.isEmpty() ? null : new Plan(retained, out, walk.getFirstLists().findFirst(now), under);
     }
 
     private static void writeValue(Walk walk, Map<Object, Object> entries, Object key, Plan plan) {
@@ -172,12 +178,12 @@ final class FixedLists {
     }
 
     static void removeFromField(Walk walk, FieldSlots.Slot field, @Nullable Object holder) {
-        Plan plan = planField(walk, field, holder);
+        Plan plan = planField(walk, field, holder, ElementLook.isLooking());
         if (plan == null) {
             return;
         }
         if (holder == null) {
-            noteOrWrite(walk, plan, () -> CollectionParts.read(field, null), () -> planField(walk, field, null),
+            noteOrWrite(walk, plan, () -> CollectionParts.read(field, null), () -> planField(walk, field, null, false),
                     found -> writeField(walk, field, null, found));
             return;
         }
@@ -187,7 +193,7 @@ final class FixedLists {
             return now == null ? null : CollectionParts.read(field, now);
         }, () -> {
             Object now = weak.get();
-            return now == null ? null : planField(walk, field, now);
+            return now == null ? null : planField(walk, field, now, false);
         }, found -> {
             Object now = weak.get();
             if (now != null) {
@@ -196,7 +202,7 @@ final class FixedLists {
         });
     }
 
-    private static @Nullable Plan planField(Walk walk, FieldSlots.Slot field, @Nullable Object holder) {
+    private static @Nullable Plan planField(Walk walk, FieldSlots.Slot field, @Nullable Object holder, boolean look) {
         if (!(CollectionParts.read(field, holder) instanceof List<?> now) || !isPlainList(now)) {
             return null;
         }
@@ -205,10 +211,12 @@ final class FixedLists {
         walk.setInSmall(now.size() <= CollectionReferences.WRAPPERS_IN);
         List<Object> retained = new ArrayList<>();
         Map<String, List<Removal>> out = new LinkedHashMap<>();
+        @Nullable Set<String> under = Set.of();
         for (int index = 0; index < now.size(); index++) {
             Object item = now.get(index);
             String mod = item == null ? null : walk.getOwners().findOwnerOf(item, walk.isInSmall());
             if (mod != null) {
+                under = look ? walk.joinUnder(under, item, mod) : under;
                 out.computeIfAbsent(mod, any -> new ArrayList<>())
                         .add(new Removal.InFixedList(field, holder, index, item, walk.getWriter(),
                                 walk.getFirstLists().findFirst(now), walk.getFirstLists()));
@@ -221,7 +229,7 @@ final class FixedLists {
         if (retained.isEmpty() && now.stream().allMatch(item -> item instanceof Enum<?>)) {
             return null;
         }
-        return out.isEmpty() ? null : new Plan(retained, out, walk.getFirstLists().findFirst(now));
+        return out.isEmpty() ? null : new Plan(retained, out, walk.getFirstLists().findFirst(now), under);
     }
 
     private static void writeField(Walk walk, FieldSlots.Slot field, @Nullable Object holder, Plan plan) {

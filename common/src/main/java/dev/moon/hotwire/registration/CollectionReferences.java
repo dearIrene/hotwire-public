@@ -714,10 +714,7 @@ final class CollectionReferences implements FixedLists.Walk {
             Consumer<String> take, @Nullable Object element, @Nullable Set<String> calledThrough) {
         String kept = this.keptFor;
         this.keptFor = null;
-        List<String> recorded = this.recorded;
-        recorded.clear();
-        this.owners.addRecordedCandidates(element, recorded);
-        Set<String> under = this.candidates.withEach(this.candidates.withOwner(candidates, owner), recorded);
+        Set<String> under = this.findUnder(candidates, owner, element);
 
         if (ElementLook.isLooking() && under != null && under.size() == 1 && this.isInOwnCollection(under)) {
             this.trace(element, "is its collection's own, of", owner);
@@ -750,6 +747,20 @@ final class CollectionReferences implements FixedLists.Walk {
             this.trace(element, "is noted under", under);
             this.report.countNoted(owner);
         }
+    }
+
+    private @Nullable Set<String> findUnder(@Nullable Set<String> candidates, String owner, @Nullable Object element) {
+        List<String> recorded = this.recorded;
+        recorded.clear();
+        this.owners.addRecordedCandidates(element, recorded);
+        return this.candidates.withEach(this.candidates.withOwner(candidates, owner), recorded);
+    }
+
+    @Override
+    public @Nullable Set<String> joinUnder(@Nullable Set<String> so, Object item, String owner) {
+        Set<String> under = so == null ? null : this.findUnder(this.candidates.find(item, this.inSmall), owner, item);
+        this.trace(item, "in a list that cannot change is filed under", under);
+        return under == null ? null : this.candidates.withEach(so, List.copyOf(under));
     }
 
     private boolean isOfRemoval(Object container) {
