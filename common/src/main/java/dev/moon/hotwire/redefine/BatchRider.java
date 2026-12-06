@@ -70,7 +70,7 @@ public interface BatchRider {
         if (riding.isEmpty()) {
             if (!definitions.isEmpty()) {
                 synchronized (ClassRebuilder.REDEFINING) {
-                    instrumentation.redefineClasses(definitions.toArray(ClassDefinition[]::new));
+                    NextRedefinition.redefine(instrumentation, definitions.toArray(ClassDefinition[]::new));
                     rememberSent(loaded, definitions);
                 }
             }
@@ -80,7 +80,7 @@ public interface BatchRider {
         riding.forEach((type, bytes) -> all.add(new ClassDefinition(type, bytes)));
         try {
             synchronized (ClassRebuilder.REDEFINING) {
-                instrumentation.redefineClasses(all.toArray(ClassDefinition[]::new));
+                NextRedefinition.redefine(instrumentation, all.toArray(ClassDefinition[]::new));
                 rememberSent(loaded, all);
             }
         } catch (ClassNotFoundException | UnmodifiableClassException | RuntimeException | LinkageError
@@ -90,7 +90,7 @@ public interface BatchRider {
             noteUnlinkable(riding.keySet());
             if (!definitions.isEmpty()) {
                 synchronized (ClassRebuilder.REDEFINING) {
-                    instrumentation.redefineClasses(definitions.toArray(ClassDefinition[]::new));
+                    NextRedefinition.redefine(instrumentation, definitions.toArray(ClassDefinition[]::new));
                     rememberSent(loaded, definitions);
                 }
             }

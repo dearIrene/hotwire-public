@@ -5,12 +5,12 @@ import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jvm.ClassPathIndex;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
+import dev.moon.hotwire.redefine.NextRedefinition;
 import dev.moon.hotwire.report.StartTimes;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.instrument.ClassDefinition;
 import java.lang.instrument.Instrumentation;
-import java.lang.instrument.UnmodifiableClassException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.net.URL;
@@ -84,7 +84,7 @@ public final class GameClassIndex {
                 index.activate();
 
                 AheadWork.runAtSwitch("class index", () -> Thread.ofPlatform().daemon().name("hotwire-class-index")
-                        .start(() -> changeLoader(instrumentation, game, jars, index, path.length)));
+                        .start(() -> changeLoader(game, jars, index, path.length)));
                 StartTimes.add("class index (own thread)", began);
             } catch (ReflectiveOperationException | JvmAccessException
                     | RuntimeException | LinkageError e) {
@@ -93,8 +93,7 @@ public final class GameClassIndex {
         });
     }
 
-    private static void changeLoader(Instrumentation instrumentation, ClassLoader game, URLClassLoader jars,
-            ClassPathIndex index, int listed) {
+    private static void changeLoader(ClassLoader game, URLClassLoader jars, ClassPathIndex index, int listed) {
         long began = System.nanoTime();
         try {
             byte[] patched = patch(read(game.getClass()));
@@ -151,13 +150,18 @@ public final class GameClassIndex {
                 return own == null;
             };
             agent.getMethod("setResources", Function.class, Predicate.class).invoke(null, finder, absent);
-            instrumentation.redefineClasses(new ClassDefinition(game.getClass(), patched));
-            LOGGER.info("[Hotwire] the game's loader finds a class's jar through an index of {} names in {} jars,"
-                    + " made in {} ms{}", index.countNames(), index.countJars(),
-                    (System.nanoTime() - began) / 1_000_000, live == null ? "; a class no jar holds is the"
-                    + " loader's to answer" : "");
-        } catch (ReflectiveOperationException | UnmodifiableClassException | IOException
-                | RuntimeException | LinkageError e) {
+
+            long made = (System.nanoTime() - began) / 1_000_000;
+            String unlisted = live == null ? "; a class no jar holds is the loader's to answer" : "";
+            NextRedefinition.offer(new ClassDefinition(game.getClass(), patched), why -> {
+                if (why == null) {
+                    LOGGER.info("[Hotwire] the game's loader finds a class's jar through an index of {} names in {}"
+                            + " jars, made in {} ms{}", index.countNames(), index.countJars(), made, unlisted);
+                } else {
+                    LOGGER.info("[Hotwire] the game's loader goes on asking every jar for a class: {}", why);
+                }
+            });
+        } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError e) {
             LOGGER.info("[Hotwire] the game's loader goes on asking every jar for a class: {}", e.toString());
     }
     }

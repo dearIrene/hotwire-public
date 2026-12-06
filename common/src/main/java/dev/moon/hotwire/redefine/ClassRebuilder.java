@@ -564,7 +564,7 @@ public final class ClassRebuilder {
         }
         synchronized (REDEFINING) {
             try {
-                this.instrumentation.redefineClasses(definitions);
+                NextRedefinition.redefine(this.instrumentation, definitions);
             } catch (ClassNotFoundException | UnmodifiableClassException | RuntimeException | LinkageError
                     | InternalError e) {
                 throw new RebuildException("could not redefine " + classes.keySet() + ": " + e, e);
