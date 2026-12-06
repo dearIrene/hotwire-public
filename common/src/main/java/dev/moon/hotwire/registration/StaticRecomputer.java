@@ -129,14 +129,18 @@ final class StaticRecomputer {
         ClassLoader game = StaticRecomputer.class.getClassLoader();
         Set<Class<?>> known = new HashSet<>();
         Set<String> names = statics;
+        StringBuilder steps = new StringBuilder();
         for (int depth = 0; depth < 6 && !names.isEmpty(); depth++) {
+            long began = System.nanoTime();
             Set<String> asked = names;
             Scan scan = this.scans.computeIfAbsent(asked, any -> new Scan());
             List<Class<?>> unread = Arrays.<Class<?>>stream(LoadedClassList.of(instrumentation))
                     .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden()
                             && !type.isArray() && !scan.looked.contains(type)).toList();
+            long listed = System.nanoTime();
             List<Class<?>> naming = unread.parallelStream().filter(type -> pools.getMembers(type).stream()
                     .anyMatch(member -> asked.contains(member[0] + "." + member[1]))).toList();
+            long scanned = System.nanoTime();
             scan.looked.addAll(unread);
             scan.readers.addAll(naming);
             if (!naming.isEmpty()) {
@@ -145,7 +149,13 @@ final class StaticRecomputer {
             }
             scan.readers.stream().filter(initialized).filter(known::add).forEach(holders::add);
             names = scan.handing;
+            steps.append(depth == 0 ? "" : "; ").append(asked.size()).append(" asked of ").append(unread.size())
+                    .append(", ").append(naming.size()).append(" naming, ").append(names.size())
+                    .append(" handed on, ").append((listed - began) / 1_000_000).append('+')
+                    .append((scanned - listed) / 1_000_000).append('+')
+                    .append((System.nanoTime() - scanned) / 1_000_000).append(" ms");
         }
+        LOGGER.debug("[Hotwire] the classes naming statics made again, by depth: {}", steps);
         return holders;
     }
 
