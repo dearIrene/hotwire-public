@@ -1,12 +1,18 @@
 package dev.moon.hotwire.fabric.screen;
 
+import dev.moon.hotwire.jvm.ReleasePart;
 import java.io.IOException;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,28 +44,48 @@ public final class ScreenPreloader {
     private static int load() {
         ClassLoader loader = ScreenPreloader.class.getClassLoader();
         int loaded = 0;
-        for (Path root : FabricLoader.getInstance().getModContainer("hotwire").map(mod -> mod.getRootPaths())
-                .orElse(List.of())) {
-            for (String folder : FOLDERS) {
-                Path start = root.resolve(folder);
-                if (!Files.isDirectory(start)) {
-                    continue;
-                }
-                List<String> names;
-                try (Stream<Path> files = Files.walk(start)) {
-                    names = files.map(file -> root.relativize(file).toString().replace('\\', '/'))
-                            .filter(name -> name.endsWith(".class") && !name.startsWith(LEFT_OUT)).toList();
-                } catch (IOException | RuntimeException e) {
-                    LOGGER.info("[Hotwire] the screen's classes could not be listed: {}", e.toString());
-                    continue;
-                }
-                for (String name : names) {
-                    try {
-                        Class.forName(name.substring(0, name.length() - ".class".length()).replace('/', '.'), false,
-                                loader);
-                        loaded++;
-                    } catch (ClassNotFoundException | LinkageError | RuntimeException e) {
-                    }
+
+        Deque<ModContainer> mods = new ArrayDeque<>();
+        FabricLoader.getInstance().getModContainer("hotwire").ifPresent(mods::add);
+        while (!mods.isEmpty()) {
+            ModContainer mod = mods.poll();
+            mods.addAll(mod.getContainedMods());
+            for (Path root : mod.getRootPaths()) {
+                loaded += loadUnder(root, loader);
+            }
+        }
+        Path part = ReleasePart.findPath();
+        if (part != null) {
+            try (FileSystem jar = FileSystems.newFileSystem(part)) {
+                loaded += loadUnder(jar.getPath("/"), loader);
+            } catch (IOException | RuntimeException e) {
+                LOGGER.info("[Hotwire] the screen's classes in {} could not be listed: {}", part, e.toString());
+            }
+        }
+        return loaded;
+    }
+
+    private static int loadUnder(Path root, ClassLoader loader) {
+        int loaded = 0;
+        for (String folder : FOLDERS) {
+            Path start = root.resolve(folder);
+            if (!Files.isDirectory(start)) {
+                continue;
+            }
+            List<String> names;
+            try (Stream<Path> files = Files.walk(start)) {
+                names = files.map(file -> root.relativize(file).toString().replace('\\', '/'))
+                        .filter(name -> name.endsWith(".class") && !name.startsWith(LEFT_OUT)).toList();
+            } catch (IOException | RuntimeException e) {
+                LOGGER.info("[Hotwire] the screen's classes could not be listed: {}", e.toString());
+                continue;
+            }
+            for (String name : names) {
+                try {
+                    Class.forName(name.substring(0, name.length() - ".class".length()).replace('/', '.'), false,
+                            loader);
+                    loaded++;
+                } catch (ClassNotFoundException | LinkageError | RuntimeException e) {
                 }
             }
         }
