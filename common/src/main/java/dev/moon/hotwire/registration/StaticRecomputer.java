@@ -131,7 +131,9 @@ final class StaticRecomputer {
         Set<Class<?>> known = new HashSet<>();
         Set<String> names = statics;
         StringBuilder steps = new StringBuilder();
-        for (int depth = 0; depth < 6 && !names.isEmpty(); depth++) {
+
+        Set<Set<String>> askedSets = new HashSet<>();
+        for (int depth = 0; depth < 6 && !names.isEmpty() && askedSets.add(names); depth++) {
             long began = System.nanoTime();
             Set<String> asked = names;
             Scan scan = this.scans.computeIfAbsent(asked, any -> new Scan());
