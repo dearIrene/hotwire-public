@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 
 record LoadedClasses(Map<String, Class<?>> byName, Map<String, Set<String>> used,
-        Map<String, List<Class<?>>> classesOf, int kept) {
+        Map<String, List<Class<?>>> classesOf, int scanned) {
     static final String NESTED = "nested:";
 
     record Kind(String internal, @Nullable String mod, @Nullable String group) {
@@ -37,13 +37,13 @@ record LoadedClasses(Map<String, Class<?>> byName, Map<String, Set<String>> used
         Map<String, Class<?>> loaded = HashMap.newHashMap(all.length);
         Map<String, Set<String>> used = new HashMap<>();
         Map<String, List<Class<?>>> classesOf = new HashMap<>();
-        int kept = 0;
+        int scanned = 0;
         for (Class<?> type : all) {
             Kind kind = !isRead(type) ? null : Owners.findScanned(type, LoadedClasses::makeKind);
             if (kind == null) {
                 continue;
             }
-            kept++;
+            scanned++;
             loaded.put(kind.internal(), type);
             if (kind.group() != null) {
                 classesOf.computeIfAbsent(kind.group(), any -> new ArrayList<>()).add(type);
@@ -52,17 +52,17 @@ record LoadedClasses(Map<String, Class<?>> byName, Map<String, Set<String>> used
                 used.computeIfAbsent(kind.mod(), any -> new HashSet<>()).addAll(usedBy.apply(type, kind.internal()));
             }
         }
-        return new LoadedClasses(loaded, used, classesOf, kept);
+        return new LoadedClasses(loaded, used, classesOf, scanned);
     }
 
-    static int countKept(Class<?>[] all) {
-        int kept = 0;
+    static int countScanned(Class<?>[] all) {
+        int scanned = 0;
         for (Class<?> type : all) {
             if (isRead(type)) {
-                kept++;
+                scanned++;
             }
         }
-        return kept;
+        return scanned;
     }
 
     private static boolean isRead(Class<?> type) {

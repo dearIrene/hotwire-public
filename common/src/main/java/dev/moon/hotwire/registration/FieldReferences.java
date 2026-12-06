@@ -536,9 +536,8 @@ public final class FieldReferences {
     }
 
     private boolean isStillWhole(EarlyScan ahead, Collection<String> mods, long[] counts) {
-        return ahead.mods().containsAll(mods) && ahead.unloaded() == counts[1]
-                && (ahead.loaded() == counts[0]
-                        || LoadedClasses.countKept(LoadedClassList.of(this.instrumentation)) == ahead.scan().kept());
+        return ahead.mods().containsAll(mods) && ahead.unloaded() == counts[1] && (ahead.loaded() == counts[0]
+                || LoadedClasses.countScanned(LoadedClassList.of(this.instrumentation)) == ahead.scan().scanned());
     }
 
     private static long[] countLoads() {
