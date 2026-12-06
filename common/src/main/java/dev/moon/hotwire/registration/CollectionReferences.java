@@ -501,7 +501,7 @@ final class CollectionReferences implements FixedLists.Walk {
         Set<Object> wrapped = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Object holder : holders) {
             if (looked.add(holder) && !ElementLook.isLeftToOthers(holder)
-                    && this.owners.findOwnerAmong(holder) == null) {
+                    && (ElementLook.isLooking() || this.owners.findOwnerAmong(holder) == null)) {
                 read.add(holder);
                 if (CollectionParts.isGameObject(holder)) {
                     wrapped.add(holder);
