@@ -61,6 +61,8 @@ final class CollectionReferences implements FixedLists.Walk {
 
     private @Nullable Object collecting;
 
+    private @Nullable Set<String> collectingReaders;
+
     private @Nullable String keptFor;
 
     private @Nullable Set<Object> wrapping;
@@ -195,6 +197,7 @@ final class CollectionReferences implements FixedLists.Walk {
         this.ownClassOwner = null;
         this.ownStaticsAsked = null;
         this.ownOwnersAsked = null;
+        this.ownReadersAsked = null;
         this.mine = Map.of();
     }
 
@@ -790,10 +793,25 @@ final class CollectionReferences implements FixedLists.Walk {
     }
 
     private boolean isOwnPlain(String mod, Object item) {
+        Set<String> readers = this.collectingReaders;
         String statics = this.readingStaticsOf;
-        return !this.inSmall && statics != null && (mod.equals(statics) || isCarrier(statics, item))
+        return !this.inSmall && (readers != null ? isReadByOwnOnly(readers, mod, item)
+                : statics != null && (mod.equals(statics) || isCarrier(statics, item)))
                 && Fields.getRecordParts(item.getClass()).isEmpty() && !ValueOwners.isLambda(item)
                 && mod.equals(Owners.findModOrShipper(item.getClass()));
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private static boolean isReadByOwnOnly(Set<String> readers, String mod, Object item) {
+        if (readers == TakeReach.GAME || readers.isEmpty()) {
+            return false;
+        }
+        for (String reader : readers) {
+            if (!reader.equals(mod) && !isCarrier(reader, item)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private @Nullable Map<String, List<String>> fileUnderOthers(@Nullable Object key, Object element,
@@ -914,6 +932,7 @@ final class CollectionReferences implements FixedLists.Walk {
 
     private @Nullable Class<?> ownClassAsked;
     private @Nullable String ownStaticsAsked;
+    private @Nullable Set<String> ownReadersAsked;
     private @Nullable ElementOwners ownOwnersAsked;
     private boolean ownClassAnswer;
     private @Nullable String ownClassOwner;
@@ -921,13 +940,17 @@ final class CollectionReferences implements FixedLists.Walk {
     @SuppressWarnings("ReferenceEquality")
     private @Nullable String findOwnPlainOwner(Object item) {
         String statics = this.readingStaticsOf;
-        if (this.inSmall || statics == null || this.owners.isRegistered(item)) {
+        Set<String> readers = this.collectingReaders;
+        if (this.inSmall || (readers != null ? readers == TakeReach.GAME : statics == null)
+                || this.owners.isRegistered(item)) {
             return null;
         }
         Class<?> type = item.getClass();
-        if (type != this.ownClassAsked || this.owners != this.ownOwnersAsked || !statics.equals(this.ownStaticsAsked)) {
+        if (type != this.ownClassAsked || this.owners != this.ownOwnersAsked || readers != this.ownReadersAsked
+                || !Objects.equals(statics, this.ownStaticsAsked)) {
             this.ownClassAsked = type;
             this.ownStaticsAsked = statics;
+            this.ownReadersAsked = readers;
             this.ownOwnersAsked = this.owners;
             String owner = ElementOwners.isGameObject(item) || ValueOwners.isLambda(item) ? null
                     : this.owners.findOwnOwner(item);
@@ -1242,7 +1265,9 @@ final class CollectionReferences implements FixedLists.Walk {
             notes.begin(value, notes.findStaticsOrigin(this.readingStaticsOf), this.reader);
         }
         Object collectingBefore = this.collecting;
+        Set<String> readersBefore = this.collectingReaders;
         this.collecting = value;
+        this.collectingReaders = notes == null ? null : notes.findReaders(value);
         boolean completed = false;
         try {
             this.inSmall = switch (value) {
@@ -1432,6 +1457,7 @@ final class CollectionReferences implements FixedLists.Walk {
         } finally {
             this.inSmall = outer;
             this.collecting = collectingBefore;
+            this.collectingReaders = readersBefore;
             if (notes != null) {
                 notes.end(value, completed);
             }
