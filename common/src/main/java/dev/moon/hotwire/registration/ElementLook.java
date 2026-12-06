@@ -351,6 +351,10 @@ public final class ElementLook {
         }
     }
 
+    static boolean isUnderWay() {
+        return looking != null;
+    }
+
     static boolean isLooking() {
         return MODE.get().isLook();
     }
