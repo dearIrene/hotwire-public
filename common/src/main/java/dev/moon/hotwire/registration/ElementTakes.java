@@ -306,7 +306,7 @@ final class ElementTakes {
         return moved;
     }
 
-    private static String describe(Object container) {
+    static String describe(Object container) {
         String size = switch (container) {
             case Collection<?> items -> " of " + items.size();
 
