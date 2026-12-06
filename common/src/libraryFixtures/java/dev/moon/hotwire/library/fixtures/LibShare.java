@@ -8,6 +8,9 @@ public final class LibShare {
 
     public static final List<Object> LARGE = new ArrayList<>();
 
+    public static Object box;
+    public static Object gameBox;
+
     private LibShare() {
     }
 }
