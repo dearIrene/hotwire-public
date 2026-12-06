@@ -825,7 +825,11 @@ final class CollectionReferences implements FixedLists.Walk {
             String recorded = this.owners.findRecordOfAnother(item);
             long nanos = System.nanoTime() - began;
             Object in = this.collecting;
-            int size = in instanceof Collection<?> all ? all.size() : in instanceof Map<?, ?> map ? map.size() : -1;
+            int size = switch (in) {
+                case Collection<?> all -> all.size();
+                case Map<?, ?> map -> map.size();
+                case null, default -> -1;
+            };
             this.report.countOwnRecord(recorded == null ? null : item.getClass().getSimpleName() + " of " + recorded
                     + " in " + (in == null ? "?" : in.getClass().getSimpleName() + " " + size) + " via "
                     + this.readingStaticsOf, nanos);
