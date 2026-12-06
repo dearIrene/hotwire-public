@@ -91,11 +91,6 @@ public final class CachedMixes {
         return known == null ? 0 : known.getBytes();
     }
 
-    public long getLimitBytes() {
-        MixedCache known = this.cache;
-        return known == null ? 0 : known.getStore().getCapBytes();
-    }
-
     public void setLimitBytes(long bytes) {
         MixedCache known = this.cache;
         if (known != null) {

@@ -34,11 +34,6 @@ public final class Progress {
             ticks = List.copyOf(ticks);
         }
 
-        public double getModsReached() {
-            int count = this.queue.size();
-            return Math.max(this.countTicked(), this.getFraction() * count);
-        }
-
         public int countTicked() {
             int done = 0;
             for (int tick : this.ticks) {
