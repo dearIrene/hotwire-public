@@ -133,6 +133,8 @@ public final class Fields {
     public static void preloadStatics(Instrumentation instrumentation, Runnable done) {
         Thread preloader = new Thread(() -> {
             StartTimes.Job job = StartTimes.begin("statics preload, own thread");
+            long began = System.nanoTime();
+            int read = 0;
             try {
                 ClassLoader game = Fields.class.getClassLoader();
                 for (Class<?> type : LoadedClassList.of(instrumentation)) {
@@ -140,12 +142,16 @@ public final class Fields {
                             && !type.isHidden() && !type.isArray() && !type.isPrimitive()
                             && !Owners.isOfOffMod(type)) {
                         getReferenceFields(type, true).forEach(FieldSlots.Slot::prepareHandle);
+                        read++;
                     }
                 }
             } finally {
                 job.end();
                 endPreload();
                 done.run();
+
+                LOGGER.info("[Hotwire] the statics preload read {} classes in {} ms", read,
+                        (System.nanoTime() - began) / 1_000_000);
             }
         }, "hotwire-preload-fields");
         preloader.setDaemon(true);
