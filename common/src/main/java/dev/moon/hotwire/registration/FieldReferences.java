@@ -353,7 +353,8 @@ public final class FieldReferences {
         ThreadCost walk = new ThreadCost();
         this.removeElements(mods, on, scan, Map.of(), true);
         LOGGER.info("[Hotwire] the look for every mod by part: what is worked out from whether a mod is there {}; the"
-                + " classes each mod's use {}; the walk {}", checked, scanned, walk);
+                + " classes each mod's use {}; the walk {}; {} classes not set up wait for a look", checked, scanned,
+                walk, this.notSetUp.size());
     }
 
     public boolean refreshEvery(Collection<String> mods, Predicate<String> on) {
@@ -380,15 +381,19 @@ public final class FieldReferences {
             }
         }
         this.notSetUp.addAll(arrived);
+        int setUp = 0;
         for (Iterator<Class<?>> each = this.notSetUp.iterator(); each.hasNext();) {
             Class<?> owner = each.next();
             if (this.isInitialized(owner)) {
                 each.remove();
                 if (isStaying(owner, on)) {
                     statics.add(owner);
+                    setUp++;
                 }
             }
         }
+        LOGGER.info("[Hotwire] the look reads {} classes arrived or set up since the last, {} classes not set up wait",
+                setUp, this.notSetUp.size());
         this.elements.takeOut(List.copyOf(mods), List.of(), statics, HandedSearch.NONE);
         return true;
     }

@@ -69,13 +69,15 @@ final class LookRoots {
         Map<String, List<Class<?>>> initialized = new HashMap<>();
 
         Set<String> listed = new HashSet<>();
-        Set<Class<?>> notSetUp = every ? new LinkedHashSet<>() : Set.of();
+
+        boolean waits = every && this.initialized.test(Object.class);
+        Set<Class<?>> notSetUp = waits ? new LinkedHashSet<>() : Set.of();
         Function<String, List<Class<?>>> initializedOf = group -> initialized.computeIfAbsent(group, key -> {
             List<Class<?>> set = new ArrayList<>();
             for (Class<?> type : classesOf.getOrDefault(key, List.of())) {
                 if (this.initialized.test(type)) {
                     set.add(type);
-                } else if (every) {
+                } else if (waits) {
                     notSetUp.add(type);
                 }
             }
@@ -118,7 +120,7 @@ final class LookRoots {
         consumers.forEach(consumer -> consumerClasses.addAll(initializedOf.apply(consumer)));
         HandedSearch search = new HandedSearch(handed, consumers, consumerClasses);
 
-        if (every) {
+        if (waits) {
             statics.removeIf(owner -> {
                 if (this.initialized.test(owner)) {
                     return false;
