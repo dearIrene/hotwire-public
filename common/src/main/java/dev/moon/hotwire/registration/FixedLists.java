@@ -226,7 +226,8 @@ final class FixedLists {
         }
         walk.setInSmall(outer);
 
-        if (retained.isEmpty() && now.stream().allMatch(item -> item instanceof Enum<?>)) {
+        if (retained.isEmpty() && (!look || out.size() == 1)
+                && now.stream().allMatch(item -> item instanceof Enum<?>)) {
             return null;
         }
         return out.isEmpty() ? null : new Plan(retained, out, walk.getFirstLists().findFirst(now), under);
