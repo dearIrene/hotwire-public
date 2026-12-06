@@ -178,16 +178,22 @@ final class ElementTakes {
             String owner = null;
             if (take instanceof NotedTake filed) {
                 if (filed.candidates() != null && Collections.disjoint(filed.candidates(), mods)) {
-                    if (isCheckingSkips() && filed.whose().get() != null) {
-                        LOGGER.error("[Hotwire] a take filed under {} was {}'s", filed.candidates(), mods);
-                    } else {
+                    String answer = isCheckingSkips() ? filed.whose().get() : null;
+                    if (answer == null || !mods.contains(answer)) {
                         continue;
                     }
+                    LOGGER.error("[Hotwire] a take filed under {} was {}'s, in a {}", filed.candidates(), answer,
+                            container == NOWHERE ? "place of no collection" : describe(container));
                 }
 
                 owner = filed.candidates() != null && filed.candidates().size() == 1 && !isCheckingSkips()
                         ? filed.candidates().iterator().next() : filed.whose().get();
                 if (owner == null) {
+                    if (isCheckingSkips()) {
+                        LOGGER.info("[Hotwire] a take filed under {} had no owner when asked, in a {}",
+                                filed.candidates(),
+                                container == NOWHERE ? "place of no collection" : describe(container));
+                    }
                     continue;
                 }
             }
