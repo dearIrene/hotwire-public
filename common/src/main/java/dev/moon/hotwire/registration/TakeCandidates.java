@@ -115,17 +115,29 @@ final class TakeCandidates {
         IdentityHashMap<Class<?>, ClassPart> parts = this.ofClass;
         ClassPart part = parts == null ? null : parts.get(type);
         if (part == null) {
-            Set<String> named = this.kept(this.reflected.findAllOwnersOf(type));
-            Set<String> whole = this.with(this.with(named, Owners.findModOf(type)),
-                    type.isHidden() ? ValueOwners.findLambdaOwner(type) : null);
-            part = new ClassPart(named, whole, !Fields.getRecordParts(type).isEmpty(),
-                    type.isHidden() && type.getName().contains("$$Lambda"));
+            part = this.makeClassPart(type);
             if (parts != null) {
                 parts.put(type, part);
+            }
+        } else if (VERIFY) {
+            ClassPart now = this.makeClassPart(type);
+            if (!now.equals(part) && this.partsDiffered++ < 5) {
+                LOGGER.warn("[Hotwire] a class's part of the candidates differs: {} kept {}, now {}", type.getName(),
+                        part, now);
             }
         }
         return part;
     }
+
+    private ClassPart makeClassPart(Class<?> type) {
+        Set<String> named = this.kept(this.reflected.findAllOwnersOf(type));
+        Set<String> whole = this.with(this.with(named, Owners.findModOf(type)),
+                type.isHidden() ? ValueOwners.findLambdaOwner(type) : null);
+        return new ClassPart(named, whole, !Fields.getRecordParts(type).isEmpty(),
+                type.isHidden() && type.getName().contains("$$Lambda"));
+    }
+
+    private int partsDiffered;
 
     void endWalk() {
         CandidateReach walk = this.reach;
@@ -137,7 +149,8 @@ final class TakeCandidates {
             this.lastReached = walk.countReached();
             LOGGER.info("[Hotwire] the walk's candidates: {}{}", walk.describe(),
                     VERIFY ? ", " + this.differed + " differed from a walk of each, " + this.unjoined
-                            + " kept sets not the sets joined" : "");
+                            + " kept sets not the sets joined, " + this.partsDiffered + " class parts differed" : "");
+            this.partsDiffered = 0;
             this.unjoined = 0;
         }
     }
