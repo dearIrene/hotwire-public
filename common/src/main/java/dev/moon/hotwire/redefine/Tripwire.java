@@ -703,6 +703,7 @@ public final class Tripwire {
         }
         boolean interrupted = false;
         long look = JOIN_LOOK_MILLIS;
+        long began = System.nanoTime();
         try {
             while (gate.getCount() > 0 && !exiting) {
                 try {
@@ -715,6 +716,7 @@ public final class Tripwire {
                     interrupted = true;
                 }
             }
+            MissedRuns.skip(System.nanoTime() - began);
             return true;
         } finally {
             waiting.remove(thread);
