@@ -4,7 +4,10 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.Handle;
+import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
@@ -40,9 +43,12 @@ public final class StaticRecomputation {
     }
 
     public static List<String> findMadeWith(byte[] launched, String mod) {
+        String merged = "$" + mod + "$";
+        if (!isSetUpCalling(launched, merged)) {
+            return List.of();
+        }
         ClassNode node = RetainedInitializers.read(launched);
         List<String> stored = findStored(node);
-        String merged = "$" + mod + "$";
         List<String> made = new ArrayList<>();
         for (String key : stored) {
             InsnList slice = FieldInitializers.findStaticSlices(node.name, node, Set.of(key)).get(key);
@@ -51,6 +57,33 @@ public final class StaticRecomputation {
             }
         }
         return made;
+    }
+
+    static boolean isSetUpCalling(byte[] launched, String merged) {
+        boolean[] found = {false};
+        new ClassReader(launched).accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String descriptor, String signature,
+                    String[] exceptions) {
+                return !name.equals("<clinit>") ? null : new MethodVisitor(Opcodes.ASM9) {
+                    @Override
+                    public void visitMethodInsn(int opcode, String owner, String called, String calledDescriptor,
+                            boolean isInterface) {
+                        found[0] |= called.contains(merged);
+                    }
+
+                    @Override
+                    public void visitInvokeDynamicInsn(String called, String calledDescriptor, Handle bootstrap,
+                            Object... arguments) {
+                        found[0] |= called.contains(merged);
+                        for (Object argument : arguments) {
+                            found[0] |= argument instanceof Handle handle && handle.getName().contains(merged);
+                        }
+                    }
+                };
+            }
+        }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        return found[0];
     }
 
     private static List<String> findStored(ClassNode node) {

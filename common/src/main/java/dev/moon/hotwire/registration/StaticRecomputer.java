@@ -61,12 +61,17 @@ final class StaticRecomputer {
         Set<String> generated = Set.copyOf(this.generatedBy.apply(mod));
         for (String target : targets) {
             Class<?> owner = loaded.get(target);
-            byte[] launched = owner == null ? null : this.rebuilder.launchBytes(target);
-            byte[] running = owner == null ? null : this.rebuilder.getLoadedBytes().findKnown(owner);
-            if (owner == null || launched == null || running == null || !others.test(owner)) {
+            if (owner == null || !others.test(owner)) {
                 continue;
             }
-            for (String key : StaticRecomputation.findMadeWith(launched, mod)) {
+            byte[] launched = this.rebuilder.launchBytes(target);
+            List<String> keys = launched == null ? List.of() : StaticRecomputation.findMadeWith(launched, mod);
+
+            byte[] running = keys.isEmpty() ? null : this.rebuilder.getLoadedBytes().findKnown(owner);
+            if (running == null) {
+                continue;
+            }
+            for (String key : keys) {
                 FieldSlots.Slot field = Fields.getDeclared(owner).stream()
                         .filter(one -> key.equals(one.getName() + one.getType().descriptorString())).findFirst()
                         .orElse(null);
