@@ -8,7 +8,14 @@ public final class LibFixed {
     @SuppressWarnings("NonFinalStaticField")
     public static List<Object> records = List.of();
 
+    @SuppressWarnings("NonFinalStaticField")
+    public static List<Object> enums = List.of();
+
     public static final Map<String, Object> BY_NAME = new HashMap<>();
+
+    public enum LibEnum {
+        ONE
+    }
 
     private LibFixed() {
     }
