@@ -292,8 +292,8 @@ final class ElementOwners {
         }
     }
 
-    boolean isRecordOfAnother(Object item) {
-        return this.findRegisteredBy(item) != null;
+    @Nullable String findRecordOfAnother(Object item) {
+        return this.findRegisteredBy(item);
     }
 
     private @Nullable String findRegisteredBy(Object item) {

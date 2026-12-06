@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -13,6 +14,7 @@ final class WalkReport {
     private static final Logger LOGGER = LoggerFactory.getLogger(WalkReport.class);
     private static final long SLOW_MILLIS = 100;
     private static final int SLOWEST_NAMED = 8;
+    private static final int OWN_KINDS_NAMED = 30;
 
     private final PriorityQueue<Map.Entry<Long, String>> slowest = new PriorityQueue<>(Map.Entry.comparingByKey());
 
@@ -63,11 +65,11 @@ final class WalkReport {
         }
     }
 
-    void countOwnRecord(Class<?> type, boolean records, long nanos) {
+    void countOwnRecord(@Nullable String record, long nanos) {
         this.ownAsked++;
         this.ownAskedNanos += nanos;
-        if (records) {
-            this.ownRecording.merge(type.getName(), 1, Integer::sum);
+        if (record != null) {
+            this.ownRecording.merge(record, 1, Integer::sum);
         }
     }
 
@@ -96,10 +98,10 @@ final class WalkReport {
                     this.unfiled);
             if (this.ownAsked > 0) {
                 LOGGER.info("[Hotwire] own elements left in place that a hold would take for a mod they record: {} of"
-                        + " {}, asked in {} ms; by class {}", this.ownRecording.values().stream()
+                        + " {}, asked in {} ms; by kind {}", this.ownRecording.values().stream()
                         .mapToInt(Integer::intValue).sum(), this.ownAsked, this.ownAskedNanos / 1_000_000,
                         this.ownRecording.entrySet().stream()
-                                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(SLOWEST_NAMED)
+                                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(OWN_KINDS_NAMED)
                                 .map(entry -> entry.getKey() + " " + entry.getValue()).toList());
             }
             LOGGER.info("[Hotwire] objects looked into for a wrapper in a field: {}, and {} passed by by their fields'"
