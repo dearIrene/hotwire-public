@@ -113,6 +113,7 @@ import dev.moon.hotwire.update.UpdateFolders;
 import dev.moon.hotwire.update.UpdateQueue;
 import dev.moon.hotwire.update.UpdateSupport;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.nio.file.FileSystems;
@@ -469,7 +470,12 @@ final class EngineStart {
             };
             Fields.readWith(classes::isLoadedNamed, type -> {
                 byte[] known = running.apply(type);
-                return known != null || type.isHidden() ? known : classes.readOriginalBytes(Type.getInternalName(type));
+                if (known != null || type.isHidden()) {
+                    return known;
+                }
+
+                return isOfJdkOrLauncher(type) ? readOwnFile(type)
+                        : classes.readOriginalBytes(Type.getInternalName(type));
             }, new FieldFacts(new ClassFacts(loadedBytes, Owners::findCodeJar, classes::isReadAsFiled,
                     () -> CacheStore.open(CacheLimit.findCacheFolder().resolve("statics"), "statics", ClassFacts.CAP)),
                     running), classes::findLoadedNamed);
@@ -550,6 +556,21 @@ final class EngineStart {
         engine.getTasks().run("Prism's notes", PrismIndex::putBackUnused);
         laps.endLap("crash guards and notices");
         return engine;
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private static boolean isOfJdkOrLauncher(Class<?> type) {
+        ClassLoader defining = type.getClassLoader();
+        return defining == null || defining == ClassLoader.getPlatformClassLoader()
+                || defining == ClassLoader.getSystemClassLoader();
+    }
+
+    private static byte @Nullable [] readOwnFile(Class<?> type) {
+        try (InputStream in = type.getResourceAsStream("/" + Type.getInternalName(type) + ".class")) {
+            return in == null ? null : in.readAllBytes();
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private static boolean isGameOrServerThread() {
