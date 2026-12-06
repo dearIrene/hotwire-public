@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 
 record LoadedClasses(Map<String, Class<?>> byName, Map<String, Set<String>> used,
-        Map<String, List<Class<?>>> classesOf) {
+        Map<String, List<Class<?>>> classesOf, int kept) {
     static final String NESTED = "nested:";
 
     record Kind(String internal, @Nullable String mod, @Nullable String group) {
@@ -37,12 +37,13 @@ record LoadedClasses(Map<String, Class<?>> byName, Map<String, Set<String>> used
         Map<String, Class<?>> loaded = HashMap.newHashMap(all.length);
         Map<String, Set<String>> used = new HashMap<>();
         Map<String, List<Class<?>>> classesOf = new HashMap<>();
+        int kept = 0;
         for (Class<?> type : all) {
-            Kind kind = type.isArray() || type.isPrimitive() || type.isHidden() ? null
-                    : Owners.findScanned(type, LoadedClasses::makeKind);
+            Kind kind = !isRead(type) ? null : Owners.findScanned(type, LoadedClasses::makeKind);
             if (kind == null) {
                 continue;
             }
+            kept++;
             loaded.put(kind.internal(), type);
             if (kind.group() != null) {
                 classesOf.computeIfAbsent(kind.group(), any -> new ArrayList<>()).add(type);
@@ -51,6 +52,20 @@ record LoadedClasses(Map<String, Class<?>> byName, Map<String, Set<String>> used
                 used.computeIfAbsent(kind.mod(), any -> new HashSet<>()).addAll(usedBy.apply(type, kind.internal()));
             }
         }
-        return new LoadedClasses(loaded, used, classesOf);
+        return new LoadedClasses(loaded, used, classesOf, kept);
+    }
+
+    static int countKept(Class<?>[] all) {
+        int kept = 0;
+        for (Class<?> type : all) {
+            if (isRead(type)) {
+                kept++;
+            }
+        }
+        return kept;
+    }
+
+    private static boolean isRead(Class<?> type) {
+        return !type.isArray() && !type.isPrimitive() && !type.isHidden();
     }
 }

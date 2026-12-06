@@ -517,8 +517,8 @@ public final class FieldReferences {
     private LoadedClasses peekAhead(Collection<String> mods) {
         EarlyScan ahead = this.scanAhead;
         long[] counts = countLoads();
-        if (ahead != null && ahead.mods().containsAll(mods) && ahead.loaded() == counts[0]
-                && ahead.unloaded() == counts[1]) {
+        if (ahead != null && this.isStillWhole(ahead, mods, counts)) {
+            this.scanAhead = new EarlyScan(ahead.mods(), ahead.scan(), counts[0], counts[1]);
             return ahead.scan();
         }
         EarlyScan made = new EarlyScan(Set.copyOf(mods), this.findLoaded(mods), counts[0], counts[1]);
@@ -529,12 +529,16 @@ public final class FieldReferences {
     private LoadedClasses findLoadedAhead(Collection<String> mods) {
         EarlyScan ahead = this.scanAhead;
         this.scanAhead = null;
-        long[] counts = countLoads();
-        if (ahead != null && ahead.mods().containsAll(mods) && ahead.loaded() == counts[0]
-                && ahead.unloaded() == counts[1]) {
+        if (ahead != null && this.isStillWhole(ahead, mods, countLoads())) {
             return ahead.scan();
         }
         return this.findLoaded(mods);
+    }
+
+    private boolean isStillWhole(EarlyScan ahead, Collection<String> mods, long[] counts) {
+        return ahead.mods().containsAll(mods) && ahead.unloaded() == counts[1]
+                && (ahead.loaded() == counts[0]
+                        || LoadedClasses.countKept(LoadedClassList.of(this.instrumentation)) == ahead.scan().kept());
     }
 
     private static long[] countLoads() {
