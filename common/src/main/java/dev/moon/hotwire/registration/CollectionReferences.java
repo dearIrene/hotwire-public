@@ -59,6 +59,8 @@ final class CollectionReferences implements FixedLists.Walk {
 
     private @Nullable Object collecting;
 
+    private @Nullable Set<Object> wrapping;
+
     private final CheckReport checkReport = new CheckReport();
     private ElementTakes.@Nullable Answers lastAnswered;
 
@@ -488,19 +490,30 @@ final class CollectionReferences implements FixedLists.Walk {
         }
 
         Set<Object> looked = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<Object> read = new ArrayList<>(holders.size());
+        Set<Object> wrapped = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Object holder : holders) {
-            ElementLook.stopIfAsked();
-            if (!looked.add(holder) || ElementLook.isLeftToOthers(holder)) {
-                continue;
-            }
-            long holderBegan = System.nanoTime();
-            if (this.owners.findOwnerAmong(holder) == null) {
-                this.lookInto(holder);
+            if (looked.add(holder) && !ElementLook.isLeftToOthers(holder)
+                    && this.owners.findOwnerAmong(holder) == null) {
+                read.add(holder);
                 if (CollectionParts.isGameObject(holder)) {
-                    this.noteWrappedInside(holder, LookRoots.WRAPPED_STEPS);
+                    wrapped.add(holder);
                 }
             }
-            this.report.timeHolder(holder.getClass(), holderBegan);
+        }
+        this.wrapping = wrapped;
+        try {
+            for (Object holder : read) {
+                ElementLook.stopIfAsked();
+                long holderBegan = System.nanoTime();
+                this.lookInto(holder);
+                if (wrapped.contains(holder)) {
+                    this.noteWrappedInside(holder, LookRoots.WRAPPED_STEPS);
+                }
+                this.report.timeHolder(holder.getClass(), holderBegan);
+            }
+        } finally {
+            this.wrapping = null;
         }
         this.report.time(holdersBegan, holders.size() + " game objects");
         long handedBegan = System.nanoTime();
@@ -1342,7 +1355,10 @@ final class CollectionReferences implements FixedLists.Walk {
             }
             String mod = Owners.findModOrShipper(value.getClass());
             if (mod == null && steps > 1 && !Wrappers.isOfAnotherMod(value.getClass()) && this.visit(value)) {
-                this.noteWrappedInside(value, steps - 1);
+                Set<Object> holders = this.wrapping;
+                if (holders == null || !holders.contains(value)) {
+                    this.noteWrappedInside(value, steps - 1);
+                }
                 continue;
             }
             if (mod == null || !this.owners.isAmong(mod)) {
