@@ -357,7 +357,7 @@ final class SwitchRequests {
 
             String said = (result.map(done -> PlayerMessages.describe(done.result(), this.installed::nameOf)
                     + PlayerMessages.describe(done.check()) + PlayerMessages.describeFaults(done.result(), faults))
-                    .orElse(notOpened.isEmpty() ? Lang.get("hotwire.reopen.world_open_again") : "")
+                    .orElse(notOpened.isEmpty() && !byPlayer ? Lang.get("hotwire.reopen.world_open_again") : "")
                     + (byPlayer ? "" : brought.stream().filter(added -> !(added instanceof ModAdder.Result.Added))
                             .map(added -> " " + ModAdder.describe(added)).collect(Collectors.joining()))
                     + (notOpened.isEmpty() ? "" : " " + Lang.get("hotwire.reopen.not_reopened", notOpened))).strip();
@@ -367,9 +367,10 @@ final class SwitchRequests {
                     ? FailureReports.isUnplanned(failed.cause()) : done.faults().size() > 0).orElse(false)) {
                 FailureReports.report(this.engine, Lang.get("hotwire.report.file.switch_failed"), said, !byPlayer);
             }
-            if (byPlayer) {
+
+            if (byPlayer && !said.isEmpty()) {
                 this.say.show(said, bad, "");
-            } else {
+            } else if (!byPlayer) {
                 LOGGER.info("[Hotwire] for the mod that asked: {}", said);
             }
 
