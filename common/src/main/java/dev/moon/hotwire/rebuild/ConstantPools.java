@@ -11,6 +11,7 @@ import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -218,26 +219,34 @@ public final class ConstantPools {
         }
     }
 
-    @SuppressWarnings("ReferenceEquality")
     public boolean namesField(Class<?> type, Map<String, Set<String>> fieldsByOwner) {
+        return this.namesField(type, fieldsByOwner.isEmpty() ? Asked.NONE : this.ask(fieldsByOwner));
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    public boolean namesField(Class<?> type, Asked asked) {
         Object known = this.owners.get(type);
         Object now = this.readOwners(type, known);
         if (now == null) {
-            return this.readsField(type, fieldsByOwner);
+            return this.readsField(type, asked.fieldsByOwner());
         }
         if (now != known) {
             this.owners.put(type, now);
         }
-        boolean named = false;
-        for (String owner : fieldsByOwner.keySet()) {
-            Integer id = this.findAskedId(owner);
-            named |= id != null && Owners.has(now, id);
-        }
-        return named && this.readsField(type, fieldsByOwner);
+        return Owners.hasAny(now, asked.ids()) && this.readsField(type, asked.fieldsByOwner());
     }
 
-    private @Nullable Integer findAskedId(String internalName) {
-        return this.ids.get(this.asked.computeIfAbsent(internalName, ConstantPools::toBinaryName));
+    public Asked ask(Map<String, Set<String>> fieldsByOwner) {
+        BitSet numbers = new BitSet();
+        for (String owner : fieldsByOwner.keySet()) {
+            numbers.set(this.ids.computeIfAbsent(this.asked.computeIfAbsent(owner, ConstantPools::toBinaryName),
+                    each -> this.ids.size()));
+        }
+        return new Asked(fieldsByOwner, numbers);
+    }
+
+    public record Asked(Map<String, Set<String>> fieldsByOwner, BitSet ids) {
+        static final Asked NONE = new Asked(Map.of(), new BitSet());
     }
 
     private static String toBinaryName(String internalName) {
@@ -276,13 +285,25 @@ public final class ConstantPools {
             };
         }
 
-        static boolean has(Object owners, int id) {
-            return switch (owners) {
-                case Long one -> (one & NONE) == id;
-                case char[] small -> id <= Character.MAX_VALUE
-                        && Arrays.binarySearch(small, 1, small.length, (char) id) >= 0;
-                default -> Arrays.binarySearch((int[]) owners, 1, ((int[]) owners).length, id) >= 0;
-            };
+        static boolean hasAny(Object owners, BitSet ids) {
+            if (owners instanceof Long one) {
+                return (one & NONE) != NONE && ids.get((int) (one & NONE));
+            }
+            if (owners instanceof char[] small) {
+                for (int at = 1; at < small.length; at++) {
+                    if (ids.get(small[at])) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            int[] large = (int[]) owners;
+            for (int at = 1; at < large.length; at++) {
+                if (ids.get(large[at])) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 

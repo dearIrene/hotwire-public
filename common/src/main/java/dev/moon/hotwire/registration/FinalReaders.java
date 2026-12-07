@@ -79,8 +79,9 @@ final class FinalReaders {
         if (pools != null && !byClass.isEmpty()) {
             Class<?>[] loaded = LoadedClassList.of(instrumentation);
             Map<String, Set<String>> fields = findNamedThrough(byClass, loaded);
+            ConstantPools.Asked asked = pools.ask(fields);
             readers.addAll(Arrays.<Class<?>>stream(loaded).parallel()
-                    .filter(type -> isRead(type, game, instrumentation) && pools.namesField(type, fields))
+                    .filter(type -> isRead(type, game, instrumentation) && pools.namesField(type, asked))
                     .toList());
         }
         long found = System.nanoTime();
