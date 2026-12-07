@@ -339,7 +339,7 @@ public final class ModAdder {
                     widened, onLoaded));
         }
         if (decision instanceof AddDecision.Reopen reopen) {
-            boolean leaves = Games.getNow().isWorldLeftOnly();
+            boolean leaves = this.game.isWorldLeftOnly();
             Optional<String> cannot = leaves ? Optional.empty() : Games.getNow().findReopenRefusal();
             if (cannot.isPresent()) {
                 return makeRefusal(name, version, cannot.get());
@@ -537,6 +537,20 @@ public final class ModAdder {
         }
     }
 
+    public static boolean isStartedByOneOf(List<ModManifest> manifests) {
+        if (manifests.size() < 2) {
+            return false;
+        }
+        ModManifest last = manifests.getLast();
+        Set<String> keys = last.entrypoints().keySet();
+        if (keys.isEmpty() || keys.stream().anyMatch(STARTS::contains)) {
+            return false;
+        }
+        Set<String> needed = last.getRelation(ModManifest.Relation.DEPENDS).keySet();
+        return manifests.subList(0, manifests.size() - 1).stream().anyMatch(other -> needed.contains(other.id())
+                && other.entrypoints().keySet().stream().anyMatch(STARTS::contains));
+    }
+
     private @Nullable Part findStartedByAnother(Map<String, Part> parts) {
         for (Part part : parts.values()) {
             ModManifest manifest = part.jar().manifest();
@@ -565,7 +579,7 @@ public final class ModAdder {
             case AddDecision.Reopen reopen -> {
                 String name = parts.values().stream().reduce((first, second) -> second).orElseThrow().jar()
                         .manifest().name();
-                yield new Result.Refused(Games.getNow().isWorldLeftOnly() ? Lang.get("hotwire.add.use_leave", name)
+                yield new Result.Refused(this.game.isWorldLeftOnly() ? Lang.get("hotwire.add.use_leave", name)
                         : reopen.content().isEmpty() ? Lang.get("hotwire.add.starts_use_reopen", name)
                         : Lang.get("hotwire.add.makes_use_reopen", name, String.join(", ", reopen.content())), false,
                         true);
@@ -689,10 +703,6 @@ public final class ModAdder {
                         widener.get());
             }
         }
-        Part hosted = this.findStartedByAnother(parts);
-        if (hosted != null) {
-            return new AddDecision.Later(Lang.get("hotwire.add.later.hosted", hosted.jar().manifest().name()));
-        }
         SwitchPlan plan = AddDependencies.planOn(this.engine.makePlannerFor(this.engine.makeGraphWith(jars), false,
                         findIds(jars)),
                 jars,
@@ -715,6 +725,11 @@ public final class ModAdder {
                 return new AddDecision.Later(Lang.get("hotwire.add.later.library", name),
                         missing.get() + ": " + cannot.get());
             }
+        }
+
+        Part hosted = this.findStartedByAnother(parts);
+        if (hosted != null) {
+            return new AddDecision.Later(Lang.get("hotwire.add.later.hosted", hosted.jar().manifest().name()));
         }
         if (this.engine.isInWorld()) {
             if (jarPaths.size() > 1) {

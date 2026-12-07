@@ -1294,6 +1294,10 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         return this.stores.findShown();
     }
 
+    void addWith(Path jar, List<Path> with) {
+        this.changes.addWith(jar, with);
+    }
+
     void addTogether(List<Path> jars, Runnable otherwise, Runnable then) {
         this.jars.addTogether(jars, otherwise, then);
     }

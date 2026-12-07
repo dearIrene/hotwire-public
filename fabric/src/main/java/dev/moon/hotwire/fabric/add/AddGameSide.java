@@ -76,4 +76,9 @@ public final class AddGameSide implements AddGame {
     public MixinCopy.Decorations readDecorations(List<ModJar> jars) {
         return MixinConfigs.readDecorations(ModMixins.readAll(jars));
     }
+
+    @Override
+    public boolean isWorldLeftOnly() {
+        return WorldReopen.isLeftOnly();
+    }
 }

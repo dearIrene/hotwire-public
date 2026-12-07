@@ -15,9 +15,11 @@ import dev.moon.hotwire.update.UpdatePreview;
 import dev.moon.hotwire.update.UpdateSupport;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -35,6 +37,8 @@ public final class ModChanges {
 
     private final NextStartQueue later;
 
+    private final Map<Path, List<Path>> comingWith = new ConcurrentHashMap<>();
+
     public ModChanges(@Nullable JvmParts parts, String refusal, InstalledMods installed, Tasks tasks,
             NextStartQueue later) {
         this.parts = parts;
@@ -50,7 +54,19 @@ public final class ModChanges {
             return new ModAdder.Result.Refused(this.refusal);
         }
         ModAdder.Result back = ready.adds().restoreDeleted(jar, ids -> ready.runner().turnOn(ids).result());
-        return back != null ? back : ready.adds().add(jar, this.installed::nameOf);
+        List<Path> with = this.comingWith.getOrDefault(jar, List.of());
+        return back != null ? back : with.isEmpty() ? ready.adds().add(jar, this.installed::nameOf)
+                : ready.adds().addTogether(this.withComing(jar, with), this.installed::nameOf);
+    }
+
+    public void addWith(Path jar, List<Path> with) {
+        this.comingWith.put(jar, List.copyOf(with));
+    }
+
+    private List<Path> withComing(Path jar, List<Path> with) {
+        List<Path> all = new ArrayList<>(with);
+        all.add(jar);
+        return all;
     }
 
     public ModAdder.@Nullable Result addTogetherNow(List<Path> jars) {
@@ -100,6 +116,12 @@ public final class ModChanges {
     }
 
     public ModAdder.Result queueAdd(Path jar) {
+        for (Path with : this.comingWith.getOrDefault(jar, List.of())) {
+            ModAdder.Result queued = this.queueAdd(with);
+            if (!(queued instanceof ModAdder.Result.Queued)) {
+                return queued;
+            }
+        }
         JvmParts ready = this.parts;
         if (ready == null) {
             return this.later.queue(jar);
@@ -223,7 +245,7 @@ public final class ModChanges {
     }
 
     public CompletableFuture<AddPreview> dryRunAdd(Path jar) {
-        return this.dryRunAdd(jar, List.of());
+        return this.dryRunAdd(jar, this.comingWith.getOrDefault(jar, List.of()));
     }
 
     public CompletableFuture<AddPreview> dryRunAdd(Path jar, List<Path> with) {

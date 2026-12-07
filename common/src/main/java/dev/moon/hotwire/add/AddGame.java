@@ -52,4 +52,8 @@ public interface AddGame {
             BiFunction<ModAdder.Result.Added, String, ModAdder.Result> takeBack);
 
     MixinCopy.Decorations readDecorations(List<ModJar> jars);
+
+    default boolean isWorldLeftOnly() {
+        return false;
+    }
 }
