@@ -105,7 +105,7 @@ extensions.configure<net.fabricmc.loom.api.LoomGradleExtensionAPI> {
 }
 
 tasks.named<ProcessResources>("processResources") {
-    val range = if (minecraft.startsWith("1.")) minecraft else "~$minecraft"
+    val range = if (minecraft.startsWith("1.")) minecraft else if (minecraft == "26.4") ">=26.4-alpha <26.5" else "~$minecraft"
     val expanded = mapOf("version" to version.toString(), "minecraft" to range, "java" to javaVersion.toString(),
             "commit" to commit, "dirty" to dirty.toString(), "committed" to committed)
     inputs.properties(expanded)
