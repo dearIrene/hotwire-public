@@ -22,11 +22,15 @@ import dev.moon.hotwire.update.UpdateOffer;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.Callable;
@@ -299,8 +303,31 @@ public final class ModStore {
     }
 
     static ModrinthClient.Version pickNeeded(List<ModrinthClient.Version> versions, @Nullable String named) {
-        return versions.stream().filter(version -> version.id().equals(named)).findFirst()
-                .orElseGet(versions::getFirst);
+        Optional<ModrinthClient.Version> asked = versions.stream().filter(version -> version.id().equals(named))
+                .findFirst();
+        if (asked.isPresent()) {
+            return asked.get();
+        }
+        ModrinthClient.Version newest = versions.getFirst();
+        for (String kind : List.of("release", "beta")) {
+            Optional<ModrinthClient.Version> steady = versions.stream().filter(version -> version.type().equals(kind))
+                    .findFirst();
+            if (steady.isPresent() && !isStale(steady.get(), newest)) {
+                return steady.get();
+            }
+        }
+        return newest;
+    }
+
+    static final Duration STALE = Duration.ofDays(60);
+
+    private static boolean isStale(ModrinthClient.Version version, ModrinthClient.Version newest) {
+        try {
+            return Duration.between(Instant.parse(version.published()), Instant.parse(newest.published()))
+                    .compareTo(STALE) > 0;
+        } catch (DateTimeParseException e) {
+            return false;
+        }
     }
 
     private List<ModrinthClient.Version> findNewestNeeded(ModrinthClient asking, String needed,
