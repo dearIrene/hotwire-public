@@ -9,7 +9,6 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MutableCallSite;
 import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -553,15 +552,14 @@ public final class TripwireSites {
 
     private static @Nullable MutableCallSite handed;
 
-    private static final Map<String, Integer> FAILED = new HashMap<>();
+    private static int failed;
 
     private static synchronized Watch makeWatch(String mod) {
         Watch known = WATCHES.get(mod);
         if (known != null) {
             return known;
         }
-        Integer failed = FAILED.get(mod);
-        String holder = nameHolder(mod) + (failed == null ? "" : "$" + failed);
+        String holder = nameHolder(mod) + (failed == 0 ? "" : "$" + failed);
         boolean made = false;
         try {
             MethodHandles.Lookup lookup = MethodHandles.lookup();
@@ -577,7 +575,7 @@ public final class TripwireSites {
         } finally {
             handed = null;
             if (!made) {
-                FAILED.merge(mod, 1, Integer::sum);
+                failed++;
             }
         }
     }
