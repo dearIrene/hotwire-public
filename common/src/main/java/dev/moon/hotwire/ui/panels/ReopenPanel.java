@@ -89,12 +89,13 @@ public final class ReopenPanel extends Sheet {
                         offer.closes() ? Palette.BAD : offer.nextStart() ? Palette.WARN : Palette.ON).wrap(),
                 Kit.text(shared, Palette.WARN).wrap().show(!shared.isEmpty()),
                 Kit.dim(Lang.get("hotwire.reopen.backup_line")).wrap().show(offer.isReopening() && backupWanted),
-                Kit.dim(thereLine).wrap().show(many));
+
+                Kit.text(thereLine, Palette.WARN).wrap().show(many));
         this.buttons.clear().with(Kit.push(Lang.get(backupWanted ? "hotwire.reopen.backup_on"
                 : "hotwire.reopen.backup_off"), () -> {
                     backupWanted = !backupWanted;
                     this.fill(offer);
-                }).show(offer.isReopening()),
+                }).ink(backupWanted ? Palette.GOOD : Palette.WARN).show(offer.isReopening()),
                 Kit.push(Lang.get("hotwire.reopen.open_backups"), this.openCopies).show(many),
                 Kit.space(),
                 this.setLead(Kit.lead(Lang.get(findConfirmKey(offer)),
