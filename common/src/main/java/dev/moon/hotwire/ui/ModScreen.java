@@ -564,6 +564,16 @@ public final class ModScreen implements JarHost {
         return true;
     }
 
+    @Override
+    public void onJarFetched(Path jar, boolean update) {
+        this.closeStorePage();
+        if (update || this.game.canUpdate(jar)) {
+            this.updatePanel.read(jar, this.game.dryRunUpdate(jar), false);
+        } else {
+            this.addPanel.read(jar, this.game.dryRunAdd(jar), false);
+        }
+    }
+
     void onJarToAdd(Path jar) {
         if (this.game.canUpdate(jar)) {
             this.onJarToUpdate(jar);
