@@ -12,6 +12,7 @@ import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.LabelNode;
+import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.LineNumberNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -23,6 +24,8 @@ import org.objectweb.asm.tree.analysis.SourceInterpreter;
 import org.objectweb.asm.tree.analysis.SourceValue;
 
 final class ValueHooks {
+    private static final String REACHED_VALUES = Type.getInternalName(ReachedValues.class);
+
     private ValueHooks() {
     }
 
@@ -39,7 +42,13 @@ final class ValueHooks {
             value.add(new VarInsnNode(Opcodes.ALOAD, 0));
             value.add(new FieldInsnNode(Opcodes.GETFIELD, put.owner, put.name, put.desc));
         } else if (!addComputed(node, moment, call, arguments[0], finals, value)) {
-            return null;
+            InsnList reached = new InsnList();
+            reached.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            reached.add(new LdcInsnNode(call.name));
+            reached.add(new LdcInsnNode(call.desc));
+            reached.add(new MethodInsnNode(Opcodes.INVOKESTATIC, REACHED_VALUES, "replay",
+                    "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)V", false));
+            return reached;
         }
         InsnList insns = new InsnList();
         if (call.getOpcode() != Opcodes.INVOKESTATIC) {
