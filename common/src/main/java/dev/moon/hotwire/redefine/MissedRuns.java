@@ -6,9 +6,12 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.lang.reflect.Method;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.ThreadPoolExecutor;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,16 +29,26 @@ final class MissedRuns {
     private MissedRuns() {
     }
 
-    static void skip(long waitedNanos) {
+    static void skip(String mod, long waitedNanos) {
         Reach found = waitedNanos > 0 ? findReach() : null;
         if (found == null) {
             return;
         }
         try {
-            Optional<StackWalker.StackFrame> run = found.frames().walk(frames -> frames
-                    .filter(frame -> frame.getDeclaringClass() == found.task() && frame.getMethodName().equals("run"))
-                    .findFirst());
-            Object task = run.isPresent() ? findThis(found, run.get()) : null;
+            List<StackWalker.StackFrame> marks = found.frames().walk(frames -> frames
+                    .filter(frame -> (frame.getDeclaringClass() == found.task() && frame.getMethodName().equals("run"))
+                            || (frame.getDeclaringClass() == ThreadPoolExecutor.class
+                            && frame.getMethodName().equals("runWorker")))
+                    .toList());
+            Object task = null;
+            for (StackWalker.StackFrame mark : marks) {
+                Object receiver = findThis(found, mark);
+                if (mark.getDeclaringClass() == found.task() && found.task().isInstance(receiver)) {
+                    task = receiver;
+                } else if (receiver instanceof ScheduledThreadPoolExecutor pool) {
+                    runLateOnce(found, pool, mod);
+                }
+            }
 
             if (task != null && (long) found.period().get(task) > 0) {
                 found.time().getAndAdd(task, waitedNanos);
@@ -46,10 +59,33 @@ final class MissedRuns {
         }
     }
 
+    private static void runLateOnce(Reach found, ScheduledThreadPoolExecutor pool, String mod) {
+        if (!mod.equals(TripwireSites.findModOfClass(pool.getClass().getName().replace('.', '/')))) {
+            return;
+        }
+        BlockingQueue<Runnable> queue = pool.getQueue();
+        long now = System.nanoTime();
+        int moved = 0;
+        for (Runnable queued : queue.toArray(new Runnable[0])) {
+            if (!found.task().isInstance(queued)) {
+                continue;
+            }
+            long period = (long) found.period().get(queued);
+            if (period > 0 && now - (long) found.time().get(queued) >= period && queue.remove(queued)) {
+                found.time().set(queued, now);
+                queue.add(queued);
+                moved++;
+            }
+        }
+        if (moved > 0) {
+            LOGGER.debug("[Hotwire] {} of {}'s tasks on a fixed rate, a period or more late, run once now", moved, mod);
+        }
+    }
+
     private static @Nullable Object findThis(Reach found, StackWalker.StackFrame frame) {
         try {
             Object[] values = (Object[]) found.values().invoke(frame);
-            return values.length > 0 && found.task().isInstance(values[0]) ? values[0] : null;
+            return values.length > 0 ? values[0] : null;
         } catch (ReflectiveOperationException | RuntimeException e) {
             return null;
         }

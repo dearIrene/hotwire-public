@@ -716,7 +716,7 @@ public final class Tripwire {
                     interrupted = true;
                 }
             }
-            MissedRuns.skip(System.nanoTime() - began);
+            MissedRuns.skip(mod, System.nanoTime() - began);
             return true;
         } finally {
             waiting.remove(thread);
