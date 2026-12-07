@@ -9,9 +9,11 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MutableCallSite;
 import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -50,7 +52,9 @@ public final class TripwireSites {
     public static final MethodHandle ON = MethodHandles.constant(Boolean.class, false);
     private static final MethodHandle OFF_TARGET = MethodHandles.constant(Boolean.class, true);
 
-    static final boolean CALLED = !System.getProperty("java.vm.info", "").contains("interpreted mode");
+    private static final String VM = System.getProperty("java.vm.name", "");
+    static final boolean CALLED = !System.getProperty("java.vm.info", "").contains("interpreted mode")
+            && (VM.contains("HotSpot") || VM.contains("OpenJDK"));
 
     static final String CHECK = "check";
     static final String GATE = "gate";
@@ -488,8 +492,13 @@ public final class TripwireSites {
                 : new FieldInsnNode(Opcodes.GETSTATIC, holder, OFF, "Z");
     }
 
-    public static MutableCallSite makeSite() {
-        return new MutableCallSite(ON);
+    static MutableCallSite makeSite() {
+        MutableCallSite made = new MutableCallSite(ON);
+        handed = made;
+        return made;
+    }
+
+    public static void prepare() {
     }
 
     private static boolean hasSite(MethodNode method) {
@@ -534,24 +543,42 @@ public final class TripwireSites {
 
     private static Watch findWatch(String mod) {
         Watch known = WATCHES.get(mod);
-        return known != null ? known : makeWatch(mod);
+        if (known != null) {
+            return known;
+        }
+
+        Objects.requireNonNull(Watch.class);
+        return makeWatch(mod);
     }
+
+    private static @Nullable MutableCallSite handed;
+
+    private static final Map<String, Integer> FAILED = new HashMap<>();
 
     private static synchronized Watch makeWatch(String mod) {
         Watch known = WATCHES.get(mod);
         if (known != null) {
             return known;
         }
-        String holder = nameHolder(mod);
+        Integer failed = FAILED.get(mod);
+        String holder = nameHolder(mod) + (failed == null ? "" : "$" + failed);
+        boolean made = false;
         try {
             MethodHandles.Lookup lookup = MethodHandles.lookup();
-            Class<?> made = lookup.defineClass(makeHolder(holder, mod));
-            Watch watch = new Watch(holder, lookup.findStaticVarHandle(made, OFF, boolean.class),
-                    (MutableCallSite) made.getField(SITE).get(null));
+            Class<?> type = lookup.defineClass(makeHolder(holder, mod));
+            lookup.ensureInitialized(type);
+            Watch watch = new Watch(holder, lookup.findStaticVarHandle(type, OFF, boolean.class),
+                    Objects.requireNonNull(handed));
             WATCHES.put(mod, watch);
+            made = true;
             return watch;
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
+        } finally {
+            handed = null;
+            if (!made) {
+                FAILED.merge(mod, 1, Integer::sum);
+            }
         }
     }
 
@@ -580,8 +607,10 @@ public final class TripwireSites {
                 "Ljava/lang/invoke/MethodHandle;");
     }
 
+    private static final String TRIPWIRE = "dev/moon/hotwire/redefine/Tripwire";
+    private static final String DUE = "dev/moon/hotwire/redefine/DueCoroutines";
+
     private static byte[] makeHolder(String holder, String mod) {
-        String tripwire = Type.getInternalName(Tripwire.class);
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         writer.visit(Opcodes.V21, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER, holder, null,
                 "java/lang/Object", null);
@@ -637,21 +666,21 @@ public final class TripwireSites {
         MethodVisitor hit = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, HIT, "()V", null, null);
         hit.visitCode();
         hit.visitLdcInsn(mod);
-        hit.visitMethodInsn(Opcodes.INVOKESTATIC, tripwire, "hit", "(Ljava/lang/String;)V", false);
+        hit.visitMethodInsn(Opcodes.INVOKESTATIC, TRIPWIRE, "hit", "(Ljava/lang/String;)V", false);
         hit.visitInsn(Opcodes.RETURN);
         hit.visitMaxs(0, 0);
         hit.visitEnd();
         MethodVisitor skip = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, SKIP, "()Z", null, null);
         skip.visitCode();
         skip.visitLdcInsn(mod);
-        skip.visitMethodInsn(Opcodes.INVOKESTATIC, tripwire, "hitOrSkip", "(Ljava/lang/String;)Z", false);
+        skip.visitMethodInsn(Opcodes.INVOKESTATIC, TRIPWIRE, "hitOrSkip", "(Ljava/lang/String;)Z", false);
         skip.visitInsn(Opcodes.IRETURN);
         skip.visitMaxs(0, 0);
         skip.visitEnd();
         MethodVisitor asked = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, ASKED, "()V", null, null);
         asked.visitCode();
         asked.visitLdcInsn(mod);
-        asked.visitMethodInsn(Opcodes.INVOKESTATIC, tripwire, "enterAsked", "(Ljava/lang/String;)V", false);
+        asked.visitMethodInsn(Opcodes.INVOKESTATIC, TRIPWIRE, "enterAsked", "(Ljava/lang/String;)V", false);
         asked.visitInsn(Opcodes.RETURN);
         asked.visitMaxs(0, 0);
         asked.visitEnd();
@@ -667,7 +696,7 @@ public final class TripwireSites {
         }
         answered.visitJumpInsn(Opcodes.IFEQ, on);
         answered.visitLdcInsn(mod);
-        answered.visitMethodInsn(Opcodes.INVOKESTATIC, tripwire, "leaveAsked", "(Ljava/lang/String;)V", false);
+        answered.visitMethodInsn(Opcodes.INVOKESTATIC, TRIPWIRE, "leaveAsked", "(Ljava/lang/String;)V", false);
         answered.visitLabel(on);
         answered.visitFrame(Opcodes.F_SAME, 0, null, 0, null);
         answered.visitInsn(Opcodes.RETURN);
@@ -679,7 +708,7 @@ public final class TripwireSites {
         defer.visitLdcInsn(mod);
         defer.visitVarInsn(Opcodes.ALOAD, 0);
         defer.visitVarInsn(Opcodes.ALOAD, 1);
-        defer.visitMethodInsn(Opcodes.INVOKESTATIC, Type.getInternalName(DueCoroutines.class), "addDue",
+        defer.visitMethodInsn(Opcodes.INVOKESTATIC, DUE, "addDue",
                 "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", false);
         defer.visitInsn(Opcodes.ARETURN);
         defer.visitMaxs(0, 0);

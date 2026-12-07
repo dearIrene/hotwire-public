@@ -124,7 +124,12 @@ final class LoadTimeBridge implements ClassFileTransformer {
         }
         String mod = HandlerGuards.ENABLED && TripwireSites.isArmedAtLoad() ? TripwireSites.findModOfClass(className)
                 : null;
-        byte[] armed = mod == null ? null : TripwireSites.arm(className, base, mod);
+        byte[] armed = null;
+        try {
+            armed = mod == null ? null : TripwireSites.arm(className, base, mod);
+        } catch (RuntimeException | LinkageError | StackOverflowError e) {
+            LOGGER.debug("[Hotwire] {} loads without its mod's flag: {}", className, e.toString());
+        }
         if (armed != null) {
             base = armed;
             mixed = armed;

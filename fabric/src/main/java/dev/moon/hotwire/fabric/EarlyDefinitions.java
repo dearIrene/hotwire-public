@@ -195,7 +195,7 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                                 armedOnly = made == null ? armed : null;
                                 made = armed;
                             }
-                        } catch (RuntimeException | LinkageError e) {
+                        } catch (RuntimeException | LinkageError | StackOverflowError e) {
                             LOGGER.debug("[Hotwire] {} loads without its mod's flag: {}", name, e.toString());
                         }
                     }
@@ -226,6 +226,7 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             };
 
             found.addTransformer(new OpenGameClasses(game));
+            TripwireSites.prepare();
             found.addTransformer(watcher);
             readEarly();
             reached = new Early(found, watcher, settings, EarlyModsReader.start(fabric, settings));
