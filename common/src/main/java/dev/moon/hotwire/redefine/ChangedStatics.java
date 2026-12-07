@@ -381,6 +381,10 @@ final class ChangedStatics {
                 MethodHandle making = side.findStatic(side.lookupClass(), (changed ? PREFIX : FRESH_PREFIX)
                         + entry.getKey(), MethodType.methodType(field.getType()));
                 Object made = MethodHandleProxies.asInterfaceInstance(Supplier.class, making).get();
+
+                if (isEmptySameKind(old, made)) {
+                    continue;
+                }
                 copyElements(old, made);
                 if (takeStateOf(field, old, made, replaced)) {
                     LOGGER.info("[Hotwire] {}.{} ({}) took in place what the setup the mods give it now made, so what"
@@ -517,6 +521,13 @@ final class ChangedStatics {
         }
         ReplacedStatics.noteInPlace(holder, old, before, parts);
         return true;
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    static boolean isEmptySameKind(@Nullable Object old, @Nullable Object made) {
+        return old != null && made != null && old != made && old.getClass() == made.getClass()
+                && ((made instanceof Collection<?> collection && !(made instanceof Queue<?>) && collection.isEmpty())
+                || (made instanceof Map<?, ?> map && map.isEmpty()));
     }
 
     @SuppressWarnings({"unchecked", "checkstyle:IllegalCatch", "ReferenceEquality"})
