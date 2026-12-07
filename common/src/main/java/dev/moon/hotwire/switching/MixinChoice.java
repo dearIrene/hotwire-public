@@ -128,7 +128,7 @@ final class MixinChoice {
         }
         Set<String> found;
         try {
-            found = Set.copyOf(MixinClassInfo.readNamed(bytes));
+            found = Set.copyOf(interned(MixinClassInfo.readNamed(bytes)));
         } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException e) {
             found = Set.of();
         }
@@ -165,11 +165,24 @@ final class MixinChoice {
         }
         Optional<MixinClassInfo> found;
         try {
-            found = Optional.of(MixinClassInfo.read(bytes));
+            found = Optional.of(interned(MixinClassInfo.read(bytes)));
         } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException e) {
             found = Optional.empty();
         }
         this.read.put(mixin, new Known<>(now, found));
         return found.orElse(null);
+    }
+
+    private static MixinClassInfo interned(MixinClassInfo info) {
+        return new MixinClassInfo(interned(info.targets()), interned(info.interfaces()), info.superName().intern(),
+                info.isInterface());
+    }
+
+    private static Set<String> interned(Set<String> names) {
+        Set<String> one = new HashSet<>();
+        for (String name : names) {
+            one.add(name.intern());
+        }
+        return one;
     }
 }
