@@ -582,8 +582,7 @@ public final class UpdateCheck {
             }
             throw new IOException(Lang.get("hotwire.store.needs_no_version", project.title()));
         }
-        ModrinthClient.Version newest = versions.stream().filter(version -> version.id().equals(pinned))
-                .findFirst().orElseGet(() -> Channel.pick(versions));
+        ModrinthClient.Version newest = ModStore.pickNeeded(versions, pinned);
         for (String deeper : newest.requiredProjects()) {
             this.fetchNeeded(deeper, newest.requiredVersions().get(deeper), project.title(), seen, into, saying);
         }

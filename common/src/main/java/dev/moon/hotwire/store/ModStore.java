@@ -227,7 +227,7 @@ public final class ModStore {
                     List<ModrinthClient.Version> versions = asking.findVersions(ModrinthClient.Kind.MOD,
                             asking.findProject(id).id());
                     if (!versions.isEmpty()) {
-                        found.add(Channel.pick(versions));
+                        found.add(pickNeeded(versions, null));
                     }
                 } catch (IOException e) {
                     LOGGER.info("[Hotwire] {} is required by a jar and not found on Modrinth by that id: {}", id,
@@ -300,7 +300,7 @@ public final class ModStore {
 
     static ModrinthClient.Version pickNeeded(List<ModrinthClient.Version> versions, @Nullable String named) {
         return versions.stream().filter(version -> version.id().equals(named)).findFirst()
-                .orElseGet(() -> Channel.pick(versions));
+                .orElseGet(versions::getFirst);
     }
 
     private List<ModrinthClient.Version> findNewestNeeded(ModrinthClient asking, String needed,
