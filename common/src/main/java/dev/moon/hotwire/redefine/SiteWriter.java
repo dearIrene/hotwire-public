@@ -343,9 +343,23 @@ final class SiteWriter {
         this.writeByte(7);
         this.writeShort(holderName);
         int type = next++;
-
-        next = this.putCall(next, type, TripwireSites.OFF, "()Z", this.booleanType);
-        this.offField = next - 1;
+        if (TripwireSites.CALLED) {
+            next = this.putCall(next, type, TripwireSites.OFF, "()Z", this.booleanType);
+            this.offField = next - 1;
+        } else {
+            this.putText(TripwireSites.OFF);
+            int name = next++;
+            this.putText("Z");
+            int desc = next++;
+            this.writeByte(12);
+            this.writeShort(name);
+            this.writeShort(desc);
+            int nameAndType = next++;
+            this.writeByte(9);
+            this.writeShort(type);
+            this.writeShort(nameAndType);
+            this.offField = next++;
+        }
         if (anyHit) {
             next = this.putCall(next, type, TripwireSites.HIT, "()V", this.voidType);
             this.hitSite = next - 1;
@@ -458,7 +472,7 @@ final class SiteWriter {
     }
 
     private void writeSite(byte returned) {
-        this.writeByte(Opcodes.INVOKESTATIC);
+        this.writeByte(TripwireSites.CALLED ? Opcodes.INVOKESTATIC : Opcodes.GETSTATIC);
         this.writeShort(this.offField);
         this.writeByte(Opcodes.IFEQ);
         this.writeShort(this.moved - 3);
