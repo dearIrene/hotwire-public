@@ -337,6 +337,7 @@
   "hotwire.find.stuck": "Inte testade, de här kan inte stängas av medan spelet körs: %s",
   "hotwire.switch.stayed_on": "De här kan inte stängas av medan spelet körs, så de förblev på: %s.",
   "hotwire.switch.stayed_on.title": "Vissa moddar förblev på",
+  "hotwire.switch.left_out_deleted": "Borttagna, så de förblir av: %s.",
   "hotwire.unsupported.title": "Hotwire är avstängt",
   "hotwire.unsupported.body": "Det fungerar bara på själva Fabric, och det här spelet kör Fabric-moddar genom %s.",
   "hotwire.lost_hooks.title": "Hotwire stötte på ett ovanligt fel",

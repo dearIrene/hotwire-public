@@ -198,8 +198,12 @@ final class SwitchRequests {
                     && this.settings.getOffLasts() == HotwireSettings.OffLasts.UNTIL_ON;
             List<String> stayed = off && result.result() instanceof ModSwitcher.Result.Done
                     ? parts.runner().getSwitcher().getStayedOn() : List.of();
+            List<String> leftOut = !off && result.result() instanceof ModSwitcher.Result.Done
+                    ? parts.runner().getSwitcher().getLeftOut() : List.of();
             String said = PlayerMessages.describe(result.result(), this.installed::nameOf, untilOn)
                     + (stayed.isEmpty() ? "" : " " + Lang.get("hotwire.switch.stayed_on", stayed.stream()
+                            .map(this.installed::nameOf).collect(Collectors.joining(", "))))
+                    + (leftOut.isEmpty() ? "" : " " + Lang.get("hotwire.switch.left_out_deleted", leftOut.stream()
                             .map(this.installed::nameOf).collect(Collectors.joining(", "))))
                     + PlayerMessages.describe(result.check())
                     + PlayerMessages.describeFaults(result.result(), result.faults().size());

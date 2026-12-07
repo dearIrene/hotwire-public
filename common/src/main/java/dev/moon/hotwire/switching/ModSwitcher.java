@@ -16,6 +16,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -67,7 +68,7 @@ public final class ModSwitcher {
     private final Map<String, String> restartOnly = new ConcurrentHashMap<>();
 
     private static final int NAMED_ROUNDS = 4;
-    private final BiConsumer<String, String> restartLearned;
+    private final BiConsumer<String, @Nullable String> restartLearned;
 
     private static final Pattern MIX_REFUSED = Pattern.compile("Mixin could not patch ([\\w.$]+):");
 
@@ -75,6 +76,7 @@ public final class ModSwitcher {
     private static final Pattern HOOK_WORD = Pattern.compile("[$]([A-Za-z0-9_-]+)(?=[$])");
 
     private final Map<String, String> offBecauseOf = new HashMap<>();
+    private volatile List<String> leftOut = List.of();
 
     private final Object rebuilding = new Object();
 
@@ -136,7 +138,7 @@ public final class ModSwitcher {
 
     public record Checks(Predicate<String> reopenToTurnOn, Supplier<Set<String>> calledByWorld,
             Function<Set<String>, Set<String>> inRegistries, Map<String, String> restartKnown,
-            BiConsumer<String, String> restartLearned) {
+            BiConsumer<String, @Nullable String> restartLearned) {
         public static final Checks NONE = new Checks(id -> false, Set::of, mods -> Set.of(), Map.of(),
                 (id, why) -> { });
     }
@@ -328,11 +330,19 @@ public final class ModSwitcher {
                     && !failed.cause().isRestartOnly()) {
                 return result;
             }
+
+            Map<String, Result> alone = new LinkedHashMap<>();
             Set<String> named = this.findNamed(rest, result);
             if (named.isEmpty()) {
-                named = this.findRefusers(rest, true);
+                named = this.findRefusers(rest, true, alone);
+            } else if (result instanceof Result.Failed failed) {
+                Set<String> blamed = findBlamedMods(failed.cause());
+                if (!blamed.isEmpty() && named.stream().map(this.graph::resolve).toList().containsAll(blamed)) {
+                    named.stream().filter(id -> blamed.contains(this.graph.resolve(id)))
+                            .forEach(id -> alone.put(id, failed));
+                }
             }
-            this.remember(named, result);
+            alone.forEach((id, own) -> this.remember(List.of(id), own));
             staying.addAll(named);
             rest.removeAll(named);
             if (rest.isEmpty()) {
@@ -347,6 +357,12 @@ public final class ModSwitcher {
         }
         if (result instanceof Result.Done) {
             this.stayedOn = List.copyOf(staying);
+
+            rest.forEach(id -> {
+                if (this.restartOnly.remove(this.graph.resolve(id)) != null) {
+                    this.restartLearned.accept(this.graph.resolve(id), null);
+                }
+            });
         }
         return result;
     }
@@ -354,11 +370,28 @@ public final class ModSwitcher {
     private void remember(Collection<String> mods, Result result) {
         if (result instanceof Result.Failed failed && failed.cause().isRestartOnly()) {
             mods.forEach(id -> {
+                String known = this.graph.resolve(id);
+                if (isBlamingOthers(failed.cause(), known)) {
+                    return;
+                }
                 String why = String.valueOf(failed.cause().getMessage());
-                this.restartOnly.put(this.graph.resolve(id), why);
-                this.restartLearned.accept(this.graph.resolve(id), why);
+                this.restartOnly.put(known, why);
+                this.restartLearned.accept(known, why);
             });
         }
+    }
+
+    private static boolean isBlamingOthers(RebuildException cause, String mod) {
+        return findBlamedMods(cause).stream().anyMatch(blamed -> !blamed.equals(mod));
+    }
+
+    private static Set<String> findBlamedMods(RebuildException cause) {
+        Set<String> texts = new HashSet<>(cause.getBlamedClasses());
+        cause.getParts().forEach(part -> texts.addAll(part.getBlamedClasses()));
+        Set<String> mods = new HashSet<>();
+        texts.stream().filter(text -> text.startsWith(RebuildException.MOD_MARK))
+                .forEach(text -> mods.add(text.substring(RebuildException.MOD_MARK.length())));
+        return mods;
     }
 
     public Map<String, String> getRestartOnly() {
@@ -398,16 +431,20 @@ public final class ModSwitcher {
                 && (failed.cause().isRestartOnly() || failed.cause().reopenFixes()));
     }
 
-    private Set<String> findRefusers(List<String> mods, boolean refused) {
-        if (!refused && !isAnswered(this.dryRun(mods, true))) {
+    private Set<String> findRefusers(List<String> mods, boolean refused, Map<String, Result> alone) {
+        Result own = refused ? null : this.dryRun(mods, true);
+        if (own != null && !isAnswered(own)) {
             return Set.of();
         }
         if (mods.size() == 1) {
+            if (own != null) {
+                alone.put(mods.getFirst(), own);
+            }
             return Set.of(mods.getFirst());
         }
         int half = mods.size() / 2;
-        Set<String> found = new LinkedHashSet<>(this.findRefusers(mods.subList(0, half), false));
-        found.addAll(this.findRefusers(mods.subList(half, mods.size()), false));
+        Set<String> found = new LinkedHashSet<>(this.findRefusers(mods.subList(0, half), false, alone));
+        found.addAll(this.findRefusers(mods.subList(half, mods.size()), false, alone));
         return found.isEmpty() ? new LinkedHashSet<>(mods) : found;
     }
 
@@ -451,7 +488,10 @@ public final class ModSwitcher {
     }
 
     public Result turnOn(Collection<String> asked, Consumer<List<String>> back) {
-        return this.run(this.planOn(asked), back);
+        Set<String> deleted = new LinkedHashSet<>();
+        SwitchPlan plan = this.planner.planOn(this.withComingBack(asked, deleted), this.getOff());
+        this.leftOut = List.copyOf(deleted);
+        return this.run(plan, back);
     }
 
     public Set<String> findPatchedBy(Collection<String> ids) {
@@ -473,30 +513,48 @@ public final class ModSwitcher {
     }
 
     public SwitchPlan planOn(Collection<String> asked) {
-        return this.planner.planOn(this.withOffTogether(this.withGoingAlong(asked, this.off::contains)), this.getOff());
+        return this.planner.planOn(this.withComingBack(asked, new LinkedHashSet<>()), this.getOff());
+    }
+
+    public List<String> getLeftOut() {
+        return this.leftOut;
     }
 
     public List<SwitchPlan.Refusal.Breaks> findConflicts(Collection<String> asked) {
-        return this.planner.findConflicts(this.withOffTogether(this.withGoingAlong(asked, this.off::contains)),
-                this.getOff());
+        return this.planner.findConflicts(this.withComingBack(asked, new LinkedHashSet<>()), this.getOff());
     }
 
     public SwitchPlan planOnAfter(Collection<String> asked, Collection<String> goingOff) {
         Set<String> after = new HashSet<>(this.getOff());
         after.addAll(goingOff);
 
-        return this.planner.planOn(this.withOffTogether(this.withGoingAlong(asked, this.off::contains)), after);
+        return this.planner.planOn(this.withComingBack(asked, new LinkedHashSet<>()), after);
     }
 
-    private synchronized Set<String> withOffTogether(Collection<String> asked) {
+    private Set<String> withComingBack(Collection<String> asked, Set<String> deleted) {
+        return this.withOffTogether(this.withGoingAlong(asked, id -> this.off.contains(id)
+                && !this.isDeletedAlong(id, deleted)), deleted);
+    }
+
+    private boolean isDeletedAlong(String id, Set<String> deleted) {
+        if (this.planner.isGone(id) || this.graph.find(id).isEmpty()) {
+            deleted.add(id);
+            return true;
+        }
+        return false;
+    }
+
+    private synchronized Set<String> withOffTogether(Collection<String> asked, Set<String> deleted) {
         Set<String> ids = new LinkedHashSet<>();
         asked.forEach(id -> ids.add(this.graph.resolve(id)));
         boolean grew = true;
         while (grew) {
             grew = false;
             for (Map.Entry<String, String> removed : this.offBecauseOf.entrySet()) {
-                if (ids.contains(removed.getValue()) && this.off.contains(removed.getKey())) {
-                    grew |= ids.add(removed.getKey());
+                String id = removed.getKey();
+                if (ids.contains(removed.getValue()) && this.off.contains(id) && !deleted.contains(id)
+                        && !this.isDeletedAlong(id, deleted)) {
+                    grew |= ids.add(id);
                 }
             }
         }
