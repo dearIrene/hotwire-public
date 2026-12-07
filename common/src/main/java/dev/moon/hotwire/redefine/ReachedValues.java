@@ -62,7 +62,7 @@ public final class ReachedValues {
             ArrayDeque<Object> next = new ArrayDeque<>();
             for (Object holder : level) {
                 for (Object value : readFields(holder)) {
-                    if (type.isInstance(value)) {
+                    if (type.isInstance(value) && !isJdk(value.getClass())) {
                         found.add(value);
                     }
                     if (seen.add(value) && !isJdk(value.getClass())) {
