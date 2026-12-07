@@ -277,7 +277,17 @@ public final class UpdateCheck {
                     Channel.findAllowed()));
             this.preventGoingBack(answered, ask);
             this.askByName(answered, ask, idByName);
+
+            Map<String, String> unanswered = new HashMap<>(ask);
+            unanswered.keySet().removeAll(answered.keySet());
+            Map<String, ModrinthClient.Version> own = unanswered.isEmpty() ? Map.of()
+                    : this.client.findByHashes(unanswered);
             Set<String> unstamped = new HashSet<>();
+            own.values().forEach(version -> {
+                if (!stamps.containsKey(version.projectId())) {
+                    unstamped.add(version.projectId());
+                }
+            });
             answered.values().forEach(version -> {
                 if (!stamps.containsKey(version.projectId())) {
                     unstamped.add(version.projectId());
@@ -288,7 +298,10 @@ public final class UpdateCheck {
             ask.forEach((name, hash) -> {
                 ModrinthClient.Version version = answered.get(name);
                 if (version == null) {
-                    memory.put(hash, new UpdateMemory.Entry("", "", null, now));
+                    ModrinthClient.Version mine = own.get(name);
+                    String project = mine == null ? "" : mine.projectId();
+                    memory.put(hash, new UpdateMemory.Entry(project, stamps.getOrDefault(project,
+                            more.getOrDefault(project, "")), null, now));
                     return;
                 }
                 String project = version.projectId();
