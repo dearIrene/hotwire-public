@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "%s 無法排入下次啟動：%s",
   "hotwire.update.breaks_other": "%s %s 跟 %s %s 不相容。請先更新 %s，再做這個。",
   "hotwire.update.other_needs": "%s 需要 %s %s，而這個是 %s。請先更新 %s，或讓 %s 維持原樣。",
+  "hotwire.update.other_needs_still": "%s 需要 %s %s，新的 %s 也一樣，所以這個更新要等到 %s 支援 %s 才行。",
   "hotwire.update.other_breaks": "%s 跟 %s %s 不相容。請先更新 %s，或讓 %s 維持原樣。",
   "hotwire.update.jar_unreadable": "%s 無法讀取：%s",
   "hotwire.update.library_not_added": "%s 無法直接更新：它的函式庫 %s 無法新增：%s",

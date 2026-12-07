@@ -65,8 +65,8 @@ final class UpdateBatch {
                 .map(one -> one.getKey().getFileName() + " " + one.getValue() + " ms").toList());
         shown.stepUpdating(2);
         SwitchTimes.mark("update: read ahead");
-        jars.forEach(jar -> brought.putAll(this.updater.findComingOf(jar)));
-        jars.forEach(jar -> this.updater.addReplaced(jar, brought));
+
+        Map<Path, ModUpdater.SortResult> together = this.updater.sortTogether(jars, brought);
         Map<String, String> waiting = new HashMap<>();
         List<ModUpdater.SortResult.Planned> inPlace = new ArrayList<>();
         List<Integer> inPlaceAt = new ArrayList<>();
@@ -76,7 +76,8 @@ final class UpdateBatch {
             shown.count(Lang.get("hotwire.progress.update.sorting"), i, jars.size());
             ModUpdater.SortResult sorted;
             try {
-                sorted = this.updater.sort(jars.get(i), brought, waiting);
+                ModUpdater.SortResult known = waiting.isEmpty() ? together.get(jars.get(i)) : null;
+                sorted = known != null ? known : this.updater.sort(jars.get(i), brought, waiting);
             } catch (RuntimeException e) {
                 results[i] = fail(jars.get(i), e);
                 continue;

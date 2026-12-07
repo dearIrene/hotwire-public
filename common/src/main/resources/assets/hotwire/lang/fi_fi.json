@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "Modia %s ei voitu lisätä jonoon seuraavaa käynnistystä varten: %s",
   "hotwire.update.breaks_other": "%s %s ei toimi yhdessä tämän kanssa: %s %s. Päivitä ensin %s ja sitten tämä.",
   "hotwire.update.other_needs": "%s tarvitsee: %s %s, ja tämä on %s. Päivitä ensin %s tai pidä %s ennallaan.",
+  "hotwire.update.other_needs_still": "%s tarvitsee %s %s myös uudessa versiossaan %s, joten tämä odottaa, kunnes %s toimii version %s kanssa.",
   "hotwire.update.other_breaks": "%s ei toimi yhdessä tämän kanssa: %s %s. Päivitä ensin %s tai pidä %s ennallaan.",
   "hotwire.update.jar_unreadable": "Kohdetta %s ei voi lukea: %s",
   "hotwire.update.library_not_added": "Modia %s ei voitu päivittää paikallaan: sen kirjastoa %s ei voitu lisätä: %s",

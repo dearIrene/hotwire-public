@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "%s bir sonraki açılış için sıraya alınamadı: %s",
   "hotwire.update.breaks_other": "%s %s, %s %s ile çalışmıyor. Önce %s modunu güncelle, sonra bunu.",
   "hotwire.update.other_needs": "%s için %s %s gerekiyor, bu ise %s. Önce %s modunu güncelle ya da %s olduğu gibi kalsın.",
+  "hotwire.update.other_needs_still": "%s için %s %s gerekiyor, yeni %s sürümünde bile, bu yüzden bu, %s %s ile çalışana kadar bekler.",
   "hotwire.update.other_breaks": "%s, %s %s ile çalışmıyor. Önce %s modunu güncelle ya da %s olduğu gibi kalsın.",
   "hotwire.update.jar_unreadable": "%s okunamıyor: %s",
   "hotwire.update.library_not_added": "%s yerinde güncellenemedi: %s kütüphanesi eklenemedi: %s",

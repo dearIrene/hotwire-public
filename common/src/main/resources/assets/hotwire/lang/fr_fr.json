@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "%s n'a pas pu être mis en file d'attente pour le prochain lancement : %s",
   "hotwire.update.breaks_other": "%s %s ne marche pas avec %s %s. Mets d'abord %s à jour, puis ça.",
   "hotwire.update.other_needs": "%s a besoin de %s %s, et là c'est %s. Mets d'abord %s à jour, ou garde %s tel quel.",
+  "hotwire.update.other_needs_still": "%s a besoin de %s %s, même dans sa nouvelle %s, donc celle-ci attend que %s marche avec %s.",
   "hotwire.update.other_breaks": "%s ne marche pas avec %s %s. Mets d'abord %s à jour, ou garde %s tel quel.",
   "hotwire.update.jar_unreadable": "%s ne peut pas être lu : %s",
   "hotwire.update.library_not_added": "%s n'a pas pu être mis à jour sur place : sa bibliothèque %s n'a pas pu être ajoutée : %s",

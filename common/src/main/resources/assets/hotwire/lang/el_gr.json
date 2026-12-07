@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "Το %s δεν μπήκε στην ουρά για την επόμενη εκκίνηση: %s",
   "hotwire.update.breaks_other": "Το %s %s δεν δουλεύει με %s %s. Ενημέρωσε πρώτα το %s, και μετά αυτό.",
   "hotwire.update.other_needs": "Το %s χρειάζεται %s %s, και αυτό είναι %s. Ενημέρωσε πρώτα το %s, ή κράτα το %s όπως είναι.",
+  "hotwire.update.other_needs_still": "Το %s χρειάζεται %s %s, ακόμα και στη νέα του %s, οπότε αυτό περιμένει μέχρι το %s να δουλεύει με %s.",
   "hotwire.update.other_breaks": "Το %s δεν δουλεύει με %s %s. Ενημέρωσε πρώτα το %s, ή κράτα το %s όπως είναι.",
   "hotwire.update.jar_unreadable": "Το %s δεν διαβάζεται: %s",
   "hotwire.update.library_not_added": "Το %s δεν ενημερώθηκε επιτόπου: η βιβλιοθήκη του %s δεν προστέθηκε: %s",

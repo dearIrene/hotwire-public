@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "%s kunne ikke settes i kø til neste oppstart: %s",
   "hotwire.update.breaks_other": "%s %s fungerer ikke med %s %s. Oppdater %s først, og så denne.",
   "hotwire.update.other_needs": "%s trenger %s %s, og dette er %s. Oppdater %s først, eller behold %s som den er.",
+  "hotwire.update.other_needs_still": "%s trenger %s %s, også i sin nye %s, så denne venter til %s fungerer med %s.",
   "hotwire.update.other_breaks": "%s fungerer ikke med %s %s. Oppdater %s først, eller behold %s som den er.",
   "hotwire.update.jar_unreadable": "%s kan ikke leses: %s",
   "hotwire.update.library_not_added": "%s kunne ikke oppdateres på stedet: biblioteket %s kunne ikke legges til: %s",

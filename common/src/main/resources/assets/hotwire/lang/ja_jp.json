@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "%s を次の起動用に予約できませんでした: %s",
   "hotwire.update.breaks_other": "%s %s は %s %s と一緒に動きません。先に %s をアップデートして、それからこれをやってください。",
   "hotwire.update.other_needs": "%s には %s %s が必要ですが、これは %s です。先に %s をアップデートするか、%s をそのままにしてください。",
+  "hotwire.update.other_needs_still": "%s は %s %s が必要です（新しい %s でも同じ）。%s が %s に対応するまで、これは待ちます。",
   "hotwire.update.other_breaks": "%s は %s %s と一緒に動きません。先に %s をアップデートするか、%s をそのままにしてください。",
   "hotwire.update.jar_unreadable": "%s を読み込めません: %s",
   "hotwire.update.library_not_added": "%s をその場でアップデートできませんでした: ライブラリ %s を追加できませんでした: %s",

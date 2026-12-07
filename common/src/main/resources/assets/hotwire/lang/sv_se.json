@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "%s kunde inte köas till nästa start: %s",
   "hotwire.update.breaks_other": "%s %s fungerar inte med %s %s. Uppdatera %s först, sedan den här.",
   "hotwire.update.other_needs": "%s behöver %s %s, och det här är %s. Uppdatera %s först, eller behåll %s som den är.",
+  "hotwire.update.other_needs_still": "%s behöver %s %s, även i sin nya %s, så den här väntar tills %s fungerar med %s.",
   "hotwire.update.other_breaks": "%s fungerar inte med %s %s. Uppdatera %s först, eller behåll %s som den är.",
   "hotwire.update.jar_unreadable": "%s kan inte läsas: %s",
   "hotwire.update.library_not_added": "%s kunde inte uppdateras på plats: dess bibliotek %s kunde inte läggas till: %s",

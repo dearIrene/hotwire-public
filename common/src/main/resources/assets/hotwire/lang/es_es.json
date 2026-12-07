@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "%s no se pudo poner en cola para el próximo inicio: %s",
   "hotwire.update.breaks_other": "%s %s no funciona con %s %s. Actualiza %s primero, y luego esto.",
   "hotwire.update.other_needs": "%s necesita %s %s, y esto es %s. Actualiza %s primero, o deja %s como está.",
+  "hotwire.update.other_needs_still": "%s necesita %s %s, incluso en su nueva %s, así que esto espera hasta que %s funcione con %s.",
   "hotwire.update.other_breaks": "%s no funciona con %s %s. Actualiza %s primero, o deja %s como está.",
   "hotwire.update.jar_unreadable": "No se puede leer %s: %s",
   "hotwire.update.library_not_added": "%s no se pudo actualizar en el sitio: no se pudo añadir su librería %s: %s",

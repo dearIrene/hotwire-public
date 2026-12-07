@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "%s 无法排队等下次启动：%s",
   "hotwire.update.breaks_other": "%s %s 和 %s %s 不兼容。请先更新 %s，再更新这个。",
   "hotwire.update.other_needs": "%s 需要 %s %s，而这个是 %s。请先更新 %s，或保持 %s 不变。",
+  "hotwire.update.other_needs_still": "%s 需要 %s %s，新的 %s 也是一样，所以这个更新要等到 %s 支持 %s 才行。",
   "hotwire.update.other_breaks": "%s 和 %s %s 不兼容。请先更新 %s，或保持 %s 不变。",
   "hotwire.update.jar_unreadable": "%s 无法读取：%s",
   "hotwire.update.library_not_added": "%s 无法就地更新：它的前置库 %s 无法添加：%s",

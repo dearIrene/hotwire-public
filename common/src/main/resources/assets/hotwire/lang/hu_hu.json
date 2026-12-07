@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "%s nem került sorba a következő indításra: %s",
   "hotwire.update.breaks_other": "%s %s nem működik ezzel: %s %s. Előbb ezt frissítsd: %s, aztán ezt.",
   "hotwire.update.other_needs": "%s igényli ezt: %s %s, ez pedig ez: %s. Előbb ezt frissítsd: %s, vagy hagyd így: %s.",
+  "hotwire.update.other_needs_still": "%s igényli ezt: %s %s, még az új %s is, ezért ez vár, amíg %s működik ezzel: %s.",
   "hotwire.update.other_breaks": "%s nem működik ezzel: %s %s. Előbb ezt frissítsd: %s, vagy hagyd így: %s.",
   "hotwire.update.jar_unreadable": "%s nem olvasható: %s",
   "hotwire.update.library_not_added": "%s nem frissíthető helyben: a könyvtárát (%s) nem sikerült hozzáadni: %s",

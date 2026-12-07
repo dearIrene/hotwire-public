@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "เอา %s เข้าคิวสำหรับการเปิดครั้งหน้าไม่ได้: %s",
   "hotwire.update.breaks_other": "%s %s ใช้กับ %s %s ไม่ได้ อัปเดต %s ก่อน แล้วค่อยตัวนี้",
   "hotwire.update.other_needs": "%s ต้องใช้ %s %s แต่ตัวนี้เป็น %s อัปเดต %s ก่อน หรือเก็บ %s ไว้แบบเดิม",
+  "hotwire.update.other_needs_still": "%s ต้องใช้ %s %s แม้ในเวอร์ชันใหม่ %s ก็ตาม อันนี้เลยรอจนกว่า %s จะใช้กับ %s ได้",
   "hotwire.update.other_breaks": "%s ใช้กับ %s %s ไม่ได้ อัปเดต %s ก่อน หรือเก็บ %s ไว้แบบเดิม",
   "hotwire.update.jar_unreadable": "อ่าน %s ไม่ได้: %s",
   "hotwire.update.library_not_added": "อัปเดต %s ในที่เดิมไม่ได้: เพิ่มไลบรารี %s ของมันไม่ได้: %s",

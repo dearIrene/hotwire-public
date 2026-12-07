@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "Không xếp hàng %s cho lần mở sau được: %s",
   "hotwire.update.breaks_other": "%s %s không chạy được với %s %s. Hãy cập nhật %s trước, rồi tới cái này.",
   "hotwire.update.other_needs": "%s cần %s %s, còn đây là %s. Hãy cập nhật %s trước, hoặc giữ %s như cũ.",
+  "hotwire.update.other_needs_still": "%s cần %s %s, kể cả bản mới %s, nên bản này đợi đến khi %s chạy được với %s.",
   "hotwire.update.other_breaks": "%s không chạy được với %s %s. Hãy cập nhật %s trước, hoặc giữ %s như cũ.",
   "hotwire.update.jar_unreadable": "Không đọc được %s: %s",
   "hotwire.update.library_not_added": "Không cập nhật tại chỗ được %s: không thêm được thư viện %s của nó: %s",

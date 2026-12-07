@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "%s kon niet in de wachtrij voor de volgende start: %s",
   "hotwire.update.breaks_other": "%s %s werkt niet met %s %s. Update eerst %s, dan dit.",
   "hotwire.update.other_needs": "%s heeft %s %s nodig, en dit is %s. Update eerst %s, of laat %s zoals hij is.",
+  "hotwire.update.other_needs_still": "%s heeft %s %s nodig, ook in de nieuwe %s, dus deze wacht tot %s werkt met %s.",
   "hotwire.update.other_breaks": "%s werkt niet met %s %s. Update eerst %s, of laat %s zoals hij is.",
   "hotwire.update.jar_unreadable": "%s kan niet gelezen worden: %s",
   "hotwire.update.library_not_added": "%s kon niet ter plekke geüpdatet worden: zijn bibliotheek %s kon niet toegevoegd worden: %s",

@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "%s не вдалося поставити в чергу на наступний запуск: %s",
   "hotwire.update.breaks_other": "%s %s не працює з %s %s. Спершу онови %s, потім це.",
   "hotwire.update.other_needs": "%s потребує %s %s, а тут %s. Спершу онови %s або залиш %s як є.",
+  "hotwire.update.other_needs_still": "Для %s потрібен %s %s, навіть у новій версії %s, тож це оновлення почекає, поки %s не запрацює з %s.",
   "hotwire.update.other_breaks": "%s не працює з %s %s. Спершу онови %s або залиш %s як є.",
   "hotwire.update.jar_unreadable": "Не вдається прочитати %s: %s",
   "hotwire.update.library_not_added": "%s не вдалося оновити на місці: його бібліотеку %s не вдалося додати: %s",

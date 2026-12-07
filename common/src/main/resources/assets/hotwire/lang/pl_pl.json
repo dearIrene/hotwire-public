@@ -970,6 +970,7 @@
   "hotwire.update.queue_failed": "Nie udało się dodać %s do kolejki na następne uruchomienie: %s",
   "hotwire.update.breaks_other": "%s %s nie działa z %s %s. Najpierw zaktualizuj %s, potem to.",
   "hotwire.update.other_needs": "%s potrzebuje %s %s, a to jest %s. Najpierw zaktualizuj %s albo zostaw %s tak, jak jest.",
+  "hotwire.update.other_needs_still": "%s potrzebuje %s %s, nawet w nowej %s, więc to poczeka, aż %s zadziała z %s.",
   "hotwire.update.other_breaks": "%s nie działa z %s %s. Najpierw zaktualizuj %s albo zostaw %s tak, jak jest.",
   "hotwire.update.jar_unreadable": "Nie da się odczytać %s: %s",
   "hotwire.update.library_not_added": "Nie udało się zaktualizować %s na miejscu: nie dało się dodać jego biblioteki %s: %s",
