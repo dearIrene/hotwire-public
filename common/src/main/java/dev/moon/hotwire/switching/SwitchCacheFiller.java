@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
@@ -308,12 +309,15 @@ public final class SwitchCacheFiller {
                 times[1], times[2], times[3], work - times[0] - times[1] - times[2] - times[3]);
     }
 
+    private final AtomicBoolean checkedThisStart = new AtomicBoolean();
+
     private void checkOneStep(int current) throws InterruptedException {
         int holding = Math.min(this.done.get(), this.steps.size());
-        if (holding == 0) {
+        boolean all = Flags.CACHE_AUDIT_ALL;
+
+        if (holding == 0 || (!all && !this.checkedThisStart.compareAndSet(false, true))) {
             return;
         }
-        boolean all = Flags.CACHE_AUDIT_ALL;
         CachedMixes cache = this.applier.getRebuilder().getCache();
         List<Step> unchecked = this.steps.subList(0, holding).stream()
                 .filter(step -> all || !cache.isAudited(findStepKey(step))).toList();
