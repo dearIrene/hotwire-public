@@ -1412,8 +1412,11 @@ final class CollectionReferences implements FixedLists.Walk {
                                     ElementTakes.makeWeak(array, item, (now, one, owner) -> {
                                         Object game = ownWhole
                                                 ? Games.getNow().getTables().findGameDefault(now, at) : null;
-                                        ElementTakes.replaceInArray(now, at, one, game != null ? game : standIn,
-                                                this.getRemovalsOf(owner));
+                                        Object in = game != null ? game : ownWhole ? StandIns.of(slot)
+                                                : CollectionParts.withStandIns(Objects.requireNonNull(parts), one);
+                                        if (in != null) {
+                                            ElementTakes.replaceInArray(now, at, one, in, this.getRemovalsOf(owner));
+                                        }
                                     }), item,
                                     TakeReach.findCalledThrough(item));
                         }
@@ -1447,13 +1450,18 @@ final class CollectionReferences implements FixedLists.Walk {
 
                         if (mod != null && wrapped != null && key != null && !this.owners.isOut(key)) {
                             Object was = element;
+
+                            WeakReference<Object> wrappedRef = new WeakReference<>(wrapped);
                             this.keptFor = kept;
                             this.takeOrNote(mod, this.candidates.findForEntry(key, element, this.inSmall,
                                     this.owners.getNames()), ElementTakes.askWeakEntry(key, was, (oneKey, one) ->
                                             this.owners.findOwnerOfEntry(oneKey, one, this.inSmall)),
-                                    ElementTakes.makeWeakEntry(entries, key, was, (now, oneKey, one, owner) ->
-                                            ElementTakes.replaceInMap(now, oneKey, one, wrapped,
-                                                    this.getRemovalsOf(owner))), was);
+                                    ElementTakes.makeWeakEntry(entries, key, was, (now, oneKey, one, owner) -> {
+                                        Object in = wrappedRef.get();
+                                        if (in != null) {
+                                            ElementTakes.replaceInMap(now, oneKey, one, in, this.getRemovalsOf(owner));
+                                        }
+                                    }), was);
                             continue;
                         }
                         if (mod != null) {
@@ -1580,7 +1588,6 @@ final class CollectionReferences implements FixedLists.Walk {
             if (inner == null || !field.getType().isInstance(inner)) {
                 continue;
             }
-            Object mods = value;
             String owner = mod;
 
             if (this.saidWrapped.add(holder.getClass().getName() + "." + field.getName() + " " + mod)) {
@@ -1588,23 +1595,32 @@ final class CollectionReferences implements FixedLists.Walk {
                         holder.getClass().getName(), field.getName(), mod, value.getClass().getName(),
                         inner.getClass());
             }
+
             WeakReference<Object> weak = new WeakReference<>(holder);
+            WeakReference<Object> mods = new WeakReference<>(value);
+            WeakReference<Object> wrapped = new WeakReference<>(inner);
             this.takeOrNote(owner, this.candidates.withOwner(Set.of(), owner), () -> {
                 try {
                     Object now = weak.get();
-                    return now != null && field.get(now) == mods ? owner : null;
+                    Object was = mods.get();
+                    return now != null && was != null && field.get(now) == was ? owner : null;
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     return null;
                 }
             }, ElementTakes.makeWeak(holder, (now, taker) -> {
+                Object was = mods.get();
+                Object in = wrapped.get();
+                if (was == null || in == null) {
+                    return;
+                }
                 try {
-                    this.writer.write(field, now, inner);
-                    this.getRemovalsOf(taker).add(new Removal.InField(now, field, mods, inner, this.writer));
+                    this.writer.write(field, now, in);
+                    this.getRemovalsOf(taker).add(new Removal.InField(now, field, was, in, this.writer));
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     LOGGER.info("[Hotwire] {}.{} keeps {}'s object: {}", now.getClass().getName(),
                             field.getName(), taker, e.toString());
                 }
-            }), mods);
+            }), value);
         }
     }
 
