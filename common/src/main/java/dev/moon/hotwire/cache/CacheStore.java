@@ -62,7 +62,7 @@ public final class CacheStore {
     private final Path folder;
     private final String kind;
 
-    private final Mac mac;
+    private final ThreadLocal<Mac> macs;
 
     private final int user;
 
@@ -99,10 +99,13 @@ public final class CacheStore {
     private record Place(int pack, long offset, int length, int lastUse, int user) {
     }
 
-    private CacheStore(Path folder, String kind, long capBytes, int user, Mac mac) {
+    private CacheStore(Path folder, String kind, long capBytes, int user, byte[] secret) {
         this.folder = folder;
         this.kind = kind;
-        this.mac = mac;
+
+        Mac first = makeMac(secret);
+        this.macs = ThreadLocal.withInitial(() -> makeMac(secret));
+        this.macs.set(first);
         this.capBytes = capBytes;
         this.user = user;
     }
@@ -112,8 +115,7 @@ public final class CacheStore {
     }
 
     public static CacheStore open(Path folder, String kind, long capBytes, String instance) {
-        CacheStore store = new CacheStore(folder, kind, capBytes, instance.hashCode(),
-                makeMac(readSecret(folder, kind)));
+        CacheStore store = new CacheStore(folder, kind, capBytes, instance.hashCode(), readSecret(folder, kind));
         try {
             Files.createDirectories(folder);
             store.readHead();
@@ -139,6 +141,8 @@ public final class CacheStore {
     }
 
     public byte @Nullable [] get(CacheKey key, byte @Nullable [] dictionary) {
+        Place place;
+        byte @Nullable [] raw;
         synchronized (this.lock) {
             WaitingEntry waiting = this.pending.get(key);
             if (waiting != null) {
@@ -151,25 +155,31 @@ public final class CacheStore {
                 this.hits++;
                 return value;
             }
-            Place place = this.places.get(key);
+            place = this.places.get(key);
             if (place == null) {
                 this.misses++;
                 return null;
             }
-            byte[] read = this.read(key, place, dictionary);
+            raw = this.readRaw(place);
+        }
+
+        byte[] read = raw == null ? null : this.findValue(key, raw, dictionary);
+        synchronized (this.lock) {
             if (read == null) {
-                this.places.remove(key);
-                this.used = true;
+                if (place.equals(this.places.get(key))) {
+                    this.places.remove(key);
+                    this.used = true;
+                }
                 this.misses++;
                 return null;
             }
-            if (place.lastUse() != this.start || place.user() != this.user) {
+            if ((place.lastUse() != this.start || place.user() != this.user) && place.equals(this.places.get(key))) {
                 this.places.put(key, new Place(place.pack(), place.offset(), place.length(), this.start, this.user));
                 this.used = true;
             }
             this.hits++;
-            return read;
         }
+        return read;
     }
 
     public int findSize(CacheKey key) {
@@ -211,10 +221,11 @@ public final class CacheStore {
     }
 
     private int sign(CacheKey key, byte flags, int valueCheck, byte[] packed, int from) {
-        this.mac.update(ByteBuffer.allocate(2 * Long.BYTES + 1 + Integer.BYTES).putLong(key.high())
+        Mac mac = this.macs.get();
+        mac.update(ByteBuffer.allocate(2 * Long.BYTES + 1 + Integer.BYTES).putLong(key.high())
                 .putLong(key.low()).put(flags).putInt(valueCheck).array());
-        this.mac.update(packed, from, packed.length - from);
-        return ByteBuffer.wrap(this.mac.doFinal()).getInt();
+        mac.update(packed, from, packed.length - from);
+        return ByteBuffer.wrap(mac.doFinal()).getInt();
     }
 
     private static byte[] readSecret(Path folder, String kind) {
@@ -438,11 +449,7 @@ public final class CacheStore {
         }
     }
 
-    private byte @Nullable [] read(CacheKey key, Place place, byte @Nullable [] dictionary) {
-        byte[] raw = this.readRaw(place);
-        if (raw == null) {
-            return null;
-        }
+    private byte @Nullable [] findValue(CacheKey key, byte[] raw, byte @Nullable [] dictionary) {
         try {
             ByteBuffer at = ByteBuffer.wrap(raw);
             int signed = at.getInt();
