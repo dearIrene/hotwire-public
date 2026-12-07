@@ -155,17 +155,19 @@ public final class ForeignPatches {
         Set<String> named = this.findOwnedBy(switched);
 
         Set<String> off = this.findOwnedOff(on);
-        Class<?>[] loaded = LoadedClassList.of(this.instrumentation);
-        this.scanned = loaded;
         List<Class<?>> read = new ArrayList<>();
         List<Class<?>> others = new ArrayList<>();
-        for (Class<?> type : loaded) {
+        for (Class<?> type : LoadedClassList.of(this.instrumentation)) {
             if (type.getClassLoader() != this.game || type.isHidden()) {
                 continue;
             }
             boolean ours = !this.fromFamily(type) && !off.contains(Type.getInternalName(type));
             (ours ? read : others).add(type);
         }
+
+        List<Class<?>> game = new ArrayList<>(read);
+        game.addAll(others);
+        this.scanned = game.toArray(new Class<?>[0]);
         Predicate<Class<?>> loadedNamed = byClassName(named);
         for (Class<?> type : Parallel.filter(read, type -> this.pools.names(type, named::contains, loadedNamed))) {
             classes.add(Type.getInternalName(type));
