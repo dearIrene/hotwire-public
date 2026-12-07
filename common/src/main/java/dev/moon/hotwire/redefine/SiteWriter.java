@@ -56,14 +56,29 @@ final class SiteWriter {
     }
 
     static byte @Nullable [] arm(byte[] bytes, String mod) {
+        Scratch scratch = SCRATCH.get();
+        boolean own = !scratch.inUse;
+        scratch.inUse = true;
         try {
-            return new SiteWriter(bytes, mod).write();
+            return new SiteWriter(bytes, mod).write(own ? scratch : null);
         } catch (IndexOutOfBoundsException | IllegalStateException e) {
             return null;
+        } finally {
+            if (own) {
+                scratch.inUse = false;
+            }
         }
     }
 
-    private byte @Nullable [] write() {
+    private static final class Scratch {
+        private byte[] bytes = new byte[16 * 1024];
+        private boolean inUse;
+    }
+
+    private static final int BIGGEST_REUSED = 256 * 1024;
+    private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
+
+    private byte @Nullable [] write(@Nullable Scratch scratch) {
         OptionalInt pool = this.readPool();
         if (pool.isEmpty() || this.holdsSites) {
             return null;
@@ -100,7 +115,20 @@ final class SiteWriter {
         if (!anyHit && !anyGate) {
             return NO_CODE;
         }
-        this.out = new byte[this.in.length + MOST_POOL_GROWTH + methods * MOST_GROWTH];
+        int most = this.in.length + MOST_POOL_GROWTH + methods * MOST_GROWTH;
+        if (scratch == null) {
+            this.out = new byte[most];
+        } else {
+            if (scratch.bytes.length < most) {
+                byte[] grown = new byte[most];
+                if (most <= BIGGEST_REUSED) {
+                    scratch.bytes = grown;
+                }
+                this.out = grown;
+            } else {
+                this.out = scratch.bytes;
+            }
+        }
         System.arraycopy(this.in, 0, this.out, 0, poolEnd);
         this.to = poolEnd;
         int added = this.writePool(TripwireSites.findHolder(this.mod), anyHit, anyGate);
