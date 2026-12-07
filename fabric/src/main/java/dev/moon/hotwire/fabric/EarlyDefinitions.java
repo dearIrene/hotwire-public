@@ -186,10 +186,13 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                     long sited = System.nanoTime();
                     String mod = HandlerGuards.ENABLED && TripwireSites.isArmedAtLoad()
                             ? TripwireSites.findModOfClass(name) : null;
+
+                    byte[] armedOnly = null;
                     if (mod != null) {
                         try {
                             byte[] armed = TripwireSites.arm(name, made == null ? bytes : made, mod);
                             if (armed != null) {
+                                armedOnly = made == null ? armed : null;
                                 made = armed;
                             }
                         } catch (RuntimeException | LinkageError e) {
@@ -211,7 +214,9 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                         StartTimes.add("early watcher: questions of a Class bridged", rewritten, recording);
                     }
                     byte[] recorded = made == null ? bytes : made;
-                    boolean written = LoadedClassBytes.recordDefinedInGame(name, recorded, loader);
+                    boolean written = (armedOnly != null && armedOnly == recorded && mod != null)
+                            ? LoadedClassBytes.recordArmedInGame(name, bytes, recorded, mod, loader)
+                            : LoadedClassBytes.recordDefinedInGame(name, recorded, loader);
                     StartTimes.add("early watcher: keep the bytes", recording);
                     StartTimes.addBytes("early watcher: keep the bytes", written ? recorded.length : 0);
 

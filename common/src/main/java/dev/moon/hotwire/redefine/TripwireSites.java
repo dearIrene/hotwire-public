@@ -154,7 +154,23 @@ public final class TripwireSites {
         return armByRewrite(internalName, classBytes, mod, relinked);
     }
 
+    static byte @Nullable [] armAgain(String internalName, byte[] classBytes, String mod) {
+        if (((classBytes[6] & 0xFF) << 8 | (classBytes[7] & 0xFF)) < Opcodes.V1_7) {
+            return null;
+        }
+        byte[] withSites = SiteWriter.arm(classBytes, mod);
+        if (withSites != null) {
+            return withSites.length == 0 ? null : withSites;
+        }
+        return rewrite(internalName, classBytes, mod, false, false);
+    }
+
     static byte @Nullable [] armByRewrite(String internalName, byte[] classBytes, String mod, boolean relinked) {
+        return rewrite(internalName, classBytes, mod, relinked, true);
+    }
+
+    private static byte @Nullable [] rewrite(String internalName, byte[] classBytes, String mod, boolean relinked,
+            boolean remember) {
         ClassNode node = ClassNodes.read(classBytes, 0);
         String holder = findHolder(mod);
         boolean armed = false;
@@ -196,7 +212,9 @@ public final class TripwireSites {
             return null;
         }
         if (!inserted) {
-            ARMED.put(internalName, mod);
+            if (remember) {
+                ARMED.put(internalName, mod);
+            }
             return classBytes;
         }
         if (relinked) {
@@ -205,7 +223,9 @@ public final class TripwireSites {
 
         ClassWriter writer = new ClassWriter(new ClassReader(classBytes), ClassWriter.COMPUTE_MAXS);
         node.accept(writer);
-        ARMED.put(internalName, mod);
+        if (remember) {
+            ARMED.put(internalName, mod);
+        }
         return writer.toByteArray();
     }
 

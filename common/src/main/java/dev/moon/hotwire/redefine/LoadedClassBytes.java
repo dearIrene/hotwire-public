@@ -45,6 +45,12 @@ public final class LoadedClassBytes {
         }
 
         @Override
+        public byte @Nullable [] readArmed(String name, Path jar, String mod) {
+            byte[] bytes = ClassPathIndex.read(name + ".class", jar);
+            return bytes == null ? null : TripwireSites.armAgain(name, bytes, mod);
+        }
+
+        @Override
         public Collection<String> list(Path jar) {
             return ClassPathIndex.listClasses(jar);
         }
@@ -83,6 +89,14 @@ public final class LoadedClassBytes {
     public static boolean recordDefinedInGame(String internal, byte[] bytes, ClassLoader loader) {
         boolean written = DEFINED.put(internal, bytes);
 
+        DEFINED.markInGame(internal, System.identityHashCode(loader));
+        return written;
+    }
+
+    @CanIgnoreReturnValue
+    public static boolean recordArmedInGame(String internal, byte[] unarmed, byte[] armed, String mod,
+            ClassLoader loader) {
+        boolean written = DEFINED.putArmed(internal, unarmed, armed, mod);
         DEFINED.markInGame(internal, System.identityHashCode(loader));
         return written;
     }

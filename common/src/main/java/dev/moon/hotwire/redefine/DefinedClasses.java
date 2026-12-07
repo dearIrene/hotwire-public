@@ -35,6 +35,8 @@ final class DefinedClasses {
 
     private @Nullable Path[] leftIn = new Path[8];
 
+    private @Nullable String[] armedFor = new String[8];
+
     private long[] inGame = new long[8];
 
     private static final long IN_GAME = 1L << 32;
@@ -44,6 +46,10 @@ final class DefinedClasses {
         @Nullable Path findWithSame(String name, byte[] bytes);
 
         byte @Nullable [] read(String name, Path jar);
+
+        default byte @Nullable [] readArmed(String name, Path jar, String mod) {
+            return null;
+        }
 
         Collection<String> list(Path jar);
     }
@@ -97,6 +103,7 @@ final class DefinedClasses {
             if (jar != null) {
                 int row = this.findRow(name, true);
                 this.leftIn[row] = jar;
+                this.armedFor[row] = null;
                 this.lengths[row] = -1;
                 return false;
             }
@@ -135,7 +142,7 @@ final class DefinedClasses {
 
             long lost = this.blockAt;
             for (int row = 0; row < this.rows; row++) {
-                if (this.lengths[row] >= 0 && this.rooms[row] >>> LENGTH_BITS >= lost) {
+                if (this.lengths[row] >= 0 && this.armedFor[row] == null && this.rooms[row] >>> LENGTH_BITS >= lost) {
                     this.lengths[row] = -1;
                 }
             }
@@ -149,6 +156,7 @@ final class DefinedClasses {
 
     private void setWritten(int row, long room, int length, long sum) {
         this.leftIn[row] = null;
+        this.armedFor[row] = null;
         this.rooms[row] = room;
         this.lengths[row] = length;
         this.sums[row] = (int) sum;
@@ -174,6 +182,7 @@ final class DefinedClasses {
             this.lengths = Arrays.copyOf(this.lengths, more);
             this.sums = Arrays.copyOf(this.sums, more);
             this.leftIn = Arrays.copyOf(this.leftIn, more);
+            this.armedFor = Arrays.copyOf(this.armedFor, more);
             this.inGame = Arrays.copyOf(this.inGame, more);
         }
         int row = this.rows++;
@@ -454,7 +463,46 @@ final class DefinedClasses {
 
     synchronized @Nullable Path findJar(String name) {
         int row = this.findRow(name, false);
-        return row < 0 ? null : this.leftIn[row];
+        return row < 0 || this.armedFor[row] != null ? null : this.leftIn[row];
+    }
+
+    @CanIgnoreReturnValue
+    boolean putArmed(String name, byte[] unarmed, byte[] armed, String mod) {
+        if (this.closed || armed.length > LENGTH_MASK || ASKING.get() != null) {
+            return false;
+        }
+        Path jar = null;
+        if (this.jars != null) {
+            ASKING.set(Boolean.TRUE);
+            try {
+                jar = this.jars.findWithSame(name, unarmed);
+            } finally {
+                ASKING.remove();
+            }
+        }
+        long sum = DefinedClasses.findSum(armed);
+        if (jar == null) {
+            return this.putFound(name, armed, null, sum);
+        }
+        this.putLeftArmed(name, jar, mod, sum);
+        return false;
+    }
+
+    private synchronized void putLeftArmed(String name, Path jar, String mod, long sum) {
+        if (this.closed || this.writing) {
+            return;
+        }
+        int row = this.findRow(name, true);
+        this.leftIn[row] = jar;
+        this.armedFor[row] = mod;
+        this.rooms[row] = -1;
+        this.lengths[row] = (int) (sum >>> 32);
+        this.sums[row] = (int) sum;
+    }
+
+    private synchronized boolean isLeftIn(String name, Path jar) {
+        int row = this.findRow(name, false);
+        return row >= 0 && jar.equals(this.leftIn[row]);
     }
 
     synchronized void putIfAbsent(String name, byte[] bytes) {
@@ -478,8 +526,8 @@ final class DefinedClasses {
             return;
         }
         for (String name : from.list(jar)) {
-            if (jar.equals(this.findJar(name))) {
-                byte[] bytes = from.read(name, jar);
+            if (this.isLeftIn(name, jar)) {
+                byte[] bytes = this.find(name);
                 if (bytes != null) {
                     this.putHere(name, bytes);
                 }
@@ -517,14 +565,27 @@ final class DefinedClasses {
 
     byte @Nullable [] find(String name) {
         Path jar;
+        String mod;
+        long sum;
         synchronized (this) {
             int row = this.findRow(name, false);
             jar = row < 0 ? null : this.leftIn[row];
             if (jar == null || this.jars == null) {
                 return this.findWritten(name, row);
             }
+            mod = this.armedFor[row];
+            sum = mod == null ? -1 : (long) this.lengths[row] << 32 | (this.sums[row] & 0xFFFF_FFFFL);
         }
-        return Objects.requireNonNull(this.jars).read(name, jar);
+        if (mod == null) {
+            return Objects.requireNonNull(this.jars).read(name, jar);
+        }
+
+        byte[] armed = Objects.requireNonNull(this.jars).readArmed(name, jar, mod);
+        if (armed != null && DefinedClasses.findSum(armed) == sum) {
+            return armed;
+        }
+        LOGGER.warn("[Hotwire] {} armed again from {} is not what it loaded with, so it is not known", name, jar);
+        return null;
     }
 
     private byte @Nullable [] findWritten(String name, int row) {
