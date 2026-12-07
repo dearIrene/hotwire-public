@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
@@ -19,6 +20,8 @@ public final class FailedAddJars {
     private static final Logger LOGGER = LoggerFactory.getLogger(FailedAddJars.class);
     private static final Set<String> CLASSES = ConcurrentHashMap.newKeySet();
 
+    private static final AtomicLong CHANGES = new AtomicLong();
+
     private FailedAddJars() {
     }
 
@@ -26,6 +29,7 @@ public final class FailedAddJars {
         try {
             UpdateDiffer.readEntries(jar, entry -> entry.endsWith(".class")).keySet().stream()
                     .map(entry -> entry.substring(0, entry.length() - ".class".length())).forEach(CLASSES::add);
+            CHANGES.incrementAndGet();
             LOGGER.info("[Hotwire] {} stays on the class path; its classes are hidden from the plugins asked again",
                     jar.getFileName());
         } catch (ModJarException e) {
@@ -38,9 +42,14 @@ public final class FailedAddJars {
         try {
             UpdateDiffer.readEntries(jar, entry -> entry.endsWith(".class")).keySet().stream()
                     .map(entry -> entry.substring(0, entry.length() - ".class".length())).forEach(CLASSES::remove);
+            CHANGES.incrementAndGet();
         } catch (ModJarException e) {
             LOGGER.warn("[Hotwire] {} could not be read, so its classes stay hidden", jar.getFileName(), e);
         }
+    }
+
+    public static long getVersion() {
+        return CHANGES.get();
     }
 
     public static boolean isHiding(String internal) {

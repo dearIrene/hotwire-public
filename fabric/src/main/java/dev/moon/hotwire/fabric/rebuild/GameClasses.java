@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -44,6 +45,8 @@ public final class GameClasses implements SwitchApplier.Game {
     private final KnotInternals knot;
     private final ClassLoader game;
     private final Map<String, SoftReference<byte[]>> originals = new ConcurrentHashMap<>();
+
+    private final AtomicLong forgets = new AtomicLong();
 
     public GameClasses(KnotInternals knot, ClassLoader game) {
         this.knot = knot;
@@ -100,6 +103,12 @@ public final class GameClasses implements SwitchApplier.Game {
     @Override
     public void forgetOriginalBytes() {
         this.originals.clear();
+        this.forgets.incrementAndGet();
+    }
+
+    @Override
+    public long getOriginalsVersion() {
+        return this.forgets.get() + FailedAddJars.getVersion();
     }
 
     @Override
@@ -132,6 +141,7 @@ public final class GameClasses implements SwitchApplier.Game {
         return file != null ? file : this.readOriginalBytes(internalName);
     }
 
+    @Override
     public byte @Nullable [] readOriginalBytes(String internalName) {
         SoftReference<byte[]> retained = this.originals.get(internalName);
         byte[] bytes = retained == null ? null : retained.get();

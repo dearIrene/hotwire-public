@@ -32,6 +32,7 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
@@ -47,6 +48,14 @@ public final class SwitchApplier {
         @Nullable Class<?> findLoaded(String internalName);
 
         byte @Nullable [] findOriginalBytes(String internalName);
+
+        default byte @Nullable [] readOriginalBytes(String internalName) {
+            return this.findOriginalBytes(internalName);
+        }
+
+        default long getOriginalsVersion() {
+            return 0;
+        }
 
         default void forgetOriginalBytes() {
         }
@@ -153,7 +162,8 @@ public final class SwitchApplier {
     private final DuckRebridge.Ride duckRide;
 
     final Set<String> onAtLaunch = ConcurrentHashMap.newKeySet();
-    private final MixinChoice choice = new MixinChoice(this::findOriginal);
+    private final MixinChoice choice = new MixinChoice(this::readOriginal, this::getOriginalsVersion);
+    private final ShippedClasses shipped = new ShippedClasses(this::readOriginal, this::getOriginalsVersion);
     private final LaunchDecisions decisions;
     private final List<String> unowned;
 
@@ -174,6 +184,8 @@ public final class SwitchApplier {
     private volatile @Nullable LastDryRun lastDryRun;
 
     private final Map<String, byte[]> replaced = new ConcurrentHashMap<>();
+
+    private final AtomicLong replacedChanges = new AtomicLong();
 
     private final Set<String> updatedLive = ConcurrentHashMap.newKeySet();
 
@@ -528,6 +540,7 @@ public final class SwitchApplier {
         }
         Runnable served = () -> {
             this.replaced.putAll(classes);
+            this.replacedChanges.incrementAndGet();
             this.rebuilder.copy().replace(classes);
         };
         if (originals.isEmpty()) {
@@ -556,6 +569,7 @@ public final class SwitchApplier {
         } catch (RebuildException e) {
             classes.keySet().forEach(this.replaced::remove);
             this.replaced.putAll(servedBefore);
+            this.replacedChanges.incrementAndGet();
             this.rebuilder.copy().restore(classes.keySet(), servedBefore);
             throw e;
         }
@@ -587,6 +601,19 @@ public final class SwitchApplier {
     byte @Nullable [] findOriginal(String internalName) {
         byte[] replaced = this.replaced.get(internalName);
         return replaced != null ? replaced : this.game.findOriginalBytes(internalName);
+    }
+
+    byte @Nullable [] readOriginal(String internalName) {
+        byte[] replaced = this.replaced.get(internalName);
+        return replaced != null ? replaced : this.game.readOriginalBytes(internalName);
+    }
+
+    long getOriginalsVersion() {
+        return this.replacedChanges.get() + this.game.getOriginalsVersion();
+    }
+
+    ShippedClasses getShipped() {
+        return this.shipped;
     }
 
     LaunchDecisions getDecisions() {

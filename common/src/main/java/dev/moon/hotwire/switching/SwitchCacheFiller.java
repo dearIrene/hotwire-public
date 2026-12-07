@@ -1,7 +1,6 @@
 package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.cache.CacheKey;
-import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.redefine.CachedMixes;
@@ -515,13 +514,10 @@ public final class SwitchCacheFiller {
             return found;
         }
         known.put(name, Set.of());
-        byte[] original = this.applier.findOriginal(name);
         Set<String> all = new HashSet<>();
-        if (original != null) {
-            for (String up : ClassHeader.of(original).findAbove()) {
-                all.add(up);
-                all.addAll(this.findAllAbove(up, known));
-            }
+        for (String up : this.applier.getShipped().find(name).above()) {
+            all.add(up);
+            all.addAll(this.findAllAbove(up, known));
         }
         known.put(name, Set.copyOf(all));
         return known.get(name);
@@ -530,8 +526,7 @@ public final class SwitchCacheFiller {
     private long sumBytes(Set<String> names) {
         long total = 0;
         for (String name : names) {
-            byte[] original = this.applier.findOriginal(name);
-            total += original == null ? 0 : original.length;
+            total += this.applier.getShipped().find(name).size();
         }
         return total;
     }
