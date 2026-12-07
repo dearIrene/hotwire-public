@@ -66,6 +66,9 @@ public final class FieldReferences {
     private final Function<String, byte @Nullable []> readOnce;
     private final Map<String, List<Replacement>> replacements = new ConcurrentHashMap<>();
 
+    private final Set<Replacement> recomputedOnes = Collections.synchronizedSet(
+            Collections.newSetFromMap(new IdentityHashMap<>()));
+
     private final Map<String, Set<String>> usedBy = new ConcurrentHashMap<>();
     private final CollectionReferences elements;
 
@@ -155,6 +158,7 @@ public final class FieldReferences {
         List<StaticRecomputer.Recomputation> recomputed = this.recomputer.recompute(mod, this.mixinTargets.apply(mod),
                 loaded, others, writer);
         recomputed.forEach(one -> made.add(new Replacement(one.field(), one.holder(), one.old(), one.made())));
+        made.stream().filter(one -> one.holder() == null).forEach(this.recomputedOnes::add);
         if (!made.isEmpty()) {
             List<Replacement> all = new ArrayList<>(this.replacements.getOrDefault(mod, List.of()));
             all.addAll(made);
@@ -732,12 +736,17 @@ public final class FieldReferences {
                     if (one.field().get(one.holder()) == one.put()) {
                         FieldGiveBacks.carry(one.put(), one.modsValue());
                         this.write(one.field(), one.holder(), one.modsValue());
+                        if (this.recomputedOnes.remove(one)) {
+                            this.recomputer.clearCachesBuiltFrom(one.field().getDeclaringClass(),
+                                    one.field().getName());
+                        }
                     }
                 } catch (IllegalAccessException | RuntimeException e) {
                     LOGGER.warn("[Hotwire] {} could not be given {}'s object back", one.field(), mod, e);
                 }
             }
             rebuildTabs(this.replacements.getOrDefault(mod, List.of()));
+            this.replacements.getOrDefault(mod, List.of()).forEach(this.recomputedOnes::remove);
             this.replacements.remove(mod);
         }));
         this.loadedChecks.match(mods, false, this.lambdas.open(), getOthers(Set.of(), id -> true),

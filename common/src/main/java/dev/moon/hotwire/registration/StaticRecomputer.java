@@ -68,6 +68,14 @@ final class StaticRecomputer {
             byte[] launched = this.rebuilder.launchBytes(target);
             List<String> keys = launched == null ? List.of() : StaticRecomputation.findMadeWith(launched, mod);
 
+            List<String> overwritten = launched == null ? List.of()
+                    : StaticRecomputation.findOverwrittenBy(launched, mod);
+            if (!overwritten.isEmpty()) {
+                List<String> both = new ArrayList<>(keys);
+                overwritten.stream().filter(key -> !both.contains(key)).forEach(both::add);
+                keys = both;
+            }
+
             byte[] running = keys.isEmpty() ? null : this.rebuilder.getLoadedBytes().findKnown(owner);
             if (running == null) {
                 continue;
@@ -82,7 +90,8 @@ final class StaticRecomputer {
                 }
                 try {
                     Object old = field.get(null);
-                    if (old == null || !this.reaches(old, mod, replaced, generated)) {
+                    boolean mine = overwritten.contains(key);
+                    if (old == null || (!mine && !this.reaches(old, mod, replaced, generated))) {
                         continue;
                     }
                     Object now = InitialValues.ofStatic(owner, running, field.getName(),
@@ -93,6 +102,7 @@ final class StaticRecomputer {
                         writer.write(field, null, now);
                         made.add(new Recomputation(field, null, old, now));
                         replaced.add(old);
+                        this.clearCachesBuiltFrom(owner, field.getName());
                     }
                 } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                     LOGGER.warn("[Hotwire] {}.{} keeps what {} made of it: {}", owner.getName(), field.getName(), mod,
@@ -101,6 +111,30 @@ final class StaticRecomputer {
             }
         }
         return made;
+    }
+
+    void clearCachesBuiltFrom(Class<?> owner, String field) {
+        byte[] running = this.rebuilder.getLoadedBytes().findKnown(owner);
+        if (running == null) {
+            return;
+        }
+        for (String name : StaticRecomputation.findCachesBuiltFrom(running, field)) {
+            for (FieldSlots.Slot cache : Fields.getDeclared(owner)) {
+                if (!cache.getName().equals(name) || !Map.class.isAssignableFrom(cache.getType())) {
+                    continue;
+                }
+                try {
+                    if (cache.get(null) instanceof Map<?, ?> map) {
+                        LOGGER.info("[Hotwire] {}.{} emptied of {} built from {}", owner.getName(), name, map.size(),
+                                field);
+                        map.clear();
+                    }
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    LOGGER.warn("[Hotwire] {}.{} keeps what it built from {}: {}", owner.getName(), name, field,
+                            e.toString());
+                }
+            }
+        }
     }
 
     @SuppressWarnings("ReferenceEquality")

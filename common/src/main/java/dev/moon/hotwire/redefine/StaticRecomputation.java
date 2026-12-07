@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.classfile.ClassNodes;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -58,6 +59,100 @@ public final class StaticRecomputation {
             }
         }
         return made;
+    }
+
+    public static List<String> findCachesBuiltFrom(byte[] running, String field) {
+        ClassNode node = ClassNodes.read(running, ClassReader.SKIP_FRAMES);
+        Set<String> readers = new HashSet<>();
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof FieldInsnNode get && get.getOpcode() == Opcodes.GETSTATIC
+                        && get.owner.equals(node.name) && get.name.equals(field)) {
+                    readers.add(method.name + method.desc);
+                }
+            }
+        }
+        List<String> caches = new ArrayList<>();
+        for (MethodNode method : node.methods) {
+            if (method.name.equals("<clinit>") || !readsThrough(node.name, method, readers)) {
+                continue;
+            }
+            Set<String> gotten = new HashSet<>();
+            Set<String> put = new HashSet<>();
+            boolean tests = false;
+            String last = null;
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof FieldInsnNode get && get.getOpcode() == Opcodes.GETSTATIC
+                        && get.owner.equals(node.name) && !get.name.equals(field)) {
+                    last = get.name;
+                } else if (insn instanceof MethodInsnNode call && last != null && call.owner.contains("Map")) {
+                    if (call.name.equals("get")) {
+                        gotten.add(last);
+                    } else if (call.name.equals("put") || call.name.equals("putIfAbsent")) {
+                        put.add(last);
+                    }
+                    last = null;
+                } else if (insn.getOpcode() == Opcodes.IFNULL || insn.getOpcode() == Opcodes.IFNONNULL) {
+                    tests = true;
+                }
+            }
+            if (!tests) {
+                continue;
+            }
+            for (String name : gotten) {
+                if (put.contains(name) && !caches.contains(name)) {
+                    caches.add(name);
+                }
+            }
+        }
+        return caches;
+    }
+
+    private static boolean readsThrough(String owner, MethodNode method, Set<String> readers) {
+        if (readers.contains(method.name + method.desc)) {
+            return true;
+        }
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof MethodInsnNode call && call.owner.equals(owner)
+                    && readers.contains(call.name + call.desc)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static List<String> findOverwrittenBy(byte[] launched, String mod) {
+        String merged = "$" + mod + "$";
+        if (!isSetUpCalling(launched, merged)) {
+            return List.of();
+        }
+        ClassNode node = RetainedInitializers.read(launched);
+        List<String> stored = findStored(node);
+        Set<String> called = new HashSet<>();
+        for (MethodNode method : node.methods) {
+            if (method.name.equals("<clinit>")) {
+                for (AbstractInsnNode insn : method.instructions) {
+                    if (insn instanceof MethodInsnNode call && call.owner.equals(node.name)
+                            && call.name.contains(merged)) {
+                        called.add(call.name + call.desc);
+                    }
+                }
+            }
+        }
+        List<String> overwritten = new ArrayList<>();
+        for (MethodNode method : node.methods) {
+            if (!called.contains(method.name + method.desc)) {
+                continue;
+            }
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof FieldInsnNode put && put.getOpcode() == Opcodes.PUTSTATIC
+                        && put.owner.equals(node.name) && stored.contains(put.name + put.desc)
+                        && !overwritten.contains(put.name + put.desc)) {
+                    overwritten.add(put.name + put.desc);
+                }
+            }
+        }
+        return overwritten;
     }
 
     static boolean isSetUpCalling(byte[] launched, String merged) {
