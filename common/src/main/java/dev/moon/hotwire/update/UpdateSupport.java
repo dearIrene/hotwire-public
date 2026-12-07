@@ -516,9 +516,15 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
                     failed.reason());
             return failed;
         }
-        LOGGER.info("[Hotwire] in place failed, queued for the next start instead: {}", failed.reason());
         ModUpdater.Result queued = this.updater.update(jar, UpdateMethod.NEXT_START);
-        return queued instanceof ModUpdater.Result.Queued ? queued : failed;
+        if (queued instanceof ModUpdater.Result.Queued) {
+            LOGGER.info("[Hotwire] in place failed, queued for the next start instead: {}", failed.reason());
+            return queued;
+        }
+
+        LOGGER.info("[Hotwire] in place failed ({}), and the next start would not take it either: {}",
+                failed.reason(), queued);
+        return queued instanceof ModUpdater.Result.Refused ? queued : failed;
     }
 
     public void updateAfterWorld() {
