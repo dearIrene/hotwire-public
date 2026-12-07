@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.mixin.core.brigadier.tree.CommandNodeAccessor;
+import dev.moon.hotwire.fabric.version.CommandTrees;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.registration.ClientPacketListenerExtension;
 import dev.moon.hotwire.registration.GameRegistrations;
@@ -213,9 +214,7 @@ public final class OffModCommands {
             server.execute(() -> {
                 due.set(false);
                 this.takeOutBeforeSending(false);
-                //? if >=26.4 {
-                /*((CommandsExtension) server.getCommands()).hotwire$remake();
-                *///?}
+                CommandTrees.makeServerTrees(server);
                 server.getPlayerList().getPlayers().forEach(server.getCommands()::sendCommands);
             });
         }

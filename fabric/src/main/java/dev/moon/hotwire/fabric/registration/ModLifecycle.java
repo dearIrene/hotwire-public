@@ -6,6 +6,7 @@ import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.SoundRestart;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
+import dev.moon.hotwire.fabric.version.CommandTrees;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.registration.ArchitecturyEventRegistration;
@@ -185,12 +186,7 @@ public final class ModLifecycle {
             }
             CommandDispatcher<FabricClientCommandSource> commands = ClientCommandInternals.getActiveDispatcher();
             if (commands != null) {
-                //? if >=26.4 {
-                /*CommandBuildContext context = CommandBuildContext.simple(connection.enabledFeatures());
-                *///?} else {
-                CommandBuildContext context = CommandBuildContext.simple(connection.registryAccess(),
-                        connection.enabledFeatures());
-                //?}
+                CommandBuildContext context = CommandTrees.makeBuildContext(connection);
                 int already = ran.size();
                 callEach(id, journal, ClientCommandRegistrationCallback.EVENT, ran, threw, listener ->
                         ((ClientCommandRegistrationCallback) listener).register(commands, context), listener -> true);

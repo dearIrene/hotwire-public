@@ -61,7 +61,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
     private void hotwire$takeOffModsOut(ServerPlayer player, CallbackInfo ci) {
         CommandDispatcher<CommandSourceStack> tree = this.hotwire$fullTree;
         if (tree != null && GameParts.getCommands().takeOutOf(tree, false)) {
-            this.hotwire$remake();
+            this.hotwire$makeTrees();
         }
     }
 
@@ -71,7 +71,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
     }
 
     @Override
-    public void hotwire$remake() {
+    public void hotwire$makeTrees() {
         CommandDispatcher<CommandSourceStack> tree = this.hotwire$fullTree;
         if (tree != null) {
             this.suggestionBox = CommandRecorder.callForServerTree(() -> SuggestionBox.fromFullTree(tree));

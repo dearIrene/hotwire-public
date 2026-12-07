@@ -19,6 +19,7 @@ import dev.moon.hotwire.fabric.screen.ModIcons;
 import dev.moon.hotwire.fabric.screen.PromptGameScreen;
 import dev.moon.hotwire.fabric.store.PackFolders;
 import dev.moon.hotwire.fabric.store.ProfileLookSide;
+import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.modrinth.ModrinthClient;
 import dev.moon.hotwire.modrinth.StoreModel;
@@ -46,7 +47,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -93,13 +93,7 @@ final class EngineGameSide implements EngineGame {
             case BATCH_END -> SoundEvents.PLAYER_LEVELUP;
             case ADDED -> SoundEvents.END_PORTAL_FRAME_FILL;
         };
-        //? if >=26.4 {
-        /*Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
-                net.minecraft.core.Holder.direct(sound), pitch, cue == LoadingScreen.Cue.MOD ? 0.35f : 0.6f));
-        *///?} else {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch,
-                cue == LoadingScreen.Cue.MOD ? 0.35f : 0.6f));
-        //?}
+        Spellings.playInterfaceSound(sound, pitch, cue == LoadingScreen.Cue.MOD ? 0.35f : 0.6f);
     }
 
     @Override

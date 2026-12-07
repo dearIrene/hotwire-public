@@ -13,6 +13,13 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvent;
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.texture.TextureHandle;
+*///?} else {
+import net.minecraft.client.renderer.texture.AbstractTexture;
+//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.components.toasts.SystemToast;
@@ -74,6 +81,21 @@ import dev.moon.hotwire.fabric.mixin.core.server.level.ChunkMapAccessor;
 *///?}
 
 public final class Spellings {
+    //? if >=26.4 {
+    /*public static final Class<?> TEXTURE_CLASS = TextureHandle.class;
+    *///?} else {
+    public static final Class<?> TEXTURE_CLASS = AbstractTexture.class;
+    //?}
+
+    public static void playInterfaceSound(SoundEvent sound, float pitch, float volume) {
+        //? if >=26.4 {
+        /*Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
+                net.minecraft.core.Holder.direct(sound), pitch, volume));
+        *///?} else {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
+        //?}
+    }
+
     //? if >=26.1 {
     public static final String MINECRAFT_CLASS = "net/minecraft/client/Minecraft";
     public static final Set<String> LOAD_FINISHED_METHODS = Set.of("onResourceLoadFinished", "onGameLoadFinished",

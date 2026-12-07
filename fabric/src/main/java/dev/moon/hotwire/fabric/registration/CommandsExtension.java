@@ -7,5 +7,5 @@ import org.jspecify.annotations.Nullable;
 public interface CommandsExtension {
     @Nullable CommandDispatcher<CommandSourceStack> hotwire$getFullTree();
 
-    void hotwire$remake();
+    void hotwire$makeTrees();
 }

@@ -5,9 +5,7 @@ import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
 import dev.moon.hotwire.fabric.GameParts;
-//? if >=26.4 {
-/*import dev.moon.hotwire.fabric.mixin.core.commands.CommandBoxAccessor;
-*///?}
+import dev.moon.hotwire.fabric.version.CommandTrees;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.CallerOwner;
@@ -87,12 +85,7 @@ public final class CommandRecorder {
     @SuppressWarnings("ReferenceEquality")
     private static boolean isSuggestionTree(RootCommandNode<?> root) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        //? if >=26.4 {
-        /*return connection != null
-                && ((CommandBoxAccessor) connection.commandSuggestions()).hotwire$getDispatcher().getRoot() == root;
-        *///?} else {
-        return connection != null && connection.getCommands().getRoot() == root;
-        //?}
+        return connection != null && CommandTrees.findSuggestionRoot(connection) == root;
     }
 
     private static @Nullable String findOwner(Set<String> runs, @Nullable String caller) {

@@ -5,6 +5,7 @@ import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.mixin.core.brigadier.tree.CommandNodeAccessor;
+import dev.moon.hotwire.fabric.version.CommandTrees;
 import dev.moon.hotwire.registration.Registration;
 import java.lang.ref.WeakReference;
 import net.fabricmc.fabric.impl.command.client.ClientCommandInternals;
@@ -114,10 +115,6 @@ final class CommandRegistration implements Registration {
             return ClientCommandInternals.getActiveDispatcher();
         }
         IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
-        //? if >=26.4 {
-        /*return server == null ? null : ((CommandsExtension) server.getCommands()).hotwire$getFullTree();
-        *///?} else {
-        return server == null ? null : server.getCommands().getDispatcher();
-        //?}
+        return server == null ? null : CommandTrees.findServerTree(server);
     }
 }

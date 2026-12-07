@@ -36,11 +36,6 @@ import net.minecraft.client.model.Model;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
-//? if >=26.4 {
-/*import net.minecraft.client.renderer.texture.TextureHandle;
-*///?} else {
-import net.minecraft.client.renderer.texture.AbstractTexture;
-//?}
 import net.minecraft.client.resources.language.ClientLanguage;
 import net.minecraft.client.resources.language.LanguageManager;
 import net.minecraft.client.resources.model.ModelManager;
@@ -90,13 +85,8 @@ public final class ResourceReload {
             EntityModel.class);
 
     private static final List<Class<?>> SHORT_LIVED = List.of(Screen.class, Particle.class, SoundInstance.class);
-    //? if >=26.4 {
-    /*private static final List<Class<?>> RESOURCES = List.of(FontSet.class, FontTexture.class, TextureHandle.class,
+    private static final List<Class<?>> RESOURCES = List.of(FontSet.class, FontTexture.class, Spellings.TEXTURE_CLASS,
             ModelManager.class);
-    *///?} else {
-    private static final List<Class<?>> RESOURCES = List.of(FontSet.class, FontTexture.class, AbstractTexture.class,
-            ModelManager.class);
-    //?}
     private static final List<Class<?>> LANGUAGE = List.of(LanguageManager.class, ClientLanguage.class);
 
     private static final List<Class<?>> RELOADED = List.of(MultiPackResourceManager.class, WeighedSoundEvents.class);
