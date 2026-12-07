@@ -99,7 +99,7 @@ public final class OpenKey {
         String keyName = made.getTranslatedKeyMessage().getString();
         LOGGER.info("[Hotwire] {} opens Hotwire and {} too; said in a card", keyName, others);
         Notices.show(Notice.ofAsk(Lang.get("hotwire.key.taken", keyName),
-                sayWayIn(Lang.get("hotwire.key.taken_by", keyName, joinPlainly(others)))).makeResting(10));
+                appendWayIn(Lang.get("hotwire.key.taken_by", keyName, joinPlainly(others)))).makeResting(10));
     }
 
     static void tellIfBlocked(HotwireSettings settings) {
@@ -114,10 +114,10 @@ public final class OpenKey {
         LOGGER.info("[Hotwire] {} opens {}'s {} over Hotwire; said in a card", keyName, name,
                 shown.getClass().getName());
         Notices.show(Notice.ofAsk(Lang.get("hotwire.key.taken", keyName),
-                sayWayIn(Lang.get("hotwire.key.blocked_by", name, keyName))).makeResting(10));
+                appendWayIn(Lang.get("hotwire.key.blocked_by", name, keyName))).makeResting(10));
     }
 
-    private static String sayWayIn(String words) {
+    private static String appendWayIn(String words) {
         String mod = EngineApi.findKeyCardsPlace();
         return mod == null ? words
                 : words + (words.endsWith("。") ? "" : " ") + Lang.get("hotwire.key.also_from", findName(mod));
@@ -192,7 +192,7 @@ public final class OpenKey {
         }
         String keyName = made.getTranslatedKeyMessage().getString();
         LOGGER.info("[Hotwire] {} was pressed and Hotwire did not open; on the same key: {}", keyName, others);
-        Notices.show(Notice.ofAsk(Lang.get("hotwire.key.taken", keyName), sayWayIn(others.isEmpty()
+        Notices.show(Notice.ofAsk(Lang.get("hotwire.key.taken", keyName), appendWayIn(others.isEmpty()
                 ? Lang.get("hotwire.key.not_opened", keyName)
                 : Lang.get("hotwire.key.not_opened_by", keyName, joinPlainly(others)))).makeResting(10));
     }
