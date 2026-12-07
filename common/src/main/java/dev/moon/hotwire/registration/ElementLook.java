@@ -54,7 +54,8 @@ public final class ElementLook {
     private static final boolean NO_LOOK = Flags.NO_LOOK;
 
     static boolean isLeftToOthers(Object holder) {
-        return !WHOLE.get() && (ClassKinds.is(holder, Game.LEFT_TO_OTHERS) || modelSets.contains(holder));
+        return !WHOLE.get() && (ClassKinds.is(holder, Game.LEFT_TO_OTHERS) || modelSets.contains(holder)
+                || CopiedEvents.note(holder));
     }
 
     private static volatile Set<Object> modelSets = Set.of();

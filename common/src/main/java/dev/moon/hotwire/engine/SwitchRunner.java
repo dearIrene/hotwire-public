@@ -12,6 +12,7 @@ import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.SaveHooks;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.AsyncLogging;
+import dev.moon.hotwire.registration.CopiedEvents;
 import dev.moon.hotwire.registration.ElementLook;
 import dev.moon.hotwire.registration.FieldReferences;
 import dev.moon.hotwire.registration.Fields;
@@ -217,6 +218,7 @@ public final class SwitchRunner {
                     }
                 }),
                 new Step(this.sodiumPages::takeOut, "removals: huds"),
+                new Step(CopiedEvents::takeOut, "removals: events"),
                 new Step(this.units::takeOutNetworkHandlers, "removals: network"),
                 new Step(this.units::takeOutRendererProviders, "removals: renderer providers"),
                 new Step(this.units::takeOutTasks, "removals: tasks"),
