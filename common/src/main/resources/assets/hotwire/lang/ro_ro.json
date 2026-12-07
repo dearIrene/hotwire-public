@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Raport de bug",
   "hotwire.report.about": "A mers ceva prost? Fă un raport: un fișier text cu log-ul jocului și ce a făcut Hotwire.",
   "hotwire.report.make": "Fă raportul",
+  "hotwire.report.session": "Rapoartele acestei sesiuni",
+  "hotwire.report.session_show": "Arată",
   "hotwire.report.discord": "Intră pe Discord",
   "hotwire.settings.question": "Ai o întrebare?",
   "hotwire.settings.discord": "Intră pe Discord.",

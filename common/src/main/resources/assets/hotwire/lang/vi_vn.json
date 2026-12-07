@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Báo lỗi",
   "hotwire.report.about": "Có gì đó không ổn? Tạo một báo cáo: một file văn bản chứa log của game và những gì Hotwire đã làm.",
   "hotwire.report.make": "Tạo báo cáo",
+  "hotwire.report.session": "Báo cáo của phiên này",
+  "hotwire.report.session_show": "Hiện",
   "hotwire.report.discord": "Vào Discord",
   "hotwire.settings.question": "Có câu hỏi?",
   "hotwire.settings.discord": "Vào Discord.",

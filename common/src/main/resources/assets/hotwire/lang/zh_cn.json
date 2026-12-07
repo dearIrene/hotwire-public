@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Bug 报告",
   "hotwire.report.about": "出问题了？生成一份报告：一个文本文件，包含游戏日志和 Hotwire 做了什么。",
   "hotwire.report.make": "生成报告",
+  "hotwire.report.session": "本次会话的报告",
+  "hotwire.report.session_show": "显示",
   "hotwire.report.discord": "加入 Discord",
   "hotwire.settings.question": "有问题吗？",
   "hotwire.settings.discord": "加入 Discord。",

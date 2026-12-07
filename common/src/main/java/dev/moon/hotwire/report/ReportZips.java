@@ -4,6 +4,7 @@ import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.list.ModStatus;
+import dev.moon.hotwire.ui.pages.SessionReport;
 import java.io.File;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -45,6 +47,8 @@ public final class ReportZips {
     }
 
     private volatile @Nullable Path last;
+
+    private final List<SessionReport> made = new CopyOnWriteArrayList<>();
 
     private @Nullable Path replaceable;
 
@@ -130,10 +134,12 @@ public final class ReportZips {
         Path before = this.replaceable;
         if (before != null && !before.equals(zip)) {
             Files.deleteIfExists(before);
+            this.made.removeIf(report -> report.file().equals(before));
             LOGGER.info("[Hotwire] {} carries {}, which it replaces", zip.getFileName(),
                     before.getFileName());
         }
         this.replaceable = asked ? null : zip;
+        this.made.add(new SessionReport(System.currentTimeMillis(), title, zip));
         Path shown = putForSending(zip);
         this.last = shown;
         GameLog.LOGGER.info("[Hotwire] wrote the report {}: {}", zip.getFileName(), why);
@@ -167,6 +173,14 @@ public final class ReportZips {
             LOGGER.warn("[Hotwire] the report could not be put in {} for sending: {}", sending, e.toString());
             return report;
         }
+    }
+
+    public List<SessionReport> listThisSession() {
+        return List.copyOf(this.made);
+    }
+
+    public static void revealFile(Path zip) {
+        reveal(zip);
     }
 
     public @Nullable Path findLast() {

@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Relatório de bug",
   "hotwire.report.about": "Algo deu errado? Faça um relatório: um arquivo de texto com o log do jogo e o que o Hotwire fez.",
   "hotwire.report.make": "Fazer o relatório",
+  "hotwire.report.session": "Relatórios desta sessão",
+  "hotwire.report.session_show": "Mostrar",
   "hotwire.report.discord": "Entrar no Discord",
   "hotwire.settings.question": "Tem alguma dúvida?",
   "hotwire.settings.discord": "Entre no Discord.",

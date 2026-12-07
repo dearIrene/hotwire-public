@@ -49,6 +49,7 @@ import dev.moon.hotwire.ui.list.ModCatalog;
 import dev.moon.hotwire.ui.list.ModStatus;
 import dev.moon.hotwire.ui.notices.Notice;
 import dev.moon.hotwire.ui.notices.Notices;
+import dev.moon.hotwire.ui.pages.SessionReport;
 import dev.moon.hotwire.ui.pages.StorePage;
 import dev.moon.hotwire.ui.panels.BrokenModRun;
 import dev.moon.hotwire.ui.widgets.Canvas;
@@ -987,6 +988,16 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     @Override
     public @Nullable Path findReportFile() {
         return this.zips.findLast();
+    }
+
+    @Override
+    public List<SessionReport> listSessionReports() {
+        return this.zips.listThisSession();
+    }
+
+    @Override
+    public void revealReport(Path file) {
+        ReportZips.revealFile(file);
     }
 
     @Override

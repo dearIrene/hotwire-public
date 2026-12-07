@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Hlášení chyby",
   "hotwire.report.about": "Něco se pokazilo? Udělej report: jeden textový soubor s logem hry a tím, co Hotwire dělal.",
   "hotwire.report.make": "Udělat report",
+  "hotwire.report.session": "Hlášení z této hry",
+  "hotwire.report.session_show": "Ukázat",
   "hotwire.report.discord": "Přidej se na Discord",
   "hotwire.settings.question": "Máš otázku?",
   "hotwire.settings.discord": "Přidej se na Discord.",

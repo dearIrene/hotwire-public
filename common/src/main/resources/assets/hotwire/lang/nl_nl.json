@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Bugrapport",
   "hotwire.report.about": "Ging er iets mis? Maak een rapport: één tekstbestand met de log van het spel en wat Hotwire deed.",
   "hotwire.report.make": "Rapport maken",
+  "hotwire.report.session": "Rapporten van deze sessie",
+  "hotwire.report.session_show": "Tonen",
   "hotwire.report.discord": "Kom in de Discord",
   "hotwire.settings.question": "Een vraag?",
   "hotwire.settings.discord": "Kom in de Discord.",

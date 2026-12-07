@@ -213,7 +213,7 @@ public final class ModScreen implements JarHost {
         this.findBroken = new FindBrokenPanel(this, game);
         this.settings = new SettingsPage(this::chooseSetting, game::openLink, this::leave);
         this.report = new ReportPage(game::report, game::showReportFile, game::openLink, game::findReportFile,
-                game::copyText);
+                game::copyText, game::listSessionReports, game::revealReport);
         this.players = new PlayersPage(game);
         this.deck = Kit.deck(this.mods.part, this.pending.part, this.report.part, this.settings.part,
                 this.cache.part, this.updates.part, this.storeSlot, this.history.part, this.players.part);
@@ -290,6 +290,9 @@ public final class ModScreen implements JarHost {
     }
 
     private void turnTo(int tab, int page) {
+        if (tab == REPORT) {
+            this.report.refreshSession();
+        }
         this.rail.choose(tab);
         this.mods.popup.dismiss();
         this.deck.turnTo(page);

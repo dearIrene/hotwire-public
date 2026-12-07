@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Virheraportti",
   "hotwire.report.about": "Menikö jokin pieleen? Tee raportti: yksi tekstitiedosto, jossa on pelin loki ja se, mitä Hotwire teki.",
   "hotwire.report.make": "Tee raportti",
+  "hotwire.report.session": "Tämän istunnon raportit",
+  "hotwire.report.session_show": "Näytä",
   "hotwire.report.discord": "Liity Discordiin",
   "hotwire.settings.question": "Onko sinulla kysyttävää?",
   "hotwire.settings.discord": "Liity Discordiin.",

@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Bug 回報",
   "hotwire.report.about": "出問題了嗎？做一份報告：一個包含遊戲記錄和 Hotwire 做了什麼的文字檔。",
   "hotwire.report.make": "製作報告",
+  "hotwire.report.session": "本次工作階段的報告",
+  "hotwire.report.session_show": "顯示",
   "hotwire.report.discord": "加入 Discord",
   "hotwire.settings.question": "有問題嗎？",
   "hotwire.settings.discord": "加入 Discord。",

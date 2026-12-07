@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Laporan bug",
   "hotwire.report.about": "Ada yang salah? Buat laporan: satu file teks berisi log game dan apa yang dilakukan Hotwire.",
   "hotwire.report.make": "Buat laporan",
+  "hotwire.report.session": "Laporan sesi ini",
+  "hotwire.report.session_show": "Tampilkan",
   "hotwire.report.discord": "Gabung Discord",
   "hotwire.settings.question": "Ada pertanyaan?",
   "hotwire.settings.discord": "Gabung Discord.",

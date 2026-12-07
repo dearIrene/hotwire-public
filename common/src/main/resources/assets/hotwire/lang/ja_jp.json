@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "バグ報告",
   "hotwire.report.about": "何かおかしい？ レポートを作りましょう: ゲームのログと Hotwire がしたことをまとめたテキストファイル一つです。",
   "hotwire.report.make": "レポートを作る",
+  "hotwire.report.session": "このセッションのレポート",
+  "hotwire.report.session_show": "表示",
   "hotwire.report.discord": "Discord に参加",
   "hotwire.settings.question": "質問がありますか？",
   "hotwire.settings.discord": "Discord に参加。",

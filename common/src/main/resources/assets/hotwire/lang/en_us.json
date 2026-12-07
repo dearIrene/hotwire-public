@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Bug report",
   "hotwire.report.about": "Something went wrong? Make a report: one text file with the game log and what Hotwire did.",
   "hotwire.report.make": "Make the report",
+  "hotwire.report.session": "Reports this session",
+  "hotwire.report.session_show": "Show",
   "hotwire.report.discord": "Join the discord",
   "hotwire.settings.question": "Got a question?",
   "hotwire.settings.discord": "Join the discord.",

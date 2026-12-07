@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Отчёт о баге",
   "hotwire.report.about": "Что-то пошло не так? Сделай отчёт: один текстовый файл с логом игры и тем, что делал Hotwire.",
   "hotwire.report.make": "Сделать отчёт",
+  "hotwire.report.session": "Отчёты за эту сессию",
+  "hotwire.report.session_show": "Показать",
   "hotwire.report.discord": "Зайти в Discord",
   "hotwire.settings.question": "Есть вопрос?",
   "hotwire.settings.discord": "Заходи в Discord.",

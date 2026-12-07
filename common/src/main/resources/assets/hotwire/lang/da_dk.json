@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Fejlrapport",
   "hotwire.report.about": "Gik noget galt? Lav en rapport: én tekstfil med spillets log og hvad Hotwire gjorde.",
   "hotwire.report.make": "Lav rapporten",
+  "hotwire.report.session": "Rapporter fra denne session",
+  "hotwire.report.session_show": "Vis",
   "hotwire.report.discord": "Bliv en del af vores Discord",
   "hotwire.settings.question": "Har du et spørgsmål?",
   "hotwire.settings.discord": "Bliv en del af vores Discord.",

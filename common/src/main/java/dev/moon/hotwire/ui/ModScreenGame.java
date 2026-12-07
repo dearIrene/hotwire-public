@@ -11,6 +11,7 @@ import dev.moon.hotwire.switching.SwitchHistory;
 import dev.moon.hotwire.ui.list.Badges;
 import dev.moon.hotwire.ui.list.ModCatalog;
 import dev.moon.hotwire.ui.list.ModStatus;
+import dev.moon.hotwire.ui.pages.SessionReport;
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.update.PendingChange;
 import dev.moon.hotwire.update.UpdateMethod;
@@ -92,6 +93,13 @@ public interface ModScreenGame {
 
     default @Nullable Path findReportFile() {
         return null;
+    }
+
+    default List<SessionReport> listSessionReports() {
+        return List.of();
+    }
+
+    default void revealReport(Path file) {
     }
 
     default void copyText(String text) {

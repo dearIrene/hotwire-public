@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Hibajelentés",
   "hotwire.report.about": "Valami elromlott? Készíts jelentést: egy szövegfájlt a játék naplójával és azzal, amit a Hotwire csinált.",
   "hotwire.report.make": "Jelentés készítése",
+  "hotwire.report.session": "A munkamenet jelentései",
+  "hotwire.report.session_show": "Mutasd",
   "hotwire.report.discord": "Csatlakozz a Discordhoz",
   "hotwire.settings.question": "Kérdésed van?",
   "hotwire.settings.discord": "Csatlakozz a Discordhoz.",

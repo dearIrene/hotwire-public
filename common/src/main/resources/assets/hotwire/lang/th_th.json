@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "รายงานบั๊ก",
   "hotwire.report.about": "มีอะไรผิดพลาด? ทำรายงานเลย: ไฟล์ข้อความไฟล์เดียวที่มี log ของเกมและสิ่งที่ Hotwire ทำ",
   "hotwire.report.make": "ทำรายงาน",
+  "hotwire.report.session": "รายงานของเซสชันนี้",
+  "hotwire.report.session_show": "แสดง",
   "hotwire.report.discord": "เข้า Discord",
   "hotwire.settings.question": "มีคำถาม?",
   "hotwire.settings.discord": "เข้า Discord",

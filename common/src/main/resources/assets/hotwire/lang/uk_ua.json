@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Звіт про баг",
   "hotwire.report.about": "Щось пішло не так? Зроби звіт: один текстовий файл із логом гри й тим, що робив Hotwire.",
   "hotwire.report.make": "Зробити звіт",
+  "hotwire.report.session": "Звіти цієї сесії",
+  "hotwire.report.session_show": "Показати",
   "hotwire.report.discord": "Приєднатися до discord",
   "hotwire.settings.question": "Маєш питання?",
   "hotwire.settings.discord": "Приєднуйся до discord.",

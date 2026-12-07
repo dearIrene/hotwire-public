@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Hata raporu",
   "hotwire.report.about": "Bir şey mi ters gitti? Bir rapor oluştur: oyun günlüğünü ve Hotwire'ın yaptıklarını içeren tek bir metin dosyası.",
   "hotwire.report.make": "Raporu oluştur",
+  "hotwire.report.session": "Bu oturumun raporları",
+  "hotwire.report.session_show": "Göster",
   "hotwire.report.discord": "Discord'a katıl",
   "hotwire.settings.question": "Bir sorun mu var?",
   "hotwire.settings.discord": "Discord'a katıl.",

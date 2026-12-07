@@ -1036,6 +1036,8 @@
   "hotwire.report.page": "Αναφορά bug",
   "hotwire.report.about": "Κάτι πήγε στραβά; Φτιάξε μια αναφορά: ένα αρχείο κειμένου με το log του παιχνιδιού και ό,τι έκανε το Hotwire.",
   "hotwire.report.make": "Φτιάξε την αναφορά",
+  "hotwire.report.session": "Αναφορές αυτής της συνεδρίας",
+  "hotwire.report.session_show": "Εμφάνιση",
   "hotwire.report.discord": "Μπες στο discord",
   "hotwire.settings.question": "Έχεις κάποια ερώτηση;",
   "hotwire.settings.discord": "Μπες στο discord.",
