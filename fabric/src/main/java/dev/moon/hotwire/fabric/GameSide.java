@@ -34,6 +34,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.Holder;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -156,6 +157,11 @@ public final class GameSide implements Game {
         @Override
         public @Nullable Object findGameDefault(Object container, Object place) {
             return GameColors.findDefault(container, place);
+        }
+
+        @Override
+        public boolean isByPlace(Object container) {
+            return container instanceof NonNullList<?>;
         }
 
         @Override

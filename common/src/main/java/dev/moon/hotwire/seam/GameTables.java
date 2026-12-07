@@ -10,6 +10,10 @@ public interface GameTables {
         return null;
     }
 
+    default boolean isByPlace(Object container) {
+        return false;
+    }
+
     default boolean isDrawnIntoChunks(Object container) {
         return false;
     }

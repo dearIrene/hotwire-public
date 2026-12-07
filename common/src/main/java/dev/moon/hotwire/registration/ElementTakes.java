@@ -519,7 +519,7 @@ final class ElementTakes {
 
     @SuppressWarnings("ReferenceEquality")
     static void takeOrUnwrapInList(List<Object> items, Object item, String mod, List<Removal> out) {
-        Object inner = hasEmptyPlace(items, -1) ? findWrappedValue(item, mod) : null;
+        Object inner = isByPlace(items) ? findWrappedValue(item, mod) : null;
         if (inner == null) {
             takeFromList(items, item, out);
             return;
@@ -545,6 +545,12 @@ final class ElementTakes {
                     out.add(new Removal.InListPlace(items, index, item, game));
                     return;
                 }
+
+                if (!inPlace && Games.getNow().getTables().isByPlace(items)) {
+                    LOGGER.info("[Hotwire] {} stays in place {} of {}: the game reads it by number",
+                            item.getClass().getName(), index, items.getClass().getName());
+                    return;
+                }
                 if (inPlace) {
                     items.set(index, null);
                 } else {
@@ -554,6 +560,10 @@ final class ElementTakes {
                 return;
             }
         }
+    }
+
+    private static boolean isByPlace(List<Object> items) {
+        return Games.getNow().getTables().isByPlace(items) || hasEmptyPlace(items, -1);
     }
 
     private static boolean hasEmptyPlace(List<Object> items, int but) {
