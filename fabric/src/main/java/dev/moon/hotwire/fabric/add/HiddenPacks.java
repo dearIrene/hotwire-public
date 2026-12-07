@@ -6,6 +6,7 @@ import dev.moon.hotwire.fabric.registration.ContentRemovals;
 import dev.moon.hotwire.fabric.registration.WorldContent;
 import dev.moon.hotwire.fabric.version.ReloadBands;
 import dev.moon.hotwire.fabric.version.Spellings;
+import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.registration.Owners;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -195,7 +196,7 @@ public final class HiddenPacks {
 
     private static Optional<Set<String>> readNamespaces(String id, ModContainer container) {
         Set<String> named = new TreeSet<>();
-        for (Path root : container.getRootPaths()) {
+        for (Path root : ModRoots.of(container)) {
             Path assets = root.resolve("assets");
             if (!Files.isDirectory(assets)) {
                 continue;

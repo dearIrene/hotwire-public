@@ -4,6 +4,7 @@ import dev.moon.hotwire.concurrent.Parallel;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.JarPaths;
 import dev.moon.hotwire.jar.ModJar;
+import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.registration.Owners;
 import java.lang.instrument.Instrumentation;
@@ -72,7 +73,7 @@ public final class ForeignPatches {
         FabricLoader loader = FabricLoader.getInstance();
         for (ModContainer mod : loader.getAllMods()) {
             if (this.isInFamily(loader, mod)) {
-                for (Path root : mod.getRootPaths()) {
+                for (Path root : ModRoots.of(mod)) {
                     Path jar = Owners.findJarOf(root);
                     if (jar != null) {
                         this.familyJars.addAll(JarPaths.findKeysOf(jar));

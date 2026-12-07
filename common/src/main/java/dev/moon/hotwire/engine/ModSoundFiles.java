@@ -1,5 +1,6 @@
 package dev.moon.hotwire.engine;
 
+import dev.moon.hotwire.jar.ModRoots;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,7 +28,7 @@ public final class ModSoundFiles {
         if (container == null) {
             return true;
         }
-        for (Path root : container.getRootPaths()) {
+        for (Path root : ModRoots.of(container)) {
             Path assets = root.resolve("assets");
             if (!Files.isDirectory(assets)) {
                 continue;

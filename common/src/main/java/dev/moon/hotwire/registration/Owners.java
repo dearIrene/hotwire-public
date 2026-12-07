@@ -4,6 +4,7 @@ import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.dev.DevMod;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.JarPaths;
+import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.jvm.ReleasePart;
 import dev.moon.hotwire.redefine.Tripwire;
@@ -101,7 +102,7 @@ public final class Owners {
                     }
                     top = parent;
                 }
-                for (Path root : top.equals(mod) ? List.<Path>of() : mod.getRootPaths()) {
+                for (Path root : top.equals(mod) ? List.<Path>of() : ModRoots.of(mod)) {
                     Path jar = findJarOf(root);
                     for (Path key : jar == null ? List.<Path>of() : JarPaths.findKeysOf(jar)) {
                         this.shipperOf.put(key, top.getMetadata().getId());
@@ -109,7 +110,7 @@ public final class Owners {
                     }
                 }
 
-                for (Path root : nestedOwned.contains(mod.getMetadata().getId()) ? mod.getRootPaths()
+                for (Path root : nestedOwned.contains(mod.getMetadata().getId()) ? ModRoots.of(mod)
                         : List.<Path>of()) {
                     Path jar = findJarOf(root);
                     for (Path key : jar == null ? List.<Path>of() : JarPaths.findKeysOf(jar)) {

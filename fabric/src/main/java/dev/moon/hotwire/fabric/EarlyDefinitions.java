@@ -11,6 +11,7 @@ import dev.moon.hotwire.engine.DevSetups;
 import dev.moon.hotwire.engine.EarlyModsReader;
 import dev.moon.hotwire.engine.GameClassIndex;
 import dev.moon.hotwire.engine.ModsFolder;
+import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.jar.ZipBytes;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
@@ -297,7 +298,7 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             if (mod.getOrigin().getKind() == ModOrigin.Kind.PATH) {
                 mod.getOrigin().getPaths().forEach(jar -> own.add(jar.toAbsolutePath().normalize()));
             }
-            for (Path root : mod.getRootPaths()) {
+            for (Path root : ModRoots.of(mod)) {
                 Path jar = Owners.findJarOf(root);
                 if (jar != null) {
                     own.add(jar);

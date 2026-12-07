@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.screen;
 
+import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.jvm.ReleasePart;
 import java.io.IOException;
 import java.nio.file.FileSystem;
@@ -50,7 +51,7 @@ public final class ScreenPreloader {
         while (!mods.isEmpty()) {
             ModContainer mod = mods.poll();
             mods.addAll(mod.getContainedMods());
-            for (Path root : mod.getRootPaths()) {
+            for (Path root : ModRoots.of(mod)) {
                 loaded += loadUnder(root, loader);
             }
         }

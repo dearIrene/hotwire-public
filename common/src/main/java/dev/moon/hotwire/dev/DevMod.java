@@ -1,6 +1,7 @@
 package dev.moon.hotwire.dev;
 
 import dev.moon.hotwire.engine.ModPolicy;
+import dev.moon.hotwire.jar.ModRoots;
 import java.io.File;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -45,7 +46,7 @@ public record DevMod(String id, String name, List<Path> folders) {
     private static List<DevMod> findAll() {
         Set<Path> owned = new HashSet<>();
         for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
-            mod.getRootPaths().stream().filter(DevMod::isFolder).map(DevMod::normalize).forEach(owned::add);
+            ModRoots.of(mod).stream().filter(DevMod::isFolder).map(DevMod::normalize).forEach(owned::add);
             if (mod.getOrigin().getKind() == ModOrigin.Kind.PATH) {
                 mod.getOrigin().getPaths().stream().map(DevMod::normalize).forEach(owned::add);
             }
@@ -62,7 +63,7 @@ public record DevMod(String id, String name, List<Path> folders) {
             }
             containers.put(id, mod);
             Set<Path> own = new LinkedHashSet<>();
-            mod.getRootPaths().stream().filter(DevMod::isFolder).map(DevMod::normalize).forEach(own::add);
+            ModRoots.of(mod).stream().filter(DevMod::isFolder).map(DevMod::normalize).forEach(own::add);
             folders.put(id, own);
         }
 

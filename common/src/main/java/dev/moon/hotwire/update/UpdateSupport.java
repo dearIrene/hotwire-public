@@ -8,6 +8,7 @@ import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.ModJar;
 import dev.moon.hotwire.jar.ModJarException;
 import dev.moon.hotwire.jar.ModManifest;
+import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.redefine.HeapCensus;
@@ -666,7 +667,7 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
     public Map<String, byte[]> readRunningOf(String id) {
         Map<String, byte[]> entries = new HashMap<>();
         FabricLoader.getInstance().getModContainer(id).ifPresent(container -> {
-            for (Path root : container.getRootPaths()) {
+            for (Path root : ModRoots.of(container)) {
                 try (Stream<Path> files = Files.walk(root)) {
                     for (Path file : files.filter(Files::isRegularFile).toList()) {
                         String name = root.relativize(file).toString().replace('\\', '/');

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.add;
 
+import dev.moon.hotwire.jar.ModRoots;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -69,7 +70,7 @@ public final class OpenLibraryRegistries implements AutoCloseable {
     }
 
     private void openIn(ModContainer mod, Function<String, @Nullable Class<?>> findLoaded) {
-        for (Path root : mod.getRootPaths()) {
+        for (Path root : ModRoots.of(mod)) {
             try (Stream<Path> files = Files.walk(root)) {
                 files.filter(file -> file.toString().endsWith(".class")).forEach(file -> {
                     String name = root.relativize(file).toString().replace('\\', '/');

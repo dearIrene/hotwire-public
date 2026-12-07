@@ -1,6 +1,7 @@
 package dev.moon.hotwire.add;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.jar.ZipBytes;
 import dev.moon.hotwire.redefine.ClassBytes;
 import dev.moon.hotwire.redefine.FinalWrites;
@@ -110,7 +111,7 @@ public final class EntrypointLists {
         FabricLoader.getInstance().getAllMods().stream().filter(mod -> mod.getMetadata().getId().startsWith(id + "-")
                 || mod.getMetadata().getId().startsWith(id + "_")).forEach(containers::add);
         for (ModContainer container : containers) {
-            for (Path root : container.getRootPaths()) {
+            for (Path root : ModRoots.of(container)) {
                 try (Stream<Path> files = Files.walk(root)) {
                     files.filter(file -> file.toString().endsWith(".class")).forEach(file -> {
                         byte[] bytes = read(file);
