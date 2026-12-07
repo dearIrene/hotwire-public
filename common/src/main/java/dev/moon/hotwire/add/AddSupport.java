@@ -138,8 +138,17 @@ public final class AddSupport implements ModAdder.Engine {
 
     public AddPreview preview(Path jar, List<Path> with) {
         AddPreview preview = this.adder.preview(jar, with);
-        return preview.mode() == AddMode.REFUSED ? preview
-                : preview.withIcon(this.icons.ofJar(jar)).withWarning(AddFirstLook.findConflictWarning(jar));
+        if (preview.mode() == AddMode.REFUSED) {
+            return preview;
+        }
+        AddPreview shown = preview.withIcon(this.icons.ofJar(jar)).withWarning(AddFirstLook.findConflictWarning(jar));
+
+        if (!shown.lateReach().isEmpty() || !shown.warning().isEmpty()) {
+            LOGGER.info("[Hotwire] the add window of {} gives a heads-up:{}{}", jar.getFileName(),
+                    shown.lateReach().isEmpty() ? "" : " constructor hooks that miss objects made already, on "
+                            + shown.lateReach(), shown.warning().isEmpty() ? "" : " " + shown.warning());
+        }
+        return shown;
     }
 
     public ModAdder.Result queue(Path jar) {
