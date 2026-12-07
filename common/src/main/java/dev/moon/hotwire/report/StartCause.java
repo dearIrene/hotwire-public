@@ -13,6 +13,8 @@ public record StartCause(String thrown, @Nullable String mod, boolean hotwire, L
 
     private static final List<String> MARKS = List.of("Minecraft has crashed!", "---- Minecraft Crash Report ----",
             "/FATAL]");
+
+    private static final List<String> NOT_FOUND = List.of("Scanned 0 target(s)", "No candidates were found matching");
     private static final List<String> LINKAGE = List.of("java.lang.LinkageError", "java.lang.VerifyError",
             "java.lang.ClassFormatError", "java.lang.BootstrapMethodError", "java.lang.IncompatibleClassChangeError",
             "java.lang.AbstractMethodError", "java.lang.NoSuchMethodError", "java.lang.NoSuchFieldError",
@@ -83,8 +85,17 @@ public record StartCause(String thrown, @Nullable String mod, boolean hotwire, L
     }
 
     public boolean isOtherMods() {
-        return !this.hotwire && this.mod != null && !"hotwire".equals(this.mod)
-                && (!this.isLinkage() || this.isMissingGameClass());
+        return !this.hotwire && ((this.mod != null && !"hotwire".equals(this.mod)
+                && (!this.isLinkage() || this.isMissingGameClass())) || this.isMissedMixin());
+    }
+
+    public boolean isMissedMixin() {
+        return !this.hotwire && this.mod == null && this.named.size() == 1 && !"hotwire".equals(this.named.getFirst())
+                && this.thrown.startsWith("org.spongepowered.") && NOT_FOUND.stream().anyMatch(this.thrown::contains);
+    }
+
+    public @Nullable String findMod() {
+        return this.mod != null ? this.mod : this.named.size() == 1 ? this.named.getFirst() : null;
     }
 
     private static boolean namesGame(String thrown) {

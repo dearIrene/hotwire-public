@@ -298,7 +298,7 @@ public final class StartWatch {
             StartCause cause = game == null ? null : findCause(game);
             if (cause != null && cause.isOtherMods()) {
                 LOGGER.info("[Hotwire] {}: {} stopped it ({}); not Hotwire's, so it shows no window. Its report: {}",
-                        why, describeMod(Objects.requireNonNull(cause.mod())), cause.thrown(), zip);
+                        why, describeMod(Objects.requireNonNull(cause.findMod())), cause.thrown(), zip);
                 return;
             }
         } catch (RuntimeException | LinkageError e) {
