@@ -7,6 +7,7 @@ import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.InitialValues;
 import dev.moon.hotwire.redefine.LoadedChecks;
+import dev.moon.hotwire.redefine.TripwireSites;
 import dev.moon.hotwire.switching.SwitchTimes;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -45,7 +46,8 @@ final class LoadedCheckAnswers {
     private static final Set<String> LOOKUPS = Set.of("forName", "loadClass", "getMethod", "getDeclaredMethod",
             "getField", "getDeclaredField");
 
-    private record ClearedFlag(FieldSlots.Slot field, Object old, @Nullable Object put, boolean made) {
+    private record ClearedFlag(FieldSlots.Slot field, @Nullable Object holder, Object old, @Nullable Object put,
+            boolean made) {
     }
 
     private final Instrumentation instrumentation;
@@ -381,12 +383,15 @@ final class LoadedCheckAnswers {
         Set<String> wanted = Set.copyOf(mods);
         for (PoolNames named : candidates) {
             ElementLook.stopIfAsked();
-            if (!named.asks()) {
+            if (!named.asks() && !named.looks()) {
                 continue;
             }
             Class<?> type = named.type();
-            this.findAsks(type).forEach((mod, found) -> {
-                if (wanted.contains(mod)) {
+            this.findAsks(type).forEach((key, found) -> {
+                String mod = key.startsWith(LoadedChecks.CLASS)
+                        ? TripwireSites.findModOfClass(key.substring(LoadedChecks.CLASS.length()).replace('.', '/'))
+                        : key;
+                if (mod != null && wanted.contains(mod)) {
                     for (LoadedChecks.Ask ask : found) {
                         asks.computeIfAbsent(mod, any -> new ArrayList<>()).add(new FoundAsk(type, ask));
                     }
@@ -417,7 +422,7 @@ final class LoadedCheckAnswers {
             synchronized (this) {
                 kind = this.askFacts;
                 if (kind == null || this.askFactsOf != facts) {
-                    kind = facts.kind("loaded checks 1", "the loaded-mod checks of each class file",
+                    kind = facts.kind("loaded checks 2", "the loaded-mod checks of each class file",
                             ClassFacts.Source.FILE,
                             name -> name.startsWith("dev/moon/hotwire/redefine/LoadedChecks")
                                     || name.startsWith("dev/moon/hotwire/redefine/FieldInitializers")
@@ -439,7 +444,16 @@ final class LoadedCheckAnswers {
                 .filter(one -> ask.field().equals(one.getName() + one.getType().descriptorString())).findFirst()
                 .orElse(null);
 
-        if (field == null || !field.isStatic() || !FieldSlots.isSetUp(type)) {
+        if (field == null || !FieldSlots.isSetUp(type)) {
+            return;
+        }
+        if (ask.kind() == LoadedChecks.Kind.MADE) {
+            if (off) {
+                this.clearMade(type, field, mod, changed);
+            }
+            return;
+        }
+        if (!field.isStatic()) {
             return;
         }
 
@@ -453,6 +467,8 @@ final class LoadedCheckAnswers {
                         field.getType().descriptorString()).orElse(null);
                 case REMEMBERED -> (Object) false;
                 case SET_ONCE -> off ? (Object) false : null;
+
+                case MADE -> null;
             };
             if (now == null || now.equals(old)) {
                 return;
@@ -461,7 +477,7 @@ final class LoadedCheckAnswers {
             changed.add(type.getSimpleName() + "." + field.getName());
             if (off && ask.kind() != LoadedChecks.Kind.REMEMBERED && old != null) {
                 this.cleared.computeIfAbsent(mod, any -> new ArrayList<>())
-                        .add(new ClearedFlag(field, old, now, false));
+                        .add(new ClearedFlag(field, null, old, now, false));
             }
         } catch (NoSuchElementException e) {
             LOGGER.debug("[Hotwire] {}.{} is left as it is: its setup needs {} present", type.getName(),
@@ -469,6 +485,36 @@ final class LoadedCheckAnswers {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] {}.{} keeps what it worked out from whether {} is there: {}", type.getName(),
                     field.getName(), mod, e.toString());
+        }
+    }
+
+    private void clearMade(Class<?> type, FieldSlots.Slot field, String mod, List<String> changed) {
+        List<Object> holders = new ArrayList<>();
+        if (field.isStatic()) {
+            holders.add(type);
+        } else {
+            String own = Owners.findModOf(type);
+            List<Class<?>> statics = Arrays.stream(LoadedClassList.of(this.instrumentation))
+                    .filter(one -> own != null && own.equals(Owners.findModOf(one)) && FieldSlots.isSetUp(one))
+                    .toList();
+            CalledSearch.find(field.getType(), List.of(), statics).holders().stream().filter(type::isInstance)
+                    .forEach(holders::add);
+        }
+        for (Object one : holders) {
+            Object holder = field.isStatic() ? null : one;
+            try {
+                Object value = field.get(holder);
+                if (value == null) {
+                    continue;
+                }
+                this.writer.write(field, holder, null);
+                this.cleared.computeIfAbsent(mod, any -> new ArrayList<>())
+                        .add(new ClearedFlag(field, holder, value, null, false));
+                changed.add(type.getSimpleName() + "." + field.getName());
+            } catch (IllegalAccessException | RuntimeException e) {
+                LOGGER.warn("[Hotwire] {}.{} keeps what it made while {} was there: {}", type.getName(),
+                        field.getName(), mod, e.toString());
+            }
         }
     }
 
@@ -515,7 +561,7 @@ final class LoadedCheckAnswers {
                 this.writer.write(field, null, nothing);
                 changed.add(type.getSimpleName() + "." + field.getName());
                 this.cleared.computeIfAbsent(mod, any -> new ArrayList<>())
-                        .add(new ClearedFlag(field, value, nothing, made));
+                        .add(new ClearedFlag(field, null, value, nothing, made));
             } catch (IllegalAccessException | RuntimeException e) {
                 LOGGER.warn("[Hotwire] {}.{} keeps what it looked up: {}", type.getName(), field.getName(),
                         e.toString());
@@ -545,7 +591,7 @@ final class LoadedCheckAnswers {
             this.writer.write(field, null, fresh);
             changed.add(type.getSimpleName() + "." + field.getName());
             this.cleared.computeIfAbsent(mod, any -> new ArrayList<>())
-                    .add(new ClearedFlag(field, value, fresh, false));
+                    .add(new ClearedFlag(field, null, value, fresh, false));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] {}.{} keeps what it looked up: {}", type.getName(), field.getName(), e.toString());
         }
@@ -582,7 +628,8 @@ final class LoadedCheckAnswers {
         LOGGER.info("[Hotwire] {}.{} was set once {} was found: as if it was never there while it is off",
                 type.getName(), field.getName(), mod);
         changed.add(type.getSimpleName() + "." + field.getName());
-        this.cleared.computeIfAbsent(mod, any -> new ArrayList<>()).add(new ClearedFlag(field, value, null, false));
+        this.cleared.computeIfAbsent(mod, any -> new ArrayList<>())
+                .add(new ClearedFlag(field, null, value, null, false));
     }
 
     private static @Nullable String findLookupWithin(Object start, Collection<String> mods) {
@@ -631,8 +678,8 @@ final class LoadedCheckAnswers {
     private void giveBack(String mod, List<String> changed) {
         for (ClearedFlag one : this.cleared.getOrDefault(mod, List.of())) {
             try {
-                if (Objects.equals(one.field().get(null), one.put())) {
-                    this.writer.write(one.field(), null, one.old());
+                if (Objects.equals(one.field().get(one.holder()), one.put())) {
+                    this.writer.write(one.field(), one.holder(), one.old());
                     this.givenBack.add(one.field());
                     changed.add(one.field().getDeclaringClass().getSimpleName() + "." + one.field().getName());
                 }

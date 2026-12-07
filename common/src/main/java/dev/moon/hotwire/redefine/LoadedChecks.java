@@ -1,6 +1,7 @@
 package dev.moon.hotwire.redefine;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -19,6 +20,8 @@ import org.objectweb.asm.tree.MethodNode;
 public final class LoadedChecks {
     private static final Set<String> ASKS = Set.of("isModLoaded", "isLoaded", "getModContainer");
 
+    public static final String CLASS = "class:";
+
     private static final int REACH = 6;
 
     private static final int CHAIN = 3;
@@ -28,7 +31,9 @@ public final class LoadedChecks {
 
         REMEMBERED,
 
-        SET_ONCE
+        SET_ONCE,
+
+        MADE
     }
 
     public record Ask(String field, Kind kind) {
@@ -40,9 +45,24 @@ public final class LoadedChecks {
     public static List<Ask> find(byte[] bytes, Set<String> mods) {
         ClassNode node = RetainedInitializers.read(bytes);
         Map<String, Ask> found = new LinkedHashMap<>();
+
+        boolean byClass = false;
+        for (String id : mods) {
+            byClass |= id.startsWith(CLASS);
+        }
         for (MethodNode method : node.methods) {
-            List<String> answers = findAnswers(method.instructions, node.name, mods);
+            Set<String> made = new HashSet<>();
+            List<String> answers = findAnswers(method.instructions, node.name, mods, made);
             if (answers.isEmpty()) {
+                continue;
+            }
+
+            for (String field : method.name.equals("<clinit>") ? List.<String>of() : answers) {
+                if (made.contains(field) && isMadeOnlyThere(node, field)) {
+                    found.putIfAbsent(field, new Ask(field, Kind.MADE));
+                }
+            }
+            if (byClass) {
                 continue;
             }
             boolean setup = method.name.equals("<clinit>");
@@ -50,6 +70,9 @@ public final class LoadedChecks {
                     ? FieldInitializers.findStaticSlicesBranching(node.name, node, Set.copyOf(answers)) : Map.of();
             String guard = setup ? null : findGuard(method, node.name);
             for (String field : answers) {
+                if (found.containsKey(field)) {
+                    continue;
+                }
                 if (slices.containsKey(field)) {
                     found.putIfAbsent(field, new Ask(field, Kind.SETUP));
                 } else if (isBoolean(field)) {
@@ -67,8 +90,11 @@ public final class LoadedChecks {
         Set<String> asked = new LinkedHashSet<>();
         for (MethodNode method : RetainedInitializers.read(bytes).methods) {
             for (AbstractInsnNode insn : method.instructions) {
-                if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String id && isAskWithin(insn)) {
-                    asked.add(id);
+                if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String id) {
+                    MethodInsnNode ask = findAskWithin(insn);
+                    if (ask != null) {
+                        asked.add(isLookup(ask) ? CLASS + id : id);
+                    }
                 }
             }
         }
@@ -82,25 +108,65 @@ public final class LoadedChecks {
         return Map.copyOf(all);
     }
 
-    private static boolean isAskWithin(AbstractInsnNode constant) {
+    private static @Nullable MethodInsnNode findAskWithin(AbstractInsnNode constant) {
         int seen = 0;
         for (AbstractInsnNode next = constant.getNext(); next != null && seen <= REACH; next = next.getNext()) {
             if (next.getOpcode() < 0) {
                 continue;
             }
-            if (next instanceof MethodInsnNode call && ASKS.contains(call.name)) {
-                return true;
+            if (next instanceof MethodInsnNode call && isAsk(call)) {
+                return call;
             }
             seen++;
         }
-        return false;
+        return null;
+    }
+
+    private static boolean isAsk(MethodInsnNode call) {
+        return ASKS.contains(call.name) || isLookup(call);
+    }
+
+    private static boolean isLookup(MethodInsnNode call) {
+        return call.name.equals("forName") && call.owner.equals("java/lang/Class");
+    }
+
+    private static boolean isMadeOnlyThere(ClassNode node, String field) {
+        int made = 0;
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof FieldInsnNode put && (put.getOpcode() == Opcodes.PUTFIELD
+                        || put.getOpcode() == Opcodes.PUTSTATIC) && put.owner.equals(node.name)
+                        && field.equals(put.name + put.desc)) {
+                    AbstractInsnNode value = findPrevious(put);
+                    if (isConstructed(put)) {
+                        made++;
+                    } else if (value == null || value.getOpcode() != Opcodes.ACONST_NULL) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return made == 1;
+    }
+
+    private static boolean isConstructed(FieldInsnNode put) {
+        return findPrevious(put) instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESPECIAL
+                && call.name.equals("<init>");
+    }
+
+    private static @Nullable AbstractInsnNode findPrevious(AbstractInsnNode insn) {
+        AbstractInsnNode back = insn.getPrevious();
+        while (back != null && back.getOpcode() < 0) {
+            back = back.getPrevious();
+        }
+        return back;
     }
 
     private static boolean isBoolean(String field) {
         return field.endsWith("Z") && !field.endsWith("[Z");
     }
 
-    private static List<String> findAnswers(InsnList code, String owner, Set<String> mods) {
+    private static List<String> findAnswers(InsnList code, String owner, Set<String> mods, Set<String> made) {
         List<String> answers = new ArrayList<>();
         int sinceId = -1;
         int sinceAsk = -1;
@@ -111,20 +177,24 @@ public final class LoadedChecks {
                 continue;
             }
             if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String id) {
-                sinceId = mods.contains(id) ? 0 : -1;
+                sinceId = mods.contains(id) || mods.contains(CLASS + id) ? 0 : -1;
                 chained = sinceAsk >= 0 && sinceAsk <= CHAIN && isAskNext(insn);
                 if (!chained) {
                     sinceAsk = -1;
                 }
                 continue;
             }
-            if ((sinceId >= 0 || chained) && insn instanceof MethodInsnNode call && ASKS.contains(call.name)) {
+            if ((sinceId >= 0 || chained) && insn instanceof MethodInsnNode call && isAsk(call)) {
                 sinceAsk = 0;
                 chained = false;
-            } else if (sinceAsk >= 0 && insn instanceof FieldInsnNode put && put.getOpcode() == Opcodes.PUTSTATIC
-                    && put.owner.equals(owner)) {
+            } else if (sinceAsk >= 0 && insn instanceof FieldInsnNode put && put.owner.equals(owner)
+                    && (put.getOpcode() == Opcodes.PUTSTATIC
+                    || (put.getOpcode() == Opcodes.PUTFIELD && isConstructed(put)))) {
                 if (!answers.contains(put.name + put.desc)) {
                     answers.add(put.name + put.desc);
+                }
+                if (isConstructed(put)) {
+                    made.add(put.name + put.desc);
                 }
                 sinceAsk = -1;
             }
@@ -139,7 +209,7 @@ public final class LoadedChecks {
         while (next != null && next.getOpcode() < 0) {
             next = next.getNext();
         }
-        return next instanceof MethodInsnNode call && ASKS.contains(call.name);
+        return next instanceof MethodInsnNode call && isAsk(call);
     }
 
     private static @Nullable String findGuard(MethodNode method, String owner) {
