@@ -5,6 +5,9 @@ import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
 import dev.moon.hotwire.fabric.GameParts;
+//? if >=26.4 {
+/*import dev.moon.hotwire.fabric.mixin.core.commands.CommandBoxAccessor;
+*///?}
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.CallerOwner;
@@ -19,6 +22,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.impl.command.client.ClientCommandInternals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -43,10 +47,17 @@ public final class CommandRecorder {
     private static final ThreadLocal<Boolean> SERVER_TREE = ThreadLocal.withInitial(() -> false);
 
     public static void runForServerTree(Runnable reading) {
+        callForServerTree(() -> {
+            reading.run();
+            return Boolean.TRUE;
+        });
+    }
+
+    public static <T> T callForServerTree(Supplier<T> reading) {
         boolean was = SERVER_TREE.get();
         SERVER_TREE.set(true);
         try {
-            reading.run();
+            return reading.get();
         } finally {
             SERVER_TREE.set(was);
         }
@@ -76,7 +87,12 @@ public final class CommandRecorder {
     @SuppressWarnings("ReferenceEquality")
     private static boolean isSuggestionTree(RootCommandNode<?> root) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        //? if >=26.4 {
+        /*return connection != null
+                && ((CommandBoxAccessor) connection.commandSuggestions()).hotwire$getDispatcher().getRoot() == root;
+        *///?} else {
         return connection != null && connection.getCommands().getRoot() == root;
+        //?}
     }
 
     private static @Nullable String findOwner(Set<String> runs, @Nullable String caller) {

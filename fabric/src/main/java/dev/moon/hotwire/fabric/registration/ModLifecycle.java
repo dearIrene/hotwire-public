@@ -185,8 +185,12 @@ public final class ModLifecycle {
             }
             CommandDispatcher<FabricClientCommandSource> commands = ClientCommandInternals.getActiveDispatcher();
             if (commands != null) {
+                //? if >=26.4 {
+                /*CommandBuildContext context = CommandBuildContext.simple(connection.enabledFeatures());
+                *///?} else {
                 CommandBuildContext context = CommandBuildContext.simple(connection.registryAccess(),
                         connection.enabledFeatures());
+                //?}
                 int already = ran.size();
                 callEach(id, journal, ClientCommandRegistrationCallback.EVENT, ran, threw, listener ->
                         ((ClientCommandRegistrationCallback) listener).register(commands, context), listener -> true);

@@ -15,7 +15,11 @@ public abstract class StructureMixin {
     @Inject(method = "generate", at = @At("HEAD"), cancellable = true)
     private void hotwire$skipOff(CallbackInfoReturnable<StructureStart> cir) {
         if (OffFeatures.isOff((Structure) (Object) this)) {
+            //? if >=26.4 {
+            /*cir.setReturnValue(null);
+            *///?} else {
             cir.setReturnValue(StructureStart.INVALID_START);
+            //?}
         }
     }
 
@@ -23,8 +27,15 @@ public abstract class StructureMixin {
     @Inject(method = "generate", at = @At("RETURN"), cancellable = true)
     private void hotwire$skipOffPieces(CallbackInfoReturnable<StructureStart> cir) {
         StructureStart start = cir.getReturnValue();
+
+        //? if >=26.4 {
+        /*if (start != null && OffFeatures.hasOffPiece(start)) {
+            cir.setReturnValue(null);
+        }
+        *///?} else {
         if (start.isValid() && OffFeatures.hasOffPiece(start)) {
             cir.setReturnValue(StructureStart.INVALID_START);
         }
+        //?}
     }
 }

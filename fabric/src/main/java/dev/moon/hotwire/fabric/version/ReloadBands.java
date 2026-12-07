@@ -12,8 +12,12 @@ import org.jspecify.annotations.Nullable;
 /*import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.resources.model.ModelManager;
 *///?}
-//? if >=1.21.5 {
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?} else if >=1.21.5 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?}
+//? if >=1.21.5 {
 import net.minecraft.client.renderer.ShaderDefines;
 import net.minecraft.client.renderer.ShaderManager;
 //?} else if >=1.21.2 {

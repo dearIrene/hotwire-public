@@ -114,6 +114,10 @@ final class CommandRegistration implements Registration {
             return ClientCommandInternals.getActiveDispatcher();
         }
         IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+        //? if >=26.4 {
+        /*return server == null ? null : ((CommandsExtension) server.getCommands()).hotwire$getFullTree();
+        *///?} else {
         return server == null ? null : server.getCommands().getDispatcher();
+        //?}
     }
 }

@@ -72,8 +72,13 @@ public final class HudElements {
 
     static void addLast(Identifier id, Consumer<GuiCanvas> drawing) {
         try {
+            //? if >=26.4 {
+            /*HudElementRegistry.addLast(id, graphics -> drawing.accept(new GuiCanvas(graphics,
+                    Minecraft.getInstance().font)));
+            *///?} else {
             HudElementRegistry.addLast(id, (graphics, delta) -> drawing.accept(new GuiCanvas(graphics,
                     Minecraft.getInstance().font)));
+            //?}
         } catch (IllegalArgumentException e) {
         }
     }
@@ -235,9 +240,34 @@ public final class HudElements {
             return element instanceof Guard ? element : new Guard(element);
         }
 
+        //? if >=26.4 {
+        /*// 26.4 splits a frame of an element in two: its update with the frame's time, then what it draws.
+        @Override
+        @SuppressWarnings("checkstyle:IllegalCatch") // the crash net sees its every throw; CrashPolicy decides
+        public void update(DeltaTracker delta) {
+            HudElement drawn = this.inner;
+            try {
+                if (drawn != null) {
+                    drawn.update(delta);
+                }
+            } catch (RuntimeException | Error e) {
+                if (!CrashGuard.handle(e, CrashPolicy.Site.FRAME)) {
+                    throw e;
+                }
+            }
+        }
+
+        @Override
+        @SuppressWarnings("checkstyle:IllegalCatch") // the crash net sees its every throw; CrashPolicy decides
+        public void extractRenderState(GuiGraphicsExtractor graphics) {
+            HudElement drawn = this.inner;
+            try {
+                if (drawn != null) {
+                    drawn.extractRenderState(graphics);
+                }
+        *///?} else if >=26.1 {
         @Override
         @SuppressWarnings("checkstyle:IllegalCatch")
-        //? if >=26.1 {
         public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker delta) {
             HudElement drawn = this.inner;
             try {
@@ -245,7 +275,9 @@ public final class HudElements {
                     drawn.extractRenderState(graphics, delta);
                 }
         //?} else {
-        /*public void render(GuiGraphics graphics, DeltaTracker delta) {
+        /*@Override
+        @SuppressWarnings("checkstyle:IllegalCatch") // the crash net sees its every throw; CrashPolicy decides
+        public void render(GuiGraphics graphics, DeltaTracker delta) {
             HudElement drawn = this.inner;
             try {
                 if (drawn != null) {

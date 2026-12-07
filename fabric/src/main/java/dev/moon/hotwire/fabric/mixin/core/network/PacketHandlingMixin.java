@@ -6,7 +6,11 @@ import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.switching.CrashPolicy;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
+//? if >=26.4 {
+/*import net.minecraft.network.ServerboundPacketListener;
+*///?} else {
 import net.minecraft.network.protocol.game.ServerPacketListener;
+//?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 //? if <1.21.10 {
@@ -31,7 +35,11 @@ public abstract class PacketHandlingMixin {
     *///?}
     @SuppressWarnings("checkstyle:IllegalCatch")
     private static void hotwire$catchPacketThrow(Packet<?> packet, PacketListener listener, Operation<Void> original) {
+        //? if >=26.4 {
+        /*if (listener instanceof ServerboundPacketListener) {
+        *///?} else {
         if (listener instanceof ServerPacketListener) {
+        //?}
             original.call(packet, listener);
             return;
         }

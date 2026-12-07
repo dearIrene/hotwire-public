@@ -23,11 +23,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientPacketListener.class)
 public abstract class ClientPacketListenerMixin implements ClientPacketListenerExtension {
+    //? if <26.4 {
     @Unique
     private @Nullable ClientboundCommandsPacket hotwire$commands;
 
     @Shadow
     public abstract void handleCommands(ClientboundCommandsPacket packet);
+    //?}
 
     @Group(name = "tellDisconnectOnGameThread")
     @Inject(method = "close", at = @At("HEAD"))
@@ -35,6 +37,7 @@ public abstract class ClientPacketListenerMixin implements ClientPacketListenerE
         GameParts.getDisconnects().tellAtLeave(Minecraft.getInstance());
     }
 
+    //? if <26.4 {
     @Group(name = "onReceived")
     @Inject(method = "handleCommands", at = @At("HEAD"))
     private void hotwire$onReceived(ClientboundCommandsPacket packet, CallbackInfo ci) {
@@ -46,6 +49,7 @@ public abstract class ClientPacketListenerMixin implements ClientPacketListenerE
     private void hotwire$readServerTree(ClientboundCommandsPacket packet, Operation<Void> original) {
         CommandRecorder.runForServerTree(() -> original.call(packet));
     }
+    //?}
 
     @Group(name = "saveLogin")
     @Inject(method = "handleLogin", at = @At("RETURN"))
@@ -56,9 +60,16 @@ public abstract class ClientPacketListenerMixin implements ClientPacketListenerE
 
     @Override
     public void hotwire$resendCommands() {
+        //? if >=26.4 {
+        /*ClientboundCommandsPacket packet = GameParts.getCommands().getLastClientTree();
+        if (packet != null) {
+            ((net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl) (Object) this).handleCommands(packet);
+        }
+        *///?} else {
         ClientboundCommandsPacket packet = this.hotwire$commands;
         if (packet != null) {
             this.handleCommands(packet);
         }
+        //?}
     }
 }

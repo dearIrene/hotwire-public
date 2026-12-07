@@ -10,9 +10,11 @@ import java.util.List;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.launch.MixinBootstrap;
+//? if <26.4 {
 import oshi.SystemInfo;
 import oshi.hardware.GraphicsCard;
 import oshi.hardware.HardwareAbstractionLayer;
+//?}
 
 public final class MachineDetails implements ReportDetails {
     private static final long MIB = 1024L * 1024L;
@@ -38,6 +40,8 @@ public final class MachineDetails implements ReportDetails {
                 + System.getProperty("os.version"));
         String cpu = "unknown";
         String gpu = "unknown";
+
+        //? if <26.4 {
         try {
             HardwareAbstractionLayer hardware = new SystemInfo().getHardware();
 
@@ -47,6 +51,7 @@ public final class MachineDetails implements ReportDetails {
                     : cards.stream().map(card -> card.getName().strip()).collect(Collectors.joining(", "));
         } catch (RuntimeException | LinkageError e) {
         }
+        //?}
         out.add("CPU: " + cpu + " (" + Runtime.getRuntime().availableProcessors() + " threads)");
         out.add("GPUs: " + gpu);
         long machine = ManagementFactory.getOperatingSystemMXBean() instanceof OperatingSystemMXBean bean

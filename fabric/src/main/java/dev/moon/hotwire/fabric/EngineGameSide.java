@@ -93,8 +93,13 @@ final class EngineGameSide implements EngineGame {
             case BATCH_END -> SoundEvents.PLAYER_LEVELUP;
             case ADDED -> SoundEvents.END_PORTAL_FRAME_FILL;
         };
+        //? if >=26.4 {
+        /*Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
+                net.minecraft.core.Holder.direct(sound), pitch, cue == LoadingScreen.Cue.MOD ? 0.35f : 0.6f));
+        *///?} else {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch,
                 cue == LoadingScreen.Cue.MOD ? 0.35f : 0.6f));
+        //?}
     }
 
     @Override

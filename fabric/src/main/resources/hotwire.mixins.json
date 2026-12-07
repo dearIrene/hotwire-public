@@ -39,6 +39,7 @@
     "core.server.level.ServerPlayerGameModeMixin",
     "core.server.level.ServerPlayerMixin",
     "core.server.CommandsMixin",
+    "core.commands.CommandBoxAccessor",
     "core.server.MinecraftServerMixin",
     "core.server.PlayerAdvancementsDataAccessor",
     "core.server.PlayerAdvancementsMixin",

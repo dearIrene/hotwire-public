@@ -44,7 +44,12 @@ import java.util.zip.ZipFile;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
+*///?} else {
 import net.minecraft.client.renderer.texture.DynamicTexture;
+//?}
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -266,6 +271,15 @@ public final class ModIcons implements AutoCloseable, IconSource {
             }
         }
         Identifier id = Identifier.fromNamespaceAndPath("hotwire", path);
+        //? if >=26.4 {
+        /*// 26.4 uploads the image and leaves it to its maker (FaviconTexture closes its own); a provider registered
+        TextureResources texture;
+        try (image) {
+            texture = TextureResources.from2dImage(() -> "hotwire/" + path, image);
+        }
+        Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
+        return id;
+        *///?} else {
         //? if >=1.21.5 {
         DynamicTexture texture = new DynamicTexture(() -> "hotwire/" + path, image);
         //?} else {
@@ -273,6 +287,7 @@ public final class ModIcons implements AutoCloseable, IconSource {
         *///?}
         Minecraft.getInstance().getTextureManager().register(id, texture);
         return id;
+        //?}
     }
 
     private final InstalledMods installed;

@@ -26,6 +26,7 @@ import net.fabricmc.loader.api.metadata.ModDependency;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -101,7 +102,7 @@ public final class OffModCommands {
         }
     }
 
-    public synchronized void takeOutOf(CommandDispatcher<?> dispatcher, boolean client) {
+    public synchronized boolean takeOutOf(CommandDispatcher<?> dispatcher, boolean client) {
         Predicate<String> off = this.offNow;
         List<String> removedNames = new ArrayList<>();
         for (CommandNode<?> command : List.copyOf(dispatcher.getRoot().getChildren())) {
@@ -118,6 +119,17 @@ public final class OffModCommands {
             LOGGER.info("[Hotwire] before the {} commands were sent, {} went out: they run only off mods' code",
                     client ? "client" : "server", removedNames);
         }
+        return !removedNames.isEmpty();
+    }
+
+    private volatile @Nullable ClientboundCommandsPacket lastClientTree;
+
+    public @Nullable ClientboundCommandsPacket getLastClientTree() {
+        return this.lastClientTree;
+    }
+
+    public void setLastClientTree(@Nullable ClientboundCommandsPacket tree) {
+        this.lastClientTree = tree;
     }
 
     private volatile Predicate<String> goingOff = id -> false;
@@ -201,6 +213,9 @@ public final class OffModCommands {
             server.execute(() -> {
                 due.set(false);
                 this.takeOutBeforeSending(false);
+                //? if >=26.4 {
+                /*((CommandsExtension) server.getCommands()).hotwire$remake();
+                *///?}
                 server.getPlayerList().getPlayers().forEach(server.getCommands()::sendCommands);
             });
         }

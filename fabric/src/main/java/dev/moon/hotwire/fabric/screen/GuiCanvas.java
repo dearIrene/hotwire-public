@@ -29,7 +29,9 @@ import net.minecraft.client.gui.components.PlayerFaceExtractor;
 /*import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 *///?}
-//? if >=1.21.6 {
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
+*///?} else if >=1.21.6 {
 import net.minecraft.client.renderer.RenderPipelines;
 //?} else if >=1.21.2 {
 /*import net.minecraft.client.renderer.RenderType;
@@ -149,7 +151,9 @@ public final class GuiCanvas implements Canvas {
     public void drawIcon(String name, int x, int y, int side, int argb) {
         Identifier texture = ICONS.computeIfAbsent(name, icon -> Identifier.fromNamespaceAndPath("hotwire",
                 "textures/icon/" + icon + ".png"));
-        //? if >=1.21.6 {
+        //? if >=26.4 {
+        /*this.graphics.blit(GuiPipeline.TEXTURED, texture, x, y, 0, 0, side, side, side, side, argb);
+        *///?} else if >=1.21.6 {
         this.graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 0, side, side, side, side, argb);
         //?} else if >=1.21.2 {
         /*this.graphics.blit(RenderType::guiTextured, texture, x, y, 0, 0, side, side, side, side, argb);
@@ -199,7 +203,9 @@ public final class GuiCanvas implements Canvas {
         //? if >=1.21.2 {
         int tint = (Math.round(Math.min(1, alpha) * 255) << 24) | 0xFFFFFF;
         //?}
-        //? if >=1.21.6 {
+        //? if >=26.4 {
+        /*this.graphics.blit(GuiPipeline.TEXTURED, texture, x, y, 0, 0, width, height, width, height, tint);
+        *///?} else if >=1.21.6 {
         this.graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 0, width, height, width, height, tint);
         //?} else if >=1.21.2 {
         /*this.graphics.blit(RenderType::guiTextured, texture, x, y, 0, 0, width, height, width, height, tint);
