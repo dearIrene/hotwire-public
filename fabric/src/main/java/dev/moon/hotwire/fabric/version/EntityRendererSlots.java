@@ -9,6 +9,7 @@ import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.core.Holder;
 *///?} else {
 import dev.moon.hotwire.fabric.mixin.core.client.renderer.entity.EntityRenderersAccessor;
+import net.minecraft.world.entity.EntityType;
 //?}
 
 public final class EntityRendererSlots {
@@ -29,7 +30,7 @@ public final class EntityRendererSlots {
         //? if >=26.4 {
         /*((HolderReferenceAccessor) (Holder.Reference<?>) slot).hotwire$setValue(provider);
         *///?} else {
-        EntityRenderersAccessor.hotwire$getProviders().put((net.minecraft.world.entity.EntityType<?>) slot, provider);
+        EntityRenderersAccessor.hotwire$getProviders().put((EntityType<?>) slot, provider);
         //?}
     }
 }
