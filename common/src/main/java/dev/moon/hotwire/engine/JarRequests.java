@@ -88,7 +88,10 @@ final class JarRequests {
             });
             return;
         }
-        this.progress.beginAdding(String.valueOf(jar.getFileName()).replaceFirst("(?i)\\.jar$", ""));
+
+        ModManifest adding = JarLookup.findManifest(jar);
+        this.progress.beginAdding(adding != null ? adding.name()
+                : String.valueOf(jar.getFileName()).replaceFirst("(?i)\\.jar$", ""));
         AtomicReference<String> copiedNow = new AtomicReference<>("");
         this.tasks.submit("add", () -> {
             try {
