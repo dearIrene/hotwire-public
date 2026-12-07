@@ -438,7 +438,8 @@ final class LoadedCheckAnswers {
         FieldSlots.Slot field = Fields.getDeclared(type).stream()
                 .filter(one -> ask.field().equals(one.getName() + one.getType().descriptorString())).findFirst()
                 .orElse(null);
-        if (field == null || !field.isStatic()) {
+
+        if (field == null || !field.isStatic() || !FieldSlots.isSetUp(type)) {
             return;
         }
 
