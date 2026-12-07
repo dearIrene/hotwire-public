@@ -12,8 +12,8 @@ import org.objectweb.asm.Opcodes;
 final class SiteWriter {
     static final byte[] NO_CODE = new byte[0];
 
-    private static final int HIT_LENGTH = 9;
-    private static final int GATE_LENGTH = 12;
+    private static final int HIT_LENGTH = TripwireSites.CALLED ? 3 : 9;
+    private static final int GATE_LENGTH = TripwireSites.CALLED ? 6 : 12;
 
     private static final int ALIGN = 4;
     private static final int MOST_CODE = 65_535;
@@ -343,10 +343,7 @@ final class SiteWriter {
         this.writeByte(7);
         this.writeShort(holderName);
         int type = next++;
-        if (TripwireSites.CALLED) {
-            next = this.putCall(next, type, TripwireSites.OFF, "()Z", this.booleanType);
-            this.offField = next - 1;
-        } else {
+        if (!TripwireSites.CALLED) {
             this.putText(TripwireSites.OFF);
             int name = next++;
             this.putText("Z");
@@ -361,11 +358,13 @@ final class SiteWriter {
             this.offField = next++;
         }
         if (anyHit) {
-            next = this.putCall(next, type, TripwireSites.HIT, "()V", this.voidType);
+            next = this.putCall(next, type, TripwireSites.CALLED ? TripwireSites.CHECK : TripwireSites.HIT, "()V",
+                    this.voidType);
             this.hitSite = next - 1;
         }
         if (anyGate) {
-            next = this.putCall(next, type, TripwireSites.SKIP, "()Z", this.booleanType);
+            next = this.putCall(next, type, TripwireSites.CALLED ? TripwireSites.GATE : TripwireSites.SKIP, "()Z",
+                    this.booleanType);
             this.gateSite = next - 1;
         }
         if (this.framesName == 0) {
@@ -472,10 +471,12 @@ final class SiteWriter {
     }
 
     private void writeSite(byte returned) {
-        this.writeByte(TripwireSites.CALLED ? Opcodes.INVOKESTATIC : Opcodes.GETSTATIC);
-        this.writeShort(this.offField);
-        this.writeByte(Opcodes.IFEQ);
-        this.writeShort(this.moved - 3);
+        if (!TripwireSites.CALLED) {
+            this.writeByte(Opcodes.GETSTATIC);
+            this.writeShort(this.offField);
+            this.writeByte(Opcodes.IFEQ);
+            this.writeShort(this.moved - 3);
+        }
         this.writeByte(Opcodes.INVOKESTATIC);
         if (returned == 0) {
             this.writeShort(this.hitSite);

@@ -51,6 +51,9 @@ public final class TripwireSites {
     private static final MethodHandle OFF_TARGET = MethodHandles.constant(Boolean.class, true);
 
     static final boolean CALLED = !System.getProperty("java.vm.info", "").contains("interpreted mode");
+
+    static final String CHECK = "check";
+    static final String GATE = "gate";
     static final String HIT = "hit";
     static final String SKIP = "skip";
     static final String DEFER = "defer";
@@ -412,9 +415,13 @@ public final class TripwireSites {
     private static InsnList makeGate(MethodNode method, String holder) {
         InsnList gate = new InsnList();
         LabelNode go = new LabelNode();
-        gate.add(readOff(holder));
-        gate.add(new JumpInsnNode(Opcodes.IFEQ, go));
-        gate.add(new MethodInsnNode(Opcodes.INVOKESTATIC, holder, SKIP, "()Z", false));
+        if (CALLED) {
+            gate.add(new MethodInsnNode(Opcodes.INVOKESTATIC, holder, GATE, "()Z", false));
+        } else {
+            gate.add(readOff(holder));
+            gate.add(new JumpInsnNode(Opcodes.IFEQ, go));
+            gate.add(new MethodInsnNode(Opcodes.INVOKESTATIC, holder, SKIP, "()Z", false));
+        }
         gate.add(new JumpInsnNode(Opcodes.IFEQ, go));
         Type returned = Type.getReturnType(method.desc);
         switch (returned.getSort()) {
@@ -450,9 +457,13 @@ public final class TripwireSites {
     private static InsnList makeHit(MethodNode method, String holder) {
         InsnList hit = new InsnList();
         LabelNode go = new LabelNode();
-        hit.add(readOff(holder));
-        hit.add(new JumpInsnNode(Opcodes.IFEQ, go));
-        hit.add(new MethodInsnNode(Opcodes.INVOKESTATIC, holder, HIT, "()V", false));
+        if (CALLED) {
+            hit.add(new MethodInsnNode(Opcodes.INVOKESTATIC, holder, CHECK, "()V", false));
+        } else {
+            hit.add(readOff(holder));
+            hit.add(new JumpInsnNode(Opcodes.IFEQ, go));
+            hit.add(new MethodInsnNode(Opcodes.INVOKESTATIC, holder, HIT, "()V", false));
+        }
         hit.add(go);
         if (!startsWithFrame(method)) {
             hit.add(new FrameNode(Opcodes.F_SAME, 0, null, 0, null));
@@ -485,7 +496,7 @@ public final class TripwireSites {
         for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
             if (insn.getOpcode() >= 0) {
                 return (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESTATIC
-                        && call.owner.startsWith(HOLDER_PREFIX) && call.name.equals(OFF))
+                        && call.owner.startsWith(HOLDER_PREFIX))
                         || (insn instanceof FieldInsnNode read && read.getOpcode() == Opcodes.GETSTATIC
                         && read.owner.startsWith(HOLDER_PREFIX));
             }
@@ -561,6 +572,14 @@ public final class TripwireSites {
         return name.toString();
     }
 
+    private static void readSite(MethodVisitor method, String holder) {
+        method.visitFieldInsn(Opcodes.GETSTATIC, holder, SITE, SITE_DESC);
+        method.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/invoke/MutableCallSite", "getTarget",
+                "()Ljava/lang/invoke/MethodHandle;", false);
+        method.visitFieldInsn(Opcodes.GETSTATIC, Type.getInternalName(TripwireSites.class), "ON",
+                "Ljava/lang/invoke/MethodHandle;");
+    }
+
     private static byte[] makeHolder(String holder, String mod) {
         String tripwire = Type.getInternalName(Tripwire.class);
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
@@ -581,11 +600,7 @@ public final class TripwireSites {
         MethodVisitor isOff = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, OFF, "()Z", null, null);
         isOff.visitCode();
         Label onNow = new Label();
-        isOff.visitFieldInsn(Opcodes.GETSTATIC, holder, SITE, SITE_DESC);
-        isOff.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/invoke/MutableCallSite", "getTarget",
-                "()Ljava/lang/invoke/MethodHandle;", false);
-        isOff.visitFieldInsn(Opcodes.GETSTATIC, Type.getInternalName(TripwireSites.class), "ON",
-                "Ljava/lang/invoke/MethodHandle;");
+        readSite(isOff, holder);
         isOff.visitJumpInsn(Opcodes.IF_ACMPEQ, onNow);
         isOff.visitInsn(Opcodes.ICONST_1);
         isOff.visitInsn(Opcodes.IRETURN);
@@ -595,6 +610,30 @@ public final class TripwireSites {
         isOff.visitInsn(Opcodes.IRETURN);
         isOff.visitMaxs(0, 0);
         isOff.visitEnd();
+        MethodVisitor check = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, CHECK, "()V", null, null);
+        check.visitCode();
+        Label checked = new Label();
+        readSite(check, holder);
+        check.visitJumpInsn(Opcodes.IF_ACMPEQ, checked);
+        check.visitMethodInsn(Opcodes.INVOKESTATIC, holder, HIT, "()V", false);
+        check.visitLabel(checked);
+        check.visitFrame(Opcodes.F_SAME, 0, null, 0, null);
+        check.visitInsn(Opcodes.RETURN);
+        check.visitMaxs(0, 0);
+        check.visitEnd();
+        MethodVisitor gated = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, GATE, "()Z", null, null);
+        gated.visitCode();
+        Label open = new Label();
+        readSite(gated, holder);
+        gated.visitJumpInsn(Opcodes.IF_ACMPEQ, open);
+        gated.visitMethodInsn(Opcodes.INVOKESTATIC, holder, SKIP, "()Z", false);
+        gated.visitInsn(Opcodes.IRETURN);
+        gated.visitLabel(open);
+        gated.visitFrame(Opcodes.F_SAME, 0, null, 0, null);
+        gated.visitInsn(Opcodes.ICONST_0);
+        gated.visitInsn(Opcodes.IRETURN);
+        gated.visitMaxs(0, 0);
+        gated.visitEnd();
         MethodVisitor hit = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, HIT, "()V", null, null);
         hit.visitCode();
         hit.visitLdcInsn(mod);
