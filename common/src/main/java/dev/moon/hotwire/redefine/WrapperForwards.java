@@ -189,7 +189,7 @@ final class WrapperForwards {
     static InsnList make(String owner, MethodNode method, MethodInsnNode forwarded, FieldNode inner, String holder) {
         InsnList site = new InsnList();
         LabelNode go = new LabelNode();
-        site.add(new FieldInsnNode(Opcodes.GETSTATIC, holder, TripwireSites.OFF, "Z"));
+        site.add(TripwireSites.readOff(holder));
         site.add(new JumpInsnNode(Opcodes.IFEQ, go));
 
         site.add(new VarInsnNode(Opcodes.ALOAD, 0));
