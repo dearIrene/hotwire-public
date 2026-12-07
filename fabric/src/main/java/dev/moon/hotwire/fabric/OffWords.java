@@ -37,7 +37,17 @@ public final class OffWords {
     static void loadAgain() {
         Minecraft game = Minecraft.getInstance();
         LanguageManager manager = game.getLanguageManager();
-        ResourceManager resources = OffPacks.leaveOut(game.getResourceManager());
+        ResourceManager resources;
+        try {
+            resources = OffPacks.leaveOut(game.getResourceManager());
+        } catch (IllegalStateException e) {
+            if (!isClosedPack(e)) {
+                throw e;
+            }
+
+            LOGGER.info("[Hotwire] the language table is left to the reload under way: {}", e.toString());
+            return;
+        }
         Language was = Language.getInstance();
         long began = System.nanoTime();
         CompletableFuture.supplyAsync(() -> load(manager, resources)).thenAcceptAsync(made -> {
@@ -48,9 +58,22 @@ public final class OffWords {
                         (System.nanoTime() - began) / 1_000_000);
             }
         }, game).exceptionally(error -> {
-            LOGGER.warn("[Hotwire] the language table could not be made again", error);
+            if (isClosedPack(error)) {
+                LOGGER.info("[Hotwire] the language table is left to the reload under way: {}", error.toString());
+            } else {
+                LOGGER.warn("[Hotwire] the language table could not be made again", error);
+            }
             return null;
         });
+    }
+
+    private static boolean isClosedPack(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof IllegalStateException && "zip file closed".equals(cause.getMessage())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ClientLanguage load(LanguageManager manager, ResourceManager resources) {

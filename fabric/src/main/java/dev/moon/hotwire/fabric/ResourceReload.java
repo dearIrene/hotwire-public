@@ -470,9 +470,9 @@ public final class ResourceReload {
     static void reloadResources(Collection<String> newlyBuilt, Collection<String> mods, boolean off,
             Set<String> packed) {
         try {
-            reloadResourcesNow(newlyBuilt, mods, off, packed);
+            boolean whole = reloadResourcesNow(newlyBuilt, mods, off, packed);
 
-            if (!hasPackOf(mods)) {
+            if (!whole && !hasPackOf(mods)) {
                 OffWords.loadAgain();
             }
         } finally {
@@ -480,7 +480,7 @@ public final class ResourceReload {
         }
     }
 
-    private static void reloadResourcesNow(Collection<String> newlyBuilt, Collection<String> mods, boolean off,
+    private static boolean reloadResourcesNow(Collection<String> newlyBuilt, Collection<String> mods, boolean off,
             Set<String> packed) {
         ModelReloadCheck owners = GameParts.getModelCheck();
         Set<String> available = getAvailablePacks();
@@ -496,12 +496,12 @@ public final class ResourceReload {
         boolean modelsAtOn = !off && owners.bakeAtOn(mods);
         boolean fontsAtOn = !off && owners.hasFontsAtOn(mods);
         if (reloadedWhilePaused) {
-            return;
+            return false;
         }
 
         if (off && GameParts.getOngoingReload().hasWholeEndedSince(holdBegan)) {
             LOGGER.info("[Hotwire] a whole reload since the hold made the game's resources without {}", mods);
-            return;
+            return false;
         }
 
         boolean models = (off ? owners.hasModelsOf(mods) : modelsAtOn)
@@ -517,28 +517,34 @@ public final class ResourceReload {
         if (off && leavingReload && (!resources.isEmpty() || models || fonts)) {
             waitingReload = "the off before left the game's resources holding " + mods + "'s";
             LOGGER.info("[Hotwire] the off's resource reload is left to the switch that follows it");
-            return;
+            return false;
         }
         if (!resources.isEmpty() && !models && packsGone.isEmpty() && !ownPack
                 && resources.stream().allMatch(type -> hasAny(List.of(type), FONTS))) {
             FontReload.reloadFonts(changed, List.of());
         } else if (!resources.isEmpty()) {
             run(changed);
+            return true;
         } else if (models && off && ModelReloadCheck.findModelOwners(mods).isEmpty()) {
             LOGGER.info("[Hotwire] the game's baked models held {}'s, each drawing what it wraps now: they are made"
                     + " anew with the game drawing", mods);
             List<String> soundsFrom = findSwitched();
             GameParts.getBackgroundReload().beginAfterHold(() -> startWhole(Minecraft.getInstance(), soundsFrom));
+            return true;
         } else if (models) {
             run(off ? "the game's baked models held " + mods + "'s" : mods + " bake their models in again");
+            return true;
         } else if (fonts && packsGone.isEmpty() && !ownPack) {
             FontReload.reloadFonts(off ? "the game's fonts held " + mods + "'s" : mods + " make their fonts again",
                     off ? mods : List.of());
         } else if (fonts) {
             run("the game's fonts held " + mods + "'s, read through their own pack", mods);
+            return true;
         } else if (!packsGone.isEmpty()) {
             run(packsGone + "'s resource packs come back, which a reload while they were off left out");
+            return true;
         }
+        return false;
     }
 
     static boolean hasPackGone(Collection<String> mods, Set<String> packed) {
