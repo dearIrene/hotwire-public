@@ -416,6 +416,8 @@ final class ElementTakes {
         int askedAgain = 0;
         Set<String> unchangedKinds = new TreeSet<>();
         @Nullable RuntimeException first = null;
+
+        String firstIn = "";
         IdentityHashMap<Object, long[]> spent = new IdentityHashMap<>();
 
         Set<Object> fixed = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -451,7 +453,10 @@ final class ElementTakes {
                 unchangedKinds.add(top == null ? e.toString() : top.getClassName());
             } catch (RuntimeException e) {
                 failed++;
-                first = first == null ? e : first;
+                if (first == null) {
+                    first = e;
+                    firstIn = describe(container) + " from " + reachedFrom.apply(container) + ", " + owner + "'s";
+                }
             }
             long[] sum = spent.computeIfAbsent(container, any -> new long[3]);
             long took = System.nanoTime() - before;
@@ -479,8 +484,8 @@ final class ElementTakes {
                     millis);
         }
         if (first != null) {
-            LOGGER.error("[Hotwire] {} of {} noted removals failed; the rest were done", failed,
-                    prepared.takes().size(), first);
+            LOGGER.error("[Hotwire] {} of {} noted removals failed, the first in {}; the rest were done", failed,
+                    prepared.takes().size(), firstIn, first);
         }
         if (unchanged > 0) {
             LOGGER.info("[Hotwire] {} noted removals for {} met collections that cannot change: {}", unchanged, mods,
@@ -551,10 +556,18 @@ final class ElementTakes {
                             item.getClass().getName(), index, items.getClass().getName());
                     return;
                 }
-                if (inPlace) {
-                    items.set(index, null);
-                } else {
-                    items.remove(index);
+                int size = items.size();
+                try {
+                    if (inPlace) {
+                        items.set(index, null);
+                    } else {
+                        items.remove(index);
+                    }
+                } catch (RuntimeException e) {
+                    if (items.size() < size || (inPlace && items.get(index) == null)) {
+                        out.add(new Removal.InList(items, index, item, inPlace));
+                    }
+                    throw e;
                 }
                 out.add(new Removal.InList(items, index, item, inPlace));
                 return;
