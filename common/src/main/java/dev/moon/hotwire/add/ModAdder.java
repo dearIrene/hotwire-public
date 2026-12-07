@@ -339,14 +339,13 @@ public final class ModAdder {
                     widened, onLoaded));
         }
         if (decision instanceof AddDecision.Reopen reopen) {
-            Optional<String> cannot = Games.getNow().findReopenRefusal();
+            boolean leaves = Games.getNow().isWorldLeftOnly();
+            Optional<String> cannot = leaves ? Optional.empty() : Games.getNow().findReopenRefusal();
             if (cannot.isPresent()) {
-                return makeRefusal(name, version, reopen.content().isEmpty()
-                        ? Lang.get("hotwire.add.starts_refused", name, cannot.get())
-                        : Lang.get("hotwire.add.makes_refused", name, String.join(", ", reopen.content()),
-                                cannot.get()));
+                return makeRefusal(name, version, cannot.get());
             }
-            lines.add(reopen.content().isEmpty() ? Lang.get("hotwire.add.starts_before_world")
+            lines.add(leaves ? Lang.get("hotwire.add.leave_server") : reopen.content().isEmpty()
+                    ? Lang.get("hotwire.add.starts_before_world")
                     : Lang.get("hotwire.add.makes", String.join(", ", reopen.content())));
             return AddPreview.reopen(name, version, lines);
         }
@@ -566,7 +565,8 @@ public final class ModAdder {
             case AddDecision.Reopen reopen -> {
                 String name = parts.values().stream().reduce((first, second) -> second).orElseThrow().jar()
                         .manifest().name();
-                yield new Result.Refused(reopen.content().isEmpty() ? Lang.get("hotwire.add.starts_use_reopen", name)
+                yield new Result.Refused(Games.getNow().isWorldLeftOnly() ? Lang.get("hotwire.add.use_leave", name)
+                        : reopen.content().isEmpty() ? Lang.get("hotwire.add.starts_use_reopen", name)
                         : Lang.get("hotwire.add.makes_use_reopen", name, String.join(", ", reopen.content())), false,
                         true);
             }

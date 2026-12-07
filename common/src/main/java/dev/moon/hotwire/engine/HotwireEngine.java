@@ -1111,6 +1111,11 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     }
 
     @Override
+    public boolean isWorldLeftOnly() {
+        return this.units.isWorldLeftOnly();
+    }
+
+    @Override
     public boolean canUpdate(Path jar) {
         return this.changes.canUpdate(jar);
     }

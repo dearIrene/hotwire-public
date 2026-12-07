@@ -134,6 +134,10 @@ public interface ModScreenGame {
         return true;
     }
 
+    default boolean isWorldLeftOnly() {
+        return false;
+    }
+
     default void setSharingMods(boolean share) {
     }
 

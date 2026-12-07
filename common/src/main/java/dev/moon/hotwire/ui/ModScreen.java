@@ -146,7 +146,7 @@ public final class ModScreen implements JarHost {
         this.addPanel = new AddPanel(this::confirmAdd, game::addMod, this::skipOffered, game::isAddAsked, () -> {
             this.closePanels();
             this.openSettings();
-        });
+        }, game::isWorldLeftOnly);
         this.updatePanel = new UpdatePanel(this::confirmUpdate, game::updateMod, this::skipOffered);
         this.pendingActions = new PendingActions(game, this::showMessage);
         this.reopenPanel = new ReopenPanel(game::describeOthers, game::describeWorldBackups, game::openWorldBackups,

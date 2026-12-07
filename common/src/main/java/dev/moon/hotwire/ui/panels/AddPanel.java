@@ -11,6 +11,7 @@ import dev.moon.hotwire.ui.widgets.Part;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 public final class AddPanel extends JarSheet<AddPreview> {
@@ -21,15 +22,17 @@ public final class AddPanel extends JarSheet<AddPreview> {
     private final BiConsumer<Path, AddMode> onConfirm;
     private final Predicate<Path> asked;
     private final Runnable onSettings;
+    private final BooleanSupplier leaves;
 
     @SuppressWarnings("this-escape")
 
     public AddPanel(BiConsumer<Path, AddMode> onConfirm, Runnable onChange, Runnable onCancel, Predicate<Path> asked,
-            Runnable onSettings) {
+            Runnable onSettings, BooleanSupplier leaves) {
         super(440, onChange, onCancel);
         this.onConfirm = onConfirm;
         this.asked = asked;
         this.onSettings = onSettings;
+        this.leaves = leaves;
         this.setMark(ModScreen.Icons.ADD, null);
     }
 
@@ -98,7 +101,8 @@ public final class AddPanel extends JarSheet<AddPreview> {
         if (plain) {
             this.body.with(new Part().height(2), Kit.push(Lang.get("hotwire.add.ask_setting"), this.onSettings));
         }
-        String button = mode.findButton();
+        String button = mode == AddMode.SAVE_AND_REOPEN && this.leaves.getAsBoolean()
+                ? Lang.get("hotwire.add.button.leave_and_add") : mode.findButton();
         this.setButtons(button == null ? null : Kit.lead(button, () -> this.onConfirm.accept(jar, mode)));
     }
 }

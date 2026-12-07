@@ -315,6 +315,11 @@ public final class GameSide implements Game {
     }
 
     @Override
+    public boolean isWorldLeftOnly() {
+        return WorldReopen.isLeftOnly();
+    }
+
+    @Override
     public boolean isWorldShared() {
         return OtherPlayers.isShared();
     }
