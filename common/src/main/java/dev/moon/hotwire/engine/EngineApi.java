@@ -114,6 +114,12 @@ public class EngineApi implements HotwireApi {
         return urgentSilenced;
     }
 
+    private static volatile @Nullable String keyCardsPlace;
+
+    public static @Nullable String findKeyCardsPlace() {
+        return keyCardsPlace;
+    }
+
     public static void finishStart(HotwireEngine engine) {
         if (onboardingSkipped) {
             engine.getSettings().markOnboardingSeen();
@@ -443,6 +449,15 @@ public class EngineApi implements HotwireApi {
         HotwireEngine engine = findEngine();
         UrgentUpdate urgent = engine == null ? null : engine.units.findUrgent();
         return urgent == null ? null : new UrgentHotwire(urgent.version(), urgent.message());
+    }
+
+    @Override
+    public void pointKeyCardsHere() {
+        String asker = findCallers().findAsker();
+        if (asker != null && keyCardsPlace == null) {
+            keyCardsPlace = asker;
+            LOGGER.info("[Hotwire] {} asked that the cards about Hotwire's key name it as a way in", asker);
+        }
     }
 
     @Override

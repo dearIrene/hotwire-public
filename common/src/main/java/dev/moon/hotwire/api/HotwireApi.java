@@ -76,6 +76,8 @@ public interface HotwireApi {
 
     void hideUrgentNotice();
 
+    void pointKeyCardsHere();
+
     @Nullable OpeningPrompt findDownloadsWarning();
 
     String findOwnName(Class<?> type);

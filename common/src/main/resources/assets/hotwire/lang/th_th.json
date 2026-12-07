@@ -209,6 +209,7 @@
   "hotwire.key.and": "และ",
   "hotwire.key.taken_by": "%s ยังเปิด %s ด้วย เลือกปุ่มอื่นในการควบคุม หรือปิดการแจ้งเตือนนี้ในการตั้งค่า",
   "hotwire.key.blocked_by": "%s เปิดด้วย %s ก่อนที่ Hotwire จะทันเปิด เลือกปุ่มอื่นในการควบคุม หรือปิดการแจ้งเตือนนี้ในการตั้งค่า",
+  "hotwire.key.also_from": "คุณเปิด Hotwire จาก %s ได้ด้วย",
   "hotwire.updates.none": "ม็อดทุกตัวที่ Modrinth รู้จักเป็นเวอร์ชันใหม่สุดสำหรับเกมของคุณแล้ว",
   "hotwire.updates.asking": "กำลังถาม Modrinth เรื่องม็อดของคุณ...",
   "hotwire.updates.all": "อัปเดตทั้งหมด",

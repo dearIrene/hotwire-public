@@ -169,6 +169,7 @@ public abstract interface dev.moon.hotwire.api.HotwireApi
   public abstract void dev.moon.hotwire.api.HotwireApi.leaveCutOffOff()
   public abstract void dev.moon.hotwire.api.HotwireApi.openDownloads()
   public abstract void dev.moon.hotwire.api.HotwireApi.openScreen()
+  public abstract void dev.moon.hotwire.api.HotwireApi.pointKeyCardsHere()
   public abstract void dev.moon.hotwire.api.HotwireApi.skipOnboarding()
   public abstract void dev.moon.hotwire.api.HotwireApi.turnCutOffBackOn()
   public default boolean dev.moon.hotwire.api.HotwireApi.hasRevision(int)

@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.moon.hotwire.config.HotwireSettings;
+import dev.moon.hotwire.engine.EngineApi;
 import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.fabric.screen.HotwireScreen;
 import dev.moon.hotwire.fabric.version.Spellings;
@@ -98,7 +99,7 @@ public final class OpenKey {
         String keyName = made.getTranslatedKeyMessage().getString();
         LOGGER.info("[Hotwire] {} opens Hotwire and {} too; said in a card", keyName, others);
         Notices.show(Notice.ofAsk(Lang.get("hotwire.key.taken", keyName),
-                Lang.get("hotwire.key.taken_by", keyName, joinPlainly(others))).makeResting(10));
+                sayWayIn(Lang.get("hotwire.key.taken_by", keyName, joinPlainly(others)))).makeResting(10));
     }
 
     static void tellIfBlocked(HotwireSettings settings) {
@@ -109,12 +110,22 @@ public final class OpenKey {
         }
         String keyName = made.getTranslatedKeyMessage().getString();
         String mod = Owners.findModOf(shown.getClass());
-        String name = mod == null ? shown.getClass().getSimpleName() : FabricLoader.getInstance().getModContainer(mod)
-                .map(container -> container.getMetadata().getName()).orElse(mod);
+        String name = mod == null ? shown.getClass().getSimpleName() : findName(mod);
         LOGGER.info("[Hotwire] {} opens {}'s {} over Hotwire; said in a card", keyName, name,
                 shown.getClass().getName());
         Notices.show(Notice.ofAsk(Lang.get("hotwire.key.taken", keyName),
-                Lang.get("hotwire.key.blocked_by", name, keyName)).makeResting(10));
+                sayWayIn(Lang.get("hotwire.key.blocked_by", name, keyName))).makeResting(10));
+    }
+
+    private static String sayWayIn(String words) {
+        String mod = EngineApi.findKeyCardsPlace();
+        return mod == null ? words
+                : words + (words.endsWith("。") ? "" : " ") + Lang.get("hotwire.key.also_from", findName(mod));
+    }
+
+    private static String findName(String mod) {
+        return FabricLoader.getInstance().getModContainer(mod).map(container -> container.getMetadata().getName())
+                .orElse(mod);
     }
 
     private static boolean isDebugCombo(String name) {
@@ -181,9 +192,9 @@ public final class OpenKey {
         }
         String keyName = made.getTranslatedKeyMessage().getString();
         LOGGER.info("[Hotwire] {} was pressed and Hotwire did not open; on the same key: {}", keyName, others);
-        Notices.show(Notice.ofAsk(Lang.get("hotwire.key.taken", keyName), others.isEmpty()
+        Notices.show(Notice.ofAsk(Lang.get("hotwire.key.taken", keyName), sayWayIn(others.isEmpty()
                 ? Lang.get("hotwire.key.not_opened", keyName)
-                : Lang.get("hotwire.key.not_opened_by", keyName, joinPlainly(others))).makeResting(10));
+                : Lang.get("hotwire.key.not_opened_by", keyName, joinPlainly(others)))).makeResting(10));
     }
 
     public static boolean isWaiting() {
