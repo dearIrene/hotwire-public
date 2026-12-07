@@ -588,13 +588,37 @@ public final class ContentScan {
                 }
                 List<AnnotationNode> injectors = findInjectors(method);
                 boolean replayed = injectors.size() == 1 && injectors.getFirst().desc.equals(INJECT)
-                        && method.desc.equals(CALLBACK_ALONE);
+                        && (method.desc.equals(CALLBACK_ALONE) || isArgumentsUnread(bytes, method));
                 if (any || !replayed) {
                     found.addAll(loaded);
                 }
             }
         }
         return List.copyOf(found);
+    }
+
+    static boolean isArgumentsUnread(byte[] bytes, MethodNode bare) {
+        Type[] arguments = Type.getArgumentTypes(bare.desc);
+        String callback = CALLBACK_ALONE.substring(1, CALLBACK_ALONE.indexOf(')'));
+        if (arguments.length < 2 || !Type.getReturnType(bare.desc).equals(Type.VOID_TYPE)
+                || !arguments[arguments.length - 1].getDescriptor().equals(callback)) {
+            return false;
+        }
+        ClassNode node = new ClassNode();
+        new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        MethodNode method = node.methods.stream().filter(one -> one.name.equals(bare.name)
+                && one.desc.equals(bare.desc)).findFirst().orElse(null);
+        if (method == null) {
+            return false;
+        }
+        int slot = (method.access & Opcodes.ACC_STATIC) != 0 ? 0 : 1;
+        for (int index = 0; index < arguments.length - 1; index++) {
+            if (ClassNodes.isSlotRead(method, slot)) {
+                return false;
+            }
+            slot += arguments[index].getSize();
+        }
+        return true;
     }
 
     private static boolean isCallOnlyChatHook(Classes classes, List<String> targets, MethodNode handler) {
