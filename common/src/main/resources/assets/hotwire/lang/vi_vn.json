@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "Không thêm được %s. Một jar bên trong nó không giải nén được: %s",
   "hotwire.add.needs_it": "%s cần %s.",
   "hotwire.add.later.start_only": "%s sẽ được thêm ở lần mở sau. Hotwire không bao giờ thêm hay gỡ nó khi game đang chạy.",
+  "hotwire.add.later.tried": "Đã thử một lần trong lần chơi này và không thể thêm khi trò chơi đang chạy.",
   "hotwire.add.later.running": "%s thay đổi những phần của game đang chạy, nên nó sẽ vào khi bạn khởi động lại game.",
   "hotwire.add.later.needs_queued": "Nó cần một mod sẽ vào ở lần mở sau, nên nó cũng vào lúc đó.",
   "hotwire.add.later.attributes": "%s thay đổi chỉ số mà mọi sinh vật nhận được, thứ game chỉ thiết lập lúc khởi động, nên nó sẽ vào khi bạn khởi động lại game.",

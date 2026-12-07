@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "%s nejde přidat. Jar uvnitř nešel rozbalit: %s",
   "hotwire.add.needs_it": "%s potřebuje %s.",
   "hotwire.add.later.start_only": "%s se přidá při příštím spuštění. Hotwire ho nikdy nepřidává ani neodebírá, když hra běží.",
+  "hotwire.add.later.tried": "V této hře už se o to Hotwire pokusil a za běhu to přidat nejde.",
   "hotwire.add.later.running": "%s mění části hry, které už běží, takže půjde dovnitř, až restartuješ hru.",
   "hotwire.add.later.needs_queued": "Potřebuje mod, který jde dovnitř při příštím spuštění, takže půjde dovnitř taky až tehdy.",
   "hotwire.add.later.attributes": "%s mění statistiky, které dostane každé stvoření, a hra je nastavuje jen při startu, takže půjde dovnitř, až restartuješ hru.",

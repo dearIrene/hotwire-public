@@ -336,7 +336,7 @@ public final class ModSwitcher {
             if (named.isEmpty()) {
                 named = this.findRefusers(rest, true, alone);
             } else if (result instanceof Result.Failed failed) {
-                Set<String> blamed = findBlamedMods(failed.cause());
+                Set<String> blamed = failed.cause().findBlamedMods();
                 if (!blamed.isEmpty() && named.stream().map(this.graph::resolve).toList().containsAll(blamed)) {
                     named.stream().filter(id -> blamed.contains(this.graph.resolve(id)))
                             .forEach(id -> alone.put(id, failed));
@@ -382,16 +382,7 @@ public final class ModSwitcher {
     }
 
     private static boolean isBlamingOthers(RebuildException cause, String mod) {
-        return findBlamedMods(cause).stream().anyMatch(blamed -> !blamed.equals(mod));
-    }
-
-    private static Set<String> findBlamedMods(RebuildException cause) {
-        Set<String> texts = new HashSet<>(cause.getBlamedClasses());
-        cause.getParts().forEach(part -> texts.addAll(part.getBlamedClasses()));
-        Set<String> mods = new HashSet<>();
-        texts.stream().filter(text -> text.startsWith(RebuildException.MOD_MARK))
-                .forEach(text -> mods.add(text.substring(RebuildException.MOD_MARK.length())));
-        return mods;
+        return cause.findBlamedMods().stream().anyMatch(blamed -> !blamed.equals(mod));
     }
 
     public Map<String, String> getRestartOnly() {

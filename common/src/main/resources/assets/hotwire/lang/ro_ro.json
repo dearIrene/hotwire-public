@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "%s nu poate fi adăugat. Un jar din el nu a putut fi despachetat: %s",
   "hotwire.add.needs_it": "%s are nevoie de %s.",
   "hotwire.add.later.start_only": "%s va fi adăugat la următoarea pornire. Hotwire nu îl adaugă și nu îl scoate niciodată cât rulează jocul.",
+  "hotwire.add.later.tried": "S-a încercat deja în acest joc și nu poate intra cât timp jocul rulează.",
   "hotwire.add.later.running": "%s schimbă părți ale jocului care rulează deja, așa că intră când repornești jocul.",
   "hotwire.add.later.needs_queued": "Are nevoie de un mod care intră la următoarea pornire, așa că intră și el atunci.",
   "hotwire.add.later.attributes": "%s schimbă statisticile pe care le primește fiecare creatură, pe care jocul le pregătește doar când pornește, așa că intră când repornești jocul.",

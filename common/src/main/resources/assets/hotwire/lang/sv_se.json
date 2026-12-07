@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "%s kan inte läggas till. En jar-fil inuti den kunde inte packas upp: %s",
   "hotwire.add.needs_it": "%s behöver %s.",
   "hotwire.add.later.start_only": "%s läggs till vid nästa start. Hotwire lägger aldrig till eller tar bort den medan spelet körs.",
+  "hotwire.add.later.tried": "Det har redan provats i det här spelet och kan inte läggas till medan spelet körs.",
   "hotwire.add.later.running": "%s ändrar delar av spelet som redan körs, så den läggs in när du startar om spelet.",
   "hotwire.add.later.needs_queued": "Den behöver en mod som läggs in vid nästa start, så den läggs in då också.",
   "hotwire.add.later.attributes": "%s ändrar egenskaperna som varje varelse får, vilket spelet bara ställer in när det startar, så den läggs in när du startar om spelet.",

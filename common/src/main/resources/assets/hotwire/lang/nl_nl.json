@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "%s kan niet toegevoegd worden. Een jar erin kon niet uitgepakt worden: %s",
   "hotwire.add.needs_it": "%s heeft %s nodig.",
   "hotwire.add.later.start_only": "%s wordt toegevoegd bij de volgende start. Hotwire voegt hem nooit toe of haalt hem weg terwijl het spel draait.",
+  "hotwire.add.later.tried": "Het is in dit spel al geprobeerd en kan er niet in zolang het spel draait.",
   "hotwire.add.later.running": "%s verandert delen van het spel die al draaien, dus hij gaat erin als je het spel herstart.",
   "hotwire.add.later.needs_queued": "Hij heeft een mod nodig die bij de volgende start erin gaat, dus hij gaat er dan ook in.",
   "hotwire.add.later.attributes": "%s verandert de stats die elk wezen krijgt, en die zet het spel alleen op bij het starten, dus hij gaat erin als je het spel herstart.",

@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "Nie można dodać %s. Nie dało się rozpakować pliku jar w środku: %s",
   "hotwire.add.needs_it": "%s potrzebuje %s.",
   "hotwire.add.later.start_only": "%s zostanie dodany przy następnym uruchomieniu. Hotwire nigdy nie dodaje ani nie usuwa go, kiedy gra działa.",
+  "hotwire.add.later.tried": "Próbowano już w tej grze i nie da się go dodać, gdy gra działa.",
   "hotwire.add.later.running": "%s zmienia części gry, które już działają, więc wejdzie, kiedy zrestartujesz grę.",
   "hotwire.add.later.needs_queued": "Potrzebuje moda, który wchodzi przy następnym uruchomieniu, więc też wtedy wejdzie.",
   "hotwire.add.later.attributes": "%s zmienia statystyki, które dostaje każde stworzenie, a gra ustawia je tylko przy starcie, więc wejdzie, kiedy zrestartujesz grę.",

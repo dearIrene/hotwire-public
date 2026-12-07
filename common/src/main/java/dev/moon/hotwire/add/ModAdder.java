@@ -338,6 +338,12 @@ public final class ModAdder {
             lines.add(onLoaded == 0 ? Lang.get("hotwire.add.opens", widened) : Lang.get("hotwire.add.opens_loaded",
                     widened, onLoaded));
         }
+
+        List<String> late = new ArrayList<>();
+        for (Part part : found.values()) {
+            ContentScan.findLateConstructorHooks(this.scanOwn(part.path()), target -> this.engine.findLoaded(target)
+                    != null).stream().filter(named -> !late.contains(named)).forEach(late::add);
+        }
         if (decision instanceof AddDecision.Reopen reopen) {
             boolean leaves = this.game.isWorldLeftOnly();
             Optional<String> cannot = leaves ? Optional.empty() : Games.getNow().findReopenRefusal();
@@ -347,13 +353,7 @@ public final class ModAdder {
             lines.add(leaves ? Lang.get("hotwire.add.leave_server") : reopen.content().isEmpty()
                     ? Lang.get("hotwire.add.starts_before_world")
                     : Lang.get("hotwire.add.makes", String.join(", ", reopen.content())));
-            return AddPreview.reopen(name, version, lines);
-        }
-
-        List<String> late = new ArrayList<>();
-        for (Part part : found.values()) {
-            ContentScan.findLateConstructorHooks(this.scanOwn(part.path()), target -> this.engine.findLoaded(target)
-                    != null).stream().filter(named -> !late.contains(named)).forEach(late::add);
+            return AddPreview.reopen(name, version, lines, late);
         }
         return AddPreview.ofReady(name, version, lines, late);
     }

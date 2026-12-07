@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "Impossible d'ajouter %s. Un jar à l'intérieur n'a pas pu être extrait : %s",
   "hotwire.add.needs_it": "%s a besoin de %s.",
   "hotwire.add.later.start_only": "%s sera ajouté au prochain lancement. Hotwire ne l'ajoute ni ne le retire jamais pendant que le jeu tourne.",
+  "hotwire.add.later.tried": "Il a déjà été essayé dans cette partie et ne peut pas entrer tant que le jeu tourne.",
   "hotwire.add.later.running": "%s modifie des parties du jeu qui tournent déjà, donc il arrive quand tu redémarres le jeu.",
   "hotwire.add.later.needs_queued": "Il a besoin d'un mod qui arrive au prochain lancement, donc il arrive aussi à ce moment-là.",
   "hotwire.add.later.attributes": "%s modifie les stats de chaque créature, que le jeu ne prépare qu'au lancement, donc il arrive quand tu redémarres le jeu.",

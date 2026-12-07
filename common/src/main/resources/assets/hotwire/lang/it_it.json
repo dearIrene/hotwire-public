@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "%s non si può aggiungere. Non è stato possibile estrarre un jar al suo interno: %s",
   "hotwire.add.needs_it": "A %s serve %s.",
   "hotwire.add.later.start_only": "%s verrà aggiunta al prossimo avvio. Hotwire non la aggiunge né la toglie mai mentre il gioco gira.",
+  "hotwire.add.later.tried": "È già stato provato in questa partita e non può entrare mentre il gioco è aperto.",
   "hotwire.add.later.running": "%s cambia parti del gioco che sono già in esecuzione, quindi entra quando riavvii il gioco.",
   "hotwire.add.later.needs_queued": "Le serve una mod che entra al prossimo avvio, quindi entra anche lei allora.",
   "hotwire.add.later.attributes": "%s cambia le statistiche che riceve ogni creatura, che il gioco prepara solo mentre si avvia, quindi entra quando riavvii il gioco.",

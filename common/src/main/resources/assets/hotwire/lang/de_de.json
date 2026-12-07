@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "%s kann nicht hinzugefügt werden. Eine Jar darin konnte nicht entpackt werden: %s",
   "hotwire.add.needs_it": "%s braucht %s.",
   "hotwire.add.later.start_only": "%s wird beim nächsten Start hinzugefügt. Hotwire fügt ihn nie hinzu oder entfernt ihn, während das Spiel läuft.",
+  "hotwire.add.later.tried": "Das wurde in diesem Spiel schon versucht und geht nicht, solange das Spiel läuft.",
   "hotwire.add.later.running": "%s ändert Teile des Spiels, die schon laufen, also kommt er rein, wenn du das Spiel neu startest.",
   "hotwire.add.later.needs_queued": "Er braucht einen Mod, der beim nächsten Start reinkommt, also kommt er dann auch rein.",
   "hotwire.add.later.attributes": "%s ändert die Werte, die jede Kreatur bekommt, und die legt das Spiel nur beim Start fest, also kommt er rein, wenn du das Spiel neu startest.",

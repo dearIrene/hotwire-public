@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "%s kan ikke tilføjes. En jar inde i den kunne ikke pakkes ud: %s",
   "hotwire.add.needs_it": "%s kræver %s.",
   "hotwire.add.later.start_only": "%s tilføjes ved næste start. Hotwire tilføjer eller fjerner den aldrig, mens spillet kører.",
+  "hotwire.add.later.tried": "Det er allerede prøvet i dette spil og kan ikke tilføjes, mens spillet kører.",
   "hotwire.add.later.running": "%s ændrer dele af spillet, der allerede kører, så den kommer ind, når du genstarter spillet.",
   "hotwire.add.later.needs_queued": "Den kræver en mod, der kommer ind ved næste start, så den kommer også ind der.",
   "hotwire.add.later.attributes": "%s ændrer de stats, hvert væsen får, som spillet kun sætter op, når det starter, så den kommer ind, når du genstarter spillet.",

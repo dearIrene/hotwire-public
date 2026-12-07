@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "%s tidak bisa ditambahkan. Sebuah jar di dalamnya tidak bisa dibongkar: %s",
   "hotwire.add.needs_it": "%s butuh %s.",
   "hotwire.add.later.start_only": "%s akan ditambahkan saat mulai berikutnya. Hotwire tidak pernah menambahkan atau menghapusnya selagi game berjalan.",
+  "hotwire.add.later.tried": "Sudah dicoba di game ini dan tidak bisa masuk selama game berjalan.",
   "hotwire.add.later.running": "%s mengubah bagian game yang sudah berjalan, jadi mod ini masuk saat kamu mulai ulang game.",
   "hotwire.add.later.needs_queued": "Mod ini butuh mod yang masuk saat mulai berikutnya, jadi mod ini juga masuk saat itu.",
   "hotwire.add.later.attributes": "%s mengubah stat yang didapat setiap makhluk, yang hanya disiapkan game saat dimulai, jadi mod ini masuk saat kamu mulai ulang game.",

@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "%s eklenemiyor. İçindeki bir jar açılamadı: %s",
   "hotwire.add.needs_it": "%s için %s gerekiyor.",
   "hotwire.add.later.start_only": "%s bir sonraki açılışta eklenecek. Hotwire bunu oyun çalışırken asla eklemez ya da kaldırmaz.",
+  "hotwire.add.later.tried": "Bu oyunda bir kez denendi ve oyun açıkken eklenemiyor.",
   "hotwire.add.later.running": "%s, oyunun zaten çalışan kısımlarını değiştiriyor, bu yüzden oyunu yeniden başlattığında girer.",
   "hotwire.add.later.needs_queued": "Bir sonraki açılışta girecek bir moda ihtiyacı var, bu yüzden o da o zaman girer.",
   "hotwire.add.later.attributes": "%s, her canlının aldığı özellikleri değiştiriyor ve oyun bunları yalnızca başlarken kurar, bu yüzden oyunu yeniden başlattığında girer.",

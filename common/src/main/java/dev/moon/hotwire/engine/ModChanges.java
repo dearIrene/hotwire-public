@@ -6,8 +6,10 @@ import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.ModJarException;
 import dev.moon.hotwire.jar.ModManifest;
+import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.report.ActionJournal;
 import dev.moon.hotwire.ui.AddPreview;
+import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.update.ModUpdater;
 import dev.moon.hotwire.update.UpdateMethod;
 import dev.moon.hotwire.update.UpdatePlan;
@@ -18,9 +20,11 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +43,8 @@ public final class ModChanges {
 
     private final Map<Path, List<Path>> comingWith = new ConcurrentHashMap<>();
 
+    private final Set<String> triedForRestart = ConcurrentHashMap.newKeySet();
+
     public ModChanges(@Nullable JvmParts parts, String refusal, InstalledMods installed, Tasks tasks,
             NextStartQueue later) {
         this.parts = parts;
@@ -55,8 +61,28 @@ public final class ModChanges {
         }
         ModAdder.Result back = ready.adds().restoreDeleted(jar, ids -> ready.runner().turnOn(ids).result());
         List<Path> with = this.comingWith.getOrDefault(jar, List.of());
-        return back != null ? back : with.isEmpty() ? ready.adds().add(jar, this.installed::nameOf)
+        ModAdder.Result result = back != null ? back : with.isEmpty() ? ready.adds().add(jar, this.installed::nameOf)
                 : ready.adds().addTogether(this.withComing(jar, with), this.installed::nameOf);
+        ModManifest manifest = JarLookup.findManifest(jar);
+        if (manifest != null && ModAdder.isRestartOnly(result)
+                && isOwnRefusal(result, manifest.id(), this.installed::isInstalled)) {
+            this.triedForRestart.add(manifest.id() + "@" + manifest.version());
+        }
+        return result;
+    }
+
+    static boolean isOwnRefusal(ModAdder.Result result, String id, Predicate<String> installed) {
+        if (!(result instanceof ModAdder.Result.Failed failed && failed.cause() instanceof RebuildException refused)) {
+            return true;
+        }
+        Set<String> blamed = refused.findBlamedMods();
+        return !blamed.isEmpty() && blamed.stream().allMatch(mod -> mod.equals(id) || !installed.test(mod));
+    }
+
+    private @Nullable AddPreview findTriedPreview(Path jar) {
+        ModManifest manifest = JarLookup.findManifest(jar);
+        return manifest == null || !this.triedForRestart.contains(manifest.id() + "@" + manifest.version()) ? null
+                : AddPreview.ofLater(manifest.name(), manifest.version(), List.of(Lang.get("hotwire.add.later.tried")));
     }
 
     public void addWith(Path jar, List<Path> with) {
@@ -89,8 +115,9 @@ public final class ModChanges {
         ModAdder.Result result;
         try {
             JvmParts ready = this.parts;
-            result = ready == null ? this.addNow(jar) : ready.adds().addAroundReopen(() -> this.addNow(jar),
-                    byPlayer);
+            result = ready == null ? this.addNow(jar) : this.findTriedPreview(jar) != null
+                    ? new ModAdder.Result.Refused(Lang.get("hotwire.add.later.tried"), true)
+                    : ready.adds().addAroundReopen(() -> this.addNow(jar), byPlayer);
         } catch (RuntimeException e) {
             journal.endThrown();
             throw e;
@@ -252,6 +279,10 @@ public final class ModChanges {
         JvmParts ready = this.parts;
         if (ready == null) {
             return CompletableFuture.completedFuture(this.later.previewAdd(jar));
+        }
+        AddPreview tried = this.findTriedPreview(jar);
+        if (tried != null) {
+            return CompletableFuture.completedFuture(tried);
         }
         long asked = System.nanoTime();
         return this.tasks.submit("dry-run add", () -> {

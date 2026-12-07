@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "%s nem adható hozzá. Egy benne lévő jart nem sikerült kicsomagolni: %s",
   "hotwire.add.needs_it": "%s igényli ezt: %s.",
   "hotwire.add.later.start_only": "%s a következő indításkor kerül hozzáadásra. A Hotwire futó játék közben soha nem adja hozzá és nem veszi ki.",
+  "hotwire.add.later.tried": "Ebben a játékban már próbálkozott vele, és amíg fut a játék, nem kerülhet be.",
   "hotwire.add.later.running": "%s a játék már futó részeit módosítja, ezért akkor kerül be, amikor újraindítod a játékot.",
   "hotwire.add.later.needs_queued": "Kell neki egy mod, ami a következő indításkor kerül be, ezért ez is akkor kerül be.",
   "hotwire.add.later.attributes": "%s megváltoztatja az összes lény tulajdonságait, amelyeket a játék csak induláskor állít be, ezért akkor kerül be, amikor újraindítod a játékot.",

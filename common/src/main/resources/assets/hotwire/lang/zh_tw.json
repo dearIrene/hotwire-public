@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "無法新增 %s。它裡面的一個 jar 無法解開：%s",
   "hotwire.add.needs_it": "%s 需要 %s。",
   "hotwire.add.later.start_only": "%s 會在下次啟動時新增。Hotwire 從不在遊戲執行時新增或移除它。",
+  "hotwire.add.later.tried": "這次遊戲已嘗試過一次，遊戲執行時無法加入。",
   "hotwire.add.later.running": "%s 會改動遊戲中已經在執行的部分，所以會在你重新啟動遊戲時放進去。",
   "hotwire.add.later.needs_queued": "它需要一個下次啟動才會放進去的模組，所以它也會在那時放進去。",
   "hotwire.add.later.attributes": "%s 會改動每個生物的屬性，而遊戲只在啟動時設定這些，所以會在你重新啟動遊戲時放進去。",

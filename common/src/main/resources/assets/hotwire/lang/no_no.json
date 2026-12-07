@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "%s kan ikke legges til. En jar-fil inne i den kunne ikke pakkes ut: %s",
   "hotwire.add.needs_it": "%s trenger %s.",
   "hotwire.add.later.start_only": "%s legges til ved neste oppstart. Hotwire legger aldri til eller fjerner den mens spillet kjører.",
+  "hotwire.add.later.tried": "Det er allerede prøvd i dette spillet og kan ikke legges til mens spillet kjører.",
   "hotwire.add.later.running": "%s endrer deler av spillet som allerede kjører, så den legges inn når du starter spillet på nytt.",
   "hotwire.add.later.needs_queued": "Den trenger en mod som legges inn ved neste oppstart, så den legges inn da også.",
   "hotwire.add.later.attributes": "%s endrer egenskapene hver skapning får, som spillet bare setter opp når det starter, så den legges inn når du starter spillet på nytt.",

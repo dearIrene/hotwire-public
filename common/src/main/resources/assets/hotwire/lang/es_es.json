@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "No se puede añadir %s. No se pudo descomprimir un jar que lleva dentro: %s",
   "hotwire.add.needs_it": "%s necesita %s.",
   "hotwire.add.later.start_only": "%s se añadirá en el próximo inicio. Hotwire nunca lo añade ni lo quita con el juego abierto.",
+  "hotwire.add.later.tried": "Ya se intentó en esta partida y no puede entrar mientras el juego está abierto.",
   "hotwire.add.later.running": "%s cambia partes del juego que ya están en marcha, así que entra cuando reinicies el juego.",
   "hotwire.add.later.needs_queued": "Necesita un mod que entra en el próximo inicio, así que también entra entonces.",
   "hotwire.add.later.attributes": "%s cambia las estadísticas de todas las criaturas, que el juego solo prepara al arrancar, así que entra cuando reinicies el juego.",

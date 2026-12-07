@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "Modia %s ei voi lisätä. Sen sisällä olevaa jar-tiedostoa ei voitu purkaa: %s",
   "hotwire.add.needs_it": "%s tarvitsee tämän: %s.",
   "hotwire.add.later.start_only": "%s lisätään seuraavalla käynnistyksellä. Hotwire ei koskaan lisää tai poista sitä pelin ollessa käynnissä.",
+  "hotwire.add.later.tried": "Sitä yritettiin jo tässä pelissä, eikä se mene sisään pelin ollessa käynnissä.",
   "hotwire.add.later.running": "%s muuttaa pelin osia, jotka ovat jo käynnissä, joten se tulee mukaan, kun käynnistät pelin uudelleen.",
   "hotwire.add.later.needs_queued": "Se tarvitsee modin, joka tulee mukaan seuraavalla käynnistyksellä, joten se tulee mukaan silloin myös.",
   "hotwire.add.later.attributes": "%s muuttaa jokaisen olennon saamia ominaisuuksia, jotka peli asettaa vain käynnistyessään, joten se tulee mukaan, kun käynnistät pelin uudelleen.",

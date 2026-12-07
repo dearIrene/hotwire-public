@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "%s can't be added. A jar inside it couldn't be unpacked: %s",
   "hotwire.add.needs_it": "%s needs %s.",
   "hotwire.add.later.start_only": "%s will be added at the next start. Hotwire never adds or removes it while the game runs.",
+  "hotwire.add.later.tried": "It was tried once this game and can't go in while the game runs.",
   "hotwire.add.later.running": "%s changes parts of the game that are already running, so it goes in when you restart the game.",
   "hotwire.add.later.needs_queued": "It needs a mod that goes in at the next start, so it goes in then too.",
   "hotwire.add.later.attributes": "%s changes the stats every creature gets, which the game only sets up as it starts, so it goes in when you restart the game.",

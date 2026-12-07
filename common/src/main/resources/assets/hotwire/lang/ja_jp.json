@@ -879,6 +879,7 @@
   "hotwire.add.nested_unwritable": "%s は追加できません。中の jar を展開できませんでした: %s",
   "hotwire.add.needs_it": "%s には %s が必要です。",
   "hotwire.add.later.start_only": "%s は次の起動時に追加されます。Hotwire はゲームの実行中にこれを追加も削除もしません。",
+  "hotwire.add.later.tried": "このゲームで一度試しましたが、ゲームの実行中には追加できません。",
   "hotwire.add.later.running": "%s はもう動いているゲームの部分を変えるので、ゲームを再起動したときに入ります。",
   "hotwire.add.later.needs_queued": "次の起動時に入る Mod が必要なので、これもそのときに入ります。",
   "hotwire.add.later.attributes": "%s はすべての生き物が持つステータスを変えます。ゲームはそれを起動時にしか用意しないので、ゲームを再起動したときに入ります。",

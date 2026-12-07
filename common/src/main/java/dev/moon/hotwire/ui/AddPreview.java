@@ -36,6 +36,10 @@ public record AddPreview(String name, String version, Canvas.@Nullable Image ico
         return new AddPreview(name, version, null, AddMode.SAVE_AND_REOPEN, lines, List.of());
     }
 
+    public static AddPreview reopen(String name, String version, List<String> lines, List<String> lateReach) {
+        return new AddPreview(name, version, null, AddMode.SAVE_AND_REOPEN, lines, lateReach);
+    }
+
     public static AddPreview ofReady(String name, String version, List<String> lines, List<String> lateReach) {
         return new AddPreview(name, version, null, AddMode.NOW, lines, lateReach);
     }
