@@ -222,6 +222,11 @@ final class SwitchRequests {
                         "");
             }
             ModScreen current = this.screen.get();
+
+            List<String> asked = (!ids.isEmpty() || !(result.result() instanceof ModSwitcher.Result.Failed planned))
+                    ? ids : planned.plan().order();
+            boolean askedOff = (ids.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed planned)
+                    ? planned.plan().direction() == SwitchPlan.Direction.OFF : off;
             if (quiet) {
                 LOGGER.info("[Hotwire] for the mod that asked: {}", said);
 
@@ -234,25 +239,25 @@ final class SwitchRequests {
                 LOGGER.info("[Hotwire] {}", said);
                 current.offerReopen(ReopenPanel.Offer.ofNextStart(ids, PlayerMessages.joinNames(ids,
                         this.installed::nameOf), said));
-            } else if (off && !ids.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed failed
+            } else if (askedOff && !asked.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed failed
                     && failed.cause().isRestartOnly() && current != null) {
                 LOGGER.info("[Hotwire] {}", said);
 
-                List<String> order = new ArrayList<>(ids.stream().filter(failed.plan().order()::contains).toList());
+                List<String> order = new ArrayList<>(asked.stream().filter(failed.plan().order()::contains).toList());
                 failed.plan().order().stream().filter(id -> !order.contains(id)).forEach(order::add);
                 current.offerReopen(ReopenPanel.Offer.ofNextStart(order, PlayerMessages.joinNames(order,
                         this.installed::nameOf), this.describeWhyAtStart(order, parts.runner())));
-            } else if (!ids.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed failed
+            } else if (!asked.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed failed
                     && failed.cause().reopenFixes() && current != null
                     && (this.engine.units.isWorldLeftOnly() || Games.getNow().findReopenRefusal().isEmpty())) {
                 LOGGER.info("[Hotwire] {}", said);
                 String where = this.engine.units.isWorldLeftOnly() ? "server" : "world";
 
-                String lost = off ? this.describeLost(failed.plan().order()) : "";
-                String names = PlayerMessages.joinNames(ids, this.installed::nameOf);
-                current.offerReopen(lost.isEmpty() ? new ReopenPanel.Offer(off, ids, null, names,
-                        Lang.get("hotwire.reopen.why." + (off ? "off_" : "on_") + where),
-                        this.engine.units.isWorldLeftOnly()) : ReopenPanel.Offer.ofClose(ids, names, lost));
+                String lost = askedOff ? this.describeLost(failed.plan().order()) : "";
+                String names = PlayerMessages.joinNames(asked, this.installed::nameOf);
+                current.offerReopen(lost.isEmpty() ? new ReopenPanel.Offer(askedOff, asked, null, names,
+                        Lang.get("hotwire.reopen.why." + (askedOff ? "off_" : "on_") + where),
+                        this.engine.units.isWorldLeftOnly()) : ReopenPanel.Offer.ofClose(asked, names, lost));
             } else {
                 boolean lasting = off && result.result() instanceof ModSwitcher.Result.Done done
                         && !done.plan().order().isEmpty() && !untilOn;
