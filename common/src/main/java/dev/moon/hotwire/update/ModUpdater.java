@@ -964,7 +964,8 @@ public final class ModUpdater {
                 if (named == null) {
                     continue;
                 }
-                String missing = JarLinks.findMissing(named, old, reader);
+                String missing = JarLinks.findMissing(named, old, reader,
+                        JarGuards.lazily(this.engine.findRunningJarOf(user)));
                 if (missing != null) {
                     String name = this.engine.getGraph().find(user).map(ModManifest::name).orElse(user);
                     LOGGER.info("[Hotwire] {} {} would break {}: it uses {}", incoming.name(), incoming.version(),

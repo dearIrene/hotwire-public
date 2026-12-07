@@ -81,7 +81,8 @@ final class UpdateClashes {
         if (unmet != null) {
             return unmet;
         }
-        String missing = JarLinks.findMissing(named.getOrDefault(planned.jar(), Map.of()), waiting, running);
+        String missing = JarLinks.findMissing(named.getOrDefault(planned.jar(), Map.of()), waiting, running,
+                JarGuards.lazily(planned.jar()));
         if (missing != null) {
             return "it needs " + missing + ", which comes with an update that waits";
         }
