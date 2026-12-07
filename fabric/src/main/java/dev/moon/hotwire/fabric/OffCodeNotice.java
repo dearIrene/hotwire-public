@@ -40,12 +40,15 @@ import org.slf4j.LoggerFactory;
 
 final class OffCodeNotice {
     private static final Logger LOGGER = LoggerFactory.getLogger(OffCodeNotice.class);
+    private static final long TOLD_APART = 60_000_000_000L;
     private static final Set<String> CALL_PLUMBING = Set.of("java.lang.invoke", "java.lang.reflect",
             "jdk.internal.reflect");
 
     private final Map<String, Object> told = new ConcurrentHashMap<>();
 
     private final Map<String, FirstRun> ranOnce = new ConcurrentHashMap<>();
+
+    private final Map<String, Long> toldName = new ConcurrentHashMap<>();
 
     private record FirstRun(@Nullable Object watch, long calls) {
     }
@@ -122,7 +125,23 @@ final class OffCodeNotice {
         }
 
         String clears = Lang.get(fromWorld ? "hotwire.off_code.reopen" : "hotwire.off_code.restart");
-        engine.showMessage(Lang.get("hotwire.off_code.ran", installed.nameOf(mod), clears), true);
+        String shown = findShownName(installed, mod);
+        Long last = this.toldName.put(shown, System.nanoTime());
+        if (last == null || System.nanoTime() - last > TOLD_APART) {
+            engine.showMessage(Lang.get("hotwire.off_code.ran", shown, clears), true);
+        }
+    }
+
+    private static String findShownName(InstalledMods installed, String mod) {
+        String at = mod;
+        for (int depth = 0; depth < 8; depth++) {
+            Set<String> containers = installed.getGraph().getContainers(at);
+            if (containers.size() != 1) {
+                break;
+            }
+            at = containers.iterator().next();
+        }
+        return installed.nameOf(at);
     }
 
     @SuppressWarnings("ReferenceEquality")
