@@ -40,6 +40,7 @@
     "core.server.level.ServerPlayerMixin",
     "core.server.CommandsMixin",
     "core.commands.CommandBoxAccessor",
+    "core.core.HolderReferenceAccessor",
     "core.server.MinecraftServerMixin",
     "core.server.PlayerAdvancementsDataAccessor",
     "core.server.PlayerAdvancementsMixin",
