@@ -6,17 +6,14 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.ref.SoftReference;
 import java.net.MalformedURLException;
-import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.CodeSource;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -183,16 +180,6 @@ public final class MixinCopy implements AutoCloseable {
         return folded;
     }
 
-    private static @Nullable Path findOwnJar() {
-        try {
-            CodeSource source = MixinCopy.class.getProtectionDomain().getCodeSource();
-            Path path = source == null ? null : Path.of(source.getLocation().toURI());
-            return path != null && Files.isRegularFile(path) ? path : null;
-        } catch (URISyntaxException | RuntimeException e) {
-            return null;
-        }
-    }
-
     public byte[] getRecipe() {
         byte[] known = this.recipe;
         if (known != null) {
@@ -205,10 +192,7 @@ public final class MixinCopy implements AutoCloseable {
                 digest.update(Files.readAllBytes(jar));
             }
 
-            Path own = findOwnJar();
-            if (own != null) {
-                addEntryCode(digest, own);
-            }
+            digest.update(("entry format " + ENTRY_FORMAT).getBytes(StandardCharsets.UTF_8));
             digest.update(this.side.getBytes(StandardCharsets.UTF_8));
 
             known = digest.digest();
@@ -219,21 +203,7 @@ public final class MixinCopy implements AutoCloseable {
         return known;
     }
 
-    private static void addEntryCode(MessageDigest digest, Path own) throws IOException {
-        try (ZipFile zip = new ZipFile(own.toFile())) {
-            for (ZipEntry entry : Collections.list(zip.entries())) {
-                String name = entry.getName();
-                if (isEntryCode(name)) {
-                    digest.update(name.getBytes(StandardCharsets.UTF_8));
-                    byte[] bytes;
-                    try (InputStream in = zip.getInputStream(entry)) {
-                        bytes = in.readAllBytes();
-                    }
-                    digest.update(name.endsWith(".class") ? stripDebug(bytes) : bytes);
-                }
-            }
-        }
-    }
+    static final int ENTRY_FORMAT = 1;
 
     static boolean isEntryCode(String name) {
         return name.startsWith("dev/moon/hotwire/mixin_copy/") || name.startsWith("dev/moon/hotwire/cache/")
