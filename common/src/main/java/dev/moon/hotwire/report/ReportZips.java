@@ -6,6 +6,7 @@ import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.list.ModStatus;
 import java.io.File;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,6 +14,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
@@ -206,6 +208,23 @@ public final class ReportZips {
             return List.of("rundll32", "url.dll,FileProtocolHandler", makeFileUri(folder));
         }
         return List.of(os.contains("mac") ? "open" : "xdg-open", folder.toAbsolutePath().toString());
+    }
+
+    static List<String> findShowCommand(Path file) {
+        Path absolute = file.toAbsolutePath();
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (os.contains("win") && !isSandboxed()) {
+            return List.of("explorer.exe", "/select,", '"' + absolute.toString() + '"');
+        }
+        if (os.contains("mac") && !isSandboxed()) {
+            return List.of("open", "-R", absolute.toString());
+        }
+        return findOpenCommand(Objects.requireNonNull(absolute.getParent()));
+    }
+
+    private static boolean isSandboxed() {
+        return ManagementFactory.getRuntimeMXBean().getInputArguments().stream()
+                .anyMatch(argument -> argument.startsWith("-javaagent:") && argument.contains("SandboxAgent"));
     }
 
     static String makeFileUri(Path folder) {

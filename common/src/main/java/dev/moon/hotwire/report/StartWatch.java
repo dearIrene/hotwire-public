@@ -6,6 +6,8 @@ import java.io.InputStream;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadInfo;
 import java.lang.reflect.Method;
+import java.nio.ByteBuffer;
+import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +23,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -33,6 +36,9 @@ import org.slf4j.LoggerFactory;
 
 public final class StartWatch {
     private static final Logger LOGGER = LoggerFactory.getLogger(StartWatch.class);
+
+    private static final int SHOW = 1;
+    private static final int CLOSE = 0;
     private static final long WAIT_MS = Flags.START_WATCH_MILLIS;
     private static final int MOST_FILE_BYTES = 16 << 20;
     private static final int CRASHES = 3;
@@ -304,9 +310,14 @@ public final class StartWatch {
         } catch (RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] the failed start's own window could not be shown", e);
         }
-        String message = why + ".\n\nSend this file to Hotwire:\n" + zip + "\n\nIts folder is open now.";
-        openFolder(zip);
-        Thread show = new Thread(() -> showBox("Hotwire: the game did not start", message), "hotwire-start-box");
+        String message = why + ".\n\nSend this file to Hotwire:\n" + zip;
+
+        Thread show = new Thread(() -> {
+            Boolean wanted = askToShow("Hotwire: the game did not start", message);
+            if (wanted == null || wanted) {
+                showFile(zip, wanted == null);
+            }
+        }, "hotwire-start-box");
         show.setDaemon(!closing);
         show.start();
         if (closing) {
@@ -423,42 +434,82 @@ public final class StartWatch {
         }
     }
 
-    private static void openFolder(Path given) {
-        Path folder = given.toAbsolutePath().normalize().getParent();
+    private static void showFile(Path zip, boolean folderOnly) {
+        Path file = zip.toAbsolutePath().normalize();
+        Path folder = file.getParent();
         if (folder == null) {
             return;
         }
         try {
-            new ProcessBuilder(ReportZips.findOpenCommand(folder)).start();
+            new ProcessBuilder(folderOnly ? ReportZips.findOpenCommand(folder) : ReportZips.findShowCommand(file))
+                    .start().waitFor(2, TimeUnit.SECONDS);
         } catch (IOException e) {
+            if (!folderOnly) {
+                showFile(zip, true);
+                return;
+            }
             LOGGER.warn("[Hotwire] the reports folder could not be opened", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
-    private static void showBox(String title, String message) {
-        if (call("org.lwjgl.util.tinyfd.TinyFileDialogs", "tinyfd_messageBox", title, message) == null) {
-            call("org.lwjgl.sdl.SDLMessageBox", "SDL_ShowSimpleMessageBox", title, message);
-        }
-    }
-
-    private static @Nullable Object call(String owner, String name, String title, String message) {
+    private static @Nullable Boolean askToShow(String title, String message) {
+        ClassLoader loader = StartWatch.class.getClassLoader();
         try {
-            Class<?> type = Class.forName(owner, true, StartWatch.class.getClassLoader());
-            for (Method method : type.getMethods()) {
-                if (!method.getName().equals(name)) {
-                    continue;
-                }
-                Class<?>[] parameters = method.getParameterTypes();
-                if (parameters.length == 5 && parameters[0] == CharSequence.class) {
-                    return method.invoke(null, title, message, "ok", "error", true);
-                }
-                if (parameters.length == 4 && parameters[0] == int.class && parameters[1] == CharSequence.class) {
-                    return method.invoke(null, 0x10, title, message, 0L);
+            Class<?> tinyfd = Class.forName("org.lwjgl.util.tinyfd.TinyFileDialogs", true, loader);
+
+            for (Method box : tinyfd.getMethods()) {
+                Class<?>[] parameters = box.getParameterTypes();
+                if (box.getName().equals("tinyfd_messageBox") && parameters.length == 5
+                        && parameters[0] == CharSequence.class) {
+                    Object yes = box.invoke(null, title, message + "\n\nShow it in its folder?", "yesno", "error",
+                            parameters[4] == int.class ? (Object) 1 : (Object) true);
+                    return Boolean.TRUE.equals(yes) || Integer.valueOf(1).equals(yes);
                 }
             }
+            return null;
+        } catch (ClassNotFoundException e) {
+            return askSdl(title, message, loader);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
-            LOGGER.warn("[Hotwire] {} could not show the start report's window", owner, e);
+            LOGGER.warn("[Hotwire] tinyfd could not show the start report's window", e);
+            return null;
         }
-        return null;
+    }
+
+    private static @Nullable Boolean askSdl(String title, String message, ClassLoader loader) {
+        try {
+            Class<?> stackType = Class.forName("org.lwjgl.system.MemoryStack", true, loader);
+            Class<?> dataType = Class.forName("org.lwjgl.sdl.SDL_MessageBoxData", true, loader);
+            Class<?> buttonType = Class.forName("org.lwjgl.sdl.SDL_MessageBoxButtonData", true, loader);
+            Class<?> buttonsType = Class.forName("org.lwjgl.sdl.SDL_MessageBoxButtonData$Buffer", true, loader);
+            Method text = stackType.getMethod("UTF8", CharSequence.class);
+            try (AutoCloseable stack = (AutoCloseable) stackType.getMethod("stackPush").invoke(null)) {
+                Object buttons = buttonType.getMethod("calloc", int.class, stackType).invoke(null, 2, stack);
+                Method at = buttonsType.getMethod("get", int.class);
+                setButton(buttonType, at.invoke(buttons, 0), 1, SHOW, text.invoke(stack, "Show the file"));
+                setButton(buttonType, at.invoke(buttons, 1), 2, CLOSE, text.invoke(stack, "Close"));
+                Object data = dataType.getMethod("calloc", stackType).invoke(null, stack);
+                dataType.getMethod("flags", int.class).invoke(data, 0x10 | 0x80);
+                dataType.getMethod("title", ByteBuffer.class).invoke(data, text.invoke(stack, title));
+                dataType.getMethod("message", ByteBuffer.class).invoke(data, text.invoke(stack, message));
+                dataType.getMethod("buttons", buttonsType).invoke(data, buttons);
+                IntBuffer pressed = (IntBuffer) stackType.getMethod("mallocInt", int.class).invoke(stack, 1);
+                pressed.put(0, CLOSE);
+                Object shown = Class.forName("org.lwjgl.sdl.SDLMessageBox", true, loader)
+                        .getMethod("SDL_ShowMessageBox", dataType, IntBuffer.class).invoke(null, data, pressed);
+                return Boolean.TRUE.equals(shown) ? pressed.get(0) == SHOW : null;
+            }
+        } catch (Exception | LinkageError e) {
+            LOGGER.warn("[Hotwire] SDL could not show the start report's window", e);
+            return null;
+        }
+    }
+
+    private static void setButton(Class<?> type, Object button, int keys, int id, Object words)
+            throws ReflectiveOperationException {
+        type.getMethod("flags", int.class).invoke(button, keys);
+        type.getMethod("buttonID", int.class).invoke(button, id);
+        type.getMethod("text", ByteBuffer.class).invoke(button, words);
     }
 }
