@@ -216,6 +216,14 @@ public final class ReportZips {
         }
     }
 
+    static List<String> findLinkCommand(String link) {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (os.contains("win")) {
+            return List.of("rundll32", "url.dll,FileProtocolHandler", link);
+        }
+        return List.of(os.contains("mac") ? "open" : "xdg-open", link);
+    }
+
     static List<String> findOpenCommand(Path folder) {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         if (os.contains("win")) {
