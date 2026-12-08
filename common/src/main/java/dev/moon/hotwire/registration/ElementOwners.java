@@ -160,7 +160,7 @@ final class ElementOwners {
         String madeBy = ValueOwners.isLambda(item) ? Owners.findModOrShipper(item.getClass().getNestHost())
                 : null;
         if (madeBy != null && this.findClaimed(madeBy) == null && ModPolicy.isSwitchable(madeBy)
-                && ValueOwners.findForwardedTo(item) == null) {
+                && this.findClaimed(ValueOwners.findForwardedTo(item)) == null) {
             return inSmall ? this.findCapturedWrapperOf(item) : null;
         }
         String owner = this.findOwnerAmong(item);
