@@ -1,14 +1,10 @@
 package dev.moon.hotwire.report;
 
 import dev.moon.hotwire.config.Flags;
-import dev.moon.hotwire.ui.pages.SettingsPage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadInfo;
-import java.lang.reflect.Method;
-import java.nio.ByteBuffer;
-import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,10 +17,8 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -37,12 +31,6 @@ import org.slf4j.LoggerFactory;
 
 public final class StartWatch {
     private static final Logger LOGGER = LoggerFactory.getLogger(StartWatch.class);
-
-    private static final int SHOW = 1;
-    private static final int CLOSE = 0;
-    private static final int DISCORD = 2;
-
-    private static final int SHOW_AND_DISCORD = 3;
     private static final long WAIT_MS = Flags.START_WATCH_MILLIS;
     private static final int MOST_FILE_BYTES = 16 << 20;
     private static final int CRASHES = 3;
@@ -109,14 +97,13 @@ public final class StartWatch {
             }
             Path zip = quiet;
             if (!reached && zip != null) {
-                showWhere(zip, why, false);
+                offerBack(zip, why, false);
             }
         }, "hotwire-start-watch");
         wait.setDaemon(true);
         wait.start();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            Close close = onClose(reached, stopped, quiet != null);
-            if (close == Close.NOTHING) {
+            if (!isFailedClose(reached, stopped, quiet != null)) {
                 return;
             }
 
@@ -126,24 +113,12 @@ public final class StartWatch {
             if (zip == null) {
                 return;
             }
-            if (close == Close.OFFER) {
-                Path folder = gameFolder;
-                if (folder != null) {
-                    failedStart.offer(why, findEvidence(folder), true);
-                }
-            } else {
-                showWhere(zip, why, true);
-            }
+            offerBack(zip, why, true);
         }, "hotwire-start-close"));
     }
 
-    enum Close { NOTHING, OFFER, WINDOW }
-
-    static Close onClose(boolean reached, boolean stopped, boolean slow) {
-        if (reached || (stopped && !slow)) {
-            return Close.NOTHING;
-        }
-        return stopped ? Close.OFFER : Close.WINDOW;
+    static boolean isFailedClose(boolean reached, boolean stopped, boolean slow) {
+        return !reached && (!stopped || slow);
     }
 
     private static boolean isLoaded(BooleanSupplier loaded) {
@@ -318,57 +293,16 @@ public final class StartWatch {
         }
     }
 
-    private static void showWhere(Path zip, String why, boolean closing) {
+    private static void offerBack(Path zip, String why, boolean closing) {
+        LOGGER.error("[Hotwire] {}. The report: {}", why, zip);
         Path game = gameFolder;
-        try {
-            String evidence = game == null ? "" : findEvidence(game);
-            if (game != null && failedStart.offer(why, evidence, closing)) {
-                return;
-            }
-
-            int answerAt = evidence.indexOf("Hotwire involved?");
-            if (answerAt >= 0 && CrashBlame.answerOf(evidence.substring(answerAt, Math.max(answerAt,
-                    evidence.indexOf('\n', answerAt)))) == CrashBlame.Answer.NOT_OURS) {
-                LOGGER.info("[Hotwire] {}; the crash is not Hotwire's, so it shows no window. Its report: {}", why,
-                        zip);
-                return;
-            }
-
-            StartCause cause = game == null ? null : findCause(game);
-            if (cause != null && cause.isOtherMods()) {
-                LOGGER.info("[Hotwire] {}: {} stopped it ({}); not Hotwire's, so it shows no window. Its report: {}",
-                        why, describeMod(Objects.requireNonNull(cause.findMod())), cause.thrown(), zip);
-                return;
-            }
-        } catch (RuntimeException | LinkageError e) {
-            LOGGER.warn("[Hotwire] the failed start's own window could not be shown", e);
+        if (game == null) {
+            return;
         }
-        String message = why + ".\n\nSend this file to Hotwire:\n" + zip;
-
-        Thread show = new Thread(() -> {
-            Integer pressed = askToShow("Hotwire: the game did not start", message);
-            if (pressed == null) {
-                showFile(zip, true);
-                return;
-            }
-            while (pressed != null && pressed != CLOSE) {
-                if (pressed == SHOW || pressed == SHOW_AND_DISCORD) {
-                    showFile(zip, false);
-                }
-                if (pressed == DISCORD || pressed == SHOW_AND_DISCORD) {
-                    openLink(SettingsPage.DISCORD);
-                }
-                pressed = askToShow("Hotwire: the game did not start", message);
-            }
-        }, "hotwire-start-box");
-        show.setDaemon(!closing);
-        show.start();
-        if (closing) {
-            try {
-                show.join(10 * 60_000L);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
+        try {
+            failedStart.offer(why, findEvidence(game), closing);
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.warn("[Hotwire] the offer to take back what changed could not be shown", e);
         }
     }
 
@@ -477,100 +411,4 @@ public final class StartWatch {
         }
     }
 
-    private static void openLink(String link) {
-        try {
-            new ProcessBuilder(ReportZips.findLinkCommand(link)).start().waitFor(2, TimeUnit.SECONDS);
-        } catch (IOException e) {
-            LOGGER.warn("[Hotwire] the link could not be opened: {}", link, e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    private static void showFile(Path zip, boolean folderOnly) {
-        Path file = zip.toAbsolutePath().normalize();
-        Path folder = file.getParent();
-        if (folder == null) {
-            return;
-        }
-        try {
-            new ProcessBuilder(folderOnly ? ReportZips.findOpenCommand(folder) : ReportZips.findShowCommand(file))
-                    .start().waitFor(2, TimeUnit.SECONDS);
-        } catch (IOException e) {
-            if (!folderOnly) {
-                showFile(zip, true);
-                return;
-            }
-            LOGGER.warn("[Hotwire] the reports folder could not be opened", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    private static @Nullable Integer askToShow(String title, String message) {
-        ClassLoader loader = StartWatch.class.getClassLoader();
-        try {
-            Class<?> tinyfd = Class.forName("org.lwjgl.util.tinyfd.TinyFileDialogs", true, loader);
-
-            for (Method box : tinyfd.getMethods()) {
-                Class<?>[] parameters = box.getParameterTypes();
-                if (box.getName().equals("tinyfd_messageBox") && parameters.length == 5
-                        && parameters[0] == CharSequence.class) {
-                    String words = stripQuotes(message + "\n\nShow it in its folder, and open Hotwire's Discord to"
-                            + " send it there?");
-                    Object yes = box.invoke(null, stripQuotes(title), words, "yesno", "error",
-                            parameters[4] == int.class ? (Object) 1 : (Object) true);
-                    return Boolean.TRUE.equals(yes) || Integer.valueOf(1).equals(yes) ? SHOW_AND_DISCORD : CLOSE;
-                }
-            }
-            return null;
-        } catch (ClassNotFoundException e) {
-            return askSdl(title, message, loader);
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
-            LOGGER.warn("[Hotwire] tinyfd could not show the start report's window", e);
-            return null;
-        }
-    }
-
-    static String stripQuotes(String words) {
-        String typographic = String.valueOf((char) 0x2019);
-        return words.replace("'", typographic).replace(String.valueOf('"'), typographic);
-    }
-
-    private static @Nullable Integer askSdl(String title, String message, ClassLoader loader) {
-        try {
-            Class<?> stackType = Class.forName("org.lwjgl.system.MemoryStack", true, loader);
-            Class<?> dataType = Class.forName("org.lwjgl.sdl.SDL_MessageBoxData", true, loader);
-            Class<?> buttonType = Class.forName("org.lwjgl.sdl.SDL_MessageBoxButtonData", true, loader);
-            Class<?> buttonsType = Class.forName("org.lwjgl.sdl.SDL_MessageBoxButtonData$Buffer", true, loader);
-            Method text = stackType.getMethod("UTF8", CharSequence.class);
-            try (AutoCloseable stack = (AutoCloseable) stackType.getMethod("stackPush").invoke(null)) {
-                Object buttons = buttonType.getMethod("calloc", int.class, stackType).invoke(null, 3, stack);
-                Method at = buttonsType.getMethod("get", int.class);
-                setButton(buttonType, at.invoke(buttons, 0), 1, SHOW, text.invoke(stack, "Show the file"));
-                setButton(buttonType, at.invoke(buttons, 1), 0, DISCORD, text.invoke(stack, "Join Discord"));
-                setButton(buttonType, at.invoke(buttons, 2), 2, CLOSE, text.invoke(stack, "Close"));
-                Object data = dataType.getMethod("calloc", stackType).invoke(null, stack);
-                dataType.getMethod("flags", int.class).invoke(data, 0x10 | 0x80);
-                dataType.getMethod("title", ByteBuffer.class).invoke(data, text.invoke(stack, title));
-                dataType.getMethod("message", ByteBuffer.class).invoke(data, text.invoke(stack, message));
-                dataType.getMethod("buttons", buttonsType).invoke(data, buttons);
-                IntBuffer pressed = (IntBuffer) stackType.getMethod("mallocInt", int.class).invoke(stack, 1);
-                pressed.put(0, CLOSE);
-                Object shown = Class.forName("org.lwjgl.sdl.SDLMessageBox", true, loader)
-                        .getMethod("SDL_ShowMessageBox", dataType, IntBuffer.class).invoke(null, data, pressed);
-                return Boolean.TRUE.equals(shown) ? pressed.get(0) : null;
-            }
-        } catch (Exception | LinkageError e) {
-            LOGGER.warn("[Hotwire] SDL could not show the start report's window", e);
-            return null;
-        }
-    }
-
-    private static void setButton(Class<?> type, Object button, int keys, int id, Object words)
-            throws ReflectiveOperationException {
-        type.getMethod("flags", int.class).invoke(button, keys);
-        type.getMethod("buttonID", int.class).invoke(button, id);
-        type.getMethod("text", ByteBuffer.class).invoke(button, words);
-    }
 }
