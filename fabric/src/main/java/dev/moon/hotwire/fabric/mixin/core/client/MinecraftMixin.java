@@ -42,8 +42,7 @@ public abstract class MinecraftMixin {
     @org.spongepowered.asm.mixin.injection.Group(name = "saveLevel")
     @Inject(method = "updateLevelInEngines(Lnet/minecraft/client/multiplayer/ClientLevel;)V", at = @At("HEAD"))
     private void hotwire$saveLevel(ClientLevel level, CallbackInfo ci) {
-        StartArguments.save(Type.getInternalName(Minecraft.class) + "." + WorldSetMoment.NAME
-                + Type.getMethodDescriptor(Type.VOID_TYPE, Type.getType(ClientLevel.class)), level);
+        StartArguments.save(WorldSetMoment.KEY, level);
     }
 
     @org.spongepowered.asm.mixin.injection.Group(name = "catchFrameThrow")

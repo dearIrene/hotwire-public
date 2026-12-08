@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.registration.CommandRecorder;
 import dev.moon.hotwire.fabric.registration.LoginMoment;
+import dev.moon.hotwire.fabric.registration.WorldSetMoment;
 import dev.moon.hotwire.redefine.StartArguments;
 import dev.moon.hotwire.registration.ClientPacketListenerExtension;
 import net.minecraft.client.Minecraft;
@@ -12,7 +13,6 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.Type;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -35,6 +35,9 @@ public abstract class ClientPacketListenerMixin implements ClientPacketListenerE
     @Inject(method = "close", at = @At("HEAD"))
     private void hotwire$tellDisconnectOnGameThread(CallbackInfo ci) {
         GameParts.getDisconnects().tellAtLeave(Minecraft.getInstance());
+
+        StartArguments.forget(WorldSetMoment.KEY);
+        StartArguments.forget(LoginMoment.KEY);
     }
 
     //? if <26.4 {
@@ -54,8 +57,7 @@ public abstract class ClientPacketListenerMixin implements ClientPacketListenerE
     @Group(name = "saveLogin")
     @Inject(method = "handleLogin", at = @At("RETURN"))
     private void hotwire$saveLogin(ClientboundLoginPacket packet, CallbackInfo ci) {
-        StartArguments.save(Type.getInternalName(ClientPacketListener.class) + "." + LoginMoment.NAME
-                + Type.getMethodDescriptor(Type.VOID_TYPE, Type.getType(ClientboundLoginPacket.class)), packet);
+        StartArguments.save(LoginMoment.KEY, packet);
     }
 
     @Override

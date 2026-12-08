@@ -8,6 +8,9 @@ import org.objectweb.asm.Type;
 public final class WorldSetMoment {
     public static final String NAME = findName();
 
+    public static final String KEY = Type.getInternalName(Minecraft.class) + "." + NAME
+            + Type.getMethodDescriptor(Type.VOID_TYPE, Type.getType(ClientLevel.class));
+
     private WorldSetMoment() {
     }
 
