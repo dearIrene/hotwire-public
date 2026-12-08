@@ -171,6 +171,8 @@ public final class SwitchApplier {
 
     private volatile OnState on;
 
+    private volatile @Nullable Set<String> onAsSwitchBegan;
+
     private volatile BiFunction<Set<String>, Set<String>, Set<String>> alsoRebuilt = (switched, on) -> Set.of();
 
     private volatile BiFunction<Set<String>, Set<String>, Set<String>> loadedLate = (switched, on) -> Set.of();
@@ -411,9 +413,11 @@ public final class SwitchApplier {
 
     public ApplyResult apply(Set<String> switched, Set<String> onAfter, Runnable beforeHold, Runnable inPause)
             throws RebuildException {
+        this.onAsSwitchBegan = this.on.mods();
         try {
             return this.applyNow(switched, onAfter, beforeHold, inPause);
         } finally {
+            this.onAsSwitchBegan = null;
             this.changes.incrementAndGet();
 
             HeapCensus.forget();
@@ -875,6 +879,9 @@ public final class SwitchApplier {
         Map<String, Set<String>> carriedNow = new HashMap<>();
         Map<String, Set<String>> atLaunch = new HashMap<>();
         Set<String> rebuilt = new HashSet<>();
+        Set<String> comingOn = new HashSet<>(on);
+        Set<String> began = this.onAsSwitchBegan;
+        comingOn.removeAll(began != null ? began : this.on.mods());
         before.forEach((type, old) -> {
             String name = Type.getInternalName(type);
             byte[] bytes = Objects.requireNonNull(current.get(name));
@@ -892,7 +899,8 @@ public final class SwitchApplier {
 
             Set<String> now = new HashSet<>(applied);
             atLaunch.get(name).stream()
-                    .filter(mixin -> this.carriedMixins.findModShipping(mixin.replace('.', '/')) != null)
+                    .filter(mixin -> this.carriedMixins.findModShipping(mixin.replace('.', '/')) != null
+                            || comingOn.contains(this.carriedMixins.findModMaking(mixin, id -> true)))
                     .forEach(now::add);
             carriedNow.put(name, now);
         });
@@ -949,6 +957,13 @@ public final class SwitchApplier {
         }
         if (!lost.isEmpty()) {
             this.describeLost(lost, carriedNow, mixed.carried(), decided.configs().keySet());
+
+            Set<String> lacking = new TreeSet<>(this.carriedMixins.findOwnersAmong(lost, id -> true));
+            lacking.retainAll(comingOn);
+            if (!lacking.isEmpty()) {
+                throw RebuildException.ofRestartOnly("the " + what + " would leave out patches " + lacking
+                        + " made as the game started: " + lost);
+            }
             throw RebuildException.ofLosing("the " + what + " would drop patches of mods that stay on: " + lost,
                             this.carriedMixins.findOwnersOf(lost, on));
         }
