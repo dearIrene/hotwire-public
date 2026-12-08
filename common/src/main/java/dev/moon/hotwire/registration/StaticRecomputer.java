@@ -256,13 +256,8 @@ final class StaticRecomputer {
                         || (type.isHidden() && mod.equals(this.lambdaOwner.apply(type)))) {
                     return true;
                 }
-                if (one instanceof Collection<?> items && items.size() < 1000) {
-                    items.forEach(item -> addIfObject(next, item));
-                } else if (one instanceof Map<?, ?> map && map.size() < 1000) {
-                    map.forEach((key, value) -> {
-                        addIfObject(next, key);
-                        addIfObject(next, value);
-                    });
+                if (one instanceof Collection<?> || one instanceof Map<?, ?>) {
+                    addItems(next, one);
                 } else if (one instanceof Object[] array && array.length < 1000) {
                     for (Object item : array) {
                         addIfObject(next, item);
@@ -279,6 +274,20 @@ final class StaticRecomputer {
             step = next;
         }
         return false;
+    }
+
+    private static void addItems(List<Object> next, Object container) {
+        try {
+            if (container instanceof Collection<?> items && items.size() < 1000) {
+                items.forEach(item -> addIfObject(next, item));
+            } else if (container instanceof Map<?, ?> map && map.size() < 1000) {
+                map.forEach((key, value) -> {
+                    addIfObject(next, key);
+                    addIfObject(next, value);
+                });
+            }
+        } catch (RuntimeException e) {
+        }
     }
 
     private static void addIfObject(List<Object> next, @Nullable Object value) {
