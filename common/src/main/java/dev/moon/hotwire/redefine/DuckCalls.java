@@ -303,7 +303,7 @@ final class DuckCalls {
     static @Nullable Class<?> findReal(String duck, Class<?> receiver) {
         try {
             return Class.forName(duck.replace('/', '.'), false, receiver.getClassLoader());
-        } catch (ClassNotFoundException | LinkageError e) {
+        } catch (ClassNotFoundException | LinkageError | RuntimeException e) {
             return null;
         }
     }
