@@ -115,15 +115,35 @@ public final class StartWatch {
         wait.setDaemon(true);
         wait.start();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            if (!reached && !(stopped && quiet == null)) {
-                FreezeDump.stop();
-                String why = "The game closed before it reached its menu";
-                Path zip = quiet != null ? quiet : write(game, why, false);
-                if (zip != null) {
-                    showWhere(zip, why, true);
+            Close close = onClose(reached, stopped, quiet != null);
+            if (close == Close.NOTHING) {
+                return;
+            }
+
+            FreezeDump.stop();
+            String why = "The game closed before it reached its menu";
+            Path zip = quiet != null ? quiet : write(game, why, false);
+            if (zip == null) {
+                return;
+            }
+            if (close == Close.OFFER) {
+                Path folder = gameFolder;
+                if (folder != null) {
+                    failedStart.offer(why, findEvidence(folder), true);
                 }
+            } else {
+                showWhere(zip, why, true);
             }
         }, "hotwire-start-close"));
+    }
+
+    enum Close { NOTHING, OFFER, WINDOW }
+
+    static Close onClose(boolean reached, boolean stopped, boolean slow) {
+        if (reached || (stopped && !slow)) {
+            return Close.NOTHING;
+        }
+        return stopped ? Close.OFFER : Close.WINDOW;
     }
 
     private static boolean isLoaded(BooleanSupplier loaded) {
