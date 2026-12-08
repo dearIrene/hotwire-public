@@ -18,6 +18,7 @@ import dev.moon.hotwire.fabric.registration.GameHold;
 import dev.moon.hotwire.fabric.registration.WorldSetMoment;
 import dev.moon.hotwire.fabric.registration.WorldTintCaches;
 import dev.moon.hotwire.redefine.StartArguments;
+import dev.moon.hotwire.report.StartWatch;
 import dev.moon.hotwire.switching.CrashPolicy;
 import net.minecraft.CrashReport;
 import net.minecraft.client.Minecraft;
@@ -43,6 +44,13 @@ public abstract class MinecraftMixin {
     @Inject(method = "updateLevelInEngines(Lnet/minecraft/client/multiplayer/ClientLevel;)V", at = @At("HEAD"))
     private void hotwire$saveLevel(ClientLevel level, CallbackInfo ci) {
         StartArguments.save(WorldSetMoment.KEY, level);
+    }
+
+    @Inject(method = "run", at = @At("RETURN"), require = 0)
+    private void hotwire$noteStop(CallbackInfo ci) {
+        if (!CrashReports.isGoingDown()) {
+            StartWatch.noteStop();
+        }
     }
 
     @org.spongepowered.asm.mixin.injection.Group(name = "catchFrameThrow")

@@ -136,6 +136,10 @@ public final class CrashReports {
         closing = true;
     }
 
+    public static boolean isGoingDown() {
+        return goingDown;
+    }
+
     public static void markGoingDown() {
         goingDown = true;
     }

@@ -47,6 +47,8 @@ public final class StartWatch {
     private static volatile boolean reached;
     private static volatile boolean written;
 
+    private static volatile boolean stopped;
+
     private static volatile @Nullable Path quiet;
 
     public interface FailedStart {
@@ -109,7 +111,7 @@ public final class StartWatch {
         wait.setDaemon(true);
         wait.start();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            if (!reached) {
+            if (!reached && !(stopped && quiet == null)) {
                 FreezeDump.stop();
                 String why = "The game closed before it reached its menu";
                 Path zip = quiet != null ? quiet : write(game, why, false);
@@ -130,6 +132,10 @@ public final class StartWatch {
 
     public static boolean isReached() {
         return reached || began.equals(Instant.EPOCH);
+    }
+
+    public static void noteStop() {
+        stopped = true;
     }
 
     public static void reachMenu() {
@@ -168,7 +174,10 @@ public final class StartWatch {
                 putFile(out, "logs/latest.log", game.resolve("logs").resolve("latest.log"), personal);
                 putFile(out, "logs/debug.log", game.resolve("logs").resolve("debug.log"), personal);
                 for (Path file : list(game.resolve("hotwire").resolve("logs"))) {
-                    putFile(out, "hotwire/logs/" + file.getFileName(), file, personal);
+                    if (!file.getFileName().toString().equals(HotwireLog.STARTUP)
+                            || findModified(file).isAfter(began)) {
+                        putFile(out, "hotwire/logs/" + file.getFileName(), file, personal);
+                    }
                 }
                 putFile(out, "hotwire/last-freeze.txt", game.resolve("hotwire").resolve("last-freeze.txt"), personal);
                 List<Path> crashes = new ArrayList<>(list(game.resolve("crash-reports")));
