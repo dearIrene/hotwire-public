@@ -2,6 +2,7 @@ package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.InitialValues;
+import java.lang.reflect.Proxy;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -29,8 +30,13 @@ final class FieldGiveBacks {
             }
             try {
                 Object value = field.get(holder);
-                if (value != null && holder != null && mod.equals(this.owner.lambdas.findModOf(value.getClass()))) {
-                    Object inner = Lambdas.findWrapped(value, field.getType(), mod);
+
+                boolean proxied = value != null && Proxy.isProxyClass(value.getClass());
+                Object calls = proxied && value != null ? Proxy.getInvocationHandler(value) : value;
+                if (value != null && calls != null && holder != null
+                        && (mod.equals(this.owner.lambdas.findModOf(calls.getClass()))
+                        || (proxied && mod.equals(Owners.findModOf(calls.getClass().getNestHost()))))) {
+                    Object inner = Lambdas.findWrapped(calls, field.getType(), mod, proxied);
                     if (inner != null) {
                         mine.add(new FieldReferences.Replacement(field, holder, value, inner));
                     }

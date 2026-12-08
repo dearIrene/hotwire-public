@@ -98,10 +98,15 @@ public final class Lambdas {
     }
 
     static @Nullable Object findWrapped(Object lambda, Class<?> type, String mod) {
+        return findWrapped(lambda, type, mod, false);
+    }
+
+    static @Nullable Object findWrapped(Object lambda, Class<?> type, String mod, boolean wide) {
         Object found = null;
         for (FieldSlots.Slot field : Fields.getDeclared(lambda.getClass())) {
             boolean entry = Map.Entry.class.isAssignableFrom(field.getType());
-            if (field.isStatic() || (!entry && !type.isAssignableFrom(field.getType()))) {
+            if (field.isStatic() || (!entry && !type.isAssignableFrom(field.getType())
+                    && !(wide && field.getType().isAssignableFrom(type)))) {
                 continue;
             }
             try {
@@ -109,6 +114,8 @@ public final class Lambdas {
                 if (entry) {
                     value = value instanceof Map.Entry<?, ?> one && type.isInstance(one.getValue()) ? one.getValue()
                             : null;
+                } else if (!type.isInstance(value)) {
+                    value = null;
                 }
                 if (value != null && !mod.equals(Owners.findModOf(value.getClass()))) {
                     if (found != null) {

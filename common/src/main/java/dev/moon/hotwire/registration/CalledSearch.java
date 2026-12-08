@@ -2,6 +2,7 @@ package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.redefine.FieldSlots;
+import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -75,7 +76,7 @@ final class CalledSearch {
         if (value == null) {
             return;
         }
-        if (isOfCalled(value.getClass(), called)) {
+        if (isOfCalled(value.getClass(), called) || isProxyOf(value, called)) {
             if (holder instanceof Class<?> type) {
                 classes.add(type);
             } else {
@@ -119,6 +120,11 @@ final class CalledSearch {
 
     static boolean isOfCalled(Class<?> type, Class<?> called) {
         return called.isAssignableFrom(type) || (type.isHidden() && type.getNestHost() == called.getNestHost());
+    }
+
+    static boolean isProxyOf(Object value, Class<?> called) {
+        return Proxy.isProxyClass(value.getClass())
+                && isOfCalled(Proxy.getInvocationHandler(value).getClass(), called);
     }
 
     static List<Class<?>> findCallers(List<String> frames, Class<?> called, String mod) {
