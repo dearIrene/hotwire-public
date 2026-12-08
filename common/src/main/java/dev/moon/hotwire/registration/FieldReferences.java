@@ -55,7 +55,7 @@ public final class FieldReferences {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FieldReferences.class);
 
-    record Replacement(FieldSlots.Slot field, @Nullable Object holder, Object modsValue, Object put) {
+    record Replacement(FieldSlots.Slot field, @Nullable Object holder, Object modsValue, @Nullable Object put) {
     }
 
     record RemainingReference(FieldSlots.Slot field, @Nullable Object holder, Object value) {
@@ -733,7 +733,9 @@ public final class FieldReferences {
         Games.getNow().runOnGameAndWait(() -> mods.forEach(mod -> {
             for (Replacement one : this.replacements.getOrDefault(mod, List.of())) {
                 try {
-                    if (one.field().get(one.holder()) == one.put()) {
+                    Object now = one.field().get(one.holder());
+                    if (now == one.put() || (one.put() == null && now != null
+                            && !one.modsValue().getClass().isInstance(now))) {
                         FieldGiveBacks.carry(one.put(), one.modsValue());
                         this.write(one.field(), one.holder(), one.modsValue());
                         if (this.recomputedOnes.remove(one)) {

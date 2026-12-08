@@ -14,6 +14,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -46,6 +47,39 @@ final class ClassFileSummary {
             }
         }
         return true;
+    }
+
+    static boolean isFilledWhenNull(byte[] original, String name, String descriptor, boolean isStatic) {
+        ClassNode node = ClassNodes.read(original, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        int store = isStatic ? Opcodes.PUTSTATIC : Opcodes.PUTFIELD;
+        String initializer = isStatic ? "<clinit>" : "<init>";
+        boolean any = false;
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof FieldInsnNode put && put.getOpcode() == store && put.owner.equals(node.name)
+                        && put.name.equals(name) && put.desc.equals(descriptor)) {
+                    if (method.name.equals(initializer) || !isAfterNullCheck(method, put)) {
+                        return false;
+                    }
+                    any = true;
+                }
+            }
+        }
+        return any;
+    }
+
+    private static boolean isAfterNullCheck(MethodNode method, FieldInsnNode put) {
+        int load = put.getOpcode() == Opcodes.PUTSTATIC ? Opcodes.GETSTATIC : Opcodes.GETFIELD;
+        int at = method.instructions.indexOf(put);
+        for (AbstractInsnNode insn = put.getPrevious(); insn != null; insn = insn.getPrevious()) {
+            if (insn instanceof JumpInsnNode jump && jump.getOpcode() == Opcodes.IFNONNULL
+                    && method.instructions.indexOf(jump.label) > at
+                    && jump.getPrevious() instanceof FieldInsnNode get && get.getOpcode() == load
+                    && get.owner.equals(put.owner) && get.name.equals(put.name) && get.desc.equals(put.desc)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static boolean isSetAgainLater(byte[] original, String name, String descriptor, boolean isStatic) {

@@ -54,6 +54,15 @@ final class FieldGiveBacks {
                     continue;
                 }
 
+                Optional<Object> replaced = InterfaceDefaults.findReplaced(value, mod)
+                        .filter(field.getType()::isInstance);
+
+                if (original != null && ClassFileSummary.isFilledWhenNull(original, field.getName(), descriptor,
+                        holder == null)) {
+                    mine.add(new FieldReferences.Replacement(field, holder, value, replaced.orElse(null)));
+                    continue;
+                }
+
                 boolean handed = holder == null && looksInto;
                 if (original != null && !handed
                         && ClassFileSummary.isSetAgainLater(original, field.getName(), descriptor, holder == null)) {
@@ -61,9 +70,6 @@ final class FieldGiveBacks {
                             declaring.getName(), field.getName(), mod);
                     continue;
                 }
-
-                Optional<Object> replaced = InterfaceDefaults.findReplaced(value, mod)
-                        .filter(field.getType()::isInstance);
                 Optional<Object> own = replaced.isPresent() ? replaced
                         : original == null ? Optional.empty() : holder == null
                         ? InitialValues.ofStatic(declaring, original, field.getName(), descriptor)
@@ -105,7 +111,7 @@ final class FieldGiveBacks {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    static void carry(Object from, Object to) {
+    static void carry(@Nullable Object from, @Nullable Object to) {
         try {
             if (from instanceof Map fromMap && to instanceof Map toMap) {
                 toMap.clear();
