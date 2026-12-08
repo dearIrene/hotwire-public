@@ -40,10 +40,6 @@ final class EventRegistration implements Registration {
         return this.event.get() == event;
     }
 
-    boolean isOutOfEvent() {
-        return this.removed != null;
-    }
-
     @Nullable Object findListener() {
         Object removed = this.removed;
         return removed != null ? removed : this.listener.get();

@@ -1,12 +1,8 @@
 package dev.moon.hotwire.fabric.registration;
 
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
-import dev.moon.hotwire.redefine.Tripwire;
-import dev.moon.hotwire.registration.GameRegistrations;
-import dev.moon.hotwire.registration.RegistrationJournal;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
@@ -84,27 +80,5 @@ public final class OffModClose {
             all += Math.max(0, threads.getThreadCpuTime(id));
         }
         return all;
-    }
-
-    public static void run(Minecraft client) {
-        RegistrationJournal journal = GameRegistrations.getJournal();
-        for (String mod : journal.countByOwner().keySet()) {
-            if (!Tripwire.isWatched(mod)) {
-                continue;
-            }
-            for (RegistrationJournal.Entry entry : journal.getEntries(mod)) {
-                if (entry.registration() instanceof EventRegistration event
-                        && event.listensTo(ClientLifecycleEvents.CLIENT_STOPPING) && event.isOutOfEvent()
-                        && event.findListener() instanceof ClientLifecycleEvents.ClientStopping stopping) {
-                    Tripwire.runAsHotwire(() -> {
-                        try {
-                            stopping.onClientStopping(client);
-                        } catch (RuntimeException | LinkageError e) {
-                            LOGGER.info("[Hotwire] {}'s listener for the game's close threw: {}", mod, e.toString());
-                        }
-                    });
-                }
-            }
-        }
     }
 }
