@@ -25,6 +25,8 @@ final class CommandRegistration implements Registration {
     private @Nullable CommandDispatcher<?> outOf;
     private @Nullable CommandNode<?> removed;
 
+    private Runnable unwrapped = () -> { };
+
     CommandRegistration(RootCommandNode<?> addedTo, String name, String mod, boolean client) {
         this.addedTo = new WeakReference<>(addedTo);
         this.name = name;
@@ -61,6 +63,7 @@ final class CommandRegistration implements Registration {
             if (there != null) {
                 LOGGER.info("[Hotwire] /{} of {} is left in: the command of that name in use runs {}", this.name,
                         this.mod, CommandRecorder.findModsRun(there));
+                this.unwrapped = WrappedRequirements.giveBack(there, this.mod);
             }
             return;
         }
@@ -75,6 +78,8 @@ final class CommandRegistration implements Registration {
     @Override
     @SuppressWarnings("ReferenceEquality")
     public void restore() {
+        this.unwrapped.run();
+        this.unwrapped = () -> { };
         CommandNode<?> node = this.removed;
         CommandDispatcher<?> dispatcher = this.outOf;
         this.removed = null;

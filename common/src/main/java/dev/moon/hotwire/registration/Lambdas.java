@@ -101,7 +101,7 @@ public final class Lambdas {
         return findWrapped(lambda, type, mod, false);
     }
 
-    static @Nullable Object findWrapped(Object lambda, Class<?> type, String mod, boolean wide) {
+    public static @Nullable Object findWrapped(Object lambda, Class<?> type, String mod, boolean wide) {
         Object found = null;
         for (FieldSlots.Slot field : Fields.getDeclared(lambda.getClass())) {
             boolean entry = Map.Entry.class.isAssignableFrom(field.getType());
