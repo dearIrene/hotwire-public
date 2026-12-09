@@ -95,7 +95,8 @@ public final class AtomicFiles {
             try {
                 return move.run();
             } catch (FileSystemException e) {
-                if (tries == MOVE_TRIES || e instanceof NoSuchFileException || e instanceof FileAlreadyExistsException) {
+                if (tries == MOVE_TRIES || e instanceof NoSuchFileException
+                        || e instanceof FileAlreadyExistsException) {
                     throw e;
                 }
             }
