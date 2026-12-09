@@ -64,6 +64,14 @@ public final class UnclosedGame {
         }
     }
 
+    public static boolean isKept() {
+        return begun;
+    }
+
+    public static void writeNow() {
+        write();
+    }
+
     static void setWindowForTest(long millis) {
         windowMillis = millis;
     }

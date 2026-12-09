@@ -78,6 +78,8 @@ public final class Telemetry {
     private static final Deque<Object[]> SAID = new ArrayDeque<>();
 
     private static final Map<String, Count> COUNTS = new ConcurrentHashMap<>();
+
+    private static volatile @Nullable Throwable stuck;
     private static final AtomicInteger MADE = new AtomicInteger();
     private static volatile @Nullable Setup setup;
 
@@ -88,7 +90,17 @@ public final class Telemetry {
     private record Count(AtomicLong calls, long firstNanos) {
     }
 
+    public interface Grouped {
+        String getGroup();
+    }
+
     private Telemetry() {
+    }
+
+    @SuppressWarnings("StaticAssignmentOfThrowable")
+    public static void setStuck(@Nullable Throwable threads) {
+        stuck = threads;
+        UnclosedGame.touch();
     }
 
     public static void install(Map<String, String> tags, UnaryOperator<@Nullable String> versionOf,
@@ -119,9 +131,9 @@ public final class Telemetry {
         }
 
         String[] parts = last.split(" ", 5);
-        String what = parts.length < 5 ? last : parts[1] + ' ' + parts[2] + ' ' + parts[4];
+        String what = parts.length < 5 ? last : (parts[1] + ' ' + parts[2] + ' ' + parts[4]).strip();
         String kind = "[Hotwire] the last game ended without closing, after " + what;
-        return write(now, "dev.moon.hotwire.telemetry.UnclosedGame", "ERROR", kind, kind, List.of(), null, 1, 0);
+        return write(now, "dev.moon.hotwire.telemetry.UnclosedGame", "ERROR", kind, kind, List.of(), stuck, 1, 0);
     }
 
     public static void trail(String level, String pattern, Object @Nullable [] values) {
@@ -296,6 +308,10 @@ public final class Telemetry {
             }
             json.append(',');
             quote(json, root.getClass().getName());
+            if (thrown instanceof Grouped grouped) {
+                json.append(',');
+                quote(json, grouped.getGroup());
+            }
         }
         json.append("],\"tags\":{");
         now.tags().forEach((name, value) -> {
@@ -381,6 +397,7 @@ public final class Telemetry {
         json.append('"');
     }
 
+    @SuppressWarnings("StaticAssignmentOfThrowable")
     static void reset() {
         COUNTS.clear();
         MADE.set(0);
@@ -391,6 +408,7 @@ public final class Telemetry {
             SAID.clear();
         }
         UnclosedGame.reset();
+        stuck = null;
         setup = null;
     }
 }

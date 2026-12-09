@@ -48,6 +48,25 @@ public final class FreezeBlame {
         return "The game's thread had no code of the game's or a mod's on it.";
     }
 
+    public static String findWhere(StackTraceElement[] stack) {
+        for (StackTraceElement frame : stack) {
+            String name = frame.getClassName();
+            int hidden = name.indexOf("/0x");
+            name = hidden < 0 ? name : name.substring(0, hidden);
+            if (name.startsWith("org.lwjgl.")) {
+                return "org.lwjgl";
+            }
+            if (!isOnBehalf(name + ".")) {
+                return name;
+            }
+        }
+        return "";
+    }
+
+    public static boolean isInHotwire(StackTraceElement[] stack) {
+        return findWhere(stack).startsWith(HOTWIRE);
+    }
+
     static boolean isSwitchUnderWay(String journal) {
         int open = 0;
         for (Iterator<String> lines = journal.lines().iterator(); lines.hasNext();) {
