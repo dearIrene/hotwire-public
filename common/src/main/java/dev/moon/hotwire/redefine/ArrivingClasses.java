@@ -2,6 +2,7 @@ package dev.moon.hotwire.redefine;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Enumeration;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
@@ -19,10 +20,12 @@ public final class ArrivingClasses {
 
     public static void add(Path jar) {
         try (ZipFile zip = new ZipFile(jar.toFile())) {
-            zip.stream().map(ZipEntry::getName)
-                    .filter(name -> name.endsWith(".class") && !name.startsWith("META-INF/"))
-                    .forEach(name -> NAMES.add(name.substring(0, name.length() - ".class".length())
-                            .replace('/', '.')));
+            for (Enumeration<? extends ZipEntry> entries = zip.entries(); entries.hasMoreElements();) {
+                String name = entries.nextElement().getName();
+                if (name.endsWith(".class") && !name.startsWith("META-INF/")) {
+                    NAMES.add(name.substring(0, name.length() - ".class".length()).replace('/', '.'));
+                }
+            }
             any = true;
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] {} could not be listed, so other mods may find its classes before its add ends",
