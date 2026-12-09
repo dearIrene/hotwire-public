@@ -377,9 +377,15 @@ public final class Telemetry {
     }
 
     private static void writeThrown(StringBuilder json, Setup now, Throwable thrown) {
-        List<Throwable> chain = new ArrayList<>();
-        for (Throwable at = thrown; at != null && chain.size() < CAUSES && !chain.contains(at); at = at.getCause()) {
-            chain.add(at);
+        List<Throwable> all = new ArrayList<>();
+        for (Throwable at = thrown; at != null && all.size() < 16 && !all.contains(at); at = at.getCause()) {
+            all.add(at);
+        }
+
+        List<Throwable> chain = all;
+        if (all.size() > CAUSES) {
+            chain = new ArrayList<>(all.subList(0, CAUSES - 1));
+            chain.add(all.get(all.size() - 1));
         }
         for (int cause = chain.size() - 1; cause >= 0; cause--) {
             json.append("{\"type\":");
