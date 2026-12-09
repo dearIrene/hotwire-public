@@ -1,6 +1,7 @@
 package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.jar.WidenerUses;
 import java.lang.invoke.MethodHandles;
 import java.nio.charset.StandardCharsets;
@@ -151,9 +152,7 @@ public final class AccessBridge {
         }
         addReferenceBodies(node, openings);
 
-        Set<String> declared = new HashSet<>();
-        node.methods.forEach(method -> declared.add(method.name + method.desc));
-        node.fields.forEach(field -> declared.add(field.name + field.desc));
+        Set<String> declared = findDeclared(node);
         for (MethodNode method : node.methods) {
             rewrite(method, openings, node.name, declared);
         }
@@ -219,10 +218,18 @@ public final class AccessBridge {
         if (openings.isEmpty()) {
             return;
         }
+        Set<String> declared = GameNames.isGameInternal(host) ? null : findDeclared(node);
         for (MethodNode method : node.methods) {
-            rewrite(method, openings, host, null);
+            rewrite(method, openings, host, declared);
             eraseOwnSites(method, openings);
         }
+    }
+
+    private static Set<String> findDeclared(ClassNode node) {
+        Set<String> declared = new HashSet<>();
+        node.methods.forEach(method -> declared.add(method.name + method.desc));
+        node.fields.forEach(field -> declared.add(field.name + field.desc));
+        return declared;
     }
 
     private static void eraseOwnSites(MethodNode method, WidenerUses.Openings openings) {
