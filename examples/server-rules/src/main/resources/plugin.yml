@@ -1,0 +1,4 @@
+name: HotwireRules
+version: 1.0
+main: example.HotwireRules
+api-version: "1.21"

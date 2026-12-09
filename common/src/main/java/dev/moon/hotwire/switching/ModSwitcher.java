@@ -481,7 +481,7 @@ public final class ModSwitcher {
 
     public Result turnOn(Collection<String> asked, Consumer<List<String>> back) {
         Set<String> deleted = new LinkedHashSet<>();
-        SwitchPlan plan = this.planner.planOn(this.withComingBack(asked, deleted), this.getOff());
+        SwitchPlan plan = ServerRules.check(this.planner.planOn(this.withComingBack(asked, deleted), this.getOff()));
         this.leftOut = List.copyOf(deleted);
         return this.run(plan, back);
     }
@@ -505,7 +505,8 @@ public final class ModSwitcher {
     }
 
     public SwitchPlan planOn(Collection<String> asked) {
-        return this.planner.planOn(this.withComingBack(asked, new LinkedHashSet<>()), this.getOff());
+        return ServerRules.check(this.planner.planOn(this.withComingBack(asked, new LinkedHashSet<>()),
+                this.getOff()));
     }
 
     public List<String> getLeftOut() {
@@ -520,7 +521,7 @@ public final class ModSwitcher {
         Set<String> after = new HashSet<>(this.getOff());
         after.addAll(goingOff);
 
-        return this.planner.planOn(this.withComingBack(asked, new LinkedHashSet<>()), after);
+        return ServerRules.check(this.planner.planOn(this.withComingBack(asked, new LinkedHashSet<>()), after));
     }
 
     private Set<String> withComingBack(Collection<String> asked, Set<String> deleted) {
@@ -582,7 +583,8 @@ public final class ModSwitcher {
     }
 
     public Result dryRun(Collection<String> asked, boolean off) {
-        SwitchPlan plan = off ? this.planner.planOff(asked, this.getOff()) : this.planner.planOn(asked, this.getOff());
+        SwitchPlan plan = off ? this.planner.planOff(asked, this.getOff())
+                : ServerRules.check(this.planner.planOn(asked, this.getOff()));
         return plan.isRefused() ? new Result.Refused(plan) : this.dryRun(plan);
     }
 
@@ -838,7 +840,8 @@ public final class ModSwitcher {
         return one.direction() == other.direction() && one.order().equals(other.order());
     }
 
-    private Result run(SwitchPlan plan, Consumer<List<String>> theirs) {
+    private Result run(SwitchPlan asked, Consumer<List<String>> theirs) {
+        SwitchPlan plan = ServerRules.check(asked);
         if (!plan.isRefused()) {
             this.lifecycle.prepareSwitch(plan);
         }

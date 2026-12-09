@@ -23,6 +23,7 @@ import dev.moon.hotwire.switching.ModMixins;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.switching.PlayerMessages;
 import dev.moon.hotwire.switching.Progress;
+import dev.moon.hotwire.switching.ServerRules;
 import dev.moon.hotwire.switching.SwitchApplier;
 import dev.moon.hotwire.switching.SwitchHistory;
 import dev.moon.hotwire.switching.SwitchTimes;
@@ -695,7 +696,7 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
 
     @Override
     public UpdateContext.ModState getStateOf(String id) {
-        if (!ModPolicy.isUpdatedLive(id)) {
+        if (!ModPolicy.isUpdatedLive(id) || ServerRules.names(id)) {
             return UpdateContext.ModState.NEVER_SWITCHED;
         }
         if (!this.switcher.isOn(id)) {

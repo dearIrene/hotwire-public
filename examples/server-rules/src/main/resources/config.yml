@@ -1,0 +1,7 @@
+# One mod per line: its id, or id@version for one version only.
+mods:
+  - freecam
+  - xaeroplus
+  - litematica@0.26.1
+kick-if-cannot: true
+kick-message: "This server doesn't allow one of your mods. Remove it and join again."

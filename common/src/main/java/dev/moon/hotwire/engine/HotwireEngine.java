@@ -707,6 +707,10 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         this.switches.switchFor(false, ids, false);
     }
 
+    public CompletableFuture<SwitchResult> switchForServer(boolean off, List<String> ids) {
+        return this.switches.switchFor(off, ids, true);
+    }
+
     @Override
     public List<Progress.Entry> previewOff(List<String> ids) {
         JvmParts parts = this.findParts();

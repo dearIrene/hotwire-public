@@ -16,6 +16,7 @@ import dev.moon.hotwire.seam.SharedChange;
 import dev.moon.hotwire.switching.CheckedResult;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.switching.PlayerMessages;
+import dev.moon.hotwire.switching.ServerRules;
 import dev.moon.hotwire.switching.SwitchHistory;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.ModScreen;
@@ -70,6 +71,11 @@ final class SwitchRequests {
 
         if (!disabledIds.isEmpty() && this.engine.isWorldLocked()) {
             return this.refuse(Lang.get("hotwire.switch.world_locked"), quiet);
+        }
+
+        Optional<String> held = disabledIds.stream().filter(ServerRules::isHeld).findFirst();
+        if (held.isPresent()) {
+            return this.refuse(Lang.get("hotwire.refusal.server", this.installed.nameOf(held.get())), quiet);
         }
         List<CompletableFuture<ModAdder.Result>> adds = disabledIds.stream().map(this.disabled::enableByAdd).toList();
         List<String> rest = ids.stream().filter(id -> !disabledIds.contains(id)).toList();

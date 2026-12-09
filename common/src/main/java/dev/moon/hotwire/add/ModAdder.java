@@ -27,6 +27,7 @@ import dev.moon.hotwire.seam.Reloads;
 import dev.moon.hotwire.switching.ModMixins;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.switching.PlayerMessages;
+import dev.moon.hotwire.switching.ServerRules;
 import dev.moon.hotwire.switching.SwitchApplier;
 import dev.moon.hotwire.switching.SwitchTimes;
 import dev.moon.hotwire.switching.UnloadedDryRun;
@@ -630,6 +631,13 @@ public final class ModAdder {
         Optional<String> together = this.findRefusalTogether(jarPaths, parts);
         if (together.isPresent()) {
             return new AddDecision.Refused(together.get());
+        }
+
+        for (Part part : parts.values()) {
+            ModManifest brought = part.jar().manifest();
+            if (ServerRules.matches(brought.id(), brought.version())) {
+                return new AddDecision.Refused(Lang.get("hotwire.server.add", brought.name()));
+            }
         }
         Part asked = parts.values().stream().reduce((first, second) -> second).orElseThrow();
         ModManifest manifest = asked.jar().manifest();

@@ -69,6 +69,14 @@ public final class HotwireClient implements ClientModInitializer {
         }
     });
 
+    private static final ServerRulesChannel RULES = new ServerRulesChannel((text, bad) -> {
+        HotwireEngine started = engine;
+        if (started != null) {
+            started.showMessage(text, bad);
+        }
+    }, FabricLoader.getInstance().getGameDir().resolve("hotwire").resolve("server-off.txt"), () -> engine);
+    private static boolean rulesBroughtBack;
+
     private static WeakReference<Connection> profiled = new WeakReference<>(null);
 
     private static volatile WeakReference<Thread> serverThread = new WeakReference<>(null);
@@ -123,6 +131,7 @@ public final class HotwireClient implements ClientModInitializer {
             }
         });
         PLAYERS.register();
+        RULES.register();
         if (FabricLoader.getInstance().isModLoaded("fabric-data-attachment-api-v1")) {
             EntityAttachments.register();
         }
@@ -270,6 +279,10 @@ public final class HotwireClient implements ClientModInitializer {
     }
 
     public static void onTitleScreen() {
+        if (!rulesBroughtBack && engine != null) {
+            rulesBroughtBack = true;
+            RULES.bringBackKept();
+        }
         if (StartTimes.hasMark(TITLE)) {
             return;
         }
