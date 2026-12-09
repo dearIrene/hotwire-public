@@ -18,6 +18,8 @@ import org.jspecify.annotations.Nullable;
 public final class ConfigTrim {
     private static final String UNLISTED = "hotwire:unlisted";
 
+    private static final String APPLIED = "hotwireApplied";
+
     public static final String LIVE_PLUGIN = "dev.moon.hotwire.mixin_copy.copy.LivePluginShape";
 
     public static final String RETAINED_PLUGIN = "dev.moon.hotwire.mixin_copy.copy.RetainedPluginShape";
@@ -47,8 +49,10 @@ public final class ConfigTrim {
     public static Set<String> readUnlisted(byte[] json) {
         JsonObject root = JsonParser.parseString(new String(json, StandardCharsets.UTF_8)).getAsJsonObject();
         Set<String> names = new TreeSet<>();
-        if (root.has(UNLISTED)) {
-            root.getAsJsonArray(UNLISTED).forEach(name -> names.add(name.getAsString()));
+        for (String key : List.of(UNLISTED, APPLIED)) {
+            if (root.has(key) && root.get(key).isJsonArray()) {
+                root.getAsJsonArray(key).forEach(name -> names.add(name.getAsString()));
+            }
         }
         return names;
     }
@@ -145,7 +149,7 @@ public final class ConfigTrim {
                     }
                 }
             }
-            root.add("hotwireApplied", decided);
+            root.add(APPLIED, decided);
         }
 
         JsonObject injectors = root.has("injectors") && root.get("injectors").isJsonObject()
