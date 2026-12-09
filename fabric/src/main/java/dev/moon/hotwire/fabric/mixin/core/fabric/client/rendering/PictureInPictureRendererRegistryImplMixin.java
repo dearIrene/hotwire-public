@@ -10,6 +10,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //?}
+//? if >=26.1 && <26.2 {
+/*import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+*///?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 
@@ -34,4 +40,12 @@ public abstract class PictureInPictureRendererRegistryImplMixin {
         return create.call(factory, context);
     }
     //?}
+    //? if >=26.1 && <26.2 {
+    /*@org.spongepowered.asm.mixin.injection.Group(name = "keepArguments")
+    @Inject(method = "onReady", at = @At("HEAD"))
+    private static void hotwire$keepArguments(Minecraft minecraft, MultiBufferSource.BufferSource bufferSource,
+            SubmitNodeCollector submitNodeCollector, Map<?, ?> renderers, CallbackInfo ci) {
+        PictureInPicture.onReady(minecraft, bufferSource, submitNodeCollector);
+    }
+    *///?}
 }

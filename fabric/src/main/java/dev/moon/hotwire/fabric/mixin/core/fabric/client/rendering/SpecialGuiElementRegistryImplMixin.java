@@ -10,6 +10,14 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 *///?}
+//? if >=1.21.6 && <26.1 {
+/*import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+*///?}
+//? if >=1.21.9 && <26.1 {
+/*import net.minecraft.client.renderer.SubmitNodeCollector;
+*///?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 
@@ -32,6 +40,22 @@ public abstract class SpecialGuiElementRegistryImplMixin {
             SpecialGuiElementRegistry.Context context, Operation<PictureInPictureRenderer<?>> create) {
         PictureInPicture.onMade(context);
         return create.call(factory, context);
+    }
+    *///?}
+    //? if >=1.21.6 && <1.21.9 {
+    /*@org.spongepowered.asm.mixin.injection.Group(name = "keepArguments")
+    @Inject(method = "onReady", at = @At("HEAD"))
+    private static void hotwire$keepArguments(Minecraft client, MultiBufferSource.BufferSource vertexConsumers,
+            Map<?, ?> renderers, CallbackInfo ci) {
+        PictureInPicture.onReady(client, vertexConsumers);
+    }
+    *///?}
+    //? if >=1.21.9 && <26.1 {
+    /*@org.spongepowered.asm.mixin.injection.Group(name = "keepArguments")
+    @Inject(method = "onReady", at = @At("HEAD"))
+    private static void hotwire$keepArguments(Minecraft client, MultiBufferSource.BufferSource vertexConsumers,
+            SubmitNodeCollector queue, Map<?, ?> renderers, CallbackInfo ci) {
+        PictureInPicture.onReady(client, vertexConsumers, queue);
     }
     *///?}
 }

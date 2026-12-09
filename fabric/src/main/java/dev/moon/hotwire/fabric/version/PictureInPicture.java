@@ -9,6 +9,12 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
 import org.jspecify.annotations.Nullable;
+//? if <26.2 {
+/*import net.minecraft.client.renderer.MultiBufferSource;
+*///?}
+//? if >=1.21.9 && <26.2 {
+/*import net.minecraft.client.renderer.SubmitNodeCollector;
+*///?}
 //? if >=26.1 {
 import dev.moon.hotwire.fabric.mixin.core.fabric.client.rendering.PictureInPictureRendererRegistryImplAccessor;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
@@ -57,6 +63,64 @@ public final class PictureInPicture {
         PictureInPictureRenderer<?> renderer = factory.createSpecialRenderer(made);
         add(SpecialGuiElementRegistryImplAccessor.hotwire$getRegisteredFactories(), factory, renderer);
         return true;
+    }
+    *///?}
+
+    //? if >=1.21.6 && <1.21.9 {
+    /*public static void onReady(Minecraft client, MultiBufferSource.BufferSource vertexConsumers) {
+        context = new SpecialGuiElementRegistry.Context() {
+            @Override
+            public MultiBufferSource.BufferSource vertexConsumers() {
+                return vertexConsumers;
+            }
+
+            @Override
+            public Minecraft client() {
+                return client;
+            }
+        };
+    }
+    *///?}
+    //? if >=1.21.9 && <26.1 {
+    /*public static void onReady(Minecraft client, MultiBufferSource.BufferSource vertexConsumers,
+            SubmitNodeCollector queue) {
+        context = new SpecialGuiElementRegistry.Context() {
+            @Override
+            public MultiBufferSource.BufferSource vertexConsumers() {
+                return vertexConsumers;
+            }
+
+            @Override
+            public Minecraft client() {
+                return client;
+            }
+
+            @Override
+            public SubmitNodeCollector orderedRenderCommandQueue() {
+                return queue;
+            }
+        };
+    }
+    *///?}
+    //? if >=26.1 && <26.2 {
+    /*public static void onReady(Minecraft minecraft, MultiBufferSource.BufferSource bufferSource,
+            SubmitNodeCollector submitNodeCollector) {
+        context = new PictureInPictureRendererRegistry.Context() {
+            @Override
+            public MultiBufferSource.BufferSource bufferSource() {
+                return bufferSource;
+            }
+
+            @Override
+            public Minecraft minecraft() {
+                return minecraft;
+            }
+
+            @Override
+            public SubmitNodeCollector submitNodeCollector() {
+                return submitNodeCollector;
+            }
+        };
     }
     *///?}
 
