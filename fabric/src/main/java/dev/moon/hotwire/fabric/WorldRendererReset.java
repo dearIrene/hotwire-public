@@ -8,8 +8,10 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -18,7 +20,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 final class WorldRendererReset {
-    private static final int DEPTH = 3;
+    private static final int DEPTH = 6;
+
+    private static final int EACH = 2;
     private static final Logger LOGGER = LoggerFactory.getLogger(WorldRendererReset.class);
 
     private static volatile boolean closed;
@@ -33,6 +37,7 @@ final class WorldRendererReset {
             return false;
         }
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        Map<Class<?>, Integer> queued = new HashMap<>();
         Deque<Object> level = new ArrayDeque<>(List.of(game.levelRenderer));
         for (int depth = 0; depth <= DEPTH && !level.isEmpty(); depth++) {
             Deque<Object> next = new ArrayDeque<>();
@@ -45,25 +50,35 @@ final class WorldRendererReset {
                         return true;
                     }
                 }
-                addFields(object, next);
+                addFields(object, next, queued);
             }
             level = next;
         }
         return false;
     }
 
-    private static void addFields(Object object, Deque<Object> into) {
+    private static void addFields(Object object, Deque<Object> into, Map<Class<?>, Integer> queued) {
         for (Class<?> at = object.getClass(); at != null && !isJdk(at); at = at.getSuperclass()) {
             for (Field field : at.getDeclaredFields()) {
                 if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) {
                     continue;
                 }
                 Object inField = read(field, object);
-                if (inField != null && !inField.getClass().isArray() && !isJdk(inField.getClass())
-                        && !(inField instanceof Minecraft)) {
-                    into.add(inField);
+                if (inField instanceof Object[] array) {
+                    for (Object one : array) {
+                        offer(one, into, queued);
+                    }
+                } else {
+                    offer(inField, into, queued);
                 }
             }
+        }
+    }
+
+    private static void offer(@Nullable Object object, Deque<Object> into, Map<Class<?>, Integer> queued) {
+        if (object != null && !object.getClass().isArray() && !isJdk(object.getClass())
+                && !(object instanceof Minecraft) && queued.merge(object.getClass(), 1, Integer::sum) <= EACH) {
+            into.add(object);
         }
     }
 
