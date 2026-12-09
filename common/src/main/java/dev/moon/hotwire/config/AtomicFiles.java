@@ -91,20 +91,27 @@ public final class AtomicFiles {
     }
 
     private static <T> T retried(Path file, Move<T> move) throws IOException {
-        for (int tries = 1; ; tries++) {
-            try {
-                return move.run();
-            } catch (FileSystemException e) {
-                if (tries == MOVE_TRIES || e instanceof NoSuchFileException
-                        || e instanceof FileAlreadyExistsException) {
-                    throw e;
+        boolean interrupted = Thread.interrupted();
+        try {
+            for (int tries = 1; ; tries++) {
+                try {
+                    return move.run();
+                } catch (FileSystemException e) {
+                    if (tries == MOVE_TRIES || e instanceof NoSuchFileException
+                            || e instanceof FileAlreadyExistsException) {
+                        throw e;
+                    }
+                }
+                try {
+                    Thread.sleep(MOVE_WAIT_MILLIS);
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                    throw new InterruptedIOException("interrupted while " + file.getFileName() + " was held");
                 }
             }
-            try {
-                Thread.sleep(MOVE_WAIT_MILLIS);
-            } catch (InterruptedException e) {
+        } finally {
+            if (interrupted) {
                 Thread.currentThread().interrupt();
-                throw new InterruptedIOException("interrupted while " + file.getFileName() + " was held");
             }
         }
     }
