@@ -156,9 +156,8 @@ public final class Telemetry {
         String what = parts.length < 5 ? last : (parts[1] + ' ' + parts[2] + ' ' + parts[4]).strip();
 
         Begun during = UNDER_WAY.values().stream().findFirst().orElse(null);
-        String kind = during != null
-                ? "[Hotwire] the last game ended without closing, during " + (during.kind() + ' ' + during.mods()).strip()
-                : "[Hotwire] the last game ended without closing, after " + what;
+        String kind = "[Hotwire] the last game ended without closing, "
+                + (during != null ? "during " + (during.kind() + ' ' + during.mods()).strip() : "after " + what);
         return write(now, "dev.moon.hotwire.telemetry.UnclosedGame", "ERROR", kind, kind, List.of(), stuck, 1, 0);
     }
 
