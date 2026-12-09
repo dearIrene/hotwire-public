@@ -35,7 +35,7 @@ public final class PictureInPicture {
             return false;
         }
         *///?}
-        if (!PictureInPictureRendererRegistryImplAccessor.hotwire$isFrozen() || !OpenRegistries.isOpen()) {
+        if (!PictureInPictureRendererRegistryImplAccessor.hotwire$isFrozen() || !OpenRegistries.isStarting()) {
             return false;
         }
         PictureInPictureRenderer<?> renderer = factory.createRenderer(made);
@@ -51,7 +51,7 @@ public final class PictureInPicture {
 
     public static boolean registerLate(SpecialGuiElementRegistry.Factory factory) {
         SpecialGuiElementRegistry.Context made = context;
-        if (!SpecialGuiElementRegistryImplAccessor.hotwire$isFrozen() || !OpenRegistries.isOpen() || made == null) {
+        if (!SpecialGuiElementRegistryImplAccessor.hotwire$isFrozen() || !OpenRegistries.isStarting() || made == null) {
             return false;
         }
         PictureInPictureRenderer<?> renderer = factory.createSpecialRenderer(made);
