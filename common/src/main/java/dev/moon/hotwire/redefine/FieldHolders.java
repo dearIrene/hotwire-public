@@ -128,10 +128,18 @@ public final class FieldHolders {
         if (holder == null || last == null) {
             return;
         }
+        int[] failed = {0};
         last.instances().forEach((instance, earlier) -> {
-            if (holder.instances().get(instance) == null
-                    && putFilled(holder, instance, makeHolder(holder.type())) == null) {
-                holder.awaiting().put(instance, Boolean.TRUE);
+            try {
+                if (holder.instances().get(instance) == null
+                        && putFilled(holder, instance, makeHolder(holder.type())) == null) {
+                    holder.awaiting().put(instance, Boolean.TRUE);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                if (failed[0]++ == 0) {
+                    LOGGER.info("[Hotwire] the added fields of {} could not all be set up on objects made before"
+                            + " them ({}); those start empty", target.getName(), e.toString());
+                }
             }
             saveOffValues(holder, last, instance, earlier);
         });
@@ -570,8 +578,16 @@ public final class FieldHolders {
     }
 
     private static void fillHolder(Holder holder, Object made, Object self) {
+        RuntimeException thrown = null;
+        LinkageError broken = null;
         if (holder.initInstance() != null) {
-            holder.initInstance().accept(made, self);
+            try {
+                holder.initInstance().accept(made, self);
+            } catch (RuntimeException e) {
+                thrown = e;
+            } catch (LinkageError e) {
+                broken = e;
+            }
         }
         Holder before = holder.previous().get();
         Object earlier = before == null ? null : before.instances().get(self);
@@ -580,6 +596,12 @@ public final class FieldHolders {
         }
         if (before != null && before.left().ofObjects().get(self) instanceof Map<?, ?> left) {
             putBack(left, holder.type(), made, holder.restarted());
+        }
+        if (thrown != null) {
+            throw thrown;
+        }
+        if (broken != null) {
+            throw broken;
         }
     }
 
