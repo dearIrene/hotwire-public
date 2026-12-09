@@ -31,7 +31,7 @@ public final class OldClasses {
         }
         ClassNode node = new ClassNode();
         reader.accept(node, 0);
-        if (!usesJava7(node)) {
+        if (!usesJava7(node) && !needsJava5(node)) {
             return bytes;
         }
         return write(node, 0, null, ClassWriter.COMPUTE_MAXS, name -> readFrom(loader, name));
@@ -54,6 +54,8 @@ public final class OldClasses {
         int version = Math.max(own, newest & 0xFFFF);
         if (version < Opcodes.V1_7 && usesJava7(node)) {
             version = Opcodes.V1_7;
+        } else if (version < Opcodes.V1_5 && needsJava5(node)) {
+            version = Opcodes.V1_5;
         }
         boolean framesAnew = own < Opcodes.V1_7 && version >= Opcodes.V1_7;
         node.version = version == own ? node.version : version;
@@ -78,6 +80,21 @@ public final class OldClasses {
                 }
                 if (insn instanceof MethodInsnNode call && (call.owner.equals("java/lang/invoke/MethodHandle")
                         || call.owner.equals("java/lang/invoke/VarHandle"))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    static boolean needsJava5(ClassNode node) {
+        if ((node.version & 0xFFFF) >= Opcodes.V1_5) {
+            return false;
+        }
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof Type type
+                        && (type.getSort() == Type.OBJECT || type.getSort() == Type.ARRAY)) {
                     return true;
                 }
             }
