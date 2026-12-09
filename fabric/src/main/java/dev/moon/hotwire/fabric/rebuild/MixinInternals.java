@@ -162,7 +162,7 @@ public final class MixinInternals {
             }
         }
         Object generated = PrivateField.of(mixins.getClass(), "syntheticClassRegistry").get(mixins, Object.class);
-        return new MixinInternals(session, names, modIdOf, levelOf, orderOf, findArgsGenerator(transformer),
+        return new MixinInternals(session, names, modIdOf, levelOf, orderOf, findArgsGenerator(mixins),
                 findAnyMixin(configs), generated, processor);
     }
 
