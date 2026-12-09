@@ -1,8 +1,11 @@
 package dev.moon.hotwire.fabric;
 
+import com.google.gson.JsonParseException;
 import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.fabric.mixin.core.client.resources.language.LanguageManagerAccessor;
 import dev.moon.hotwire.fabric.version.Spellings;
+import java.nio.channels.ClosedChannelException;
+import java.nio.file.ClosedFileSystemException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -60,6 +63,8 @@ public final class OffWords {
         }, game).exceptionally(error -> {
             if (isClosedPack(error)) {
                 LOGGER.info("[Hotwire] the language table is left to the reload under way: {}", error.toString());
+            } else if (isMalformed(error)) {
+                LOGGER.info("[Hotwire] the language table stays until the next reload: {}", error.toString());
             } else {
                 LOGGER.warn("[Hotwire] the language table could not be made again", error);
             }
@@ -69,7 +74,17 @@ public final class OffWords {
 
     private static boolean isClosedPack(Throwable error) {
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
-            if (cause instanceof IllegalStateException && "zip file closed".equals(cause.getMessage())) {
+            if ((cause instanceof IllegalStateException && "zip file closed".equals(cause.getMessage()))
+                    || cause instanceof ClosedChannelException || cause instanceof ClosedFileSystemException) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isMalformed(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof JsonParseException) {
                 return true;
             }
         }
