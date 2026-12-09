@@ -14,6 +14,9 @@ import org.jspecify.annotations.Nullable;
 
 public final class UnclosedGame {
     private static final long SETTLE_MILLIS = 1000;
+
+    private static volatile long windowMillis = 10 * 60 * 1000;
+    private static volatile long lastDone;
     private static final AtomicBoolean WAITING = new AtomicBoolean();
     private static volatile @Nullable Path file;
     private static volatile boolean begun;
@@ -39,7 +42,30 @@ public final class UnclosedGame {
 
     static void begin() {
         begun = true;
+        lastDone = System.nanoTime();
         touch();
+        ScheduledExecutorService now = writer;
+        if (now != null) {
+            ScheduledFuture<?> unused = now.schedule(UnclosedGame::expire, windowMillis, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private static void expire() {
+        if (!begun || System.nanoTime() - lastDone < TimeUnit.MILLISECONDS.toNanos(windowMillis)) {
+            return;
+        }
+        begun = false;
+        Path kept = file;
+        try {
+            if (kept != null) {
+                Files.deleteIfExists(kept);
+            }
+        } catch (IOException | RuntimeException e) {
+        }
+    }
+
+    static void setWindowForTest(long millis) {
+        windowMillis = millis;
     }
 
     static void touch() {
@@ -67,6 +93,9 @@ public final class UnclosedGame {
 
     private static void write() {
         WAITING.set(false);
+        if (!begun) {
+            return;
+        }
         Path kept = file;
         String event = Telemetry.writeUnclosed();
         if (kept == null || event == null) {
