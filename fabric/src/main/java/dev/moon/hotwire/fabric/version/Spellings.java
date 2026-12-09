@@ -100,6 +100,7 @@ public final class Spellings {
     public static final String MINECRAFT_CLASS = "net/minecraft/client/Minecraft";
     public static final Set<String> LOAD_FINISHED_METHODS = Set.of("onResourceLoadFinished", "onGameLoadFinished",
             "buildInitialScreens");
+    public static final Set<String> GAME_LOOP_METHODS = Set.of("run");
     public static final String OPTIONS_CLASS = "net/minecraft/client/Options";
     public static final Set<String> OPTIONS_LOAD_METHODS = Set.of("load");
     public static final String PACKET_LISTENER_CLASS = "net/minecraft/client/multiplayer/ClientPacketListener";
@@ -108,6 +109,7 @@ public final class Spellings {
     //?} else {
     /*public static final String MINECRAFT_CLASS = "net/minecraft/class_310";
     public static final Set<String> LOAD_FINISHED_METHODS = Set.of("method_53465", "method_51736", "method_53527");
+    public static final Set<String> GAME_LOOP_METHODS = Set.of("method_1514");
     public static final String OPTIONS_CLASS = "net/minecraft/class_315";
     public static final Set<String> OPTIONS_LOAD_METHODS = Set.of("method_1636");
     public static final String PACKET_LISTENER_CLASS = "net/minecraft/class_634";

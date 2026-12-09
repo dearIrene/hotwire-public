@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.rebuild;
 
+import com.google.common.collect.Sets;
 import dev.moon.hotwire.add.FailedAddJars;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.fabric.add.LivePlugins;
@@ -437,7 +438,9 @@ public final class GameClasses implements SwitchApplier.Game {
             case "com/mojang/blaze3d/systems/RenderSystem" -> Set.of("initRenderer");
 
             case "net/minecraft/client/main/Main" -> Set.of("main");
-            case Spellings.MINECRAFT_CLASS -> Spellings.LOAD_FINISHED_METHODS;
+
+            case Spellings.MINECRAFT_CLASS -> Sets.union(Spellings.LOAD_FINISHED_METHODS,
+                    Spellings.GAME_LOOP_METHODS);
 
             case Spellings.OPTIONS_CLASS -> Spellings.OPTIONS_LOAD_METHODS;
             default -> Set.of();
