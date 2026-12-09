@@ -142,6 +142,9 @@ public final class InitHookReplay {
         if (!joins.isEmpty()) {
             Set<String> again = findKeysIn(mixed, name, joins);
             again.removeAll(findKeysIn(running, name, joins));
+            if (previous != null && !again.isEmpty()) {
+                again.removeAll(findKeysIn(previous, name, joins));
+            }
             fresh.addAll(again);
         }
         if (fresh.isEmpty()) {
