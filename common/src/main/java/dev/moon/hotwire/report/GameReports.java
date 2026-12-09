@@ -228,16 +228,14 @@ public final class GameReports {
         }
     }
 
-    public static void logCrashDecision(CrashSection.Detail trace) {
+    public static void logCrashDecision(CrashSection.Detail trace, Throwable crash) {
         if (!CrashSection.isProven(trace.value())) {
             LOGGER.info("[Hotwire] {}: {}", trace.name(), trace.value());
             return;
         }
         String bar = "=".repeat(100);
-        LOGGER.error("[Hotwire] {}", bar);
-        LOGGER.error("[Hotwire] If you are reading this, Hotwire caused this crash.");
-        LOGGER.error("[Hotwire] {}: {}", trace.name(), trace.value());
-        LOGGER.error("[Hotwire] {}", bar);
+        LOGGER.error("[Hotwire] If you are reading this, Hotwire caused this crash.\n{}\n[Hotwire] {}: {}\n{}", bar,
+                trace.name(), trace.value(), bar, crash);
     }
 
     public static boolean isRebuilt(String binaryName) {
@@ -416,7 +414,7 @@ public final class GameReports {
         if (countRepeat(file, cleared)) {
             return;
         }
-        logCrashDecision(trace);
+        logCrashDecision(trace, crash);
         if (!cleared) {
             tellCrashSaved(file);
         }
