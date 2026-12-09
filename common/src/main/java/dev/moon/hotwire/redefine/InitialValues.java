@@ -146,7 +146,12 @@ public final class InitialValues {
                 .defineHiddenClass(writer.toByteArray(), true, MethodHandles.Lookup.ClassOption.NESTMATE);
         MethodHandle apply = nest.findStatic(nest.lookupClass(), "apply",
                 MethodType.methodType(Object.class, Object.class));
-        return Optional.ofNullable(asFunction(apply).apply(self));
+
+        try {
+            return Optional.ofNullable(asFunction(apply).apply(self));
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
     }
 
     @SuppressWarnings("unchecked")
