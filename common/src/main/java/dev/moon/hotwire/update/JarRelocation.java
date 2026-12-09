@@ -385,6 +385,7 @@ public final class JarRelocation {
         }
         JsonObject parent = readManifest(entries);
         JsonArray jars = parent.getAsJsonArray("jars");
+        Map<String, Map<String, byte[]>> left = new LinkedHashMap<>();
         if (jars != null) {
             for (JsonElement one : jars) {
                 String file = one.getAsJsonObject().get("file").getAsString();
@@ -396,11 +397,64 @@ public final class JarRelocation {
                     if (holdsConfigOf(parent, nested)
                             || takes.test(manifest.get("id").getAsString(), manifest.get("version").getAsString())) {
                         goingAlong.put(file, nested);
+                    } else {
+                        left.put(file, nested);
                     }
                 }
             }
         }
+        takeUsers(goingAlong, left);
         return goingAlong;
+    }
+
+    private static void takeUsers(Map<String, Map<String, byte[]>> goingAlong, Map<String, Map<String, byte[]>> left) {
+        boolean grew = !goingAlong.isEmpty();
+        while (grew && !left.isEmpty()) {
+            grew = false;
+            Set<String> packages = new HashSet<>();
+            for (Map<String, byte[]> going : goingAlong.values()) {
+                for (String name : going.keySet()) {
+                    int slash = name.lastIndexOf('/');
+                    if (name.endsWith(CLASS_SUFFIX) && slash > 0 && !name.startsWith(META_INF)) {
+                        packages.add(name.substring(0, slash));
+                    }
+                }
+            }
+            for (Iterator<Map.Entry<String, Map<String, byte[]>>> each = left.entrySet().iterator(); each.hasNext();) {
+                Map.Entry<String, Map<String, byte[]>> one = each.next();
+                if (usesAny(one.getValue(), packages)) {
+                    goingAlong.put(one.getKey(), one.getValue());
+                    each.remove();
+                    grew = true;
+                }
+            }
+        }
+    }
+
+    private static boolean usesAny(Map<String, byte[]> library, Set<String> packages) {
+        for (Map.Entry<String, byte[]> entry : library.entrySet()) {
+            if (!entry.getKey().endsWith(CLASS_SUFFIX) || entry.getKey().startsWith(META_INF)) {
+                continue;
+            }
+            ClassReader reader = new ClassReader(entry.getValue());
+            char[] buffer = new char[reader.getMaxStringLength()];
+            for (int item = 1; item < reader.getItemCount(); item++) {
+                int offset = reader.getItem(item);
+
+                if (offset > 0 && reader.readByte(offset - 1) == 7) {
+                    String name = reader.readUTF8(offset, buffer);
+                    int from = name.lastIndexOf('[') + 1;
+                    if (from > 0 && name.charAt(from) == 'L') {
+                        from++;
+                    }
+                    int slash = name.lastIndexOf('/');
+                    if (slash > from && packages.contains(name.substring(from, slash))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean holdsConfigOf(JsonObject parent, Map<String, byte[]> nested) {
