@@ -36,18 +36,20 @@ public final class Telemetry {
 
     private static final Set<String> WORDS = Set.of(
             "a", "able", "about", "access", "accessed", "after", "already", "an", "and", "any", "are", "array", "as",
-            "at", "be", "because", "been", "before", "bind", "bound", "but", "by", "bytes", "call", "called", "can",
-            "cannot", "cast", "caused", "class", "classes", "closed", "config", "could", "critical", "cycle",
-            "default", "defined", "did", "does", "done", "during", "duplicate", "element", "empty", "encountered",
-            "entries", "entry", "error", "exception", "exist", "exists", "expected", "failed", "field", "fields",
-            "file", "find", "for", "found", "from", "frozen", "get", "got", "has", "have", "id", "if", "illegal",
-            "in", "index", "init", "initialize", "initialized", "instance", "interrupted", "invalid", "invoke", "is",
-            "it", "its", "key", "kb", "length", "load", "loaded", "loading", "lock", "mb", "method", "methods",
-            "missing", "mixin", "ms", "must", "no", "non", "not", "null", "object", "of", "off", "on", "one", "or",
-            "out", "over", "register", "registered", "registry", "required", "return", "returned", "s", "same", "set",
-            "size", "state", "static", "still", "such", "tag", "target", "than", "that", "the", "this", "thread",
-            "ticks", "timed", "timeout", "to", "too", "transform", "type", "unable", "unbound", "unexpected",
-            "unknown", "value", "was", "when", "while", "with", "without", "wrong");
+            "aside", "at", "back", "be", "because", "been", "before", "bind", "bound", "but", "by", "bytes", "call",
+            "called", "can", "cannot", "cast", "caused", "class", "classes", "close", "closed", "config", "could",
+            "critical", "cycle", "default", "defined", "did", "does", "done", "duplicate", "during", "element", "empty",
+            "encountered", "ended", "entries", "entry", "error", "exception", "exist", "exists", "expected", "failed",
+            "field", "fields", "file", "find", "for", "found", "from", "frozen", "game", "get", "gone", "got", "has",
+            "have", "id", "if", "illegal", "in", "index", "init", "initialize", "initialized", "instance",
+            "interrupted", "invalid", "invoke", "is", "it", "its", "jar", "jars", "kb", "key", "leaves", "length",
+            "load", "loaded", "loading", "lock", "mb", "method", "methods", "missing", "mixin", "moved", "moving", "ms",
+            "must", "no", "non", "not", "null", "object", "of", "off", "on", "one", "or", "out", "over", "queue",
+            "queued", "register", "registered", "registry", "required", "return", "returned", "s", "same", "set",
+            "size", "state", "static", "still", "such", "swapper", "tag", "taken", "target", "than", "that", "the",
+            "this", "thread", "ticks", "timed", "timeout", "to", "too", "transform", "tries", "type", "unable",
+            "unbound", "unexpected", "unknown", "value", "waiting", "waits", "was", "when", "while", "with", "without",
+            "wrong");
 
     private static final Pattern VERSION = Pattern.compile("[0-9]+(\\.[0-9]+){1,2}([-+][a-z0-9.]{1,24})?");
 

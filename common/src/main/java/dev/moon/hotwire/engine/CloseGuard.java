@@ -10,7 +10,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -86,14 +88,20 @@ public final class CloseGuard {
     }
 
     private static @Nullable ThreadFrames findHolding(Thread closing) {
+        Map<String, StackTraceElement[]> others = new TreeMap<>();
         List<StackTraceElement[]> stacks = new ArrayList<>();
         Thread.getAllStackTraces().forEach((thread, frames) -> {
-            boolean holds = thread.equals(closing) || (!thread.isDaemon() && !thread.getName().equals("DestroyJavaVM")
-                    && !thread.equals(Thread.currentThread()));
-            if (thread.isAlive() && holds) {
-                stacks.add(frames);
+            if (!thread.isAlive()) {
+                return;
+            }
+            if (thread.equals(closing)) {
+                stacks.add(0, frames);
+            } else if (!thread.isDaemon() && !thread.getName().equals("DestroyJavaVM")
+                    && !thread.equals(Thread.currentThread())) {
+                others.put(thread.getName() + "#" + thread.threadId(), frames);
             }
         });
+        stacks.addAll(others.values());
         return ThreadFrames.chain(stacks);
     }
 
