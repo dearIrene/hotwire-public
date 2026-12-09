@@ -483,8 +483,12 @@ public final class AddSupport implements ModAdder.Engine {
 
     @Override
     public int getModifiers(String internalName) {
-        ClassReader reader = new ClassReader(Objects.requireNonNull(this.classes.findOriginalBytes(internalName),
-                internalName));
+        byte[] original = this.classes.findOriginalBytes(internalName);
+
+        if (original == null) {
+            return Opcodes.ACC_PUBLIC;
+        }
+        ClassReader reader = new ClassReader(original);
         int access = reader.getAccess() | ("java/lang/Record".equals(reader.getSuperName()) ? Opcodes.ACC_RECORD : 0);
         return OpenGameClasses.isOpened(internalName) ? access & ~Opcodes.ACC_FINAL : access;
     }

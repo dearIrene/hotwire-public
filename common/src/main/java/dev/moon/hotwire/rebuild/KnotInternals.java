@@ -1,5 +1,6 @@
 package dev.moon.hotwire.rebuild;
 
+import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.jvm.ClassPathIndex;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
@@ -251,7 +252,7 @@ public final class KnotInternals {
                             close.invoke(loaders.get(slot));
                         }
                         closeCached(cache, byUrl, urlOf, wanted);
-                        Files.move(jar, renamed);
+                        AtomicFiles.rename(jar, renamed);
                         moved = true;
                         for (int at = 0; at < path.size(); at++) {
                             if (isAt(path.get(at), wanted)) {

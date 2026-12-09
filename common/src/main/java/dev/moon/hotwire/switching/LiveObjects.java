@@ -16,6 +16,7 @@ import dev.moon.hotwire.redefine.StopPoint;
 import dev.moon.hotwire.registration.ClassAges;
 import dev.moon.hotwire.registration.CollectionParts;
 import dev.moon.hotwire.registration.Fields;
+import dev.moon.hotwire.seam.Games;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -334,7 +335,12 @@ final class LiveObjects {
         SwitchTimes.mark("replay: collection");
         AtomicInteger failed = new AtomicInteger();
         ReplacedStatics.runInOneWalk(onGameThread, () -> {
-            failed.addAndGet(InitHookRuns.run(findHooked(prepared)));
+            Runnable close = prepared.hooked().isEmpty() ? () -> { } : Games.getNow().openRegistries();
+            try {
+                failed.addAndGet(InitHookRuns.run(findHooked(prepared)));
+            } finally {
+                close.run();
+            }
             prepared.splits().keySet().forEach(type -> {
                 Set<String> fields = prepared.replayed().get(Type.getInternalName(type));
                 if (fields != null) {
