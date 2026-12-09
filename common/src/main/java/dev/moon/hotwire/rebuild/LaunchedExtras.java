@@ -31,11 +31,18 @@ public final class LaunchedExtras {
                     LaunchedExtras.class.getClassLoader());
             Object key = type.getMethod("resolveKey", String.class).invoke(properties, KEY);
             Method get = findGetProperty(type);
-            return get == null ? null : get.invoke(properties, key);
+            return get == null ? null : unwrap(get.invoke(properties, key));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] the game's MixinExtras could not be read: {}", e.toString());
             return null;
         }
+    }
+
+    static @Nullable Object unwrap(@Nullable Object stored) {
+        if (stored instanceof Object[] box) {
+            return box.length == 0 ? null : box[0];
+        }
+        return stored;
     }
 
     private static @Nullable Method findGetProperty(Class<?> type) {

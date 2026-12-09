@@ -396,7 +396,9 @@ public final class CopyMixer implements Function<Object[], Object[]> {
             return;
         }
         IGlobalPropertyService properties = MixinService.getGlobalPropertyService();
-        Object service = properties.getProperty(properties.resolveKey(SERVICE_KEY));
+        Object stored = properties.getProperty(properties.resolveKey(SERVICE_KEY));
+
+        Object service = stored instanceof Object[] box ? (box.length == 0 ? null : box[0]) : stored;
         String name = service == null ? "none" : service.getClass().getName();
         if (!name.startsWith(wanted)) {
             throw new IllegalStateException("Mixin's copy runs the MixinExtras of " + name + ", the game " + wanted);
