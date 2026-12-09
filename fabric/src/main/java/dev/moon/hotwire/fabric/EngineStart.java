@@ -129,6 +129,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -451,7 +452,9 @@ final class EngineStart {
                 findVersion(loader, "minecraft"), "loader", "fabric", "fabricloader",
                 findVersion(loader, "fabricloader"), "java", Runtime.version().toString(), "os",
                 System.getProperty("os.name", ""), "heap_mb",
-                Long.toString(Runtime.getRuntime().maxMemory() >> 20)),
+                Long.toString(Runtime.getRuntime().maxMemory() >> 20),
+
+                "session", UUID.randomUUID().toString()),
                 id -> id == null ? null : loader.getModContainer(id)
                         .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(null),
                 () -> loader.getAllMods().stream().map(mod -> mod.getMetadata().getId() + "@"

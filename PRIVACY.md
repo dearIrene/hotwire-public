@@ -21,9 +21,10 @@ Opening this policy in the game gets its newest text from GitHub, so you always 
 
 When Hotwire logs a warning or an error of its own it sends us a small note with:
 
-- which warning it was, and the last 50 lines Hotwire itself logged before it. Only words that are names from code
-  (classes and methods), ids of mods you have installed, and numbers are kept. Every other word is replaced with "…"
-  before anything leaves your PC, so a folder, an address or a name can't ride along
+- which warning it was, and the last 50 lines Hotwire itself logged before it. Only names from code (classes and
+  methods), ids and file names of mods you have installed, version numbers, numbers, and common words from a fixed
+  list (like "cannot", "because", "null") are kept. Every other word is replaced with "…" before anything leaves
+  your PC, so a folder, an address or a name can't ride along
 - if there was an error, its message, tidied the same way
 - where in Hotwire's code it happened
 - if there was an error, its type and the code locations it passed through
@@ -31,6 +32,8 @@ When Hotwire logs a warning or an error of its own it sends us a small note with
 - your Hotwire, Minecraft, mod loader and Java versions, your operating system's name and how much memory the game may use
 - your mod list, as each mod's id and version
 - what Hotwire did before the problem in that session, like "turned off X, took 2 seconds"
+- a random number made fresh every time the game starts, so we can tell which notes came from the same game. It's
+  new at every start and isn't tied to you, your PC or your install
 
 If a game ends without closing right after Hotwire changed your mods (a hard crash), Hotwire sends the same kind of
 note about that game the next time you start.
@@ -38,19 +41,21 @@ note about that game the next time you start.
 ## What never gets sent
 
 - your Minecraft name, account or UUID
-- your IP address. Like anything sent over the internet the note arrives from an IP, and Sentry is set to not store it
+- your IP address. Notes go through a small relay of ours first, which passes them on without your IP, so Sentry
+  never sees it. The relay keeps nothing
 - file paths, so nothing with your PC's user name in it
 - server addresses
 - chat
 - your log file or crash reports
-- an id for you or your install. There isn't one
+- an id for you or your install. There isn't one, only the per-start number above
 
 Your mod list does come along and a mod list can be pretty unique, so two notes with the exact same list probably
 came from the same game. That's the only thing that links them and it doesn't say who you are.
 
 ## Where it goes and how long we keep it
 
-The notes are stored with Sentry (Functional Software, Inc.) in their EU region in Frankfurt, Germany.
+Notes pass through our relay on Cloudflare, which checks them and limits how many can come from one place, and are
+stored with Sentry (Functional Software, Inc.) in their EU region in Frankfurt, Germany.
 Sentry deletes them on its own after its retention period, which is 90 days at the time of writing.
 
 Only the Hotwire developers can see them. We use them to find and fix bugs in Hotwire and for nothing else. We don't

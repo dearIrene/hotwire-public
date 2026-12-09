@@ -246,7 +246,7 @@ public final class HostLists {
             menu.getMethod("clearModCountCache").invoke(null);
             LOGGER.info("[Hotwire] {} is listed in Mod Menu{}", id, screen ? ", with its config screen" : "");
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            LOGGER.warn("[Hotwire] {} could not be listed in Mod Menu; it shows there after a restart", id, e);
+            LOGGER.info("[Hotwire] {} could not be listed in Mod Menu; it shows there after a restart", id, e);
         }
     }
 

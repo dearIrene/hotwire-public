@@ -15,13 +15,11 @@ import java.util.function.IntPredicate;
 import org.jspecify.annotations.Nullable;
 
 public final class ProblemSender {
-    static final String ENDPOINT = "https://o4512571047084032.ingest.de.sentry.io/api/4512571060518992/envelope/";
-    private static final String AUTH = "Sentry sentry_version=7, sentry_client=hotwire/1, "
-            + "sentry_key=bda6566c3f22a934169b7c2b7d476d07";
+    static final String ENDPOINT = "https://hotwire-relay.wardrobes.gg/e";
 
     private static volatile @Nullable ProblemSender current;
 
-    public static final int WORDING = 1;
+    public static final int WORDING = 2;
     private static final int HELD = 5;
     private static final Duration WAIT = Duration.ofSeconds(10);
     private static final int FINE = 200;
@@ -78,9 +76,11 @@ public final class ProblemSender {
         if (this.endpoint.isEmpty() || this.testGame || this.stopped || this.outdated.getAsBoolean()) {
             return;
         }
-        if (this.on.getAsBoolean()) {
+
+        boolean asked = this.asked.test(WORDING);
+        if (asked && this.on.getAsBoolean()) {
             this.send(event);
-        } else if (!this.asked.test(WORDING) && this.held.size() < HELD) {
+        } else if (!asked && this.held.size() < HELD) {
             this.held.add(event);
         }
     }
@@ -116,9 +116,8 @@ public final class ProblemSender {
         try (HttpClient http = HttpClient.newBuilder().connectTimeout(WAIT)
                 .followRedirects(HttpClient.Redirect.NEVER).build()) {
             HttpResponse<Void> response = http.send(HttpRequest.newBuilder(URI.create(this.endpoint)).timeout(WAIT)
-                    .header("Content-Type", "application/x-sentry-envelope").header("X-Sentry-Auth", AUTH)
-
-                    .POST(HttpRequest.BodyPublishers.ofString("{}\n{\"type\":\"event\"}\n" + event + "\n")).build(),
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(event)).build(),
                     HttpResponse.BodyHandlers.discarding());
 
             if (response.statusCode() != FINE) {

@@ -1,11 +1,14 @@
 package dev.moon.hotwire.config;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -36,12 +39,30 @@ public final class AtomicFiles {
         }
     }
 
+    private static final int MOVE_TRIES = 5;
+    private static final long MOVE_WAIT_MILLIS = 25;
+
     public static void moveInto(Path whole, Path file) throws IOException {
         synchronized (AtomicFiles.class) {
-            try {
-                Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING);
+            for (int tries = 1; ; tries++) {
+                try {
+                    try {
+                        Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                    } catch (AtomicMoveNotSupportedException e) {
+                        Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    return;
+                } catch (FileSystemException e) {
+                    if (tries == MOVE_TRIES || e instanceof NoSuchFileException) {
+                        throw e;
+                    }
+                }
+                try {
+                    Thread.sleep(MOVE_WAIT_MILLIS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new InterruptedIOException("interrupted while " + file.getFileName() + " was held");
+                }
             }
         }
     }

@@ -306,7 +306,11 @@ public final class LiveUpdates implements ModUpdater.Live {
             Linker.removeAddedConstructors(this.registered);
             List<ModUpdater.Result> failed = new ArrayList<>();
             for (Ready one : ready) {
-                LOGGER.warn("[Hotwire] {} could not be updated in place", one.manifest().id(), e);
+                if (e instanceof RebuildException) {
+                    LOGGER.info("[Hotwire] {} could not be updated in place: {}", one.manifest().id(), e.getMessage());
+                } else {
+                    LOGGER.warn("[Hotwire] {} could not be updated in place", one.manifest().id(), e);
+                }
                 failed.add(new ModUpdater.Result.Failed(Lang.get("hotwire.update.in_place_failed",
                         one.manifest().name(), e instanceof RebuildException ? e.getMessage() : e.toString()), e));
             }

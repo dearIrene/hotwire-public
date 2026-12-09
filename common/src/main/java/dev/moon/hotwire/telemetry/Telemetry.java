@@ -5,7 +5,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -13,6 +15,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
@@ -31,12 +34,38 @@ public final class Telemetry {
 
     private static final Pattern NUMBER = Pattern.compile("-?[0-9]+(\\.[0-9]+)?(ms|s|MB|KB|%|x)?");
 
+    private static final Set<String> WORDS = Set.of(
+            "a", "able", "about", "access", "accessed", "after", "already", "an", "and", "any", "are", "array", "as",
+            "at", "be", "because", "been", "before", "bind", "bound", "but", "by", "bytes", "call", "called", "can",
+            "cannot", "cast", "caused", "class", "classes", "closed", "config", "could", "critical", "cycle",
+            "default", "defined", "did", "does", "done", "during", "duplicate", "element", "empty", "encountered",
+            "entries", "entry", "error", "exception", "exist", "exists", "expected", "failed", "field", "fields",
+            "file", "find", "for", "found", "from", "frozen", "get", "got", "has", "have", "id", "if", "illegal",
+            "in", "index", "init", "initialize", "initialized", "instance", "interrupted", "invalid", "invoke", "is",
+            "it", "its", "key", "kb", "length", "load", "loaded", "loading", "lock", "mb", "method", "methods",
+            "missing", "mixin", "ms", "must", "no", "non", "not", "null", "object", "of", "off", "on", "one", "or",
+            "out", "over", "register", "registered", "registry", "required", "return", "returned", "s", "same", "set",
+            "size", "state", "static", "still", "such", "tag", "target", "than", "that", "the", "this", "thread",
+            "ticks", "timed", "timeout", "to", "too", "transform", "type", "unable", "unbound", "unexpected",
+            "unknown", "value", "was", "when", "while", "with", "without", "wrong");
+
+    private static final Pattern VERSION = Pattern.compile("[0-9]+(\\.[0-9]+){1,2}([-+][a-z0-9.]{1,24})?");
+
+    private static final Pattern RESOURCE = Pattern.compile("([a-z0-9_.-]+):[a-z0-9_./-]+");
+
+    private static final Pattern JAR = Pattern.compile("[A-Za-z0-9_.+-]{1,96}\\.jar");
+
+    private static final Pattern END = Pattern.compile("[.:!?]+$");
+
     private static final Pattern MADE_NAME = Pattern.compile(
             "(method|class|field|comp)_[0-9]+|lambda\\$.*|true|false|null|off|on");
     private static final String LAST = "([A-Za-z0-9_$]*[A-Z$][A-Za-z0-9_$]{3,}|(method|class|field|comp)_[0-9]+)"
             + "([#:]{1,2}[A-Za-z0-9_$<>]+)?(/0x[0-9a-f]+)?";
 
     private static final Pattern DOTTED = Pattern.compile("L?([a-z][a-z0-9_]*\\.)+" + LAST);
+
+    private static final Pattern DOTTED_METHOD = Pattern.compile("([a-z][a-z0-9_]*\\.){2,}" + LAST
+            + "\\.[a-z]+[A-Z][A-Za-z0-9_$]*");
 
     private static final Pattern SLASHED = Pattern.compile(
             "L?(net|com|org|dev|io|me|ca|de|gg|java|javax|jdk|sun|it|eu|fr|uk|team|xyz|tv)/([a-z][a-z0-9_]*/)+"
@@ -148,9 +177,15 @@ public final class Telemetry {
     }
 
     private static boolean isSafe(Setup now, String word) {
-        return NUMBER.matcher(word).matches() || MADE_NAME.matcher(word).matches()
-                || DOTTED.matcher(word).matches() || SLASHED.matcher(word).matches()
-                || now.versionOf().apply(word) != null;
+        if (NUMBER.matcher(word).matches() || MADE_NAME.matcher(word).matches() || DOTTED.matcher(word).matches()
+                || DOTTED_METHOD.matcher(word).matches()
+                || SLASHED.matcher(word).matches() || VERSION.matcher(word).matches() || JAR.matcher(word).matches()
+                || WORDS.contains(word.toLowerCase(Locale.ROOT)) || now.versionOf().apply(word) != null) {
+            return true;
+        }
+        Matcher resource = RESOURCE.matcher(word);
+        return resource.matches() && (resource.group(1).equals("minecraft") || resource.group(1).equals("c")
+                || now.versionOf().apply(resource.group(1)) != null);
     }
 
     private static String tidy(Setup now, @Nullable Object value) {
@@ -168,7 +203,10 @@ public final class Telemetry {
             if (word.isEmpty()) {
                 continue;
             }
-            boolean safe = isSafe(now, word);
+
+            Matcher end = END.matcher(word);
+            String core = end.find() && end.start() > 0 ? word.substring(0, end.start()) : word;
+            boolean safe = isSafe(now, core) || isSafe(now, word);
             if (safe || !blanked) {
                 out.append(out.isEmpty() ? "" : " ").append(safe ? word : BLANK);
             }
