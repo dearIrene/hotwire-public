@@ -70,7 +70,8 @@ public final class FieldSlots {
     }
 
     @SuppressWarnings("checkstyle:IllegalCatch")
-    private static boolean isSetUpByJdk(Class<?> type) {
+
+    public static boolean isSetUpByJdk(Class<?> type) {
         MethodHandle check = SetUpCheck.SHOULD_INITIALIZE;
         if (check == null) {
             return true;

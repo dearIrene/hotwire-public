@@ -202,7 +202,7 @@ final class ConfigScreens implements SettingsScreens {
         }
         String oneConfig = Owners.findModOrShipper(create.getDeclaringClass());
 
-        if ((oneConfig != null && !this.on.test(oneConfig)) || !FieldSlots.isSetUp(manager)) {
+        if ((oneConfig != null && !this.on.test(oneConfig)) || !FieldSlots.isSetUpByJdk(manager)) {
             return;
         }
         List<Object> set;
