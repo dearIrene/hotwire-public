@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric.add;
 
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jar.PluginQuestions;
+import dev.moon.hotwire.rebuild.TransformerChain;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.update.LiveNames;
 import java.io.IOException;
@@ -79,9 +80,22 @@ public final class LivePlugins {
     }
 
     private static void ask(PluginQuestions questions, boolean ownExtras) {
+        boolean passing = false;
         try {
-            IMixinConfigPlugin plugin = Class.forName(questions.plugin(), true, LivePlugins.class.getClassLoader())
-                    .asSubclass(IMixinConfigPlugin.class).getDeclaredConstructor().newInstance();
+            Class<?> type;
+            try {
+                type = Class.forName(questions.plugin(), true, LivePlugins.class.getClassLoader());
+            } catch (RuntimeException | LinkageError e) {
+                if (!TransformerChain.isRefusedByMixin(e)) {
+                    throw e;
+                }
+
+                passing = true;
+                TransformerChain.passRefusals(true);
+                type = Class.forName(questions.plugin(), true, LivePlugins.class.getClassLoader());
+            }
+            IMixinConfigPlugin plugin = type.asSubclass(IMixinConfigPlugin.class).getDeclaredConstructor()
+                    .newInstance();
             load(plugin, questions.pkg(), ownExtras);
             if (questions.asksRefmap()) {
                 String refmap = plugin.getRefMapperConfig();
@@ -111,6 +125,10 @@ public final class LivePlugins {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] {}'s plugin failed as it ran in the game, so what it sets up for the mod's own code"
                     + " may be missing", questions.config(), e);
+        } finally {
+            if (passing) {
+                TransformerChain.passRefusals(false);
+            }
         }
     }
 

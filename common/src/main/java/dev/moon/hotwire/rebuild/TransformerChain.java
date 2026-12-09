@@ -37,6 +37,8 @@ public final class TransformerChain {
 
     private static volatile Set<String> unpassable = Set.of();
 
+    private static final ThreadLocal<Boolean> PASSING = ThreadLocal.withInitial(() -> false);
+
     private final List<Object> wrappers;
     private final List<String> owners;
     private final Object mixins;
@@ -54,6 +56,23 @@ public final class TransformerChain {
 
     public static void setMixedAsItLoads(Predicate<String> mixed) {
         mixedAsItLoads = mixed;
+    }
+
+    public static void passRefusals(boolean pass) {
+        if (pass) {
+            linkBeforeMixin();
+        }
+        PASSING.set(pass);
+    }
+
+    public static boolean isRefusedByMixin(Throwable thrown) {
+        int depth = 0;
+        for (Throwable at = thrown; at != null && depth < 16; at = at.getCause(), depth++) {
+            if (isClassLoadRefusal(at)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static synchronized void linkBeforeMixin() {
@@ -239,7 +258,7 @@ public final class TransformerChain {
             } catch (InvocationTargetException e) {
                 if (next == TransformerChain.this.mixins && isClassLoadRefusal(e.getCause())
                         && method.getName().equals("transformClassBytes") && args != null
-                        && mixedAsItLoads.test((String) args[0])) {
+                        && (PASSING.get() || mixedAsItLoads.test((String) args[0]))) {
                     return args[2];
                 }
                 throw e.getCause();
