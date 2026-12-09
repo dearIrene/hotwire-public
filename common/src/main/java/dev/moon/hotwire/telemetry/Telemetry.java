@@ -75,6 +75,11 @@ public final class Telemetry {
 
     private static final Deque<String> DONE = new ArrayDeque<>();
 
+    private static final Map<Object, Begun> UNDER_WAY = new ConcurrentHashMap<>();
+
+    private record Begun(String kind, String mods, long nanos) {
+    }
+
     private static final Deque<Object[]> SAID = new ArrayDeque<>();
 
     private static final Map<String, Count> COUNTS = new ConcurrentHashMap<>();
@@ -120,6 +125,23 @@ public final class Telemetry {
         UnclosedGame.begin();
     }
 
+    public static void begin(Object entry, String kind, Collection<String> mods) {
+        UNDER_WAY.put(entry, new Begun(kind, String.join(",", mods), System.nanoTime()));
+        UnclosedGame.touch();
+    }
+
+    public static void end(Object entry) {
+        UNDER_WAY.remove(entry);
+    }
+
+    private static List<String> listUnderWay() {
+        List<String> now = new ArrayList<>();
+        long at = System.nanoTime();
+        UNDER_WAY.values().forEach(one -> now.add(one.kind() + ' ' + (at - one.nanos()) / 1_000_000_000L + "s "
+                + one.mods()));
+        return now;
+    }
+
     static @Nullable String writeUnclosed() {
         Setup now = setup;
         if (now == null) {
@@ -132,7 +154,11 @@ public final class Telemetry {
 
         String[] parts = last.split(" ", 5);
         String what = parts.length < 5 ? last : (parts[1] + ' ' + parts[2] + ' ' + parts[4]).strip();
-        String kind = "[Hotwire] the last game ended without closing, after " + what;
+
+        Begun during = UNDER_WAY.values().stream().findFirst().orElse(null);
+        String kind = during != null
+                ? "[Hotwire] the last game ended without closing, during " + (during.kind() + ' ' + during.mods()).strip()
+                : "[Hotwire] the last game ended without closing, after " + what;
         return write(now, "dev.moon.hotwire.telemetry.UnclosedGame", "ERROR", kind, kind, List.of(), stuck, 1, 0);
     }
 
@@ -329,6 +355,8 @@ public final class Telemetry {
             done = List.copyOf(DONE);
         }
         writeList(json, done);
+        json.append(",\"underway\":");
+        writeList(json, listUnderWay());
         List<String> trail = new ArrayList<>();
         synchronized (SAID) {
             for (Object[] line : SAID) {
@@ -408,6 +436,7 @@ public final class Telemetry {
             SAID.clear();
         }
         UnclosedGame.reset();
+        UNDER_WAY.clear();
         stuck = null;
         setup = null;
     }

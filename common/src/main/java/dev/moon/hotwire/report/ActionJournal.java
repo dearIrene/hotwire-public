@@ -2,6 +2,7 @@ package dev.moon.hotwire.report;
 
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.switching.SwitchTimes;
+import dev.moon.hotwire.telemetry.Telemetry;
 import java.io.IOException;
 import java.io.Writer;
 import java.lang.management.ManagementFactory;
@@ -124,7 +125,12 @@ public final class ActionJournal {
             this.changesBegun.incrementAndGet();
             this.changesOpen.incrementAndGet();
         }
-        return new Entry(action, target, counted);
+        Entry entry = new Entry(action, target, counted);
+        if (CHANGES.contains(action)) {
+            Telemetry.begin(entry, toWord(action), action == Action.ADD || action == Action.REOPEN_ADD ? List.of()
+                    : List.of(target.split("[+]")));
+        }
+        return entry;
     }
 
     public boolean isChangeUnderWay() {
@@ -324,6 +330,7 @@ public final class ActionJournal {
                 said = slowest.isEmpty() ? detail : (detail.isEmpty() ? "" : detail + "; ") + "slowest ms: " + slowest;
             }
             ActionJournal.this.write("end", this.action, ActionJournal.this.place.get(), this.target, outcome, said);
+            Telemetry.end(this);
             if (this.counted) {
                 ActionJournal.this.changesOpen.decrementAndGet();
             } else if (this.action == Action.CRASH_OFF) {
