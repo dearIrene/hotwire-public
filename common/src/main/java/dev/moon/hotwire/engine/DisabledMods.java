@@ -175,6 +175,7 @@ public final class DisabledMods {
         this.adder.add(jar, result -> {
             if (result instanceof ModAdder.Result.Added) {
                 this.installed.onRestored(id, jar);
+                this.dropOffAtClose(jar);
             } else {
                 this.renameBackOrAtClose(jar);
             }
@@ -200,6 +201,7 @@ public final class DisabledMods {
         ModAdder.Result result = add.apply(jar);
         if (result instanceof ModAdder.Result.Added) {
             this.installed.onRestored(id, jar);
+            this.dropOffAtClose(jar);
             LOGGER.info("[Hotwire] {} is back from its kept-off jar, added with the world closed", id);
         } else {
             this.renameBackOrAtClose(jar);
@@ -262,6 +264,14 @@ public final class DisabledMods {
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] {} could not be left to the close", jar.getFileName(), e);
             return false;
+        }
+    }
+
+    private void dropOffAtClose(Path jar) {
+        try {
+            this.queue.dropInUse(jar.getFileName().toString());
+        } catch (IOException e) {
+            LOGGER.warn("[Hotwire] {} is still set to go off at the close", jar.getFileName(), e);
         }
     }
 
