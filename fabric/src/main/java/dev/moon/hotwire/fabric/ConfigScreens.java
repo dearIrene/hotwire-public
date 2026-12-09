@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.engine.SettingsScreens;
+import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.update.LiveNames;
@@ -200,7 +201,8 @@ final class ConfigScreens implements SettingsScreens {
             return;
         }
         String oneConfig = Owners.findModOrShipper(create.getDeclaringClass());
-        if (oneConfig != null && !this.on.test(oneConfig)) {
+
+        if ((oneConfig != null && !this.on.test(oneConfig)) || !FieldSlots.isSetUp(manager)) {
             return;
         }
         List<Object> set;
