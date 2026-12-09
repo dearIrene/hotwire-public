@@ -79,7 +79,12 @@ public final class DisabledMods {
                     GameLog.LOGGER.info("[Hotwire] {} is off from the next start: {} is now {}", id, jar.getFileName(),
                             renamed.getFileName());
                 } catch (IOException e) {
-                    LOGGER.warn("[Hotwire] {} could not be turned off for the next start", id, e);
+                    if (this.isLeftToTheClose(jar, false)) {
+                        LOGGER.info("[Hotwire] {} is in use ({}); it gets its off mark once the game has ended",
+                                jar.getFileName(), e.getMessage());
+                    } else {
+                        LOGGER.warn("[Hotwire] {} could not be turned off for the next start", id, e);
+                    }
                 }
             }
         }
