@@ -51,7 +51,7 @@ public abstract class SpecialGuiElementRegistryImplMixin {
     }
     *///?}
     //? if >=1.21.9 && <26.1 {
-    /*@org.spongepowered.asm.mixin.injection.Group(name = "keepArguments")
+    /*@org.spongepowered.asm.mixin.injection.Group(name = "keepArgumentsAndQueue")
     @Inject(method = "onReady", at = @At("HEAD"))
     private static void hotwire$keepArguments(Minecraft client, MultiBufferSource.BufferSource vertexConsumers,
             SubmitNodeCollector queue, Map<?, ?> renderers, CallbackInfo ci) {
