@@ -111,7 +111,7 @@ final class AddStart {
                 libraries.close();
 
                 ResourceReload.takeFailedTwice();
-                int notSetUp = OpenRegistries.catchUp(catchUp);
+                int notSetUp = catchUp.getAsInt();
 
                 if (notSetUp > 0) {
                     failed = new IllegalStateException(notSetUp + " objects could not be given the mods' setup"

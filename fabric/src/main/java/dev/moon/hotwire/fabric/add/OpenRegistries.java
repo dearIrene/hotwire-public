@@ -12,7 +12,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.IntSupplier;
 import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
@@ -27,7 +26,6 @@ public final class OpenRegistries implements AutoCloseable {
     private static final String REMAP_COPY = "fabric_prevEntries";
 
     private static volatile boolean open;
-    private static volatile boolean catchingUp;
 
     private final List<MappedRegistry<?>> opened = new ArrayList<>();
     private final IdentityHashMap<MappedRegistry<?>, Integer> sizes = new IdentityHashMap<>();
@@ -41,17 +39,8 @@ public final class OpenRegistries implements AutoCloseable {
         return InternedKeys.findIdOf(registry.key()).toString();
     }
 
-    public static boolean isStarting() {
-        return open || catchingUp;
-    }
-
-    static int catchUp(IntSupplier hooks) {
-        catchingUp = true;
-        try {
-            return hooks.getAsInt();
-        } finally {
-            catchingUp = false;
-        }
+    public static boolean isOpen() {
+        return open;
     }
 
     public static OpenRegistries open() {
