@@ -17,6 +17,7 @@ import dev.moon.hotwire.switching.CrashPolicy;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.switching.PlayerMessages;
 import dev.moon.hotwire.switching.SwitchHistory;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notices;
 import dev.moon.hotwire.ui.panels.CrashPanel;
@@ -86,14 +87,19 @@ public final class CrashGuard {
                 made[0].onOffFinished(caught.mod(), true);
                 return;
             }
-            LOGGER.error("[Hotwire] {} threw at {} ({}); Hotwire keeps the game going and turns it off", name,
-                    caught.site(), caught.mod(), caught.thrown());
+
+            String decision = GameReports.describeTrace(caught.thrown()).value();
+            Runnable tell = () -> LOGGER.error("[Hotwire] {} threw at {} ({}); Hotwire keeps the game going and turns"
+                    + " it off", name, caught.site(), caught.mod(), caught.thrown());
+            if (isUnsent(decision, caught.thrown())) {
+                Telemetry.runUnsent(tell);
+            } else {
+                tell.run();
+            }
             if (said.size() >= MOST_CAUGHT) {
                 said.remove(0);
             }
             said.add(caught.mod() + " at " + caught.site() + ": " + caught.thrown());
-
-            String decision = GameReports.describeTrace(caught.thrown()).value();
             ActionJournal.get().noteCaught(decision, CrashBlame.describeFirst(name, caught.site().toString(),
                     caught.thrown()));
             onCaught.accept(caught.site(), caught.thrown());
@@ -148,6 +154,19 @@ public final class CrashGuard {
                     place == null ? "" : place.source(), place == null ? 0 : place.line());
         });
         guard = new Guard(made[0], switched, said, installed, runner, offerWanted, unapplied);
+    }
+
+    static boolean isUnsent(String decision, Throwable thrown) {
+        if (CrashBlame.answerOf(decision) != CrashBlame.Answer.NOT_OURS) {
+            return false;
+        }
+        Throwable at = thrown;
+        for (int deep = 0; at != null && deep < 32; deep++, at = at.getCause()) {
+            if (at instanceof LinkageError || at instanceof VirtualMachineError) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")

@@ -127,6 +127,17 @@ public final class Telemetry {
         UnclosedGame.begin();
     }
 
+    private static final ThreadLocal<Boolean> UNSENT = ThreadLocal.withInitial(() -> false);
+
+    public static void runUnsent(Runnable logging) {
+        UNSENT.set(true);
+        try {
+            logging.run();
+        } finally {
+            UNSENT.remove();
+        }
+    }
+
     public static void begin(Object entry, String kind, Collection<String> mods) {
         UNDER_WAY.put(entry, new Begun(kind, String.join(",", mods), System.nanoTime()));
         UnclosedGame.touch();
@@ -270,7 +281,7 @@ public final class Telemetry {
     public static void note(String logger, String level, @Nullable String pattern, Object @Nullable [] values,
             @Nullable Throwable thrown) {
         Setup now = setup;
-        if (now == null) {
+        if (now == null || UNSENT.get()) {
             return;
         }
         String kind = pattern == null ? "a line without a pattern" : pattern;
