@@ -129,7 +129,10 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             DevSession.takeEarlySources(DevSetups.getBuildFolder());
         }
 
-        HotwireSettings settings = new HotwireSettings(loader.getConfigDir().resolve("hotwire/settings.json"));
+        Path answers = loader.isModLoaded("hotwire-harness") || Flags.CACHE_FOLDER != null ? null
+                : CacheLimit.findCacheFolder().resolveSibling("answers.json");
+        HotwireSettings settings = new HotwireSettings(loader.getConfigDir().resolve("hotwire/settings.json"),
+                answers);
         if (Flags.LITE && settings.getSessionsUnused() >= EngineStart.SESSIONS_UNUSED) {
             TripwireSites.skipArmAtLoad();
             LOGGER.info("[Hotwire] not used in the last {} sessions: mods' classes load as they are, and a mod's"

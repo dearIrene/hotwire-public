@@ -236,7 +236,22 @@ public final class HotwireSettings {
         @Nullable List<String> storeHidden;
     }
 
+    @SuppressWarnings("NullAway.Init")
+    private static final class AnswersJson {
+        @Nullable String promptAcceptedFor;
+        boolean keyCardShown;
+        boolean tourSeen;
+        boolean choicesMade;
+        @Nullable OffLasts offLasts;
+        @Nullable AntiCrash antiCrash;
+        int sendProblemsAsked;
+        @Nullable SendProblems sendProblems;
+    }
+
     private final JsonFile<SettingsJson> file;
+    private final @Nullable JsonFile<AnswersJson> answers;
+
+    private volatile String answersWritten = "";
     private volatile InWorld inWorld;
     private volatile OffLasts offLasts;
     private volatile NestedJars nestedJars;
@@ -282,6 +297,11 @@ public final class HotwireSettings {
     private volatile List<String> storeHidden = List.of();
 
     public HotwireSettings(Path path) {
+        this(path, null);
+    }
+
+    public HotwireSettings(Path path, @Nullable Path shared) {
+        this.answers = shared == null ? null : new JsonFile<>(shared, AnswersJson.class, AnswersJson::new);
         this.file = new JsonFile<>(path, SettingsJson.class, SettingsJson::new);
         SettingsJson saved = this.file.load();
         if (saved.format > FORMAT) {
@@ -333,6 +353,7 @@ public final class HotwireSettings {
         this.downloadsWarned = saved.storeNoteRead;
         this.antiCrashOfferOff = saved.antiCrashOfferOff;
         this.choicesMade = saved.choicesMade;
+        this.takeAnswers();
         if (saved.favorites != null) {
             saved.favorites.stream().filter(Objects::nonNull).forEach(this.favorites::add);
         }
@@ -808,7 +829,61 @@ public final class HotwireSettings {
         this.save();
     }
 
+    private void takeAnswers() {
+        if (this.answers == null) {
+            return;
+        }
+        AnswersJson given;
+        try {
+            given = this.answers.load();
+        } catch (RuntimeException e) {
+            return;
+        }
+        if (this.promptAcceptedFor == null) {
+            this.promptAcceptedFor = given.promptAcceptedFor;
+        }
+        this.keyCardShown |= given.keyCardShown;
+        this.tourSeen |= given.tourSeen;
+        if (!this.choicesMade && given.choicesMade) {
+            this.choicesMade = true;
+            this.offLasts = given.offLasts == null ? this.offLasts : given.offLasts;
+            this.antiCrash = given.antiCrash == null ? this.antiCrash : given.antiCrash;
+        }
+        if (given.sendProblemsAsked > this.sendProblemsAsked) {
+            this.sendProblemsAsked = given.sendProblemsAsked;
+            this.sendProblems = given.sendProblems == null ? SendProblems.OFF : given.sendProblems;
+        }
+        this.answersWritten = this.writeAnswers();
+    }
+
+    private String writeAnswers() {
+        return this.promptAcceptedFor + " " + this.keyCardShown + this.tourSeen + this.choicesMade + this.offLasts
+                + this.antiCrash + this.sendProblemsAsked + this.sendProblems;
+    }
+
+    private void saveAnswers() {
+        String now = this.writeAnswers();
+        if (this.answers == null || now.equals(this.answersWritten)) {
+            return;
+        }
+        AnswersJson given = new AnswersJson();
+        given.promptAcceptedFor = this.promptAcceptedFor;
+        given.keyCardShown = this.keyCardShown;
+        given.tourSeen = this.tourSeen;
+        given.choicesMade = this.choicesMade;
+        given.offLasts = this.offLasts;
+        given.antiCrash = this.antiCrash;
+        given.sendProblemsAsked = this.sendProblemsAsked;
+        given.sendProblems = this.sendProblems;
+        try {
+            this.answers.save(given);
+            this.answersWritten = now;
+        } catch (IOException | RuntimeException e) {
+        }
+    }
+
     private void save() {
+        this.saveAnswers();
         SettingsJson saved = new SettingsJson();
         saved.inWorld = this.inWorld;
         saved.offLasts = this.offLasts;
