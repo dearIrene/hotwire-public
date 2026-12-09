@@ -48,6 +48,8 @@ public final class InitHookReplay {
     private static final String CALLBACK = "org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
 
     static final Set<String> RUN = ConcurrentHashMap.newKeySet();
+
+    static final Set<String> JOINS = ConcurrentHashMap.newKeySet();
     private static volatile Function<String, Set<String>> succeeded = key -> Set.of();
     private static volatile StaticWriter statics = (field, value) -> {
         throw new IllegalAccessException("no writer of statics is set");
@@ -145,6 +147,7 @@ public final class InitHookReplay {
             if (previous != null && !again.isEmpty()) {
                 again.removeAll(findKeysIn(previous, name, joins));
             }
+            again.forEach(key -> JOINS.add(name + " " + key));
             fresh.addAll(again);
         }
         if (fresh.isEmpty()) {

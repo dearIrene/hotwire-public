@@ -405,6 +405,11 @@ public final class InitHookRuns {
                     + " objects made before them" : "once", keys);
             return 0;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            if (keys.stream().allMatch(key -> InitHookReplay.JOINS.contains(name + " " + key))) {
+                LOGGER.info("[Hotwire] the join hooks {} of {} could not run inside this world ({}); they run as a"
+                        + " world is next joined", keys, name, e.toString());
+                return 0;
+            }
             LOGGER.error("[Hotwire] the hooks {} of {} could not run for the moments they missed", keys, name, e);
             return 1;
         }
