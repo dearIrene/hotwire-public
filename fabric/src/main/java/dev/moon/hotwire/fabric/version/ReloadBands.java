@@ -8,7 +8,7 @@ import net.minecraft.client.resources.language.LanguageManager;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import org.jspecify.annotations.Nullable;
-//? if <26.1 {
+//? if <1.21.9 {
 /*import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.resources.model.ModelManager;
 *///?}
@@ -30,7 +30,7 @@ import net.minecraft.client.renderer.ShaderProgramConfig;
 *///?}
 
 public final class ReloadBands {
-    //? if >=26.1 {
+    //? if >=1.21.9 {
     public static final List<Class<?>> HEAVY_LISTENERS = List.of(SoundManager.class, FontManager.class,
             LanguageManager.class, TextureManager.class);
     //?} else {
