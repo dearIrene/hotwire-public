@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "เปิดอยู่แล้ว",
   "hotwire.switch.turned_off": "ปิด %s %s แล้ว",
   "hotwire.switch.turned_on": "เปิด %s %s แล้ว",
+  "hotwire.switch.finishes_at_join": "บางส่วนจะเริ่มทำงานตอนที่คุณเข้าโลกเท่านั้น: เข้าใหม่เพื่อให้ใช้ได้ครบ",
   "hotwire.switch.turned_off_kept": "ปิด %s %s แล้ว ม็อดจะยังปิดอยู่หลังรีสตาร์ท จนกว่าคุณจะเปิดมันกลับ!",
   "hotwire.switch.kept_off_failed": " มันปิดอยู่จนกว่าคุณจะปิดเกม แต่ Hotwire ทำให้มันปิดค้างหลังรีสตาร์ทไม่ได้: %s",
   "hotwire.switch.brought_back_failed": "%s เปิดกลับมาแล้ว แต่ jar ของมันเอาชื่อเดิมคืนไม่ได้ (%s) มันจะยังปิดอยู่หลังรีสตาร์ทจนกว่าคุณจะเปิดกลับ!",

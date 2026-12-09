@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Уже включён.",
   "hotwire.switch.turned_off": "%s выключен %s.",
   "hotwire.switch.turned_on": "%s включён %s.",
+  "hotwire.switch.finishes_at_join": "Часть запускается только при входе в мир: перезайди, чтобы всё заработало.",
   "hotwire.switch.turned_off_kept": "%s выключен %s. Мод ОСТАНЕТСЯ ВЫКЛЮЧЕННЫМ ПОСЛЕ ПЕРЕЗАПУСКА, пока ты его снова не ВКЛЮЧИШЬ!",
   "hotwire.switch.kept_off_failed": " Он выключен, пока ты не закроешь игру, но Hotwire не смог оставить его выключенным после перезапуска: %s.",
   "hotwire.switch.brought_back_failed": "%s снова включён, но его jar не смог вернуть своё имя (%s). Он останется выключенным после перезапуска, пока ты его снова не включишь!",

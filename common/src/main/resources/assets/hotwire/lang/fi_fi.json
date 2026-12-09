@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Jo päällä.",
   "hotwire.switch.turned_off": "Kytketty pois: %s %s.",
   "hotwire.switch.turned_on": "Kytketty päälle: %s %s.",
+  "hotwire.switch.finishes_at_join": "Osa käynnistyy vasta, kun liityt maailmaan: liity uudelleen saadaksesi kaiken.",
   "hotwire.switch.turned_off_kept": "Kytketty pois: %s %s. Modi PYSYY POIS PÄÄLTÄ UUDELLEENKÄYNNISTYKSEN JÄLKEEN, ellet kytke sitä takaisin PÄÄLLE!",
   "hotwire.switch.kept_off_failed": " Se on pois päältä, kunnes suljet pelin, mutta Hotwire ei pystynyt pitämään sitä pois päältä uudelleenkäynnistyksen jälkeen: %s.",
   "hotwire.switch.brought_back_failed": "%s on taas päällä, mutta sen jar-tiedosto ei saanut nimeään takaisin (%s). Se pysyy pois päältä uudelleenkäynnistyksen jälkeen, kunnes kytket sen takaisin päälle!",

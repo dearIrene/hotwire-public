@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Already on.",
   "hotwire.switch.turned_off": "Turned off %s %s.",
   "hotwire.switch.turned_on": "Turned on %s %s.",
+  "hotwire.switch.finishes_at_join": "Part of it starts only as you join a world: rejoin to have all of it.",
   "hotwire.switch.turned_off_kept": "Turned off %s %s. The mod will STAY OFF AFTER RESTART unless you turn it back ON!",
   "hotwire.switch.kept_off_failed": " It's off until you close the game, but Hotwire couldn't keep it off after restart: %s.",
   "hotwire.switch.brought_back_failed": "%s is back on, but its jar couldn't get its name back (%s). It will stay off after restart until you turn it back on!",

@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Schon an.",
   "hotwire.switch.turned_off": "%s %s ausgeschaltet.",
   "hotwire.switch.turned_on": "%s %s angeschaltet.",
+  "hotwire.switch.finishes_at_join": "Ein Teil startet erst, wenn du einer Welt beitrittst: tritt neu bei, um alles zu haben.",
   "hotwire.switch.turned_off_kept": "%s %s ausgeschaltet. Der Mod BLEIBT NACH DEM NEUSTART AUS, außer du schaltest ihn wieder AN!",
   "hotwire.switch.kept_off_failed": " Er ist aus, bis du das Spiel schließt, aber Hotwire konnte ihn nach dem Neustart nicht aus lassen: %s.",
   "hotwire.switch.brought_back_failed": "%s ist wieder an, aber seine Jar konnte ihren Namen nicht zurückbekommen (%s). Er bleibt nach dem Neustart aus, bis du ihn wieder anschaltest!",

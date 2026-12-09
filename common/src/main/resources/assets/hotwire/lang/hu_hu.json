@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Már be van kapcsolva.",
   "hotwire.switch.turned_off": "%s kikapcsolva %s.",
   "hotwire.switch.turned_on": "%s bekapcsolva %s.",
+  "hotwire.switch.finishes_at_join": "Egy része csak akkor indul el, amikor csatlakozol egy világhoz: csatlakozz újra, hogy minden meglegyen.",
   "hotwire.switch.turned_off_kept": "%s kikapcsolva %s. A mod ÚJRAINDÍTÁS UTÁN IS KI MARAD, hacsak vissza nem kapcsolod!",
   "hotwire.switch.kept_off_failed": " A játék bezárásáig ki van kapcsolva, de a Hotwire nem tudta újraindítás utánra is kikapcsolva tartani: %s.",
   "hotwire.switch.brought_back_failed": "%s újra be van kapcsolva, de a jarja nem kapta vissza a nevét (%s). Újraindítás után ki marad, amíg vissza nem kapcsolod!",

@@ -8,6 +8,7 @@ import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.config.HotwireSettings;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.plan.SwitchPlan;
+import dev.moon.hotwire.redefine.InitHookRuns;
 import dev.moon.hotwire.redefine.SaveHooks;
 import dev.moon.hotwire.report.ActionJournal;
 import dev.moon.hotwire.report.Report;
@@ -212,7 +213,8 @@ final class SwitchRequests {
                     + (leftOut.isEmpty() ? "" : " " + Lang.get("hotwire.switch.left_out_deleted", leftOut.stream()
                             .map(this.installed::nameOf).collect(Collectors.joining(", "))))
                     + PlayerMessages.describe(result.check())
-                    + PlayerMessages.describeFaults(result.result(), result.faults().size());
+                    + PlayerMessages.describeFaults(result.result(), result.faults().size())
+                    + (!off && InitHookRuns.takeJoinLeft() ? " " + Lang.get("hotwire.switch.finishes_at_join") : "");
 
             if (result.result() instanceof ModSwitcher.Result.Failed failed
                     ? FailureReports.isUnplanned(failed.cause()) : !result.faults().isEmpty()) {

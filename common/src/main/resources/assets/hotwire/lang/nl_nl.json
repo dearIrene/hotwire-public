@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Staat al aan.",
   "hotwire.switch.turned_off": "%s %s uitgezet.",
   "hotwire.switch.turned_on": "%s %s aangezet.",
+  "hotwire.switch.finishes_at_join": "Een deel start pas als je een wereld joint: join opnieuw om alles te hebben.",
   "hotwire.switch.turned_off_kept": "%s %s uitgezet. De mod BLIJFT UIT NA EEN HERSTART tenzij je hem weer AANZET!",
   "hotwire.switch.kept_off_failed": " Hij staat uit tot je het spel sluit, maar Hotwire kon hem na een herstart niet uit houden: %s.",
   "hotwire.switch.brought_back_failed": "%s staat weer aan, maar zijn jar kon zijn naam niet terugkrijgen (%s). Hij blijft uit na een herstart tot je hem weer aanzet!",

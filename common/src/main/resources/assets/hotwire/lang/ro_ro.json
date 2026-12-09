@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Deja pornit.",
   "hotwire.switch.turned_off": "Oprit %s %s.",
   "hotwire.switch.turned_on": "Pornit %s %s.",
+  "hotwire.switch.finishes_at_join": "O parte pornește doar când intri într-o lume: reintră ca s-o ai completă.",
   "hotwire.switch.turned_off_kept": "Oprit %s %s. Modul va RĂMÂNE OPRIT DUPĂ REPORNIRE dacă nu îl PORNEȘTI din nou!",
   "hotwire.switch.kept_off_failed": " E oprit până închizi jocul, dar Hotwire nu a putut să-l țină oprit după repornire: %s.",
   "hotwire.switch.brought_back_failed": "%s e pornit din nou, dar jar-ul lui nu și-a putut primi numele înapoi (%s). Va rămâne oprit după repornire până îl pornești din nou!",

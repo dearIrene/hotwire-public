@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Už je zapnutý.",
   "hotwire.switch.turned_off": "Vypnuto: %s %s.",
   "hotwire.switch.turned_on": "Zapnuto: %s %s.",
+  "hotwire.switch.finishes_at_join": "Část se spustí až při připojení do světa: připoj se znovu, abys měl všechno.",
   "hotwire.switch.turned_off_kept": "Vypnuto: %s %s. Mod ZŮSTANE VYPNUTÝ I PO RESTARTU, pokud ho zase nezapneš!",
   "hotwire.switch.kept_off_failed": " Je vypnutý, dokud nezavřeš hru, ale Hotwire ho nedokázal nechat vypnutý po restartu: %s.",
   "hotwire.switch.brought_back_failed": "%s je zase zapnutý, ale jeho jar nedostal zpátky svůj název (%s). Po restartu zůstane vypnutý, dokud ho zase nezapneš!",

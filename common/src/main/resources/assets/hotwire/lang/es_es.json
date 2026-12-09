@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Ya está activado.",
   "hotwire.switch.turned_off": "Desactivado %s %s.",
   "hotwire.switch.turned_on": "Activado %s %s.",
+  "hotwire.switch.finishes_at_join": "Una parte solo arranca al entrar en un mundo: vuelve a entrar para tenerlo entero.",
   "hotwire.switch.turned_off_kept": "Desactivado %s %s. ¡El mod SEGUIRÁ DESACTIVADO DESPUÉS DE REINICIAR a menos que lo vuelvas a ACTIVAR!",
   "hotwire.switch.kept_off_failed": " Está desactivado hasta que cierres el juego, pero Hotwire no pudo dejarlo desactivado después de reiniciar: %s.",
   "hotwire.switch.brought_back_failed": "%s vuelve a estar activado, pero su jar no pudo recuperar su nombre (%s). ¡Seguirá desactivado después de reiniciar hasta que lo vuelvas a activar!",

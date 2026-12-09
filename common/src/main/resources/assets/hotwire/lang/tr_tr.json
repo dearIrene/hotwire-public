@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Zaten açık.",
   "hotwire.switch.turned_off": "%s %s kapatıldı.",
   "hotwire.switch.turned_on": "%s %s açıldı.",
+  "hotwire.switch.finishes_at_join": "Bir kısmı ancak bir dünyaya katıldığında başlar: hepsine sahip olmak için yeniden katıl.",
   "hotwire.switch.turned_off_kept": "%s %s kapatıldı. Sen tekrar AÇMADIKÇA mod YENİDEN BAŞLATMADAN SONRA DA KAPALI KALACAK!",
   "hotwire.switch.kept_off_failed": " Oyunu kapatana kadar kapalı ama Hotwire onu yeniden başlatmadan sonra kapalı tutamadı: %s.",
   "hotwire.switch.brought_back_failed": "%s tekrar açık ama jar dosyası eski adını geri alamadı (%s). Sen tekrar açana kadar yeniden başlatmadan sonra kapalı kalacak!",

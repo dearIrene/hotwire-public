@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "已經是開啟的。",
   "hotwire.switch.turned_off": "已關閉 %s %s。",
   "hotwire.switch.turned_on": "已開啟 %s %s。",
+  "hotwire.switch.finishes_at_join": "部分功能只會在你加入世界時啟動：重新加入才能用到全部功能。",
   "hotwire.switch.turned_off_kept": "已關閉 %s %s。除非你把它重新開啟，否則這個模組在重新啟動後會「保持關閉」！",
   "hotwire.switch.kept_off_failed": " 在你關閉遊戲之前它是關閉的，但 Hotwire 沒辦法讓它在重新啟動後保持關閉：%s。",
   "hotwire.switch.brought_back_failed": "%s 已重新開啟，但它的 jar 沒辦法改回原本的名稱（%s）。重新啟動後它會保持關閉，直到你把它重新開啟！",

@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Já está ligado.",
   "hotwire.switch.turned_off": "Desligou %s %s.",
   "hotwire.switch.turned_on": "Ligou %s %s.",
+  "hotwire.switch.finishes_at_join": "Uma parte só começa quando você entra num mundo: entre de novo pra ter tudo.",
   "hotwire.switch.turned_off_kept": "Desligou %s %s. O mod vai FICAR DESLIGADO DEPOIS DE REINICIAR, a não ser que você LIGUE de novo!",
   "hotwire.switch.kept_off_failed": " Ele fica desligado até você fechar o jogo, mas o Hotwire não conseguiu manter desligado depois de reiniciar: %s.",
   "hotwire.switch.brought_back_failed": "%s está ligado de novo, mas o jar dele não conseguiu voltar ao nome (%s). Ele vai ficar desligado depois de reiniciar até você ligar de novo!",

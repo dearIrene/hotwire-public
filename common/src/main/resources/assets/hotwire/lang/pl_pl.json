@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Już włączony.",
   "hotwire.switch.turned_off": "Wyłączono %s %s.",
   "hotwire.switch.turned_on": "Włączono %s %s.",
+  "hotwire.switch.finishes_at_join": "Część uruchamia się dopiero po dołączeniu do świata: dołącz ponownie, żeby mieć całość.",
   "hotwire.switch.turned_off_kept": "Wyłączono %s %s. Mod ZOSTANIE WYŁĄCZONY PO RESTARCIE, chyba że go z powrotem WŁĄCZYSZ!",
   "hotwire.switch.kept_off_failed": " Jest wyłączony do zamknięcia gry, ale Hotwire nie mógł go utrzymać wyłączonego po restarcie: %s.",
   "hotwire.switch.brought_back_failed": "%s jest z powrotem włączony, ale jego plik jar nie odzyskał nazwy (%s). Zostanie wyłączony po restarcie, dopóki go nie włączysz!",

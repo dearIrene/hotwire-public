@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Sudah nyala.",
   "hotwire.switch.turned_off": "Mematikan %s %s.",
   "hotwire.switch.turned_on": "Menyalakan %s %s.",
+  "hotwire.switch.finishes_at_join": "Sebagian baru jalan saat kamu masuk ke dunia: masuk lagi supaya semuanya aktif.",
   "hotwire.switch.turned_off_kept": "Mematikan %s %s. Mod ini akan TETAP MATI SETELAH MULAI ULANG kecuali kamu NYALAKAN lagi!",
   "hotwire.switch.kept_off_failed": " Mod ini mati sampai kamu menutup game, tapi Hotwire tidak bisa membuatnya tetap mati setelah mulai ulang: %s.",
   "hotwire.switch.brought_back_failed": "%s sudah nyala lagi, tapi jar-nya tidak bisa mendapatkan namanya kembali (%s). Mod ini akan tetap mati setelah mulai ulang sampai kamu menyalakannya lagi!",

@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Đã bật rồi.",
   "hotwire.switch.turned_off": "Đã tắt %s %s.",
   "hotwire.switch.turned_on": "Đã bật %s %s.",
+  "hotwire.switch.finishes_at_join": "Một phần chỉ chạy khi bạn vào thế giới: vào lại để có đầy đủ.",
   "hotwire.switch.turned_off_kept": "Đã tắt %s %s. Mod sẽ VẪN TẮT SAU KHI KHỞI ĐỘNG LẠI trừ khi bạn BẬT nó lại!",
   "hotwire.switch.kept_off_failed": " Nó tắt cho tới khi bạn đóng game, nhưng Hotwire không giữ nó tắt sau khi khởi động lại được: %s.",
   "hotwire.switch.brought_back_failed": "%s đã bật lại, nhưng jar của nó không lấy lại được tên (%s). Nó sẽ vẫn tắt sau khi khởi động lại cho tới khi bạn bật lại!",

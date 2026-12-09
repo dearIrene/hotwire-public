@@ -45,6 +45,8 @@ public final class InitHookRuns {
 
     private static volatile boolean saidBefore;
 
+    private static volatile boolean joinLeft;
+
     public static void setSaidBefore(boolean said) {
         saidBefore = said;
     }
@@ -63,6 +65,7 @@ public final class InitHookRuns {
             }
         }
         comingOn = Set.copyOf(coming);
+        joinLeft = false;
         if (going.isEmpty()) {
             return;
         }
@@ -118,6 +121,12 @@ public final class InitHookRuns {
             });
         }
         return runNow(now);
+    }
+
+    public static boolean takeJoinLeft() {
+        boolean left = joinLeft;
+        joinLeft = false;
+        return left;
     }
 
     public static boolean hasWaiting() {
@@ -415,6 +424,7 @@ public final class InitHookRuns {
             return 0;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             if (isJoinsAlone(name, keys)) {
+                joinLeft = true;
                 LOGGER.info("[Hotwire] the join hooks {} of {} could not run inside this world ({}); they run as a"
                         + " world is next joined", keys, name, e.toString());
                 return 0;

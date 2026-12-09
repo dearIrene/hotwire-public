@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Allerede slået til.",
   "hotwire.switch.turned_off": "Slog %s fra %s.",
   "hotwire.switch.turned_on": "Slog %s til %s.",
+  "hotwire.switch.finishes_at_join": "En del starter først, når du joiner en verden: join igen for at få det hele.",
   "hotwire.switch.turned_off_kept": "Slog %s fra %s. Modden FORBLIVER SLÅET FRA EFTER GENSTART, medmindre du slår den TIL igen!",
   "hotwire.switch.kept_off_failed": " Den er slået fra, indtil du lukker spillet, men Hotwire kunne ikke holde den slået fra efter genstart: %s.",
   "hotwire.switch.brought_back_failed": "%s er slået til igen, men dens jar kunne ikke få sit navn tilbage (%s). Den forbliver slået fra efter genstart, indtil du slår den til igen!",

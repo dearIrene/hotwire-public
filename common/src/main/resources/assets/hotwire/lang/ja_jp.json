@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "もうオンです。",
   "hotwire.switch.turned_off": "%s をオフにしました %s。",
   "hotwire.switch.turned_on": "%s をオンにしました %s。",
+  "hotwire.switch.finishes_at_join": "一部はワールドに参加したときにだけ動きます: 全部を使うには再参加してください。",
   "hotwire.switch.turned_off_kept": "%s をオフにしました %s。オンに戻さない限り、この Mod は再起動後もオフのままです！",
   "hotwire.switch.kept_off_failed": " ゲームを閉じるまではオフですが、再起動後もオフのままにはできませんでした: %s。",
   "hotwire.switch.brought_back_failed": "%s はオンに戻りましたが、jar の名前を元に戻せませんでした (%s)。オンに戻すまで、再起動後はオフのままです！",

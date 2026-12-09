@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Redan på.",
   "hotwire.switch.turned_off": "Stängde av %s %s.",
   "hotwire.switch.turned_on": "Slog på %s %s.",
+  "hotwire.switch.finishes_at_join": "En del startar först när du går med i en värld: gå med igen för att få allt.",
   "hotwire.switch.turned_off_kept": "Stängde av %s %s. Moden FÖRBLIR AV EFTER OMSTART om du inte slår PÅ den igen!",
   "hotwire.switch.kept_off_failed": " Den är av tills du stänger spelet, men Hotwire kunde inte hålla den av efter omstart: %s.",
   "hotwire.switch.brought_back_failed": "%s är på igen, men dess jar-fil kunde inte få tillbaka sitt namn (%s). Den förblir av efter omstart tills du slår på den igen!",

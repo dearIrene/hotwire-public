@@ -550,6 +550,7 @@
   "hotwire.switch.already_on": "Déjà activé.",
   "hotwire.switch.turned_off": "%s désactivé %s.",
   "hotwire.switch.turned_on": "%s activé %s.",
+  "hotwire.switch.finishes_at_join": "Une partie ne démarre qu'en rejoignant un monde : rejoins-le à nouveau pour tout avoir.",
   "hotwire.switch.turned_off_kept": "%s désactivé %s. Le mod RESTERA DÉSACTIVÉ APRÈS UN REDÉMARRAGE sauf si tu le RÉACTIVES !",
   "hotwire.switch.kept_off_failed": " Il est désactivé jusqu'à ce que tu fermes le jeu, mais Hotwire n'a pas pu le garder désactivé après un redémarrage : %s.",
   "hotwire.switch.brought_back_failed": "%s est de nouveau activé, mais son jar n'a pas pu récupérer son nom (%s). Il restera désactivé après un redémarrage jusqu'à ce que tu le réactives !",
