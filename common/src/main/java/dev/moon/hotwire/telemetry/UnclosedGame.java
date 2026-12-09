@@ -111,7 +111,7 @@ public final class UnclosedGame {
             return;
         }
         try {
-            AtomicFiles.writeString(kept, event);
+            AtomicFiles.writeUnforced(kept, event);
         } catch (IOException | RuntimeException e) {
         }
     }

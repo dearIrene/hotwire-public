@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ForkJoinPool;
@@ -724,6 +725,16 @@ public final class Tripwire {
                 thread.interrupt();
             }
         }
+    }
+
+    public static Map<String, Integer> findWaiting() {
+        Map<String, Integer> waiting = new TreeMap<>();
+        MODS.forEach((mod, watch) -> {
+            if (!watch.waiting.isEmpty()) {
+                waiting.put(mod, watch.waiting.size());
+            }
+        });
+        return waiting;
     }
 
     private static int countWaiting(String mod) {

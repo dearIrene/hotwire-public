@@ -1,6 +1,7 @@
 package dev.moon.hotwire.report;
 
 import dev.moon.hotwire.config.AtomicFiles;
+import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.telemetry.UnclosedGame;
@@ -15,6 +16,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -50,7 +52,8 @@ public final class FreezeDump {
     private static volatile Runnable saveWorld = () -> { };
     private static final long SAVE_WAIT_MS = 30_000;
 
-    private record Pause(@Nullable StuckThread threads, String where, boolean hotwires, long usedMb, long maxMb) {
+    private record Pause(@Nullable StuckThread threads, String where, boolean hotwires, boolean noted, long usedMb,
+            long maxMb, Map<String, Integer> held) {
     }
 
     private FreezeDump() {
@@ -133,15 +136,20 @@ public final class FreezeDump {
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] the dump of a pause the game came back from could not be moved", e);
         }
-        if (closing || ended == null || !isTold(ended.hotwires(), pauseMillis, gcMillis)) {
+        if (ended == null) {
             return;
         }
-        if (ended.hotwires()) {
-            Telemetry.did("freeze", List.of(ended.where()), "recovered", pauseMillis);
+
+        if (ended.noted()) {
+            Telemetry.did("freeze", List.of(ended.where()), closing ? "closed" : "recovered", pauseMillis);
+        }
+        if (closing || !isTold(ended.hotwires(), pauseMillis, gcMillis)) {
+            return;
         }
         LOGGER.warn("[Hotwire] the game drew nothing for {} s, {} s of it collecting garbage, with {} of {} MB of"
-                + " memory in use; the game's thread stood in {}", pauseMillis / 1000, gcMillis / 1000,
-                ended.usedMb(), ended.maxMb(), ended.where(), ended.threads());
+                + " memory in use and threads of off mods waiting for their on: {}; the game's thread stood in {}",
+                pauseMillis / 1000, gcMillis / 1000, ended.usedMb(), ended.maxMb(), ended.held(), ended.where(),
+                ended.threads());
     }
 
     static boolean isTold(boolean hotwires, long pauseMillis, long gcMillis) {
@@ -278,9 +286,12 @@ public final class FreezeDump {
         StuckThread stuck = findStuck(threads);
         String where = stuck == null ? "" : stuck.getGroup();
         boolean hotwires = isHotwires(stuck);
-        pause = new Pause(stuck, where, hotwires, heap.getUsed() >> 20, heap.getMax() >> 20);
+        boolean noted = hotwires || UnclosedGame.isKept();
+        Map<String, Integer> held = Tripwire.findWaiting();
+        pause = new Pause(stuck, where, hotwires, noted, heap.getUsed() >> 20, heap.getMax() >> 20, held);
         StringBuilder out = new StringBuilder(heading + ", at " + Instant.now() + "\n" + describe(threads)
-                + "Memory in use: " + (heap.getUsed() >> 20) + " of " + (heap.getMax() >> 20) + " MB.\n\n");
+                + "Memory in use: " + (heap.getUsed() >> 20) + " of " + (heap.getMax() >> 20) + " MB.\n"
+                + "Threads of off mods waiting for their on: " + held + "\n\n");
         for (ThreadInfo thread : threads) {
             out.append('"').append(thread.getThreadName()).append("\" ").append(thread.getThreadState()).append('\n');
             for (StackTraceElement frame : thread.getStackTrace()) {
@@ -296,7 +307,7 @@ public final class FreezeDump {
         }
 
         Telemetry.setStuck(stuck);
-        if (hotwires || UnclosedGame.isKept()) {
+        if (noted) {
             Telemetry.did("freeze", List.of(where), "stuck", pauseMillis);
         }
         LOGGER.info("[Hotwire] {}; what the game's threads were doing is in {}", heading, file.getFileName());
