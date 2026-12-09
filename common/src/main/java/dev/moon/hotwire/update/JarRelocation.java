@@ -566,8 +566,8 @@ public final class JarRelocation {
             put(into, name, this.makeManifest(manifest, renamed, goingAlong.keySet()));
         } else if (name.endsWith(CLASS_SUFFIX)) {
             ClassWriter writer = new ClassWriter(0);
-            new ClassReader(body).accept(makeNamesOwn(new ClassRemapper(writer, this.remapper), true, () -> { }),
-                    0);
+            new ClassReader(body).accept(makeNamesOwn(new ClassRemapper(writer, this.remapper), true,
+                    !isPlainLibrary(manifest), () -> { }), 0);
             String internal = name.substring(0, name.length() - CLASS_SUFFIX.length());
 
             if (this.pinned.has(internal)) {
@@ -638,7 +638,7 @@ public final class JarRelocation {
         manifest.add("depends", depends);
     }
 
-    private static ClassVisitor makeNamesOwn(ClassVisitor next, boolean own, Runnable routed) {
+    private static ClassVisitor makeNamesOwn(ClassVisitor next, boolean own, boolean jarNames, Runnable routed) {
         return new ClassVisitor(Opcodes.ASM9, next) {
             private String asking = "";
 
@@ -668,7 +668,7 @@ public final class JarRelocation {
                             return;
                         }
                         super.visitMethodInsn(opcode, owner, called, calledDescriptor, isInterface);
-                        if (isNameOf(owner, called, calledDescriptor)) {
+                        if (jarNames && isNameOf(owner, called, calledDescriptor)) {
                             routed.run();
                             super.visitMethodInsn(Opcodes.INVOKESTATIC, LIVE_NAMES, "findOwnName",
                                     "(Ljava/lang/String;)Ljava/lang/String;", false);
@@ -691,7 +691,7 @@ public final class JarRelocation {
         }
         boolean[] asks = new boolean[1];
         ClassWriter writer = new ClassWriter(0);
-        reader.accept(makeNamesOwn(writer, false, () -> asks[0] = true), 0);
+        reader.accept(makeNamesOwn(writer, false, true, () -> asks[0] = true), 0);
         return asks[0] ? writer.toByteArray() : null;
     }
 
@@ -714,6 +714,10 @@ public final class JarRelocation {
             return true;
         }
         return false;
+    }
+
+    private static boolean isPlainLibrary(JsonObject manifest) {
+        return manifest.get("custom") instanceof JsonObject custom && custom.has("fabric-loom:generated");
     }
 
     private static @Nullable String findByName(String owner, String called, String descriptor) {
