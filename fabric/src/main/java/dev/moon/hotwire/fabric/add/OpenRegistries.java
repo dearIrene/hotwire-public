@@ -12,7 +12,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
@@ -26,7 +25,7 @@ public final class OpenRegistries implements AutoCloseable {
 
     private static final String REMAP_COPY = "fabric_prevEntries";
 
-    private static final AtomicInteger DEPTH = new AtomicInteger();
+    private static int depth;
 
     private final List<MappedRegistry<?>> opened = new ArrayList<>();
     private final IdentityHashMap<MappedRegistry<?>, Integer> sizes = new IdentityHashMap<>();
@@ -40,13 +39,15 @@ public final class OpenRegistries implements AutoCloseable {
         return InternedKeys.findIdOf(registry.key()).toString();
     }
 
-    public static boolean isOpen() {
-        return DEPTH.get() > 0;
+    public static synchronized boolean isOpen() {
+        return depth > 0;
     }
 
     public static OpenRegistries open() {
         OpenRegistries open = new OpenRegistries();
-        DEPTH.incrementAndGet();
+        synchronized (OpenRegistries.class) {
+            depth++;
+        }
 
         List<Registry<?>> all = new ArrayList<>();
         all.add(BuiltInRegistries.REGISTRY);
@@ -71,7 +72,9 @@ public final class OpenRegistries implements AutoCloseable {
             return;
         }
         this.closed = true;
-        DEPTH.decrementAndGet();
+        synchronized (OpenRegistries.class) {
+            depth--;
+        }
         List<String> grew = new ArrayList<>();
         for (MappedRegistry<?> registry : this.opened) {
             MappedRegistryAccessor access = (MappedRegistryAccessor) registry;
