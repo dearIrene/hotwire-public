@@ -32,7 +32,8 @@ public final class CarriedMixins {
     private static final String SHADOW = "Lorg/spongepowered/asm/mixin/Shadow;";
     private static final String OVERWRITE = "Lorg/spongepowered/asm/mixin/Overwrite;";
     private static final String INJECTION = "Lorg/spongepowered/asm/mixin/injection/";
-    private static final String MIXIN_EXTRAS = "Lcom/llamalad7/mixinextras/injector/";
+
+    private static final String MIXIN_EXTRAS = "/mixinextras/injector/";
 
     static final String SAVES_WHILE_OFF = " (saves its mod's data while it is off)";
     private static final String VULKAN_BACKEND = "com/mojang/renderpearl/backend/vulkan/";
@@ -156,7 +157,7 @@ public final class CarriedMixins {
         for (List<AnnotationNode> annotations : Arrays.asList(method.visibleAnnotations,
                 method.invisibleAnnotations)) {
             if (annotations != null && annotations.stream().anyMatch(annotation -> annotation.desc.startsWith(INJECTION)
-                    || annotation.desc.startsWith(MIXIN_EXTRAS))) {
+                    || annotation.desc.contains(MIXIN_EXTRAS))) {
                 return true;
             }
         }

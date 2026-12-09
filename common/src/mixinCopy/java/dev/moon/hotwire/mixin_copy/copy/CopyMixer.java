@@ -33,6 +33,7 @@ import org.spongepowered.asm.mixin.throwables.MixinException;
 import org.spongepowered.asm.mixin.transformer.Config;
 import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
 import org.spongepowered.asm.mixin.transformer.ext.extensions.ExtensionClassExporter;
+import org.spongepowered.asm.service.IGlobalPropertyService;
 import org.spongepowered.asm.service.MixinService;
 
 public final class CopyMixer implements Function<Object[], Object[]> {
@@ -40,11 +41,14 @@ public final class CopyMixer implements Function<Object[], Object[]> {
     private static final byte[] ARGS_BYTES = ARGS_PREFIX.getBytes(StandardCharsets.UTF_8);
 
     public static final List<String> EXTENSIONS = List.of("com.llamalad7.mixinextras.MixinExtrasBootstrap",
-            "com.bawnorton.mixinsquared.MixinSquaredBootstrap",
-
-            "gg.essential.lib.mixinextras.MixinExtrasBootstrap");
+            "com.bawnorton.mixinsquared.MixinSquaredBootstrap");
+    private static final String SERVICE_KEY = "MixinExtrasServiceInstance";
+    private static final String EXTRAS_BOOTSTRAP = "MixinExtrasBootstrap";
 
     private boolean booted;
+
+    private List<String> extensions = EXTENSIONS;
+    private @Nullable String running;
     private @Nullable ClassLoader live;
 
     @Override
@@ -66,6 +70,17 @@ public final class CopyMixer implements Function<Object[], Object[]> {
         Map<String, Integer> orders = (Map<String, Integer>) request[15];
         CopyMixinService.setLivePlugins((Function<String, @Nullable Object>) request[16],
                 (BiFunction<String, String, @Nullable Object>) request[17]);
+        if (request.length > 20 && request[19] instanceof List<?> given && !given.isEmpty()) {
+            this.extensions = (List<String>) given;
+            this.running = (String) request[20];
+            List<String> packages = new ArrayList<>();
+            for (String bootstrap : this.extensions) {
+                if (bootstrap.endsWith(EXTRAS_BOOTSTRAP)) {
+                    packages.add(bootstrap.substring(0, bootstrap.length() - EXTRAS_BOOTSTRAP.length()));
+                }
+            }
+            CopyMixinService.setExtras(packages);
+        }
 
         Thread thread = Thread.currentThread();
         ClassLoader context = thread.getContextClassLoader();
@@ -93,9 +108,10 @@ public final class CopyMixer implements Function<Object[], Object[]> {
             if (obfuscation != null) {
                 MixinEnvironment.getDefaultEnvironment().setObfuscationContext(obfuscation);
             }
-            for (String extension : EXTENSIONS) {
+            for (String extension : this.extensions) {
                 bootExtension(extension);
             }
+            checkRunning(this.running);
             bridgeCancellers(this.live);
             this.booted = true;
         }
@@ -372,6 +388,18 @@ public final class CopyMixer implements Function<Object[], Object[]> {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("MixinSquared's cancellers could not be reached from Mixin's copy: " + e,
                     e);
+        }
+    }
+
+    private static void checkRunning(@Nullable String wanted) {
+        if (wanted == null) {
+            return;
+        }
+        IGlobalPropertyService properties = MixinService.getGlobalPropertyService();
+        Object service = properties.getProperty(properties.resolveKey(SERVICE_KEY));
+        String name = service == null ? "none" : service.getClass().getName();
+        if (!name.startsWith(wanted)) {
+            throw new IllegalStateException("Mixin's copy runs the MixinExtras of " + name + ", the game " + wanted);
         }
     }
 

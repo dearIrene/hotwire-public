@@ -1,8 +1,7 @@
 package dev.moon.hotwire.fabric.add;
 
-import com.llamalad7.mixinextras.service.MixinExtrasService;
-import com.llamalad7.mixinextras.service.MixinExtrasServiceImpl;
 import dev.moon.hotwire.jvm.PrivateField;
+import dev.moon.hotwire.rebuild.LaunchedExtras;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Enumeration;
@@ -14,7 +13,6 @@ import org.slf4j.LoggerFactory;
 final class OwnExtras {
     private static final Logger LOGGER = LoggerFactory.getLogger(OwnExtras.class);
     private static final String VERSION = "/mixinextras/service/MixinExtrasVersion.class";
-    private static final PrivateField STARTED = PrivateField.of(MixinExtrasServiceImpl.class, "initialized");
 
     private OwnExtras() {
     }
@@ -29,7 +27,7 @@ final class OwnExtras {
                             .replace('/', '.'), true, OwnExtras.class.getClassLoader());
                     Object latest = version.getField("LATEST").get(null);
                     return (int) version.getMethod("getNumber").invoke(latest)
-                            <= MixinExtrasService.getInstance().getVersion();
+                            <= LaunchedExtras.findActiveVersion().orElse(Integer.MIN_VALUE);
                 }
             }
         } catch (IOException | ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -39,16 +37,21 @@ final class OwnExtras {
     }
 
     static void runOffered(Runnable load) {
-        MixinExtrasServiceImpl service = MixinExtrasService.getInstance();
-        if (!STARTED.get(service, Boolean.class)) {
+        Object service = LaunchedExtras.findActive();
+        if (service == null) {
             load.run();
             return;
         }
-        STARTED.set(service, false);
+        PrivateField started = PrivateField.of(service.getClass(), "initialized");
+        if (!started.get(service, Boolean.class)) {
+            load.run();
+            return;
+        }
+        started.set(service, false);
         try {
             load.run();
         } finally {
-            STARTED.set(service, true);
+            started.set(service, true);
         }
     }
 }

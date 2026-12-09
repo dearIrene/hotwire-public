@@ -17,18 +17,24 @@ import org.objectweb.asm.commons.Remapper;
 
 public final class ExtensionFolder {
     public static final ExtensionFolder NONE = new ExtensionFolder(List.of());
-    private static final String GAME = "com/llamalad7/mixinextras/";
+    private static final String STANDARD = "com/llamalad7/mixinextras/";
     private static final Pattern RELOCATED = Pattern.compile("^(.+/)mixinextras/(.*)$");
 
     private static final String MARK = "mixinextras/";
     private static final byte[] MARK_BYTES = MARK.getBytes(StandardCharsets.UTF_8);
 
+    private final String game;
     private final Set<String> launched;
 
     @SuppressWarnings("ArrayAsKeyOfSetOrMap")
     private final Map<byte[], Optional<byte[]>> folded = Collections.synchronizedMap(new WeakHashMap<>());
 
     public ExtensionFolder(List<String> launched) {
+        this(STANDARD, launched);
+    }
+
+    public ExtensionFolder(String game, List<String> launched) {
+        this.game = game;
         this.launched = Set.copyOf(launched);
     }
 
@@ -41,7 +47,7 @@ public final class ExtensionFolder {
     }
 
     private boolean isLaunched(String prefix) {
-        return prefix.equals(GAME) || this.launched.contains(prefix);
+        return prefix.equals(this.game) || prefix.equals(STANDARD) || this.launched.contains(prefix);
     }
 
     @SuppressWarnings("ReferenceEquality")
@@ -71,7 +77,7 @@ public final class ExtensionFolder {
                     return internalName;
                 }
                 names[0] = true;
-                return GAME + found.group(2);
+                return ExtensionFolder.this.game + found.group(2);
             }
         };
         ClassWriter writer = new ClassWriter(0);

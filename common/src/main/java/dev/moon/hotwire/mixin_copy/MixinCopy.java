@@ -76,6 +76,12 @@ public final class MixinCopy implements AutoCloseable {
     private volatile byte @Nullable [] recipe;
 
     private final List<Path> mixinJars;
+    private volatile List<String> extensions = List.of();
+    private static final String STANDARD_EXTRAS = "com.llamalad7.mixinextras.";
+
+    private static final Set<String> KNOWN_EXTENSIONS = Set.of("com.llamalad7.mixinextras.MixinExtrasBootstrap",
+            "com.bawnorton.mixinsquared.MixinSquaredBootstrap", "gg.essential.lib.mixinextras.MixinExtrasBootstrap");
+    private volatile String running = STANDARD_EXTRAS;
     private final ClassLoader live;
     private final List<String> sharedPackages;
     private final String sessionId;
@@ -195,6 +201,11 @@ public final class MixinCopy implements AutoCloseable {
             digest.update(("entry format " + ENTRY_FORMAT).getBytes(StandardCharsets.UTF_8));
             digest.update(this.side.getBytes(StandardCharsets.UTF_8));
 
+            if (!this.running.equals(STANDARD_EXTRAS) || !KNOWN_EXTENSIONS.containsAll(this.extensions)) {
+                digest.update(("mixinextras " + this.running + " " + String.join(",", this.extensions))
+                        .getBytes(StandardCharsets.UTF_8));
+            }
+
             known = digest.digest();
         } catch (IOException | MixinCopyException | NoSuchAlgorithmException e) {
             known = new byte[0];
@@ -278,6 +289,12 @@ public final class MixinCopy implements AutoCloseable {
         synchronized (BOOTING) {
             this.discard();
         }
+    }
+
+    public void bootWith(List<String> extensions, String running) {
+        this.extensions = List.copyOf(extensions);
+        this.running = running;
+        this.recipe = null;
     }
 
     public void foldInto(ExtensionFolder folding) {
@@ -449,7 +466,8 @@ public final class MixinCopy implements AutoCloseable {
                     List.copyOf(configs), this.sessionId, this.live, this.sharedPackages, this.more,
                     (BiConsumer<String, String>) MixinCopy::log, this.side, decorated.modIds(),
                     decorated.levels(), this.obfuscationContext, this.compatibility, stop, decorated.orders(),
-                    this.livePlugins, this.liveMixins, (Function<String, @Nullable InputStream>) this::findLive});
+                    this.livePlugins, this.liveMixins, (Function<String, @Nullable InputStream>) this::findLive,
+                    this.extensions, this.running});
         } catch (IllegalStateException e) {
             this.discard(copy);
             throw new MixinCopyException(MixinFailures.describe(e), e);

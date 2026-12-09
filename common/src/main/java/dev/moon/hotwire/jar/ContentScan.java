@@ -699,7 +699,7 @@ public final class ContentScan {
             all.addAll(method.invisibleAnnotations);
         }
         all.removeIf(annotation -> !annotation.desc.startsWith("Lorg/spongepowered/asm/mixin/injection/")
-                && !annotation.desc.startsWith("Lcom/llamalad7/mixinextras/"));
+                && !annotation.desc.contains("/mixinextras/"));
         return all;
     }
 

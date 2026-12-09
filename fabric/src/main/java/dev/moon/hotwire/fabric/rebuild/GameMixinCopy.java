@@ -5,6 +5,7 @@ import com.google.gson.Gson;
 import dev.moon.hotwire.add.FailedAddJars;
 import dev.moon.hotwire.mixin_copy.ExtensionFolder;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
+import dev.moon.hotwire.rebuild.LaunchedExtras;
 import dev.moon.hotwire.update.LiveNames;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
@@ -45,12 +46,6 @@ public final class GameMixinCopy {
         shared.addAll(SHARED_WITH_KILT);
         return List.copyOf(shared);
     }
-
-    private static final List<String> EXTENSIONS = List.of("com.llamalad7.mixinextras.MixinExtrasBootstrap",
-            "com.bawnorton.mixinsquared.MixinSquaredBootstrap",
-
-            "gg.essential.lib.mixinextras.MixinExtrasBootstrap");
-
     private GameMixinCopy() {
     }
 
@@ -70,7 +65,12 @@ public final class GameMixinCopy {
                 },
                 FabricLoader.getInstance().getEnvironmentType().name(), decorations,
                 LivePluginShapes::findByPackage, LivePluginShapes::findMixin);
-        copy.foldInto(new ExtensionFolder(findLaunchedExtensions()));
+
+        List<String> bootstraps = LaunchedExtras.findBootstraps(game);
+        String running = LaunchedExtras.findActivePackage();
+        copy.bootWith(bootstraps, running);
+        LOGGER.info("[Hotwire] the game's MixinExtras is {}; Mixin's copy starts {}", running, bootstraps);
+        copy.foldInto(new ExtensionFolder(running.replace('.', '/'), findLaunchedExtensions()));
         LivePluginShapes.bind(mixin);
         copy.remapWith(mixin.findObfuscationContext());
         copy.setLevel(MixinEnvironment.getCompatibilityLevel().name());
@@ -84,7 +84,7 @@ public final class GameMixinCopy {
                 Analyzer.class, CheckClassAdapter.class, Gson.class, ImmutableList.class)) {
             jars.add(findJarOf(type));
         }
-        for (String extension : EXTENSIONS) {
+        for (String extension : LaunchedExtras.findBootstraps(GameMixinCopy.class.getClassLoader())) {
             try {
                 jars.add(findJarOf(Class.forName(extension, false, GameMixinCopy.class.getClassLoader())));
             } catch (ClassNotFoundException absent) {
@@ -95,12 +95,8 @@ public final class GameMixinCopy {
 
     private static List<String> findLaunchedExtensions() {
         List<String> launched = new ArrayList<>();
-        for (String extension : EXTENSIONS) {
-            try {
-                Class.forName(extension, false, GameMixinCopy.class.getClassLoader());
-                launched.add(extension.substring(0, extension.lastIndexOf('.') + 1).replace('.', '/'));
-            } catch (ClassNotFoundException absent) {
-            }
+        for (String pack : LaunchedExtras.findPackages()) {
+            launched.add(pack.replace('.', '/'));
         }
         return launched;
     }

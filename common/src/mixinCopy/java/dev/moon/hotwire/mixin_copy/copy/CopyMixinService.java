@@ -93,7 +93,18 @@ public final class CopyMixinService extends MixinServiceAbstract
             "org.spongepowered.", "org.objectweb.asm.", "com.google.", "com.llamalad7.mixinextras.",
             "com.bawnorton.mixinsquared.", "gg.essential.lib.mixinextras.", "dev.moon.hotwire.mixin_copy.");
 
+    private static volatile List<String> extras = List.of();
+
+    static void setExtras(List<String> packages) {
+        extras = List.copyOf(packages);
+    }
+
     private static boolean isCopyOwn(String name) {
+        for (String prefix : extras) {
+            if (name.startsWith(prefix)) {
+                return true;
+            }
+        }
         for (String prefix : OWN) {
             if (name.startsWith(prefix)) {
                 return true;
