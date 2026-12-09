@@ -5,6 +5,7 @@ import dev.moon.hotwire.rebuild.KnotInternals;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.jspecify.annotations.Nullable;
 
 public final class DisabledJars {
     public static final String SUFFIX = ".disabled";
@@ -25,6 +26,16 @@ public final class DisabledJars {
             throw new IOException(e.getMessage() + " (" + KnotInternals.describeOpenZips(jar) + ")", e);
         }
         return disabled;
+    }
+
+    public static @Nullable Path findNow(Path jar) {
+        if (Files.exists(jar)) {
+            return jar;
+        }
+        String name = String.valueOf(jar.getFileName());
+        Path other = jar.resolveSibling(name.endsWith(SUFFIX) ? name.substring(0, name.length() - SUFFIX.length())
+                : name + SUFFIX);
+        return Files.exists(other) ? other : null;
     }
 
     public static Path rename(Path disabled) throws IOException {

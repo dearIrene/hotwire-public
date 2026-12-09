@@ -50,11 +50,20 @@ final class ModDeletes {
         if (!needing.isEmpty()) {
             return Lang.get("hotwire.delete.needed", name, PlayerMessages.joinNames(needing, this.installed::nameOf));
         }
+
+        Path now = DisabledJars.findNow(jar);
+        if (now == null) {
+            this.dropChanges(id);
+            this.installed.onDeleted(id);
+            GameLog.LOGGER.info("[Hotwire] {} is deleted: {} had already left the mods folder", id, jar.getFileName());
+            return "";
+        }
         String where;
         try {
             if (!this.installed.isDisabledSinceStart(id) && this.installed.isRunningFromFolderJar(id)) {
-                this.readFromCopy(jar);
+                this.readFromCopy(now, jar);
             }
+            jar = now;
             where = JarBin.throwAway(jar);
         } catch (IOException | RuntimeException e) {
             if (!this.disabled.isLeftToTheClose(jar, true)) {
@@ -85,12 +94,12 @@ final class ModDeletes {
         return staying.stream().filter(other -> !Collections.disjoint(graph.getUses(other), going)).sorted().toList();
     }
 
-    private void readFromCopy(Path jar) throws IOException {
+    private void readFromCopy(Path jar, Path onPath) throws IOException {
         Files.createDirectories(this.copies);
-        Path copy = Files.copy(jar, Files.createTempFile(this.copies, "", "-" + jar.getFileName()),
+        Path copy = Files.copy(jar, Files.createTempFile(this.copies, "", "-" + onPath.getFileName()),
                 StandardCopyOption.REPLACE_EXISTING);
         FabricLauncherBase.getLauncher().addToClassPath(copy);
-        KnotInternals.dropFromClassPath(jar);
+        KnotInternals.dropFromClassPath(onPath);
     }
 
     private void dropChanges(String id) {
