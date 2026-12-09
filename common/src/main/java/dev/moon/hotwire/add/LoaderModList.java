@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
@@ -76,6 +77,46 @@ public final class LoaderModList {
     @SuppressWarnings("unchecked")
     public static ModContainerImpl register(Path jar) {
         return register(jar, List.of());
+    }
+
+    @SuppressWarnings("unchecked")
+    public static Runnable putAdapters(Collection<Path> jars) {
+        FabricLoaderImpl loader = FabricLoaderImpl.INSTANCE;
+        Map<String, LanguageAdapter> adapters = Internals.ADAPTERS.get(loader, Map.class);
+        Map<String, Optional<LanguageAdapter>> before = new LinkedHashMap<>();
+        Runnable back = () -> {
+            synchronized (loader) {
+                before.forEach((name, was) -> {
+                    if (was.isPresent()) {
+                        adapters.put(name, was.get());
+                    } else {
+                        adapters.remove(name);
+                    }
+                });
+            }
+        };
+        try {
+            for (Path jar : jars) {
+                for (Map.Entry<String, String> adapter : parse(jar, loader).getLanguageAdapterDefinitions().entrySet()) {
+                    String name = adapter.getKey();
+                    LanguageAdapter had = adapters.get(name);
+                    if (had != null && had.getClass().getName().equals(adapter.getValue())) {
+                        continue;
+                    }
+                    LanguageAdapter made = Class.forName(adapter.getValue(), true,
+                            FabricLauncherBase.getLauncher().getTargetClassLoader()).asSubclass(LanguageAdapter.class)
+                            .getDeclaredConstructor().newInstance();
+                    synchronized (loader) {
+                        before.putIfAbsent(name, Optional.ofNullable(had));
+                        adapters.put(name, made);
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            back.run();
+            throw new IllegalStateException("the loader could not make a language adapter: " + e, e);
+        }
+        return back;
     }
 
     @SuppressWarnings("unchecked")

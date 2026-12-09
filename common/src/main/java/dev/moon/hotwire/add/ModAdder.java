@@ -822,8 +822,6 @@ public final class ModAdder {
         }
         AddUndo undo = new AddUndo();
         for (Part part : parts.values()) {
-            String id = part.jar().manifest().id();
-
             FailedAddJars.remove(part.path());
             FabricLauncherBase.getLauncher().addToClassPath(part.path());
             this.engine.getApplier().getRebuilder().copy().markClassPathChanged();
@@ -832,6 +830,13 @@ public final class ModAdder {
                 FailedAddJars.add(part.path());
                 this.engine.getApplier().getRebuilder().copy().forgetReads();
             });
+        }
+        Result noAdapters = leaving.isEmpty() ? this.putAdapters(parts.values(), name, undo) : null;
+        if (noAdapters != null) {
+            return noAdapters;
+        }
+        for (Part part : parts.values()) {
+            String id = part.jar().manifest().id();
             if (leaving.isEmpty()) {
                 Result failed = this.joinModList(part, undo);
                 if (failed != null) {
@@ -871,6 +876,10 @@ public final class ModAdder {
         }
 
         if (!leaving.isEmpty()) {
+            Result noLateAdapters = this.putAdapters(parts.values(), name, undo);
+            if (noLateAdapters != null) {
+                return noLateAdapters;
+            }
             for (Part part : parts.values()) {
                 Result failed = this.joinModList(part, undo);
                 if (failed != null) {
@@ -1053,6 +1062,16 @@ public final class ModAdder {
             return new Result.Failed(said, failure);
         }
         return new Result.Failed(said, RebuildException.ofRestartOnly(said, failure));
+    }
+
+    private @Nullable Result putAdapters(Collection<Part> parts, String name, AddUndo undo) {
+        try {
+            undo.addUndo(LoaderModList.putAdapters(parts.stream().map(Part::path).toList()));
+            return null;
+        } catch (IllegalStateException e) {
+            LOGGER.error("[Hotwire] {} could not join the loader's mod list", name, e);
+            return new Result.Failed(Lang.get("hotwire.add.list_failed", name, e.getMessage()) + undo.run(), e);
+        }
     }
 
     private @Nullable Result joinModList(Part part, AddUndo undo) {
