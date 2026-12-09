@@ -130,15 +130,19 @@ public final class FieldHolders {
         }
         int[] failed = {0};
         last.instances().forEach((instance, earlier) -> {
-            try {
-                if (holder.instances().get(instance) == null
-                        && putFilled(holder, instance, makeHolder(holder.type())) == null) {
-                    holder.awaiting().put(instance, Boolean.TRUE);
+            if (holder.instances().get(instance) == null) {
+                Object other;
+                try {
+                    other = putFilled(holder, instance, makeHolder(holder.type()));
+                } catch (RuntimeException | LinkageError e) {
+                    if (failed[0]++ == 0) {
+                        LOGGER.info("[Hotwire] the added fields of {} could not all be set up on objects made before"
+                                + " them ({}); those start empty", target.getName(), e.toString());
+                    }
+                    other = null;
                 }
-            } catch (RuntimeException | LinkageError e) {
-                if (failed[0]++ == 0) {
-                    LOGGER.info("[Hotwire] the added fields of {} could not all be set up on objects made before"
-                            + " them ({}); those start empty", target.getName(), e.toString());
+                if (other == null) {
+                    holder.awaiting().put(instance, Boolean.TRUE);
                 }
             }
             saveOffValues(holder, last, instance, earlier);
