@@ -56,13 +56,14 @@ final class AddStart {
 
     @SuppressWarnings("checkstyle:IllegalCatch")
     static CompletableFuture<Map<String, List<String>>> queue(List<String> ids, List<String> grew,
-            CountDownLatch backedOut, ModManifest.Environment side, IntSupplier catchUp,
+            CountDownLatch backedOut, ModManifest.Environment side, IntSupplier entry, IntSupplier catchUp,
             Function<String, @Nullable Class<?>> findLoaded, Set<String> mixed) {
+        List<Runnable> preLaunch = new ArrayList<>();
         List<Runnable> starts = new ArrayList<>();
 
         for (Runnable early : collectEntrypoints(ids, "preLaunch", PreLaunchEntrypoint.class,
                 PreLaunchEntrypoint::onPreLaunch)) {
-            starts.add(() -> {
+            preLaunch.add(() -> {
                 Set<Config> had = Collections.newSetFromMap(new IdentityHashMap<>());
                 had.addAll(Mixins.getConfigs());
                 try {
@@ -80,7 +81,7 @@ final class AddStart {
                     ClientModInitializer::onInitializeClient));
         }
         starts.addAll(YumiStarts.collect(ids, side));
-        LOGGER.info("[Hotwire] the start of {} runs {} entrypoints", ids, starts.size());
+        LOGGER.info("[Hotwire] the start of {} runs {} entrypoints", ids, preLaunch.size() + starts.size());
         CompletableFuture<Map<String, List<String>>> started = new CompletableFuture<>();
 
         GameParts.getHoldWork().runNextAtFrameEdge(() -> {
@@ -101,6 +102,11 @@ final class AddStart {
 
             AddedWords.addFor(ids);
             try {
+                for (Runnable start : preLaunch) {
+                    PixelState.runAsAtStart(start);
+                    HoldFrame.drawIfDue();
+                }
+                int entryNotSetUp = entry.getAsInt();
                 for (Runnable start : starts) {
                     PixelState.runAsAtStart(start);
                     HoldFrame.drawIfDue();
@@ -111,7 +117,7 @@ final class AddStart {
                 libraries.close();
 
                 ResourceReload.takeFailedTwice();
-                int notSetUp = catchUp.getAsInt();
+                int notSetUp = entryNotSetUp + catchUp.getAsInt();
 
                 if (notSetUp > 0) {
                     failed = new IllegalStateException(notSetUp + " objects could not be given the mods' setup"

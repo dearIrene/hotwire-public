@@ -949,7 +949,8 @@ public final class ModAdder {
                 Set<String> mixed = parts.values().stream().flatMap(part -> part.jar().manifest().mixinConfigs()
                         .stream()).map(ModManifest.MixinConfigRef::config).collect(Collectors.toSet());
                 started = this.game.queueEntrypoints(ids, grew, backedOut,
-                        this.engine.getSide(), setUp, this.engine::findLoaded, mixed);
+                        this.engine.getSide(), this.engine.getApplier().getCatchUps()::runFirst, setUp,
+                        this.engine::findLoaded, mixed);
                 hold.releaseGame();
                 Map<String, List<String>> clientStarted = started.get(ENTRYPOINT_WAIT.toMillis(),
                         TimeUnit.MILLISECONDS);

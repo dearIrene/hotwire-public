@@ -41,7 +41,7 @@ public interface AddGame {
     void reloadForAssets(Collection<ModAdder.Part> parts);
 
     CompletableFuture<Map<String, List<String>>> queueEntrypoints(List<String> ids, List<String> grew,
-            CountDownLatch backedOut, ModManifest.Environment side, IntSupplier catchUp,
+            CountDownLatch backedOut, ModManifest.Environment side, IntSupplier entry, IntSupplier catchUp,
             Function<String, @Nullable Class<?>> findLoaded, Set<String> mixed);
 
     List<String> runStartListeners(String id, RegistrationJournal journal);

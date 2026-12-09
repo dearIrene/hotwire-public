@@ -76,8 +76,10 @@ final class RebuildSteps {
                         + " the game runs", new IllegalStateException(String.valueOf(failed))).withBlamed(failed);
             }
         } else {
+            catchUpLater.accept((WaitingCatchUps.First) () -> LiveObjects.replay(prepared, onGameThread,
+                    LiveObjects::isGameEntry));
             catchUpLater.accept(() -> {
-                int later = LiveObjects.replay(prepared, onGameThread);
+                int later = LiveObjects.replay(prepared, onGameThread, type -> !LiveObjects.isGameEntry(type));
                 Games.getNow().drawHoldFrame();
                 Tripwire.releaseComingOn();
                 startStatics(rebuilder, onGameThread);

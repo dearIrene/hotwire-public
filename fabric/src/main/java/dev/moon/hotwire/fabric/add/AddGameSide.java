@@ -51,9 +51,9 @@ public final class AddGameSide implements AddGame {
 
     @Override
     public CompletableFuture<Map<String, List<String>>> queueEntrypoints(List<String> ids, List<String> grew,
-            CountDownLatch backedOut, ModManifest.Environment side, IntSupplier catchUp,
+            CountDownLatch backedOut, ModManifest.Environment side, IntSupplier entry, IntSupplier catchUp,
             Function<String, @Nullable Class<?>> findLoaded, Set<String> mixed) {
-        return AddStart.queue(ids, grew, backedOut, side, catchUp, findLoaded, mixed);
+        return AddStart.queue(ids, grew, backedOut, side, entry, catchUp, findLoaded, mixed);
     }
 
     @Override

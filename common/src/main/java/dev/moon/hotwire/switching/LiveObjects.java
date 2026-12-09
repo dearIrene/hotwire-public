@@ -67,7 +67,7 @@ final class LiveObjects {
         StopPoint.check();
 
         Predicate<Class<?>> alive = makeAliveCheck(rebuilder::getLoadedClasses, game::isKnownAlive);
-        Map<Class<?>, InitHookReplay.Due> hooked = findHooked(prepared);
+        Map<Class<?>, InitHookReplay.Due> hooked = findHooked(prepared, type -> true);
 
         Set<String> remade = new TreeSet<>();
         hooked.forEach((type, due) -> {
@@ -325,9 +325,15 @@ final class LiveObjects {
     }
 
     static int replay(ClassRebuilder.PreparedRebuild prepared, Consumer<Runnable> onGameThread) {
+        return replay(prepared, onGameThread, type -> true);
+    }
+
+    static int replay(ClassRebuilder.PreparedRebuild prepared, Consumer<Runnable> onGameThread,
+            Predicate<Class<?>> which) {
         if (prepared.replayed().isEmpty() && prepared.hooked().isEmpty()) {
             return 0;
         }
+        Map<Class<?>, InitHookReplay.Due> hooked = findHooked(prepared, which);
 
         if (!prepared.replayed().isEmpty()) {
             OffWindowObjects.pruneAll();
@@ -335,13 +341,13 @@ final class LiveObjects {
         SwitchTimes.mark("replay: collection");
         AtomicInteger failed = new AtomicInteger();
         ReplacedStatics.runInOneWalk(onGameThread, () -> {
-            Runnable close = prepared.hooked().isEmpty() ? () -> { } : Games.getNow().openRegistries();
+            Runnable close = hooked.isEmpty() ? () -> { } : Games.getNow().openRegistries();
             try {
-                failed.addAndGet(InitHookRuns.run(findHooked(prepared)));
+                failed.addAndGet(InitHookRuns.run(hooked));
             } finally {
                 close.run();
             }
-            prepared.splits().keySet().forEach(type -> {
+            prepared.splits().keySet().stream().filter(which).forEach(type -> {
                 Set<String> fields = prepared.replayed().get(Type.getInternalName(type));
                 if (fields != null) {
                     failed.addAndGet(OffWindowReplay.run(type, fields));
@@ -352,11 +358,17 @@ final class LiveObjects {
         return failed.get();
     }
 
-    private static Map<Class<?>, InitHookReplay.Due> findHooked(ClassRebuilder.PreparedRebuild prepared) {
+    private static Map<Class<?>, InitHookReplay.Due> findHooked(ClassRebuilder.PreparedRebuild prepared,
+            Predicate<Class<?>> which) {
         Map<Class<?>, InitHookReplay.Due> hooked = new LinkedHashMap<>();
-        prepared.splits().keySet().forEach(type -> Optional.ofNullable(prepared.hooked().get(type.getName()
-                .replace('.', '/'))).ifPresent(due -> hooked.put(type, due)));
+        prepared.splits().keySet().stream().filter(which).forEach(type -> Optional.ofNullable(prepared.hooked()
+                .get(type.getName().replace('.', '/'))).ifPresent(due -> hooked.put(type, due)));
         return hooked;
+    }
+
+    static boolean isGameEntry(Class<?> type) {
+        return type.getName().equals("net.minecraft.client.main.Main")
+                || type.getName().equals("net.minecraft.server.Main");
     }
 
     static void reopenFirst(Set<String> switched, Set<String> onAfter, Predicate<String> tookFrom,
