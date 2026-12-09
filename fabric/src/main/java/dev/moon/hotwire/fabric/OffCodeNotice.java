@@ -14,6 +14,7 @@ import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.redefine.SidecarReflection;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.Owners;
+import dev.moon.hotwire.report.ThreadFrames;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.ModScreen;
 import dev.moon.hotwire.ui.panels.ReopenPanel;
@@ -97,7 +98,8 @@ final class OffCodeNotice {
             return;
         }
         if (ran) {
-            LOGGER.warn("[Hotwire] {} is off, yet its code ran: {}", mod, String.join(" < ", first));
+            LOGGER.warn("[Hotwire] {} is off, yet its code ran: {}", mod, String.join(" < ", first),
+                    ThreadFrames.fromLines(first));
             if (this.reported.add(mod)) {
                 engine.reportAfterSwitch(Lang.get("hotwire.report.file.off_ran", installed.nameOf(mod)),
                         installed.nameOf(mod) + " (" + mod + ") was turned off, and its code ran after: "

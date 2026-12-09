@@ -224,9 +224,13 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
 
     private static void tellSwapProblems(Path lastClose, List<UpdateQueue.Entry> queued) {
         List<String> problems = new ArrayList<>();
+
+        String lastLine = "no log";
         try {
             if (Files.isRegularFile(lastClose)) {
-                problems.addAll(SwapProblems.findInLog(Files.readString(lastClose)));
+                String log = Files.readString(lastClose);
+                problems.addAll(SwapProblems.findInLog(log));
+                lastLine = log.strip().lines().reduce((first, second) -> second).orElse("an empty log");
             }
         } catch (IOException e) {
             LOGGER.debug("[Hotwire] the last close's log could not be read: {}", e.toString());
@@ -237,7 +241,8 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         if (problems.isEmpty() && missed.isEmpty()) {
             return;
         }
-        LOGGER.warn("[Hotwire] the last close did not put everything in place: {}; never tried: {}", problems, missed);
+        LOGGER.warn("[Hotwire] the last close did not put everything in place: {}; never tried: {}; its log ended: {}",
+                problems, missed, lastLine);
         String what = missed.isEmpty() ? Lang.get("hotwire.swap.failed_detail")
                 : Lang.get("hotwire.swap.missed_detail", String.join(", ", missed));
         Notices.show(Notice.ofBad(Lang.get("hotwire.swap.failed_title"), what));

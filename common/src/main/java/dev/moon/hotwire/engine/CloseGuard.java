@@ -1,12 +1,17 @@
 package dev.moon.hotwire.engine;
 
+import dev.moon.hotwire.report.ThreadFrames;
+import dev.moon.hotwire.telemetry.Telemetry;
+import dev.moon.hotwire.telemetry.UnclosedGame;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadInfo;
 import java.lang.management.ThreadMXBean;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,6 +25,9 @@ public final class CloseGuard {
     }
 
     public static void watch(Thread closing, boolean someOff) {
+        if (UnclosedGame.isKept()) {
+            Telemetry.did("close", List.of(), "begun", 0);
+        }
         Thread.ofPlatform().name("hotwire-close").daemon().start(() -> {
             try {
                 long began = System.nanoTime();
@@ -49,7 +57,8 @@ public final class CloseGuard {
                     .map(ThreadInfo::getThreadName).toList();
             if (!someOff) {
                 if (closing.isAlive() || !holding.isEmpty()) {
-                    LOGGER.warn("[Hotwire] the game's close has not ended; what holds it: {}", describe(closing));
+                    LOGGER.warn("[Hotwire] the game's close has not ended; what holds it: {}", describe(closing),
+                            findHolding(closing));
                 }
                 return;
             }
@@ -74,6 +83,18 @@ public final class CloseGuard {
             }
         });
         return out.toString();
+    }
+
+    private static @Nullable ThreadFrames findHolding(Thread closing) {
+        List<StackTraceElement[]> stacks = new ArrayList<>();
+        Thread.getAllStackTraces().forEach((thread, frames) -> {
+            boolean holds = thread.equals(closing) || (!thread.isDaemon() && !thread.getName().equals("DestroyJavaVM")
+                    && !thread.equals(Thread.currentThread()));
+            if (thread.isAlive() && holds) {
+                stacks.add(frames);
+            }
+        });
+        return ThreadFrames.chain(stacks);
     }
 
     static boolean isGivenUp(long waited, long quiet, boolean saving) {

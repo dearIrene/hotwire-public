@@ -52,7 +52,7 @@ public final class FreezeDump {
     private static volatile Runnable saveWorld = () -> { };
     private static final long SAVE_WAIT_MS = 30_000;
 
-    private record Pause(@Nullable StuckThread threads, String where, boolean hotwires, boolean noted, long usedMb,
+    private record Pause(@Nullable ThreadFrames threads, String where, boolean hotwires, boolean noted, long usedMb,
             long maxMb, Map<String, Integer> held) {
     }
 
@@ -241,7 +241,7 @@ public final class FreezeDump {
         return false;
     }
 
-    private static @Nullable StuckThread findStuck(ThreadInfo[] threads) {
+    private static @Nullable ThreadFrames findStuck(ThreadInfo[] threads) {
         ThreadInfo render = null;
         for (ThreadInfo thread : threads) {
             if (thread.getThreadName().equals(RENDER_THREAD)) {
@@ -256,16 +256,16 @@ public final class FreezeDump {
         if (other < 0 && switching != null && (underWay || Games.getNow().isGamePaused())) {
             other = switching.threadId();
         }
-        StuckThread waitedOn = null;
+        ThreadFrames waitedOn = null;
         for (ThreadInfo thread : threads) {
             if (other >= 0 && thread.getThreadId() == other && other != render.getThreadId()) {
-                waitedOn = new StuckThread(thread.getStackTrace(), null);
+                waitedOn = new ThreadFrames(thread.getStackTrace(), null);
             }
         }
-        return new StuckThread(render.getStackTrace(), waitedOn);
+        return new ThreadFrames(render.getStackTrace(), waitedOn);
     }
 
-    private static boolean isHotwires(@Nullable StuckThread threads) {
+    private static boolean isHotwires(@Nullable ThreadFrames threads) {
         long ended = switchEnded;
         boolean shortlyAfter = ended != 0 && (System.nanoTime() - ended) / 1_000_000 <= AFTER_SWITCH_MS;
         if (underWay || Games.getNow().isGamePaused() || shortlyAfter) {
@@ -283,7 +283,7 @@ public final class FreezeDump {
         dumped = true;
         ThreadInfo[] threads = ManagementFactory.getThreadMXBean().dumpAllThreads(true, true);
         MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
-        StuckThread stuck = findStuck(threads);
+        ThreadFrames stuck = findStuck(threads);
         String where = stuck == null ? "" : stuck.getGroup();
         boolean hotwires = isHotwires(stuck);
         boolean noted = hotwires || UnclosedGame.isKept();

@@ -103,8 +103,14 @@ public final class SwapAtClose {
             this.started = true;
 
             if (swapper.waitFor(STARTED_MILLIS, TimeUnit.MILLISECONDS)) {
-                LOGGER.warn("[Hotwire] the swapper ended at once (exit {}); queued updates go in as the game closes",
-                        swapper.exitValue());
+                String said;
+                try {
+                    said = Files.readString(this.folders.swapperLog()).strip().lines().findFirst().orElse("nothing");
+                } catch (IOException e) {
+                    said = "nothing that could be read";
+                }
+                LOGGER.warn("[Hotwire] the swapper ended at once (exit {}, saying {}); queued updates go in as the"
+                        + " game closes", swapper.exitValue(), said);
                 this.swapInProcess();
                 return;
             }
