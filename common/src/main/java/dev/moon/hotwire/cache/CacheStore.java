@@ -309,6 +309,10 @@ public final class CacheStore {
     }
 
     private void writeLocked(boolean trimming) {
+        withInterruptAside(() -> this.writeLockedNow(trimming));
+    }
+
+    private void writeLockedNow(boolean trimming) {
         synchronized (this.lock) {
             if (!trimming && this.pending.isEmpty() && !this.used) {
                 return;
@@ -339,6 +343,10 @@ public final class CacheStore {
     }
 
     public void clear() {
+        withInterruptAside(this::clearNow);
+    }
+
+    private void clearNow() {
         synchronized (this.writing) {
             try (FileChannel lockFile = FileChannel.open(this.folder.resolve(this.kind + ".lock"),
                     StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
@@ -560,6 +568,28 @@ public final class CacheStore {
     }
 
     private byte @Nullable [] readRaw(Place place) {
+        boolean interrupted = Thread.interrupted();
+        try {
+            return this.readRawNow(place);
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private static void withInterruptAside(Runnable work) {
+        boolean interrupted = Thread.interrupted();
+        try {
+            work.run();
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private byte @Nullable [] readRawNow(Place place) {
         try {
             FileChannel pack = this.packs.get(place.pack());
             if (pack == null) {
@@ -588,6 +618,7 @@ public final class CacheStore {
             raw.flip().get(out);
             return out;
         } catch (IOException | RuntimeException e) {
+            this.packs.values().removeIf(pack -> !pack.isOpen());
             return null;
         }
     }
