@@ -103,6 +103,9 @@ import dev.moon.hotwire.switching.Progress;
 import dev.moon.hotwire.switching.SwitchApplier;
 import dev.moon.hotwire.switching.SwitchHistory;
 import dev.moon.hotwire.switching.SwitchTimes;
+import dev.moon.hotwire.telemetry.ProblemSender;
+import dev.moon.hotwire.telemetry.Telemetry;
+import dev.moon.hotwire.telemetry.UnclosedGame;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notice;
 import dev.moon.hotwire.ui.notices.Notices;
@@ -119,6 +122,7 @@ import java.lang.instrument.Instrumentation;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -126,6 +130,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
@@ -409,6 +414,11 @@ final class EngineStart {
         return colon < 0 ? key : key.substring(0, colon);
     }
 
+    private static String findVersion(FabricLoader loader, String id) {
+        return loader.getModContainer(id).map(mod -> mod.getMetadata().getVersion().getFriendlyString())
+                .orElse("unknown");
+    }
+
     @SuppressWarnings("ThreadPriorityCheck")
     static HotwireEngine start(Early early) throws IOException {
         FabricLoader loader = FabricLoader.getInstance();
@@ -419,6 +429,35 @@ final class EngineStart {
         laps.endLap("read the installed mods");
         Progress progress = new Progress();
         LoggedFaults.install();
+
+        ProblemSender problems = new ProblemSender(settings::isSendProblemsOn, settings::isSendProblemsAsked,
+                settings::answerSendProblems, loader.isModLoaded("hotwire-harness"));
+        Path dry = System.getProperty("hotwire.telemetry.dry") == null ? null
+                : gameDir.resolve("hotwire/telemetry-dry.jsonl");
+        if (dry != null) {
+            problems.askInTests();
+        }
+        Consumer<String> told = event -> {
+                    problems.accept(event);
+                    if (dry != null) {
+                        try {
+                            Files.writeString(dry, event + System.lineSeparator(), StandardOpenOption.CREATE,
+                                    StandardOpenOption.APPEND);
+                        } catch (IOException e) {
+                        }
+                    }
+                };
+        Telemetry.install(Map.of("hotwire", findVersion(loader, "hotwire"), "minecraft",
+                findVersion(loader, "minecraft"), "loader", "fabric", "fabricloader",
+                findVersion(loader, "fabricloader"), "java", Runtime.version().toString(), "os",
+                System.getProperty("os.name", ""), "heap_mb",
+                Long.toString(Runtime.getRuntime().maxMemory() >> 20)),
+                id -> id == null ? null : loader.getModContainer(id)
+                        .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(null),
+                () -> loader.getAllMods().stream().map(mod -> mod.getMetadata().getId() + "@"
+                        + mod.getMetadata().getVersion().getFriendlyString()).sorted().toList(),
+                told);
+        UnclosedGame.start(gameDir.resolve("hotwire/unclosed.json"), told);
         GameReports reports = new GameReports(installed::nameOf, new MachineDetails());
         UpdateFolders folders = InstanceFolder.findUpdateFolders(ModsFolder.find(loader));
         UpdateQueue queue = new UpdateQueue(folders.queueFile());
@@ -555,6 +594,8 @@ final class EngineStart {
         CrashReports.watch(engine.getTasks(), engine.getZips());
         engine.getTasks().run("Prism's notes", PrismIndex::putBackUnused);
         laps.endLap("crash guards and notices");
+        HotwireEngine made = engine;
+        problems.setOutdated(() -> !made.findNewerHotwire().isEmpty());
         return engine;
     }
 

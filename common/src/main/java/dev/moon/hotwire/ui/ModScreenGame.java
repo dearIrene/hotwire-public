@@ -260,6 +260,13 @@ public interface ModScreenGame {
     default void markChoicesMade() {
     }
 
+    default boolean isSendProblemsDue() {
+        return false;
+    }
+
+    default void answerSendProblems(boolean yes) {
+    }
+
     default String findDescription(String id) {
         return "";
     }
@@ -323,5 +330,8 @@ public interface ModScreenGame {
     }
 
     default void closeGame() {
+    }
+
+    default void runSoon(Runnable work) {
     }
 }

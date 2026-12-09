@@ -35,6 +35,7 @@ import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.switching.PlayerMessages;
 import dev.moon.hotwire.switching.Progress;
 import dev.moon.hotwire.switching.SwitchHistory;
+import dev.moon.hotwire.telemetry.ProblemSender;
 import dev.moon.hotwire.ui.AddMode;
 import dev.moon.hotwire.ui.AddPreview;
 import dev.moon.hotwire.ui.CacheHost;
@@ -557,6 +558,19 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     }
 
     @Override
+    public boolean isSendProblemsDue() {
+        return ProblemSender.isOffered() && !this.settings.isSendProblemsAsked(ProblemSender.WORDING);
+    }
+
+    @Override
+    public void answerSendProblems(boolean yes) {
+        ProblemSender sender = ProblemSender.get();
+        if (sender != null) {
+            sender.answer(yes);
+        }
+    }
+
+    @Override
     public void playSound(LoadingScreen.Cue cue, float pitch) {
         if (!this.settings.isSoundOn()) {
             return;
@@ -973,6 +987,11 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     @Override
     public String report() {
         return this.zips.writeAsked(Lang.get("hotwire.report.file.asked"), "The player asked for a report.");
+    }
+
+    @Override
+    public void runSoon(Runnable work) {
+        Games.getNow().runSoon(work);
     }
 
     @Override

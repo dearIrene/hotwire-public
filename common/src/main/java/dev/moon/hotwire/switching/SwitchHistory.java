@@ -2,6 +2,7 @@ package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.config.JsonFile;
 import dev.moon.hotwire.plan.SwitchPlan;
+import dev.moon.hotwire.telemetry.Telemetry;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -66,6 +67,7 @@ public final class SwitchHistory {
     public void recordDone(ModSwitcher.Result result, Cause cause, String by) {
         if (result instanceof ModSwitcher.Result.Done done) {
             boolean off = done.plan().direction() == SwitchPlan.Direction.OFF;
+            Telemetry.did(off ? "off" : "on", done.plan().order(), cause.name(), done.millis());
             this.record(done.plan().order(), off, System.currentTimeMillis(), cause, by);
 
             if (cause != Cause.UPDATE && cause != Cause.ANTI_CRASH) {

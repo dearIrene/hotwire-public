@@ -2,6 +2,7 @@ package dev.moon.hotwire.ui.pages;
 
 import dev.moon.hotwire.config.SettingOption;
 import dev.moon.hotwire.config.SettingsSection;
+import dev.moon.hotwire.telemetry.ProblemSender;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.widgets.Kit;
 import dev.moon.hotwire.ui.widgets.Line;
@@ -18,6 +19,7 @@ import java.util.function.Consumer;
 import java.util.function.ObjIntConsumer;
 
 public final class SettingsPage {
+    public static final String PRIVACY = "hotwire:privacy";
     public static final String DISCORD = "https://discord.gg/NR5cSrvSDA";
 
     public final Part part;
@@ -41,7 +43,10 @@ public final class SettingsPage {
     static Part makeDiscordLine(Consumer<String> openLink) {
         return Kit.row(Kit.dim(Lang.get("hotwire.settings.question")), Kit.row(Kit.text(
                 Lang.get("hotwire.settings.discord"), Palette.ACCENT)).press((button, modifiers) ->
-                openLink.accept(DISCORD)), Kit.space()).gap(4);
+                openLink.accept(DISCORD)), Kit.space(),
+
+                ProblemSender.isOffered() ? Kit.row(Kit.text(Lang.get("hotwire.problems.policy"), Palette.ACCENT))
+                        .press((button, modifiers) -> openLink.accept(PRIVACY)) : Kit.space()).gap(4);
     }
 
     public void set(List<SettingsSection> sections) {

@@ -1,0 +1,358 @@
+package dev.moon.hotwire.telemetry;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
+
+public final class Telemetry {
+    static final int SESSION_CAP = 20;
+    private static final int FRAMES = 30;
+    private static final int CAUSES = 4;
+    private static final int MODS = 8;
+    private static final int DID = 30;
+    private static final int TRAIL = 50;
+    private static final int VALUE = 400;
+    private static final int ITEMS = 24;
+    private static final String BLANK = "\u2026";
+
+    private static final Pattern PARTS = Pattern.compile("[\\s,\\[\\]{}()=;<>|\"']+");
+
+    private static final Pattern NUMBER = Pattern.compile("-?[0-9]+(\\.[0-9]+)?(ms|s|MB|KB|%|x)?");
+
+    private static final Pattern MADE_NAME = Pattern.compile(
+            "(method|class|field|comp)_[0-9]+|lambda\\$.*|true|false|null|off|on");
+    private static final String LAST = "([A-Za-z0-9_$]*[A-Z$][A-Za-z0-9_$]{3,}|(method|class|field|comp)_[0-9]+)"
+            + "([#:]{1,2}[A-Za-z0-9_$<>]+)?(/0x[0-9a-f]+)?";
+
+    private static final Pattern DOTTED = Pattern.compile("L?([a-z][a-z0-9_]*\\.)+" + LAST);
+
+    private static final Pattern SLASHED = Pattern.compile(
+            "L?(net|com|org|dev|io|me|ca|de|gg|java|javax|jdk|sun|it|eu|fr|uk|team|xyz|tv)/([a-z][a-z0-9_]*/)+"
+                    + LAST);
+
+    private static final long START = System.nanoTime();
+
+    private static final Deque<String> DONE = new ArrayDeque<>();
+
+    private static final Deque<Object[]> SAID = new ArrayDeque<>();
+
+    private static final Map<String, Count> COUNTS = new ConcurrentHashMap<>();
+    private static final AtomicInteger MADE = new AtomicInteger();
+    private static volatile @Nullable Setup setup;
+
+    private record Setup(Map<String, String> tags, UnaryOperator<@Nullable String> versionOf,
+            Supplier<List<String>> allMods, Consumer<String> to) {
+    }
+
+    private record Count(AtomicLong calls, long firstNanos) {
+    }
+
+    private Telemetry() {
+    }
+
+    public static void install(Map<String, String> tags, UnaryOperator<@Nullable String> versionOf,
+            Supplier<List<String>> allMods, Consumer<String> to) {
+        setup = new Setup(Map.copyOf(tags), versionOf, allMods, to);
+    }
+
+    public static void did(String kind, Collection<String> mods, String outcome, long millis) {
+        String line = (System.nanoTime() - START) / 1_000_000_000L + "s " + kind + ' ' + outcome + ' ' + millis + "ms "
+                + String.join(",", mods);
+        synchronized (DONE) {
+            if (DONE.size() == DID) {
+                DONE.removeFirst();
+            }
+            DONE.addLast(line);
+        }
+        UnclosedGame.begin();
+    }
+
+    static @Nullable String writeUnclosed() {
+        Setup now = setup;
+        if (now == null) {
+            return null;
+        }
+        String last;
+        synchronized (DONE) {
+            last = DONE.isEmpty() ? "" : DONE.getLast();
+        }
+
+        String[] parts = last.split(" ", 5);
+        String what = parts.length < 5 ? last : parts[1] + ' ' + parts[2] + ' ' + parts[4];
+        String kind = "[Hotwire] the last game ended without closing, after " + what;
+        return write(now, "dev.moon.hotwire.telemetry.UnclosedGame", "ERROR", kind, kind, List.of(), null, 1, 0);
+    }
+
+    public static void trail(String level, String pattern, Object @Nullable [] values) {
+        if (setup == null) {
+            return;
+        }
+        Object[] line = new Object[2 + (values == null ? 0 : values.length)];
+        line[0] = level;
+        line[1] = pattern;
+        for (int at = 2; at < line.length; at++) {
+            line[at] = keep(values[at - 2]);
+        }
+        synchronized (SAID) {
+            if (SAID.size() == TRAIL) {
+                SAID.removeFirst();
+            }
+            SAID.addLast(line);
+        }
+        UnclosedGame.touch();
+    }
+
+    private static @Nullable Object keep(@Nullable Object value) {
+        if (value instanceof String || value instanceof Number || value instanceof Boolean) {
+            return value;
+        }
+        if (value instanceof Class<?> type) {
+            return type.getName();
+        }
+        if (value instanceof Enum<?> named) {
+            return named.name();
+        }
+
+        Iterable<?> items = value instanceof Collection<?> many ? many
+                : value instanceof Object[] many ? java.util.Arrays.asList(many) : null;
+        if (items == null) {
+            return null;
+        }
+        StringBuilder out = new StringBuilder();
+        int count = 0;
+        try {
+            for (Object item : items) {
+                if (++count > ITEMS) {
+                    break;
+                }
+                Object kept = item instanceof String || item instanceof Number || item instanceof Boolean ? item
+                        : item instanceof Class<?> type ? type.getName()
+                        : item instanceof Enum<?> named ? named.name() : null;
+                out.append(count == 1 ? "" : ", ").append(kept == null ? BLANK : kept);
+            }
+        } catch (RuntimeException e) {
+        }
+        return out.toString();
+    }
+
+    private static boolean isSafe(Setup now, String word) {
+        return NUMBER.matcher(word).matches() || MADE_NAME.matcher(word).matches()
+                || DOTTED.matcher(word).matches() || SLASHED.matcher(word).matches()
+                || now.versionOf().apply(word) != null;
+    }
+
+    private static String tidy(Setup now, @Nullable Object value) {
+        Object kept = keep(value);
+        if (kept == null) {
+            return BLANK;
+        }
+        String text = kept.toString();
+        if (text.length() > VALUE) {
+            text = text.substring(0, VALUE);
+        }
+        StringBuilder out = new StringBuilder(text.length());
+        boolean blanked = false;
+        for (String word : PARTS.split(text, -1)) {
+            if (word.isEmpty()) {
+                continue;
+            }
+            boolean safe = isSafe(now, word);
+            if (safe || !blanked) {
+                out.append(out.isEmpty() ? "" : " ").append(safe ? word : BLANK);
+            }
+            blanked = !safe;
+        }
+        return out.toString();
+    }
+
+    private static String fill(Setup now, String pattern, Object @Nullable [] values, int from) {
+        StringBuilder out = new StringBuilder(pattern.length() + 64);
+        int value = from;
+        int at = 0;
+        for (int hole = pattern.indexOf("{}"); hole >= 0; hole = pattern.indexOf("{}", at)) {
+            out.append(pattern, at, hole).append(values != null && value < values.length
+                    ? tidy(now, values[value]) : BLANK);
+            value++;
+            at = hole + 2;
+        }
+        return out.append(pattern, at, pattern.length()).toString();
+    }
+
+    public static void note(String logger, String level, @Nullable String pattern, Object @Nullable [] values,
+            @Nullable Throwable thrown) {
+        Setup now = setup;
+        if (now == null) {
+            return;
+        }
+        String kind = pattern == null ? "a line without a pattern" : pattern;
+        Count count = COUNTS.computeIfAbsent(logger + '\n' + kind, key -> new Count(new AtomicLong(),
+                System.nanoTime()));
+        long calls = count.calls().incrementAndGet();
+        if (!isTold(calls) || MADE.incrementAndGet() > SESSION_CAP) {
+            return;
+        }
+        now.to().accept(write(now, logger, level, kind, pattern == null ? kind : fill(now, pattern, values, 0),
+                findMods(now, values), thrown, calls,
+                (System.nanoTime() - count.firstNanos()) / 1_000_000_000L));
+    }
+
+    static boolean isTold(long calls) {
+        long at = 1;
+        while (at < calls) {
+            at *= 10;
+        }
+        return at == calls;
+    }
+
+    private static List<String> findMods(Setup now, Object @Nullable [] values) {
+        List<String> mods = new ArrayList<>();
+        if (values == null) {
+            return mods;
+        }
+        for (Object value : values) {
+            Object kept = keep(value);
+            if (kept instanceof String words) {
+                for (String id : PARTS.split(words, -1)) {
+                    String version = id.isEmpty() || mods.size() >= MODS ? null : now.versionOf().apply(id);
+                    if (version != null && !mods.contains(id + "@" + version)) {
+                        mods.add(id + "@" + version);
+                    }
+                }
+            }
+        }
+        return mods;
+    }
+
+    private static String write(Setup now, String logger, String level, String kind, String said, List<String> mods,
+            @Nullable Throwable thrown, long calls, long seconds) {
+        StringBuilder json = new StringBuilder(1024);
+        json.append("{\"event_id\":\"").append(UUID.randomUUID().toString().replace("-", ""))
+                .append("\",\"timestamp\":").append(System.currentTimeMillis() / 1000)
+                .append(",\"platform\":\"java\",\"level\":\"").append(level.equals("ERROR") ? "error" : "warning")
+                .append("\",\"logger\":");
+        quote(json, logger);
+        json.append(",\"release\":");
+        quote(json, "hotwire@" + now.tags().getOrDefault("hotwire", "unknown"));
+        json.append(",\"message\":{\"formatted\":");
+        quote(json, said);
+        json.append("},\"fingerprint\":[");
+        quote(json, logger);
+        json.append(',');
+        quote(json, kind);
+        if (thrown != null) {
+            Throwable root = thrown;
+            for (int deep = 0; deep < 16 && root.getCause() != null; deep++) {
+                root = root.getCause();
+            }
+            json.append(',');
+            quote(json, root.getClass().getName());
+        }
+        json.append("],\"tags\":{");
+        now.tags().forEach((name, value) -> {
+            quote(json, name);
+            json.append(':');
+            quote(json, value);
+            json.append(',');
+        });
+        json.append("\"flood\":\"").append(calls >= 10).append("\",\"mods\":");
+        quote(json, String.join(",", mods));
+        json.append("},\"extra\":{\"calls\":").append(calls).append(",\"seconds\":").append(seconds)
+                .append(",\"did\":");
+        List<String> done;
+        synchronized (DONE) {
+            done = List.copyOf(DONE);
+        }
+        writeList(json, done);
+        List<String> trail = new ArrayList<>();
+        synchronized (SAID) {
+            for (Object[] line : SAID) {
+                trail.add(line[0] + " " + fill(now, (String) line[1], line, 2));
+            }
+        }
+        json.append(",\"trail\":");
+        writeList(json, trail);
+        json.append(",\"modlist\":");
+        writeList(json, now.allMods().get());
+        json.append('}');
+        if (thrown != null) {
+            json.append(",\"exception\":{\"values\":[");
+            writeThrown(json, now, thrown);
+            json.append("]}");
+        }
+        return json.append('}').toString();
+    }
+
+    private static void writeThrown(StringBuilder json, Setup now, Throwable thrown) {
+        List<Throwable> chain = new ArrayList<>();
+        for (Throwable at = thrown; at != null && chain.size() < CAUSES && !chain.contains(at); at = at.getCause()) {
+            chain.add(at);
+        }
+        for (int cause = chain.size() - 1; cause >= 0; cause--) {
+            json.append("{\"type\":");
+            quote(json, chain.get(cause).getClass().getName());
+            json.append(",\"value\":");
+            quote(json, tidy(now, chain.get(cause).getMessage()));
+            json.append(",\"stacktrace\":{\"frames\":[");
+            StackTraceElement[] frames = chain.get(cause).getStackTrace();
+            for (int frame = Math.min(frames.length, FRAMES) - 1; frame >= 0; frame--) {
+                json.append("{\"module\":");
+                quote(json, frames[frame].getClassName());
+                json.append(",\"function\":");
+                quote(json, frames[frame].getMethodName());
+                json.append(frame == 0 ? "}" : "},");
+            }
+            json.append(cause == 0 ? "]}}" : "]}},");
+        }
+    }
+
+    private static void writeList(StringBuilder json, List<String> items) {
+        json.append('[');
+        for (int at = 0; at < items.size(); at++) {
+            if (at > 0) {
+                json.append(',');
+            }
+            quote(json, items.get(at));
+        }
+        json.append(']');
+    }
+
+    private static void quote(StringBuilder json, String text) {
+        json.append('"');
+        for (int at = 0; at < text.length(); at++) {
+            char letter = text.charAt(at);
+            if (letter == '"' || letter == '\\') {
+                json.append('\\').append(letter);
+            } else if (letter < ' ') {
+                json.append(String.format("\\u%04x", (int) letter));
+            } else {
+                json.append(letter);
+            }
+        }
+        json.append('"');
+    }
+
+    static void reset() {
+        COUNTS.clear();
+        MADE.set(0);
+        synchronized (DONE) {
+            DONE.clear();
+        }
+        synchronized (SAID) {
+            SAID.clear();
+        }
+        UnclosedGame.reset();
+        setup = null;
+    }
+}

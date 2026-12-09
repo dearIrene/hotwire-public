@@ -1,0 +1,99 @@
+package dev.moon.hotwire.telemetry;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import org.jspecify.annotations.Nullable;
+
+public final class UnclosedGame {
+    private static final long SETTLE_MILLIS = 1000;
+    private static final AtomicBoolean WAITING = new AtomicBoolean();
+    private static volatile @Nullable Path file;
+    private static volatile boolean begun;
+    private static volatile @Nullable ScheduledExecutorService writer;
+
+    private UnclosedGame() {
+    }
+
+    public static void start(Path kept, Consumer<String> to) {
+        try {
+            if (Files.exists(kept)) {
+                String event = Files.readString(kept, StandardCharsets.UTF_8);
+                Files.delete(kept);
+                if (!event.isBlank()) {
+                    to.accept(event.strip());
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+        }
+        file = kept;
+        Runtime.getRuntime().addShutdownHook(new Thread(UnclosedGame::close, "hotwire-unclosed-close"));
+    }
+
+    static void begin() {
+        begun = true;
+        touch();
+    }
+
+    static void touch() {
+        if (!begun || file == null || !WAITING.compareAndSet(false, true)) {
+            return;
+        }
+        ScheduledExecutorService now = writer;
+        if (now == null) {
+            synchronized (UnclosedGame.class) {
+                now = writer;
+                if (now == null) {
+                    ScheduledThreadPoolExecutor made = new ScheduledThreadPoolExecutor(1, work -> {
+                        Thread thread = new Thread(work, "hotwire-unclosed");
+                        thread.setDaemon(true);
+                        return thread;
+                    });
+                    writer = made;
+                    now = made;
+                }
+            }
+        }
+
+        ScheduledFuture<?> unused = now.schedule(UnclosedGame::write, SETTLE_MILLIS, TimeUnit.MILLISECONDS);
+    }
+
+    private static void write() {
+        WAITING.set(false);
+        Path kept = file;
+        String event = Telemetry.writeUnclosed();
+        if (kept == null || event == null) {
+            return;
+        }
+        try {
+            Files.createDirectories(kept.getParent());
+            Files.writeString(kept, event, StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException e) {
+        }
+    }
+
+    static void close() {
+        begun = false;
+        Path kept = file;
+        file = null;
+        try {
+            if (kept != null) {
+                Files.deleteIfExists(kept);
+            }
+        } catch (IOException | RuntimeException e) {
+        }
+    }
+
+    static void reset() {
+        begun = false;
+        file = null;
+        WAITING.set(false);
+    }
+}

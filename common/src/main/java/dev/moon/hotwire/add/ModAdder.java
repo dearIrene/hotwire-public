@@ -30,6 +30,7 @@ import dev.moon.hotwire.switching.PlayerMessages;
 import dev.moon.hotwire.switching.SwitchApplier;
 import dev.moon.hotwire.switching.SwitchTimes;
 import dev.moon.hotwire.switching.UnloadedDryRun;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.AddMode;
 import dev.moon.hotwire.ui.AddPreview;
 import dev.moon.hotwire.ui.Lang;
@@ -768,7 +769,12 @@ public final class ModAdder {
             Function<Set<String>, @Nullable String> beforeOn) {
         InitHookRuns.setSaidBefore(true);
         try {
-            return this.addJars(jarPaths, nameOf, leaving, beforeOn);
+            long began = System.nanoTime();
+            Result result = this.addJars(jarPaths, nameOf, leaving, beforeOn);
+
+            Telemetry.did("add", result instanceof Result.Added added ? added.ids() : List.of(),
+                    result.getClass().getSimpleName(), (System.nanoTime() - began) / 1_000_000);
+            return result;
         } finally {
             InitHookRuns.setSaidBefore(false);
 

@@ -10,6 +10,7 @@ import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.RegistrationJournal;
 import dev.moon.hotwire.report.Causes;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -845,6 +846,10 @@ public final class ModSwitcher {
         try {
             Result result = this.runTold(plan, theirs);
             done = result instanceof Result.Done;
+            if (!done) {
+                Telemetry.did(plan.direction() == SwitchPlan.Direction.OFF ? "off" : "on", plan.order(),
+                        result.getClass().getSimpleName(), 0);
+            }
             return result;
         } finally {
             this.lifecycle.finishSwitch(plan, done, this::isOn);
