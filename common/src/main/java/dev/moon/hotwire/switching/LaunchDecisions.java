@@ -38,6 +38,7 @@ final class LaunchDecisions {
     private final Map<String, Optional<byte[]>> read = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> listed = new ConcurrentHashMap<>();
     private final Map<String, Boolean> transforms = new ConcurrentHashMap<>();
+    private final Map<String, Set<String>> texts = new ConcurrentHashMap<>();
     private final Map<String, Boolean> firstOnly = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> unlisted = new ConcurrentHashMap<>();
 
@@ -153,7 +154,8 @@ final class LaunchDecisions {
             boolean ownerOff = owner != null && !on.test(owner);
             try {
                 trimmed.put(config, ConfigTrim.repeatDecisions(bytes, this.game.getSide(), choose, decided, elsewhere,
-                        name -> !ownerOff && this.isPluginRetained(name, bytes, own, decided, elsewhere, asked, live),
+                        name -> !ownerOff && this.isPluginRetained(name, bytes, own, decided, elsewhere, asked, live,
+                                on),
                         name -> live));
                 repeated++;
                 String refmap = ConfigTrim.readRefmapOf(bytes);
@@ -332,9 +334,11 @@ final class LaunchDecisions {
     }
 
     private boolean isPluginRetained(String plugin, byte[] config, Set<String> listed, Set<String> applied,
-            Predicate<String> elsewhere, Set<String> asked, boolean live) {
+            Predicate<String> elsewhere, Set<String> asked, boolean live, Predicate<String> on) {
         boolean retained = this.transforms.computeIfAbsent(plugin,
-                name -> PluginShape.transforms(name, this::readClass));
+                name -> PluginShape.transforms(name, this::readClass))
+                || this.texts.computeIfAbsent(plugin, name -> PluginShape.findTexts(name, this::readClass)).stream()
+                        .anyMatch(text -> on.test(text) != this.onAtLaunch.contains(text));
         if (retained && !live) {
             asked.addAll(listed);
             String prefix = ConfigTrim.readPackageOf(config);

@@ -1,6 +1,7 @@
 package dev.moon.hotwire.jar;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -9,6 +10,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
@@ -52,6 +54,28 @@ public final class PluginShape {
             at = node.superName;
         }
         return false;
+    }
+
+    public static Set<String> findTexts(String plugin, Function<String, byte @Nullable []> bytesOf) {
+        Set<String> texts = new HashSet<>();
+        String at = plugin.replace('.', '/');
+        for (int depth = 0; depth < 8 && at != null && !at.startsWith("java/")
+                && !at.startsWith("org/spongepowered/"); depth++) {
+            byte[] bytes = bytesOf.apply(at);
+            if (bytes == null) {
+                break;
+            }
+            ClassNode node = ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            for (MethodNode method : node.methods) {
+                for (AbstractInsnNode insn : method.instructions) {
+                    if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String text) {
+                        texts.add(text);
+                    }
+                }
+            }
+            at = node.superName;
+        }
+        return texts;
     }
 
     public static boolean isReshapingFirstOnly(String plugin, Function<String, byte @Nullable []> bytesOf) {
