@@ -354,7 +354,12 @@ final class ChangedStatics {
         IdentityHashMap<Object, Object> replaced = new IdentityHashMap<>();
         for (Map.Entry<String, String> entry : statics.entrySet()) {
             try {
-                Field field = type.getDeclaredField(entry.getKey());
+                Field field = findField(type, entry.getKey());
+                if (field == null) {
+                    LOGGER.debug("[Hotwire] {}.{} is held nowhere now; no static to make again", type.getName(),
+                            entry.getKey());
+                    continue;
+                }
 
                 if (!Modifier.isStatic(field.getModifiers())) {
                     LOGGER.debug("[Hotwire] {}.{} is an instance field; no static to make again", type.getName(),
@@ -408,6 +413,24 @@ final class ChangedStatics {
         }
         ReplacedStatics.swap(replaced);
         return failed;
+    }
+
+    static @Nullable Field findField(Class<?> type, String name) {
+        try {
+            return type.getDeclaredField(name);
+        } catch (NoSuchFieldException notOwn) {
+            Class<?> holder = FieldHolders.findHolderClassOf(type);
+            if (holder == null) {
+                return null;
+            }
+            try {
+                Field held = holder.getDeclaredField(name);
+                FieldHolders.startStatics(type);
+                return held;
+            } catch (NoSuchFieldException notHeld) {
+                return null;
+            }
+        }
     }
 
     private static void addInner(ClassNode now, FieldInsnNode put, InsnList slice) {
