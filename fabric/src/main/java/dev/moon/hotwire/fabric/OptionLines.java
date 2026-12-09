@@ -2,7 +2,6 @@ package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.config.AtomicFiles;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -26,7 +25,7 @@ public final class OptionLines {
             return lines;
         }
         try {
-            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+            for (String line : AtomicFiles.readAllLines(file)) {
                 int colon = line.indexOf(':');
                 if (colon > 0) {
                     lines.putIfAbsent(line.substring(0, colon), line);
@@ -53,7 +52,7 @@ public final class OptionLines {
             return;
         }
         try {
-            List<String> all = new ArrayList<>(Files.readAllLines(findFile(), StandardCharsets.UTF_8));
+            List<String> all = new ArrayList<>(AtomicFiles.readAllLines(findFile()));
             all.addAll(left);
 
             AtomicFiles.writeString(findFile(), String.join(System.lineSeparator(), all) + System.lineSeparator());

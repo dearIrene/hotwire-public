@@ -176,11 +176,7 @@ public final class DisabledMods {
             if (result instanceof ModAdder.Result.Added) {
                 this.installed.onRestored(id, jar);
             } else {
-                try {
-                    DisabledJars.renameBack(jar);
-                } catch (IOException e) {
-                    LOGGER.warn("[Hotwire] {} did not go in and could not be renamed off again", jar.getFileName(), e);
-                }
+                this.renameBackOrAtClose(jar);
             }
             ended.complete(result);
         });
@@ -206,11 +202,7 @@ public final class DisabledMods {
             this.installed.onRestored(id, jar);
             LOGGER.info("[Hotwire] {} is back from its kept-off jar, added with the world closed", id);
         } else {
-            try {
-                DisabledJars.renameBack(jar);
-            } catch (IOException e) {
-                LOGGER.warn("[Hotwire] {} did not go in and could not be renamed off again", jar.getFileName(), e);
-            }
+            this.renameBackOrAtClose(jar);
         }
         return result;
     }
@@ -270,6 +262,19 @@ public final class DisabledMods {
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] {} could not be left to the close", jar.getFileName(), e);
             return false;
+        }
+    }
+
+    private void renameBackOrAtClose(Path jar) {
+        try {
+            DisabledJars.renameBack(jar);
+        } catch (IOException e) {
+            if (this.isLeftToTheClose(jar, false)) {
+                LOGGER.info("[Hotwire] {} did not go in and is in use in the game ({}); it gets its off mark once the"
+                        + " game has closed", jar.getFileName(), e.getMessage());
+                return;
+            }
+            LOGGER.warn("[Hotwire] {} did not go in and could not be renamed off again", jar.getFileName(), e);
         }
     }
 

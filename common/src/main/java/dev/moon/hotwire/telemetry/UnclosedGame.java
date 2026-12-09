@@ -1,5 +1,6 @@
 package dev.moon.hotwire.telemetry;
 
+import dev.moon.hotwire.config.AtomicFiles;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -110,8 +111,7 @@ public final class UnclosedGame {
             return;
         }
         try {
-            Files.createDirectories(kept.getParent());
-            Files.writeString(kept, event, StandardCharsets.UTF_8);
+            AtomicFiles.writeString(kept, event);
         } catch (IOException | RuntimeException e) {
         }
     }

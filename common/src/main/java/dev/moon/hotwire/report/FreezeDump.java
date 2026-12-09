@@ -1,5 +1,6 @@
 package dev.moon.hotwire.report;
 
+import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.telemetry.UnclosedGame;
@@ -11,7 +12,6 @@ import java.lang.management.ThreadInfo;
 import java.lang.ref.WeakReference;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -128,7 +128,7 @@ public final class FreezeDump {
         pause = null;
         Telemetry.setStuck(null);
         try {
-            Files.move(folder.resolve(FILE), folder.resolve(PAUSE_FILE), StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.moveInto(folder.resolve(FILE), folder.resolve(PAUSE_FILE));
             LOGGER.info("[Hotwire] the game went on after the pause: no freeze");
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] the dump of a pause the game came back from could not be moved", e);
@@ -290,7 +290,7 @@ public final class FreezeDump {
         }
         try {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, out);
+            AtomicFiles.writeString(file, out.toString());
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] the freeze could not be written down", e);
         }

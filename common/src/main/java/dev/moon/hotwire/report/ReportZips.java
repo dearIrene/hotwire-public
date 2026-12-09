@@ -8,10 +8,10 @@ import dev.moon.hotwire.ui.pages.SessionReport;
 import java.io.File;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
+import dev.moon.hotwire.config.AtomicFiles;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -160,12 +160,12 @@ public final class ReportZips {
             try (Stream<Path> old = Files.list(sending)) {
                 for (Path file : old.filter(Files::isRegularFile)
                         .filter(file -> String.valueOf(file.getFileName()).startsWith("Hotwire ")).toList()) {
-                    Files.delete(file);
+                    AtomicFiles.delete(file);
                 }
             }
             try (Stream<Path> parts = Files.list(reports)) {
                 for (Path part : parts.filter(file -> String.valueOf(file.getFileName()).startsWith(base)).toList()) {
-                    Files.copy(part, sending.resolve(part.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                    AtomicFiles.copy(part, sending.resolve(part.getFileName()));
                 }
             }
             return sending.resolve(name);

@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -109,8 +108,7 @@ public final class WorldContentRecord {
                     + "\n";
             try {
                 Files.createDirectories(this.file.getParent());
-                Files.writeString(this.file, line, StandardCharsets.UTF_8, StandardOpenOption.CREATE,
-                        StandardOpenOption.APPEND);
+                AtomicFiles.append(this.file, line);
                 if (Files.size(this.file) > MOST_BYTES) {
                     List<String> lines = Files.readAllLines(this.file, StandardCharsets.UTF_8);
                     AtomicFiles.writeString(this.file,

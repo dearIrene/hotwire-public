@@ -2,6 +2,7 @@ package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.rebuild.KnotInternals;
 import java.io.IOException;
+import dev.moon.hotwire.config.AtomicFiles;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -19,7 +20,7 @@ public final class DisabledJars {
         }
         KnotInternals.dropFromClassPath(jar);
         try {
-            Files.move(jar, disabled);
+            AtomicFiles.rename(jar, disabled);
         } catch (IOException e) {
             throw new IOException(e.getMessage() + " (" + KnotInternals.describeOpenZips(jar) + ")", e);
         }
@@ -32,14 +33,17 @@ public final class DisabledJars {
 
     public static Path renameBack(Path jar) throws IOException {
         KnotInternals.dropFromClassPath(jar);
-        return Files.move(jar, jar.resolveSibling(jar.getFileName() + SUFFIX));
+        return AtomicFiles.rename(jar, jar.resolveSibling(jar.getFileName() + SUFFIX));
     }
 
     public static Path restore(Path disabled, boolean runs, Runnable classPathChanged) throws IOException {
         String name = String.valueOf(disabled.getFileName());
         Path jar = disabled.resolveSibling(name.substring(0, name.length() - SUFFIX.length()));
         if (!runs) {
-            return Files.move(disabled, jar);
+            if (Files.notExists(disabled) && Files.isRegularFile(jar)) {
+                return jar;
+            }
+            return AtomicFiles.rename(disabled, jar);
         }
         KnotInternals.renameOnClassPath(disabled, jar);
         classPathChanged.run();

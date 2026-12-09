@@ -13,6 +13,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.util.List;
 
 public final class AtomicFiles {
     private AtomicFiles() {
@@ -47,27 +48,47 @@ public final class AtomicFiles {
         synchronized (AtomicFiles.class) {
             retried(file, () -> {
                 try {
-                    Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                    return Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING,
+                            StandardCopyOption.ATOMIC_MOVE);
                 } catch (AtomicMoveNotSupportedException e) {
-                    Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING);
+                    return Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING);
                 }
             });
         }
     }
 
-    public static void rename(Path file, Path renamed) throws IOException {
-        retried(file, () -> Files.move(file, renamed));
+    public static Path rename(Path file, Path renamed) throws IOException {
+        return retried(file, () -> Files.move(file, renamed));
     }
 
-    private interface Move {
-        void run() throws IOException;
+    public static List<String> readAllLines(Path file) throws IOException {
+        return retried(file, () -> Files.readAllLines(file, StandardCharsets.UTF_8));
     }
 
-    private static void retried(Path file, Move move) throws IOException {
+    public static void append(Path file, String text) throws IOException {
+        retried(file, () -> Files.writeString(file, text, StandardCharsets.UTF_8, StandardOpenOption.CREATE,
+                StandardOpenOption.APPEND));
+    }
+
+    public static void copy(Path from, Path to) throws IOException {
+        retried(to, () -> Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING));
+    }
+
+    public static void delete(Path file) throws IOException {
+        retried(file, () -> {
+            Files.delete(file);
+            return file;
+        });
+    }
+
+    private interface Move<T> {
+        T run() throws IOException;
+    }
+
+    private static <T> T retried(Path file, Move<T> move) throws IOException {
         for (int tries = 1; ; tries++) {
             try {
-                move.run();
-                return;
+                return move.run();
             } catch (FileSystemException e) {
                 if (tries == MOVE_TRIES || e instanceof NoSuchFileException || e instanceof FileAlreadyExistsException) {
                     throw e;
