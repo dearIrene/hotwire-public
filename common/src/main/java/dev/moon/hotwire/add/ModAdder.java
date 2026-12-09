@@ -870,6 +870,8 @@ public final class ModAdder {
 
         parts.values().forEach(part -> this.game.runPlugins(part.jar().manifest(), part.path()));
 
+        parts.values().forEach(part -> SqlDrivers.start(part.path(), ModAdder.class.getClassLoader()));
+
         AddGame.Hold hold = this.game.makeHold();
         this.reloads.awaitAssets(ids);
 
