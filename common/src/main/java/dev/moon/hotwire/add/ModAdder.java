@@ -184,6 +184,7 @@ public final class ModAdder {
     private static final Set<String> STARTS = Set.of("main", "client", "server", "preLaunch", "yumi:init",
             "yumi:client_init");
     private static final Duration ENTRYPOINT_WAIT = Duration.ofSeconds(90);
+    private static final String EARLY_RISERS = "mm:early_risers";
     private static final int FRAMES_BEFORE_SERVER = 2;
     private static final Duration FRAMES_WAIT = Duration.ofSeconds(5);
     private static final Duration BACKGROUND_WAIT = Duration.ofSeconds(8);
@@ -475,6 +476,15 @@ public final class ModAdder {
                 && failed.cause() instanceof RebuildException refused && refused.reopenFixes();
     }
 
+    static boolean hasEarlyRisers(List<ModManifest> manifests) {
+        for (ModManifest manifest : manifests) {
+            if (manifest.entrypoints().containsKey(EARLY_RISERS)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean isRestartOnly(Result result) {
         return (result instanceof Result.Refused plain && plain.restartOnly())
                 || (result instanceof Result.Failed failed && !failed.leftBehind()
@@ -660,6 +670,10 @@ public final class ModAdder {
             return new AddDecision.Later(Lang.get("hotwire.add.later.taken_back", name));
         }
         List<ModJar> jars = parts.values().stream().map(Part::jar).toList();
+
+        if (hasEarlyRisers(jars.stream().map(ModJar::manifest).toList())) {
+            return new AddDecision.Later(Lang.get("hotwire.add.later.adapter", name));
+        }
         if (LoaderModList.findNewLanguageAdapter(jars.stream().map(ModJar::manifest).toList(),
                 type -> jarPaths.stream().anyMatch(jarPath -> ContentScan.isQuietAdapter(this.scan(jarPath), type)))
                 != null) {
