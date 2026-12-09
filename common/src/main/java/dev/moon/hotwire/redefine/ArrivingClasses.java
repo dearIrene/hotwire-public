@@ -1,0 +1,45 @@
+package dev.moon.hotwire.redefine;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public final class ArrivingClasses {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ArrivingClasses.class);
+    private static final Set<String> NAMES = ConcurrentHashMap.newKeySet();
+    private static volatile boolean any;
+
+    private ArrivingClasses() {
+    }
+
+    public static void add(Path jar) {
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            zip.stream().map(ZipEntry::getName)
+                    .filter(name -> name.endsWith(".class") && !name.startsWith("META-INF/"))
+                    .forEach(name -> NAMES.add(name.substring(0, name.length() - ".class".length())
+                            .replace('/', '.')));
+            any = true;
+        } catch (IOException e) {
+            LOGGER.warn("[Hotwire] {} could not be listed, so other mods may find its classes before its add ends",
+                    jar.getFileName(), e);
+        }
+    }
+
+    public static void clear() {
+        any = false;
+        NAMES.clear();
+    }
+
+    public static boolean isAny() {
+        return any;
+    }
+
+    public static boolean isArriving(String binaryName) {
+        return any && NAMES.contains(binaryName);
+    }
+}

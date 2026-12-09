@@ -34,6 +34,13 @@ public final class SidecarReflection {
 
     public static Class<?> forName(String name, boolean initialize, @Nullable ClassLoader loader, Class<?> caller)
             throws ClassNotFoundException {
+        if (!Tripwire.isAnyOff() && !ArrivingClasses.isAny()) {
+            return Class.forName(name, initialize, loader);
+        }
+
+        if (ArrivingClasses.isArriving(name) && !ArrivingClasses.isArriving(caller.getName())) {
+            throw new ClassNotFoundException(name);
+        }
         if (!Tripwire.isAnyOff()) {
             return Class.forName(name, initialize, loader);
         }

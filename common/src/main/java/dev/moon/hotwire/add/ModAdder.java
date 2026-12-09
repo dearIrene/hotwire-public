@@ -17,6 +17,7 @@ import dev.moon.hotwire.jar.ZipBytes;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.plan.SwitchPlanner;
+import dev.moon.hotwire.redefine.ArrivingClasses;
 import dev.moon.hotwire.redefine.InitHookRuns;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.registration.GameRegistrations;
@@ -784,6 +785,7 @@ public final class ModAdder {
                     result.getClass().getSimpleName(), (System.nanoTime() - began) / 1_000_000);
             return result;
         } finally {
+            ArrivingClasses.clear();
             InitHookRuns.setSaidBefore(false);
 
             this.forgetReadsAhead();
@@ -821,6 +823,7 @@ public final class ModAdder {
             return new Result.Refused(missing.get());
         }
         AddUndo undo = new AddUndo();
+        parts.values().forEach(part -> ArrivingClasses.add(part.path()));
         for (Part part : parts.values()) {
             FailedAddJars.remove(part.path());
             FabricLauncherBase.getLauncher().addToClassPath(part.path());
