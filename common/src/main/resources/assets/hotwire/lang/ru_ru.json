@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "переключение не удалось",
   "hotwire.report.file.add_failed": "добавление не удалось",
   "hotwire.report.file.mod_crash": "сбой в %s",
+  "hotwire.report.file.off_ran": "%s работал выключенным",
   "hotwire.report.file.mod_asked": "запрошено %s",
   "hotwire.report.file.hotwire_error": "ошибка Hotwire",
   "hotwire.report.file.game_crash": "краш игры",

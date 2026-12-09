@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "Wechsel fehlgeschlagen",
   "hotwire.report.file.add_failed": "Hinzufügen fehlgeschlagen",
   "hotwire.report.file.mod_crash": "Absturz in %s",
+  "hotwire.report.file.off_ran": "%s lief trotz Abschaltung",
   "hotwire.report.file.mod_asked": "angefragt von %s",
   "hotwire.report.file.hotwire_error": "Hotwire-Fehler",
   "hotwire.report.file.game_crash": "Spielabsturz",

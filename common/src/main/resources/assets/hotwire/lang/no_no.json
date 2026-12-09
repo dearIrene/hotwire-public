@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "bytte mislyktes",
   "hotwire.report.file.add_failed": "tillegg mislyktes",
   "hotwire.report.file.mod_crash": "krasj i %s",
+  "hotwire.report.file.off_ran": "%s kjørte mens den var av",
   "hotwire.report.file.mod_asked": "bedt om av %s",
   "hotwire.report.file.hotwire_error": "Hotwire-feil",
   "hotwire.report.file.game_crash": "spillkrasj",

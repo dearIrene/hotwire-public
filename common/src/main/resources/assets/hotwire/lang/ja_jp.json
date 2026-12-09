@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "切り替え失敗",
   "hotwire.report.file.add_failed": "追加失敗",
   "hotwire.report.file.mod_crash": "%s でクラッシュ",
+  "hotwire.report.file.off_ran": "%s がオフ中に動作",
   "hotwire.report.file.mod_asked": "%s からの依頼",
   "hotwire.report.file.hotwire_error": "Hotwire のエラー",
   "hotwire.report.file.game_crash": "ゲームのクラッシュ",

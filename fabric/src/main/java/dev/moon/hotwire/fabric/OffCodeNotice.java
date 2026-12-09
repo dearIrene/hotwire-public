@@ -50,6 +50,8 @@ final class OffCodeNotice {
 
     private final Map<String, Long> toldName = new ConcurrentHashMap<>();
 
+    private final Set<String> reported = ConcurrentHashMap.newKeySet();
+
     private record FirstRun(@Nullable Object watch, long calls) {
     }
 
@@ -96,6 +98,11 @@ final class OffCodeNotice {
         }
         if (ran) {
             LOGGER.warn("[Hotwire] {} is off, yet its code ran: {}", mod, String.join(" < ", first));
+            if (this.reported.add(mod)) {
+                engine.reportAfterSwitch(Lang.get("hotwire.report.file.off_ran", installed.nameOf(mod)),
+                        installed.nameOf(mod) + " (" + mod + ") was turned off, and its code ran after: "
+                                + String.join(" < ", first));
+            }
         } else {
             LOGGER.info("[Hotwire] {} is off and was called all the same, and answered with nothing: {}", mod,
                     String.join(" < ", first));

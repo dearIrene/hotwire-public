@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "перемикання не вдалося",
   "hotwire.report.file.add_failed": "додавання не вдалося",
   "hotwire.report.file.mod_crash": "збій у %s",
+  "hotwire.report.file.off_ran": "%s працював вимкненим",
   "hotwire.report.file.mod_asked": "запит від %s",
   "hotwire.report.file.hotwire_error": "помилка Hotwire",
   "hotwire.report.file.game_crash": "збій гри",

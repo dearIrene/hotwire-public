@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "přepnutí selhalo",
   "hotwire.report.file.add_failed": "přidání selhalo",
   "hotwire.report.file.mod_crash": "pád v %s",
+  "hotwire.report.file.off_ran": "%s běžel vypnutý",
   "hotwire.report.file.mod_asked": "na žádost %s",
   "hotwire.report.file.hotwire_error": "chyba Hotwire",
   "hotwire.report.file.game_crash": "pád hry",

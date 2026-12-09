@@ -1009,6 +1009,10 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         return this.zips.write(title, why);
     }
 
+    public void reportAfterSwitch(String title, String why) {
+        FailureReports.report(this, title, why, true);
+    }
+
     public Tasks getTasks() {
         return this.tasks;
     }

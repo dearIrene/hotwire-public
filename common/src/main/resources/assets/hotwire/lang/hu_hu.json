@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "sikertelen váltás",
   "hotwire.report.file.add_failed": "sikertelen hozzáadás",
   "hotwire.report.file.mod_crash": "összeomlás: %s",
+  "hotwire.report.file.off_ran": "%s kikapcsolva is futott",
   "hotwire.report.file.mod_asked": "kérte: %s",
   "hotwire.report.file.hotwire_error": "Hotwire hiba",
   "hotwire.report.file.game_crash": "játékösszeomlás",

@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "byte misslyckades",
   "hotwire.report.file.add_failed": "tillägg misslyckades",
   "hotwire.report.file.mod_crash": "krasch i %s",
+  "hotwire.report.file.off_ran": "%s kördes avstängd",
   "hotwire.report.file.mod_asked": "begärd av %s",
   "hotwire.report.file.hotwire_error": "Hotwire-fel",
   "hotwire.report.file.game_crash": "spelkrasch",

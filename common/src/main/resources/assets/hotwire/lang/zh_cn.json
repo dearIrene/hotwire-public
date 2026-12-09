@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "切换失败",
   "hotwire.report.file.add_failed": "添加失败",
   "hotwire.report.file.mod_crash": "%s 中崩溃",
+  "hotwire.report.file.off_ran": "%s 关闭后仍在运行",
   "hotwire.report.file.mod_asked": "由 %s 请求",
   "hotwire.report.file.hotwire_error": "Hotwire 错误",
   "hotwire.report.file.game_crash": "游戏崩溃",

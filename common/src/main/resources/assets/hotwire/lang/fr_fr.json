@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "changement raté",
   "hotwire.report.file.add_failed": "ajout raté",
   "hotwire.report.file.mod_crash": "plantage dans %s",
+  "hotwire.report.file.off_ran": "%s a tourné désactivé",
   "hotwire.report.file.mod_asked": "demandé par %s",
   "hotwire.report.file.hotwire_error": "erreur Hotwire",
   "hotwire.report.file.game_crash": "crash du jeu",

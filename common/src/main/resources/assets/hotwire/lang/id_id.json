@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "ganti mod gagal",
   "hotwire.report.file.add_failed": "penambahan gagal",
   "hotwire.report.file.mod_crash": "crash di %s",
+  "hotwire.report.file.off_ran": "%s berjalan saat mati",
   "hotwire.report.file.mod_asked": "diminta oleh %s",
   "hotwire.report.file.hotwire_error": "error Hotwire",
   "hotwire.report.file.game_crash": "game crash",

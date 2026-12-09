@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "comutare eșuată",
   "hotwire.report.file.add_failed": "adăugare eșuată",
   "hotwire.report.file.mod_crash": "crash în %s",
+  "hotwire.report.file.off_ran": "%s a rulat oprit",
   "hotwire.report.file.mod_asked": "cerut de %s",
   "hotwire.report.file.hotwire_error": "eroare Hotwire",
   "hotwire.report.file.game_crash": "crash al jocului",

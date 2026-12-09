@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "vaihto epäonnistui",
   "hotwire.report.file.add_failed": "lisäys epäonnistui",
   "hotwire.report.file.mod_crash": "kaatuminen modissa %s",
+  "hotwire.report.file.off_ran": "%s toimi pois päältä",
   "hotwire.report.file.mod_asked": "pyytäjä %s",
   "hotwire.report.file.hotwire_error": "Hotwire-virhe",
   "hotwire.report.file.game_crash": "pelin kaatuminen",

@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "αποτυχία εναλλαγής",
   "hotwire.report.file.add_failed": "αποτυχία προσθήκης",
   "hotwire.report.file.mod_crash": "κρασάρισμα στο %s",
+  "hotwire.report.file.off_ran": "το %s έτρεξε ενώ ήταν ανενεργό",
   "hotwire.report.file.mod_asked": "ζητήθηκε από το %s",
   "hotwire.report.file.hotwire_error": "σφάλμα Hotwire",
   "hotwire.report.file.game_crash": "κρασάρισμα παιχνιδιού",

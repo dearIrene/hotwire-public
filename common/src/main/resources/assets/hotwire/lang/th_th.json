@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "เปิดปิดไม่สำเร็จ",
   "hotwire.report.file.add_failed": "เพิ่มไม่สำเร็จ",
   "hotwire.report.file.mod_crash": "แครชใน %s",
+  "hotwire.report.file.off_ran": "%s ทำงานขณะปิดอยู่",
   "hotwire.report.file.mod_asked": "%s ขอ",
   "hotwire.report.file.hotwire_error": "ข้อผิดพลาดของ Hotwire",
   "hotwire.report.file.game_crash": "เกมแครช",

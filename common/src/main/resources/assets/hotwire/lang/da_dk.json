@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "skift mislykkedes",
   "hotwire.report.file.add_failed": "tilføjelse mislykkedes",
   "hotwire.report.file.mod_crash": "crash i %s",
+  "hotwire.report.file.off_ran": "%s kørte mens den var slået fra",
   "hotwire.report.file.mod_asked": "bedt om af %s",
   "hotwire.report.file.hotwire_error": "Hotwire-fejl",
   "hotwire.report.file.game_crash": "spilcrash",

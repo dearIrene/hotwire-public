@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "wissel mislukt",
   "hotwire.report.file.add_failed": "toevoegen mislukt",
   "hotwire.report.file.mod_crash": "crash in %s",
+  "hotwire.report.file.off_ran": "%s draaide terwijl het uit stond",
   "hotwire.report.file.mod_asked": "gevraagd door %s",
   "hotwire.report.file.hotwire_error": "Hotwire-fout",
   "hotwire.report.file.game_crash": "spelcrash",

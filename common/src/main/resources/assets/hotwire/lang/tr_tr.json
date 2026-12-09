@@ -1075,6 +1075,7 @@
   "hotwire.report.file.switch_failed": "geçiş başarısız",
   "hotwire.report.file.add_failed": "ekleme başarısız",
   "hotwire.report.file.mod_crash": "çökme: %s",
+  "hotwire.report.file.off_ran": "%s kapalıyken çalıştı",
   "hotwire.report.file.mod_asked": "isteyen: %s",
   "hotwire.report.file.hotwire_error": "Hotwire hatası",
   "hotwire.report.file.game_crash": "oyun çökmesi",
