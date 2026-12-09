@@ -230,7 +230,7 @@ public final class GameReports {
 
     public static void logCrashDecision(CrashSection.Detail trace) {
         if (!CrashSection.isProven(trace.value())) {
-            LOGGER.error("[Hotwire] {}: {}", trace.name(), trace.value());
+            LOGGER.info("[Hotwire] {}: {}", trace.name(), trace.value());
             return;
         }
         String bar = "=".repeat(100);

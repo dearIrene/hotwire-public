@@ -237,7 +237,7 @@ final class ConfigScreens implements SettingsScreens {
 
     private void noteUnreadable(String id, Throwable cause) {
         if (this.unreadable.add(id)) {
-            LOGGER.warn("[Hotwire] {}'s settings screen could not be read; its row has no Settings button", id, cause);
+            LOGGER.info("[Hotwire] {}'s settings screen could not be read; its row has no Settings button", id, cause);
         }
     }
 

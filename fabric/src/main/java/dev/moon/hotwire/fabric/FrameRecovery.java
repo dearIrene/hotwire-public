@@ -41,7 +41,8 @@ public final class FrameRecovery {
         if (game.player != null || (game.level == null && game.gameMode == null)) {
             return false;
         }
-        LOGGER.warn("[Hotwire] a throw the crash net kept ended the world's join part way, so the world is left");
+
+        LOGGER.info("[Hotwire] a throw the crash net kept ended the world's join part way, so the world is left");
         try {
             if (game.level == null && game.gameMode != null) {
                 ((MultiPlayerGameModeAccessor) game.gameMode).hotwire$getConnection().getConnection()

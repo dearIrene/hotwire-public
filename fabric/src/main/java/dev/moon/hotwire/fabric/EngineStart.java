@@ -542,7 +542,11 @@ final class EngineStart {
             laps.endLap("switch cache");
             forgetStartFailure(gameDir);
         } catch (JvmAccessException | RuntimeException | LinkageError e) {
-            LOGGER.error("[Hotwire] Switching mods is not possible in this game: {}", e.getMessage(), e);
+            if (isLunar()) {
+                LOGGER.info("[Hotwire] Switching mods is not possible in Lunar Client: {}", e.getMessage());
+            } else {
+                LOGGER.error("[Hotwire] Switching mods is not possible in this game: {}", e.getMessage(), e);
+            }
             writeStartFailure(gameDir, e);
             engine = new HotwireEngine(installed, progress, reports, folders, queue, settings, icons,
                     new HotwireEngine.Bound.Refused(Lang.get(isLunar() ? "hotwire.switch.lunar"
