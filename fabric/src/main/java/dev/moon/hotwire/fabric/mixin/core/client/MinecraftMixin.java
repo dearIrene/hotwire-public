@@ -17,6 +17,7 @@ import dev.moon.hotwire.fabric.registration.ClosedWorldHolders;
 import dev.moon.hotwire.fabric.registration.GameHold;
 import dev.moon.hotwire.fabric.registration.WorldSetMoment;
 import dev.moon.hotwire.fabric.registration.WorldTintCaches;
+import dev.moon.hotwire.fabric.screen.HoldFrame;
 import dev.moon.hotwire.redefine.StartArguments;
 import dev.moon.hotwire.report.StartWatch;
 import dev.moon.hotwire.switching.CrashPolicy;
@@ -152,6 +153,7 @@ public abstract class MinecraftMixin {
         }
         try {
             original.call(game);
+            HoldFrame.onGameTick();
         } catch (RuntimeException | Error e) {
             if (!FrameRecovery.leaveIfHalfJoined(game) && !CrashGuard.handle(e, CrashPolicy.Site.FRAME)) {
                 throw e;

@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.fabric.registration.GameHold;
+import dev.moon.hotwire.fabric.screen.HoldFrame;
 
 import dev.moon.hotwire.seam.Reloads;
 import dev.moon.hotwire.switching.SwitchTimes;
@@ -107,5 +108,10 @@ final class GameReloads implements Reloads {
     @Override
     public void rebuildObjects(Set<String> newlyBuilt, Set<String> rebuilt, Set<String> reloadFor) {
         ResourceReload.rebuildRenderers(newlyBuilt, rebuilt, reloadFor);
+    }
+
+    @Override
+    public boolean hasHoldFrameAfterStop() {
+        return !HoldFrame.stopForHold();
     }
 }

@@ -38,4 +38,8 @@ public interface Reloads {
     void runWaitingReload();
 
     void leaveReloadToNext(boolean leaves);
+
+    default boolean hasHoldFrameAfterStop() {
+        return false;
+    }
 }

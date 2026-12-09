@@ -1,5 +1,7 @@
 package dev.moon.hotwire.fabric.screen;
 
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,7 +48,15 @@ public final class HoldFrame {
     private static final long EVERY_NANOS = 16_000_000L;
     private static final long SLOW_DRAW_NANOS = 250_000_000L;
     private static long drawnAt;
-    private static boolean failed;
+
+    private static volatile boolean failed;
+
+    private static volatile boolean changed;
+
+    private static volatile long stoppedAt;
+
+    private static final ReentrantLock DRAWING = new ReentrantLock();
+    private static final long STOP_WAIT_MILLIS = 2_000L;
     //? if >=26.2 {
     private static @Nullable Boolean vulkan;
     //?}
@@ -55,7 +65,7 @@ public final class HoldFrame {
     }
 
     public static void begin() {
-        failed = false;
+        failed = changed;
         drawnAt = System.nanoTime();
         if (LOGGER.isDebugEnabled()) {
             String at = StackWalker.getInstance().walk(frames -> frames
@@ -66,12 +76,48 @@ public final class HoldFrame {
         }
     }
 
+    public static boolean stopForHold() {
+        changed = true;
+        failed = true;
+        if (stoppedAt == 0) {
+            stoppedAt = System.nanoTime();
+        }
+        try {
+            if (!DRAWING.tryLock(STOP_WAIT_MILLIS, TimeUnit.MILLISECONDS)) {
+                return false;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+        DRAWING.unlock();
+        return true;
+    }
+
+    public static void onGameTick() {
+        if (changed) {
+            changed = false;
+            long since = stoppedAt;
+            stoppedAt = 0;
+            if (since != 0) {
+                LOGGER.info("[Hotwire] the screen was drawn again {} ms after a switch's classes began to change",
+                        (System.nanoTime() - since) / 1_000_000);
+            }
+        }
+    }
+
     public static void drawIfDue() {
         if (failed || System.nanoTime() - drawnAt < EVERY_NANOS || !Minecraft.getInstance().isSameThread()) {
             return;
         }
+        if (!DRAWING.tryLock()) {
+            return;
+        }
         drawnAt = System.nanoTime();
         try {
+            if (failed) {
+                return;
+            }
             draw();
             long took = System.nanoTime() - drawnAt;
 
@@ -82,7 +128,9 @@ public final class HoldFrame {
             }
         } catch (Exception | LinkageError e) {
             failed = true;
-            LOGGER.info("[Hotwire] the screen is not drawn while the game is held: {}", e.toString());
+            LOGGER.info("[Hotwire] the screen is not drawn while the game is held", e);
+        } finally {
+            DRAWING.unlock();
         }
     }
 

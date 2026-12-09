@@ -253,6 +253,9 @@ public final class SwitchApplier {
                 Games.getNow().getReloads().closeBuilt(prepared.newlyBuilt());
                 SwitchTimes.mark("close objects");
             }
+            if (Games.getNow().getReloads().hasHoldFrameAfterStop()) {
+                throw new RebuildException("Hotwire's own frame was still being drawn as the classes were to change");
+            }
             beforeChange.run();
             Runnable rebuildObjects = RebuildSteps.apply(this.rebuilder, prepared, this.afterRebuild,
                     Games.getNow()::runOnGameAndWait, this.game.isInWorld(), this.catchUps.findHolder(), flipped);
