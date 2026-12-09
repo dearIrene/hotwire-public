@@ -252,6 +252,15 @@ public final class InitHookRuns {
         return ofType;
     }
 
+    private static boolean isJoinsAlone(String name, Set<String> keys) {
+        for (String key : keys) {
+            if (!InitHookReplay.JOINS.contains(name + " " + key)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static int runLate(Class<?> type, Due due, List<Object> objects) {
         if (due.lateOnObjects().isEmpty() && due.lateOnClass().isEmpty()) {
             return 0;
@@ -405,7 +414,7 @@ public final class InitHookRuns {
                     + " objects made before them" : "once", keys);
             return 0;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            if (keys.stream().allMatch(key -> InitHookReplay.JOINS.contains(name + " " + key))) {
+            if (isJoinsAlone(name, keys)) {
                 LOGGER.info("[Hotwire] the join hooks {} of {} could not run inside this world ({}); they run as a"
                         + " world is next joined", keys, name, e.toString());
                 return 0;
