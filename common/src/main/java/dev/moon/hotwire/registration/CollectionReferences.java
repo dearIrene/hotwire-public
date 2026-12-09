@@ -385,12 +385,13 @@ final class CollectionReferences implements FixedLists.Walk {
             this.checkReport.enter("static " + field.getDeclaringClass().getName() + "." + field.getName());
         }
         try {
-            if (game && value instanceof Map<?, ?> map && map.size() <= LookRoots.LARGEST) {
+            if (game && value instanceof Map<?, ?> map && sizeOf(map) <= LookRoots.LARGEST) {
                 this.readChanging(map, now -> NamespacedMaps.removeFrom(this, (Map<?, ?>) now));
             }
             this.collect(value);
 
-            if (value instanceof List<?> list && (list.size() <= LookRoots.LARGEST || this.rereading)
+            if (value instanceof List<?> list && (sizeOf(list) <= LookRoots.LARGEST
+                    || (this.rereading && sizeOf(list) != UNREADABLE))
                     && CollectionParts.isFixedSize(list) && field.getType().isAssignableFrom(List.class)) {
                 FixedLists.removeFromField(this, field, null);
             }
@@ -1249,7 +1250,7 @@ final class CollectionReferences implements FixedLists.Walk {
     }
 
     private void collectField(FieldSlots.Slot field, Object holder, Object value) {
-        boolean fixed = value instanceof List<?> list && list.size() <= LookRoots.LARGEST
+        boolean fixed = value instanceof List<?> list && sizeOf(list) <= LookRoots.LARGEST
                 && CollectionParts.isFixedSize(list) && field.getType().isAssignableFrom(List.class);
         CollectionNotes notes = fixed && ElementLook.isLooking() && CollectionParts.isGameObject(holder)
                 ? this.look.getNotes() : null;
@@ -1327,12 +1328,12 @@ final class CollectionReferences implements FixedLists.Walk {
         boolean completed = false;
         try {
             this.inSmall = switch (value) {
-                case Collection<?> all -> all.size() <= WRAPPERS_IN;
-                case Map<?, ?> map -> map.size() <= WRAPPERS_IN;
+                case Collection<?> all -> sizeOf(all) <= WRAPPERS_IN;
+                case Map<?, ?> map -> sizeOf(map) <= WRAPPERS_IN;
                 default -> false;
             };
             switch (value) {
-                case List<?> list when list.size() <= LookRoots.LARGEST -> {
+                case List<?> list when sizeOf(list) <= LookRoots.LARGEST -> {
                     List<Object> items = (List<Object>) list;
                     boolean fixed = CollectionParts.isFixedSize(items);
                     for (int index = items.size() - 1; index >= 0; index--) {
@@ -1364,7 +1365,7 @@ final class CollectionReferences implements FixedLists.Walk {
                         }
                     }
                 }
-                case Collection<?> collection when collection.size() <= LookRoots.LARGEST -> {
+                case Collection<?> collection when sizeOf(collection) <= LookRoots.LARGEST -> {
                     Collection<Object> items = (Collection<Object>) collection;
                     for (Object item : Wrappers.readItems(items)) {
                         String kept = item == null ? null : this.findOwnPlainOwner(item);
@@ -1422,7 +1423,7 @@ final class CollectionReferences implements FixedLists.Walk {
                         }
                     }
                 }
-                case Map<?, ?> map when map.size() <= LookRoots.LARGEST -> {
+                case Map<?, ?> map when sizeOf(map) <= LookRoots.LARGEST -> {
                     Map<Object, Object> entries = (Map<Object, Object>) map;
                     Map<String, List<String>> filed = null;
                     for (Map.Entry<Object, Object> entry : Wrappers.copyEntries(entries)) {
@@ -1482,7 +1483,7 @@ final class CollectionReferences implements FixedLists.Walk {
                             this.noteWrappedInside(element, LookRoots.WRAPPED_STEPS);
                         } else if (element instanceof Collection<?> nested) {
                             this.collect(nested);
-                            if (nested instanceof List<?> list && list.size() <= LookRoots.LARGEST
+                            if (nested instanceof List<?> list && sizeOf(list) <= LookRoots.LARGEST
                                     && CollectionParts.isFixedSize(list)) {
                                 FixedLists.removeFromValue(this, entries, key);
                             }
@@ -1635,6 +1636,16 @@ final class CollectionReferences implements FixedLists.Walk {
                     && this.visit(captured)) {
                 this.lookInto(captured);
             }
+        }
+    }
+
+    private static final int UNREADABLE = Integer.MAX_VALUE;
+
+    static int sizeOf(Object many) {
+        try {
+            return many instanceof Map<?, ?> map ? map.size() : ((Collection<?>) many).size();
+        } catch (RuntimeException e) {
+            return UNREADABLE;
         }
     }
 }
