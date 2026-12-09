@@ -8,6 +8,7 @@ import dev.moon.hotwire.fabric.screen.HoldFrame;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.RegistrationJournal;
+import dev.moon.hotwire.report.ThreadFrames;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -143,6 +144,11 @@ public final class GameHold {
             LOGGER.info("[Hotwire] {} waits on the {}, which is at {}", what, thread, getStackOf(thread));
             done.get(Math.max(1, seconds - 1), TimeUnit.SECONDS);
         }
+    }
+
+    private static @Nullable ThreadFrames findFramesOf(String thread) {
+        return Thread.getAllStackTraces().entrySet().stream().filter(entry -> entry.getKey().getName().equals(thread))
+                .findFirst().map(entry -> ThreadFrames.chain(List.<StackTraceElement[]>of(entry.getValue()))).orElse(null);
     }
 
     private static Object getStackOf(String thread) {
@@ -452,9 +458,11 @@ public final class GameHold {
         try {
             if (!paused.await(REACH.toSeconds(), TimeUnit.SECONDS) && decided.compareAndSet(false, true)) {
                 this.allPaused = false;
+                String name = thread.equals("server") ? "Server thread" : "Render thread";
+
                 LOGGER.warn("[Hotwire] the {} thread did not park in {} s; {}; it is at {}", thread,
                         REACH.toSeconds(), this.refuses ? "the change is refused" : "the change goes on unheld",
-                        getStackOf(thread.equals("server") ? "Server thread" : "Render thread"));
+                        getStackOf(name), findFramesOf(name));
                 return false;
             }
         } catch (InterruptedException e) {
