@@ -21,12 +21,14 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -139,6 +141,16 @@ public final class CopyMixinService extends MixinServiceAbstract
         });
     }
 
+    private static final class JdkPackages {
+        private static final Set<String> PACKAGES = ModuleLayer.boot().modules().stream()
+                .flatMap(module -> module.getPackages().stream()).collect(Collectors.toUnmodifiableSet());
+
+        static boolean isJdks(String name) {
+            int dot = name.lastIndexOf('.');
+            return dot > 0 && PACKAGES.contains(name.substring(0, dot));
+        }
+    }
+
     static final ClassLoader MODS = new ClassLoader(CopyMixinService.class.getClassLoader()) {
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
@@ -151,7 +163,7 @@ public final class CopyMixinService extends MixinServiceAbstract
                     return loaded;
                 }
 
-                if (!isCopyOwn(name)) {
+                if (!isCopyOwn(name) && !JdkPackages.isJdks(name)) {
                     byte[] bytes = findBytesOf(name.replace('.', '/'));
                     if (bytes != null) {
                         return this.defineClass(name, bytes, 0, bytes.length, findDomainOf(name));
