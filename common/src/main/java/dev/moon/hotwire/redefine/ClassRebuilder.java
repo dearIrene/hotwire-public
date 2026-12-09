@@ -467,6 +467,7 @@ public final class ClassRebuilder {
             LOGGER.info("[Hotwire] the classes rebuilt gain the interfaces {}", batchDucks);
         }
         Set<String> batchMoved = BatchShapes.findMethodsGained(current, mixed);
+        batchMoved.addAll(BatchShapes.findDefaultsGained(batchDucks, anyClass));
         Map<String, Set<String>> batchAdded = BatchShapes.findFieldsGained(current, mixed);
 
         Map<String, Set<String>> elsewhere = new ConcurrentHashMap<>();

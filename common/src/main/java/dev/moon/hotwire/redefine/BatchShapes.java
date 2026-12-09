@@ -300,4 +300,21 @@ final class BatchShapes {
         });
         return ducks;
     }
+
+    static Set<String> findDefaultsGained(Set<String> ducks, Function<String, byte @Nullable []> classBytes) {
+        Set<String> gained = new HashSet<>();
+        for (String duck : ducks) {
+            byte[] bytes = classBytes.apply(duck);
+            if (bytes == null) {
+                continue;
+            }
+            for (ClassHeader.Member method : ClassHeader.of(bytes).methods()) {
+                if ((method.access() & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0
+                        && !method.name().startsWith("<")) {
+                    gained.add(method.name() + method.desc());
+                }
+            }
+        }
+        return gained;
+    }
 }
