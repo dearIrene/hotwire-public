@@ -1,5 +1,6 @@
 package dev.moon.hotwire.report;
 
+import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.ui.Lang;
@@ -8,7 +9,6 @@ import dev.moon.hotwire.ui.pages.SessionReport;
 import java.io.File;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
-import dev.moon.hotwire.config.AtomicFiles;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
