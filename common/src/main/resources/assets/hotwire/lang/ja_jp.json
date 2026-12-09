@@ -917,6 +917,7 @@
   "hotwire.add.later.natives": "%s はゲーム起動時にしか読み込めないネイティブコードを含むため、ゲームの再起動時に追加されます。",
   "hotwire.add.later.made_once": "%s はゲーム本体の組み立て方を変えますが、これは起動時にしか行われないため、ゲームの再起動時に追加されます。",
   "hotwire.add.later.components": "%s は Cardinal Components の一覧に追加します。その一覧はゲームの起動時にしか読まれないので、ゲームを再起動したときに入ります。",
+  "hotwire.add.later.host_list": "%1$s は %2$s の一覧に追加します。その一覧はゲームの起動時にしか読まれないので、ゲームを再起動したときに入ります。",
   "hotwire.add.later.hosted": "%s はすでに動いている別の MOD から起動されるため、ゲームを再起動したときに入ります。",
   "hotwire.add.later.library": "%s はゲームがもう読み込んだライブラリの新しいバージョンを同梱しているので、ゲームを再起動したときに入ります。",
   "hotwire.add.by": "作者: %s",

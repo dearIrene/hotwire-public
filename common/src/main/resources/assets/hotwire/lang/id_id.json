@@ -917,6 +917,7 @@
   "hotwire.add.later.natives": "%s membawa kode native yang hanya bisa dimuat saat game dimulai, jadi akan masuk saat kamu memulai ulang game.",
   "hotwire.add.later.made_once": "%s mengubah cara game itu sendiri dibangun, yang hanya terjadi saat game dimulai, jadi akan masuk saat kamu memulai ulang game.",
   "hotwire.add.later.components": "%s menambahkan ke daftar Cardinal Components, yang hanya dibaca saat game dimulai, jadi mod ini masuk saat kamu mulai ulang game.",
+  "hotwire.add.later.host_list": "%1$s menambahkan ke daftar %2$s, yang hanya dibaca saat game dimulai, jadi mod ini masuk saat kamu mulai ulang game.",
   "hotwire.add.later.hosted": "%s dijalankan oleh mod lain yang sudah berjalan, jadi akan masuk saat kamu memulai ulang game.",
   "hotwire.add.later.library": "%s membawa versi lebih baru dari library yang sudah dimuat game, jadi mod ini masuk saat kamu mulai ulang game.",
   "hotwire.add.by": "Oleh %s",

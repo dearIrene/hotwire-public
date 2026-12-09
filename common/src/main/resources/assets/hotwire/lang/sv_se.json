@@ -917,6 +917,7 @@
   "hotwire.add.later.natives": "%s har native-kod som bara kan läsas in när spelet startar, så den läggs till när du startar om spelet.",
   "hotwire.add.later.made_once": "%s ändrar hur själva spelet byggs upp, vilket bara sker när det startar, så den läggs till när du startar om spelet.",
   "hotwire.add.later.components": "%s lägger till i Cardinal Components lista, som bara läses när spelet startar, så den läggs in när du startar om spelet.",
+  "hotwire.add.later.host_list": "%1$s lägger till i listan i %2$s, som bara läses när spelet startar, så den läggs in när du startar om spelet.",
   "hotwire.add.later.hosted": "%s startas av en annan mod som redan körs, så den läggs till när du startar om spelet.",
   "hotwire.add.later.library": "%s har med sig en nyare version av ett bibliotek som spelet redan har laddat, så den läggs in när du startar om spelet.",
   "hotwire.add.by": "Av %s",

@@ -682,6 +682,11 @@ public final class ModAdder {
         if (this.isComponentListShut(jars)) {
             return new AddDecision.Later(Lang.get("hotwire.add.later.components", name));
         }
+        String host = StartOnlyKeys.findHost(jars.stream().map(ModJar::manifest).toList(), parts.keySet(), STARTS);
+        if (host != null) {
+            return new AddDecision.Later(Lang.get("hotwire.add.later.host_list", name, FabricLoader.getInstance()
+                    .getModContainer(host).map(mod -> mod.getMetadata().getName()).orElse(host)));
+        }
 
         if (parts.values().stream().anyMatch(part -> NativeLibraries.hasOneForThisSystem(part.path()))
                 && parts.values().stream().anyMatch(part ->

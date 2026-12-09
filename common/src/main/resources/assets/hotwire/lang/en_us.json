@@ -917,6 +917,7 @@
   "hotwire.add.later.natives": "%s brings native code that needs the game's window made its way, which happens as the game starts, so it goes in when you restart the game.",
   "hotwire.add.later.made_once": "%s changes how the game itself is built, which only happens as it starts, so it goes in when you restart the game.",
   "hotwire.add.later.components": "%s adds to Cardinal Components' list, which is only read as the game starts, so it goes in when you restart the game.",
+  "hotwire.add.later.host_list": "%1$s adds to a list %2$s only reads as the game starts, so it goes in when you restart the game.",
   "hotwire.add.later.hosted": "%s is started by another mod that's already running, so it goes in when you restart the game.",
   "hotwire.add.later.library": "%s bundles a newer version of a library the game already loaded, so it goes in when you restart the game.",
   "hotwire.add.by": "By %s",

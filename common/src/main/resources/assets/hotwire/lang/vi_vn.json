@@ -917,6 +917,7 @@
   "hotwire.add.later.natives": "%s có mã native chỉ có thể tải khi game khởi động, nên nó sẽ được thêm khi bạn khởi động lại game.",
   "hotwire.add.later.made_once": "%s thay đổi cách chính game được dựng lên, việc này chỉ xảy ra khi game khởi động, nên nó sẽ được thêm khi bạn khởi động lại game.",
   "hotwire.add.later.components": "%s thêm vào danh sách của Cardinal Components, thứ chỉ được đọc lúc game khởi động, nên nó sẽ vào khi bạn khởi động lại game.",
+  "hotwire.add.later.host_list": "%1$s thêm vào danh sách của %2$s, thứ chỉ được đọc lúc game khởi động, nên nó sẽ vào khi bạn khởi động lại game.",
   "hotwire.add.later.hosted": "%s được khởi động bởi một mod khác đang chạy, nên nó sẽ vào khi bạn khởi động lại trò chơi.",
   "hotwire.add.later.library": "%s đi kèm phiên bản mới hơn của một thư viện game đã tải rồi, nên nó sẽ vào khi bạn khởi động lại game.",
   "hotwire.add.by": "Bởi %s",

@@ -917,6 +917,7 @@
   "hotwire.add.later.natives": "%s brengt native code mee die alleen bij het starten van het spel kan laden, dus het komt erbij als je het spel herstart.",
   "hotwire.add.later.made_once": "%s verandert hoe het spel zelf wordt opgebouwd, wat alleen bij het starten gebeurt, dus het komt erbij als je het spel herstart.",
   "hotwire.add.later.components": "%s voegt iets toe aan de lijst van Cardinal Components, en die wordt alleen bij het starten gelezen, dus hij gaat erin als je het spel herstart.",
+  "hotwire.add.later.host_list": "%1$s voegt iets toe aan de lijst van %2$s, en die wordt alleen bij het starten gelezen, dus hij gaat erin als je het spel herstart.",
   "hotwire.add.later.hosted": "%s wordt gestart door een andere mod die al draait, dus het gaat erin als je het spel herstart.",
   "hotwire.add.later.library": "%s bevat een nieuwere versie van een bibliotheek die het spel al geladen heeft, dus hij gaat erin als je het spel herstart.",
   "hotwire.add.by": "Door %s",

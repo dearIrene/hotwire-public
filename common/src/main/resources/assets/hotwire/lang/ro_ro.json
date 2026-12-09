@@ -917,6 +917,7 @@
   "hotwire.add.later.natives": "%s aduce cod nativ, care se poate încărca doar la pornirea jocului, așa că va fi adăugat când repornești jocul.",
   "hotwire.add.later.made_once": "%s schimbă felul în care e construit jocul însuși, lucru care se întâmplă doar la pornire, așa că va fi adăugat când repornești jocul.",
   "hotwire.add.later.components": "%s adaugă în lista Cardinal Components, care e citită doar când pornește jocul, așa că intră când repornești jocul.",
+  "hotwire.add.later.host_list": "%1$s adaugă în lista modului %2$s, care e citită doar când pornește jocul, așa că intră când repornești jocul.",
   "hotwire.add.later.hosted": "%s e pornit de alt mod care rulează deja, așa că intră când repornești jocul.",
   "hotwire.add.later.library": "%s conține o versiune mai nouă a unei biblioteci pe care jocul a încărcat-o deja, așa că intră când repornești jocul.",
   "hotwire.add.by": "De %s",

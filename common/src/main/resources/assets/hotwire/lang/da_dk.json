@@ -917,6 +917,7 @@
   "hotwire.add.later.natives": "%s har native kode, som kun kan indlæses når spillet starter, så den kommer med, når du genstarter spillet.",
   "hotwire.add.later.made_once": "%s ændrer, hvordan selve spillet bygges, hvilket kun sker når det starter, så den kommer med, når du genstarter spillet.",
   "hotwire.add.later.components": "%s tilføjer til listen i Cardinal Components, som kun læses, når spillet starter, så den kommer ind, når du genstarter spillet.",
+  "hotwire.add.later.host_list": "%1$s tilføjer til listen i %2$s, som kun læses, når spillet starter, så den kommer ind, når du genstarter spillet.",
   "hotwire.add.later.hosted": "%s startes af et andet mod, der allerede kører, så den kommer ind, når du genstarter spillet.",
   "hotwire.add.later.library": "%s har en nyere version med af et bibliotek, spillet allerede har indlæst, så den kommer ind, når du genstarter spillet.",
   "hotwire.add.by": "Af %s",

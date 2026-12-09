@@ -917,6 +917,7 @@
   "hotwire.add.later.natives": "%s bringt nativen Code mit, der nur beim Spielstart geladen werden kann, daher kommt es beim nächsten Neustart dazu.",
   "hotwire.add.later.made_once": "%s ändert, wie das Spiel selbst aufgebaut wird, was nur beim Start passiert, daher kommt es beim nächsten Neustart dazu.",
   "hotwire.add.later.components": "%s fügt der Liste von Cardinal Components etwas hinzu, die nur beim Spielstart gelesen wird, also kommt er rein, wenn du das Spiel neu startest.",
+  "hotwire.add.later.host_list": "%1$s fügt der Liste von %2$s etwas hinzu, die nur beim Spielstart gelesen wird, also kommt er rein, wenn du das Spiel neu startest.",
   "hotwire.add.later.hosted": "%s wird von einem anderen Mod gestartet, der schon läuft, also kommt es rein, wenn du das Spiel neu startest.",
   "hotwire.add.later.library": "%s bringt eine neuere Version einer Bibliothek mit, die das Spiel schon geladen hat, also kommt er rein, wenn du das Spiel neu startest.",
   "hotwire.add.by": "Von %s",

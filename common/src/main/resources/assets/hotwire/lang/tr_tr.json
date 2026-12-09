@@ -917,6 +917,7 @@
   "hotwire.add.later.natives": "%s yerel kod içeriyor; bu kod yalnızca oyun başlarken yüklenebildiği için oyunu yeniden başlattığında eklenecek.",
   "hotwire.add.later.made_once": "%s oyunun kendisinin nasıl kurulduğunu değiştiriyor; bu yalnızca oyun başlarken olduğu için oyunu yeniden başlattığında eklenecek.",
   "hotwire.add.later.components": "%s, yalnızca oyun başlarken okunan Cardinal Components listesine ekleme yapıyor, bu yüzden oyunu yeniden başlattığında girer.",
+  "hotwire.add.later.host_list": "%1$s, yalnızca oyun başlarken okunan %2$s listesine ekleme yapıyor, bu yüzden oyunu yeniden başlattığında girer.",
   "hotwire.add.later.hosted": "%s zaten çalışan başka bir mod tarafından başlatılıyor, bu yüzden oyunu yeniden başlattığında eklenir.",
   "hotwire.add.later.library": "%s, oyunun zaten yüklediği bir kütüphanenin daha yeni bir sürümünü içinde taşıyor, bu yüzden oyunu yeniden başlattığında girer.",
   "hotwire.add.by": "Yapan: %s",
