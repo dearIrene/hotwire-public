@@ -1,9 +1,8 @@
 package dev.moon.hotwire.config;
 
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
-import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
@@ -34,15 +33,11 @@ public final class AtomicFiles {
         }
 
         Path temp = Files.createTempFile(parent == null ? Path.of("") : parent, file.getFileName() + ".", ".tmp");
-        ByteBuffer buffer = ByteBuffer.wrap(bytes);
         try {
-            try (FileChannel channel = FileChannel.open(temp, StandardOpenOption.WRITE,
-                    StandardOpenOption.TRUNCATE_EXISTING)) {
-                while (buffer.hasRemaining()) {
-                    channel.write(buffer);
-                }
+            try (FileOutputStream out = new FileOutputStream(temp.toFile())) {
+                out.write(bytes);
                 if (force) {
-                    channel.force(true);
+                    out.getFD().sync();
                 }
             }
             moveInto(temp, file);
