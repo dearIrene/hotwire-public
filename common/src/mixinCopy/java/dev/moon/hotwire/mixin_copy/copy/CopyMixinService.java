@@ -18,12 +18,14 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
@@ -59,6 +61,11 @@ public final class CopyMixinService extends MixinServiceAbstract
     private static Map<String, byte[]> classes = Map.of();
     private static Function<String, byte @Nullable []> more = name -> null;
     private static Map<String, byte[]> resources = Map.of();
+    private static final String SHAPES = "dev.moon.hotwire.mixin_copy.copy.";
+    private static final String SHAPE_TAG = "$for$";
+    private static final Pattern SHAPE = Pattern.compile("\"plugin\"\\s*:\\s*\"(" + Pattern.quote(SHAPES)
+            + "(?:Retained|Live)PluginShape)\"");
+    private static final ThreadLocal<@Nullable String> SHAPE_CONFIG = new ThreadLocal<>();
     private static List<String> shared = List.of();
 
     private static final String EXACT = "=";
@@ -178,7 +185,7 @@ public final class CopyMixinService extends MixinServiceAbstract
             List<String> shared, Function<String, byte @Nullable []> more, @Nullable BiConsumer<String, String> log,
             String side, @Nullable String obfuscationContext, Function<String, @Nullable InputStream> liveResources) {
         CopyMixinService.classes = classes;
-        CopyMixinService.resources = resources;
+        CopyMixinService.resources = tagShapes(resources);
         CopyMixinService.live = live;
         CopyMixinService.shared = shared;
         CopyMixinService.more = more;
@@ -208,6 +215,37 @@ public final class CopyMixinService extends MixinServiceAbstract
 
     static @Nullable Object findLivePlugin(String mixinPackage) {
         return livePlugins.apply(mixinPackage);
+    }
+
+    private static Map<String, byte[]> tagShapes(Map<String, byte[]> handed) {
+        Map<String, byte[]> tagged = null;
+        for (Map.Entry<String, byte[]> entry : handed.entrySet()) {
+            if (!entry.getKey().endsWith(".json")) {
+                continue;
+            }
+            String text = new String(entry.getValue(), StandardCharsets.UTF_8);
+            Matcher shape = SHAPE.matcher(text);
+            if (shape.find()) {
+                if (tagged == null) {
+                    tagged = new HashMap<>(handed);
+                }
+                String named = shape.group(1) + SHAPE_TAG + HexFormat.of().formatHex(
+                        entry.getKey().getBytes(StandardCharsets.UTF_8));
+                tagged.put(entry.getKey(), (text.substring(0, shape.start(1)) + named + text.substring(shape.end(1)))
+                        .getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        return tagged == null ? handed : tagged;
+    }
+
+    static @Nullable String takeShapeConfig() {
+        String config = SHAPE_CONFIG.get();
+        SHAPE_CONFIG.remove();
+        return config;
+    }
+
+    static byte @Nullable [] findConfig(String name) {
+        return resources.get(name);
     }
 
     static byte @Nullable [] findConfigOf(String mixinPackage) {
@@ -442,6 +480,12 @@ public final class CopyMixinService extends MixinServiceAbstract
 
     @Override
     public Class<?> findClass(String name, boolean initialize) throws ClassNotFoundException {
+        int tag = name.indexOf(SHAPE_TAG);
+        if (tag > 0 && name.startsWith(SHAPES)) {
+            SHAPE_CONFIG.set(new String(HexFormat.of().parseHex(name.substring(tag + SHAPE_TAG.length())),
+                    StandardCharsets.UTF_8));
+            return this.findClass(name.substring(0, tag));
+        }
         return this.findClass(name);
     }
 

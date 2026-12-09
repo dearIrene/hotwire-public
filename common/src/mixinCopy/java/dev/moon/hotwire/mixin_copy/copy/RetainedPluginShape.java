@@ -27,7 +27,8 @@ public final class RetainedPluginShape implements IMixinConfigPlugin {
 
     @Override
     public void onLoad(String mixinPackage) {
-        byte[] config = CopyMixinService.findConfigOf(mixinPackage);
+        String own = CopyMixinService.takeShapeConfig();
+        byte[] config = own != null ? CopyMixinService.findConfig(own) : CopyMixinService.findConfigOf(mixinPackage);
         if (config == null) {
             throw new IllegalStateException("no config of the package " + mixinPackage + " was handed to the copy");
         }

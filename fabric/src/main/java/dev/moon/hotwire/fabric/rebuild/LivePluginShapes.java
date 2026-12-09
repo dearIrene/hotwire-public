@@ -85,6 +85,15 @@ public final class LivePluginShapes {
     }
 
     public static @Nullable Object findByPackage(String mixinPackage) {
+        if (mixinPackage.endsWith(".json")) {
+            for (Object config : findConfigs()) {
+                if (config instanceof IMixinConfig live && live.getPlugin() != null
+                        && live.getName().equals(mixinPackage)) {
+                    return live.getPlugin();
+                }
+            }
+            return LivePlugins.findPlugin(mixinPackage);
+        }
         String wanted = trim(mixinPackage);
         for (Object config : findConfigs()) {
             if (config instanceof IMixinConfig live && live.getPlugin() != null

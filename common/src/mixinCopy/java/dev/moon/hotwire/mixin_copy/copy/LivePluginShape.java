@@ -12,7 +12,8 @@ public final class LivePluginShape implements IMixinConfigPlugin {
 
     @Override
     public void onLoad(String mixinPackage) {
-        this.live = CopyMixinService.findLivePlugin(mixinPackage);
+        String own = CopyMixinService.takeShapeConfig();
+        this.live = CopyMixinService.findLivePlugin(own != null ? own : mixinPackage);
     }
 
     @Override
