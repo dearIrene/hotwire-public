@@ -91,8 +91,15 @@ final class LaunchDecisions {
         Map<String, byte[]> readable = new LinkedHashMap<>();
         Map<String, Set<String>> listedBy = new HashMap<>();
         Map<String, Set<String>> answeredBy = new HashMap<>();
+        Set<String> afresh = new HashSet<>();
         for (String config : configs) {
             String owner = this.ownerOfConfig.get(config);
+
+            if (owner != null && this.onAtLaunch.contains(owner) && on.test(owner) && this.namesSwitched(config, on)) {
+                afresh.add(config);
+                this.passOver(config, trimmed);
+                continue;
+            }
             if (owner != null && !this.onAtLaunch.contains(owner)) {
                 Set<String> answers = this.game.findPluginAnswers(config);
 
@@ -133,6 +140,18 @@ final class LaunchDecisions {
         }
         int repeated = 0;
         Set<String> asked = new HashSet<>();
+
+        for (String config : afresh) {
+            byte[] bytes = this.findBytes(config);
+            if (bytes != null) {
+                asked.addAll(this.listed.computeIfAbsent(config, key -> ConfigTrim.readListed(bytes,
+                        this.game.getSide())));
+                String prefix = ConfigTrim.readPackageOf(bytes);
+                if (!prefix.isEmpty()) {
+                    asked.addAll(ConfigTrim.findInPackage(applied, prefix));
+                }
+            }
+        }
         for (Map.Entry<String, byte[]> entry : readable.entrySet()) {
             if (ClassRebuilder.isStopAsked()) {
                 break;
@@ -154,8 +173,7 @@ final class LaunchDecisions {
             boolean ownerOff = owner != null && !on.test(owner);
             try {
                 trimmed.put(config, ConfigTrim.repeatDecisions(bytes, this.game.getSide(), choose, decided, elsewhere,
-                        name -> !ownerOff && this.isPluginRetained(name, bytes, own, decided, elsewhere, asked, live,
-                                on),
+                        name -> !ownerOff && this.isPluginRetained(name, bytes, own, decided, elsewhere, asked, live),
                         name -> live));
                 repeated++;
                 String refmap = ConfigTrim.readRefmapOf(bytes);
@@ -333,12 +351,17 @@ final class LaunchDecisions {
         return answered;
     }
 
+    private boolean namesSwitched(String config, Predicate<String> on) {
+        byte[] bytes = this.findBytes(config);
+        String plugin = bytes == null ? null : ConfigTrim.readPluginOf(bytes);
+        return plugin != null && this.texts.computeIfAbsent(plugin, name -> PluginShape.findTexts(name,
+                this::readClass)).stream().anyMatch(text -> on.test(text) != this.onAtLaunch.contains(text));
+    }
+
     private boolean isPluginRetained(String plugin, byte[] config, Set<String> listed, Set<String> applied,
-            Predicate<String> elsewhere, Set<String> asked, boolean live, Predicate<String> on) {
+            Predicate<String> elsewhere, Set<String> asked, boolean live) {
         boolean retained = this.transforms.computeIfAbsent(plugin,
-                name -> PluginShape.transforms(name, this::readClass))
-                || this.texts.computeIfAbsent(plugin, name -> PluginShape.findTexts(name, this::readClass)).stream()
-                        .anyMatch(text -> on.test(text) != this.onAtLaunch.contains(text));
+                name -> PluginShape.transforms(name, this::readClass));
         if (retained && !live) {
             asked.addAll(listed);
             String prefix = ConfigTrim.readPackageOf(config);
