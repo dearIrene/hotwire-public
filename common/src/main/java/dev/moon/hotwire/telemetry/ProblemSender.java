@@ -108,6 +108,10 @@ public final class ProblemSender {
         this.sending.execute(() -> this.post(event));
     }
 
+    static boolean isOneRefused(int status) {
+        return status == 400 || status == 413;
+    }
+
     @SuppressWarnings("checkstyle:IllegalCatch")
     private void post(String event) {
         if (this.stopped) {
@@ -120,7 +124,7 @@ public final class ProblemSender {
                     .POST(HttpRequest.BodyPublishers.ofString(event)).build(),
                     HttpResponse.BodyHandlers.discarding());
 
-            if (response.statusCode() != FINE) {
+            if (response.statusCode() != FINE && !isOneRefused(response.statusCode())) {
                 this.stopped = true;
             }
         } catch (InterruptedException e) {
