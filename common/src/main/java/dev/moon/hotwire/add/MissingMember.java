@@ -16,6 +16,8 @@ final class MissingMember {
     private static final Pattern FIELD = Pattern.compile("Class (\\S+) does not have member field '\\S+ (\\S+)'");
     private static final Pattern METHOD = Pattern.compile("'\\S+ ([^\\s(]+)\\.([^.\\s(]+)\\(.*\\)'");
 
+    private static final Pattern GAME_MEMBER = Pattern.compile("(?:field|method|comp)_[0-9]+");
+
     private MissingMember() {
     }
 
@@ -24,7 +26,8 @@ final class MissingMember {
             boolean field = at instanceof NoSuchFieldError;
             if ((field || at instanceof NoSuchMethodError) && at.getMessage() != null) {
                 Matcher named = (field ? FIELD : METHOD).matcher(at.getMessage());
-                return named.find() && isMissingFromAll(named.group(1), named.group(2), field, loader, patched);
+                return named.find() && isMissingFromAll(named.group(1), named.group(2), field, loader,
+                        GAME_MEMBER.matcher(named.group(2)).matches() ? type -> false : patched);
             }
         }
         return false;
