@@ -700,7 +700,8 @@ public final class JarRelocation {
             public void visit(int version, int access, String name, @Nullable String signature,
                     @Nullable String superName, String @Nullable [] interfaces) {
                 this.asking = name;
-                super.visit(version, access, name, signature, superName, interfaces);
+                super.visit((version & 0xFFFF) < Opcodes.V1_5 ? Opcodes.V1_5 : version, access, name, signature,
+                        superName, interfaces);
             }
 
             @Override
