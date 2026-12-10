@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.mixin_copy.AppliedMixins;
 import dev.moon.hotwire.redefine.ClassRebuilder;
@@ -115,6 +116,10 @@ final class LoadTimeMixer {
         INCLUDED_OFF.get().clear();
         SwitchApplier.OnState on = this.applier.getOnState();
         String lateConfig = on.late().get(className);
+
+        if (lateConfig != null && !ClassHeader.of(loaded).isInterface()) {
+            return null;
+        }
         if (lateConfig != null) {
             try {
                 return rebuilder.mixForLoad(className, loaded, ConfigReads.findLateConfig(lateConfig, className,
