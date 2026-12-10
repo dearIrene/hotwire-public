@@ -28,6 +28,7 @@ import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -103,7 +104,7 @@ final class LoadTimeBridge implements ClassFileTransformer {
             mixed = base;
         }
         if (!this.loaders.seesHotwire(loader) || isHotwireItself(className, domain)
-                || AccessBridge.isAccessor(className)) {
+                || AccessBridge.isAccessor(className) || isJdkProxy(className, bytes)) {
             return mixed;
         }
 
@@ -154,6 +155,12 @@ final class LoadTimeBridge implements ClassFileTransformer {
         CodeSource own = Linker.class.getProtectionDomain().getCodeSource();
         CodeSource source = domain == null ? null : domain.getCodeSource();
         return own != null && source != null && Objects.equals(own.getLocation(), source.getLocation());
+    }
+
+    static boolean isJdkProxy(String className, byte[] bytes) {
+        int simple = Math.max(className.lastIndexOf('/'), className.lastIndexOf('.')) + 1;
+        return className.startsWith("$Proxy", simple)
+                && "java/lang/reflect/Proxy".equals(new ClassReader(bytes).getSuperName());
     }
 
     private static void dumpLoad(String className, byte[] given, byte @Nullable [] mixed, byte[] returned) {
