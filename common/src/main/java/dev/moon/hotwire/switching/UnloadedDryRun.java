@@ -31,7 +31,7 @@ public final class UnloadedDryRun {
     public record Fault(String className, String why, Set<String> beside) {
     }
 
-    public static List<Fault> run(SwitchApplier applier, Set<String> added) {
+    public static List<Fault> run(SwitchApplier applier, Set<String> added, Set<String> waited) {
         long began = System.nanoTime();
         Set<String> onBefore = new HashSet<>(applier.getOnState().mods());
         onBefore.removeAll(added);
@@ -51,11 +51,30 @@ public final class UnloadedDryRun {
         List<String> names = new ArrayList<>(originals.keySet());
         for (int from = 0; from < names.size() && faults.size() < MOST_FAULTS; from += BATCH) {
             Set<String> batch = new TreeSet<>(names.subList(from, Math.min(names.size(), from + BATCH)));
-            tryBatch(applier, batch, originals, onBefore, onAfter, added, faults);
+            tryBatch(applier, batch, originals, onBefore, onAfter, added, faults, waited);
         }
         LOGGER.info("[Hotwire] the add of {} was tried on {} classes not loaded yet in {} ms: {}", added,
                 originals.size(), (System.nanoTime() - began) / 1_000_000, faults.isEmpty() ? "all take it"
                         : faults.size() + " would not, " + faults.getFirst().className() + " first");
+        return faults;
+    }
+
+    public static List<Fault> runAfterPlugins(SwitchApplier applier, Set<String> added, Set<String> waited) {
+        Set<String> onBefore = new HashSet<>(applier.getOnState().mods());
+        onBefore.removeAll(added);
+        Set<String> onAfter = new HashSet<>(onBefore);
+        onAfter.addAll(added);
+        Map<String, byte[]> originals = new LinkedHashMap<>();
+        for (String target : waited) {
+            byte[] original = applier.getGame().findLoaded(target) == null ? applier.findOriginal(target) : null;
+            if (original != null) {
+                originals.put(target, original);
+            }
+        }
+        List<Fault> faults = new ArrayList<>();
+        tryBatch(applier, new TreeSet<>(originals.keySet()), originals, onBefore, onAfter, added, faults, null);
+        LOGGER.info("[Hotwire] the {} classes the add of {} put off for its plugins were tried again: {}",
+                originals.size(), added, faults.isEmpty() ? "all take it" : faults.getFirst().className() + " would not");
         return faults;
     }
 
@@ -71,7 +90,8 @@ public final class UnloadedDryRun {
     }
 
     private static void tryBatch(SwitchApplier applier, Set<String> batch, Map<String, byte[]> originals,
-            Set<String> onBefore, Set<String> onAfter, Set<String> added, List<Fault> faults) {
+            Set<String> onBefore, Set<String> onAfter, Set<String> added, List<Fault> faults,
+            @Nullable Set<String> waited) {
         Set<String> left = new TreeSet<>(batch);
         while (!left.isEmpty() && faults.size() < MOST_FAULTS) {
             String failed;
@@ -89,7 +109,7 @@ public final class UnloadedDryRun {
                 return;
             }
             left.remove(failed);
-            Fault fault = findFault(applier, failed, originals, onBefore, onAfter, added);
+            Fault fault = findFault(applier, failed, originals, onBefore, onAfter, added, waited);
             if (fault != null) {
                 faults.add(fault);
             }
@@ -110,7 +130,7 @@ public final class UnloadedDryRun {
     }
 
     private static @Nullable Fault findFault(SwitchApplier applier, String target, Map<String, byte[]> originals,
-            Set<String> onBefore, Set<String> onAfter, Set<String> added) {
+            Set<String> onBefore, Set<String> onAfter, Set<String> added, @Nullable Set<String> waited) {
         String why;
         try {
             mix(applier, Set.of(target), originals, onAfter);
@@ -126,10 +146,18 @@ public final class UnloadedDryRun {
             return null;
         }
 
-        List<String> configs = applier.findPatching(applier.getConfigsOf(onAfter), Set.of(target));
+        Set<String> addedConfigs = Set.copyOf(applier.getConfigsOf(added));
+        List<String> configs = applier.findPatching(applier.getConfigsOf(waited == null ? onBefore : onAfter),
+                Set.of(target));
         for (String config : configs) {
             if (why.contains(config) && applier.getDecisions().hasPlugin(config)
                     && applier.getGame().findLaunchMixinsOf(config, target) == null) {
+                if (waited != null && addedConfigs.contains(config)) {
+                    waited.add(target);
+                    LOGGER.info("[Hotwire] {} would not mix with {} until {}'s plugin has answered; it is tried again"
+                            + " then", target, added, config);
+                    return null;
+                }
                 LOGGER.info("[Hotwire] {} would not mix with {} ({}), but {} has a plugin whose launch answers are not"
                         + " known for a class not loaded: the add is not known to it", target, added, why, config);
                 return null;

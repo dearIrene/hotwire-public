@@ -58,6 +58,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -472,6 +473,42 @@ public final class ModAdder {
         return scans.stream().anyMatch(scan -> ContentScan.listensForClientStart(scan,
                 host -> this.engine.getApplier().getCarriedMixins().isPatched(host) || scans.stream()
                         .anyMatch(other -> ContentScan.findMixinTargets(other).contains(host))));
+    }
+
+    private List<UnloadedDryRun.Fault> dropOwnFaults(List<UnloadedDryRun.Fault> faults, Collection<Part> parts) {
+        List<UnloadedDryRun.Fault> left = new ArrayList<>();
+        for (UnloadedDryRun.Fault fault : faults) {
+            if (fault.beside().isEmpty() && isInJars(parts, fault.className())) {
+                LOGGER.info("[Hotwire] {} is the added mods' own and fails on their own patches as at a launch, so the"
+                        + " add goes in: {}", fault.className(), fault.why());
+            } else {
+                left.add(fault);
+            }
+        }
+        return left;
+    }
+
+    private static boolean isInJars(Collection<Part> parts, String className) {
+        for (Part part : parts) {
+            try (ZipFile zip = new ZipFile(part.path().toFile())) {
+                if (zip.getEntry(className + ".class") != null) {
+                    return true;
+                }
+            } catch (IOException e) {
+                LOGGER.debug("[Hotwire] could not read {} for {}", part.path(), className, e);
+            }
+        }
+        return false;
+    }
+
+    private static String describeFault(UnloadedDryRun.Fault first, List<String> ids, String name,
+            Function<String, String> nameOf) {
+        LOGGER.info("[Hotwire] the add of {} is refused: {} would not take its patches: {}", ids, first.className(),
+                first.why());
+        String simple = first.className().substring(first.className().lastIndexOf('/') + 1);
+        return first.beside().isEmpty() ? Lang.get("hotwire.add.refused.patch", name, simple)
+                : Lang.get("hotwire.add.refused.clash", name, String.join(", ", first.beside().stream()
+                        .map(nameOf).toList()), simple);
     }
 
     private static boolean isNewerExtrasAsked(Part part) {
@@ -963,16 +1000,11 @@ public final class ModAdder {
             return new Result.Refused(refusedBefore + undo.run());
         }
 
-        List<UnloadedDryRun.Fault> faults = UnloadedDryRun.run(this.engine.getApplier(), Set.copyOf(ids));
+        Set<String> waited = new TreeSet<>();
+        List<UnloadedDryRun.Fault> faults = this.dropOwnFaults(UnloadedDryRun.run(this.engine.getApplier(),
+                Set.copyOf(ids), waited), parts.values());
         if (!faults.isEmpty()) {
-            UnloadedDryRun.Fault first = faults.getFirst();
-            LOGGER.info("[Hotwire] the add of {} is refused: {} would not take its patches: {}", ids,
-                    first.className(), first.why());
-            String simple = first.className().substring(first.className().lastIndexOf('/') + 1);
-            String said = first.beside().isEmpty() ? Lang.get("hotwire.add.refused.patch", name, simple)
-                    : Lang.get("hotwire.add.refused.clash", name, String.join(", ", first.beside().stream()
-                            .map(nameOf).toList()), simple);
-            return new Result.Refused(said + undo.run());
+            return new Result.Refused(describeFault(faults.getFirst(), ids, name, nameOf) + undo.run());
         }
 
         if (!leaving.isEmpty()) {
@@ -992,6 +1024,13 @@ public final class ModAdder {
         undo.addUndo(YumiStarts.register(ids));
 
         parts.values().forEach(part -> this.game.runPlugins(part.jar().manifest(), part.path()));
+        if (!waited.isEmpty()) {
+            List<UnloadedDryRun.Fault> late = this.dropOwnFaults(UnloadedDryRun.runAfterPlugins(
+                    this.engine.getApplier(), Set.copyOf(ids), waited), parts.values());
+            if (!late.isEmpty()) {
+                return new Result.Refused(describeFault(late.getFirst(), ids, name, nameOf) + undo.run());
+            }
+        }
 
         parts.values().forEach(part -> SqlDrivers.start(part.path(), ModAdder.class.getClassLoader()));
 
