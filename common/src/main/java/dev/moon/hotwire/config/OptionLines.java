@@ -55,6 +55,12 @@ public final class OptionLines {
         }
     }
 
+    public static synchronized void keep(String name, String value) {
+        if (kept != null) {
+            kept.put(name, value);
+        }
+    }
+
     public static synchronized @Nullable String find(String name) {
         return kept == null ? null : kept.get(name);
     }

@@ -6,7 +6,6 @@ import dev.moon.hotwire.fabric.registration.HoldWork;
 import dev.moon.hotwire.fabric.registration.ModLifecycle;
 import dev.moon.hotwire.fabric.registration.ModSounds;
 import dev.moon.hotwire.fabric.registration.ModelReloadCheck;
-import dev.moon.hotwire.fabric.registration.OffKeyBindings;
 import dev.moon.hotwire.fabric.registration.OffModCommands;
 import dev.moon.hotwire.fabric.update.OldPayloads;
 import dev.moon.hotwire.fabric.version.HudElements;
@@ -15,7 +14,6 @@ public final class GameParts {
     private static final GameTasks TASKS = new GameTasks();
     private static final ModSounds SOUNDS = new ModSounds();
     private static final OldPayloads PAYLOADS = new OldPayloads();
-    private static final OffKeyBindings OFF_KEYS = new OffKeyBindings();
     private static final OffModCommands COMMANDS = new OffModCommands();
     private static final HiddenPacks PACKS = new HiddenPacks();
     private static final HudElements HUD = new HudElements();
@@ -40,10 +38,6 @@ public final class GameParts {
 
     public static OldPayloads getPayloads() {
         return PAYLOADS;
-    }
-
-    public static OffKeyBindings getOffKeys() {
-        return OFF_KEYS;
     }
 
     public static OffModCommands getCommands() {
