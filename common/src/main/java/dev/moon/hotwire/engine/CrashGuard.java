@@ -162,7 +162,8 @@ public final class CrashGuard {
         }
         Throwable at = thrown;
         for (int deep = 0; at != null && deep < 32; deep++, at = at.getCause()) {
-            if (at instanceof LinkageError || at instanceof VirtualMachineError) {
+            if ((at instanceof LinkageError && !(at instanceof UnsatisfiedLinkError))
+                    || at instanceof VirtualMachineError) {
                 return false;
             }
         }
