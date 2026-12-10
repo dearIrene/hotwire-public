@@ -38,7 +38,8 @@ final class DuckFields {
         }
     }
 
-    private static Map<String, String> findDeclaring(Set<String> ducks, Function<String, byte @Nullable []> classBytes) {
+    private static Map<String, String> findDeclaring(Set<String> ducks,
+            Function<String, byte @Nullable []> classBytes) {
         Map<String, String> declaring = new HashMap<>();
         for (String duck : ducks) {
             byte[] bytes = classBytes.apply(duck);
