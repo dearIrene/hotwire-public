@@ -2,6 +2,7 @@ package dev.moon.hotwire.update;
 
 import com.google.gson.JsonParseException;
 import dev.moon.hotwire.concurrent.AheadWork;
+import dev.moon.hotwire.telemetry.Telemetry;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -110,7 +111,7 @@ public final class SwapAtClose {
                     said = "nothing that could be read";
                 }
                 LOGGER.warn("[Hotwire] the swapper ended at once (exit {}, saying {}); queued updates go in as the"
-                        + " game closes", swapper.exitValue(), said);
+                        + " game closes", swapper.exitValue(), new Telemetry.Plain(said));
                 this.swapInProcess();
                 return;
             }

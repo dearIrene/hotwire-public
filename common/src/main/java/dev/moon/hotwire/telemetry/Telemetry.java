@@ -244,7 +244,28 @@ public final class Telemetry {
                 || now.versionOf().apply(resource.group(1)) != null);
     }
 
+    public record Plain(String text) {
+        @Override
+        public String toString() {
+            return this.text;
+        }
+    }
+
+    static String withoutHome(String text) {
+        String out = text;
+        String home = System.getProperty("user.home", "");
+        if (home.length() > 3) {
+            out = out.replace(home, "~").replace(home.replace('\\', '/'), "~").replace(home.replace('/', '\\'), "~");
+        }
+        String name = System.getProperty("user.name", "");
+        return name.length() < 3 ? out : out.replace(name, "<user>");
+    }
+
     private static String tidy(Setup now, @Nullable Object value) {
+        if (value instanceof Plain plain) {
+            String text = withoutHome(plain.text());
+            return text.length() > VALUE ? text.substring(0, VALUE) : text;
+        }
         Object kept = keep(value);
         if (kept == null) {
             return BLANK;

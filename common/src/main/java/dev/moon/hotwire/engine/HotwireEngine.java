@@ -36,6 +36,7 @@ import dev.moon.hotwire.switching.PlayerMessages;
 import dev.moon.hotwire.switching.Progress;
 import dev.moon.hotwire.switching.SwitchHistory;
 import dev.moon.hotwire.telemetry.ProblemSender;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.AddMode;
 import dev.moon.hotwire.ui.AddPreview;
 import dev.moon.hotwire.ui.CacheHost;
@@ -242,7 +243,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
             return;
         }
         LOGGER.warn("[Hotwire] the last close did not put everything in place: {}; never tried: {}; its log ended: {}",
-                problems, missed, lastLine);
+                problems, missed, new Telemetry.Plain(String.valueOf(lastLine)));
         String what = missed.isEmpty() ? Lang.get("hotwire.swap.failed_detail")
                 : Lang.get("hotwire.swap.missed_detail", String.join(", ", missed));
         Notices.show(Notice.ofBad(Lang.get("hotwire.swap.failed_title"), what));
