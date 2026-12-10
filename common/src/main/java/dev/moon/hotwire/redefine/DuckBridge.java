@@ -66,8 +66,11 @@ public final class DuckBridge {
 
             if ((tag == 10 || tag == 11) && !moved.isEmpty()) {
                 int member = reader.getItem(reader.readUnsignedShort(offset + 2));
-                String method = reader.readUTF8(member, buffer) + reader.readUTF8(member + 2, buffer);
-                if (moved.contains(method) && canReach(reader.readClass(offset, buffer), method)) {
+                String name = reader.readUTF8(member, buffer);
+                String descriptor = reader.readUTF8(member + 2, buffer);
+                String method = name + descriptor;
+                if ((moved.contains(method) || Linker.isMovedRenumbered(name, descriptor))
+                        && canReach(reader.readClass(offset, buffer), method)) {
                     return true;
                 }
             }
@@ -217,7 +220,7 @@ public final class DuckBridge {
             case MethodInsnNode call when !self.equals(call.owner)
                     && (call.getOpcode() == Opcodes.INVOKEVIRTUAL || call.getOpcode() == Opcodes.INVOKESTATIC
                     || call.getOpcode() == Opcodes.INVOKEINTERFACE)
-                    && moved.contains(call.name + call.desc)
+                    && (moved.contains(call.name + call.desc) || Linker.isMovedRenumbered(call.name, call.desc))
                     && canReach(call.owner, call.name + call.desc) -> {
                 method.instructions.set(insn, makeMovedCall(call));
                 yield true;

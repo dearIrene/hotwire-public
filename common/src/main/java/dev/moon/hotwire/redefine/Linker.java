@@ -111,6 +111,8 @@ public final class Linker {
 
     private static final Set<String> MOVED = ConcurrentHashMap.newKeySet();
 
+    private static volatile Set<String> movedMasked = Set.of();
+
     private static volatile WidenerUses.Openings openings = WidenerUses.Openings.NONE;
     private static final Set<String> ADDED_CONSTRUCTORS = ConcurrentHashMap.newKeySet();
 
@@ -196,6 +198,7 @@ public final class Linker {
         INSTANCE_METHODS.put(side.lookupClass(), Set.copyOf(instanceMethods));
         linked.moved = Set.copyOf(moved);
         MovedSites.reset(MOVED, findEveryMoved());
+        movedMasked = maskMoved();
         String internal = Type.getInternalName(target);
         for (String one : moved) {
             if (one.startsWith(Adoption.CONSTRUCT + "(Ljava/lang/Object;")) {
@@ -271,6 +274,7 @@ public final class Linker {
             dropIfEmpty(target);
         }
         MovedSites.reset(MOVED, findEveryMoved());
+        movedMasked = maskMoved();
         FieldHolders.drop(target);
         DUCKS.values().forEach(containers -> containers.remove(target));
         DuckCalls.forget();
@@ -311,6 +315,23 @@ public final class Linker {
             }
         });
         return Map.copyOf(all);
+    }
+
+    static boolean isMovedRenumbered(String name, String descriptor) {
+        Set<String> masked = movedMasked;
+        return !masked.isEmpty() && GeneratedNames.isGenerated(name)
+                && masked.contains(GeneratedNames.mask(name) + descriptor);
+    }
+
+    private static Set<String> maskMoved() {
+        Set<String> masked = new HashSet<>();
+        for (String one : MOVED) {
+            int open = one.indexOf('(');
+            if (open > 0 && GeneratedNames.isGenerated(one.substring(0, open))) {
+                masked.add(GeneratedNames.mask(one.substring(0, open)) + one.substring(open));
+            }
+        }
+        return Set.copyOf(masked);
     }
 
     static Set<String> getMovedOf(String internalName) {
@@ -552,6 +573,7 @@ public final class Linker {
         linked.stubbed = snapshot.stubbed();
         dropIfEmpty(target);
         MovedSites.reset(MOVED, findEveryMoved());
+        movedMasked = maskMoved();
         DuckCalls.forget();
         FieldHolders.restore(target, snapshot.holder());
         FieldCallSites.rebind(target);
