@@ -171,6 +171,7 @@ public final class ClassSplit {
             }
         }
         Set<String> ducks = DuckParents.close(mixed.interfaces, running.interfaces, classBytes);
+        DuckFields.reach(mixed, ducks, classBytes);
         Set<String> allDucks = new HashSet<>(Linker.getDucks());
         allDucks.addAll(ducks);
         allDucks.addAll(batchDucks);
