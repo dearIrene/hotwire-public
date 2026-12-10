@@ -76,6 +76,8 @@ import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
+import net.fabricmc.loader.api.metadata.ModOrigin;
 import net.fabricmc.loader.impl.launch.FabricLauncherBase;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -501,6 +503,22 @@ public final class ModAdder {
         return false;
     }
 
+    private static @Nullable Path findJarOfRunning(String id) {
+        ModContainer container = FabricLoader.getInstance().getModContainer(id).orElse(null);
+        for (int depth = 0; container != null && depth < 8; depth++) {
+            ModOrigin origin = container.getOrigin();
+            if (origin.getKind() == ModOrigin.Kind.PATH) {
+                return origin.getPaths().stream().filter(path -> path.toString().endsWith(".jar")).findFirst()
+                        .orElse(null);
+            }
+            if (origin.getKind() != ModOrigin.Kind.NESTED) {
+                return null;
+            }
+            container = FabricLoader.getInstance().getModContainer(origin.getParentModId()).orElse(null);
+        }
+        return null;
+    }
+
     private static String describeFault(UnloadedDryRun.Fault first, List<String> ids, String name,
             Function<String, String> nameOf) {
         LOGGER.info("[Hotwire] the add of {} is refused: {} would not take its patches: {}", ids, first.className(),
@@ -790,6 +808,25 @@ public final class ModAdder {
             String askerName = asker == null
                     ? startAnswer.owner().substring(startAnswer.owner().lastIndexOf('/') + 1) : nameOf.apply(asker);
             return new AddDecision.Later(Lang.get("hotwire.add.later.asked", name, askerName));
+        }
+        StartHandover.Found handover = StartHandover.find(parts.values().stream()
+                .map(part -> this.scanOwn(part.path()).bytes()).toList(),
+                owner -> {
+                    String mod = TripwireSites.findModOfClass(owner);
+                    return mod == null || parts.containsKey(mod) ? null : mod;
+                },
+                mod -> {
+                    Path jar = findJarOfRunning(mod);
+                    return jar == null ? Map.of() : this.scan(jar).bytes();
+                },
+                target -> {
+                    Class<?> type = this.engine.findLoaded(target);
+                    return type != null && this.engine.getApplier().getGame().isMadeOnce(type);
+                });
+        if (handover != null) {
+            LOGGER.info("[Hotwire] the add of {} waits for a start: {} hands its users their setup through {} only as"
+                    + " the game starts", parts.keySet(), handover.mod(), handover.owner());
+            return new AddDecision.Later(Lang.get("hotwire.add.later.asked", name, nameOf.apply(handover.mod())));
         }
 
         if (parts.values().stream().anyMatch(part -> NativeLibraries.hasOneForThisSystem(part.path()))

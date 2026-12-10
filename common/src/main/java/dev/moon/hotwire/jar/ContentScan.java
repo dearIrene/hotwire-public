@@ -669,7 +669,7 @@ public final class ContentScan {
         return annotations != null && annotations.stream().anyMatch(one -> one.desc.equals(descriptor));
     }
 
-    private static @Nullable List<String> findMixinTargets(ClassNode node) {
+    public static @Nullable List<String> findMixinTargets(ClassNode node) {
         if (node.invisibleAnnotations == null) {
             return null;
         }
