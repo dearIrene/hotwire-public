@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -529,9 +530,11 @@ final class ElementTakes {
             takeFromList(items, item, out);
             return;
         }
-        for (int index = items.size() - 1; index >= 0; index--) {
-            if (items.get(index) == item) {
-                items.set(index, inner);
+
+        for (ListIterator<Object> walk = items.listIterator(items.size()); walk.hasPrevious();) {
+            int index = walk.previousIndex();
+            if (walk.previous() == item) {
+                walk.set(inner);
                 out.add(new Removal.InListPlace(items, index, item, inner));
                 LOGGER.info("[Hotwire] {} gave way to {} in {}", item.getClass().getName(), inner.getClass().getName(),
                         items.getClass().getName());
@@ -541,8 +544,9 @@ final class ElementTakes {
 
     @SuppressWarnings("ReferenceEquality")
     static void takeFromList(List<Object> items, Object item, List<Removal> out) {
-        for (int index = items.size() - 1; index >= 0; index--) {
-            if (items.get(index) == item) {
+        for (ListIterator<Object> walk = items.listIterator(items.size()); walk.hasPrevious();) {
+            int index = walk.previousIndex();
+            if (walk.previous() == item) {
                 boolean inPlace = hasEmptyPlace(items, index);
                 Object game = Games.getNow().getTables().findGameDefault(items, index);
                 if (game != null) {
@@ -580,10 +584,12 @@ final class ElementTakes {
     }
 
     private static boolean hasEmptyPlace(List<Object> items, int but) {
-        for (int index = 0; index < items.size(); index++) {
-            if (index != but && items.get(index) == null) {
+        int index = 0;
+        for (Object one : items) {
+            if (index != but && one == null) {
                 return true;
             }
+            index++;
         }
         return false;
     }
