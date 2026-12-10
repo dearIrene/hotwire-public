@@ -249,7 +249,7 @@ public final class ClassRebuilder {
             long mixMillis,
             long splitMillis, Set<String> newlyBuilt, Map<String, Set<String>> replayed, Map<String, byte[]> before,
             @Nullable Supplier<ConstructedFields.Unmade> pausedCheck, Set<String> pausedReloads,
-            Map<String, InitHookReplay.Due> hooked, Map<String, byte[]> mixed) {
+            Map<String, InitHookReplay.Due> hooked, Map<String, byte[]> mixed, Set<String> keptAsIs) {
         public PreparedRebuild {
             splits = Collections.unmodifiableMap(new LinkedHashMap<>(splits));
             carried = Map.copyOf(carried);
@@ -259,16 +259,17 @@ public final class ClassRebuilder {
             pausedReloads = Set.copyOf(pausedReloads);
             hooked = Map.copyOf(hooked);
             mixed = Map.copyOf(mixed);
+            keptAsIs = Set.copyOf(keptAsIs);
         }
 
         public PreparedRebuild withPausedCheck(Supplier<ConstructedFields.Unmade> check) {
             return new PreparedRebuild(this.splits, this.carried, this.mixMillis, this.splitMillis, this.newlyBuilt,
-                    this.replayed, this.before, check, this.pausedReloads, this.hooked, this.mixed);
+                    this.replayed, this.before, check, this.pausedReloads, this.hooked, this.mixed, this.keptAsIs);
         }
 
         public PreparedRebuild withPausedReloads(Set<String> classes) {
             return new PreparedRebuild(this.splits, this.carried, this.mixMillis, this.splitMillis, this.newlyBuilt,
-                    this.replayed, this.before, this.pausedCheck, classes, this.hooked, this.mixed);
+                    this.replayed, this.before, this.pausedCheck, classes, this.hooked, this.mixed, this.keptAsIs);
         }
     }
 
@@ -345,7 +346,7 @@ public final class ClassRebuilder {
             LOGGER.info("[Hotwire] {} classes that cannot link stay as they are: {}", unlinkable.size(), unlinkable);
         }
         PreparedRebuild prepared = new PreparedRebuild(splits, carried, mixing.getMillis(), splitting.getMillis(),
-                newlyBuilt, replayed, current, null, Set.of(), hooked, mixed);
+                newlyBuilt, replayed, current, null, Set.of(), hooked, mixed, unlinkable);
         this.ahead.store(inputs, prepared);
         return prepared;
     }

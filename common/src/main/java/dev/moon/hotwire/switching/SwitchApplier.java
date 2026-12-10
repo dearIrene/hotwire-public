@@ -927,7 +927,10 @@ public final class SwitchApplier {
                     + " they do not carry now").withBlamed(offWithSites.stream()
                             .map(id -> RebuildException.MOD_MARK + id).collect(Collectors.toSet()));
         }
-        List<String> lost = this.carriedMixins.findLost(carriedNow, mixed.carried(), mixed.mixed(), staying,
+
+        Map<String, Set<String>> changing = new HashMap<>(carriedNow);
+        changing.keySet().removeAll(mixed.keptAsIs());
+        List<String> lost = this.carriedMixins.findLost(changing, mixed.carried(), mixed.mixed(), staying,
                 decided::isAskedAgain, replacing);
 
         ClassRebuilder.PreparedRebuild prepared;
