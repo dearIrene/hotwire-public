@@ -56,7 +56,9 @@ public final class HoldFrame {
     private static volatile long stoppedAt;
 
     private static final ReentrantLock DRAWING = new ReentrantLock();
-    private static final long STOP_WAIT_MILLIS = 2_000L;
+
+    private static final long STOP_WAIT_MILLIS = 8_000L;
+    private static final long SLOW_STOP_MILLIS = 1_000L;
     //? if >=26.2 {
     private static @Nullable Boolean vulkan;
     //?}
@@ -82,8 +84,11 @@ public final class HoldFrame {
         if (stoppedAt == 0) {
             stoppedAt = System.nanoTime();
         }
+        long began = System.nanoTime();
         try {
             if (!DRAWING.tryLock(STOP_WAIT_MILLIS, TimeUnit.MILLISECONDS)) {
+                LOGGER.warn("[Hotwire] the held frame was still being drawn {} ms after the switch asked it to stop",
+                        STOP_WAIT_MILLIS);
                 return false;
             }
         } catch (InterruptedException e) {
@@ -91,6 +96,10 @@ public final class HoldFrame {
             return false;
         }
         DRAWING.unlock();
+        long waited = (System.nanoTime() - began) / 1_000_000;
+        if (waited >= SLOW_STOP_MILLIS) {
+            LOGGER.info("[Hotwire] the switch waited {} ms for the held frame being drawn to finish", waited);
+        }
         return true;
     }
 
