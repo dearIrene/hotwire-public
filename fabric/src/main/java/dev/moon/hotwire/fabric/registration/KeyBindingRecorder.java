@@ -1,18 +1,13 @@
 package dev.moon.hotwire.fabric.registration;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.moon.hotwire.config.OptionLines;
 import dev.moon.hotwire.fabric.mixin.core.fabric.client.keybinding.KeyBindingRegistryImplAccessor;
 import dev.moon.hotwire.fabric.mixin.core.fabric.client.keymapping.KeyMappingRegistryImplAccessor;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.registration.RecorderSupport;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
@@ -45,12 +40,14 @@ public final class KeyBindingRecorder {
     }
 
     private static void applySaved(KeyMapping binding) {
-        Path options = Minecraft.getInstance().gameDirectory.toPath().resolve("options.txt");
-        String line = "key_" + binding.getName() + ":";
-        try (Stream<String> lines = Files.lines(options, StandardCharsets.UTF_8)) {
-            lines.filter(saved -> saved.startsWith(line)).findFirst().ifPresent(saved ->
-                    binding.setKey(InputConstants.getKey(saved.substring(line.length()))));
-        } catch (IOException | UncheckedIOException | IllegalArgumentException e) {
+        OptionLines.seedIfNeeded(Minecraft.getInstance().gameDirectory.toPath().resolve("options.txt"));
+        String saved = OptionLines.find("key_" + binding.getName());
+        if (saved == null) {
+            return;
+        }
+        try {
+            binding.setKey(InputConstants.getKey(saved));
+        } catch (IllegalArgumentException e) {
             LOGGER.warn("[Hotwire] the saved key of {} could not be read: {}", binding.getName(), e.toString());
         }
     }

@@ -1,31 +1,40 @@
 package dev.moon.hotwire.fabric.mixin.core.client;
 
 import dev.moon.hotwire.add.LoaderModList;
+import dev.moon.hotwire.config.OptionLines;
 import dev.moon.hotwire.fabric.GameParts;
-import dev.moon.hotwire.fabric.OptionLines;
 import dev.moon.hotwire.fabric.PackChoices;
+import java.io.File;
+import java.io.Writer;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Options;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.packs.repository.PackRepository;
 import org.jspecify.annotations.Nullable;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Group;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Options.class)
 public abstract class OptionsMixin {
+    @Shadow
+    @Final
+    private File optionsFile;
     @Unique
     private KeyMapping @Nullable [] hotwire$keysWhileSaving;
     @Unique
     private KeyMapping @Nullable [] hotwire$keysForTheSave;
-    @Unique
-    private @Nullable Map<String, String> hotwire$linesBefore;
 
     @Unique
     private @Nullable List<String> hotwire$offPacks;
@@ -36,7 +45,7 @@ public abstract class OptionsMixin {
     @Inject(method = "save", at = @At("HEAD"))
     private void hotwire$includeOffKeys(CallbackInfo ci) {
         OptionsAccessor access = (OptionsAccessor) this;
-        this.hotwire$linesBefore = OptionLines.read();
+        OptionLines.seedIfNeeded(this.optionsFile.toPath());
         this.hotwire$keysWhileSaving = access.hotwire$getKeyMappings();
         this.hotwire$keysForTheSave = GameParts.getOffKeys().withRemoved(this.hotwire$keysWhileSaving);
         access.hotwire$setKeyMappings(this.hotwire$keysForTheSave);
@@ -56,11 +65,25 @@ public abstract class OptionsMixin {
             this.hotwire$keysWhileSaving = null;
             this.hotwire$keysForTheSave = null;
         }
-        Map<String, String> lines = this.hotwire$linesBefore;
-        this.hotwire$linesBefore = null;
-        if (lines != null) {
-            OptionLines.restoreUnwritten(lines);
-        }
+    }
+
+    @Group(name = "keepLines")
+    @Inject(method = "dataFix", at = @At("RETURN"))
+    private void hotwire$keepLines(CompoundTag read, CallbackInfoReturnable<CompoundTag> fixed) {
+        CompoundTag lines = fixed.getReturnValue();
+        Map<String, String> kept = new LinkedHashMap<>();
+        //? if >=1.21.5 {
+        lines.keySet().forEach(name -> lines.getString(name).ifPresent(value -> kept.put(name, value)));
+        //?} else {
+        /*lines.getAllKeys().forEach(name -> kept.put(name, lines.getString(name)));
+        *///?}
+        OptionLines.seed(kept);
+    }
+
+    @Group(name = "carryLines")
+    @ModifyArg(method = "save", at = @At(value = "INVOKE", target = "Ljava/io/PrintWriter;<init>(Ljava/io/Writer;)V"))
+    private Writer hotwire$carryLines(Writer out) {
+        return OptionLines.carry(out);
     }
 
     @Inject(method = "updateResourcePacks", at = @At("HEAD"), require = 0)
