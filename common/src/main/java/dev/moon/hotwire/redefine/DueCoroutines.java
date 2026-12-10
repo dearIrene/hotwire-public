@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
@@ -26,7 +27,7 @@ public final class DueCoroutines {
     private DueCoroutines() {
     }
 
-    private static final java.util.Set<String> TOLD = ConcurrentHashMap.newKeySet();
+    private static final Set<String> TOLD = ConcurrentHashMap.newKeySet();
 
     private static void tell(String mod, String what, Object continuation) {
         if (TOLD.add(mod)) {
@@ -76,6 +77,10 @@ public final class DueCoroutines {
 
     public static void resume(Collection<String> mods) {
         mods.forEach(DueCoroutines::resume);
+    }
+
+    static void resumeAll() {
+        resume(Set.copyOf(DEFERRED.keySet()));
     }
 
     private static void resume(String mod) {

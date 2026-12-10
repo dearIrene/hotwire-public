@@ -426,7 +426,7 @@ public final class Tripwire {
     }
 
     static boolean canWaitForOn(String mod) {
-        return !onGameThread.getAsBoolean() && !EXPECTED.get().contains(mod) && !HOTWIRE_WORK.get()
+        return !exiting && !onGameThread.getAsBoolean() && !EXPECTED.get().contains(mod) && !HOTWIRE_WORK.get()
                 && !IN_HIT.get() && !isStopping(mod);
     }
 
@@ -564,6 +564,7 @@ public final class Tripwire {
     public static void closeAll() {
         exiting = true;
         releaseAll();
+        DueCoroutines.resumeAll();
     }
 
     private enum Whose {
