@@ -3,8 +3,8 @@ package dev.moon.hotwire.fabric;
 import dev.moon.hotwire.classfile.GameNames;
 
 import dev.moon.hotwire.fabric.version.Spellings;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
+import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.registration.Fields;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
@@ -58,19 +58,14 @@ final class WorldRendererReset {
     }
 
     private static void addFields(Object object, Deque<Object> into, Map<Class<?>, Integer> queued) {
-        for (Class<?> at = object.getClass(); at != null && !isJdk(at); at = at.getSuperclass()) {
-            for (Field field : at.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) {
-                    continue;
+        for (FieldSlots.Slot field : Fields.getReferenceFields(object.getClass(), false)) {
+            Object inField = read(field, object);
+            if (inField instanceof Object[] array) {
+                for (Object one : array) {
+                    offer(one, into, queued);
                 }
-                Object inField = read(field, object);
-                if (inField instanceof Object[] array) {
-                    for (Object one : array) {
-                        offer(one, into, queued);
-                    }
-                } else {
-                    offer(inField, into, queued);
-                }
+            } else {
+                offer(inField, into, queued);
             }
         }
     }
@@ -82,9 +77,8 @@ final class WorldRendererReset {
         }
     }
 
-    private static @Nullable Object read(Field field, Object object) {
+    private static @Nullable Object read(FieldSlots.Slot field, Object object) {
         try {
-            field.setAccessible(true);
             return field.get(object);
         } catch (ReflectiveOperationException | RuntimeException e) {
             return null;
