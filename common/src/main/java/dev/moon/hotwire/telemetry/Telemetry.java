@@ -1,5 +1,10 @@
 package dev.moon.hotwire.telemetry;
 
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.net.http.HttpTimeoutException;
+import java.nio.channels.UnresolvedAddressException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -17,6 +22,7 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.net.ssl.SSLException;
 import org.jspecify.annotations.Nullable;
 
 public final class Telemetry {
@@ -278,10 +284,21 @@ public final class Telemetry {
         return out.append(pattern, at, pattern.length()).toString();
     }
 
+    static boolean isNetworkFault(@Nullable Throwable thrown) {
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            if (at instanceof SocketException || at instanceof SocketTimeoutException || at instanceof SSLException
+                    || at instanceof UnknownHostException || at instanceof UnresolvedAddressException
+                    || at instanceof HttpTimeoutException) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void note(String logger, String level, @Nullable String pattern, Object @Nullable [] values,
             @Nullable Throwable thrown) {
         Setup now = setup;
-        if (now == null || UNSENT.get()) {
+        if (now == null || UNSENT.get() || isNetworkFault(thrown)) {
             return;
         }
         String kind = pattern == null ? "a line without a pattern" : pattern;
