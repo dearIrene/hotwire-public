@@ -90,12 +90,14 @@ public final class LambdaSites {
     static CallSite linkLambda(MethodHandles.Lookup caller, String name, MethodType factory, MethodType erased,
             MethodHandle body, MethodType instantiated) throws LambdaConversionException {
         String site;
+        boolean hidden;
         try {
             MethodHandleInfo info = caller.revealDirect(body);
             site = name + factory.toMethodDescriptorString() + erased.toMethodDescriptorString()
                     + instantiated.toMethodDescriptorString() + info.getReferenceKind()
                     + info.getDeclaringClass().getName() + '.' + info.getName()
                     + info.getMethodType().toMethodDescriptorString();
+            hidden = info.getDeclaringClass().isHidden();
         } catch (IllegalArgumentException | SecurityException adapted) {
             return LambdaMetafactory.metafactory(caller, name, factory, erased, body, instantiated);
         }
@@ -104,7 +106,17 @@ public final class LambdaSites {
         if (known != null) {
             return known;
         }
-        CallSite made = LambdaMetafactory.metafactory(caller, name, factory, erased, body, instantiated);
+
+        CallSite made;
+        if (hidden) {
+            try {
+                made = Lambdas.spin(caller, name, factory, erased, body);
+            } catch (ReflectiveOperationException e) {
+                throw new LambdaConversionException(e);
+            }
+        } else {
+            made = LambdaMetafactory.metafactory(caller, name, factory, erased, body, instantiated);
+        }
         CallSite first = linked.putIfAbsent(site, made);
         return first != null ? first : made;
     }
