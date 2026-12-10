@@ -88,14 +88,33 @@ public final class KnotInternals {
         }
     }
 
+    private record Reach(Object delegate, URLClassLoader urls) {
+    }
+
+    private static @Nullable Reach reach() {
+        FabricLauncher launcher = FabricLauncherBase.getLauncher();
+        if (launcher == null) {
+            return null;
+        }
+        try {
+            Object delegate = PrivateField.of(launcher.getClass(), "classLoader").get(launcher, Object.class);
+            Object knot = PrivateField.of(delegate.getClass(), "classLoader").get(delegate, Object.class);
+            return new Reach(delegate, PrivateField.of(knot.getClass(), "urlLoader").get(knot, URLClassLoader.class));
+        } catch (IllegalStateException e) {
+            return null;
+        }
+    }
+
     @SuppressWarnings("checkstyle:IllegalCatch")
     public static void dropFromClassPath(Path jar) throws IOException {
         Path wanted = jar.toAbsolutePath().normalize();
         ClassPathIndex.drop(wanted);
-        FabricLauncher launcher = FabricLauncherBase.getLauncher();
-        Object delegate = PrivateField.of(launcher.getClass(), "classLoader").get(launcher, Object.class);
-        Object knot = PrivateField.of(delegate.getClass(), "classLoader").get(delegate, Object.class);
-        URLClassLoader urls = PrivateField.of(knot.getClass(), "urlLoader").get(knot, URLClassLoader.class);
+        Reach reach = reach();
+        if (reach == null) {
+            return;
+        }
+        Object delegate = reach.delegate();
+        URLClassLoader urls = reach.urls();
         try {
             MethodHandles.Lookup trusted = JvmAccess.findTrustedLookup();
 
@@ -174,10 +193,12 @@ public final class KnotInternals {
         Path wanted = jar.toAbsolutePath().normalize();
         Path now = renamed.toAbsolutePath().normalize();
         ClassPathIndex.drop(wanted);
-        FabricLauncher launcher = FabricLauncherBase.getLauncher();
-        Object delegate = PrivateField.of(launcher.getClass(), "classLoader").get(launcher, Object.class);
-        Object knot = PrivateField.of(delegate.getClass(), "classLoader").get(delegate, Object.class);
-        URLClassLoader urls = PrivateField.of(knot.getClass(), "urlLoader").get(knot, URLClassLoader.class);
+        Reach reach = reach();
+        if (reach == null) {
+            throw new IOException("Knot's class path is out of reach: the game runs under another launcher");
+        }
+        Object delegate = reach.delegate();
+        URLClassLoader urls = reach.urls();
         try {
             MethodHandles.Lookup trusted = JvmAccess.findTrustedLookup();
             VarHandle sources = trusted.findVarHandle(delegate.getClass(), "codeSources", Set.class);
