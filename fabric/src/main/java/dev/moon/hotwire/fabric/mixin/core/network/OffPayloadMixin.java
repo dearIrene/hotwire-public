@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class OffPayloadMixin {
     private static final int MOST = 1 << 21;
 
+    @org.spongepowered.asm.mixin.injection.Group(name = "dropOffPayload")
     @Inject(method = "findCodec", at = @At("RETURN"), cancellable = true)
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void hotwire$dropOffPayload(Identifier id, CallbackInfoReturnable<StreamCodec> cir) {
