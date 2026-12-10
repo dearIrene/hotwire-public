@@ -31,6 +31,8 @@ import org.slf4j.LoggerFactory;
 public final class CommandRecorder {
     private static final Logger LOGGER = LoggerFactory.getLogger(CommandRecorder.class);
 
+    private static final ThreadLocal<Boolean> ASKING = ThreadLocal.withInitial(() -> false);
+
     private static final int DEPTH = 8;
 
     private CommandRecorder() {
@@ -85,7 +87,18 @@ public final class CommandRecorder {
     @SuppressWarnings("ReferenceEquality")
     private static boolean isSuggestionTree(RootCommandNode<?> root) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        return connection != null && CommandTrees.findSuggestionRoot(connection) == root;
+        if (connection == null) {
+            return false;
+        }
+        if (ASKING.get()) {
+            return true;
+        }
+        ASKING.set(true);
+        try {
+            return CommandTrees.findSuggestionRoot(connection) == root;
+        } finally {
+            ASKING.set(false);
+        }
     }
 
     private static @Nullable String findOwner(Set<String> runs, @Nullable String caller) {
