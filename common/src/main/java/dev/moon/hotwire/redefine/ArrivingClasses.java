@@ -15,6 +15,8 @@ public final class ArrivingClasses {
     private static final Set<String> NAMES = ConcurrentHashMap.newKeySet();
     private static volatile boolean any;
 
+    private static final ThreadLocal<Boolean> STARTING = ThreadLocal.withInitial(() -> false);
+
     private ArrivingClasses() {
     }
 
@@ -44,5 +46,19 @@ public final class ArrivingClasses {
 
     public static boolean isArriving(String binaryName) {
         return any && NAMES.contains(binaryName);
+    }
+
+    public static void runStart(Runnable start) {
+        boolean was = STARTING.get();
+        STARTING.set(true);
+        try {
+            start.run();
+        } finally {
+            STARTING.set(was);
+        }
+    }
+
+    public static boolean isStarting() {
+        return STARTING.get();
     }
 }

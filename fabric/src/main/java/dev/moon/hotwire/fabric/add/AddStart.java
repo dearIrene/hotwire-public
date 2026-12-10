@@ -12,6 +12,7 @@ import dev.moon.hotwire.fabric.registration.GameHold;
 import dev.moon.hotwire.fabric.registration.PixelState;
 import dev.moon.hotwire.fabric.screen.HoldFrame;
 import dev.moon.hotwire.jar.ModManifest;
+import dev.moon.hotwire.redefine.ArrivingClasses;
 import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.TripwireSites;
 import dev.moon.hotwire.registration.Owners;
@@ -193,7 +194,7 @@ final class AddStart {
         for (String id : ids) {
             for (EntrypointContainer<T> entry : FabricLoader.getInstance().getEntrypointContainers(key, type)) {
                 if (entry.getProvider().getMetadata().getId().equals(id)) {
-                    starts.add(() -> start.accept(entry.getEntrypoint()));
+                    starts.add(() -> ArrivingClasses.runStart(() -> start.accept(entry.getEntrypoint())));
                 }
             }
         }

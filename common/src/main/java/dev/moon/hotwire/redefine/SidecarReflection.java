@@ -39,7 +39,8 @@ public final class SidecarReflection {
             return Class.forName(name, initialize, loader);
         }
 
-        if (ArrivingClasses.isArriving(name) && !ArrivingClasses.isArriving(caller.getName()) && !isArrivingBelow()) {
+        if (ArrivingClasses.isArriving(name) && !ArrivingClasses.isArriving(caller.getName())
+                && !ArrivingClasses.isStarting() && !isArrivingBelow()) {
             throw new ClassNotFoundException(name);
         }
         if (!Tripwire.isAnyOff()) {
