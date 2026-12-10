@@ -70,10 +70,18 @@ final class FieldGiveBacks {
                             declaring.getName(), field.getName(), mod);
                     continue;
                 }
-                Optional<Object> own = replaced.isPresent() ? replaced
-                        : original == null ? Optional.empty() : holder == null
-                        ? InitialValues.ofStatic(declaring, original, field.getName(), descriptor)
-                        : InitialValues.ofInstance(declaring, original, holder, field.getName(), descriptor);
+                Optional<Object> own;
+                try {
+                    own = replaced.isPresent() ? replaced
+                            : original == null ? Optional.empty() : holder == null
+                            ? InitialValues.ofStatic(declaring, original, field.getName(), descriptor)
+                            : InitialValues.ofInstance(declaring, original, holder, field.getName(), descriptor);
+                } catch (RuntimeException e) {
+                    LOGGER.info("[Hotwire] {}.{} keeps {}'s object: its setup cannot run again ({})",
+                            declaring.getName(), field.getName(), mod, e.toString());
+                    retained.add(new FieldReferences.RemainingReference(field, holder, value));
+                    continue;
+                }
                 if ((own.isEmpty() || mod.equals(Owners.findModOf(own.get().getClass())))
                         && StandIns.fits(field.getType())) {
                     own = StandIns.tryOf(field.getType());
