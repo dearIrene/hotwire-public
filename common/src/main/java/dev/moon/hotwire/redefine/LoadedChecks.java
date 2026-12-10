@@ -215,9 +215,11 @@ public final class LoadedChecks {
                 || (jump.getOpcode() != Opcodes.IFEQ && jump.getOpcode() != Opcodes.IFNE)) {
             return null;
         }
+
         AbstractInsnNode value = nextReal(jump.label);
         AbstractInsnNode store = value == null ? null : nextReal(value);
-        if (value != null && (value.getOpcode() == Opcodes.ICONST_0 || value.getOpcode() == Opcodes.ICONST_1)
+        int said = jump.getOpcode() == Opcodes.IFEQ ? Opcodes.ICONST_0 : Opcodes.ICONST_1;
+        if (value != null && value.getOpcode() == said
                 && store instanceof FieldInsnNode put && put.getOpcode() == Opcodes.PUTSTATIC
                 && put.owner.equals(owner) && isBoolean(put.name + put.desc)) {
             return put.name + put.desc;
