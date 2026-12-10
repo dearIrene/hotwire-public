@@ -125,7 +125,8 @@ public final class UnloadedDryRun {
                     target, added, alsoBefore.getMessage());
             return null;
         }
-        List<String> configs = applier.findPatching(applier.getConfigsOf(onBefore), Set.of(target));
+
+        List<String> configs = applier.findPatching(applier.getConfigsOf(onAfter), Set.of(target));
         for (String config : configs) {
             if (why.contains(config) && applier.getDecisions().hasPlugin(config)
                     && applier.getGame().findLaunchMixinsOf(config, target) == null) {
