@@ -912,6 +912,7 @@
   "hotwire.add.later.synched_data": "%s lägger till data på varelser som spelet redan har satt upp och bara numrerar vid start, så den läggs till när du startar om spelet.",
   "hotwire.add.later.codecs": "%s ändrar hur spelet skickar data över nätverket, vilket spelet bara ställer in när det startar, så den läggs in när du startar om spelet.",
   "hotwire.add.later.enum": "%s lägger till nya sorter i en lista som spelet bara gör när det startar, så den läggs in när du startar om spelet.",
+  "hotwire.add.later.mixinextras": "%s behöver en nyare MixinExtras än den spelet startade med, så den läggs in när du startar om spelet.",
   "hotwire.add.later.taken_back": "%s misslyckades att starta nyss och togs ut igen, så den läggs till när du startar om spelet, där den startar rent.",
   "hotwire.add.later.adapter": "%s ställer in sig själv innan spelet ens startar, så den läggs in när du startar om spelet.",
   "hotwire.add.later.natives": "%s har native-kod som bara kan läsas in när spelet startar, så den läggs till när du startar om spelet.",

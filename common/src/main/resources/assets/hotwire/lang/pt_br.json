@@ -912,6 +912,7 @@
   "hotwire.add.later.synched_data": "%s adiciona dados a criaturas que o jogo já preparou e que só numera ao iniciar, então ele entra quando você reiniciar o jogo.",
   "hotwire.add.later.codecs": "%s muda como o jogo manda dados pela rede, que o jogo só prepara ao abrir, então ele entra quando você reiniciar o jogo.",
   "hotwire.add.later.enum": "%s adiciona tipos novos a uma lista que o jogo só cria ao abrir, então ele entra quando você reiniciar o jogo.",
+  "hotwire.add.later.mixinextras": "%s precisa de um MixinExtras mais novo do que o que o jogo usou ao abrir, então ele entra quando você reiniciar o jogo.",
   "hotwire.add.later.taken_back": "%s falhou ao iniciar agora há pouco e foi retirado, então ele entra quando você reiniciar o jogo, onde inicia limpo.",
   "hotwire.add.later.adapter": "%s se prepara antes mesmo de o jogo abrir, então ele entra quando você reiniciar o jogo.",
   "hotwire.add.later.natives": "%s traz código nativo, que só pode carregar quando o jogo inicia, então ele entra quando você reiniciar o jogo.",

@@ -17,6 +17,7 @@ import dev.moon.hotwire.jar.ZipBytes;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.plan.SwitchPlanner;
+import dev.moon.hotwire.rebuild.LaunchedExtras;
 import dev.moon.hotwire.redefine.ArrivingClasses;
 import dev.moon.hotwire.redefine.InitHookRuns;
 import dev.moon.hotwire.redefine.RebuildException;
@@ -38,6 +39,7 @@ import dev.moon.hotwire.ui.AddPreview;
 import dev.moon.hotwire.ui.Lang;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -66,6 +68,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -182,6 +186,9 @@ public final class ModAdder {
 
     private static final int MOST_NESTED_NAMED = 3;
     private static final Logger LOGGER = LoggerFactory.getLogger(ModAdder.class);
+
+    private static final Pattern EXTRAS_ASKED = Pattern.compile(
+            "\"mixinextras\"\\s*:\\s*\\{[^}]*\"minVersion\"\\s*:\\s*\"([^\"]+)\"");
 
     private static final Set<String> STARTS = Set.of("main", "client", "server", "preLaunch", "yumi:init",
             "yumi:client_init");
@@ -466,6 +473,25 @@ public final class ModAdder {
                         .anyMatch(other -> ContentScan.findMixinTargets(other).contains(host))));
     }
 
+    private static boolean isNewerExtrasAsked(Part part) {
+        try (ZipFile zip = new ZipFile(part.path().toFile())) {
+            for (ModManifest.MixinConfigRef config : part.jar().manifest().mixinConfigs()) {
+                ZipEntry entry = zip.getEntry(config.config());
+                if (entry == null) {
+                    continue;
+                }
+                String text = new String(zip.getInputStream(entry).readAllBytes(), StandardCharsets.UTF_8);
+                Matcher asked = EXTRAS_ASKED.matcher(text);
+                if (asked.find() && LaunchedExtras.isNewerThanRunning(asked.group(1))) {
+                    return true;
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            LOGGER.debug("[Hotwire] {}'s mixin configs could not be read for the MixinExtras they ask", part.path(), e);
+        }
+        return false;
+    }
+
     private @Nullable Path findEnumMixinJar(List<Path> jarPaths) {
         return jarPaths.stream().filter(jarPath -> ContentScan.hasEnumMixin(this.scanOwn(jarPath),
                 this.engine::isLoaded)).findFirst()
@@ -711,6 +737,10 @@ public final class ModAdder {
         if (host != null) {
             return new AddDecision.Later(Lang.get("hotwire.add.later.host_list", name, FabricLoader.getInstance()
                     .getModContainer(host).map(mod -> mod.getMetadata().getName()).orElse(host)));
+        }
+
+        if (parts.values().stream().anyMatch(part -> isNewerExtrasAsked(part))) {
+            return new AddDecision.Later(Lang.get("hotwire.add.later.mixinextras", name));
         }
 
         if (parts.values().stream().anyMatch(part -> NativeLibraries.hasOneForThisSystem(part.path()))

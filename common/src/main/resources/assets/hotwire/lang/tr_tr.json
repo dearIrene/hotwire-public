@@ -912,6 +912,7 @@
   "hotwire.add.later.synched_data": "%s, oyunun zaten kurduğu ve yalnızca başlarken numaralandırdığı canlılara veri ekliyor, bu yüzden oyunu yeniden başlattığında eklenir.",
   "hotwire.add.later.codecs": "%s, oyunun ağ üzerinden veri gönderme şeklini değiştiriyor ve oyun bunu yalnızca başlarken kurar, bu yüzden oyunu yeniden başlattığında girer.",
   "hotwire.add.later.enum": "%s, oyunun yalnızca başlarken oluşturduğu bir listeye yeni türler ekliyor, bu yüzden oyunu yeniden başlattığında girer.",
+  "hotwire.add.later.mixinextras": "%s, oyunun başlarken kullandığından daha yeni bir MixinExtras istiyor, bu yüzden oyunu yeniden başlattığında girer.",
   "hotwire.add.later.taken_back": "%s az önce başlayamadı ve geri çıkarıldı, bu yüzden oyunu yeniden başlattığında eklenir ve orada temiz başlar.",
   "hotwire.add.later.adapter": "%s daha oyun başlamadan kendini kuruyor, bu yüzden oyunu yeniden başlattığında girer.",
   "hotwire.add.later.natives": "%s yerel kod içeriyor; bu kod yalnızca oyun başlarken yüklenebildiği için oyunu yeniden başlattığında eklenecek.",

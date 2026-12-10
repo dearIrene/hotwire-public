@@ -912,6 +912,7 @@
   "hotwire.add.later.synched_data": "%s voegt data toe aan wezens die het spel al heeft klaargezet en die het alleen bij het starten nummert, dus het gaat erin als je het spel herstart.",
   "hotwire.add.later.codecs": "%s verandert hoe het spel data over het netwerk stuurt, en dat zet het spel alleen op bij het starten, dus hij gaat erin als je het spel herstart.",
   "hotwire.add.later.enum": "%s voegt nieuwe soorten toe aan een lijst die het spel alleen bij het starten maakt, dus hij gaat erin als je het spel herstart.",
+  "hotwire.add.later.mixinextras": "%s heeft een nieuwere MixinExtras nodig dan waarmee het spel is gestart, dus hij gaat erin als je het spel herstart.",
   "hotwire.add.later.taken_back": "%s kon net niet starten en is weer weggehaald, dus het gaat erin als je het spel herstart, waar het schoon start.",
   "hotwire.add.later.adapter": "%s zet zichzelf op nog voordat het spel start, dus hij gaat erin als je het spel herstart.",
   "hotwire.add.later.natives": "%s brengt native code mee die alleen bij het starten van het spel kan laden, dus het komt erbij als je het spel herstart.",

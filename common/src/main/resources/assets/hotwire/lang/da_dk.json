@@ -912,6 +912,7 @@
   "hotwire.add.later.synched_data": "%s tilføjer data til væsner, som spillet allerede har sat op og kun nummererer ved start, så den kommer ind, når du genstarter spillet.",
   "hotwire.add.later.codecs": "%s ændrer, hvordan spillet sender data over netværket, hvilket spillet kun sætter op, når det starter, så den kommer ind, når du genstarter spillet.",
   "hotwire.add.later.enum": "%s tilføjer nye typer til en liste, som spillet kun laver, når det starter, så den kommer ind, når du genstarter spillet.",
+  "hotwire.add.later.mixinextras": "%s kræver en nyere MixinExtras end den, spillet startede med, så den kommer ind, når du genstarter spillet.",
   "hotwire.add.later.taken_back": "%s fejlede ved start for et øjeblik siden og blev taget ud igen, så den kommer ind, når du genstarter spillet, hvor den starter rent.",
   "hotwire.add.later.adapter": "%s sætter sig selv op, før spillet overhovedet starter, så den kommer ind, når du genstarter spillet.",
   "hotwire.add.later.natives": "%s har native kode, som kun kan indlæses når spillet starter, så den kommer med, når du genstarter spillet.",

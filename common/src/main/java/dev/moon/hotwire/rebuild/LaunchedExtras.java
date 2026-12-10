@@ -60,6 +60,33 @@ public final class LaunchedExtras {
         return found == null ? STANDARD : found;
     }
 
+    public static boolean isNewerThanRunning(String asked) {
+        Object active = findActive();
+        if (active == null) {
+            return false;
+        }
+        try {
+            Class<?> versions = Class.forName(findActivePackage() + "service.MixinExtrasVersion", false,
+                    active.getClass().getClassLoader());
+            return compareVersions(asked, String.valueOf(versions.getField("LATEST").get(null))) > 0;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
+    static int compareVersions(String one, String other) {
+        String[] a = one.replaceFirst("[-+].*", "").split("[.]", -1);
+        String[] b = other.replaceFirst("[-+].*", "").split("[.]", -1);
+        for (int i = 0; i < Math.max(a.length, b.length); i++) {
+            int x = i < a.length && a[i].matches("\\d+") ? Integer.parseInt(a[i]) : 0;
+            int y = i < b.length && b[i].matches("\\d+") ? Integer.parseInt(b[i]) : 0;
+            if (x != y) {
+                return Integer.compare(x, y);
+            }
+        }
+        return 0;
+    }
+
     public static @Nullable String packageOf(String dotted) {
         int at = dotted.indexOf(MARK);
         return at < 0 ? null : dotted.substring(0, at + MARK.length());

@@ -912,6 +912,7 @@
   "hotwire.add.later.synched_data": "%s ajoute des données aux créatures que le jeu a déjà préparées, et qu'il ne numérote qu'au démarrage, donc il sera ajouté quand tu relanceras le jeu.",
   "hotwire.add.later.codecs": "%s modifie la façon dont le jeu envoie les données sur le réseau, ce que le jeu ne prépare qu'au lancement, donc il arrive quand tu redémarres le jeu.",
   "hotwire.add.later.enum": "%s ajoute de nouveaux types à une liste que le jeu ne crée qu'au lancement, donc il arrive quand tu redémarres le jeu.",
+  "hotwire.add.later.mixinextras": "%s a besoin d'un MixinExtras plus récent que celui avec lequel le jeu a démarré, donc il arrive quand tu redémarres le jeu.",
   "hotwire.add.later.taken_back": "%s n'a pas réussi à démarrer il y a un instant et a été retiré, donc il sera ajouté quand tu relanceras le jeu, où il démarrera proprement.",
   "hotwire.add.later.adapter": "%s se prépare avant même que le jeu démarre, donc il arrive quand tu redémarres le jeu.",
   "hotwire.add.later.natives": "%s apporte du code natif, qui ne peut se charger qu'au démarrage du jeu, il sera donc ajouté au redémarrage du jeu.",
