@@ -88,7 +88,7 @@ public final class SaveHooks {
             return handler.invokeWithArguments(arguments);
         } catch (RuntimeException | LinkageError e) {
             if (said.compareAndSet(false, true)) {
-                LOGGER.warn("[Hotwire] {}'s save hook threw while its mod is off, and is skipped: {}", mixin,
+                LOGGER.info("[Hotwire] {}'s save hook threw while its mod is off, and is skipped: {}", mixin,
                         e.toString());
             }
         } finally {

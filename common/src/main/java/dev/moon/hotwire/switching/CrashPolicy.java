@@ -68,7 +68,7 @@ public final class CrashPolicy {
         StackTraceElement[] frames = thrown.getStackTrace();
         String where = mod + " at " + site + ": " + thrown + (frames.length == 0 ? "" : " < " + frames[0]);
         if (this.said.size() < MOST_SAID && this.said.add(where)) {
-            LOGGER.warn("[Hotwire] {}'s throw was dropped, as its off is under way or done: {}", mod, where);
+            LOGGER.info("[Hotwire] {}'s throw was dropped, as its off is under way or done: {}", mod, where);
         }
         return true;
     }

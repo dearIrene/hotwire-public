@@ -94,7 +94,7 @@ public final class WorldContentNotes {
             logged = new WeakReference<>(screen);
 
             String level = opening;
-            LOGGER.warn("[Hotwire] {} would not load. The cause, as Hotwire knows it: {}",
+            LOGGER.info("[Hotwire] {} would not load. The cause, as Hotwire knows it: {}",
                     level == null ? "a world" : "the world " + level, String.join(" ", all));
             if (level != null) {
                 openHistory(level).addRefused(String.join(" ", all));

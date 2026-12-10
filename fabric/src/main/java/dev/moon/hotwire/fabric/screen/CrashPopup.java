@@ -24,7 +24,7 @@ public final class CrashPopup {
             Thread.currentThread().interrupt();
         }
         if (box.isAlive()) {
-            LOGGER.warn("[Hotwire] the crash's message box did not answer in {} s; the game goes down without it",
+            LOGGER.info("[Hotwire] the crash's message box did not answer in {} s; the game goes down without it",
                     WAIT_MILLIS / 1000);
             return false;
         }

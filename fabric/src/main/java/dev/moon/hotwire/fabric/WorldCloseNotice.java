@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.engine.HotwireEngine;
+import dev.moon.hotwire.telemetry.UnclosedGame;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notice;
 import dev.moon.hotwire.ui.notices.Notices;
@@ -32,7 +33,12 @@ public final class WorldCloseNotice {
             return;
         }
         HotwireEngine engine = HotwireClient.findEngine();
-        LOGGER.warn("[Hotwire] the world closed with an error: {}", reason);
+
+        if (UnclosedGame.isKept()) {
+            LOGGER.warn("[Hotwire] the world closed with an error: {}", reason);
+        } else {
+            LOGGER.info("[Hotwire] the world closed with an error: {}", reason);
+        }
         if (engine == null) {
             return;
         }

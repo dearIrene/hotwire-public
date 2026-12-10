@@ -160,7 +160,7 @@ public final class PendingChanges {
         } catch (DirectoryNotEmptyException e) {
             LOGGER.debug("[Hotwire] {} is not empty and stays", file);
         } catch (IOException e) {
-            LOGGER.warn("[Hotwire] {} could not be deleted and stays until a later start: {}", file, e.toString());
+            LOGGER.info("[Hotwire] {} could not be deleted and stays until a later start: {}", file, e.toString());
         }
     }
 

@@ -100,7 +100,7 @@ public final class TransformerChain {
                     if (owner != null) {
                         unpassable = Set.of(owner);
                     }
-                    LOGGER.warn("[Hotwire] Knot's transformer {} wraps no Mixin Hotwire can find; a mod's transformer"
+                    LOGGER.info("[Hotwire] Knot's transformer {} wraps no Mixin Hotwire can find; a mod's transformer"
                             + " runs as it is{}", at.getClass().getName(),
                             owner == null ? "" : ", and " + owner + " goes off only at a start");
                     return null;

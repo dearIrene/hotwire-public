@@ -71,7 +71,7 @@ public final class CrashGuard {
                 || DataPackFaults.isFaulted(id) || (antiCrash.getAsBoolean() && !hasWorldContent(runner, id))),
                 caught -> {
             if (unapplied.dropFrom(caught.thrown())) {
-                LOGGER.warn("[Hotwire] {}'s mixin that could not apply is out of the game's Mixin, so the class it"
+                LOGGER.info("[Hotwire] {}'s mixin that could not apply is out of the game's Mixin, so the class it"
                         + " broke loads without it", caught.mod());
             }
             String name = installed.nameOf(caught.mod());

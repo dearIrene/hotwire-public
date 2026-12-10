@@ -80,7 +80,7 @@ public final class WorldLossWarning extends ConfirmScreen {
 
         List<String> older = engine == null ? List.of() : engine.findRunningOlder();
         if (!older.isEmpty()) {
-            LOGGER.warn("[Hotwire] the world {} waits for the player: this start runs older versions of {}", level,
+            LOGGER.info("[Hotwire] the world {} waits for the player: this start runs older versions of {}", level,
                     older);
             Screen from = ModViews.openScreen();
             ModViews.show(new WorldLossWarning(open -> {
@@ -88,7 +88,7 @@ public final class WorldLossWarning extends ConfirmScreen {
                     ModViews.show(from);
                     return;
                 }
-                LOGGER.warn("[Hotwire] the player opened {} anyway, with older versions of {}", level, older);
+                LOGGER.info("[Hotwire] the player opened {} anyway, with older versions of {}", level, older);
                 allowOnce(level);
                 client.createWorldOpenFlows().openWorld(level, () -> ModViews.show(from));
             }, Component.literal(Lang.get("hotwire.world_older.title")).withStyle(ChatFormatting.RED),
@@ -107,7 +107,7 @@ public final class WorldLossWarning extends ConfirmScreen {
         List<String> lines = missing.stream().map(one -> Lang.get(on.test(one.id()) ? "hotwire.world_loss.mod_empty"
                 : loader.isModLoaded(one.id()) ? "hotwire.world_loss.mod_off" : "hotwire.world_loss.mod_gone",
                 one.name())).toList();
-        LOGGER.warn("[Hotwire] the world {} holds content of mods not on now, so its open waits for the player: {}",
+        LOGGER.info("[Hotwire] the world {} holds content of mods not on now, so its open waits for the player: {}",
                 level, String.join(", ", lines));
         Screen back = ModViews.openScreen();
         ModViews.show(new WorldLossWarning(open -> {
@@ -117,7 +117,7 @@ public final class WorldLossWarning extends ConfirmScreen {
             }
             WorldContentRecord.History history = WorldContentNotes.openHistory(level);
             missing.forEach(one -> history.add("x", one, "opened anyway without it"));
-            LOGGER.warn("[Hotwire] the player opened {} anyway, without {}", level, String.join(", ", lines));
+            LOGGER.info("[Hotwire] the player opened {} anyway, without {}", level, String.join(", ", lines));
             allowOnce(level);
             client.createWorldOpenFlows().openWorld(level, () -> ModViews.show(back));
         }, Component.literal(Lang.get("hotwire.world_loss.title")).withStyle(ChatFormatting.RED),

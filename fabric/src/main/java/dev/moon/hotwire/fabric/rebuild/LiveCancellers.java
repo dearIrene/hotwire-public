@@ -50,8 +50,13 @@ public final class LiveCancellers {
                     return true;
                 }
             } catch (InvocationTargetException | IllegalAccessException | RuntimeException | LinkageError e) {
-                LOGGER.warn("[Hotwire] {}'s canceller could not be asked about {}: {}",
-                        container.getProvider().getMetadata().getId(), mixin, e.toString());
+                if (e instanceof UnsupportedClassVersionError) {
+                    LOGGER.info("[Hotwire] {}'s canceller could not be asked about {}: {}",
+                            container.getProvider().getMetadata().getId(), mixin, e.toString());
+                } else {
+                    LOGGER.warn("[Hotwire] {}'s canceller could not be asked about {}: {}",
+                            container.getProvider().getMetadata().getId(), mixin, e.toString());
+                }
             }
         }
         return false;
