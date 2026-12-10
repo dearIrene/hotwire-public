@@ -110,10 +110,14 @@ public final class WorldReopen {
             if (free >= needed) {
                 return Optional.empty();
             }
-            LOGGER.warn("[Hotwire] the world {} needs {} MB for its backup and the disk has {} MB free, so it is not"
-                    + " backed up", level, needed / MB, free / MB);
+
+            long neededMb = Math.ceilDiv(needed, MB);
+            long freeMb = free / MB;
+
+            LOGGER.info("[Hotwire] the world {} needs {} MB for its backup and the disk has {} MB free, so it is not"
+                    + " backed up", level, neededMb, freeMb);
             String key = byPlayer ? "hotwire.reopen.backup_no_room" : "hotwire.reopen.backup_skipped_no_room";
-            return Optional.of(Lang.get(key, level, needed / MB, free / MB));
+            return Optional.of(Lang.get(key, level, neededMb, freeMb));
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("[Hotwire] the room for the world {}'s backup could not be measured: {}", level, e.toString());
             return Optional.empty();
