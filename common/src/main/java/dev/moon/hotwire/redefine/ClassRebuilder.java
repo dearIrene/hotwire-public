@@ -916,7 +916,20 @@ public final class ClassRebuilder {
                     (name, bytes) -> this.hooks.applyAfterMixin(name, bytes, mods)));
             return mixed;
         } catch (MixinCopyException e) {
-            throw new RebuildException(e.getMessage(), e);
+            String message = String.valueOf(e.getMessage());
+            throw asksNewerExtras(e) ? RebuildException.ofRestartOnly(message, e) : new RebuildException(message, e);
         }
+    }
+
+    static boolean asksNewerExtras(Throwable thrown) {
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            for (StackTraceElement frame : at.getStackTrace()) {
+                if (frame.getClassName().endsWith(".mixinextras.config.MixinExtrasConfig")
+                        && frame.getMethodName().equals("determineMinVersion")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }
