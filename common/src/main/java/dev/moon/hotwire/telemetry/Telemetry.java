@@ -295,6 +295,12 @@ public final class Telemetry {
         return false;
     }
 
+    private static boolean isNothingChanged() {
+        synchronized (DONE) {
+            return DONE.isEmpty() && UNDER_WAY.isEmpty();
+        }
+    }
+
     static boolean isDeviceLost(@Nullable Throwable thrown) {
         for (Throwable at = thrown; at != null; at = at.getCause()) {
             if (at.getClass().getName().equals("com.mojang.blaze3d.GpuDeviceLossException")) {
@@ -307,7 +313,7 @@ public final class Telemetry {
     public static void note(String logger, String level, @Nullable String pattern, Object @Nullable [] values,
             @Nullable Throwable thrown) {
         Setup now = setup;
-        if (now == null || UNSENT.get() || isNetworkFault(thrown) || isDeviceLost(thrown)) {
+        if (now == null || UNSENT.get() || isNetworkFault(thrown) || (isDeviceLost(thrown) && isNothingChanged())) {
             return;
         }
         String kind = pattern == null ? "a line without a pattern" : pattern;
