@@ -53,7 +53,7 @@ final class OffCodeNotice {
 
     private final Set<String> reported = ConcurrentHashMap.newKeySet();
 
-    private record FirstRun(@Nullable Object watch, long calls) {
+    private record FirstRun(@Nullable Object watch, long runs) {
     }
 
     private OffCodeNotice() {
@@ -155,15 +155,15 @@ final class OffCodeNotice {
 
     @SuppressWarnings("ReferenceEquality")
     private boolean hasRunAgain(String mod, @Nullable Object watch) {
-        long calls = Tripwire.peek(mod).calls();
+        long runs = Tripwire.countRuns(mod);
         FirstRun once = this.ranOnce.get(mod);
         if (once != null && once.watch() == watch) {
-            return calls > once.calls();
+            return runs > once.runs();
         }
-        this.ranOnce.put(mod, new FirstRun(watch, calls));
-        LOGGER.info("[Hotwire] {} is off and its code ran as something built with it shut down ({} calls); said if"
-                + " it runs again: {}", mod, calls, String.join(" < ", Tripwire.peek(mod).first()));
-        Tripwire.listenAgain(mod);
+        this.ranOnce.put(mod, new FirstRun(watch, runs));
+        LOGGER.info("[Hotwire] {} is off and its code ran as something built with it shut down ({} runs); said if"
+                + " it runs again: {}", mod, runs, String.join(" < ", Tripwire.peek(mod).first()));
+        Tripwire.listenForRun(mod);
         return false;
     }
 
@@ -231,12 +231,21 @@ final class OffCodeNotice {
             }
 
             String nested = Owners.findNestedModOf(type);
-            boolean isUser = owner != null && ModPolicy.isSwitchable(owner) && engine.isOn(owner)
-                    && !isLibraryOf(installed.getGraph(), mod, owner)
-                    && (nested == null || !isLibraryOf(installed.getGraph(), mod, nested))
-                    && (entered == null || !isDeclaredOutside(entered, enteredMethod, mod))
-                    && !isCallingOthersOnly(type, frame, mod);
-            return isUser ? owner : null;
+            String why;
+            if (owner == null || !ModPolicy.isSwitchable(owner) || !engine.isOn(owner)) {
+                why = "no mod that is on";
+            } else if (isLibraryOf(installed.getGraph(), mod, owner)
+                    || (nested != null && isLibraryOf(installed.getGraph(), mod, nested))) {
+                why = "a library of it";
+            } else if (entered != null && isDeclaredOutside(entered, enteredMethod, mod)) {
+                why = "the method is another type's";
+            } else if (isCallingOthersOnly(type, frame, mod)) {
+                why = "its line calls others only";
+            } else {
+                return owner;
+            }
+            LOGGER.debug("[Hotwire] {} is not taken for {}'s user, as {}: {}", owner, mod, why, frame);
+            return null;
         }
         return null;
     }

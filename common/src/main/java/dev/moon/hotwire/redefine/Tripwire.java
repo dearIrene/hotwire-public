@@ -74,6 +74,9 @@ public final class Tripwire {
 
         final AtomicBoolean ran = new AtomicBoolean();
 
+        final AtomicLong runs = new AtomicLong();
+        volatile boolean tellNextRun;
+
         volatile int ons;
 
         volatile boolean goingOff;
@@ -387,9 +390,13 @@ public final class Tripwire {
             return;
         }
         long before = calls.getAndIncrement();
+        if (runs) {
+            watch.runs.incrementAndGet();
+        }
         boolean firstRun = runs && watch.ran.compareAndSet(false, true);
+        boolean toldRun = runs && watch.tellNextRun;
 
-        if (before == 0 || firstRun || watch.first == null) {
+        if (before == 0 || firstRun || toldRun || watch.first == null) {
             List<String> frames = new ArrayList<>();
 
             Set<String> seen = new HashSet<>();
@@ -402,10 +409,16 @@ public final class Tripwire {
             }
             if (TripwireSites.isLetGo(frames)) {
                 calls.decrementAndGet();
+                if (runs) {
+                    watch.runs.decrementAndGet();
+                }
                 if (firstRun) {
                     watch.ran.set(false);
                 }
                 return;
+            }
+            if (toldRun) {
+                watch.tellNextRun = false;
             }
             watch.first = List.copyOf(frames);
             firstCall.accept(mod);
@@ -742,6 +755,18 @@ public final class Tripwire {
         return watch == null ? 0 : watch.waiting.size();
     }
 
+    public static void listenForRun(String mod) {
+        ModWatch watch = MODS.get(mod);
+        if (watch != null) {
+            watch.tellNextRun = true;
+        }
+    }
+
+    public static long countRuns(String mod) {
+        ModWatch watch = MODS.get(mod);
+        return watch == null ? 0 : watch.runs.get();
+    }
+
     public static void listenAgain(String mod) {
         ModWatch watch = MODS.get(mod);
         if (watch != null) {
@@ -917,6 +942,8 @@ public final class Tripwire {
         synchronized (watch) {
             watch.first = null;
             watch.ran.set(false);
+            watch.runs.set(0);
+            watch.tellNextRun = false;
             watch.firstLoad = null;
             watch.loaders.clear();
             if (watch.calls == null) {
