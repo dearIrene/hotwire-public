@@ -349,6 +349,9 @@ public final class ModIcons implements AutoCloseable, IconSource {
     }
 
     private CompletableFuture<Optional<Icon>> read(Source source) {
+        if (this.reader.isShutdown()) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
         return this.icons.computeIfAbsent(source, key -> CompletableFuture.supplyAsync(() -> decode(key),
                 this.reader).exceptionally(failure -> {
                     LOGGER.info("[Hotwire] {}'s icon {} could not be read: {}", key.id(), key.path(),
