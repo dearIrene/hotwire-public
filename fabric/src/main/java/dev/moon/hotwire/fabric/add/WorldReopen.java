@@ -143,6 +143,8 @@ public final class WorldReopen {
         }
         Path backups = client.getLevelSource().getBackupPath();
         long size;
+
+        boolean interrupted = Thread.interrupted();
         try {
             Set<Path> before = WorldBackups.list(backups);
             try (LevelStorageSource.LevelStorageAccess access = client.getLevelSource().createAccess(level)) {
@@ -150,6 +152,10 @@ public final class WorldReopen {
             } catch (IOException | RuntimeException e) {
                 deleteFailedBackup(backups, before, level);
                 throw e;
+            } finally {
+                if (interrupted) {
+                    Thread.currentThread().interrupt();
+                }
             }
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("[Hotwire] the world {} could not be backed up", level, e);
