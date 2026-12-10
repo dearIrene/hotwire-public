@@ -17,6 +17,7 @@ import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TryCatchBlockNode;
 
 public final class LoadedChecks {
     private static final Set<String> ASKS = Set.of("isModLoaded", "isLoaded", "getModContainer");
@@ -34,7 +35,9 @@ public final class LoadedChecks {
 
         SET_ONCE,
 
-        MADE
+        MADE,
+
+        MISSING
     }
 
     public record Ask(String field, Kind kind) {
@@ -52,6 +55,11 @@ public final class LoadedChecks {
             byClass |= id.startsWith(CLASS);
         }
         for (MethodNode method : node.methods) {
+            if (byClass) {
+                for (String missing : findMissingFlags(method, node.name, mods)) {
+                    found.putIfAbsent(missing, new Ask(missing, Kind.MISSING));
+                }
+            }
             Set<String> made = new HashSet<>();
             List<String> answers = findAnswers(method.instructions, node.name, mods, made);
             if (answers.isEmpty()) {
@@ -233,6 +241,45 @@ public final class LoadedChecks {
             next = next.getNext();
         }
         return next;
+    }
+
+    private static List<String> findMissingFlags(MethodNode method, String owner, Set<String> mods) {
+        List<String> flags = new ArrayList<>();
+        if (method.tryCatchBlocks == null) {
+            return flags;
+        }
+        for (TryCatchBlockNode block : method.tryCatchBlocks) {
+            if (!"java/lang/ClassNotFoundException".equals(block.type) || !coversLookup(method, block, mods)) {
+                continue;
+            }
+            AbstractInsnNode first = nextReal(block.handler);
+
+            if (first != null && (first.getOpcode() == Opcodes.ASTORE || first.getOpcode() == Opcodes.POP)) {
+                first = nextReal(first);
+            }
+            AbstractInsnNode store = first == null ? null : nextReal(first);
+            if (first != null && first.getOpcode() == Opcodes.ICONST_1 && store instanceof FieldInsnNode put
+                    && put.getOpcode() == Opcodes.PUTSTATIC && put.owner.equals(owner)
+                    && isBoolean(put.name + put.desc) && !flags.contains(put.name + put.desc)) {
+                flags.add(put.name + put.desc);
+            }
+        }
+        return flags;
+    }
+
+    private static boolean coversLookup(MethodNode method, TryCatchBlockNode block, Set<String> mods) {
+        int start = method.instructions.indexOf(block.start);
+        int end = method.instructions.indexOf(block.end);
+        for (int at = start; at < end; at++) {
+            AbstractInsnNode insn = method.instructions.get(at);
+            if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String name && mods.contains(CLASS + name)) {
+                MethodInsnNode call = findAskWithin(insn);
+                if (call != null && isLookup(call)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean isAskNext(AbstractInsnNode constant) {

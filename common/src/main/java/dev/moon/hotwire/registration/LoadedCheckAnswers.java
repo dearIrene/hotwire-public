@@ -467,6 +467,7 @@ final class LoadedCheckAnswers {
                         field.getType().descriptorString()).orElse(null);
                 case REMEMBERED -> (Object) false;
                 case SET_ONCE -> off ? (Object) false : null;
+                case MISSING -> off ? (Object) true : null;
 
                 case MADE -> null;
             };
