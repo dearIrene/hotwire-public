@@ -1,5 +1,8 @@
 package dev.moon.hotwire.add;
 
+import dev.moon.hotwire.classfile.ClassNodes;
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.security.CodeSource;
@@ -11,12 +14,19 @@ import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
 
 final class MissingMember {
     private static final Pattern FIELD = Pattern.compile("Class (\\S+) does not have member field '\\S+ (\\S+)'");
     private static final Pattern METHOD = Pattern.compile("'\\S+ ([^\\s(]+)\\.([^.\\s(]+)\\(.*\\)'");
 
     private static final Pattern GAME_MEMBER = Pattern.compile("(?:field|method|comp)_[0-9]+");
+
+    private static final Pattern KIND = Pattern.compile(
+            "Method '\\S+ ([^\\s(]+)\\.([^.\\s(]+)\\(.*\\)' must be (Interface)?Methodref constant");
 
     private MissingMember() {
     }
@@ -28,6 +38,40 @@ final class MissingMember {
                 Matcher named = (field ? FIELD : METHOD).matcher(at.getMessage());
                 return named.find() && isMissingFromAll(named.group(1), named.group(2), field, loader,
                         GAME_MEMBER.matcher(named.group(2)).matches() ? type -> false : patched);
+            }
+            if (at.getClass() == IncompatibleClassChangeError.class && at.getMessage() != null) {
+                Matcher kind = KIND.matcher(at.getMessage());
+                return kind.find() && isOwnCall(at, kind.group(1).replace('.', '/'), kind.group(2),
+                        kind.group(3) == null, loader);
+            }
+        }
+        return false;
+    }
+
+    private static boolean isOwnCall(Throwable thrown, String owner, String name, boolean asInterface,
+            ClassLoader loader) {
+        StackTraceElement[] frames = thrown.getStackTrace();
+        if (frames.length == 0) {
+            return false;
+        }
+        byte[] bytes;
+        try (InputStream in = loader.getResourceAsStream(frames[0].getClassName().replace('.', '/') + ".class")) {
+            if (in == null) {
+                return false;
+            }
+            bytes = in.readAllBytes();
+        } catch (IOException e) {
+            return false;
+        }
+        for (MethodNode method : ClassNodes.read(bytes, ClassReader.SKIP_FRAMES).methods) {
+            if (!method.name.equals(frames[0].getMethodName())) {
+                continue;
+            }
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof MethodInsnNode call && call.owner.equals(owner) && call.name.equals(name)
+                        && call.itf == asInterface) {
+                    return true;
+                }
             }
         }
         return false;
