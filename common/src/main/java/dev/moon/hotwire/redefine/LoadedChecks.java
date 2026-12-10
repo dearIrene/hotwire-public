@@ -13,6 +13,7 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.InsnList;
+import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -187,6 +188,10 @@ public final class LoadedChecks {
             if ((sinceId >= 0 || chained) && insn instanceof MethodInsnNode call && isAsk(call)) {
                 sinceAsk = 0;
                 chained = false;
+                String branched = findBranchStore(call, owner);
+                if (branched != null && !answers.contains(branched)) {
+                    answers.add(branched);
+                }
             } else if (sinceAsk >= 0 && insn instanceof FieldInsnNode put && put.owner.equals(owner)
                     && (put.getOpcode() == Opcodes.PUTSTATIC
                     || (put.getOpcode() == Opcodes.PUTFIELD && isConstructed(put)))) {
@@ -202,6 +207,30 @@ public final class LoadedChecks {
             sinceAsk = sinceAsk < 0 || ++sinceAsk > REACH * 2 ? -1 : sinceAsk;
         }
         return answers;
+    }
+
+    private static @Nullable String findBranchStore(MethodInsnNode ask, String owner) {
+        AbstractInsnNode test = nextReal(ask);
+        if (!(test instanceof JumpInsnNode jump)
+                || (jump.getOpcode() != Opcodes.IFEQ && jump.getOpcode() != Opcodes.IFNE)) {
+            return null;
+        }
+        AbstractInsnNode value = nextReal(jump.label);
+        AbstractInsnNode store = value == null ? null : nextReal(value);
+        if (value != null && (value.getOpcode() == Opcodes.ICONST_0 || value.getOpcode() == Opcodes.ICONST_1)
+                && store instanceof FieldInsnNode put && put.getOpcode() == Opcodes.PUTSTATIC
+                && put.owner.equals(owner) && isBoolean(put.name + put.desc)) {
+            return put.name + put.desc;
+        }
+        return null;
+    }
+
+    private static @Nullable AbstractInsnNode nextReal(AbstractInsnNode from) {
+        AbstractInsnNode next = from.getNext();
+        while (next != null && next.getOpcode() < 0) {
+            next = next.getNext();
+        }
+        return next;
     }
 
     private static boolean isAskNext(AbstractInsnNode constant) {
