@@ -917,11 +917,11 @@ public final class ClassRebuilder {
             return mixed;
         } catch (MixinCopyException e) {
             String message = String.valueOf(e.getMessage());
-            throw asksNewerExtras(e) ? RebuildException.ofRestartOnly(message, e) : new RebuildException(message, e);
+            throw isNewerExtrasAsked(e) ? RebuildException.ofRestartOnly(message, e) : new RebuildException(message, e);
         }
     }
 
-    static boolean asksNewerExtras(Throwable thrown) {
+    static boolean isNewerExtrasAsked(Throwable thrown) {
         for (Throwable at = thrown; at != null; at = at.getCause()) {
             for (StackTraceElement frame : at.getStackTrace()) {
                 if (frame.getClassName().endsWith(".mixinextras.config.MixinExtrasConfig")
