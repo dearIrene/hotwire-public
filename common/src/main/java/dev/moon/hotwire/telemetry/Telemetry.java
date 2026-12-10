@@ -92,11 +92,18 @@ public final class Telemetry {
 
     private static final Map<String, Count> COUNTS = new ConcurrentHashMap<>();
 
+    private static final Set<String> CHANGED = ConcurrentHashMap.newKeySet();
+    private static final Set<String> CHANGES = Set.of("add", "off", "on");
+
+    private static final List<String> OWN_WORDS = List.of("Hotwire caused this crash", "ended without closing",
+            "is off, yet its code ran");
+
     private static volatile long lastEndNanos;
     private static final long AFTER_CHANGE = 60_000_000_000L;
 
     private static final Set<String> PASSED_THROUGH = Set.of("dev.moon.hotwire.engine.CrashGuard",
             "dev.moon.hotwire.redefine.SidecarReflection");
+    private static final Pattern CATCHER = Pattern.compile("\\$catch[A-Za-z]*Throw$");
 
     private static final Pattern OWN_HANDLER = Pattern.compile(
             "^(?:handler|wrapOperation|wrapMethod|modify\\w*|redirect|localvar)\\$[a-z0-9]+\\$hotwire\\$");
@@ -131,6 +138,9 @@ public final class Telemetry {
     }
 
     public static void did(String kind, Collection<String> mods, String outcome, long millis) {
+        if (CHANGES.contains(kind)) {
+            CHANGED.addAll(mods);
+        }
         String line = (System.nanoTime() - START) / 1_000_000_000L + "s " + kind + ' ' + outcome + ' ' + millis + "ms "
                 + String.join(",", mods);
         synchronized (DONE) {
@@ -154,6 +164,7 @@ public final class Telemetry {
     }
 
     public static void begin(Object entry, String kind, Collection<String> mods) {
+        CHANGED.addAll(mods);
         UNDER_WAY.put(entry, new Begun(kind, String.join(",", mods), System.nanoTime()));
         UnclosedGame.touch();
     }
@@ -332,10 +343,27 @@ public final class Telemetry {
         }
     }
 
-    static boolean isOurs(@Nullable Throwable thrown) {
+    static boolean isOurs(@Nullable String pattern, Object @Nullable [] values, @Nullable Throwable thrown) {
         long ended = lastEndNanos;
-        if (thrown == null || !UNDER_WAY.isEmpty() || (ended != 0 && System.nanoTime() - ended < AFTER_CHANGE)) {
+        if (thrown == null || !UNDER_WAY.isEmpty() || (ended != 0 && System.nanoTime() - ended < AFTER_CHANGE)
+                || (pattern != null && OWN_WORDS.stream().anyMatch(pattern::contains))) {
             return true;
+        }
+        if (!CHANGED.isEmpty()) {
+            if (values != null) {
+                for (Object value : values) {
+                    Object kept = keep(value);
+                    if (kept instanceof String words
+                            && PARTS.splitAsStream(words).anyMatch(CHANGED::contains)) {
+                        return true;
+                    }
+                }
+            }
+            for (Throwable at = thrown; at != null; at = at.getCause()) {
+                if (at instanceof LinkageError || at instanceof ClassCastException) {
+                    return true;
+                }
+            }
         }
         for (Throwable at = thrown; at != null; at = at.getCause()) {
             for (StackTraceElement frame : at.getStackTrace()) {
@@ -347,16 +375,13 @@ public final class Telemetry {
         return false;
     }
 
-    private static boolean isOffHole(@Nullable String pattern) {
-        return pattern != null && pattern.contains("is off, yet its code ran");
-    }
-
     static boolean isOwnFrame(String className, String method) {
         if (className.startsWith("dev.moon.hotwire.")) {
             return !PASSED_THROUGH.contains(className) && !className.startsWith("dev.moon.hotwire.report.")
                     && !(className.equals("dev.moon.hotwire.redefine.Linker") && method.equals("onReached"));
         }
-        return OWN_HANDLER.matcher(method).find() && !method.endsWith("$catchFrameThrow");
+
+        return OWN_HANDLER.matcher(method).find() && !CATCHER.matcher(method).find();
     }
 
     static boolean isDeviceLost(@Nullable Throwable thrown) {
@@ -372,7 +397,7 @@ public final class Telemetry {
             @Nullable Throwable thrown) {
         Setup now = setup;
         if (now == null || UNSENT.get() || isNetworkFault(thrown) || (isDeviceLost(thrown) && isNothingChanged())
-                || (!isOurs(thrown) && !isOffHole(pattern))) {
+                || !isOurs(pattern, values, thrown)) {
             return;
         }
         String kind = pattern == null ? "a line without a pattern" : pattern;
@@ -546,6 +571,7 @@ public final class Telemetry {
         }
         UnclosedGame.reset();
         UNDER_WAY.clear();
+        CHANGED.clear();
         lastEndNanos = 0;
         stuck = null;
         setup = null;
