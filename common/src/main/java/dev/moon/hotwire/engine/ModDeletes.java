@@ -53,10 +53,7 @@ final class ModDeletes {
 
         Path now = DisabledJars.findNow(jar);
         if (now == null) {
-            this.dropChanges(id);
-            this.installed.onDeleted(id);
-            GameLog.LOGGER.info("[Hotwire] {} is deleted: {} had already left the mods folder", id, jar.getFileName());
-            return "";
+            return this.markGone(id, jar, "had already left the mods folder");
         }
         String where;
         try {
@@ -66,6 +63,9 @@ final class ModDeletes {
             jar = now;
             where = JarBin.throwAway(jar);
         } catch (IOException | RuntimeException e) {
+            if (DisabledJars.findNow(jar) == null) {
+                return this.markGone(id, jar, "left the mods folder as it went to the bin (" + e.getMessage() + ")");
+            }
             if (!this.disabled.isLeftToTheClose(jar, true)) {
                 LOGGER.warn("[Hotwire] {} could not go to the bin", jar.getFileName(), e);
                 return Lang.get("hotwire.delete.failed", name, String.valueOf(e.getMessage()));
@@ -100,6 +100,13 @@ final class ModDeletes {
                 StandardCopyOption.REPLACE_EXISTING);
         FabricLauncherBase.getLauncher().addToClassPath(copy);
         KnotInternals.dropFromClassPath(onPath);
+    }
+
+    private String markGone(String id, Path jar, String how) {
+        this.dropChanges(id);
+        this.installed.onDeleted(id);
+        GameLog.LOGGER.info("[Hotwire] {} is deleted: {} {}", id, jar.getFileName(), how);
+        return "";
     }
 
     private void dropChanges(String id) {
