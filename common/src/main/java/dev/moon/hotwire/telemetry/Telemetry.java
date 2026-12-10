@@ -92,6 +92,15 @@ public final class Telemetry {
 
     private static final Map<String, Count> COUNTS = new ConcurrentHashMap<>();
 
+    private static volatile long lastEndNanos;
+    private static final long AFTER_CHANGE = 60_000_000_000L;
+
+    private static final Set<String> PASSED_THROUGH = Set.of("dev.moon.hotwire.engine.CrashGuard",
+            "dev.moon.hotwire.redefine.SidecarReflection");
+
+    private static final Pattern OWN_HANDLER = Pattern.compile(
+            "^(?:handler|wrapOperation|wrapMethod|modify\\w*|redirect|localvar)\\$[a-z0-9]+\\$hotwire\\$");
+
     private static volatile @Nullable Throwable stuck;
     private static final AtomicInteger MADE = new AtomicInteger();
     private static volatile @Nullable Setup setup;
@@ -151,6 +160,7 @@ public final class Telemetry {
 
     public static void end(Object entry) {
         UNDER_WAY.remove(entry);
+        lastEndNanos = System.nanoTime();
     }
 
     private static List<String> listUnderWay() {
@@ -322,6 +332,33 @@ public final class Telemetry {
         }
     }
 
+    static boolean isOurs(@Nullable Throwable thrown) {
+        long ended = lastEndNanos;
+        if (thrown == null || !UNDER_WAY.isEmpty() || (ended != 0 && System.nanoTime() - ended < AFTER_CHANGE)) {
+            return true;
+        }
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            for (StackTraceElement frame : at.getStackTrace()) {
+                if (isOwnFrame(frame.getClassName(), frame.getMethodName())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isOffHole(@Nullable String pattern) {
+        return pattern != null && pattern.contains("is off, yet its code ran");
+    }
+
+    static boolean isOwnFrame(String className, String method) {
+        if (className.startsWith("dev.moon.hotwire.")) {
+            return !PASSED_THROUGH.contains(className) && !className.startsWith("dev.moon.hotwire.report.")
+                    && !(className.equals("dev.moon.hotwire.redefine.Linker") && method.equals("onReached"));
+        }
+        return OWN_HANDLER.matcher(method).find() && !method.endsWith("$catchFrameThrow");
+    }
+
     static boolean isDeviceLost(@Nullable Throwable thrown) {
         for (Throwable at = thrown; at != null; at = at.getCause()) {
             if (at.getClass().getName().equals("com.mojang.blaze3d.GpuDeviceLossException")) {
@@ -334,7 +371,8 @@ public final class Telemetry {
     public static void note(String logger, String level, @Nullable String pattern, Object @Nullable [] values,
             @Nullable Throwable thrown) {
         Setup now = setup;
-        if (now == null || UNSENT.get() || isNetworkFault(thrown) || (isDeviceLost(thrown) && isNothingChanged())) {
+        if (now == null || UNSENT.get() || isNetworkFault(thrown) || (isDeviceLost(thrown) && isNothingChanged())
+                || (!isOurs(thrown) && !isOffHole(pattern))) {
             return;
         }
         String kind = pattern == null ? "a line without a pattern" : pattern;
@@ -508,6 +546,7 @@ public final class Telemetry {
         }
         UnclosedGame.reset();
         UNDER_WAY.clear();
+        lastEndNanos = 0;
         stuck = null;
         setup = null;
     }
