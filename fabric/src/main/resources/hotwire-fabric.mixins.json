@@ -27,6 +27,7 @@
   ],
   "client": [
     "core.fabric.client.rendering.hud.HudElementRegistryImplMixin",
+    "core.fabric.client.rendering.hud.HudStatusBarHeightRegistryImplMixin",
     "core.fabric.client.keybinding.KeyBindingRegistryImplAccessor",
     "core.fabric.client.keybinding.KeyBindingRegistryImplMixin",
     "core.fabric.client.keymapping.KeyMappingRegistryImplAccessor",
