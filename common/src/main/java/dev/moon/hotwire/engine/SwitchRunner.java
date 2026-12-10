@@ -895,16 +895,25 @@ public final class SwitchRunner {
     }
 
     private void putBackAll(List<String> order) {
+        Games.getNow().runUnbudgeted(() -> {
+            this.putBackAllNow(order);
+            return null;
+        });
+    }
+
+    private void putBackAllNow(List<String> order) {
         if (this.chain != null) {
             this.chain.runAgain(order);
         }
 
         Runnable release = Games.getNow().hold();
         try {
-            try {
-                this.backIn.forEach(step -> step.run(order));
-            } catch (RuntimeException | LinkageError e) {
-                LOGGER.error("[Hotwire] what {} had out could not all be put back", order, e);
+            for (Step step : this.backIn) {
+                try {
+                    step.run(order);
+                } catch (RuntimeException | LinkageError e) {
+                    LOGGER.error("[Hotwire] what {} had out could not all be put back", order, e);
+                }
             }
             boolean isPackGone = this.reloads.hasPackGone(order);
             if (this.units.takeRenderersChanged() || isPackGone) {
