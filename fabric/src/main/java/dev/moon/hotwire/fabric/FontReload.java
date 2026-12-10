@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.fabric.version.ReloadBands;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.Fields;
@@ -10,7 +11,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import net.minecraft.client.Minecraft;
@@ -41,7 +41,7 @@ final class FontReload {
         try {
             Executor applying = task -> game.execute(() -> Tripwire.expect(closing, task));
             SimpleReloadInstance.create(makePlain(OffPacks.leaveOut(game.getResourceManager())), List.of(fonts),
-                    ForkJoinPool.commonPool(),
+                    ReloadBands.getGameWorkers(),
                     applying, CompletableFuture.completedFuture(Unit.INSTANCE),
                             false).done().get(ResourceReload.WAIT.toMillis(),
                     TimeUnit.MILLISECONDS);

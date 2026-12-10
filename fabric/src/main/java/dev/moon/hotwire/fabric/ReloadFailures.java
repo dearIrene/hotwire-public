@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric;
 import com.google.common.collect.MapMaker;
 import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.fabric.registration.ReloadedLists;
+import dev.moon.hotwire.fabric.version.ReloadBands;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.registration.Fields;
 import java.lang.ref.WeakReference;
@@ -11,7 +12,6 @@ import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
@@ -91,7 +91,7 @@ public final class ReloadFailures {
             return null;
         }
         ReloadInstance[] again = new ReloadInstance[1];
-        ResourceReload.startUnprofiled(() -> again[0] = manager.createReload(ForkJoinPool.commonPool(), game,
+        ResourceReload.startUnprofiled(() -> again[0] = manager.createReload(ReloadBands.getGameWorkers(), game,
                 CompletableFuture.completedFuture(Unit.INSTANCE), game.getResourcePackRepository().openAllSelected()));
         this.ranAgain.add(again[0]);
 

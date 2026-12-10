@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric.version;
 
 import java.util.List;
+import java.util.concurrent.Executor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.font.FontManager;
 import net.minecraft.client.renderer.texture.TextureManager;
@@ -8,6 +9,11 @@ import net.minecraft.client.resources.language.LanguageManager;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import org.jspecify.annotations.Nullable;
+//? if >=1.21.11 {
+import net.minecraft.util.Util;
+//?} else {
+/*import net.minecraft.Util;
+*///?}
 //? if <1.21.9 {
 /*import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.resources.model.ModelManager;
@@ -37,6 +43,10 @@ public final class ReloadBands {
     /*public static final List<Class<?>> HEAVY_LISTENERS = List.of(ModelManager.class, SoundManager.class,
             FontManager.class, LanguageManager.class, TextureManager.class, LevelRenderer.class);
     *///?}
+
+    public static Executor getGameWorkers() {
+        return Util.backgroundExecutor();
+    }
 
     //? if >=1.21.5 {
     public static final List<Class<?>> SHADER_SOURCES = List.of(ShaderManager.class, ShaderDefines.class,
