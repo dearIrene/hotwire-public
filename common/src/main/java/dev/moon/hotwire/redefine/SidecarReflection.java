@@ -18,6 +18,7 @@ import org.objectweb.asm.Type;
 
 public final class SidecarReflection {
     private static final String OWN_MARK = "hotwire$";
+    private static final StackWalker FRAMES = StackWalker.getInstance();
 
     private SidecarReflection() {
     }
@@ -38,7 +39,7 @@ public final class SidecarReflection {
             return Class.forName(name, initialize, loader);
         }
 
-        if (ArrivingClasses.isArriving(name) && !ArrivingClasses.isArriving(caller.getName())) {
+        if (ArrivingClasses.isArriving(name) && !ArrivingClasses.isArriving(caller.getName()) && !isArrivingBelow()) {
             throw new ClassNotFoundException(name);
         }
         if (!Tripwire.isAnyOff()) {
@@ -50,6 +51,10 @@ public final class SidecarReflection {
             throw new ClassNotFoundException(name);
         }
         return initialize ? Class.forName(name, true, loader) : found;
+    }
+
+    private static boolean isArrivingBelow() {
+        return FRAMES.walk(frames -> frames.anyMatch(frame -> ArrivingClasses.isArriving(frame.getClassName())));
     }
 
     public static Method getDeclaredMethod(Class<?> type, String name, Class<?>... params)
