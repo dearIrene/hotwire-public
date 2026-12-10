@@ -161,6 +161,8 @@ public final class ModAdder {
         Optional<String> findCarriedRefusal(List<Path> libraries);
 
         Optional<String> updateCarried(List<Path> libraries);
+
+        List<Path> findNeeded(List<Path> users, Map<String, List<Path>> carried);
     }
 
     private final Map<Path, ModJar> readsAhead = new ConcurrentHashMap<>();
@@ -243,6 +245,29 @@ public final class ModAdder {
             }
         }
         return out;
+    }
+
+    private List<Path> findNeededNewer(Collection<Part> parts) {
+        CarriedLibraries asked = this.carriedLibraries;
+        Map<String, List<Path>> newer = new LinkedHashMap<>();
+        this.setAside.forEach((id, copies) -> {
+            List<Path> fresh = copies.stream().filter(copy -> this.isNewerThanGame(id, copy)).toList();
+            if (!fresh.isEmpty()) {
+                newer.put(id, fresh);
+            }
+        });
+        return asked == null || newer.isEmpty() ? List.of()
+                : asked.findNeeded(parts.stream().map(Part::path).toList(), newer);
+    }
+
+    private boolean isNewerThanGame(String id, Path copy) {
+        try {
+            String carried = this.readJar(copy).manifest().version();
+            return FabricLoader.getInstance().getModContainer(id).map(mod -> ModPolicy.satisfies(carried,
+                    List.of(">" + mod.getMetadata().getVersion().getFriendlyString()))).orElse(false);
+        } catch (ModJarException e) {
+            return false;
+        }
     }
 
     private boolean fits(Path jar, List<String> ranges) {
@@ -753,6 +778,17 @@ public final class ModAdder {
             if (cannot.isPresent()) {
                 return new AddDecision.Later(Lang.get("hotwire.add.later.library", name),
                         missing.get() + ": " + cannot.get());
+            }
+        }
+
+        List<Path> needed = this.findNeededNewer(parts.values());
+        if (!needed.isEmpty()) {
+            List<Path> all = new ArrayList<>(libraries);
+            needed.stream().filter(copy -> !all.contains(copy)).forEach(all::add);
+            libraries = all;
+            Optional<String> cannot = this.findLibrariesRefusal(libraries);
+            if (cannot.isPresent()) {
+                return new AddDecision.Later(Lang.get("hotwire.add.later.library", name), cannot.get());
             }
         }
 

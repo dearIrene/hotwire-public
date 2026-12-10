@@ -186,6 +186,22 @@ public final class JarLinks {
         return named;
     }
 
+    public static Map<String, Set<String>> readOwnNamed(Path jar, Set<String> mayDiffer) throws IOException {
+        Set<String> own = new HashSet<>();
+        Map<String, Set<String>> named = new HashMap<>();
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            List<? extends ZipEntry> classes = Collections.list(zip.entries()).stream()
+                    .filter(entry -> entry.getName().endsWith(CLASS_SUFFIX)).toList();
+            classes.forEach(entry -> addClassName(entry.getName(), own::add));
+            for (ZipEntry entry : classes) {
+                try (InputStream in = zip.getInputStream(entry)) {
+                    collectNamed(new ClassReader(in.readAllBytes()), own, mayDiffer, named);
+                }
+            }
+        }
+        return named;
+    }
+
     private static void collectOwn(ClassReader reader, String self, Set<String> own, Map<String, Set<String>> namedBy) {
         char[] buffer = new char[reader.getMaxStringLength()];
         for (int i = 1; i < reader.getItemCount(); i++) {

@@ -91,6 +91,34 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
     }
 
     @Override
+    public List<Path> findNeeded(List<Path> users, Map<String, List<Path>> carried) {
+        List<Path> needed = new ArrayList<>();
+        carried.forEach((id, copies) -> {
+            Map<String, byte[]> running = this.readRunningOf(id);
+            if (running.isEmpty()) {
+                return;
+            }
+            for (Path copy : copies) {
+                try {
+                    Map<String, byte[]> entries = UpdateDiffer.readEntries(copy);
+                    for (Path user : users) {
+                        if (CarriedNeeds.isNeeded(user, entries, running)) {
+                            LOGGER.info("[Hotwire] {} needs the copy of {} it carries over the one the game runs",
+                                    user.getFileName(), id);
+                            needed.add(copy);
+                            return;
+                        }
+                    }
+                } catch (IOException | ModJarException e) {
+                    LOGGER.info("[Hotwire] {} could not be read against {}'s running copy: {}", copy.getFileName(), id,
+                            e.toString());
+                }
+            }
+        });
+        return needed;
+    }
+
+    @Override
     public Optional<String> findWidenerRefusal(ModJar read, Path jar) {
         return this.adder.findWidenerRefusalOfUpdate(read, jar);
     }
