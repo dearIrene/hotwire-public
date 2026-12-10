@@ -1,9 +1,9 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.TripwireSites;
+import dev.moon.hotwire.registration.Fields;
 import java.lang.reflect.Array;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Collections;
@@ -92,16 +92,11 @@ final class IrisPipelines {
         if (type.getName().startsWith("java.") || type.getName().startsWith("jdk.")) {
             return;
         }
-        for (Class<?> on = type; on != null && on != Object.class; on = on.getSuperclass()) {
-            for (Field field : on.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()
-                        || !field.trySetAccessible()) {
-                    continue;
-                }
-                try {
-                    addIfAny(field.get(at), todo);
-                } catch (IllegalAccessException | RuntimeException e) {
-                }
+
+        for (FieldSlots.Slot field : Fields.getReferenceFields(type, false)) {
+            try {
+                addIfAny(field.get(at), todo);
+            } catch (IllegalAccessException | RuntimeException e) {
             }
         }
     }
