@@ -1097,7 +1097,15 @@ public final class ModAdder {
 
     private Result backOut(List<String> ids, String name, Throwable cause, List<String> grew, AddUndo undo,
             Exception failure, Collection<Part> parts) {
-        LOGGER.error("[Hotwire] {} failed while starting; it goes back out", ids, failure);
+        boolean atLaunchToo = MissingMember.isFailingAtLaunchToo(cause, this.getClass().getClassLoader(),
+                type -> this.engine.getApplier().getCarriedMixins().isPatched(type) || parts.stream()
+                        .anyMatch(part -> part.jar().patches().patches().contains(type)));
+        Runnable tell = () -> LOGGER.error("[Hotwire] {} failed while starting; it goes back out", ids, failure);
+        if (atLaunchToo) {
+            Telemetry.runUnsent(tell);
+        } else {
+            tell.run();
+        }
         ModSwitcher.Result back = this.engine.takeOut(ids);
         MissingMember.RunningClass running = MissingMember.findRunning(cause, this.getClass().getClassLoader());
         String failed = Lang.get("hotwire.add.start_failed", name, cause) + (running == null ? ""
@@ -1113,10 +1121,7 @@ public final class ModAdder {
                 String.join(", ", grew));
 
         String said = failed + " " + Lang.get("hotwire.add.start_failed_out") + stays + undo.run();
-
-        if (MissingMember.isFailingAtLaunchToo(cause, this.getClass().getClassLoader(),
-                type -> this.engine.getApplier().getCarriedMixins().isPatched(type) || parts.stream()
-                        .anyMatch(part -> part.jar().patches().patches().contains(type)))) {
+        if (atLaunchToo) {
             LOGGER.info("[Hotwire] {} fails the same way at a launch; it is not offered for the next start", ids);
             return new Result.Failed(said, failure);
         }
