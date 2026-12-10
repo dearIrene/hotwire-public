@@ -2,6 +2,7 @@ package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.rebuild.KnotInternals;
+import dev.moon.hotwire.report.GameLog;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +16,7 @@ public final class DisabledJars {
 
     public static Path disable(Path jar, boolean runs) throws IOException {
         Path disabled = jar.resolveSibling(jar.getFileName() + SUFFIX);
+        makeRoom(jar, disabled);
         if (runs) {
             KnotInternals.renameOnClassPath(jar, disabled);
             return disabled;
@@ -26,6 +28,18 @@ public final class DisabledJars {
             throw new IOException(e.getMessage() + " (" + KnotInternals.describeOpenZips(jar) + ")", e);
         }
         return disabled;
+    }
+
+    static void makeRoom(Path jar, Path disabled) throws IOException {
+        if (!Files.exists(disabled)) {
+            return;
+        }
+        if (Files.mismatch(jar, disabled) == -1) {
+            AtomicFiles.delete(disabled);
+            return;
+        }
+        GameLog.LOGGER.info("[Hotwire] {} was beside {} and went to {}", disabled.getFileName(), jar.getFileName(),
+                JarBin.throwAway(disabled));
     }
 
     public static @Nullable Path findNow(Path jar) {
