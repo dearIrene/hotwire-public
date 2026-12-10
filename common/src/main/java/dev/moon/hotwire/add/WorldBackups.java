@@ -13,6 +13,7 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 public final class WorldBackups {
+    private static final long FULL_BELOW = 64L << 20;
     private static final AtomicReference<String> NOT_REOPENED = new AtomicReference<>("");
 
     private static final long LEFT_OVER = 512L * 1024 * 1024;
@@ -57,6 +58,18 @@ public final class WorldBackups {
             throw new IOException("no folder above " + backups + " is there");
         }
         return Files.getFileStore(at).getUsableSpace();
+    }
+
+    public static boolean isFull(Path backups) {
+        return isFull(backups, FULL_BELOW);
+    }
+
+    static boolean isFull(Path backups, long below) {
+        try {
+            return findFreeSpace(backups) < below;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
     }
 
     public static Set<Path> list(Path backups) throws IOException {

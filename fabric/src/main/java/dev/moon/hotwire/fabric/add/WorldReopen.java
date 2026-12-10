@@ -12,6 +12,7 @@ import dev.moon.hotwire.fabric.mixin.core.network.ConnectionAccessor;
 import dev.moon.hotwire.fabric.mixin.core.util.thread.BlockableEventLoopAccessor;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.jvm.JarChannels;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notices;
 import io.netty.channel.Channel;
@@ -145,11 +146,13 @@ public final class WorldReopen {
         long size;
 
         boolean interrupted = Thread.interrupted();
+        boolean filled = false;
         try {
             Set<Path> before = WorldBackups.list(backups);
             try (LevelStorageSource.LevelStorageAccess access = client.getLevelSource().createAccess(level)) {
                 size = access.makeWorldBackup();
             } catch (IOException | RuntimeException e) {
+                filled = WorldBackups.isFull(backups);
                 deleteFailedBackup(backups, before, level);
                 throw e;
             } finally {
@@ -158,14 +161,20 @@ public final class WorldReopen {
                 }
             }
         } catch (IOException | RuntimeException e) {
-            LOGGER.warn("[Hotwire] the world {} could not be backed up", level, e);
+            Runnable tell = () -> LOGGER.warn("[Hotwire] the world {} could not be backed up", level, e);
+            if (filled) {
+                Telemetry.runUnsent(tell);
+            } else {
+                tell.run();
+            }
             if (!byPlayer) {
                 Notices.show("Hotwire", Lang.get("hotwire.reopen.backup_skipped_failed", level, e.getMessage()));
                 return;
             }
             Notices.show("Hotwire", Lang.get("hotwire.reopen.backup_failed", e.getMessage()));
             openOrSay(client, level);
-            throw new IllegalStateException(Lang.get("hotwire.reopen.backup_failed", e.getMessage()), e);
+            String failed = Lang.get("hotwire.reopen.backup_failed", e.getMessage());
+            throw filled ? new DiskFull(failed, e) : new IllegalStateException(failed, e);
         }
         LOGGER.info("[Hotwire] the world {} was backed up, {} MB", level, size / MB);
         Notices.show("Hotwire", Lang.get("hotwire.reopen.backed_up", level));
@@ -243,7 +252,12 @@ public final class WorldReopen {
             Thread.currentThread().interrupt();
             return new ModAdder.Result.Refused("the add was interrupted while the world was closing or opening");
         } catch (IllegalStateException e) {
-            LOGGER.warn("[Hotwire] Save and add could not finish", e);
+            Runnable tell = () -> LOGGER.warn("[Hotwire] Save and add could not finish", e);
+            if (e instanceof DiskFull) {
+                Telemetry.runUnsent(tell);
+            } else {
+                tell.run();
+            }
             return new ModAdder.Result.Failed(Lang.get("hotwire.reopen.add_failed", e.getMessage()), e);
         }
     }
@@ -537,6 +551,14 @@ public final class WorldReopen {
 
         WorldRefusal(String message) {
             super(message);
+        }
+    }
+
+    private static final class DiskFull extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+
+        DiskFull(String message, Throwable cause) {
+            super(message, cause);
         }
     }
 }
