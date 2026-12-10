@@ -149,7 +149,7 @@ public final class InitialValues {
 
         try {
             return Optional.ofNullable(asFunction(apply).apply(self));
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | IllegalAccessError e) {
             return Optional.empty();
         }
     }
