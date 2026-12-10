@@ -42,13 +42,19 @@ public final class Parallel {
             thread.start();
             started.add(thread);
         }
+
+        boolean interrupted = false;
         for (Thread thread : started) {
-            try {
-                thread.join();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
+            while (thread.isAlive()) {
+                try {
+                    thread.join();
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                }
             }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
         }
         Throwable thrown = failed.peek();
         if (thrown instanceof RuntimeException runtime) {
