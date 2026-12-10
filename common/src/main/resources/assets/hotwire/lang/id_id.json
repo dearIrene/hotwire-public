@@ -913,6 +913,7 @@
   "hotwire.add.later.codecs": "%s mengubah cara game mengirim data lewat jaringan, yang hanya disiapkan game saat dimulai, jadi mod ini masuk saat kamu mulai ulang game.",
   "hotwire.add.later.enum": "%s menambahkan jenis baru ke daftar yang hanya dibuat game saat dimulai, jadi mod ini masuk saat kamu mulai ulang game.",
   "hotwire.add.later.mixinextras": "%s butuh MixinExtras yang lebih baru dari yang dipakai game saat dimulai, jadi mod ini masuk saat kamu mulai ulang game.",
+  "hotwire.add.later.asked": "%1$s bekerja bersama %2$s, yang hanya mencarinya saat game dimulai, jadi mod ini masuk saat kamu mulai ulang game.",
   "hotwire.add.later.taken_back": "%s gagal mulai barusan dan dikeluarkan lagi, jadi akan masuk saat kamu memulai ulang game, dan di sana mulai dengan bersih.",
   "hotwire.add.later.adapter": "%s menyiapkan dirinya bahkan sebelum game dimulai, jadi mod ini masuk saat kamu mulai ulang game.",
   "hotwire.add.later.natives": "%s membawa kode native yang hanya bisa dimuat saat game dimulai, jadi akan masuk saat kamu memulai ulang game.",

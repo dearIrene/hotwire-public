@@ -913,6 +913,7 @@
   "hotwire.add.later.codecs": "%s megváltoztatja, hogyan küld adatot a játék a hálózaton, amit a játék csak induláskor állít be, ezért akkor kerül be, amikor újraindítod a játékot.",
   "hotwire.add.later.enum": "%s új fajtákat ad egy listához, amelyet a játék csak induláskor hoz létre, ezért akkor kerül be, amikor újraindítod a játékot.",
   "hotwire.add.later.mixinextras": "%s újabb MixinExtrast igényel, mint amivel a játék elindult, ezért akkor kerül be, amikor újraindítod a játékot.",
+  "hotwire.add.later.asked": "%1$s együttműködik ezzel: %2$s, ami csak a játék indulásakor keresi, ezért akkor kerül be, amikor újraindítod a játékot.",
   "hotwire.add.later.taken_back": "%s az előbb nem tudott elindulni, és ki lett véve, ezért akkor kerül be, amikor újraindítod a játékot, ahol tisztán indul.",
   "hotwire.add.later.adapter": "%s már a játék indulása előtt beállítja magát, ezért akkor kerül be, amikor újraindítod a játékot.",
   "hotwire.add.later.natives": "A(z) %s natív kódot hoz, ami csak a játék indulásakor tölthető be, ezért a játék újraindításakor kerül be.",

@@ -21,6 +21,7 @@ import dev.moon.hotwire.rebuild.LaunchedExtras;
 import dev.moon.hotwire.redefine.ArrivingClasses;
 import dev.moon.hotwire.redefine.InitHookRuns;
 import dev.moon.hotwire.redefine.RebuildException;
+import dev.moon.hotwire.redefine.TripwireSites;
 import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.StageTimes;
@@ -741,6 +742,17 @@ public final class ModAdder {
 
         if (parts.values().stream().anyMatch(part -> isNewerExtrasAsked(part))) {
             return new AddDecision.Later(Lang.get("hotwire.add.later.mixinextras", name));
+        }
+        AskedAtStart.Found startAnswer = AskedAtStart.find(parts.values().stream()
+                .map(part -> this.scanOwn(part.path()).bytes()).toList(), parts.keySet(), this.engine::findLoaded,
+                this.engine.getApplier().getGame()::findOriginalBytes);
+        if (startAnswer != null) {
+            String asker = TripwireSites.findModOfClass(startAnswer.owner());
+            LOGGER.info("[Hotwire] the add of {} waits for a start: {} keeps {} as it was without it, and it reads it",
+                    parts.keySet(), startAnswer.owner(), startAnswer.field());
+            String askerName = asker == null
+                    ? startAnswer.owner().substring(startAnswer.owner().lastIndexOf('/') + 1) : nameOf.apply(asker);
+            return new AddDecision.Later(Lang.get("hotwire.add.later.asked", name, askerName));
         }
 
         if (parts.values().stream().anyMatch(part -> NativeLibraries.hasOneForThisSystem(part.path()))

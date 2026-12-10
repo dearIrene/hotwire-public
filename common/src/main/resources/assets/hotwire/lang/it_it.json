@@ -913,6 +913,7 @@
   "hotwire.add.later.codecs": "%s cambia come il gioco manda i dati in rete, che il gioco prepara solo mentre si avvia, quindi entra quando riavvii il gioco.",
   "hotwire.add.later.enum": "%s aggiunge nuovi tipi a un elenco che il gioco crea solo mentre si avvia, quindi entra quando riavvii il gioco.",
   "hotwire.add.later.mixinextras": "%s ha bisogno di un MixinExtras più recente di quello con cui è partito il gioco, quindi entra quando riavvii il gioco.",
+  "hotwire.add.later.asked": "%1$s funziona insieme a %2$s, che lo cerca solo mentre il gioco si avvia, quindi entra quando riavvii il gioco.",
   "hotwire.add.later.taken_back": "%s non è riuscita ad avviarsi poco fa ed è stata tolta, quindi entra quando riavvii il gioco, dove si avvia pulita.",
   "hotwire.add.later.adapter": "%s si prepara prima ancora che il gioco si avvii, quindi entra quando riavvii il gioco.",
   "hotwire.add.later.natives": "%s include codice nativo, che può essere caricato solo all'avvio del gioco, quindi verrà aggiunta al riavvio del gioco.",

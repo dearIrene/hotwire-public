@@ -913,6 +913,7 @@
   "hotwire.add.later.codecs": "%s 会修改游戏通过网络发送数据的方式，而游戏只在启动时设置这些，所以要在你重启游戏时加入。",
   "hotwire.add.later.enum": "%s 会向一个游戏只在启动时创建的列表添加新类型，所以要在你重启游戏时加入。",
   "hotwire.add.later.mixinextras": "%s 需要比游戏启动时更新的 MixinExtras，所以要在你重启游戏时加入。",
+  "hotwire.add.later.asked": "%1$s 与 %2$s 配合使用，而 %2$s 只在游戏启动时寻找它，所以要在你重启游戏时加入。",
   "hotwire.add.later.taken_back": "%s 刚才启动失败并被移除了，所以它会在你重启游戏时加入，届时会干净地启动。",
   "hotwire.add.later.adapter": "%s 在游戏启动之前就会设置自己，所以要在你重启游戏时加入。",
   "hotwire.add.later.natives": "%s 带有原生代码，只能在游戏启动时加载，因此会在你重启游戏时加入。",

@@ -913,6 +913,7 @@
   "hotwire.add.later.codecs": "%s thay đổi cách game gửi dữ liệu qua mạng, thứ game chỉ thiết lập lúc khởi động, nên nó sẽ vào khi bạn khởi động lại game.",
   "hotwire.add.later.enum": "%s thêm loại mới vào một danh sách game chỉ tạo lúc khởi động, nên nó sẽ vào khi bạn khởi động lại game.",
   "hotwire.add.later.mixinextras": "%s cần MixinExtras mới hơn bản game dùng lúc khởi động, nên nó sẽ vào khi bạn khởi động lại game.",
+  "hotwire.add.later.asked": "%1$s chạy cùng %2$s, mà %2$s chỉ tìm nó lúc game khởi động, nên nó sẽ vào khi bạn khởi động lại game.",
   "hotwire.add.later.taken_back": "%s vừa khởi động thất bại và đã bị lấy ra lại, nên nó sẽ vào khi bạn khởi động lại trò chơi, khi đó nó khởi động sạch.",
   "hotwire.add.later.adapter": "%s tự thiết lập trước cả khi game khởi động, nên nó sẽ vào khi bạn khởi động lại game.",
   "hotwire.add.later.natives": "%s có mã native chỉ có thể tải khi game khởi động, nên nó sẽ được thêm khi bạn khởi động lại game.",

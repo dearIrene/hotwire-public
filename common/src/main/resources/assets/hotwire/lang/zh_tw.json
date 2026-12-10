@@ -913,6 +913,7 @@
   "hotwire.add.later.codecs": "%s 會改動遊戲透過網路傳送資料的方式，而遊戲只在啟動時設定這些，所以會在你重新啟動遊戲時放進去。",
   "hotwire.add.later.enum": "%s 會在遊戲只在啟動時建立的清單裡加入新種類，所以會在你重新啟動遊戲時放進去。",
   "hotwire.add.later.mixinextras": "%s 需要比遊戲啟動時更新的 MixinExtras，所以會在你重新啟動遊戲時放進去。",
+  "hotwire.add.later.asked": "%1$s 會和 %2$s 一起運作，而 %2$s 只在遊戲啟動時找它，所以會在你重新啟動遊戲時放進去。",
   "hotwire.add.later.taken_back": "%s 剛才啟動失敗並被移除了，所以它會在你重新啟動遊戲時加入，屆時會乾淨地啟動。",
   "hotwire.add.later.adapter": "%s 在遊戲啟動之前就會先設定好自己，所以會在你重新啟動遊戲時放進去。",
   "hotwire.add.later.natives": "%s 帶有原生程式碼，只能在遊戲啟動時載入，因此會在你重新啟動遊戲時加入。",
