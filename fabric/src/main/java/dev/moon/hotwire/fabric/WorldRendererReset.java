@@ -102,9 +102,12 @@ final class WorldRendererReset {
             return;
         }
         closed = true;
-
         GameParts.getHoldWork().runNextAtFrameEdge(WorldRendererReset::open);
-        setLevel(game, null);
+        try {
+            setLevel(game, null);
+        } catch (RuntimeException e) {
+            LOGGER.info("[Hotwire] a chunk build under way threw as the world's renderer closed: {}", e.toString());
+        }
         LOGGER.info("[Hotwire] the world's renderer was closed before the classes that built it change");
     }
 
