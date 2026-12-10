@@ -825,10 +825,13 @@ public final class GameReports {
             int length = (int) Math.min(size, MOST_READ);
             in.position(size - length);
             ByteBuffer bytes = ByteBuffer.allocate(length);
+
             while (bytes.hasRemaining()) {
+                bytes.limit(Math.min(bytes.capacity(), bytes.position() + 64 * 1024));
                 if (in.read(bytes) < 0) {
                     break;
                 }
+                bytes.limit(bytes.capacity());
             }
 
             return new String(bytes.array(), 0, bytes.position(), StandardCharsets.UTF_8);
