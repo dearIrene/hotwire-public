@@ -4,7 +4,6 @@ import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.classfile.GameNames;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -735,33 +734,60 @@ public final class ContentScan {
     private static Classes readClasses(Path jar, int depth, ZipBudget budget) throws IOException {
         Map<String, byte[]> classes = new HashMap<>();
         Set<String> entrypoints = new HashSet<>();
-        try (InputStream in = Files.newInputStream(jar)) {
-            collect(in, classes, entrypoints, depth, budget);
-        }
+        collect(Files.readAllBytes(jar), classes, entrypoints, depth, budget);
         return new Classes(classes, entrypoints);
     }
 
-    private static void collect(InputStream in, Map<String, byte[]> into, Set<String> entrypoints, int depth,
+    private static void collect(byte[] jar, Map<String, byte[]> into, Set<String> entrypoints, int depth,
             ZipBudget budget) throws IOException {
-        ZipInputStream zip = new ZipInputStream(in);
-        for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
-            String name = entry.getName();
-            if (name.endsWith(".class") && !name.startsWith("META-INF/")) {
-                byte[] bytes = budget.read(zip, entry.getSize());
-                into.putIfAbsent(name.substring(0, name.length() - ".class".length()), bytes);
-            } else if (name.equals("fabric.mod.json")) {
-                addEntrypoints(budget.read(zip, entry.getSize()), entrypoints);
-            } else if (name.startsWith("META-INF/services/") && !name.endsWith("/")) {
-                for (String line : new String(budget.read(zip), StandardCharsets.UTF_8).lines().toList()) {
-                    int comment = line.indexOf('#');
-                    String provider = (comment < 0 ? line : line.substring(0, comment)).strip();
-                    if (!provider.isEmpty()) {
-                        entrypoints.add(provider.replace('.', '/'));
-                    }
-                }
-            } else if (name.endsWith(".jar") && depth < ModJarReader.MAX_DEPTH) {
-                collect(new ByteArrayInputStream(budget.read(zip)), into, entrypoints, depth + 1, budget);
+        ZipBytes zip;
+        try {
+            zip = new ZipBytes(jar);
+        } catch (ZipBytes.Zip64Exception tooLarge) {
+            collectStream(new ZipInputStream(new ByteArrayInputStream(jar)), into, entrypoints, depth, budget);
+            return;
+        }
+        for (String name : List.copyOf(zip.getNames())) {
+            if (isRead(name, depth)) {
+                take(name, zip.read(name, budget), into, entrypoints, depth, budget);
             }
+        }
+    }
+
+    private static void collectStream(ZipInputStream zip, Map<String, byte[]> into, Set<String> entrypoints,
+            int depth, ZipBudget budget) throws IOException {
+        for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+            if (isRead(entry.getName(), depth)) {
+                take(entry.getName(), budget.read(zip, entry.getSize()), into, entrypoints, depth, budget);
+            }
+        }
+    }
+
+    private static boolean isRead(String name, int depth) {
+        return (name.endsWith(".class") && !name.startsWith("META-INF/")) || name.equals("fabric.mod.json")
+                || (name.startsWith("META-INF/services/") && !name.endsWith("/"))
+                || (name.endsWith(".jar") && depth < ModJarReader.MAX_DEPTH);
+    }
+
+    private static void take(String name, byte @Nullable [] bytes, Map<String, byte[]> into, Set<String> entrypoints,
+            int depth, ZipBudget budget) throws IOException {
+        if (bytes == null) {
+            return;
+        }
+        if (name.endsWith(".class")) {
+            into.putIfAbsent(name.substring(0, name.length() - ".class".length()), bytes);
+        } else if (name.equals("fabric.mod.json")) {
+            addEntrypoints(bytes, entrypoints);
+        } else if (name.startsWith("META-INF/services/")) {
+            for (String line : new String(bytes, StandardCharsets.UTF_8).lines().toList()) {
+                int comment = line.indexOf('#');
+                String provider = (comment < 0 ? line : line.substring(0, comment)).strip();
+                if (!provider.isEmpty()) {
+                    entrypoints.add(provider.replace('.', '/'));
+                }
+            }
+        } else {
+            collect(bytes, into, entrypoints, depth + 1, budget);
         }
     }
 
