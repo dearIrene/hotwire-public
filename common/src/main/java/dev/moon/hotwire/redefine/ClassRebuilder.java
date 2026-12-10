@@ -869,7 +869,8 @@ public final class ClassRebuilder {
         if (!this.launch.has(internal)) {
             this.launch.put(internal, launchMix);
         }
-        byte[] prepared = RetainedInitializers.retain(mixed, launchMix, original);
+        byte[] prepared = RetainedInitializers.retain(GeneratedNames.matchRunning(launchMix, mixed), launchMix,
+                original);
         if (!this.firstDefined.has(internal)) {
             this.firstDefined.put(internal, prepared);
         }
