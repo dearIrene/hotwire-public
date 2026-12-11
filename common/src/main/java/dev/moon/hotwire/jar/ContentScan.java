@@ -44,6 +44,8 @@ import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 public final class ContentScan {
+    private static final String MIXIN_PLUGIN = "org/spongepowered/asm/mixin/extensibility/IMixinConfigPlugin";
+
     private static final Map<String, String> BASES = Map.of(
             "net/minecraft/world/level/block/Block", "blocks", "net/minecraft/class_2248", "blocks",
             "net/minecraft/world/item/Item", "items", "net/minecraft/class_1792", "items",
@@ -348,6 +350,34 @@ public final class ContentScan {
             if (targets != null && (targets.isEmpty()
                     || targets.stream().anyMatch(target -> isLoaded.test(target.replace('.', '/'))))) {
                 return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean hasPluginEnumMixin(Classes classes, Predicate<String> isLoadedEnum) {
+        List<byte[]> plugins = new java.util.ArrayList<>();
+        for (byte[] bytes : classes.bytes().values()) {
+            if (java.util.Arrays.asList(new ClassReader(bytes).getInterfaces()).contains(MIXIN_PLUGIN)) {
+                plugins.add(bytes);
+            }
+        }
+        if (plugins.isEmpty()) {
+            return false;
+        }
+        for (Map.Entry<String, byte[]> entry : classes.bytes().entrySet()) {
+            ClassNode node = new ClassNode();
+            new ClassReader(entry.getValue()).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG
+                    | ClassReader.SKIP_FRAMES);
+            List<String> targets = findMixinTargets(node);
+            if (targets == null || targets.stream().noneMatch(target -> isLoadedEnum.test(target.replace('.', '/')))) {
+                continue;
+            }
+            byte[] name = entry.getKey().replace('/', '.').getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            for (byte[] plugin : plugins) {
+                if (contains(plugin, name)) {
+                    return true;
+                }
             }
         }
         return false;

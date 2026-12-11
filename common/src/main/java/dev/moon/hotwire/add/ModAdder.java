@@ -604,7 +604,10 @@ public final class ModAdder {
 
     private @Nullable Path findEnumMixinJar(List<Path> jarPaths) {
         return jarPaths.stream().filter(jarPath -> ContentScan.hasEnumMixin(this.scanOwn(jarPath),
-                this.engine::isLoaded)).findFirst()
+                this.engine::isLoaded) || ContentScan.hasPluginEnumMixin(this.scanOwn(jarPath), name -> {
+                    Class<?> loaded = this.engine.findLoaded(name);
+                    return loaded != null && loaded.isEnum();
+                })).findFirst()
                 .orElse(null);
     }
 
