@@ -671,14 +671,22 @@ public final class Linker {
         return bindField(owner, name, type, kind);
     }
 
+    private static boolean isFinalHere(Class<?> owner, String name) {
+        for (java.lang.reflect.Field field : owner.getDeclaredFields()) {
+            if (field.getName().equals(name)) {
+                return java.lang.reflect.Modifier.isFinal(field.getModifiers());
+            }
+        }
+        return false;
+    }
+
     private static MethodHandle findPlainField(MethodHandles.Lookup lookup, Class<?> owner, String name,
             MethodType type, int kind) throws ReflectiveOperationException {
         return switch (kind) {
             case GET_FIELD -> lookup.findGetter(owner, name, type.returnType());
             case GET_STATIC -> lookup.findStaticGetter(owner, name, type.returnType());
 
-            case PUT_STATIC -> java.lang.reflect.Modifier.isFinal(owner.getDeclaredField(name).getModifiers())
-                    ? LinkerLookups.findFinalSetter(owner, name)
+            case PUT_STATIC -> isFinalHere(owner, name) ? LinkerLookups.findFinalSetter(owner, name)
                     : lookup.findStaticSetter(owner, name, type.parameterType(0));
             default -> lookup.findSetter(owner, name, type.parameterType(1));
         };
