@@ -154,6 +154,31 @@ public sealed interface Removal {
         }
     }
 
+    record InFixedMultimap(FieldSlots.Slot field, @Nullable Object holder,
+            com.google.common.collect.ImmutableMultimap<Object, Object> first, List<Object> values,
+            StaticRecomputer.Writer writer) implements Removal {
+        @Override
+        public @Nullable Object container() {
+            return CollectionParts.read(this.field, this.holder);
+        }
+
+        @Override
+        public void restore() {
+            try {
+                this.writer.write(this.field, this.holder, FixedMultimaps.putBack(this.first, this.values));
+            } catch (IllegalAccessException e) {
+                LoggerFactory.getLogger(Removal.class).warn("[Hotwire] {} could not be given its values back",
+                        this.field, e);
+            }
+        }
+
+        @Override
+        public String describe() {
+            return "a fixed multimap of " + this.field.getDeclaringClass().getSimpleName() + "."
+                    + this.field.getName();
+        }
+    }
+
     record InFixedValue(Map<Object, Object> map, Object key, int index, Object element, List<?> first,
             FixedLists.FirstLists firsts) implements Removal {
         @Override

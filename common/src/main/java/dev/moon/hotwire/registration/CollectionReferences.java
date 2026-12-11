@@ -371,6 +371,10 @@ final class CollectionReferences implements FixedLists.Walk {
                 || value instanceof Object[])) || CollectionParts.holdsNoTake(value)) {
             return;
         }
+        if (FixedMultimaps.isFixed(value)) {
+            FixedMultimaps.removeFromField(this, field, null);
+            return;
+        }
         CollectionNotes notes = ElementLook.isLooking() ? this.look.getNotes() : null;
 
         if (notes != null && !NO_PRINTS && !this.rereading && notes.isReadBy(value, this.reader)
@@ -1228,6 +1232,8 @@ final class CollectionReferences implements FixedLists.Walk {
                     && !field.isPlainOnly() && this.visit(value)) {
                 this.lazyFields.noteHolder(value, holder);
                 this.collectField(field, holder, value);
+            } else if (value != null && FixedMultimaps.isFixed(value) && this.visit(value)) {
+                FixedMultimaps.removeFromField(this, field, holder);
             } else if (value != null && Wrappers.isLookedInto(value) && !isOneConfigNode(value.getClass())
                     && !ElementLook.isLeftToOthers(value) && this.visit(value)) {
                 Set<String> was = this.enter(value);
@@ -1239,6 +1245,8 @@ final class CollectionReferences implements FixedLists.Walk {
                         if ((innerValue instanceof Collection<?> || innerValue instanceof Map<?, ?>
                                 || innerValue instanceof Object[]) && !inner.isPlainOnly() && this.visit(innerValue)) {
                             this.collectField(inner, value, innerValue);
+                        } else if (innerValue != null && FixedMultimaps.isFixed(innerValue) && this.visit(innerValue)) {
+                            FixedMultimaps.removeFromField(this, inner, value);
                         }
                     }
                 } finally {
