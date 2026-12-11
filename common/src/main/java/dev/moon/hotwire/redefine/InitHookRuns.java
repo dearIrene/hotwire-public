@@ -270,6 +270,26 @@ public final class InitHookRuns {
         return true;
     }
 
+    static boolean hasAnyOf(Class<?> type, List<String> keys) {
+        Set<String> names = new HashSet<>();
+        try {
+            for (java.lang.reflect.Method method : type.getDeclaredMethods()) {
+                names.add(method.getName());
+            }
+        } catch (LinkageError | RuntimeException e) {
+            return true;
+        }
+        for (String key : keys) {
+            int end = key.indexOf('(');
+            String name = (end < 0 ? key : key.substring(0, end)).strip();
+            int space = name.lastIndexOf(' ');
+            if (names.contains(space < 0 ? name : name.substring(space + 1))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static int runLate(Class<?> type, Due due, List<Object> objects) {
         if (due.lateOnObjects().isEmpty() && due.lateOnClass().isEmpty()) {
             return 0;
@@ -297,9 +317,16 @@ public final class InitHookRuns {
                     objects.size(), due.lateOnObjects().isEmpty() ? due.lateOnClass() : due.lateOnObjects());
             return 0;
         } catch (NoSuchMethodException | NoSuchMethodError e) {
-            LOGGER.info("[Hotwire] the load hooks {} of {} are no longer the class's, so they do not run late",
-                    due.lateOnObjects().isEmpty() ? due.lateOnClass() : due.lateOnObjects(), name);
-            return 0;
+            List<String> keys = new ArrayList<>(due.lateOnObjects());
+            keys.addAll(due.lateOnClass());
+            if (!hasAnyOf(type, keys)) {
+                LOGGER.info("[Hotwire] the load hooks {} of {} left the class with their mod, so they do not run"
+                        + " late", keys, name);
+                return 0;
+            }
+            LOGGER.error("[Hotwire] the load hooks {} of {} could not run for the moments they missed",
+                    due.lateOnObjects(), name, e);
+            return 1;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.error("[Hotwire] the load hooks {} of {} could not run for the moments they missed",
                     due.lateOnObjects(), name, e);
