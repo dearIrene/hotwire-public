@@ -6,6 +6,7 @@ import dev.moon.hotwire.add.YumiStarts;
 import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.fabric.AddedWords;
 import dev.moon.hotwire.fabric.GameParts;
+import dev.moon.hotwire.fabric.ModViews;
 import dev.moon.hotwire.fabric.ResourceReload;
 import dev.moon.hotwire.fabric.SoundRestart;
 import dev.moon.hotwire.fabric.registration.GameHold;
@@ -164,6 +165,7 @@ final class AddStart {
                     LifecycleListeners.finishStart(ids, false);
                     return;
                 }
+                ModViews.rebuild();
                 started.complete(setUp);
                 SoundRestart.restartIfChangedBy(ids);
             } else {

@@ -59,6 +59,7 @@ public final class GameHold {
     private boolean allPaused = true;
 
     private boolean hotwireWorkBefore;
+    private volatile boolean screenAfterStart;
 
     private GameHold(boolean owner, boolean refuses) {
         this.owner = owner;
@@ -393,7 +394,9 @@ public final class GameHold {
                     }
                 }
 
-                ModViews.rebuild();
+                if (!this.screenAfterStart) {
+                    ModViews.rebuild();
+                }
             });
 
             if (!awaitEdge(paused)) {
@@ -402,6 +405,10 @@ public final class GameHold {
             return this.onReached(paused, decided, "game");
         }
         return true;
+    }
+
+    public void buildScreenAfterStart() {
+        this.screenAfterStart = true;
     }
 
     public void releaseGame() {

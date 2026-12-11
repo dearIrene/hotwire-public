@@ -18,6 +18,7 @@ final class LateHold implements AddGame.Hold {
         GameHold now = this.hold;
         if (now == null) {
             now = GameHold.begin(Minecraft.getInstance());
+            now.buildScreenAfterStart();
             this.hold = now;
         }
         return now;
