@@ -50,6 +50,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -460,6 +461,36 @@ public final class ModAdder {
         String reason = this.findName(jar);
         String why = Lang.get(key, reason);
         return reason.equals(asked) ? why : Lang.get("hotwire.add.needs_it", asked, reason) + " " + why;
+    }
+
+    private String @Nullable [] findClassClash(Map<String, Part> parts, Function<String, String> nameOf) {
+        for (Map.Entry<String, Part> entry : parts.entrySet()) {
+            ModManifest manifest = entry.getValue().jar().manifest();
+            if (manifest.entrypoints().isEmpty() && manifest.mixinConfigs().isEmpty()) {
+                continue;
+            }
+            try (ZipFile zip = new ZipFile(entry.getValue().path().toFile())) {
+                for (Enumeration<? extends ZipEntry> all = zip.entries(); all.hasMoreElements();) {
+                    String file = all.nextElement().getName();
+                    if (!file.endsWith(".class") || file.startsWith("META-INF/") || file.endsWith("module-info.class")) {
+                        continue;
+                    }
+                    Class<?> loaded = this.engine.findLoaded(file.substring(0, file.length() - ".class".length()));
+                    if (loaded == null) {
+                        continue;
+                    }
+                    String owner = Owners.findModOrShipper(loaded);
+                    if (owner != null && !parts.containsKey(owner)) {
+                        LOGGER.info("[Hotwire] {} ships {}, which {} has loaded already", entry.getKey(), file, owner);
+                        return new String[] {nameOf.apply(owner), loaded.getSimpleName()};
+                    }
+                }
+            } catch (IOException e) {
+                LOGGER.info("[Hotwire] {} could not be read for classes another mod holds: {}", entry.getKey(),
+                        e.toString());
+            }
+        }
+        return null;
     }
 
     private String findName(Path jar) {
@@ -1035,6 +1066,10 @@ public final class ModAdder {
         String refusedBefore = beforeOn.apply(Set.copyOf(ids));
         if (refusedBefore != null) {
             return new Result.Refused(refusedBefore + undo.run());
+        }
+        String[] clash = this.findClassClash(parts, nameOf);
+        if (clash != null) {
+            return new Result.Refused(Lang.get("hotwire.add.refused.clash", name, clash[0], clash[1]) + undo.run());
         }
 
         Set<String> waited = new TreeSet<>();
