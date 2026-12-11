@@ -28,6 +28,8 @@ public final class LoadedChecks {
 
     private static final int CHAIN = 3;
 
+    private static final int BRANCH = 40;
+
     public enum Kind {
         SETUP,
 
@@ -212,6 +214,11 @@ public final class LoadedChecks {
                 if (branched != null && !answers.contains(branched)) {
                     answers.add(branched);
                 }
+                for (String inBranch : findYesBranchFlags(call, owner)) {
+                    if (!answers.contains(inBranch)) {
+                        answers.add(inBranch);
+                    }
+                }
             } else if (sinceAsk >= 0 && insn instanceof FieldInsnNode put && put.owner.equals(owner)
                     && (put.getOpcode() == Opcodes.PUTSTATIC
                     || (put.getOpcode() == Opcodes.PUTFIELD && isConstructed(put)))) {
@@ -230,6 +237,25 @@ public final class LoadedChecks {
             sinceAsk = sinceAsk < 0 || ++sinceAsk > REACH * 2 ? -1 : sinceAsk;
         }
         return answers;
+    }
+
+    private static List<String> findYesBranchFlags(MethodInsnNode ask, String owner) {
+        AbstractInsnNode test = nextReal(ask);
+        if (!(test instanceof JumpInsnNode jump) || jump.getOpcode() != Opcodes.IFEQ) {
+            return List.of();
+        }
+        List<String> flags = new ArrayList<>();
+        int seen = 0;
+        for (AbstractInsnNode at = jump.getNext(); at != null && !jump.label.equals(at); at = at.getNext()) {
+            if (++seen > BRANCH) {
+                return List.of();
+            }
+            if (at instanceof FieldInsnNode put && put.getOpcode() == Opcodes.PUTSTATIC && put.owner.equals(owner)
+                    && isBoolean(put.name + put.desc)) {
+                flags.add(put.name + put.desc);
+            }
+        }
+        return flags;
     }
 
     private static @Nullable String findBranchStore(MethodInsnNode ask, String owner) {

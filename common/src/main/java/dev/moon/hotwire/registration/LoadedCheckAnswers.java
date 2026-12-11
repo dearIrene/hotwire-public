@@ -13,6 +13,8 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.lang.instrument.Instrumentation;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.Member;
 import java.lang.reflect.Modifier;
@@ -562,6 +564,11 @@ final class LoadedCheckAnswers {
                 }
 
                 Object nothing = StandIns.fits(field.getType()) ? StandIns.of(field.getType()) : null;
+
+                if (nothing == null && value instanceof MethodHandle handle
+                        && ClassFileSummary.isHandleOnlyUsedSafely(bytes, field.getName(), descriptor)) {
+                    nothing = MethodHandles.empty(handle.type());
+                }
                 boolean made = false;
 
                 if (nothing == null) {
@@ -648,7 +655,7 @@ final class LoadedCheckAnswers {
                 .add(new ClearedFlag(field, null, value, null, false));
     }
 
-    private static @Nullable String findLookupWithin(Object start, Collection<String> mods) {
+    private @Nullable String findLookupWithin(Object start, Collection<String> mods) {
         List<Object> step = List.of(start);
         for (int depth = 0; depth < HOLDER_STEPS && !step.isEmpty(); depth++) {
             List<Object> next = new ArrayList<>();
@@ -679,10 +686,14 @@ final class LoadedCheckAnswers {
         return null;
     }
 
-    private static Class<?> findOwner(Object value) {
+    private Class<?> findOwner(Object value) {
         return switch (value) {
             case Member member -> member.getDeclaringClass();
             case Class<?> type -> type;
+            case MethodHandle handle -> {
+                Class<?> target = HandleTargets.find(handle, this.instrumentation);
+                yield target != null ? target : value.getClass();
+            }
             default -> value.getClass();
         };
     }

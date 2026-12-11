@@ -11,6 +11,7 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.FieldVisitor;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
@@ -19,12 +20,15 @@ import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TryCatchBlockNode;
+import org.objectweb.asm.tree.VarInsnNode;
 
 final class ClassFileSummary {
     private static final Set<Integer> MEMBER_REFS = Set.of(9, 10, 11);
     private static final int STRING = 8;
 
     private static final Pattern CLASS_NAME = Pattern.compile("([a-z_][a-z0-9_]*[.])+[A-Z][A-Za-z0-9_$]*");
+
+    private static final int CALL_REACH = 24;
 
     private ClassFileSummary() {
     }
@@ -36,17 +40,67 @@ final class ClassFileSummary {
                 if (at instanceof FieldInsnNode read && read.getOpcode() == Opcodes.GETSTATIC
                         && read.owner.equals(node.name)
                         && read.name.equals(name) && read.desc.equals(descriptor)) {
-                    AbstractInsnNode next = read.getNext();
-                    while (next != null && next.getOpcode() < 0) {
-                        next = next.getNext();
-                    }
-                    if (next == null || (next.getOpcode() != Opcodes.IFNULL && next.getOpcode() != Opcodes.IFNONNULL)) {
+                    if (!isNullTest(skipCopy(real(read.getNext())))) {
                         return false;
                     }
                 }
             }
         }
         return true;
+    }
+
+    static boolean isHandleOnlyUsedSafely(byte[] bytes, String name, String descriptor) {
+        ClassNode node = ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode at = method.instructions.getFirst(); at != null; at = at.getNext()) {
+                if (at instanceof FieldInsnNode read && read.getOpcode() == Opcodes.GETSTATIC
+                        && read.owner.equals(node.name) && read.name.equals(name) && read.desc.equals(descriptor)
+                        && !isNullTest(skipCopy(real(read.getNext()))) && !isCallResultSafe(read)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean isCallResultSafe(AbstractInsnNode read) {
+        int seen = 0;
+        for (AbstractInsnNode at = read.getNext(); at != null && seen < CALL_REACH; at = at.getNext(), seen++) {
+            if (at instanceof MethodInsnNode call && call.owner.equals("java/lang/invoke/MethodHandle")
+                    && call.name.startsWith("invoke")) {
+                char back = Type.getReturnType(call.desc).getDescriptor().charAt(0);
+                if (back != 'L' && back != '[') {
+                    return true;
+                }
+                AbstractInsnNode after = skipCopy(real(call.getNext()));
+                return isNullTest(after) || (after != null && after.getOpcode() == Opcodes.POP);
+            }
+            if ((at.getOpcode() >= Opcodes.IRETURN && at.getOpcode() <= Opcodes.RETURN) || at instanceof JumpInsnNode) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private static @Nullable AbstractInsnNode real(@Nullable AbstractInsnNode from) {
+        AbstractInsnNode next = from;
+        while (next != null && next.getOpcode() < 0) {
+            next = next.getNext();
+        }
+        return next;
+    }
+
+    private static @Nullable AbstractInsnNode skipCopy(@Nullable AbstractInsnNode at) {
+        if (at instanceof VarInsnNode store && store.getOpcode() == Opcodes.ASTORE
+                && real(store.getNext()) instanceof VarInsnNode load && load.getOpcode() == Opcodes.ALOAD
+                && load.var == store.var) {
+            return real(load.getNext());
+        }
+        return at;
+    }
+
+    private static boolean isNullTest(@Nullable AbstractInsnNode at) {
+        return at != null && (at.getOpcode() == Opcodes.IFNULL || at.getOpcode() == Opcodes.IFNONNULL);
     }
 
     static boolean isFilledWhenNull(byte[] original, String name, String descriptor, boolean isStatic) {
