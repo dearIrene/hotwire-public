@@ -375,6 +375,11 @@ public final class KnotInternals {
             return this.loaded.test(binary) ? Class.forName(binary, false, this.game) : null;
         } catch (ClassNotFoundException | RuntimeException | LinkageError e) {
             return null;
+        } catch (Error e) {
+            if (e.getClass().getName().endsWith(".IllegalClassLoadError")) {
+                return null;
+            }
+            throw e;
         }
     }
 

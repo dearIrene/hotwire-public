@@ -55,15 +55,12 @@ public final class GameClasses implements SwitchApplier.Game {
     }
 
     @Override
+
     public @Nullable Class<?> findLoaded(String internalName) {
         if (!this.knot.isLoaded(internalName)) {
             return null;
         }
-        try {
-            return Class.forName(internalName.replace('/', '.'), false, this.game);
-        } catch (ClassNotFoundException e) {
-            return null;
-        }
+        return this.knot.findLoadedClass(internalName.replace('/', '.'));
     }
 
     public boolean isLoadedNamed(String name) {
