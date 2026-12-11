@@ -133,7 +133,8 @@ public final class NetworkHandlers {
     public static void noteMissing(Class<?> type) {
         if (NOTED.add(type)) {
             LOGGER.warn("[Hotwire] {} was loaded without Hotwire's changes to it, by {}, with {}", type.getName(),
-                    type.getClassLoader(), java.util.Arrays.toString(type.getInterfaces()));
+                    type.getClassLoader() == null ? "the boot loader" : type.getClassLoader().getClass().getName(),
+                    java.util.Arrays.toString(type.getInterfaces()));
         }
     }
 

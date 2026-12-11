@@ -111,7 +111,7 @@ public final class Telemetry {
     private static final Pattern CATCHER = Pattern.compile("\\$catch[A-Za-z]*Throw$");
 
     private static final Pattern OWN_HANDLER = Pattern.compile(
-            "^(?:handler|wrapOperation|wrapMethod|modify\\w*|redirect|localvar)\\$[a-z0-9]+\\$hotwire\\$");
+            "^(?:handler|wrapOperation|wrapWithCondition|wrapMethod|modify\\w*|redirect|localvar)\\$[a-z0-9]+\\$hotwire\\$");
 
     private static volatile @Nullable Throwable stuck;
     private static final AtomicInteger MADE = new AtomicInteger();

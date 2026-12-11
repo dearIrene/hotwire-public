@@ -72,7 +72,7 @@ public record CrashSection(List<Detail> details) {
     }
 
     private static final Pattern OWN_HANDLER = Pattern.compile(
-            "^(?:handler|wrapOperation|wrapMethod|modify\\w*|redirect|localvar)\\$[a-z0-9]+\\$hotwire\\$\\w+$");
+            "^(?:handler|wrapOperation|wrapWithCondition|wrapMethod|modify\\w*|redirect|localvar)\\$[a-z0-9]+\\$hotwire\\$\\w+$");
 
     public static @Nullable String findOwnHandler(StackTraceElement[] trace) {
         for (StackTraceElement frame : trace) {
