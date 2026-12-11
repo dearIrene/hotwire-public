@@ -11,8 +11,11 @@ import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class KeyBindingRegistration implements Registration {
+    private static final Logger LOGGER = LoggerFactory.getLogger(KeyBindingRegistration.class);
     private final KeyMapping binding;
 
     KeyBindingRegistration(KeyMapping binding) {
@@ -35,13 +38,13 @@ public final class KeyBindingRegistration implements Registration {
         synchronized (modded) {
             if (modded.remove(this.binding)) {
                 String line = "key_" + this.binding.getName();
-                String saved = OptionLines.find(line);
-                if (saved == null) {
-                    try {
-                        saved = this.binding.saveString();
-                    } catch (RuntimeException | LinkageError e) {
-                        saved = null;
-                    }
+                String saved;
+                try {
+                    saved = this.binding.saveString();
+                } catch (RuntimeException | LinkageError e) {
+                    saved = OptionLines.find(line);
+                    LOGGER.warn("[Hotwire] {}'s key could not be asked of it as it went off ({}); kept as last saved: {}",
+                            this.binding.getName(), e.toString(), saved);
                 }
                 if (saved != null) {
                     OptionLines.keep(line, saved);
