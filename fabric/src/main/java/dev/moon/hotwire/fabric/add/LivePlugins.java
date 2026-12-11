@@ -53,13 +53,14 @@ public final class LivePlugins {
         }
 
         boolean ownExtras = OwnExtras.isOffered(jar);
-        Tripwire.expect(Set.of(manifest.id()), () -> {
+
+        Tripwire.expect(Set.of(manifest.id()), () -> Tripwire.runAsHotwire(() -> {
             for (PluginQuestions questions : all) {
                 if (RAN.putIfAbsent(questions.config(), "") == null) {
                     ask(questions, ownExtras);
                 }
             }
-        });
+        }));
     }
 
     private static void load(IMixinConfigPlugin plugin, String pkg, boolean ownExtras) {
