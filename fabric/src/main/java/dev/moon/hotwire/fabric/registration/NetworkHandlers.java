@@ -114,6 +114,7 @@ public final class NetworkHandlers {
         if ((Object) connection instanceof ConnectionAccessor accessor) {
             return accessor.hotwire$getChannel();
         }
+        noteMissing(Connection.class);
         for (java.lang.reflect.Field field : Connection.class.getDeclaredFields()) {
             if (field.getType() == Channel.class && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
                 try {
@@ -125,6 +126,15 @@ public final class NetworkHandlers {
             }
         }
         return null;
+    }
+
+    private static final java.util.Set<Class<?>> NOTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    public static void noteMissing(Class<?> type) {
+        if (NOTED.add(type)) {
+            LOGGER.warn("[Hotwire] {} was loaded without Hotwire's changes to it, by {}, with {}", type.getName(),
+                    type.getClassLoader(), java.util.Arrays.toString(type.getInterfaces()));
+        }
     }
 
     public static boolean hasLostConnection(String mod) {

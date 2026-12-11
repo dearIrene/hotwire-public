@@ -16,6 +16,8 @@ public abstract class CommandDispatcherMixin<S> {
     private void hotwire$markRoot(RootCommandNode<S> root, CallbackInfo ci) {
         if ((Object) root instanceof CommandRecorder.DispatcherRoot marked) {
             marked.hotwire$markOfDispatcher();
+        } else {
+            dev.moon.hotwire.fabric.registration.NetworkHandlers.noteMissing(root.getClass());
         }
     }
 }

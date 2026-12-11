@@ -71,7 +71,8 @@ public record CrashSection(List<Detail> details) {
         return decision.startsWith(OLDER_QUESTION) ? decision.substring(OLDER_QUESTION.length()) : "";
     }
 
-    private static final Pattern OWN_HANDLER = Pattern.compile("^\\w+\\$[a-z]{3}[0-9]{3}\\$hotwire\\$\\w+$");
+    private static final Pattern OWN_HANDLER = Pattern.compile(
+            "^(?:handler|wrapOperation|wrapMethod|modify\\w*|redirect|localvar)\\$[a-z0-9]+\\$hotwire\\$\\w+$");
 
     public static @Nullable String findOwnHandler(StackTraceElement[] trace) {
         for (StackTraceElement frame : trace) {
