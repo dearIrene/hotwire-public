@@ -94,7 +94,7 @@ public final class NetworkHandlers {
         if (listener == null || listener.getConnection().isMemoryConnection()) {
             return null;
         }
-        Channel channel = ((ConnectionAccessor) listener.getConnection()).hotwire$getChannel();
+        Channel channel = findChannel(listener.getConnection());
         if (channel == null || !channel.isOpen()) {
             return null;
         }
@@ -105,6 +105,23 @@ public final class NetworkHandlers {
             String mod = handler == null ? null : Owners.findModOf(handler.getClass());
             if (mod != null && mods.contains(mod)) {
                 return mod;
+            }
+        }
+        return null;
+    }
+
+    public static @Nullable Channel findChannel(Connection connection) {
+        if ((Object) connection instanceof ConnectionAccessor accessor) {
+            return accessor.hotwire$getChannel();
+        }
+        for (java.lang.reflect.Field field : Connection.class.getDeclaredFields()) {
+            if (field.getType() == Channel.class && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                try {
+                    field.setAccessible(true);
+                    return (Channel) field.get(connection);
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    return null;
+                }
             }
         }
         return null;
@@ -125,7 +142,7 @@ public final class NetworkHandlers {
         connections.addAll(LiveConnections.findServerSide());
         List<Channel> channels = new ArrayList<>();
         for (Connection connection : connections) {
-            Channel channel = ((ConnectionAccessor) connection).hotwire$getChannel();
+            Channel channel = findChannel(connection);
             if (channel != null && channel.isOpen()) {
                 channels.add(channel);
             }

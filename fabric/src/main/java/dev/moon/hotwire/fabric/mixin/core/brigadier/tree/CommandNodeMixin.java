@@ -15,7 +15,7 @@ public abstract class CommandNodeMixin<S> {
     @Inject(method = "addChild", at = @At("TAIL"))
     private void hotwire$onChildAdded(CommandNode<S> node, CallbackInfo ci) {
         if ((Object) this instanceof RootCommandNode<?> root
-                && ((CommandRecorder.DispatcherRoot) root).hotwire$isOfDispatcher()) {
+                && (Object) root instanceof CommandRecorder.DispatcherRoot marked && marked.hotwire$isOfDispatcher()) {
             CommandRecorder.onAdded(root, node);
         }
     }

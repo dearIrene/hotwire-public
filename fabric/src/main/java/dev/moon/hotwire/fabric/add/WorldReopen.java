@@ -8,7 +8,7 @@ import dev.moon.hotwire.fabric.OtherPlayers;
 import dev.moon.hotwire.fabric.ResourceReload;
 import dev.moon.hotwire.fabric.WorldLossWarning;
 import dev.moon.hotwire.fabric.mixin.core.client.gui.screens.DatapackLoadFailureScreenAccessor;
-import dev.moon.hotwire.fabric.mixin.core.network.ConnectionAccessor;
+import dev.moon.hotwire.fabric.registration.NetworkHandlers;
 import dev.moon.hotwire.fabric.mixin.core.util.thread.BlockableEventLoopAccessor;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.jvm.JarChannels;
@@ -380,7 +380,7 @@ public final class WorldReopen {
         }
         ClientPacketListener listener = client.getConnection();
         Channel channel = listener == null ? null
-                : ((ConnectionAccessor) listener.getConnection()).hotwire$getChannel();
+                : NetworkHandlers.findChannel(listener.getConnection());
         TickEnd.run(() -> {
             Queue<Runnable> queue = ((BlockableEventLoopAccessor) client).hotwire$getPending();
             Set<Runnable> earlier = Collections.newSetFromMap(new IdentityHashMap<>());

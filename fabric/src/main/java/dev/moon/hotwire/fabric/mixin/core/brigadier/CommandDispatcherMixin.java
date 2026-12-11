@@ -14,6 +14,8 @@ public abstract class CommandDispatcherMixin<S> {
     @Group(name = "markRoot")
     @Inject(method = "<init>(Lcom/mojang/brigadier/tree/RootCommandNode;)V", at = @At("RETURN"))
     private void hotwire$markRoot(RootCommandNode<S> root, CallbackInfo ci) {
-        ((CommandRecorder.DispatcherRoot) root).hotwire$markOfDispatcher();
+        if ((Object) root instanceof CommandRecorder.DispatcherRoot marked) {
+            marked.hotwire$markOfDispatcher();
+        }
     }
 }
