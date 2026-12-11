@@ -9,7 +9,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 public final class DownloadsWarningPanel extends Sheet {
-    private static final float WAIT = FirstOpenPanel.WAIT;
+    private static final float WAIT = 5f;
 
     private record Sentence(String key, int ink) {
     }
