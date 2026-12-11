@@ -14,10 +14,13 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.CodeSource;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -43,7 +46,11 @@ public final class SwapAtClose {
 
     private static final long STARTED_MILLIS = 1500;
 
-    private static final boolean ANDROID = System.getenv("ANDROID_ROOT") != null;
+    private static final boolean ANDROID = System.getenv("ANDROID_ROOT") != null
+            || Files.isRegularFile(Path.of("/system/build.prop"))
+            || System.getProperty("os.version", "").toLowerCase(Locale.ROOT).contains("android");
+
+    private static volatile @Nullable Runnable atGameStop;
 
     public SwapAtClose(UpdateQueue queue, UpdateFolders folders, Path hotwireJar) {
         this.queue = queue;
@@ -94,13 +101,29 @@ public final class SwapAtClose {
                     this.folders.replaced().toAbsolutePath().toString(),
                     FabricLoader.getInstance().getGameDir().resolve("hotwire").resolve("store").toAbsolutePath()
                             .toString()));
-            Process swapper = new ProcessBuilder(java.get(), "-Xmx16m", "-XX:+UseSerialGC",
-                    "-XX:TieredStopAtLevel=1", "-cp", this.copyClassPath(), JarSwapper.class.getName(),
-                    Long.toString(ProcessHandle.current().pid()))
-                    .directory(this.folders.swapper().toFile())
-                    .redirectErrorStream(true)
-                    .redirectOutput(this.folders.swapperLog().toFile())
-                    .start();
+            Process swapper = null;
+            IOException refused = null;
+
+            for (String each : findJavas()) {
+                try {
+                    swapper = new ProcessBuilder(each, "-Xmx16m", "-XX:+UseSerialGC",
+                            "-XX:TieredStopAtLevel=1", "-cp", this.copyClassPath(), JarSwapper.class.getName(),
+                            Long.toString(ProcessHandle.current().pid()))
+                            .directory(this.folders.swapper().toFile())
+                            .redirectErrorStream(true)
+                            .redirectOutput(this.folders.swapperLog().toFile())
+                            .start();
+                    break;
+                } catch (IOException e) {
+                    if (refused != null) {
+                        e.addSuppressed(refused);
+                    }
+                    refused = e;
+                }
+            }
+            if (swapper == null) {
+                throw refused != null ? refused : new IOException("no Java to run the swapper with");
+            }
             this.started = true;
 
             if (swapper.waitFor(STARTED_MILLIS, TimeUnit.MILLISECONDS)) {
@@ -146,7 +169,11 @@ public final class SwapAtClose {
         }
         this.inProcess = true;
         this.started = true;
+        AtomicBoolean once = new AtomicBoolean();
         Runnable swap = () -> {
+            if (!once.compareAndSet(false, true)) {
+                return;
+            }
             try {
                 JarSwapper.swap(this.queue, this.folders.mods(), this.folders.replaced());
                 JarSwapper.revert(this.queue, this.folders.mods(), this.folders.replaced());
@@ -155,9 +182,17 @@ public final class SwapAtClose {
                 LOGGER.error("[Hotwire] the queued jars could not be put in place as the game closed", e);
             }
         };
+        atGameStop = swap;
         try {
             Runtime.getRuntime().addShutdownHook(new Thread(swap, "Hotwire swap in the game"));
         } catch (IllegalStateException closing) {
+            swap.run();
+        }
+    }
+
+    public static void onGameStop() {
+        Runnable swap = atGameStop;
+        if (swap != null) {
             swap.run();
         }
     }
@@ -246,6 +281,15 @@ public final class SwapAtClose {
             }
         }
         return String.join(File.pathSeparator, entries);
+    }
+
+    private static List<String> findJavas() {
+        Set<String> found = new LinkedHashSet<>();
+        findJava().ifPresent(found::add);
+        Path bin = Path.of(System.getProperty("java.home", "")).resolve("bin");
+        Stream.of("javaw.exe", "java.exe", "java").map(bin::resolve).filter(Files::isRegularFile)
+                .map(String::valueOf).forEach(found::add);
+        return List.copyOf(found);
     }
 
     private static Optional<String> findJava() {

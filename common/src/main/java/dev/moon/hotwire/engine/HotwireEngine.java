@@ -339,6 +339,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         this.tasks.close();
         this.icons.close();
         LoadedClassBytes.closeDefined();
+        SwapAtClose.onGameStop();
     }
 
     JvmParts requireSwitching() {
