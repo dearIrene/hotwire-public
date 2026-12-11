@@ -48,7 +48,8 @@ public final class KeyBindingRecorder {
         try {
             binding.setKey(InputConstants.getKey(saved));
         } catch (IllegalArgumentException e) {
-            LOGGER.warn("[Hotwire] the saved key of {} could not be read: {}", binding.getName(), e.toString());
+            LOGGER.info("[Hotwire] the saved key of {} is not one the game knows, so it keeps its default: {}",
+                    binding.getName(), e.toString());
         }
     }
 
