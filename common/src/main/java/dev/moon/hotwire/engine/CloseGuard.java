@@ -59,8 +59,13 @@ public final class CloseGuard {
                     .map(ThreadInfo::getThreadName).toList();
             if (!someOff) {
                 if (closing.isAlive() || !holding.isEmpty()) {
-                    LOGGER.warn("[Hotwire] the game's close has not ended; what holds it: {}", describe(closing),
-                            findHolding(closing));
+                    if (isOwnHolding(closing)) {
+                        LOGGER.warn("[Hotwire] the game's close has not ended; what holds it: {}", describe(closing),
+                                findHolding(closing));
+                    } else {
+                        LOGGER.info("[Hotwire] the game's close has not ended, held by other mods' threads: {}",
+                                describe(closing));
+                    }
                 }
                 return;
             }
@@ -70,6 +75,27 @@ public final class CloseGuard {
                 Runtime.getRuntime().exit(0);
             }
         });
+    }
+
+    static boolean isOwnHolding(Thread closing) {
+        boolean[] own = {false};
+        Thread.getAllStackTraces().forEach((thread, frames) -> {
+            boolean holds = thread.equals(closing) || (!thread.isDaemon() && !thread.getName().equals("DestroyJavaVM")
+                    && !thread.equals(Thread.currentThread()));
+            if (holds && thread.isAlive() && hasOwnFrame(frames)) {
+                own[0] = true;
+            }
+        });
+        return own[0];
+    }
+
+    static boolean hasOwnFrame(StackTraceElement[] frames) {
+        for (int at = 0; at < Math.min(12, frames.length); at++) {
+            if (frames[at].getClassName().startsWith("dev.moon.hotwire.")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String describe(Thread closing) {

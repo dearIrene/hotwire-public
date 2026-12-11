@@ -101,6 +101,8 @@ public final class Telemetry {
     private static volatile long lastEndNanos;
     private static final long AFTER_CHANGE = 60_000_000_000L;
 
+    private static final int DUMP_TOP = 15;
+
     private static final Set<String> PASSED_THROUGH = Set.of("dev.moon.hotwire.engine.CrashGuard",
             "dev.moon.hotwire.redefine.SidecarReflection");
     private static final Pattern CATCHER = Pattern.compile("\\$catch[A-Za-z]*Throw$");
@@ -174,6 +176,8 @@ public final class Telemetry {
         UNDER_WAY.remove(entry);
         lastEndNanos = System.nanoTime();
         UnclosedGame.touch();
+
+        UnclosedGame.writeAfter(AFTER_CHANGE / 1_000_000 + 1_000);
     }
 
     private static List<String> listUnderWay() {
@@ -200,12 +204,15 @@ public final class Telemetry {
         Begun during = UNDER_WAY.values().stream().findFirst().orElse(null);
 
         Throwable frozen = stuck;
-        if (during == null && frozen == null) {
+        long ended = lastEndNanos;
+        long since = ended == 0 ? -1 : (System.nanoTime() - ended) / 1_000_000_000L;
+        if (during == null && frozen == null && (since < 0 || since * 1_000_000_000L >= AFTER_CHANGE)) {
             return null;
         }
         String kind = "[Hotwire] the last game ended without closing, "
                 + (during != null ? "during " + (during.kind() + ' ' + during.mods()).strip() : "after " + what);
-        return write(now, "dev.moon.hotwire.telemetry.UnclosedGame", "ERROR", kind, kind, List.of(), stuck, 1, 0);
+        return write(now, "dev.moon.hotwire.telemetry.UnclosedGame", "ERROR", kind, kind, List.of(), stuck, 1,
+                during != null ? 0 : Math.max(since, 0));
     }
 
     public static void trail(String level, String pattern, Object @Nullable [] values) {
@@ -351,6 +358,11 @@ public final class Telemetry {
     }
 
     static boolean isOurs(@Nullable String pattern, Object @Nullable [] values, @Nullable Throwable thrown) {
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            if (at instanceof UnsupportedClassVersionError) {
+                return false;
+            }
+        }
         long ended = lastEndNanos;
         if (thrown == null || !UNDER_WAY.isEmpty() || (ended != 0 && System.nanoTime() - ended < AFTER_CHANGE)
                 || (pattern != null && OWN_WORDS.stream().anyMatch(pattern::contains))) {
@@ -373,10 +385,16 @@ public final class Telemetry {
             }
         }
         for (Throwable at = thrown; at != null; at = at.getCause()) {
-            for (StackTraceElement frame : at.getStackTrace()) {
+            boolean dump = at.getClass().getName().endsWith(".ThreadFrames");
+            StackTraceElement[] frames = at.getStackTrace();
+            for (int index = 0; index < (dump ? Math.min(DUMP_TOP, frames.length) : frames.length); index++) {
+                StackTraceElement frame = frames[index];
                 if (isOwnFrame(frame.getClassName(), frame.getMethodName())) {
                     return true;
                 }
+            }
+            if (dump) {
+                break;
             }
         }
         return false;

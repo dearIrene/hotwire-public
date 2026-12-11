@@ -100,6 +100,13 @@ public final class UnclosedGame {
         ScheduledFuture<?> unused = now.schedule(UnclosedGame::write, SETTLE_MILLIS, TimeUnit.MILLISECONDS);
     }
 
+    static void writeAfter(long millis) {
+        ScheduledExecutorService now = writer;
+        if (now != null && begun) {
+            ScheduledFuture<?> unused = now.schedule(UnclosedGame::write, millis, TimeUnit.MILLISECONDS);
+        }
+    }
+
     private static void write() {
         WAITING.set(false);
         if (!begun) {
