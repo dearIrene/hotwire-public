@@ -32,6 +32,7 @@ public final class KeyBindingRecorder {
                 Spellings.addKeyCategory(binding);
                 modded.add(binding);
                 applySaved(binding);
+                LateOptionLines.readLater(binding.getName());
                 KeyBindingRegistration.rebuildGameKeys();
             }
         }
