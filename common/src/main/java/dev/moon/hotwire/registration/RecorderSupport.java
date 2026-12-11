@@ -54,7 +54,10 @@ public final class RecorderSupport {
             logUnowned(registration);
             return false;
         }
-        noteSequence(key, GameRegistrations.getJournal().record(owner.mod(), registration));
+
+        String own = Owners.findModOf(key.getClass());
+        String mod = own != null && !own.equals(owner.mod()) && Owners.isRecordedMod(own) ? own : owner.mod();
+        noteSequence(key, GameRegistrations.getJournal().record(mod, registration));
         return true;
     }
 
