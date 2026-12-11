@@ -50,7 +50,21 @@ final class ConfigReads {
             return Map.of();
         }
         try {
-            return Map.of(config, ConfigTrim.listOnly(bytes, internalName.replace('/', '.')));
+            Map<String, byte[]> out = new HashMap<>();
+
+            String refmap = ConfigTrim.readRefmapOf(bytes);
+            if (refmap == null && ConfigTrim.readPluginOf(bytes) != null) {
+                refmap = game.findPluginRefmap(config);
+                if (refmap != null) {
+                    bytes = ConfigTrim.nameRefmap(bytes, refmap);
+                }
+            }
+            byte[] map = refmap == null ? null : game.findConfigBytes(refmap);
+            if (map != null) {
+                out.put(refmap, map);
+            }
+            out.put(config, ConfigTrim.listOnly(bytes, internalName.replace('/', '.')));
+            return Map.copyOf(out);
         } catch (JsonParseException | IllegalStateException e) {
             return Map.of();
         }
