@@ -248,6 +248,12 @@ public final class GameReports {
         return reports == null ? null : reports.lastRebuilt.get(binaryName.replace('.', '/'));
     }
 
+    static boolean isConnectionDrop(Throwable thrown) {
+        StackTraceElement[] frames = thrown.getStackTrace();
+        return thrown instanceof IOException && frames.length > 0
+                && frames[0].getClassName().startsWith("sun.nio.ch.Socket");
+    }
+
     public static CrashSection.Detail describeTrace(Throwable crash) {
         Set<String> frames = new LinkedHashSet<>();
         Set<String> nearThrow = new LinkedHashSet<>();
@@ -264,6 +270,12 @@ public final class GameReports {
         GameReports reports = current;
         String read = reports == null ? null : reports.findEmptiedRead(crash, game);
         Throwable innermost = Causes.findInnermost(crash);
+
+        if (isConnectionDrop(innermost)) {
+            return new CrashSection.Detail("This crash", CrashSection.QUESTION + "MAYBE. The connection to the"
+                    + " server dropped (" + innermost + "). A switch that held the game long enough can make a server"
+                    + " drop it; otherwise it is the server's or the network's.");
+        }
         boolean isNull = innermost instanceof NullPointerException;
         String duck = findDuckCastOf(crash);
         String proof = read != null && isNull ? "Hotwire emptied " + read + ", and the code that threw reads it"
