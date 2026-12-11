@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric.update;
 
 import dev.moon.hotwire.jvm.PrivateField;
+import dev.moon.hotwire.redefine.ArrivingClasses;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -65,7 +66,15 @@ public final class OldPayloads {
             LOGGER.debug("[Hotwire] the packet types could not be read: {}", e.toString());
             return;
         }
-        if (!types.containsKey(id) || !StackWalker.getInstance().walk(frames -> frames.anyMatch(
+        if (!types.containsKey(id)) {
+            return;
+        }
+        if (ArrivingClasses.isLeftByArriving(types.get(id))) {
+            types.remove(id);
+            LOGGER.info("[Hotwire] the packet type {} an earlier add of its mod left goes as the mod registers it", id);
+            return;
+        }
+        if (!StackWalker.getInstance().walk(frames -> frames.anyMatch(
                 frame -> frame.getClassName().startsWith(COPIES)))) {
             return;
         }

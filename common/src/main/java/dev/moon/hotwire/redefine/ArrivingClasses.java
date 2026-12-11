@@ -1,12 +1,14 @@
 package dev.moon.hotwire.redefine;
 
 import java.io.IOException;
+import java.lang.reflect.RecordComponent;
 import java.nio.file.Path;
 import java.util.Enumeration;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,5 +62,28 @@ public final class ArrivingClasses {
 
     public static boolean isStarting() {
         return STARTING.get();
+    }
+
+    public static boolean isLeftByArriving(@Nullable Object typeAndCodec) {
+        if (typeAndCodec == null || !any || !typeAndCodec.getClass().isRecord()) {
+            return false;
+        }
+        for (RecordComponent component : typeAndCodec.getClass().getRecordComponents()) {
+            if (!component.getName().equals("codec")) {
+                continue;
+            }
+            try {
+                Object codec = component.getAccessor().invoke(typeAndCodec);
+                if (codec == null) {
+                    return false;
+                }
+                String name = codec.getClass().getName();
+                int lambda = name.indexOf("$$Lambda");
+                return isArriving(lambda < 0 ? name : name.substring(0, lambda));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return false;
+            }
+        }
+        return false;
     }
 }
