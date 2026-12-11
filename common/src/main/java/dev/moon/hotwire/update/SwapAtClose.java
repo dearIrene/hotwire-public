@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.DirectoryStream;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -95,7 +96,14 @@ public final class SwapAtClose {
             return;
         }
         try {
-            copySwapper(this.hotwireJar, this.swapperCopy);
+            try {
+                copySwapper(this.hotwireJar, this.swapperCopy);
+            } catch (FileSystemException held) {
+                if (!Files.isRegularFile(this.swapperCopy)) {
+                    throw held;
+                }
+                LOGGER.info("[Hotwire] the swapper's copy is in use, so the one there runs: {}", held.toString());
+            }
             Files.write(this.folders.swapperFolders(), List.of(this.folders.queueFile().toAbsolutePath().toString(),
                     this.folders.mods().toAbsolutePath().toString(),
                     this.folders.replaced().toAbsolutePath().toString(),
