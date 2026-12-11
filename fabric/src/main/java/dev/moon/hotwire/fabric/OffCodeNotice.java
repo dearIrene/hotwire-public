@@ -15,6 +15,7 @@ import dev.moon.hotwire.redefine.SidecarReflection;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.ThreadFrames;
+import dev.moon.hotwire.switching.OffChecker;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.ModScreen;
 import dev.moon.hotwire.ui.panels.ReopenPanel;
@@ -97,7 +98,10 @@ final class OffCodeNotice {
         if (ran && watch != null && this.isToldFor(mod, watch)) {
             return;
         }
-        if (ran) {
+        if (ran && OffChecker.isKeepingContent(mod)) {
+            LOGGER.info("[Hotwire] {} is off but its content is still in the game, so its code ran: {}", mod,
+                    String.join(" < ", first));
+        } else if (ran) {
             LOGGER.warn("[Hotwire] {} is off, yet its code ran: {}", mod, String.join(" < ", first),
                     ThreadFrames.fromLines(first));
             if (this.reported.add(mod)) {

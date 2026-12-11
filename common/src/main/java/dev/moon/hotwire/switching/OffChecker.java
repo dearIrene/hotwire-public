@@ -11,6 +11,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public final class OffChecker {
+    private static final java.util.Set<String> KEEPING_CONTENT = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final RegistrationJournal registrations;
     private final Supplier<Function<String, List<String>>> threadsRunning;
 
@@ -28,6 +29,11 @@ public final class OffChecker {
                 found.add(entry.registration().getKind() + " " + entry.registration().describe());
             }
             found.addAll(threads.apply(id));
+            if (found.stream().anyMatch(line -> line.startsWith("registry entries"))) {
+                KEEPING_CONTENT.add(id);
+            } else {
+                KEEPING_CONTENT.remove(id);
+            }
             if (!found.isEmpty()) {
                 stillLive.put(id, List.copyOf(found));
             }
@@ -36,5 +42,9 @@ public final class OffChecker {
             stillLive.put("classes", applied.leftBehind());
         }
         return stillLive.isEmpty() ? new Report.OffCheck.AllOff() : new Report.OffCheck.PartlyOff(stillLive);
+    }
+
+    public static boolean isKeepingContent(String mod) {
+        return KEEPING_CONTENT.contains(mod);
     }
 }
