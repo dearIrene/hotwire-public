@@ -35,8 +35,8 @@ public final class UnclosedGame {
                         Files.getLastModifiedTime(kept).toMillis());
                 Files.delete(kept);
                 if (!event.isBlank()) {
-                    to.accept(left.isEmpty() ? event.strip()
-                            : event.strip().replace(ENDED, ENDED.substring(0, ENDED.length() - 2) + " (" + left + "),"));
+                    String said = ENDED.substring(0, ENDED.length() - 2) + " (" + left + "),";
+                    to.accept(left.isEmpty() ? event.strip() : event.strip().replace(ENDED, said));
                 }
             }
         } catch (IOException | RuntimeException e) {
