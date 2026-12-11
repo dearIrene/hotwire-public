@@ -67,7 +67,9 @@ public final class Telemetry {
 
     private static final Pattern MOD_HANDLER = Pattern.compile("([a-z0-9_.-]+)\\$[A-Za-z_][A-Za-z0-9_$]*");
     private static final Pattern MADE_NAME = Pattern.compile(
-            "(method|class|field|comp)_[0-9]+|lambda\\$.*|true|false|null|off|on");
+            "(method|class|field|comp)_[0-9]+|lambda\\$.*|true|false|null|off|on"
+
+            + "|unnamed|module|loader|app|knot|platform");
     private static final String LAST = "([A-Za-z0-9_$]*[A-Z$][A-Za-z0-9_$]{3,}|(method|class|field|comp)_[0-9]+)"
             + "([#:]{1,2}[A-Za-z0-9_$<>]+)?(/0x[0-9a-f]+)?";
 
