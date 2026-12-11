@@ -732,7 +732,24 @@ public final class TripwireSites {
         }
     }
 
+    static boolean isAskedByJdk(List<String> frames) {
+        if (frames.size() < 2) {
+            return false;
+        }
+        String first = frames.getFirst();
+        String caller = frames.get(1);
+        int at = caller.indexOf("//");
+        String called = at < 0 ? caller : caller.substring(at + 2);
+        return IDENTITY.matcher(first).find() && called.startsWith("java.");
+    }
+
+    private static final java.util.regex.Pattern IDENTITY =
+            java.util.regex.Pattern.compile("\\.(?:hashCode|equals|compareTo|toString)\\(");
+
     static boolean isLetGo(List<String> frames) {
+        if (isAskedByJdk(frames)) {
+            return true;
+        }
         if (frames.isEmpty() || !frames.getFirst().contains(".close(")) {
             return false;
         }
