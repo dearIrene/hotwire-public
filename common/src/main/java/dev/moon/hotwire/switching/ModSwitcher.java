@@ -5,6 +5,7 @@ import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.plan.SwitchPlanner;
+import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.Owners;
@@ -1008,6 +1009,10 @@ public final class ModSwitcher {
                 LOGGER.info("[Hotwire] Switching {} {} needs {}, and nothing changed: {}",
                         goingOff ? "off" : "on", plan.order(),
                         e.reopenFixes() ? "the world saved and opened again" : "a restart", e.getMessage());
+            } else if (ClassRebuilder.isOlderExtrasRefusing(e)) {
+                LOGGER.info("[Hotwire] Switching {} {} failed and nothing changed: a mod there needs a newer Fabric"
+                        + " Loader than this game runs, whose MixinExtras cannot read its mixins ({})",
+                        goingOff ? "off" : "on", plan.order(), e.getMessage());
             } else {
                 LOGGER.warn("[Hotwire] Switching {} {} failed and nothing changed", goingOff ? "off" : "on",
                         plan.order(), e);

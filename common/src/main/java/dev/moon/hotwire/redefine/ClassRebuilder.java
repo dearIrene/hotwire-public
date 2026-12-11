@@ -950,6 +950,19 @@ public final class ClassRebuilder {
         }
     }
 
+    public static boolean isOlderExtrasRefusing(@Nullable Throwable thrown) {
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            if (at instanceof ClassCastException) {
+                for (StackTraceElement frame : at.getStackTrace()) {
+                    if (frame.getClassName().endsWith(".FactoryRedirectWrapperMixinTransformer")) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     static boolean isNewerExtrasAsked(Throwable thrown) {
         for (Throwable at = thrown; at != null; at = at.getCause()) {
             for (StackTraceElement frame : at.getStackTrace()) {
