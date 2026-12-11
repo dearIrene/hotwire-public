@@ -105,8 +105,9 @@ public final class OpenRegistries implements AutoCloseable {
 
             Map<Object, Object> unregistered = access.hotwire$getUnregisteredIntrusiveHolders();
             if (unregistered != null && !unregistered.isEmpty()) {
-                LOGGER.warn("[Hotwire] {} entries of {} were made and never registered", unregistered.size(),
-                        nameOf(registry));
+                LOGGER.warn("[Hotwire] {} entries of {} were made and never registered: {}", unregistered.size(),
+                        nameOf(registry), unregistered.keySet().stream().map(made -> made.getClass().getName())
+                                .distinct().limit(8).toList());
             }
             if (isIntrusive(registry)) {
                 access.hotwire$setUnregisteredIntrusiveHolders(null);
