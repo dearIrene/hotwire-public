@@ -65,6 +65,7 @@ public final class Telemetry {
 
     private static final Pattern END = Pattern.compile("[.:!?]+$");
 
+    private static final Pattern MOD_HANDLER = Pattern.compile("([a-z0-9_.-]+)\\$[A-Za-z_][A-Za-z0-9_$]*");
     private static final Pattern MADE_NAME = Pattern.compile(
             "(method|class|field|comp)_[0-9]+|lambda\\$.*|true|false|null|off|on");
     private static final String LAST = "([A-Za-z0-9_$]*[A-Z$][A-Za-z0-9_$]{3,}|(method|class|field|comp)_[0-9]+)"
@@ -272,6 +273,11 @@ public final class Telemetry {
                 || DOTTED_METHOD.matcher(word).matches()
                 || SLASHED.matcher(word).matches() || VERSION.matcher(word).matches() || JAR.matcher(word).matches()
                 || WORDS.contains(word.toLowerCase(Locale.ROOT)) || now.versionOf().apply(word) != null) {
+            return true;
+        }
+
+        Matcher handler = MOD_HANDLER.matcher(word);
+        if (handler.matches() && now.versionOf().apply(handler.group(1)) != null) {
             return true;
         }
         Matcher resource = RESOURCE.matcher(word);
