@@ -275,7 +275,9 @@ public final class ClassSplit {
                     BodyMarks.prependSkipNotice(body, running.name);
                 } else {
                     shape.accept(new CodeOnly(body));
-                    String mixin = GeneratedNames.findMixinOf(shape.visibleAnnotations);
+
+                    String mixin = BodyMarks.isJdkOnly(shape) ? null
+                            : GeneratedNames.findMixinOf(shape.visibleAnnotations);
                     BodyMarks.prependReachNotice(body, running.name, mixin == null ? "" : mixin);
                 }
             } else {

@@ -4,10 +4,13 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.InsnList;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 final class BodyMarks {
@@ -30,6 +33,27 @@ final class BodyMarks {
             }
         }
         return false;
+    }
+
+    static boolean isJdkOnly(MethodNode method) {
+        if ((method.access & Opcodes.ACC_STATIC) == 0) {
+            return false;
+        }
+        for (AbstractInsnNode insn : method.instructions) {
+            String owner = switch (insn) {
+                case MethodInsnNode call -> call.owner;
+                case FieldInsnNode field -> field.owner;
+                case TypeInsnNode type -> type.desc;
+                case InvokeDynamicInsnNode ignored -> "";
+                case LdcInsnNode ldc when ldc.cst instanceof Type type -> type.getInternalName();
+                default -> "java/";
+            };
+
+            if (!owner.startsWith("java/") && !owner.startsWith("dev/moon/hotwire/")) {
+                return false;
+            }
+        }
+        return true;
     }
 
     static void prependReachNotice(MethodNode body, String owner, String mixin) {
