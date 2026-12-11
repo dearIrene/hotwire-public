@@ -20,6 +20,8 @@ public final class OptionLines {
 
     private static @Nullable Map<String, String> kept;
 
+    private static final Map<String, String> OFF = new LinkedHashMap<>();
+
     private OptionLines() {
     }
 
@@ -56,6 +58,7 @@ public final class OptionLines {
     }
 
     public static synchronized void keep(String name, String value) {
+        OFF.put(name, value);
         if (kept != null) {
             kept.put(name, value);
         }
@@ -72,7 +75,13 @@ public final class OptionLines {
     private static synchronized List<String> finish(Map<String, String> written) {
         Map<String, String> now = kept;
         if (now == null) {
-            return List.of();
+            List<String> off = new ArrayList<>();
+            OFF.forEach((name, value) -> {
+                if (!written.containsKey(name)) {
+                    off.add(name + ":" + value);
+                }
+            });
+            return off;
         }
         List<String> left = new ArrayList<>();
         now.forEach((name, value) -> {
@@ -87,6 +96,7 @@ public final class OptionLines {
 
     static synchronized void forgetForTest() {
         kept = null;
+        OFF.clear();
     }
 
     private static final class SaveWriter extends Writer {

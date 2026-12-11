@@ -34,8 +34,18 @@ public final class KeyBindingRegistration implements Registration {
         List<KeyMapping> modded = KeyBindingRecorder.getModded();
         synchronized (modded) {
             if (modded.remove(this.binding)) {
-                OptionLines.keep("key_" + this.binding.getName(),
-                        ((KeyMappingAccessor) this.binding).hotwire$getKey().getName());
+                String line = "key_" + this.binding.getName();
+                String saved = OptionLines.find(line);
+                if (saved == null) {
+                    try {
+                        saved = this.binding.saveString();
+                    } catch (RuntimeException | LinkageError e) {
+                        saved = null;
+                    }
+                }
+                if (saved != null) {
+                    OptionLines.keep(line, saved);
+                }
                 dropFromGameKeys(this.binding);
                 KeyMappingAccessor.hotwire$getAll().remove(this.binding.getName(), this.binding);
                 rebuildGameKeys();
