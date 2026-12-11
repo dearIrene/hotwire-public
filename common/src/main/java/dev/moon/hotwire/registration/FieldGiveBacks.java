@@ -2,6 +2,7 @@ package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.InitialValues;
+import dev.moon.hotwire.redefine.Tripwire;
 import java.lang.reflect.Proxy;
 import java.util.Collection;
 import java.util.List;
@@ -71,6 +72,8 @@ final class FieldGiveBacks {
                     continue;
                 }
                 Optional<Object> own;
+
+                boolean before = Tripwire.markHotwireWork(true);
                 try {
                     own = replaced.isPresent() ? replaced
                             : original == null ? Optional.empty() : holder == null
@@ -81,6 +84,8 @@ final class FieldGiveBacks {
                             declaring.getName(), field.getName(), mod, e.toString());
                     retained.add(new FieldReferences.RemainingReference(field, holder, value));
                     continue;
+                } finally {
+                    Tripwire.markHotwireWork(before);
                 }
                 if ((own.isEmpty() || mod.equals(Owners.findModOf(own.get().getClass())))
                         && StandIns.fits(field.getType())) {

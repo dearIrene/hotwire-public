@@ -352,7 +352,9 @@ public final class Telemetry {
         for (Throwable at = thrown; at != null; at = at.getCause()) {
             if (at instanceof SocketException || at instanceof SocketTimeoutException || at instanceof SSLException
                     || at instanceof UnknownHostException || at instanceof UnresolvedAddressException
-                    || at instanceof HttpTimeoutException) {
+                    || at instanceof HttpTimeoutException
+
+                    || at instanceof dev.moon.hotwire.modrinth.Downloads.DownloadStop) {
                 return true;
             }
         }

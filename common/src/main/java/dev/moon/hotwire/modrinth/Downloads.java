@@ -31,7 +31,7 @@ public final class Downloads {
     public static final class DownloadStop extends IOException {
         private static final long serialVersionUID = 1L;
 
-        DownloadStop() {
+        public DownloadStop() {
             super("the download was stopped");
         }
     }
