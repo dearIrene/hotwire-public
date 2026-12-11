@@ -37,7 +37,11 @@ public sealed interface Removal {
                     this.list.set(this.index, this.element);
                 }
             } else if (!containsSame(this.list, this.element)) {
-                this.list.add(Math.min(this.index, this.list.size()), this.element);
+                try {
+                    this.list.add(Math.min(this.index, this.list.size()), this.element);
+                } catch (UnsupportedOperationException byPlace) {
+                    this.list.add(this.element);
+                }
             }
         }
 
