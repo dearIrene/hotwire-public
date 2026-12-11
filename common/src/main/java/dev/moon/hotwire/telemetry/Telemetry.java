@@ -166,12 +166,14 @@ public final class Telemetry {
     public static void begin(Object entry, String kind, Collection<String> mods) {
         CHANGED.addAll(mods);
         UNDER_WAY.put(entry, new Begun(kind, String.join(",", mods), System.nanoTime()));
-        UnclosedGame.touch();
+
+        UnclosedGame.begin();
     }
 
     public static void end(Object entry) {
         UNDER_WAY.remove(entry);
         lastEndNanos = System.nanoTime();
+        UnclosedGame.touch();
     }
 
     private static List<String> listUnderWay() {
@@ -196,6 +198,11 @@ public final class Telemetry {
         String what = parts.length < 5 ? last : (parts[1] + ' ' + parts[2] + ' ' + parts[4]).strip();
 
         Begun during = UNDER_WAY.values().stream().findFirst().orElse(null);
+
+        Throwable frozen = stuck;
+        if (during == null && frozen == null) {
+            return null;
+        }
         String kind = "[Hotwire] the last game ended without closing, "
                 + (during != null ? "during " + (during.kind() + ' ' + during.mods()).strip() : "after " + what);
         return write(now, "dev.moon.hotwire.telemetry.UnclosedGame", "ERROR", kind, kind, List.of(), stuck, 1, 0);

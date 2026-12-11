@@ -107,10 +107,15 @@ public final class UnclosedGame {
         }
         Path kept = file;
         String event = Telemetry.writeUnclosed();
-        if (kept == null || event == null) {
+        if (kept == null) {
             return;
         }
         try {
+            if (event == null) {
+                Files.deleteIfExists(kept);
+                return;
+            }
+
             AtomicFiles.writeUnforced(kept, event);
         } catch (IOException | RuntimeException e) {
         }
