@@ -147,9 +147,17 @@ public final class FreezeDump {
             return;
         }
         LOGGER.warn("[Hotwire] the game drew nothing for {} s, {} s of it collecting garbage, with {} of {} MB of"
-                + " memory in use and threads of off mods waiting for their on: {}; the game's thread stood in {}",
+                + " memory in use and threads of off mods waiting for their on: {}; the game's thread stood in {}{}",
                 pauseMillis / 1000, gcMillis / 1000, ended.usedMb(), ended.maxMb(), ended.held(), ended.where(),
-                ended.threads());
+                new Telemetry.Plain(describeStart(pauseMillis)), ended.threads());
+    }
+
+    static String describeStart(long pauseMillis) {
+        long ended = StartTimes.findMark("Hotwire's engine start ends");
+        long began = StartTimes.findMark("Hotwire's engine start begins");
+        long now = ManagementFactory.getRuntimeMXBean().getUptime();
+        boolean during = began >= 0 && (ended < 0 || ended >= now - pauseMillis - LOOK_EVERY_MS);
+        return during ? "; the start's slowest steps: " + StartTimes.describeSlowest(6) : "";
     }
 
     static boolean isTold(boolean hotwires, long pauseMillis, long gcMillis) {

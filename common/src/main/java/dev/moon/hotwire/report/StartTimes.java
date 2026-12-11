@@ -60,6 +60,21 @@ public final class StartTimes {
         }
     }
 
+    public static long findMark(String moment) {
+        synchronized (MOMENTS) {
+            Long at = MOMENTS.get(moment);
+            return at == null ? -1 : at;
+        }
+    }
+
+    public static String describeSlowest(int count) {
+        return STEPS.entrySet().stream()
+                .sorted(java.util.Map.Entry.comparingByValue(java.util.Comparator.comparingLong(
+                        (Step step) -> step.nanos().sum()).reversed()))
+                .limit(count).map(entry -> entry.getKey() + " " + entry.getValue().nanos().sum() / MS + " ms")
+                .collect(java.util.stream.Collectors.joining("; "));
+    }
+
     public static boolean hasMark(String moment) {
         synchronized (MOMENTS) {
             return MOMENTS.containsKey(moment);
