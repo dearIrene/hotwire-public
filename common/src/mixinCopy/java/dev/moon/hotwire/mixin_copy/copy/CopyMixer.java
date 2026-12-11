@@ -131,7 +131,10 @@ public final class CopyMixer implements Function<Object[], Object[]> {
             if (stop.getAsBoolean()) {
                 break;
             }
-            mixed.put(target, mix(transformer, target));
+            byte[] one = mix(transformer, target);
+            if (one != null) {
+                mixed.put(target, one);
+            }
         }
         stages[0] = booted - start;
         stages[1] = added - booted;
@@ -415,7 +418,7 @@ public final class CopyMixer implements Function<Object[], Object[]> {
         }
     }
 
-    private static byte[] mix(IMixinTransformer transformer, String target) {
+    private static byte @Nullable [] mix(IMixinTransformer transformer, String target) {
         byte[] original = CopyMixinService.findBytesOf(target);
         if (original == null) {
             throw new IllegalStateException("no original bytes were given for " + target);
@@ -424,6 +427,9 @@ public final class CopyMixer implements Function<Object[], Object[]> {
         try {
             return transformer.transformClassBytes(dotted, dotted, original);
         } catch (MixinError | MixinException e) {
+            if (e.getClass().getName().endsWith(".IllegalClassLoadError")) {
+                return null;
+            }
             throw new IllegalStateException("Mixin could not patch " + dotted + ": " + e.getMessage(), e);
         }
     }

@@ -401,6 +401,15 @@ public final class ClassRebuilder {
                     this.runningOf, this.bytesOf), resources, on, mods, STOP.get());
             copied.forEach(RebuildEvidence::dumpCopy);
             mixed.putAll(copied);
+
+            for (String name : toMix) {
+                byte[] running = current.get(name);
+                if (!copied.containsKey(name) && running != null) {
+                    LOGGER.info("[Hotwire] {} is a mixin class Mixin will not load as a class now; it stays as it runs",
+                            name);
+                    mixed.put(name, running);
+                }
+            }
         }
         if (MIX_ONLY.get()) {
             mixed.forEach((name, bytes) -> {
@@ -884,7 +893,10 @@ public final class ClassRebuilder {
         byte[] mixed = this.mixParts(Set.of(internal), Map.of(internal, original), resources, configs, mods,
                 () -> false)
                 .get(internal);
-        return Objects.requireNonNull(mixed, internal);
+        if (mixed == null) {
+            throw new RebuildException("Mixin will not load " + internal + " as a class: its target is not there");
+        }
+        return mixed;
     }
 
     private Map<String, byte[]> mixParts(Set<String> targets, Map<String, byte[]> classes,
