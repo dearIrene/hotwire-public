@@ -14,6 +14,7 @@ import dev.moon.hotwire.jar.WidenerUses;
 import dev.moon.hotwire.jar.WorldData;
 import dev.moon.hotwire.jar.ZipBudget;
 import dev.moon.hotwire.jar.ZipBytes;
+import dev.moon.hotwire.mixin_copy.ConfigTrim;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.plan.SwitchPlanner;
@@ -466,28 +467,50 @@ public final class ModAdder {
     private String @Nullable [] findClassClash(Map<String, Part> parts, Function<String, String> nameOf) {
         for (Map.Entry<String, Part> entry : parts.entrySet()) {
             ModManifest manifest = entry.getValue().jar().manifest();
-            if (manifest.entrypoints().isEmpty() && manifest.mixinConfigs().isEmpty()) {
-                continue;
-            }
+            Set<String> classes = new LinkedHashSet<>();
+            List<String> packages = new ArrayList<>();
             try (ZipFile zip = new ZipFile(entry.getValue().path().toFile())) {
-                for (Enumeration<? extends ZipEntry> all = zip.entries(); all.hasMoreElements();) {
-                    String file = all.nextElement().getName();
-                    if (!file.endsWith(".class") || file.startsWith("META-INF/") || file.endsWith("module-info.class")) {
-                        continue;
+                manifest.entrypoints().values().forEach(list -> list.forEach(point -> {
+                    String value = point.value();
+                    int member = value.indexOf("::");
+                    String name = (member < 0 ? value : value.substring(0, member)).replace('.', '/');
+                    if (zip.getEntry(name + ".class") != null) {
+                        classes.add(name);
                     }
-                    Class<?> loaded = this.engine.findLoaded(file.substring(0, file.length() - ".class".length()));
-                    if (loaded == null) {
-                        continue;
-                    }
-                    String owner = Owners.findModOrShipper(loaded);
-                    if (owner != null && !parts.containsKey(owner)) {
-                        LOGGER.info("[Hotwire] {} ships {}, which {} has loaded already", entry.getKey(), file, owner);
-                        return new String[] {nameOf.apply(owner), loaded.getSimpleName()};
+                }));
+                for (ModManifest.MixinConfigRef config : manifest.mixinConfigs()) {
+                    ZipEntry json = zip.getEntry(config.config());
+                    if (json != null) {
+                        try (InputStream in = zip.getInputStream(json)) {
+                            String pkg = ConfigTrim.readPackageOf(in.readAllBytes());
+                            if (!pkg.isEmpty()) {
+                                packages.add(pkg.replace('.', '/'));
+                            }
+                        }
                     }
                 }
-            } catch (IOException e) {
+                if (!packages.isEmpty()) {
+                    for (Enumeration<? extends ZipEntry> all = zip.entries(); all.hasMoreElements();) {
+                        String file = all.nextElement().getName();
+                        if (file.endsWith(".class") && packages.stream().anyMatch(file::startsWith)) {
+                            classes.add(file.substring(0, file.length() - ".class".length()));
+                        }
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
                 LOGGER.info("[Hotwire] {} could not be read for classes another mod holds: {}", entry.getKey(),
                         e.toString());
+            }
+            for (String name : classes) {
+                Class<?> loaded = this.engine.findLoaded(name);
+                if (loaded == null) {
+                    continue;
+                }
+                String owner = Owners.findModOrShipper(loaded);
+                if (owner != null && !parts.containsKey(owner)) {
+                    LOGGER.info("[Hotwire] {} ships {}, which {} has loaded already", entry.getKey(), name, owner);
+                    return new String[] {nameOf.apply(owner), loaded.getSimpleName()};
+                }
             }
         }
         return null;
