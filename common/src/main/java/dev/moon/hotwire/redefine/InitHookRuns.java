@@ -296,6 +296,10 @@ public final class InitHookRuns {
             LOGGER.info("[Hotwire] {} ran the hooks it missed once the resources loaded, on {} objects: {}", name,
                     objects.size(), due.lateOnObjects().isEmpty() ? due.lateOnClass() : due.lateOnObjects());
             return 0;
+        } catch (NoSuchMethodException | NoSuchMethodError e) {
+            LOGGER.info("[Hotwire] the load hooks {} of {} are no longer the class's, so they do not run late",
+                    due.lateOnObjects().isEmpty() ? due.lateOnClass() : due.lateOnObjects(), name);
+            return 0;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.error("[Hotwire] the load hooks {} of {} could not run for the moments they missed",
                     due.lateOnObjects(), name, e);
