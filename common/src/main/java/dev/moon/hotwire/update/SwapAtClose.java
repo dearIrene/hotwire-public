@@ -250,7 +250,8 @@ public final class SwapAtClose {
 
     private static Optional<String> findJava() {
         try {
-            Optional<String> command = ProcessHandle.current().info().command();
+            Optional<String> command = ProcessHandle.current().info().command()
+                    .filter(path -> Files.isRegularFile(Path.of(path)));
             if (command.isPresent()) {
                 return command;
             }
