@@ -132,7 +132,12 @@ public final class LoadedChecks {
     }
 
     private static boolean isAsk(MethodInsnNode call) {
-        return ASKS.contains(call.name) || isLookup(call);
+        return ASKS.contains(call.name) || isLookup(call) || isListAsk(call);
+    }
+
+    private static boolean isListAsk(MethodInsnNode call) {
+        return (call.name.equals("containsKey") || call.name.equals("contains"))
+                && call.desc.equals("(Ljava/lang/Object;)Z");
     }
 
     private static boolean isLookup(MethodInsnNode call) {
@@ -181,11 +186,18 @@ public final class LoadedChecks {
         int sinceAsk = -1;
 
         boolean chained = false;
+        String askedId = null;
         for (AbstractInsnNode insn : code) {
             if (insn.getOpcode() < 0) {
                 continue;
             }
+            if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String id && sinceAsk >= 0
+                    && id.equals(askedId)) {
+                continue;
+            }
             if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String id) {
+                askedId = id;
+
                 sinceId = mods.contains(id) || mods.contains(CLASS + id) ? 0 : -1;
                 chained = sinceAsk >= 0 && sinceAsk <= CHAIN && isAskNext(insn);
                 if (!chained) {
@@ -209,7 +221,10 @@ public final class LoadedChecks {
                 if (isConstructed(put)) {
                     made.add(put.name + put.desc);
                 }
-                sinceAsk = -1;
+
+                if (isConstructed(put) || isBoolean(put.name + put.desc)) {
+                    sinceAsk = -1;
+                }
             }
             sinceId = sinceId < 0 || ++sinceId > REACH ? -1 : sinceId;
             sinceAsk = sinceAsk < 0 || ++sinceAsk > REACH * 2 ? -1 : sinceAsk;

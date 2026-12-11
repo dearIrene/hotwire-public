@@ -250,25 +250,31 @@ final class LoadedCheckAnswers {
         return merged;
     }
 
-    private record PoolNames(Class<?> type, boolean asks, boolean looks) {
+    private record PoolNames(Class<?> type, boolean asks, boolean looks, boolean listAsks, boolean listsMods) {
         private static final int ASKS_BIT = 1;
         private static final int LOOKS_BIT = 2;
+        private static final int LIST_ASKS_BIT = 4;
+        private static final int LISTS_MODS_BIT = 8;
 
         static PoolNames read(Class<?> type, ConstantPools pools) {
-            boolean[] found = new boolean[2];
+            boolean[] found = new boolean[4];
             pools.readMemberNames(type, name -> {
                 found[0] |= ASKS.contains(name);
                 found[1] |= LOOKUPS.contains(name);
+                found[2] |= name.equals("containsKey") || name.equals("contains");
+                found[3] |= name.equals("getAllMods");
             });
-            return new PoolNames(type, found[0], found[1]);
+            return new PoolNames(type, found[0], found[1], found[2], found[3]);
         }
 
         static PoolNames of(Class<?> type, int bits) {
-            return new PoolNames(type, (bits & ASKS_BIT) != 0, (bits & LOOKS_BIT) != 0);
+            return new PoolNames(type, (bits & ASKS_BIT) != 0, (bits & LOOKS_BIT) != 0, (bits & LIST_ASKS_BIT) != 0,
+                    (bits & LISTS_MODS_BIT) != 0);
         }
 
         int bits() {
-            return (this.asks ? ASKS_BIT : 0) | (this.looks ? LOOKS_BIT : 0);
+            return (this.asks ? ASKS_BIT : 0) | (this.looks ? LOOKS_BIT : 0) | (this.listAsks ? LIST_ASKS_BIT : 0)
+                    | (this.listsMods ? LISTS_MODS_BIT : 0);
         }
     }
 
@@ -345,7 +351,7 @@ final class LoadedCheckAnswers {
             synchronized (this) {
                 kind = this.poolFacts;
                 if (kind == null || this.poolFactsOf != facts) {
-                    kind = facts.poolKind("pool names 1", "what each class's code names",
+                    kind = facts.poolKind("pool names 2", "what each class's code names",
                             name -> name.startsWith("dev/moon/hotwire/registration/LoadedCheckAnswers")
                                     || name.startsWith("dev/moon/hotwire/rebuild/ConstantPools"), POOL_BITS,
                             Lambdas::isPatched, this::findPoolSize);
@@ -368,7 +374,7 @@ final class LoadedCheckAnswers {
 
         Stream<Class<?>> loaded = Arrays.stream(among);
 
-        List<PoolNames> candidates = (ElementLook.isLooking() ? loaded : loaded.parallel())
+        List<PoolNames> read = (ElementLook.isLooking() ? loaded : loaded.parallel())
                 .peek(type -> ElementLook.stopIfAsked())
                 .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden() && !type.isArray()
                         && others.test(type))
@@ -376,14 +382,23 @@ final class LoadedCheckAnswers {
                 .filter(type -> !type.getName().startsWith("dev.moon.hotwire.")
                         || !GameNames.HOTWIRE.equals(Owners.findModOf(type)))
                 .map(type -> this.readPoolNames(type, pools))
-                .filter(named -> named.asks() || named.looks())
+                .filter(named -> named.asks() || named.looks() || named.listAsks() || named.listsMods())
                 .toList();
+        Set<String> listing = new HashSet<>();
+        for (PoolNames one : read) {
+            String mod = one.listsMods() ? Owners.findModOf(one.type()) : null;
+            if (mod != null) {
+                listing.add(mod);
+            }
+        }
+        List<PoolNames> candidates = read.stream().filter(one -> one.asks() || one.looks()
+                || (one.listAsks() && listing.contains(Owners.findModOf(one.type())))).toList();
         List<Class<?>> lookers = candidates.stream().filter(PoolNames::looks).map(PoolNames::type).toList();
         Map<String, List<FoundAsk>> asks = new HashMap<>();
         Set<String> wanted = Set.copyOf(mods);
         for (PoolNames named : candidates) {
             ElementLook.stopIfAsked();
-            if (!named.asks() && !named.looks()) {
+            if (!named.asks() && !named.looks() && !named.listAsks()) {
                 continue;
             }
             Class<?> type = named.type();
