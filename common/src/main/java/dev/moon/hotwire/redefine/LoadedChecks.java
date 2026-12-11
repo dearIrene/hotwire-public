@@ -27,6 +27,7 @@ public final class LoadedChecks {
     private static final int REACH = 6;
 
     private static final int CHAIN = 3;
+    private static final java.util.regex.Pattern MOD_ID = java.util.regex.Pattern.compile("[a-z][a-z0-9_-]{1,63}");
 
     private static final int BRANCH = 40;
 
@@ -138,8 +139,22 @@ public final class LoadedChecks {
     }
 
     private static boolean isListAsk(MethodInsnNode call) {
-        return (call.name.equals("containsKey") || call.name.equals("contains"))
-                && call.desc.equals("(Ljava/lang/Object;)Z");
+        if (!(call.name.equals("containsKey") || call.name.equals("contains"))
+                || !call.desc.equals("(Ljava/lang/Object;)Z")) {
+            return false;
+        }
+        AbstractInsnNode id = previousReal(call);
+        AbstractInsnNode list = id == null ? null : previousReal(id);
+        return id instanceof LdcInsnNode ldc && ldc.cst instanceof String name && MOD_ID.matcher(name).matches()
+                && list != null && list.getOpcode() == Opcodes.GETSTATIC;
+    }
+
+    private static @Nullable AbstractInsnNode previousReal(AbstractInsnNode from) {
+        AbstractInsnNode before = from.getPrevious();
+        while (before != null && before.getOpcode() < 0) {
+            before = before.getPrevious();
+        }
+        return before;
     }
 
     private static boolean isLookup(MethodInsnNode call) {
@@ -189,6 +204,8 @@ public final class LoadedChecks {
 
         boolean chained = false;
         String askedId = null;
+
+        boolean flagOnly = false;
         for (AbstractInsnNode insn : code) {
             if (insn.getOpcode() < 0) {
                 continue;
@@ -209,6 +226,7 @@ public final class LoadedChecks {
             }
             if ((sinceId >= 0 || chained) && insn instanceof MethodInsnNode call && isAsk(call)) {
                 sinceAsk = 0;
+                flagOnly = false;
                 chained = false;
                 String branched = findBranchStore(call, owner);
                 if (branched != null && !answers.contains(branched)) {
@@ -221,7 +239,8 @@ public final class LoadedChecks {
                 }
             } else if (sinceAsk >= 0 && insn instanceof FieldInsnNode put && put.owner.equals(owner)
                     && (put.getOpcode() == Opcodes.PUTSTATIC
-                    || (put.getOpcode() == Opcodes.PUTFIELD && isConstructed(put)))) {
+                    || (put.getOpcode() == Opcodes.PUTFIELD && isConstructed(put)))
+                    && (!flagOnly || isBoolean(put.name + put.desc))) {
                 if (!answers.contains(put.name + put.desc)) {
                     answers.add(put.name + put.desc);
                 }
@@ -231,6 +250,9 @@ public final class LoadedChecks {
 
                 if (isConstructed(put) || isBoolean(put.name + put.desc)) {
                     sinceAsk = -1;
+                    flagOnly = false;
+                } else {
+                    flagOnly = true;
                 }
             }
             sinceId = sinceId < 0 || ++sinceId > REACH ? -1 : sinceId;
@@ -284,13 +306,16 @@ public final class LoadedChecks {
         return next;
     }
 
+    private static final Set<String> CATCHES_MISSING = Set.of("java/lang/ClassNotFoundException",
+            "java/lang/ReflectiveOperationException", "java/lang/Exception", "java/lang/Throwable");
+
     private static List<String> findMissingFlags(MethodNode method, String owner, Set<String> mods) {
         List<String> flags = new ArrayList<>();
         if (method.tryCatchBlocks == null) {
             return flags;
         }
         for (TryCatchBlockNode block : method.tryCatchBlocks) {
-            if (!"java/lang/ClassNotFoundException".equals(block.type) || !coversLookup(method, block, mods)) {
+            if (block.type == null || !CATCHES_MISSING.contains(block.type) || !coversLookup(method, block, mods)) {
                 continue;
             }
             AbstractInsnNode first = nextReal(block.handler);
