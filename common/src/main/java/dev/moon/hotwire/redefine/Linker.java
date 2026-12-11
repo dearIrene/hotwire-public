@@ -676,7 +676,10 @@ public final class Linker {
         return switch (kind) {
             case GET_FIELD -> lookup.findGetter(owner, name, type.returnType());
             case GET_STATIC -> lookup.findStaticGetter(owner, name, type.returnType());
-            case PUT_STATIC -> lookup.findStaticSetter(owner, name, type.parameterType(0));
+
+            case PUT_STATIC -> java.lang.reflect.Modifier.isFinal(owner.getDeclaredField(name).getModifiers())
+                    ? LinkerLookups.findFinalSetter(owner, name)
+                    : lookup.findStaticSetter(owner, name, type.parameterType(0));
             default -> lookup.findSetter(owner, name, type.parameterType(1));
         };
     }
