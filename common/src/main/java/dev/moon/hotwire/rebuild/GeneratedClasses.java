@@ -1,6 +1,7 @@
 package dev.moon.hotwire.rebuild;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -23,13 +24,23 @@ public final class GeneratedClasses {
         this.folder = folder.resolve(own);
         if (Files.isDirectory(folder)) {
             try (Stream<Path> old = Files.walk(folder)) {
+                int held = 0;
                 for (Path path : old.sorted(Comparator.reverseOrder()).toList()) {
                     if (!path.equals(folder) && !isOfRunningGame(folder.relativize(path).getName(0).toString(), own)) {
-                        Files.deleteIfExists(path);
+                        try {
+                            Files.deleteIfExists(path);
+                        } catch (IOException e) {
+                            held++;
+                        }
                     }
                 }
-            } catch (IOException e) {
-                LOGGER.warn("[Hotwire] the last run's generated classes in {} could not be cleared", folder, e);
+                if (held > 0) {
+                    LOGGER.info("[Hotwire] {} of the last run's generated files in {} are held and stay for a later"
+                            + " start", held, folder);
+                }
+            } catch (IOException | UncheckedIOException e) {
+                LOGGER.info("[Hotwire] the last run's generated classes in {} could not be listed: {}", folder,
+                        e.toString());
             }
         }
     }
