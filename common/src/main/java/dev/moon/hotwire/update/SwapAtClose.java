@@ -182,7 +182,10 @@ public final class SwapAtClose {
                 LOGGER.error("[Hotwire] the queued jars could not be put in place as the game closed", e);
             }
         };
-        atGameStop = swap;
+
+        if (ANDROID) {
+            atGameStop = swap;
+        }
         try {
             Runtime.getRuntime().addShutdownHook(new Thread(swap, "Hotwire swap in the game"));
         } catch (IllegalStateException closing) {
