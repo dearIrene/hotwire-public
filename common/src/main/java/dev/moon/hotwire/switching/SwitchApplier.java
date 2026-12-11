@@ -436,8 +436,13 @@ public final class SwitchApplier {
 
     private OnState makeOnState(Set<String> mods) {
         List<String> configs = this.getConfigsOf(mods);
-        return new OnState(configs, Set.copyOf(mods), this.findDifferingFromLaunch(mods),
-                ConfigReads.findLateMixins(configs, this.ownerOfConfig, this.onAtLaunch, this.game));
+        Map<String, String> lateFound = ConfigReads.findLateMixins(configs, this.ownerOfConfig, this.onAtLaunch,
+                this.game);
+
+        if (!lateFound.isEmpty()) {
+            TransformerChain.linkBeforeMixin();
+        }
+        return new OnState(configs, Set.copyOf(mods), this.findDifferingFromLaunch(mods), lateFound);
     }
 
     DryRun dryRunAsSwitched(List<Set<String>> switches, Set<String> switched, Set<String> onAfter)
