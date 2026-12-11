@@ -1009,6 +1009,10 @@ public final class ModSwitcher {
                 LOGGER.info("[Hotwire] Switching {} {} needs {}, and nothing changed: {}",
                         goingOff ? "off" : "on", plan.order(),
                         e.reopenFixes() ? "the world saved and opened again" : "a restart", e.getMessage());
+            } else if (!goingOff && ClassRebuilder.findOwnMixinMisfit(e, Set.copyOf(plan.order())) != null) {
+                LOGGER.info("[Hotwire] Switching on {} failed and nothing changed: {}'s own patch does not fit this"
+                        + " game, as it would not at a start ({})", plan.order(),
+                        ClassRebuilder.findOwnMixinMisfit(e, Set.copyOf(plan.order())), e.getMessage());
             } else if (ClassRebuilder.isOlderExtrasRefusing(e)) {
                 LOGGER.info("[Hotwire] Switching {} {} failed and nothing changed: a mod there needs a newer Fabric"
                         + " Loader than this game runs, whose MixinExtras cannot read its mixins ({})",

@@ -50,6 +50,7 @@ public final class ClassRebuilder {
     }
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ClassRebuilder.class);
+    private static final Pattern FROM_MOD = Pattern.compile("from mod ([\\w.-]+)");
     private static final Pattern REFUSED_MIXIN = Pattern.compile("Illegal classload request for ([\\w.$]*[\\w$])");
 
     private static final Duration SLOW_SPLIT = Duration.ofSeconds(1);
@@ -961,6 +962,23 @@ public final class ClassRebuilder {
             }
         }
         return false;
+    }
+
+    public static @Nullable String findOwnMixinMisfit(@Nullable Throwable thrown, Set<String> comingOn) {
+        boolean misfit = false;
+        String mod = null;
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            String type = at.getClass().getSimpleName();
+            misfit |= type.equals("InjectionError") || type.equals("InvalidInjectionException")
+                    || type.equals("InvalidAccessorException");
+            Matcher named = FROM_MOD.matcher(String.valueOf(at.getMessage()));
+            while (named.find()) {
+                if (comingOn.contains(named.group(1))) {
+                    mod = named.group(1);
+                }
+            }
+        }
+        return misfit ? mod : null;
     }
 
     static boolean isNewerExtrasAsked(Throwable thrown) {
