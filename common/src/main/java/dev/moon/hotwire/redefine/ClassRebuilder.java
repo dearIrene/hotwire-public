@@ -32,6 +32,8 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
@@ -48,6 +50,7 @@ public final class ClassRebuilder {
     }
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ClassRebuilder.class);
+    private static final Pattern REFUSED_MIXIN = Pattern.compile("Illegal classload request for ([\\w.$]*[\\w$])");
 
     private static final Duration SLOW_SPLIT = Duration.ofSeconds(1);
 
@@ -397,19 +400,26 @@ public final class ClassRebuilder {
         }
         times.end("constructors");
         if (!toMix.isEmpty()) {
-            Map<String, byte[]> copied = this.mixParts(toMix, RunningAbove.add(toMix, readable, this.mixedNow::get,
-                    this.runningOf, this.bytesOf), resources, on, mods, STOP.get());
-            copied.forEach(RebuildEvidence::dumpCopy);
-            mixed.putAll(copied);
-
-            for (String name : toMix) {
-                byte[] running = current.get(name);
-                if (!copied.containsKey(name) && running != null) {
-                    LOGGER.info("[Hotwire] {} is a mixin class Mixin will not load as a class now; it stays as it runs",
-                            name);
-                    mixed.put(name, running);
+            Set<String> mixing = new LinkedHashSet<>(toMix);
+            Map<String, byte[]> copied = Map.of();
+            while (!mixing.isEmpty()) {
+                try {
+                    copied = this.mixParts(mixing, RunningAbove.add(mixing, readable, this.mixedNow::get,
+                            this.runningOf, this.bytesOf), resources, on, mods, STOP.get());
+                    break;
+                } catch (RebuildException e) {
+                    String refused = findRefusedMixin(e);
+                    byte[] running = refused == null ? null : current.get(refused);
+                    if (running == null || !mixing.remove(refused)) {
+                        throw e;
+                    }
+                    LOGGER.info("[Hotwire] {} is a mixin class Mixin will not load as a class now; it stays as it"
+                            + " runs", refused);
+                    mixed.put(refused, running);
                 }
             }
+            copied.forEach(RebuildEvidence::dumpCopy);
+            mixed.putAll(copied);
         }
         if (MIX_ONLY.get()) {
             mixed.forEach((name, bytes) -> {
@@ -875,6 +885,16 @@ public final class ClassRebuilder {
         return stored != null ? stored : running;
     }
 
+    static @Nullable String findRefusedMixin(Throwable thrown) {
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            Matcher refused = REFUSED_MIXIN.matcher(String.valueOf(at.getMessage()));
+            if (refused.find()) {
+                return refused.group(1).replace('.', '/');
+            }
+        }
+        return null;
+    }
+
     public byte[] prepareForLoad(String internal, byte[] mixed, byte[] launchMix, byte[] original) {
         if (!this.launch.has(internal)) {
             this.launch.put(internal, launchMix);
@@ -893,10 +913,7 @@ public final class ClassRebuilder {
         byte[] mixed = this.mixParts(Set.of(internal), Map.of(internal, original), resources, configs, mods,
                 () -> false)
                 .get(internal);
-        if (mixed == null) {
-            throw new RebuildException("Mixin will not load " + internal + " as a class: its target is not there");
-        }
-        return mixed;
+        return Objects.requireNonNull(mixed, internal);
     }
 
     private Map<String, byte[]> mixParts(Set<String> targets, Map<String, byte[]> classes,
