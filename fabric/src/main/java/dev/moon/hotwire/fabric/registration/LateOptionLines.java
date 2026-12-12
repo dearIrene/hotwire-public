@@ -46,11 +46,13 @@ final class LateOptionLines {
                     names.size());
             return;
         }
+        Set<String> answered = new LinkedHashSet<>();
         Object answers = Proxy.newProxyInstance(access.getClassLoader(), new Class<?>[] {access},
-                (proxy, method, args) -> answer(method, args, names, proxy));
+                (proxy, method, args) -> answer(method, args, names, proxy, answered));
         try {
             process.setAccessible(true);
             process.invoke(options, answers);
+            LOGGER.info("[Hotwire] {} keys added live read their saved lines again: {}", names.size(), answered);
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOGGER.warn("[Hotwire] the saved lines of {} keys added live could not be read: {}", names.size(),
                     e.toString());
@@ -58,7 +60,8 @@ final class LateOptionLines {
     }
 
     @SuppressWarnings({"unchecked", "ReferenceEquality"})
-    private static @Nullable Object answer(Method method, Object @Nullable [] args, Set<String> names, Object proxy) {
+    private static @Nullable Object answer(Method method, Object @Nullable [] args, Set<String> names, Object proxy,
+            Set<String> answered) {
         if (method.getDeclaringClass() == Object.class) {
             return switch (method.getName()) {
                 case "equals" -> args != null && args[0] == proxy;
@@ -77,6 +80,7 @@ final class LateOptionLines {
         if (saved == null) {
             return args[1];
         }
+        answered.add(line);
         try {
             if (args.length == 4) {
                 return ((Function<String, Object>) args[2]).apply(saved);
