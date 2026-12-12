@@ -1,10 +1,8 @@
 package dev.moon.hotwire.engine;
 
-import dev.moon.hotwire.api.Reason;
 import dev.moon.hotwire.api.StoreKind;
 import dev.moon.hotwire.api.StoreProject;
 import dev.moon.hotwire.api.StoreQuery;
-import dev.moon.hotwire.api.SwitchResult;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.store.ModStore;

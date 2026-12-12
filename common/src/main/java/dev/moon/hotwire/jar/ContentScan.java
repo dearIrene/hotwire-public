@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -356,9 +357,9 @@ public final class ContentScan {
     }
 
     public static boolean hasPluginEnumMixin(Classes classes, Predicate<String> isLoadedEnum) {
-        List<byte[]> plugins = new java.util.ArrayList<>();
+        List<byte[]> plugins = new ArrayList<>();
         for (byte[] bytes : classes.bytes().values()) {
-            if (java.util.Arrays.asList(new ClassReader(bytes).getInterfaces()).contains(MIXIN_PLUGIN)) {
+            if (Arrays.asList(new ClassReader(bytes).getInterfaces()).contains(MIXIN_PLUGIN)) {
                 plugins.add(bytes);
             }
         }
@@ -373,7 +374,7 @@ public final class ContentScan {
             if (targets == null || targets.stream().noneMatch(target -> isLoadedEnum.test(target.replace('.', '/')))) {
                 continue;
             }
-            byte[] name = entry.getKey().replace('/', '.').getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            byte[] name = entry.getKey().replace('/', '.').getBytes(StandardCharsets.UTF_8);
             for (byte[] plugin : plugins) {
                 if (contains(plugin, name)) {
                     return true;

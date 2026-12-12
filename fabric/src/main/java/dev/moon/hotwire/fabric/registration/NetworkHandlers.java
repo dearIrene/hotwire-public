@@ -12,11 +12,16 @@ import io.netty.channel.ChannelHandlerAdapter;
 import io.netty.channel.ChannelPipeline;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.Connection;
@@ -115,8 +120,8 @@ public final class NetworkHandlers {
             return accessor.hotwire$getChannel();
         }
         noteMissing(Connection.class);
-        for (java.lang.reflect.Field field : Connection.class.getDeclaredFields()) {
-            if (field.getType() == Channel.class && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+        for (Field field : Connection.class.getDeclaredFields()) {
+            if (field.getType() == Channel.class && !Modifier.isStatic(field.getModifiers())) {
                 try {
                     field.setAccessible(true);
                     return (Channel) field.get(connection);
@@ -128,13 +133,13 @@ public final class NetworkHandlers {
         return null;
     }
 
-    private static final java.util.Set<Class<?>> NOTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Set<Class<?>> NOTED = ConcurrentHashMap.newKeySet();
 
     public static void noteMissing(Class<?> type) {
         if (NOTED.add(type)) {
             LOGGER.warn("[Hotwire] {} was loaded without Hotwire's changes to it, by {}, with {}", type.getName(),
                     type.getClassLoader() == null ? "the boot loader" : type.getClassLoader().getClass().getName(),
-                    java.util.Arrays.toString(type.getInterfaces()));
+                    Arrays.toString(type.getInterfaces()));
         }
     }
 

@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -34,7 +35,7 @@ final class StartHandover {
             Function<String, Map<String, byte[]>> classesOf, Predicate<String> madeOnce) {
         Set<String> owned = new TreeSet<>();
         jars.forEach(jar -> owned.addAll(jar.keySet()));
-        Map<String, Set<String>> handed = new java.util.TreeMap<>();
+        Map<String, Set<String>> handed = new TreeMap<>();
         jars.forEach(jar -> jar.values().forEach(bytes -> collectCalled(bytes, owned, handed)));
         Set<String> mods = new TreeSet<>();
         for (String owner : handed.keySet()) {

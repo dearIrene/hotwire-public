@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric.mixin.core.brigadier;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.RootCommandNode;
 import dev.moon.hotwire.fabric.registration.CommandRecorder;
+import dev.moon.hotwire.fabric.registration.NetworkHandlers;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Group;
@@ -17,7 +18,7 @@ public abstract class CommandDispatcherMixin<S> {
         if ((Object) root instanceof CommandRecorder.DispatcherRoot marked) {
             marked.hotwire$markOfDispatcher();
         } else {
-            dev.moon.hotwire.fabric.registration.NetworkHandlers.noteMissing(root.getClass());
+            NetworkHandlers.noteMissing(root.getClass());
         }
     }
 }

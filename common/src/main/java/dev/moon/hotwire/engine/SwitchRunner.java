@@ -36,7 +36,6 @@ import dev.moon.hotwire.switching.HoldBudgetException;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.switching.OffChecker;
 import dev.moon.hotwire.switching.PlayerMessages;
-import dev.moon.hotwire.switching.Progress;
 import dev.moon.hotwire.switching.SwitchTimes;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notice;
