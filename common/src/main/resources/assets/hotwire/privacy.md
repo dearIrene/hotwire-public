@@ -1,6 +1,6 @@
 # Hotwire Privacy Policy
 
-Last changed 2026-12-09.
+Last changed 2026-12-12.
 
 ## The short version
 
@@ -36,7 +36,11 @@ When Hotwire logs a warning or an error of its own it sends us a small note with
   new at every start and isn't tied to you, your PC or your install
 
 If a game ends without closing right after Hotwire changed your mods (a hard crash), Hotwire sends the same kind of
-note about that game the next time you start.
+note about that game the next time you start. It says whether that game left a crash report or a native crash file,
+and for a native crash the file name of the library it crashed in (like a graphics driver's). Neither file is sent.
+
+If the game freezes while Hotwire is starting, the note also lists the slowest steps of Hotwire's start by Hotwire's
+own names for them, with how long each took.
 
 ## What never gets sent
 
