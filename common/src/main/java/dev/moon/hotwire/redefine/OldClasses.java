@@ -15,9 +15,12 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FrameNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.LookupSwitchInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TableSwitchInsnNode;
 
 public final class OldClasses {
     private OldClasses() {
@@ -35,6 +38,43 @@ public final class OldClasses {
             return bytes;
         }
         return write(node, 0, null, ClassWriter.COMPUTE_MAXS, name -> readFrom(loader, name));
+    }
+
+    static byte[] frameForRedefinition(byte[] bytes, @Nullable ClassLoader loader) {
+        try {
+            ClassReader reader = new ClassReader(bytes);
+            if (reader.readUnsignedShort(6) < Opcodes.V1_6) {
+                return bytes;
+            }
+            ClassNode node = new ClassNode();
+            reader.accept(node, 0);
+            if (!lacksFrames(node) || usesJsr(node)) {
+                return bytes;
+            }
+            if ((node.version & 0xFFFF) < Opcodes.V1_7) {
+                node.version = Opcodes.V1_7;
+            }
+            ClassWriter writer = new FrameWriter(reader, name -> readFrom(loader, name));
+            node.accept(writer);
+            return writer.toByteArray();
+        } catch (RuntimeException e) {
+            return bytes;
+        }
+    }
+
+    private static boolean lacksFrames(ClassNode node) {
+        boolean needs = false;
+        for (MethodNode method : node.methods) {
+            needs |= !method.tryCatchBlocks.isEmpty();
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof FrameNode) {
+                    return false;
+                }
+                needs |= insn instanceof JumpInsnNode || insn instanceof TableSwitchInsnNode
+                        || insn instanceof LookupSwitchInsnNode;
+            }
+        }
+        return needs;
     }
 
     private static byte @Nullable [] readFrom(@Nullable ClassLoader loader, String name) {
@@ -57,6 +97,9 @@ public final class OldClasses {
         } else if (version < Opcodes.V1_5 && needsJava5(node)) {
             version = Opcodes.V1_5;
         }
+        if (own < Opcodes.V1_6 && version == Opcodes.V1_6) {
+            version = usesJsr(node) ? Opcodes.V1_5 : Opcodes.V1_7;
+        }
         boolean framesAnew = own < Opcodes.V1_7 && version >= Opcodes.V1_7;
         node.version = version == own ? node.version : version;
         if (version < Opcodes.V1_6) {
@@ -66,6 +109,17 @@ public final class OldClasses {
                 : pool == null ? new ClassWriter(flags) : new ClassWriter(pool, flags);
         node.accept(writer);
         return writer.toByteArray();
+    }
+
+    private static boolean usesJsr(ClassNode node) {
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn.getOpcode() == Opcodes.JSR || insn.getOpcode() == Opcodes.RET) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     static boolean usesJava7(ClassNode node) {

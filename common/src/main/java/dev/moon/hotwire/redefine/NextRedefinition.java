@@ -24,8 +24,14 @@ public final class NextRedefinition {
         }
     }
 
-    static void redefine(Instrumentation instrumentation, ClassDefinition[] definitions)
+    static void redefine(Instrumentation instrumentation, ClassDefinition[] given)
             throws ClassNotFoundException, UnmodifiableClassException {
+        ClassDefinition[] definitions = given.clone();
+        for (int at = 0; at < definitions.length; at++) {
+            Class<?> type = definitions[at].getDefinitionClass();
+            definitions[at] = new ClassDefinition(type, OldClasses.frameForRedefinition(
+                    definitions[at].getDefinitionClassFile(), type.getClassLoader()));
+        }
         ClassDefinition along;
         Consumer<@Nullable String> tell;
         synchronized (NEXT) {
