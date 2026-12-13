@@ -133,6 +133,9 @@ public final class InitHookReplay {
             return addStaticsOnly(mixed, original, running, previous);
         }
         fresh.removeAll(findKeys(running, name, once));
+        if (!fresh.isEmpty()) {
+            fresh.removeAll(findKeys(running, name, method -> true));
+        }
         if (first != null && !fresh.isEmpty()) {
             fresh.removeAll(findKeys(first, name, once));
         }
