@@ -108,7 +108,7 @@ public final class UnclosedGame {
         }
     }
 
-    private static void expire() {
+    private static synchronized void expire() {
         if (!begun || System.nanoTime() - lastDone < TimeUnit.MILLISECONDS.toNanos(windowMillis)) {
             return;
         }
@@ -164,7 +164,7 @@ public final class UnclosedGame {
         }
     }
 
-    private static void write() {
+    private static synchronized void write() {
         WAITING.set(false);
         if (!begun) {
             return;
@@ -185,7 +185,7 @@ public final class UnclosedGame {
         }
     }
 
-    static void close() {
+    static synchronized void close() {
         begun = false;
         Path kept = file;
         file = null;
