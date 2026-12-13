@@ -65,6 +65,21 @@ final class AddWideners {
         }
     }
 
+    private void openAccessors(WidenerUses.Openings openings) {
+        for (String opened : openings.classes()) {
+            Class<?> type = this.engine.findLoaded(opened);
+            if (type == null) {
+                try {
+                    type = Class.forName(opened.replace('/', '.'), false, AddWideners.class.getClassLoader());
+                } catch (ClassNotFoundException | LinkageError e) {
+                    LOGGER.info("[Hotwire] {} has no accessor: {}", opened, e.toString());
+                    continue;
+                }
+            }
+            this.openAccessor(type);
+        }
+    }
+
     Optional<String> findWidenerRefusal(ModJar part, @Nullable Path path) {
         Optional<String> agent = AddSupport.findAgentRefusal(part.manifest().name(), this.readJar(path));
         if (agent.isPresent()) {
@@ -129,12 +144,7 @@ final class AddWideners {
         WidenerUses.Openings openings = WidenerUses.findOpenings(loaded, this.engine);
         if (!openings.isEmpty()) {
             Linker.open(openings);
-            for (String opened : openings.classes()) {
-                Class<?> type = this.engine.findLoaded(opened);
-                if (type != null) {
-                    this.openAccessor(type);
-                }
-            }
+            this.openAccessors(openings);
             LOGGER.info("[Hotwire] {}'s update opens {} classes and {} members through the bridge",
                     part.manifest().id(), openings.classes().size(), openings.members().size());
         }
@@ -179,12 +189,7 @@ final class AddWideners {
             WidenerUses.Openings openings = WidenerUses.findOpenings(loaded, this.engine);
             if (!openings.isEmpty()) {
                 Linker.open(openings);
-                for (String opened : openings.classes()) {
-                    Class<?> type = this.engine.findLoaded(opened);
-                    if (type != null) {
-                        this.openAccessor(type);
-                    }
-                }
+                this.openAccessors(openings);
                 LOGGER.info("[Hotwire] {} opens {} loaded classes and {} members for its own code through the bridge",
                         part.manifest().id(), openings.classes().size(), openings.members().size());
             }

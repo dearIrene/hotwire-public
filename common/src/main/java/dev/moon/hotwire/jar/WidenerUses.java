@@ -165,9 +165,26 @@ public final class WidenerUses {
                     || (kind.equals("extendable method")
                             && isShut(game.findModifiers(clause.owner(), tokens.get(3), tokens.get(4)))))) {
                 members.add(clause.owner() + "." + tokens.get(3) + tokens.get(4));
+                addShutTypes(tokens.get(4), game, classes);
             }
         }
         return new Openings(classes, members);
+    }
+
+    private static void addShutTypes(String desc, GameAccess game, Set<String> classes) {
+        List<Type> named = new ArrayList<>();
+        if (desc.startsWith("(")) {
+            named.addAll(List.of(Type.getArgumentTypes(desc)));
+            named.add(Type.getReturnType(desc));
+        } else {
+            named.add(Type.getType(desc));
+        }
+        for (Type one : named) {
+            Type element = one.getSort() == Type.ARRAY ? one.getElementType() : one;
+            if (element.getSort() == Type.OBJECT && !Modifier.isPublic(game.getModifiers(element.getInternalName()))) {
+                classes.add(element.getInternalName());
+            }
+        }
     }
 
     private static boolean isPublicIn(GameAccess game, String owner, String name, String desc) {
