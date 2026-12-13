@@ -179,6 +179,10 @@ public final class FieldReferences {
         }
     }
 
+    public static List<Object> findTakenOutOfComingOn() {
+        return CollectionReferences.findTakenOutOfComingOn();
+    }
+
     public void takeRevealedBy(Collection<String> mods) {
         this.elements.takeRevealed(mods);
     }

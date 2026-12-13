@@ -531,6 +531,10 @@ public final class Tripwire {
         comingOn = Set.copyOf(mods);
     }
 
+    public static Set<String> getComingOn() {
+        return comingOn;
+    }
+
     public static void releaseComingOn() {
         release(comingOn);
     }

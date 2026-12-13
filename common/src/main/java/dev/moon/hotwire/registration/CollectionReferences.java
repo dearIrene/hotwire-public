@@ -40,6 +40,28 @@ final class CollectionReferences implements FixedLists.Walk {
     static final int WRAPPERS_IN = 512;
     private final Map<String, List<Removal>> removals = new HashMap<>();
 
+    private static volatile @Nullable CollectionReferences running;
+
+    public static List<Object> findTakenOutOfComingOn() {
+        CollectionReferences now = running;
+        if (now == null) {
+            return List.of();
+        }
+        List<Object> out = new ArrayList<>();
+        synchronized (now) {
+            for (String mod : Tripwire.getComingOn()) {
+                for (Removal one : now.removals.getOrDefault(mod, List.of())) {
+                    if (one instanceof Removal.InCollection taken) {
+                        out.add(taken.element());
+                    } else if (one instanceof Removal.InList taken) {
+                        out.add(taken.element());
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     private final LazyFields lazyFields = new LazyFields();
 
     private final FixedLists.FirstLists firstLists = new FixedLists.FirstLists();
@@ -99,6 +121,7 @@ final class CollectionReferences implements FixedLists.Walk {
 
     CollectionReferences(StaticRecomputer.Writer writer) {
         this.writer = writer;
+        running = this;
     }
 
     private final MultimapParts multimaps = new MultimapParts();

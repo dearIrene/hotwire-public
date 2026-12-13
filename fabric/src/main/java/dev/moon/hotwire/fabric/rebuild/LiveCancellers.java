@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric.rebuild;
 
 import dev.moon.hotwire.redefine.Tripwire;
+import dev.moon.hotwire.registration.FieldReferences;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.List;
@@ -22,7 +23,7 @@ public final class LiveCancellers {
     public static boolean shouldCancel(List<String> targets, String mixin) {
         boolean before = Tripwire.markHotwireWork(true);
         try {
-            return askRegistrar(targets, mixin) || askEntrypoints(targets, mixin);
+            return askRegistrar(targets, mixin) || askEntrypoints(targets, mixin) || askTakenOut(targets, mixin);
         } finally {
             Tripwire.markHotwireWork(before);
         }
@@ -80,7 +81,27 @@ public final class LiveCancellers {
         return false;
     }
 
+    private static boolean askTakenOut(List<String> targets, String mixin) {
+        for (Object taken : FieldReferences.findTakenOutOfComingOn()) {
+            Method ask = findAsk(taken);
+            try {
+                if (ask != null && Boolean.TRUE.equals(ask.invoke(taken, targets, mixin))) {
+                    return true;
+                }
+            } catch (InvocationTargetException | IllegalAccessException | RuntimeException | LinkageError e) {
+                LOGGER.warn("[Hotwire] a canceller still out could not be asked about {}: {}", mixin, e.toString());
+            }
+        }
+        return false;
+    }
+
     private static @Nullable Method findAsk(Object entry) {
+        for (Class<?> type : entry.getClass().getInterfaces()) {
+            try {
+                return type.getMethod("shouldCancel", List.class, String.class);
+            } catch (NoSuchMethodException none) {
+            }
+        }
         try {
             return entry.getClass().getMethod("shouldCancel", List.class, String.class);
         } catch (NoSuchMethodException none) {
