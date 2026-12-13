@@ -883,6 +883,11 @@ public final class ModAdder {
                 .map(part -> this.scanOwn(part.path()).bytes()).toList(),
                 owner -> {
                     String mod = TripwireSites.findModOfClass(owner);
+
+                    Class<?> loaded = mod == null ? this.engine.findLoaded(owner) : null;
+                    if (loaded != null) {
+                        mod = Owners.findModOrShipper(loaded);
+                    }
                     return mod == null || parts.containsKey(mod) ? null : mod;
                 },
                 mod -> {
