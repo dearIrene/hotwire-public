@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -91,7 +92,7 @@ public final class CrashGuard {
             String decision = GameReports.describeTrace(caught.thrown()).value();
             Runnable tell = () -> LOGGER.error("[Hotwire] {} threw at {} ({}); Hotwire keeps the game going and turns"
                     + " it off", name, caught.site(), caught.mod(), caught.thrown());
-            if (isUnsent(decision, caught.thrown())) {
+            if (isOwnThrow(caught.mod(), isUnsent(decision, caught.thrown()), caught.thrown())) {
                 Telemetry.runUnsent(tell);
             } else {
                 tell.run();
@@ -154,6 +155,27 @@ public final class CrashGuard {
                     place == null ? "" : place.source(), place == null ? 0 : place.line());
         });
         guard = new Guard(made[0], switched, said, installed, runner, offerWanted, unapplied);
+    }
+
+    private static final Map<String, Set<String>> OWN_THROWS = new ConcurrentHashMap<>();
+
+    static boolean isOwnThrow(String mod, boolean unsent, Throwable thrown) {
+        String told = describeThrow(thrown);
+        if (unsent) {
+            OWN_THROWS.computeIfAbsent(mod, id -> ConcurrentHashMap.newKeySet()).add(told);
+            return true;
+        }
+        return OWN_THROWS.getOrDefault(mod, Set.of()).contains(told);
+    }
+
+    private static String describeThrow(Throwable thrown) {
+        Throwable innermost = Causes.findInnermost(thrown);
+        StringBuilder told = new StringBuilder(innermost.getClass().getName());
+        StackTraceElement[] frames = innermost.getStackTrace();
+        for (int at = 0; at < Math.min(3, frames.length); at++) {
+            told.append(" < ").append(frames[at].getClassName()).append('.').append(frames[at].getMethodName());
+        }
+        return told.toString();
     }
 
     static boolean isUnsent(String decision, Throwable thrown) {
