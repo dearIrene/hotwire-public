@@ -205,6 +205,10 @@ public final class OngoingReload {
     // notice must not be removed under any circumstance.
 
     boolean awaitBegun(Minecraft game) {
+        return this.awaitBegun(game, Long.MIN_VALUE);
+    }
+
+    boolean awaitBegun(Minecraft game, long since) {
         List<Run> under = this.running.values().stream().filter(run -> !run.reload.isDone()).toList();
         if (under.isEmpty()) {
             return false;
@@ -216,7 +220,7 @@ public final class OngoingReload {
         if (under.stream().anyMatch(run -> !run.reload.isDone())) {
             LOGGER.warn("[Hotwire] the wait for a reload begun before the hold ran out; it ends with the game drawing");
         }
-        return under.stream().anyMatch(run -> !run.partial);
+        return under.stream().anyMatch(run -> !run.partial && run.began - since >= 0);
     }
 
     CompletableFuture<Void> awaitIdleLater(Minecraft game) {

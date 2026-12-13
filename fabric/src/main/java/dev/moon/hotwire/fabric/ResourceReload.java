@@ -238,13 +238,17 @@ public final class ResourceReload {
     }
 
     public static void reloadBeforeFrame(String why, boolean wordsAlone, List<String> adding) {
+        reloadBeforeFrame(why, wordsAlone, adding, Long.MIN_VALUE);
+    }
+
+    public static void reloadBeforeFrame(String why, boolean wordsAlone, List<String> adding, long since) {
         Minecraft game = Minecraft.getInstance();
         added = List.copyOf(adding);
         if (reloadedWhilePaused) {
             LOGGER.info("[Hotwire] {}: the reload that made the game's objects again brought them", why);
             return;
         }
-        if (GameParts.getOngoingReload().awaitBegun(game)) {
+        if (GameParts.getOngoingReload().awaitBegun(game, since)) {
             LOGGER.info("[Hotwire] {}: a reload already under way brought them", why);
             return;
         }

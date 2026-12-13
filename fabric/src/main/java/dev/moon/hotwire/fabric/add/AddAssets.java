@@ -25,6 +25,8 @@ import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import org.jspecify.annotations.Nullable;
 
 public final class AddAssets {
+    private static volatile long packsOpened = Long.MIN_VALUE;
+
     private AddAssets() {
     }
 
@@ -42,10 +44,11 @@ public final class AddAssets {
                 && parts.stream().noneMatch(part -> GameRegistrations.getJournal()
                         .countByKind(part.jar().manifest().id()).containsKey("resource reloader"));
         List<String> ids = shipping.stream().map(part -> part.jar().manifest().id()).toList();
-        ResourceReload.reloadBeforeFrame(ids + " bring assets", wordsAlone, ids);
+        ResourceReload.reloadBeforeFrame(ids + " bring assets", wordsAlone, ids, packsOpened);
     }
 
     static void openPacks(Collection<ModAdder.Part> parts) {
+        packsOpened = System.nanoTime();
         if (parts.stream().noneMatch(part -> ZipBytes.shipsAssets(part.path()))
                 || !(Minecraft.getInstance().getResourceManager() instanceof ReloadableResourceManager manager)) {
             return;
