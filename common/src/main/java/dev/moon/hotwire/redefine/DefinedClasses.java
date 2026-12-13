@@ -146,8 +146,14 @@ final class DefinedClasses {
                     this.lengths[row] = -1;
                 }
             }
-            LOGGER.warn("[Hotwire] the classes defined from now on are not kept: their file could not be written, so"
-                    + " a class the JVM will not give back cannot be switched", e);
+
+            if (e instanceof IOException) {
+                LOGGER.info("[Hotwire] the classes defined from now on are not kept: their file could not be written"
+                        + " ({}), so a class the JVM will not give back cannot be switched", e.toString());
+            } else {
+                LOGGER.warn("[Hotwire] the classes defined from now on are not kept: their file could not be written,"
+                        + " so a class the JVM will not give back cannot be switched", e);
+            }
             return false;
         } finally {
             this.writing = false;

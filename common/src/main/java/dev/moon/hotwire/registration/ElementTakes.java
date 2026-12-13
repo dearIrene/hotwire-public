@@ -451,7 +451,9 @@ final class ElementTakes {
                     fixed.add(container);
                 }
                 StackTraceElement top = e.getStackTrace().length == 0 ? null : e.getStackTrace()[0];
-                unchangedKinds.add(top == null ? e.toString() : top.getClassName());
+
+                unchangedKinds.add((top == null ? e.toString() : top.getClassName()) + " (" + describe(container)
+                        + " from " + reachedFrom.apply(container) + ", " + owner + "'s)");
             } catch (RuntimeException e) {
                 failed++;
                 if (first == null) {

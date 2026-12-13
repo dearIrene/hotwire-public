@@ -14,6 +14,7 @@ import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.redefine.SidecarReflection;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.Owners;
+import dev.moon.hotwire.report.ActionJournal;
 import dev.moon.hotwire.report.ThreadFrames;
 import dev.moon.hotwire.switching.OffChecker;
 import dev.moon.hotwire.ui.Lang;
@@ -90,6 +91,12 @@ final class OffCodeNotice {
         JvmParts parts = engine.findParts();
         if (parts != null) {
             parts.runner().takeStillCalled(mod, first);
+        }
+
+        if (ran && ActionJournal.get().isChangeUnderWay()) {
+            LOGGER.info("[Hotwire] {}'s code ran while a change was still under way: {}", mod,
+                    String.join(" < ", first));
+            return;
         }
         Object watch = Tripwire.findWatch(mod);
         if (ran && !this.hasRunAgain(mod, watch)) {

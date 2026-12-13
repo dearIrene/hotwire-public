@@ -1,8 +1,10 @@
 package dev.moon.hotwire.fabric.registration;
 
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
+import dev.moon.hotwire.report.ActionJournal;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
@@ -36,11 +38,18 @@ public final class OffModClose {
                     quiet = working || (game.isAlive() && game.getState() == Thread.State.RUNNABLE) ? 0 : quiet + 100;
                     Thread.sleep(100);
                 }
-                LOGGER.warn("[Hotwire] the game was told to stop {} s ago, yet {} keep it up: it exits now",
-                        EXIT_AFTER_MILLIS / 1000, Thread.getAllStackTraces().keySet().stream()
-                                .filter(thread -> !thread.isDaemon() && thread.isAlive()
-                                        && !thread.getName().equals("DestroyJavaVM"))
-                                .map(Thread::getName).toList());
+                List<String> keeping = Thread.getAllStackTraces().keySet().stream()
+                        .filter(thread -> !thread.isDaemon() && thread.isAlive()
+                                && !thread.getName().equals("DestroyJavaVM"))
+                        .map(Thread::getName).toList();
+
+                if (ActionJournal.get().getLastChange().isEmpty()) {
+                    LOGGER.info("[Hotwire] the game was told to stop {} s ago, yet {} keep it up: it exits now",
+                            EXIT_AFTER_MILLIS / 1000, keeping);
+                } else {
+                    LOGGER.warn("[Hotwire] the game was told to stop {} s ago, yet {} keep it up: it exits now",
+                            EXIT_AFTER_MILLIS / 1000, keeping);
+                }
 
                 if (!isExiting()) {
                     Thread exit = new Thread(() -> System.exit(0), "hotwire-close-exit");
