@@ -253,6 +253,7 @@ public final class DisabledMods {
                         .append(e.getMessage());
             }
         }
+        LastingMods.sync();
         if (!failed.isEmpty()) {
             String said = Lang.get("hotwire.switch.kept_off_failed", failed);
             Games.getNow().runOnGame(() -> this.say.accept(said, true));

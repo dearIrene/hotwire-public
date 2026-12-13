@@ -79,6 +79,7 @@ final class ModDeletes {
         this.dropChanges(id);
         this.installed.onDeleted(id);
         GameLog.LOGGER.info("[Hotwire] {} is deleted: {} went to {}", id, jar.getFileName(), where);
+        LastingMods.sync();
         return "";
     }
 

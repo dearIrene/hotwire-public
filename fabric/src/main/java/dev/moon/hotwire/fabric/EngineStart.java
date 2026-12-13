@@ -14,6 +14,7 @@ import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.engine.InstalledMods;
 import dev.moon.hotwire.engine.InstanceFolder;
 import dev.moon.hotwire.engine.JvmParts;
+import dev.moon.hotwire.engine.LastingMods;
 import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.engine.ModTripwire;
@@ -89,6 +90,7 @@ import dev.moon.hotwire.registration.OneConfigSaves;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.QuietThreads;
 import dev.moon.hotwire.registration.StaticCopies;
+import dev.moon.hotwire.report.ActionJournal;
 import dev.moon.hotwire.report.GameReports;
 import dev.moon.hotwire.report.HotwireLog;
 import dev.moon.hotwire.report.LoggedFaults;
@@ -464,6 +466,8 @@ final class EngineStart {
         GameReports reports = new GameReports(installed::nameOf, new MachineDetails());
         UpdateFolders folders = InstanceFolder.findUpdateFolders(ModsFolder.find(loader));
         UpdateQueue queue = new UpdateQueue(folders.queueFile());
+        LastingMods.open(ModsFolder.find(loader));
+        ActionJournal.setAfterChange(LastingMods::syncSoon);
         SwitchHistory.open(loader.getConfigDir().resolve("hotwire/history.json"));
         BestTimes.open(loader.getConfigDir().resolve("hotwire/records.txt"));
         BestTimes.listen(beaten -> {

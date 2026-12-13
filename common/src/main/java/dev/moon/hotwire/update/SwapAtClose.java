@@ -164,7 +164,7 @@ public final class SwapAtClose {
         }
         entries.forEach(entry -> this.queue.markPlacedEarly(entry.modId()));
         try {
-            JarSwapper.swap(this.queue, this.folders.mods(), this.folders.replaced());
+            JarSwapper.swap(this.queue, JarSwapper.findLasting(this.folders.mods()), this.folders.replaced());
             LOGGER.info("[Hotwire] {} queued mods went into the mods folder now, for the next start", entries.size());
         } catch (IOException | RuntimeException e) {
             LOGGER.error("[Hotwire] the queued mods could not go into the mods folder now; they wait for the close", e);
@@ -183,8 +183,8 @@ public final class SwapAtClose {
                 return;
             }
             try {
-                JarSwapper.swap(this.queue, this.folders.mods(), this.folders.replaced());
-                JarSwapper.revert(this.queue, this.folders.mods(), this.folders.replaced());
+                JarSwapper.swap(this.queue, JarSwapper.findLasting(this.folders.mods()), this.folders.replaced());
+                JarSwapper.revert(this.queue, JarSwapper.findLasting(this.folders.mods()), this.folders.replaced());
                 LOGGER.info("[Hotwire] the queued jars were put in place as the game closed");
             } catch (IOException | RuntimeException e) {
                 LOGGER.error("[Hotwire] the queued jars could not be put in place as the game closed", e);

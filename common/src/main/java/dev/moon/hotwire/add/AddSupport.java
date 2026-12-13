@@ -3,6 +3,7 @@ package dev.moon.hotwire.add;
 import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.engine.InstalledMods;
+import dev.moon.hotwire.engine.LastingMods;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.jar.JarLookup;
@@ -241,6 +242,7 @@ public final class AddSupport implements ModAdder.Engine {
             this.queue.addApplied(new UpdateQueue.AppliedJar(manifest.id(), manifest.name(), "", manifest.version(),
                     String.valueOf(target.getFileName()), hash, "", System.currentTimeMillis(), mods.toString()));
             this.installed.onMoved(manifest.id(), target);
+            LastingMods.sync();
             return " Its jar was copied into your mods folder, so it starts with the game too; undo that from Pending"
                     + " tasks.";
         } catch (IOException | ModJarException e) {
@@ -264,6 +266,7 @@ public final class AddSupport implements ModAdder.Engine {
             String made = this.copiedSha.get(id);
             if (Files.isRegularFile(file) && (made == null || FileHashes.findSha256(file).equals(made))) {
                 Files.delete(file);
+                LastingMods.sync();
             }
             this.copied.remove(id);
             this.copiedSha.remove(id);

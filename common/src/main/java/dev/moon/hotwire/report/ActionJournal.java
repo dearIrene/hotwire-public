@@ -28,6 +28,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class ActionJournal {
+    private static volatile Runnable afterChange = () -> { };
+
+    public static void setAfterChange(Runnable then) {
+        afterChange = then;
+    }
+
     public static final String FILE = "journal.txt";
     private static final long SLOW_NANOS = 10_000_000_000L;
     public static final String LAST = "previous-journal.txt";
@@ -340,6 +346,7 @@ public final class ActionJournal {
             if (CHANGES.contains(this.action) && outcome != Outcome.REFUSED && outcome != Outcome.QUEUED) {
                 ActionJournal.this.lastChangeEnded = ActionJournal.this.clock.getAsLong();
                 ActionJournal.this.lastChange = toWord(this.action) + " " + this.target;
+                afterChange.run();
             }
         }
 

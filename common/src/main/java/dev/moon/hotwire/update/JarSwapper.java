@@ -55,30 +55,37 @@ public final class JarSwapper {
             game.get().onExit().join();
         }
         UpdateQueue queue = new UpdateQueue(queueFile);
-        print("the game ended; " + queue.getEntries().size() + " queued for " + mods);
-        boolean isStuck = swap(queue, mods, replaced);
+        print("the game ended; " + queue.getEntries().size() + " queued for " + findLasting(mods));
+        boolean isStuck = swap(queue, findLasting(mods), replaced);
         for (int tried = 1; isStuck && tried < MOVE_TRIES; tried++) {
             Thread.sleep(1000);
-            isStuck = swap(queue, mods, replaced);
+            isStuck = swap(queue, findLasting(mods), replaced);
         }
         if (isStuck) {
             print("the jars could not be moved after " + MOVE_TRIES + " tries");
         }
         print(queue.getEntries().size() + " still queued");
-        boolean revertsLeft = revert(queue, mods, replaced);
+        boolean revertsLeft = revert(queue, findLasting(mods), replaced);
         for (int tried = 1; revertsLeft && tried < MOVE_TRIES; tried++) {
             Thread.sleep(1000);
-            revertsLeft = revert(queue, mods, replaced);
+            revertsLeft = revert(queue, findLasting(mods), replaced);
         }
-        boolean inUseLeft = moveInUse(queue, mods, replaced);
+        boolean inUseLeft = moveInUse(queue, findLasting(mods), replaced);
         for (int tried = 1; inUseLeft && tried < MOVE_TRIES; tried++) {
             Thread.sleep(1000);
-            inUseLeft = moveInUse(queue, mods, replaced);
+            inUseLeft = moveInUse(queue, findLasting(mods), replaced);
         }
 
         if (queue.getEntries().isEmpty() && !queue.isUnread()) {
             PendingChanges.clean(Path.of(folders.get(3)), Set.of());
         }
+    }
+
+    public static Path findLasting(Path mods) {
+        Path game = mods.toAbsolutePath().normalize().getParent();
+        Path instance = game == null ? null : game.getParent();
+        Path kept = instance == null ? null : instance.resolve("original_mods");
+        return kept != null && Files.isDirectory(kept) ? kept : mods;
     }
 
     static boolean swap(UpdateQueue queue, Path mods, Path replaced) throws IOException {
