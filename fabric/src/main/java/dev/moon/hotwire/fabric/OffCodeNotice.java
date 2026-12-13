@@ -98,6 +98,13 @@ final class OffCodeNotice {
                     String.join(" < ", first));
             return;
         }
+        String shared = ran ? findSharedByName(first) : null;
+        if (shared != null) {
+            LOGGER.info("[Hotwire] {} is off and {} of its jar ran for another mod: another jar carries that class"
+                    + " too, and the game loads one copy for both", mod, shared);
+            return;
+        }
+        String user = findUser(engine, installed, mod, first);
         Object watch = Tripwire.findWatch(mod);
         if (ran && !this.hasRunAgain(mod, watch)) {
             return;
@@ -107,6 +114,9 @@ final class OffCodeNotice {
         }
         if (ran && OffChecker.isKeepingContent(mod)) {
             LOGGER.info("[Hotwire] {} is off but its content is still in the game, so its code ran: {}", mod,
+                    String.join(" < ", first));
+        } else if (ran && user != null) {
+            LOGGER.info("[Hotwire] {} is off, and {}, which is on, still calls it: {}", mod, user,
                     String.join(" < ", first));
         } else if (ran) {
             LOGGER.warn("[Hotwire] {} is off, yet its code ran: {}", mod, String.join(" < ", first),
@@ -121,7 +131,6 @@ final class OffCodeNotice {
                     String.join(" < ", first));
         }
 
-        String user = findUser(engine, installed, mod, first);
         SeenUses seen = ModPolicy.getSeenUses();
         if (user != null && seen != null) {
             if (seen.add(user, mod)) {
@@ -149,6 +158,34 @@ final class OffCodeNotice {
         Long last = this.toldName.put(shown, System.nanoTime());
         if (last == null || System.nanoTime() - last > TOLD_APART) {
             engine.showMessage(Lang.get("hotwire.off_code.ran", shown, clears), true);
+        }
+    }
+
+    static @Nullable String findSharedByName(List<String> frames) {
+        if (frames.isEmpty()) {
+            return null;
+        }
+        String frame = frames.getFirst();
+        int paren = frame.indexOf('(');
+        String method = paren < 0 ? frame : frame.substring(0, paren);
+        int slash = method.lastIndexOf('/');
+        int dot = method.lastIndexOf('.');
+        if (dot <= slash) {
+            return null;
+        }
+        String name = method.substring(slash + 1, dot);
+        try {
+            java.util.Enumeration<java.net.URL> copies = OffCodeNotice.class.getClassLoader()
+                    .getResources(name.replace('.', '/') + ".class");
+            Set<String> jars = new java.util.HashSet<>();
+            while (copies.hasMoreElements()) {
+                String at = copies.nextElement().toString();
+                int inside = at.lastIndexOf('!');
+                jars.add(inside < 0 ? at : at.substring(0, inside));
+            }
+            return jars.size() > 1 ? name : null;
+        } catch (java.io.IOException | RuntimeException e) {
+            return null;
         }
     }
 
