@@ -106,6 +106,7 @@ public final class FrameRecovery {
     public static void end(Minecraft game) {
         RenderSystem.getModelViewStack().clear();
         try {
+            Frames.resetStaged(game);
             Frames.endOnSurface(game);
         } catch (RuntimeException e) {
             LOGGER.warn("[Hotwire] the frame the crash net kept could not be ended", e);
