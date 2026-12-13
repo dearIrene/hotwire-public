@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 public final class LiveCancellers {
     private static final Logger LOGGER = LoggerFactory.getLogger(LiveCancellers.class);
     private static final String REGISTRAR = "com.bawnorton.mixinsquared.canceller.MixinCancellerRegistrar";
+    private static volatile boolean toldUnknown;
 
     private LiveCancellers() {
     }
@@ -29,9 +30,26 @@ public final class LiveCancellers {
 
     private static boolean askRegistrar(List<String> targets, String mixin) {
         try {
-            Method ask = Class.forName(REGISTRAR, true, LiveCancellers.class.getClassLoader())
-                    .getMethod("shouldCancel", List.class, String.class, Consumer.class);
-            return Boolean.TRUE.equals(ask.invoke(null, targets, mixin, (Consumer<String>) name -> { }));
+            for (Method ask : Class.forName(REGISTRAR, true, LiveCancellers.class.getClassLoader()).getMethods()) {
+                if (!ask.getName().equals("shouldCancel")) {
+                    continue;
+                }
+                Class<?>[] takes = ask.getParameterTypes();
+                if (takes.length == 2 && takes[0] == List.class && takes[1] == String.class) {
+                    return Boolean.TRUE.equals(ask.invoke(null, targets, mixin));
+                }
+                if (takes.length == 3 && takes[0] == List.class && takes[1] == String.class
+                        && takes[2] == Consumer.class) {
+                    return Boolean.TRUE.equals(ask.invoke(null, targets, mixin, (Consumer<String>) name -> { }));
+                }
+            }
+
+            if (!toldUnknown) {
+                toldUnknown = true;
+                LOGGER.warn("[Hotwire] MixinSquared's cancellers cannot be asked: its registrar has no shouldCancel"
+                        + " Hotwire knows");
+            }
+            return false;
         } catch (ClassNotFoundException absent) {
             return false;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
