@@ -43,18 +43,15 @@ public final class OpenRegistries implements AutoCloseable {
     private static List<Registry<? extends Registry<?>>> findRoots() {
         List<Registry<? extends Registry<?>>> roots = new ArrayList<>();
         roots.add(BuiltInRegistries.REGISTRY);
-        Object client = CLIENT_ROOT;
-        if (client instanceof Registry<?> registry) {
+        if (findClientRoot() instanceof Registry<?> registry) {
             roots.add((Registry<? extends Registry<?>>) registry);
         }
         return roots;
     }
 
-    private static final @Nullable Object CLIENT_ROOT = findClientRoot();
-
     private static @Nullable Object findClientRoot() {
         try {
-            return Class.forName("net.minecraft.client.core.registries.BuiltInClientRegistries", true,
+            return Class.forName("net.minecraft.client.core.registries.BuiltInClientRegistries", false,
                     OpenRegistries.class.getClassLoader()).getField("REGISTRY").get(null);
         } catch (ReflectiveOperationException | LinkageError e) {
             return null;
@@ -87,6 +84,7 @@ public final class OpenRegistries implements AutoCloseable {
                 open.opened.add(mapped);
             }
         }
+        LOGGER.debug("[Hotwire] {} of {} registries opened", open.opened.size(), all.size());
         return open;
     }
 
@@ -96,8 +94,10 @@ public final class OpenRegistries implements AutoCloseable {
             return;
         }
         this.closed = true;
+        boolean last;
         synchronized (OpenRegistries.class) {
             depth--;
+            last = depth == 0;
         }
         List<String> grew = new ArrayList<>();
         for (MappedRegistry<?> registry : this.opened) {
@@ -122,7 +122,9 @@ public final class OpenRegistries implements AutoCloseable {
         }
 
         List<Registry<?>> now = new ArrayList<>();
-        findRoots().forEach(root -> root.forEach(now::add));
+        if (last) {
+            findRoots().forEach(root -> root.forEach(now::add));
+        }
         for (Registry<?> registry : now) {
             if (registry instanceof MappedRegistry<?> made && !this.sizes.containsKey(made)
                     && !((MappedRegistryAccessor) made).hotwire$isFrozen()) {
