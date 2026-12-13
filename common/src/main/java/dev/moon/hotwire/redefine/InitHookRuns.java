@@ -188,6 +188,9 @@ public final class InitHookRuns {
         Map<Class<?>, List<Object>> objects = new LinkedHashMap<>();
         for (Class<?> type : order) {
             List<Object> ofType = findObjectsOf(type, made);
+            if (ofType.isEmpty()) {
+                ofType = findObjectsOf(type, Games.getNow().findHeldByPlayer());
+            }
             objects.put(type, ofType);
             failed += run(type, Objects.requireNonNull(hooked.get(type)), ofType, true);
         }

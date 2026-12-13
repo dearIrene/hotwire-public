@@ -426,6 +426,12 @@ public final class GameClasses implements SwitchApplier.Game {
         return found;
     }
 
+    public static List<Object> findHeldByPlayer() {
+        Object player = Minecraft.getInstance().player;
+        return player == null ? List.of() : Fields.findBelow(player, 2,
+                type -> GameNames.isGame(type.getName()) && !isWorldRoot(type));
+    }
+
     private static boolean isWorldRoot(Class<?> type) {
         return isBelow(type, WORLD_ROOTS);
     }
