@@ -48,6 +48,11 @@ public final class MixinCopy implements AutoCloseable {
         }
     }
 
+    private static final String REFUSED_PREFIX = "Failed to select mixin config: ";
+    private static final ThreadLocal<@Nullable String> REFUSED_CONFIG = new ThreadLocal<>();
+
+    private volatile boolean coldOnly;
+
     private record Copy(URLClassLoader loader, Function<Object[], Object[]> mixer, Runnable reset) {
     }
 
@@ -214,7 +219,7 @@ public final class MixinCopy implements AutoCloseable {
         return known;
     }
 
-    static final int ENTRY_FORMAT = 1;
+    static final int ENTRY_FORMAT = 2;
 
     static boolean isEntryCode(String name) {
         return name.startsWith("dev/moon/hotwire/mixin_copy/") || name.startsWith("dev/moon/hotwire/cache/")
@@ -356,7 +361,7 @@ public final class MixinCopy implements AutoCloseable {
             Copy copy;
             synchronized (BOOTING) {
                 opened = this.generation;
-                copy = this.reusable.isEmpty() ? null : this.reusable.removeLast();
+                copy = this.coldOnly || this.reusable.isEmpty() ? null : this.reusable.removeLast();
             }
             copy = copy == null ? null : this.reset(copy);
             boolean reused = copy != null;
@@ -365,8 +370,25 @@ public final class MixinCopy implements AutoCloseable {
                 copy = this.open();
             }
             long loaded = System.nanoTime();
+            REFUSED_CONFIG.remove();
             Object[] answer = this.mixIn(copy, targets, classes, resources, configs, stop);
-            this.giveBack(copy, opened);
+            String refused = REFUSED_CONFIG.get();
+            REFUSED_CONFIG.remove();
+            if (reused && refused != null) {
+                LOGGER.info("[Hotwire] Mixin's reused copy refused a config ({}); a fresh copy mixes instead, and"
+                        + " each mix from now on", refused);
+                this.coldOnly = true;
+                this.discard(copy);
+                copy = this.open();
+                reused = false;
+                answer = this.mixIn(copy, targets, classes, resources, configs, stop);
+                REFUSED_CONFIG.remove();
+            }
+            if (this.coldOnly) {
+                this.discard(copy);
+            } else {
+                this.giveBack(copy, opened);
+            }
             @SuppressWarnings("unchecked")
             Map<String, byte[]> mixed = Map.copyOf((Map<String, byte[]>) answer[0]);
             long[] stages = (long[]) answer[1];
@@ -514,11 +536,10 @@ public final class MixinCopy implements AutoCloseable {
     }
 
     private static void log(String level, String message) {
-        if (level.equals("WARN") || level.equals("INFO")) {
-            LOGGER.info("[Hotwire] Mixin's copy, {}: {}", level, message);
-        } else {
-            LOGGER.error("[Hotwire] Mixin's copy, {}: {}", level, message);
+        if (message.startsWith(REFUSED_PREFIX)) {
+            REFUSED_CONFIG.set(message.substring(REFUSED_PREFIX.length()));
         }
+        LOGGER.info("[Hotwire] Mixin's copy, {}: {}", level, message);
     }
 
     private Copy open() throws MixinCopyException {
