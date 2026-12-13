@@ -527,6 +527,12 @@ final class ElementTakes {
 
     @SuppressWarnings("ReferenceEquality")
     static void takeOrUnwrapInList(List<Object> items, Object item, String mod, List<Removal> out) {
+        if (mod.equals(Owners.findModOrShipper(items.getClass()))) {
+            LOGGER.debug("[Hotwire] {} stays in {}'s own {}: the list goes with the mod", item.getClass().getName(),
+                    mod, items.getClass().getName());
+            return;
+        }
+
         Object inner = isByPlace(items) ? findWrappedValue(item, mod) : null;
         if (inner == null) {
             takeFromList(items, item, out);
