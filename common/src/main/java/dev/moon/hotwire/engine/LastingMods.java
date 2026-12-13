@@ -36,6 +36,18 @@ public final class LastingMods {
         }
     }
 
+    public static boolean isOutOfReach(Path mods) {
+        if (find(mods) != null) {
+            return false;
+        }
+        try {
+            Class.forName("com.moulberry.pandora.LaunchWrapper", false, ClassLoader.getSystemClassLoader());
+            return true;
+        } catch (ClassNotFoundException | LinkageError e) {
+            return false;
+        }
+    }
+
     static @Nullable Path find(Path mods) {
         Path kept = JarSwapper.findLasting(mods);
         return !kept.equals(mods) && Files.isWritable(kept) ? kept : null;

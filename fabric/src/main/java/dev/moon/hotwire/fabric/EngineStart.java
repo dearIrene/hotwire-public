@@ -132,6 +132,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -467,7 +468,19 @@ final class EngineStart {
         UpdateFolders folders = InstanceFolder.findUpdateFolders(ModsFolder.find(loader));
         UpdateQueue queue = new UpdateQueue(folders.queueFile());
         LastingMods.open(ModsFolder.find(loader));
-        ActionJournal.setAfterChange(LastingMods::syncSoon);
+        if (LastingMods.isOutOfReach(ModsFolder.find(loader))) {
+            LOGGER.info("[Hotwire] the launcher resets the mods folder as the game closes, where the game cannot"
+                    + " reach: changes to mods last for this session");
+            settings.setOffsCannotLast();
+            AtomicBoolean said = new AtomicBoolean();
+            ActionJournal.setAfterChange(() -> {
+                if (said.compareAndSet(false, true)) {
+                    Notices.show("Hotwire", Lang.get("hotwire.notice.folder_resets"));
+                }
+            });
+        } else {
+            ActionJournal.setAfterChange(LastingMods::syncSoon);
+        }
         SwitchHistory.open(loader.getConfigDir().resolve("hotwire/history.json"));
         BestTimes.open(loader.getConfigDir().resolve("hotwire/records.txt"));
         BestTimes.listen(beaten -> {

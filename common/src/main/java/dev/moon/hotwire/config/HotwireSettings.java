@@ -254,6 +254,7 @@ public final class HotwireSettings {
     private volatile String answersWritten = "";
     private volatile InWorld inWorld;
     private volatile OffLasts offLasts;
+    private volatile boolean offsCannotLast;
     private volatile NestedJars nestedJars;
     private volatile PauseGame pauseGame;
     private volatile KeyAlert keyAlert;
@@ -381,7 +382,11 @@ public final class HotwireSettings {
     }
 
     public OffLasts getOffLasts() {
-        return this.offLasts;
+        return this.offsCannotLast ? OffLasts.SESSION : this.offLasts;
+    }
+
+    public void setOffsCannotLast() {
+        this.offsCannotLast = true;
     }
 
     public NestedJars getNestedJars() {
@@ -690,8 +695,11 @@ public final class HotwireSettings {
                 new SettingsSection(Lang.get("hotwire.settings.section.switching"), List.of(
                         makeOption(ADD_PROMPT, "hotwire.settings.add_prompt", ADD_PROMPT_CHOICES, ADD_PROMPT_ORDER,
                                 this.addPrompt),
-                        makeOption(OFF_LASTS, "hotwire.settings.off_lasts", OFF_LASTS_CHOICES, OFF_LASTS_ORDER,
-                                this.offLasts),
+                        this.offsCannotLast ? new SettingOption(OFF_LASTS, Lang.get("hotwire.settings.off_lasts"),
+                                List.of(new SettingOption.Choice(Lang.get("hotwire.settings.off_lasts.session"),
+                                        Lang.get("hotwire.settings.off_lasts.locked.note"))), 0)
+                                : makeOption(OFF_LASTS, "hotwire.settings.off_lasts", OFF_LASTS_CHOICES,
+                                        OFF_LASTS_ORDER, this.offLasts),
                         makeOption(IN_WORLD, "hotwire.settings.in_world", IN_WORLD_CHOICES, IN_WORLD_ORDER,
                                 this.inWorld),
                         makeOption(NESTED_JARS, "hotwire.settings.nested", NESTED_CHOICES, NESTED_ORDER,
@@ -758,7 +766,8 @@ public final class HotwireSettings {
 
     public void choose(String option, int choice) {
         InWorld world = IN_WORLD.equals(option) ? pick(IN_WORLD_ORDER, choice, this.inWorld) : this.inWorld;
-        OffLasts lasts = OFF_LASTS.equals(option) ? pick(OFF_LASTS_ORDER, choice, this.offLasts) : this.offLasts;
+        OffLasts lasts = OFF_LASTS.equals(option) && !this.offsCannotLast
+                ? pick(OFF_LASTS_ORDER, choice, this.offLasts) : this.offLasts;
         NestedJars nested = NESTED_JARS.equals(option) ? pick(NESTED_ORDER, choice, this.nestedJars) : this.nestedJars;
         PauseGame pause = PAUSE_GAME.equals(option) ? pick(PAUSE_ORDER, choice, this.pauseGame) : this.pauseGame;
         KeyAlert alert = KEY_ALERT.equals(option) ? pick(KEY_ALERT_ORDER, choice, this.keyAlert) : this.keyAlert;
