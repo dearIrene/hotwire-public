@@ -141,8 +141,14 @@ public final class SwapAtClose {
                 } catch (IOException e) {
                     said = "nothing that could be read";
                 }
-                LOGGER.warn("[Hotwire] the swapper ended at once (exit {}, saying {}); queued updates go in as the"
-                        + " game closes", swapper.exitValue(), new Telemetry.Plain(said));
+
+                if (File.separatorChar == '\\') {
+                    LOGGER.warn("[Hotwire] the swapper ended at once (exit {}, saying {}); queued updates go in as"
+                            + " the game closes", swapper.exitValue(), new Telemetry.Plain(said));
+                } else {
+                    LOGGER.info("[Hotwire] the swapper ended at once (exit {}, saying {}); queued updates go in as"
+                            + " the game closes", swapper.exitValue(), said);
+                }
                 this.swapInProcess();
                 return;
             }

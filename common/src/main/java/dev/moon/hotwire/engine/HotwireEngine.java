@@ -241,8 +241,14 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         if (problems.isEmpty() && missed.isEmpty()) {
             return;
         }
-        LOGGER.warn("[Hotwire] the last close did not put everything in place: {}; never tried: {}; its log ended: {}",
-                problems, missed, new Telemetry.Plain(String.valueOf(lastLine)));
+
+        if (problems.isEmpty()) {
+            LOGGER.info("[Hotwire] the last close did not put everything in place: never tried: {}; its log ended: {}",
+                    missed, lastLine);
+        } else {
+            LOGGER.warn("[Hotwire] the last close did not put everything in place: {}; never tried: {}; its log"
+                    + " ended: {}", problems, missed, new Telemetry.Plain(String.valueOf(lastLine)));
+        }
         String what = missed.isEmpty() ? Lang.get("hotwire.swap.failed_detail")
                 : Lang.get("hotwire.swap.missed_detail", String.join(", ", missed));
         Notices.show(Notice.ofBad(Lang.get("hotwire.swap.failed_title"), what));
