@@ -384,11 +384,6 @@ public final class GameSide implements Game {
     }
 
     @Override
-    public List<Object> findHeldByPlayer() {
-        return GameClasses.findHeldByPlayer();
-    }
-
-    @Override
     public Set<String> getStartupMethods(String className) {
         return GameClasses.getStartupMethods(className);
     }

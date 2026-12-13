@@ -25,6 +25,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
@@ -33,6 +34,7 @@ import org.slf4j.LoggerFactory;
 public final class InitHookRuns {
     private static final Logger LOGGER = LoggerFactory.getLogger(InitHookRuns.class);
     private static volatile BooleanSupplier isLaterAllowed = () -> false;
+    private static volatile Supplier<List<Object>> heldByPlayer = List::of;
 
     private static volatile @Nullable List<IntSupplier> waitingLate;
     private static volatile Consumer<Runnable> asAtStart = Runnable::run;
@@ -189,7 +191,7 @@ public final class InitHookRuns {
         for (Class<?> type : order) {
             List<Object> ofType = findObjectsOf(type, made);
             if (ofType.isEmpty()) {
-                ofType = findObjectsOf(type, Games.getNow().findHeldByPlayer());
+                ofType = findObjectsOf(type, heldByPlayer.get());
             }
             objects.put(type, ofType);
             failed += run(type, Objects.requireNonNull(hooked.get(type)), ofType, true);
@@ -339,6 +341,10 @@ public final class InitHookRuns {
 
     public static void catchUpLaterWhile(BooleanSupplier noWorld) {
         isLaterAllowed = noWorld;
+    }
+
+    public static void findHeldByPlayerWith(Supplier<List<Object>> held) {
+        heldByPlayer = held;
     }
 
     public static ConstructedFields.Unmade findUnset(Map<Class<?>, Due> hooked, Predicate<Class<?>> worldObject,

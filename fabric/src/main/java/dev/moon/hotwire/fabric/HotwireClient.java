@@ -9,6 +9,7 @@ import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.fabric.add.LoadStatusViews;
 import dev.moon.hotwire.fabric.add.WorldReopen;
+import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.fabric.registration.EntityAttachments;
 import dev.moon.hotwire.fabric.registration.EventShape;
 import dev.moon.hotwire.fabric.registration.OffModClose;
@@ -186,6 +187,7 @@ public final class HotwireClient implements ClientModInitializer {
         });
 
         InitHookRuns.catchUpLaterWhile(() -> Minecraft.getInstance().level == null);
+        InitHookRuns.findHeldByPlayerWith(GameClasses::findHeldByPlayer);
         DataPackFaults.onStopped(WorldReopen::showStopped);
 
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> LoadStatusViews.release());
