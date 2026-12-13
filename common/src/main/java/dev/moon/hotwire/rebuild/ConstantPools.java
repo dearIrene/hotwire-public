@@ -1,6 +1,7 @@
 package dev.moon.hotwire.rebuild;
 
 import com.google.common.collect.MapMaker;
+import dev.moon.hotwire.telemetry.Telemetry;
 import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -115,7 +116,9 @@ public final class ConstantPools {
                     findOrNull(lookup, pool, "getClassAtIfLoaded0", read.changeReturnType(Class.class),
                             Class.class));
         } catch (ReflectiveOperationException | RuntimeException e) {
-            LOGGER.error("[Hotwire] the JDK will not show classes' constant pools: {}", e.toString());
+            LOGGER.error("[Hotwire] the JDK will not show classes' constant pools: {}", new Telemetry.Plain(
+                    e + " (" + System.getProperty("java.vm.name") + " " + System.getProperty("java.vm.version")
+                    + ")"));
             return null;
         }
     }

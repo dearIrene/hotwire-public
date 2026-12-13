@@ -156,7 +156,7 @@ public final class SodiumSettingsPages {
             manager.getField("CONFIG").set(null, config);
             return true;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            LOGGER.warn("[Hotwire] Sodium's settings stay as they were built: {}", e.toString());
+            LOGGER.warn("[Hotwire] Sodium's settings stay as they were built", e);
             return false;
         }
     }
