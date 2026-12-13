@@ -444,6 +444,10 @@ public final class InitHookRuns {
                         each.accept(object);
                     }
                 }
+            } else if (!FieldSlots.isSetUp(type)) {
+                keys.forEach(key -> InitHookReplay.RUN.add(name + " " + key));
+                LOGGER.info("[Hotwire] {} is not set up yet; its own setup runs the hooks {}", name, keys);
+                return 0;
             } else {
                 MethodHandleProxies.asInterfaceInstance(Runnable.class, side.findStatic(side.lookupClass(),
                         InitHookReplay.ON_CLASS,

@@ -411,7 +411,7 @@ public final class FieldHolders {
 
     static void startStatics(Class<?> target) {
         Holder holder = findHolder(target);
-        if (holder != null) {
+        if (holder != null && FieldSlots.isSetUp(target)) {
             startStatics(holder);
         }
     }
