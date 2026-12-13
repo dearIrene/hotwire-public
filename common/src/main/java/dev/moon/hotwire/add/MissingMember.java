@@ -28,6 +28,8 @@ final class MissingMember {
     private static final Pattern KIND = Pattern.compile(
             "Method '\\S+ ([^\\s(]+)\\.([^.\\s(]+)\\(.*\\)' must be (Interface)?Methodref constant");
 
+    private static final Pattern CLASS_NAME = Pattern.compile("[\\w$./]+");
+
     private MissingMember() {
     }
 
@@ -38,6 +40,11 @@ final class MissingMember {
                 Matcher named = (field ? FIELD : METHOD).matcher(at.getMessage());
                 return named.find() && isMissingFromAll(named.group(1), named.group(2), field, loader,
                         GAME_MEMBER.matcher(named.group(2)).matches() ? type -> false : patched);
+            }
+
+            if ((at instanceof NoClassDefFoundError || at instanceof ClassNotFoundException)
+                    && at.getMessage() != null && CLASS_NAME.matcher(at.getMessage()).matches()) {
+                return loader.getResource(at.getMessage().replace('.', '/') + ".class") == null;
             }
             if (at.getClass() == IncompatibleClassChangeError.class && at.getMessage() != null) {
                 Matcher kind = KIND.matcher(at.getMessage());
