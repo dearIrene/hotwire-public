@@ -69,8 +69,9 @@ How it works:
 - The player only sees it again when Hotwire gets a big update
 - Reading stuff (`getMods`, `getStatus`, the store's pages) doesn't need it
 - Adding a mod from Modrinth is refused until the player accepted it
+- Hotwire can't see your screen, so `accept()` is taken on trust: call it only when the player pressed your accept button
 
-Downloading from Modrinth also needs the warning Hotwire's own store shows before its first download. Same deal, take it as text if your mod has its own store:
+Adding mods and fetching packs from Modrinth also needs the warning Hotwire's own store shows before its first download. Updates of mods the player already has don't, same as Hotwire's own Updates panel. Same deal, take it as text if your mod has its own store:
 
 ```java
 OpeningPrompt warning = api.findDownloadsWarning();   // null once the player read it
@@ -267,7 +268,11 @@ How it works:
 api.getPendingTasks();             // every row of Pending tasks, kind() says what each one is
 api.cancelPendingTask("zoomify");  // false if it couldn't
 api.isAddedThisSession("zoomify");
+api.revertPendingTask("zoomify");      // a REVERTABLE row's kept version goes back in at the close
+api.cleanUpEarlierVersions("");        // deletes kept jars for good, "" for every mod's
 ```
+
+Each row also has the versions and jars it moves, when it was queued and why the last close failed if it did, so you can show "Revert to 1.2.0" like the Pending page does.
 
 ## Following along
 
@@ -283,6 +288,13 @@ heard.remove();                                                     // when you 
 ```
 
 `UNAVAILABLE` means this Java can't change loaded classes so Hotwire won't be ready this session.
+
+```java
+api.findHistory("zoomify");   // its last switches, newest first: off or on, when, why and by whom
+api.getHistory();             // everyone's
+```
+
+When Hotwire switches to a profile itself (before joining a server the profile is for) your listener fires like for any switch, and the newest history entry of the mods it switched says `PROFILE` with the profile's name. A profile you switch to with `planProfile` is your switch: its entries say `MOD` with your mod's name, as `planChange`'s do, and the player is on that profile after it, even when its mods already matched.
 
 A lifecycle listener hears every change from every path, even the player's own clicks on Hotwire's screen:
 
@@ -307,6 +319,57 @@ api.findOwnName(hud.getClass());           // the name in the mod's own jar, sav
 api.findRunningClass("occopy.CopyHud");    // the class it runs as now, empty when it isn't there
 ```
 
-`getRevision()` goes up when a call is added, so if you need a newer one ask `api.hasRevision(2)` first. Revision 2 added `finishOff`, `findDownloadsWarning`, `findOwnName` and `findRunningClass`. Revision 4 added `addJarProcessor`.
+## Hotwire's other pages
+
+The rest of what Hotwire's screen shows, for a page of your own. Every call that changes something waits for the opening prompt like switching does.
+
+```java
+api.getProfiles();                          // name, mods it keeps on, servers, and whether packs and shader follow it
+api.findCurrentProfile();                   // null for none
+api.planProfile("PvP");                     // a ChangePlan like planChange, accept() puts the player on it
+api.saveProfile("PvP");                     // from the mods on now; these answer "" or why not
+api.renameProfile("PvP", "PvP 2");
+api.deleteProfile("PvP 2");
+api.addProfileServer("PvP", "play.example.net");   // "singleplayer" for the player's own worlds
+api.removeProfileServer("PvP", "play.example.net");
+api.setProfileLooks("PvP", true, false);    // resource packs follow it, the shader doesn't
+
+api.getSettings();                          // the Settings page's groups, developer settings left out
+api.chooseSetting(id, 1);                   // by the choice's index, false if it couldn't
+
+api.getPlayers();                           // others in this world and the mods they share
+api.planMatchPlayer(uuid);                  // Match all, as a plan
+api.findDependents("sodium");               // what a pick of it brings along ("picked +2 that need them")
+
+api.getSwitchCache();                       // the Cache page's numbers, empty without a switch cache
+api.fillSwitchCache(true);                  // false pauses
+api.clearSwitchCache();
+```
+
+Show the prompt first, then the choices, then call `skipOnboarding()`. `ModState` also says `crashedOff()` (warn before turning it back on, it may crash again until a restart) and `authors()`, read from the jar so you have them for a mod that's been off since launch.
+
+### Find the broken mod
+
+The search Hotwire's screen runs, for your own page. It's one search at a time and the same one on both, so an answer on either moves it on. Your mod and what it needs stay on through it.
+
+```java
+api.planBrokenModSearch(Set.of("sodium"));  // what it would test, what it leaves out and why, rounds at most
+api.startBrokenModSearch(Set.of("sodium")); // "" once it runs, else why not
+api.addBrokenModListener(() -> redraw());   // on the game's thread, each time it moves
+
+api.findBrokenModSearch().ifPresent(search -> {
+    search.getPhase();         // SWITCHING, ASKING, RESTORING or DONE
+    search.getQuestion();      // while ASKING: why these mods are off, then the question
+    search.answer(true);       // still broken; false for fixed. Not sure yet? Don't answer, the round waits
+    search.getOutcome();       // once DONE: FOUND, TIED, NONE, STOPPED or FAILED
+    search.getEndLines();      // what Hotwire's end says, title first
+    search.leaveOff();         // or turnBackOn(), either ends it; writeReport() for the mod's author
+});
+
+api.findCutOffSearch();        // mods a search left off when the game closed in the middle of it
+api.turnCutOffBackOn();        // or leaveCutOffOff()
+```
+
+`getRevision()` goes up when a call is added, so if you need a newer one ask `api.hasRevision(2)` first. Revision 2 added `finishOff`, `findDownloadsWarning`, `findOwnName` and `findRunningClass`. Revision 4 added everything under Hotwire's other pages, Find the broken mod among them, the history, the pending task details with `revertPendingTask` and `cleanUpEarlierVersions`, and `crashedOff` and `authors` on `ModState`. Revision 5 added `addJarProcessor`.
 
 If something goes wrong on your side `api.writeReport("why")` writes a Hotwire report zip and gives you its path.

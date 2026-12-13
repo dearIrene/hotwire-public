@@ -2,6 +2,7 @@ package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.concurrent.AheadWork;
+import dev.moon.hotwire.jvm.ThreadCost;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.rebuild.TransformerChain;
 import dev.moon.hotwire.redefine.DueCoroutines;
@@ -11,6 +12,7 @@ import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.SaveHooks;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.AsyncLogging;
+import dev.moon.hotwire.registration.CopiedEvents;
 import dev.moon.hotwire.registration.ElementLook;
 import dev.moon.hotwire.registration.FieldReferences;
 import dev.moon.hotwire.registration.Fields;
@@ -112,7 +114,7 @@ public final class SwitchRunner {
 
     @SuppressWarnings("ThreadPriorityCheck")
     private final ExecutorService looking = Executors.newSingleThreadExecutor(
-            Thread.ofPlatform().name("hotwire-look").daemon().priority(Thread.NORM_PRIORITY - 1).factory());
+            Thread.ofPlatform().name("hotwire-look").daemon().priority(Thread.MIN_PRIORITY).factory());
 
     private final AtomicBoolean preloading = new AtomicBoolean();
 
@@ -153,6 +155,11 @@ public final class SwitchRunner {
     private @Nullable String findWhyNextStart(List<String> wired, Map<String, List<String>> content) {
         if (!content.isEmpty()) {
             return "the game's registries hold " + content;
+        }
+        String transforms = TransformerChain.findUnpassable(wired);
+        if (transforms != null) {
+            return "every class the game loads goes through " + transforms + "'s transformer, which only a start"
+                    + " leaves out";
         }
         SwitchTimes.mark("plan: content");
         Map<String, String> inEntities = this.findEntityHolders(wired);
@@ -211,6 +218,7 @@ public final class SwitchRunner {
                     }
                 }),
                 new Step(this.sodiumPages::takeOut, "removals: huds"),
+                new Step(CopiedEvents::takeOut, "removals: events"),
                 new Step(this.units::takeOutNetworkHandlers, "removals: network"),
                 new Step(this.units::takeOutRendererProviders, "removals: renderer providers"),
                 new Step(this.units::takeOutTasks, "removals: tasks"),
@@ -266,6 +274,10 @@ public final class SwitchRunner {
         this.looking.execute(this::forgetClosedWorld);
     }
 
+    public int getWorldsOpened() {
+        return this.worldsOpened.get();
+    }
+
     private void forgetClosedWorld() {
         int opened = this.worldsOpened.get();
         if (opened != this.worldsForgotten && !this.switcher.isBusy()) {
@@ -274,16 +286,28 @@ public final class SwitchRunner {
         }
     }
 
-    public String measureLooks(int times, long gapMillis) throws InterruptedException {
-        List<Long> took = new ArrayList<>();
+    public String measureLooks(int times, long gapMillis, boolean first) throws InterruptedException {
+        List<String> took = new ArrayList<>();
+        List<Long> running = new ArrayList<>();
+        List<Long> made = new ArrayList<>();
+        com.sun.management.ThreadMXBean counts = THREADS instanceof com.sun.management.ThreadMXBean own ? own : null;
         for (int at = 0; at < times; at++) {
             long began = System.nanoTime();
+            long ran = THREADS.getCurrentThreadCpuTime();
+            long allocated = counts == null ? 0 : counts.getCurrentThreadAllocatedBytes();
+            if (first) {
+                ElementLook.forgetWorldLooked();
+            }
             ElementLook.findAheadWhole(this.fieldReferences, List.of(), this.switcher::isOn);
-            took.add((System.nanoTime() - began) / 1_000_000);
+            long cpu = (THREADS.getCurrentThreadCpuTime() - ran) / 1_000_000;
+            long megabytes = counts == null ? -1 : (counts.getCurrentThreadAllocatedBytes() - allocated) >> 20;
+            running.add(cpu);
+            made.add(megabytes);
+            took.add((System.nanoTime() - began) / 1_000_000 + "/" + cpu + " ms " + megabytes + " MB");
             Thread.sleep(gapMillis);
         }
-        List<Long> sorted = took.stream().sorted().toList();
-        return took + ", median " + sorted.get(sorted.size() / 2) + " ms";
+        return took + ", median " + running.stream().sorted().toList().get(times / 2) + " ms running, "
+                + made.stream().sorted().toList().get(times / 2) + " MB allocated";
     }
 
     public void takeStillCalled(String mod, List<String> first) {
@@ -373,19 +397,15 @@ public final class SwitchRunner {
                         + " needs when it is asked");
                 return;
             }
-            long start = System.nanoTime();
-            long ran = THREADS.getCurrentThreadCpuTime();
+            ThreadCost look = new ThreadCost();
             ElementLook.findAheadForAll(this.fieldReferences, this.switcher::isOn);
-            LOGGER.info("[Hotwire] the look ahead for every mod took {} ms, {} ms of it running",
-                    (System.nanoTime() - start) / 1_000_000, (THREADS.getCurrentThreadCpuTime() - ran) / 1_000_000);
-            long pools = System.nanoTime();
+            LOGGER.info("[Hotwire] the look ahead for every mod took {}", look);
+            ThreadCost pools = new ThreadCost();
             int read = this.fieldReferences.readPoolsAhead();
-            LOGGER.info("[Hotwire] what {} loaded classes name was read ahead in {} ms", read,
-                    (System.nanoTime() - pools) / 1_000_000);
-            long owners = System.nanoTime();
+            LOGGER.info("[Hotwire] what {} loaded classes name was read ahead in {}", read, pools);
+            ThreadCost owners = new ThreadCost();
             this.tripwire.findOwnersAhead();
-            LOGGER.info("[Hotwire] whose each loaded class is was asked ahead in {} ms",
-                    (System.nanoTime() - owners) / 1_000_000);
+            LOGGER.info("[Hotwire] whose each loaded class is was asked ahead in {}", owners);
         });
     }
 
@@ -401,11 +421,9 @@ public final class SwitchRunner {
     }
 
     public void prepareLook() {
-        long start = System.nanoTime();
-        long ran = THREADS.getCurrentThreadCpuTime();
+        ThreadCost warm = new ThreadCost();
         ElementLook.prepareAhead(this.fieldReferences, this.switcher::isOn);
-        LOGGER.info("[Hotwire] the look's warm-up took {} ms, {} ms of it running", (System.nanoTime() - start)
-                / 1_000_000, (THREADS.getCurrentThreadCpuTime() - ran) / 1_000_000);
+        LOGGER.info("[Hotwire] the look's warm-up took {}", warm);
     }
 
     public void setAfterOff(Consumer<ModSwitcher.Result> afterOff) {

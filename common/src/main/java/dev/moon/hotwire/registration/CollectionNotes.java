@@ -24,29 +24,31 @@ public final class CollectionNotes {
     private static final Object NOWHERE = new Object();
 
     private static final class Frame {
-        private final Object container;
-        private final @Nullable Note note;
-        private final List<Runnable> before;
-        private final List<Runnable> now;
-        private final boolean fresh;
-        private final long print;
-        private final Origin origin;
-        private final boolean ofWorld;
-        private final Set<String> readers;
+        private Object container = NOWHERE;
+        private @Nullable Note note;
+        private List<Runnable> before = List.of();
+        private final List<Runnable> now = new ArrayList<>();
+        private boolean fresh;
+        private long print;
+        private Origin origin = Origin.NONE;
+        private boolean ofWorld;
+        private Set<String> readers = Set.of();
         private int wrapped;
         private boolean lookedInto;
 
-        private Frame(Object container, @Nullable Note note, List<Runnable> before, List<Runnable> now, boolean fresh,
-                long print, Origin origin, boolean ofWorld, Set<String> readers) {
+        private void set(Object container, @Nullable Note note, List<Runnable> before, boolean fresh, Origin origin,
+                boolean ofWorld, Set<String> readers) {
             this.container = container;
             this.note = note;
             this.before = before;
-            this.now = now;
+            this.now.clear();
             this.fresh = fresh;
-            this.print = print;
+            this.print = Fingerprints.UNKNOWN;
             this.origin = origin;
             this.ofWorld = ofWorld;
             this.readers = readers;
+            this.wrapped = 0;
+            this.lookedInto = false;
         }
     }
 
@@ -61,7 +63,7 @@ public final class CollectionNotes {
                 : this.staticsOrigins.computeIfAbsent(staticsOf, mod -> new Origin(mod, false, null));
     }
 
-    private static final class Note extends WeakReference<Object> {
+    private static final class Note extends WeakIdentityTable.Entry {
         private List<Runnable> takes = List.of();
         private Origin origin;
         private @Nullable Set<String> under;
@@ -89,7 +91,26 @@ public final class CollectionNotes {
         }
     }
 
-    private final Map<Object, Note> notes = new MapMaker().weakKeys().makeMap();
+    private final WeakIdentityTable<Note> notes = new WeakIdentityTable<>();
+
+    private @Nullable Object asked;
+    private @Nullable Note askedNote;
+
+    @SuppressWarnings("ReferenceEquality")
+    private @Nullable Note findNote(Object container) {
+        if (container == this.asked) {
+            return this.askedNote;
+        }
+        Note note = this.notes.get(container);
+        this.asked = container;
+        this.askedNote = note;
+        return note;
+    }
+
+    private void forgetAsked() {
+        this.asked = null;
+        this.askedNote = null;
+    }
 
     private final ReferenceQueue<Object> gone = new ReferenceQueue<>();
 
@@ -113,6 +134,10 @@ public final class CollectionNotes {
     private List<Note> toRead = List.of();
     private final Deque<Frame> open = new ArrayDeque<>();
 
+    private final Deque<Frame> spare = new ArrayDeque<>();
+
+    private final Set<String> filedUnder = new HashSet<>();
+
     private boolean inWorld;
     private int leftUnchanged;
 
@@ -130,6 +155,7 @@ public final class CollectionNotes {
 
     synchronized void startLook(boolean newWorld, long owners, Collection<String> walked, boolean whole) {
         this.looks++;
+        this.forgetAsked();
         Set<String> asked = Set.copyOf(walked);
         if (!asked.equals(this.lookFor)) {
             this.lookFor = asked;
@@ -141,14 +167,14 @@ public final class CollectionNotes {
         this.leftUnchanged = 0;
         this.dropLook();
         if (owners != this.printedUnder) {
-            this.notes.values().forEach(note -> note.print = Fingerprints.UNKNOWN);
+            this.notes.forEach((container, note) -> note.print = Fingerprints.UNKNOWN);
             this.printedUnder = owners;
         }
         if (newWorld) {
             for (Note note : this.order) {
                 Object container = note.findFiled();
                 if (container != null && note.ofWorld) {
-                    this.remove(container, note);
+                    this.remove(note);
                 }
             }
             this.order.removeIf(note -> note.findFiled() == null);
@@ -169,7 +195,7 @@ public final class CollectionNotes {
                 continue;
             }
             if (frame.fresh) {
-                this.remove(frame.container, note);
+                this.remove(note);
             } else {
                 note.takes = frame.before;
             }
@@ -193,20 +219,23 @@ public final class CollectionNotes {
             this.open.push(outer);
             return;
         }
-        Note note = this.notes.get(container);
+        Note note = this.findNote(container);
         boolean fresh = note == null;
         if (note == null && isCollection(container)) {
             note = new Note(container, origin, this.gone);
-            this.notes.put(container, note);
+            this.notes.put(note);
+            this.forgetAsked();
         }
         List<Runnable> before = note == null ? List.of() : note.takes;
-        List<Runnable> now = new ArrayList<>();
+        Frame frame = this.spare.isEmpty() ? new Frame() : this.spare.pop();
+        frame.set(container, note, before, fresh, origin, this.inWorld, readers);
+        List<Runnable> now = frame.now;
 
         boolean anyOff = !before.isEmpty() && !Tripwire.findWatched().isEmpty();
-        for (Runnable take : anyOff ? before : List.<Runnable>of()) {
-            if (take instanceof ElementTakes.NotedTake filed && (filed.candidates() == null
-                    || filed.candidates().stream().anyMatch(Tripwire::isWatched))) {
-                now.add(take);
+        for (int at = 0; anyOff && at < before.size(); at++) {
+            if (before.get(at) instanceof ElementTakes.NotedTake filed && (filed.getCandidates() == null
+                    || filed.getCandidates().stream().anyMatch(Tripwire::isWatched))) {
+                now.add(filed);
             }
         }
         if (note != null) {
@@ -215,9 +244,11 @@ public final class CollectionNotes {
             note.ofWorld |= this.inWorld;
             note.readers = TakeReach.join(note.readers, readers);
         }
-        long print = this.printed == container ? this.printedAs : Fingerprints.of(container);
+
+        frame.print = this.printed == container ? this.printedAs
+                : note == null && !isCollection(container) ? Fingerprints.UNKNOWN : Fingerprints.of(container);
         this.printed = null;
-        this.open.push(new Frame(container, note, before, now, fresh, print, origin, this.inWorld, readers));
+        this.open.push(frame);
     }
 
     @SuppressWarnings("ReferenceEquality")
@@ -236,6 +267,13 @@ public final class CollectionNotes {
         if (frame == this.open.peek()) {
             return;
         }
+        this.close(container, frame, completed);
+
+        frame.set(NOWHERE, null, List.of(), false, Origin.NONE, false, Set.of());
+        this.spare.push(frame);
+    }
+
+    private void close(Object container, Frame frame, boolean completed) {
         Note note = frame.note;
         if (note == null) {
             if (completed && frame.now.isEmpty()) {
@@ -246,18 +284,19 @@ public final class CollectionNotes {
             note.wrapped = frame.wrapped;
             note.lookedInto = frame.lookedInto;
             note.readers = frame.readers;
-            this.notes.put(container, note);
+            this.notes.put(note);
+            this.forgetAsked();
         }
         if (!completed) {
             note.takes = frame.before;
         } else {
+            if (frame.now.isEmpty() && !isCollection(container)) {
+                this.remove(note);
+                return;
+            }
             long now = Fingerprints.of(container);
             note.print = now == frame.print ? now : Fingerprints.UNKNOWN;
             note.printedFor = this.lookFor;
-            if (frame.now.isEmpty() && !isCollection(container)) {
-                this.remove(container, note);
-                return;
-            }
             note.takes = List.copyOf(frame.now);
         }
         if (frame.fresh) {
@@ -265,7 +304,8 @@ public final class CollectionNotes {
             this.pruneOrder();
         }
 
-        Set<String> under = new HashSet<>();
+        Set<String> under = this.filedUnder;
+        under.clear();
         addCandidates(under, note.takes);
         if (!completed) {
             addCandidates(under, frame.now);
@@ -275,8 +315,8 @@ public final class CollectionNotes {
 
     private static void addCandidates(Set<String> under, List<Runnable> takes) {
         for (Runnable take : takes) {
-            if (take instanceof ElementTakes.NotedTake filed && filed.candidates() != null) {
-                under.addAll(filed.candidates());
+            if (take instanceof ElementTakes.NotedTake filed && filed.getCandidates() != null) {
+                under.addAll(filed.getCandidates());
             } else {
                 under.add(ANY);
             }
@@ -321,10 +361,10 @@ public final class CollectionNotes {
             Collection<String> mods, boolean all, boolean reachable, IdentityHashMap<Set<String>, Boolean> uncalled,
             Predicate<String> off) {
         for (Runnable take : takes) {
-            if (all || !(take instanceof ElementTakes.NotedTake filed) || filed.candidates() == null
-                    || !Collections.disjoint(filed.candidates(), mods)) {
-                if (!reachable && take instanceof ElementTakes.NotedTake filed && filed.calledThrough() != null
-                        && uncalled.computeIfAbsent(filed.calledThrough(),
+            if (all || !(take instanceof ElementTakes.NotedTake filed) || filed.getCandidates() == null
+                    || !Collections.disjoint(filed.getCandidates(), mods)) {
+                if (!reachable && take instanceof ElementTakes.NotedTake filed && filed.getCalledThrough() != null
+                        && uncalled.computeIfAbsent(filed.getCalledThrough(),
                                 one -> TakeReach.isCallableOnlyByOff(one, off))) {
                     this.lastLeft++;
                     this.leftIn.add(container);
@@ -346,8 +386,8 @@ public final class CollectionNotes {
             }
             int theirs = 0;
             for (Runnable take : note.takes) {
-                theirs += take instanceof ElementTakes.NotedTake filed && filed.candidates() != null
-                        && !Collections.disjoint(filed.candidates(), mods) ? 1 : 0;
+                theirs += take instanceof ElementTakes.NotedTake filed && filed.getCandidates() != null
+                        && !Collections.disjoint(filed.getCandidates(), mods) ? 1 : 0;
             }
             if (theirs > 0) {
                 counts.put(container, theirs);
@@ -375,10 +415,10 @@ public final class CollectionNotes {
             }
             boolean stillUnread = TakeReach.isAllOff(note.readers, after);
             for (Runnable take : note.takes) {
-                if (take instanceof ElementTakes.NotedTake filed && filed.calledThrough() != null
-                        && TakeReach.isCallableOnlyByOff(filed.calledThrough(), before)
-                        && !(stillUnread && TakeReach.isCallableOnlyByOff(filed.calledThrough(), after))
-                        && (filed.candidates() == null || filed.candidates().stream().anyMatch(after))) {
+                if (take instanceof ElementTakes.NotedTake filed && filed.getCalledThrough() != null
+                        && TakeReach.isCallableOnlyByOff(filed.getCalledThrough(), before)
+                        && !(stillUnread && TakeReach.isCallableOnlyByOff(filed.getCalledThrough(), after))
+                        && (filed.getCandidates() == null || filed.getCandidates().stream().anyMatch(after))) {
                     found.add(take);
                     containers.add(container);
                 }
@@ -388,7 +428,7 @@ public final class CollectionNotes {
     }
 
     synchronized Set<String> findReaders(Object container) {
-        Note note = this.notes.get(container);
+        Note note = this.findNote(container);
         return note == null || note.readers.isEmpty() ? TakeReach.GAME : note.readers;
     }
 
@@ -398,7 +438,7 @@ public final class CollectionNotes {
     }
 
     synchronized boolean isReadBy(Object container, Set<String> readers) {
-        Note note = this.notes.get(container);
+        Note note = this.findNote(container);
         return note != null && !note.readers.isEmpty() && note.readers.equals(TakeReach.join(note.readers, readers));
     }
 
@@ -502,7 +542,7 @@ public final class CollectionNotes {
     }
 
     synchronized boolean isUnchanged(Object container) {
-        Note note = this.notes.get(container);
+        Note note = this.findNote(container);
         if (this.whole || note == null || note.print == Fingerprints.UNKNOWN || !this.isPrintedFor(note)) {
             return false;
         }
@@ -615,7 +655,7 @@ public final class CollectionNotes {
     }
 
     synchronized boolean isReached(Object container) {
-        return this.notes.containsKey(container);
+        return this.notes.get(container) != null;
     }
 
     synchronized boolean isOfWorld(Object container) {
@@ -687,15 +727,18 @@ public final class CollectionNotes {
     }
 
     synchronized int countTakes() {
-        return this.notes.values().stream().mapToInt(note -> note.takes.size()).sum() + this.nowhere.size();
+        int[] count = {this.nowhere.size()};
+        this.notes.forEach((container, note) -> count[0] += note.takes.size());
+        return count[0];
     }
 
     synchronized int countContainers() {
         return this.notes.size();
     }
 
-    private void remove(Object container, Note note) {
-        this.notes.remove(container, note);
+    private void remove(Note note) {
+        this.notes.remove(note);
+        this.forgetAsked();
 
         note.clear();
         note.filed = false;
@@ -712,6 +755,7 @@ public final class CollectionNotes {
     private void dropCleared() {
         for (Reference<?> cleared = this.gone.poll(); cleared != null; cleared = this.gone.poll()) {
             Note note = (Note) cleared;
+            this.notes.remove(note);
             note.filed = false;
             note.takes = List.of();
             note.under = null;

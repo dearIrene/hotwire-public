@@ -11,18 +11,6 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 public final class Root {
-    public interface FrameMeter {
-        void begin();
-
-        void end();
-    }
-
-    private static volatile @Nullable FrameMeter frameMeter;
-
-    public static void setFrameMeter(@Nullable FrameMeter meter) {
-        frameMeter = meter;
-    }
-
     private final Element base = new Element();
     private final Element menus = new Element();
     private final Element modal = new Element();
@@ -74,10 +62,6 @@ public final class Root {
     }
 
     public void drawFrame(Canvas canvas, long nowNanos, double mouseX, double mouseY) {
-        FrameMeter meter = frameMeter;
-        if (meter != null) {
-            meter.begin();
-        }
         this.hover(mouseX, mouseY);
         float dt = this.clock.tick(nowNanos);
         this.base.step(dt);
@@ -86,9 +70,6 @@ public final class Root {
         this.base.draw(canvas, 1);
         this.menus.draw(canvas, 1);
         this.modal.draw(canvas, 1);
-        if (meter != null) {
-            meter.end();
-        }
     }
 
     boolean isModalOpen() {

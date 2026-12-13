@@ -2,6 +2,7 @@ package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.InitialValues;
+import java.lang.reflect.Proxy;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -29,8 +30,13 @@ final class FieldGiveBacks {
             }
             try {
                 Object value = field.get(holder);
-                if (value != null && holder != null && mod.equals(this.owner.lambdas.findModOf(value.getClass()))) {
-                    Object inner = Lambdas.findWrapped(value, field.getType(), mod);
+
+                boolean proxied = value != null && Proxy.isProxyClass(value.getClass());
+                Object calls = proxied && value != null ? Proxy.getInvocationHandler(value) : value;
+                if (value != null && calls != null && holder != null
+                        && (mod.equals(this.owner.lambdas.findModOf(calls.getClass()))
+                        || (proxied && mod.equals(Owners.findModOf(calls.getClass().getNestHost()))))) {
+                    Object inner = Lambdas.findWrapped(calls, field.getType(), mod, proxied);
                     if (inner != null) {
                         mine.add(new FieldReferences.Replacement(field, holder, value, inner));
                     }
@@ -48,6 +54,15 @@ final class FieldGiveBacks {
                     continue;
                 }
 
+                Optional<Object> replaced = InterfaceDefaults.findReplaced(value, mod)
+                        .filter(field.getType()::isInstance);
+
+                if (original != null && ClassFileSummary.isFilledWhenNull(original, field.getName(), descriptor,
+                        holder == null)) {
+                    mine.add(new FieldReferences.Replacement(field, holder, value, replaced.orElse(null)));
+                    continue;
+                }
+
                 boolean handed = holder == null && looksInto;
                 if (original != null && !handed
                         && ClassFileSummary.isSetAgainLater(original, field.getName(), descriptor, holder == null)) {
@@ -55,9 +70,6 @@ final class FieldGiveBacks {
                             declaring.getName(), field.getName(), mod);
                     continue;
                 }
-
-                Optional<Object> replaced = InterfaceDefaults.findReplaced(value, mod)
-                        .filter(field.getType()::isInstance);
                 Optional<Object> own = replaced.isPresent() ? replaced
                         : original == null ? Optional.empty() : holder == null
                         ? InitialValues.ofStatic(declaring, original, field.getName(), descriptor)
@@ -99,7 +111,7 @@ final class FieldGiveBacks {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    static void carry(Object from, Object to) {
+    static void carry(@Nullable Object from, @Nullable Object to) {
         try {
             if (from instanceof Map fromMap && to instanceof Map toMap) {
                 toMap.clear();

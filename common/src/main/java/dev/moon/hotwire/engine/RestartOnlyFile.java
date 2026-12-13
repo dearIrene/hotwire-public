@@ -48,9 +48,13 @@ public final class RestartOnlyFile {
         return out;
     }
 
-    public synchronized void add(String id, String why) {
+    public synchronized void add(String id, @Nullable String why) {
         String version = this.versionOf.apply(id);
-        if (version == null || why.equals(this.mods.put(id + "@" + version, why))) {
+        if (version == null) {
+            return;
+        }
+        if (why == null ? this.mods.remove(id + "@" + version) == null
+                : why.equals(this.mods.put(id + "@" + version, why))) {
             return;
         }
         RestartJson json = new RestartJson();

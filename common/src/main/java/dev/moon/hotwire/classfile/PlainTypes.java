@@ -1,5 +1,6 @@
 package dev.moon.hotwire.classfile;
 
+import java.util.List;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
@@ -20,21 +21,38 @@ public final class PlainTypes {
             "java/util/concurrent/CopyOnWriteArrayList", "java/util/concurrent/CopyOnWriteArraySet",
             "java/util/concurrent/ConcurrentLinkedQueue", "java/util/concurrent/ConcurrentLinkedDeque");
 
-    private static final String FASTUTIL = "it.unimi.dsi.fastutil.";
+    private static final String FASTUTIL = ".fastutil.";
     private static final Set<String> PRIMITIVE_PACKAGES = Set.of("ints", "longs", "shorts", "bytes", "chars",
             "floats", "doubles", "booleans");
+    private static final List<String> TYPE_PACKAGES = List.of("ints.", "longs.", "objects.", "shorts.", "bytes.",
+            "chars.", "floats.", "doubles.", "booleans.");
 
     private PlainTypes() {
     }
 
     public static boolean isPrimitiveCollection(String className) {
-        if (!className.startsWith(FASTUTIL)) {
+        int from = findFastutilTypes(className);
+        if (from < 0) {
             return false;
         }
-        int dot = className.indexOf('.', FASTUTIL.length());
+        int dot = className.indexOf('.', from);
         String simple = className.substring(className.lastIndexOf('.') + 1);
-        return dot > 0 && PRIMITIVE_PACKAGES.contains(className.substring(FASTUTIL.length(), dot))
+        return dot > 0 && PRIMITIVE_PACKAGES.contains(className.substring(from, dot))
                 && !simple.contains("Object") && !simple.contains("Reference");
+    }
+
+    public static int findFastutilTypes(String className) {
+        int at = className.indexOf(FASTUTIL);
+        if (at < 0) {
+            return -1;
+        }
+        int from = at + FASTUTIL.length();
+        for (String types : TYPE_PACKAGES) {
+            if (className.startsWith(types, from)) {
+                return from;
+            }
+        }
+        return -1;
     }
 
     public static boolean isPlainValue(Class<?> type) {

@@ -50,8 +50,13 @@ final class OverwriteSites {
             boolean isStatic = (method.access & Opcodes.ACC_STATIC) != 0;
             if (was == null) {
                 if (isNeutralAnswer(method)) {
+                    MethodNode inherited = Overrides.findInherited(node, method, HandlerGuards.originals);
                     added.add(copy(method, method.name + BODY, isStatic));
-                    writeTrampoline(internalName, method, mixin, isStatic, NOTHING);
+                    if (inherited != null) {
+                        added.add(copy(inherited, method.name + WAS, isStatic));
+                    }
+                    writeTrampoline(internalName, method, mixin, isStatic,
+                            inherited == null ? NOTHING : method.name + WAS);
                     guarded.add(mixin);
                 }
                 continue;

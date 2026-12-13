@@ -12,8 +12,8 @@ import org.objectweb.asm.Opcodes;
 final class SiteWriter {
     static final byte[] NO_CODE = new byte[0];
 
-    private static final int HIT_LENGTH = 9;
-    private static final int GATE_LENGTH = 12;
+    private static final int HIT_LENGTH = TripwireSites.CALLED ? 3 : 9;
+    private static final int GATE_LENGTH = TripwireSites.CALLED ? 6 : 12;
 
     private static final int ALIGN = 4;
     private static final int MOST_CODE = 65_535;
@@ -56,14 +56,29 @@ final class SiteWriter {
     }
 
     static byte @Nullable [] arm(byte[] bytes, String mod) {
+        Scratch scratch = SCRATCH.get();
+        boolean own = !scratch.inUse;
+        scratch.inUse = true;
         try {
-            return new SiteWriter(bytes, mod).write();
+            return new SiteWriter(bytes, mod).write(own ? scratch : null);
         } catch (IndexOutOfBoundsException | IllegalStateException e) {
             return null;
+        } finally {
+            if (own) {
+                scratch.inUse = false;
+            }
         }
     }
 
-    private byte @Nullable [] write() {
+    private static final class Scratch {
+        private byte[] bytes = new byte[16 * 1024];
+        private boolean inUse;
+    }
+
+    private static final int BIGGEST_REUSED = 256 * 1024;
+    private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
+
+    private byte @Nullable [] write(@Nullable Scratch scratch) {
         OptionalInt pool = this.readPool();
         if (pool.isEmpty() || this.holdsSites) {
             return null;
@@ -76,7 +91,12 @@ final class SiteWriter {
             interfaces.add(this.readText(this.readShort(this.pool[this.readShort(poolEnd + 8 + 2 * at)] + 1)));
         }
         this.asked = JdkContracts.find(this.superName, interfaces);
-        int methodsAt = this.skipFields(poolEnd + 6 + 2 + 2 * this.readShort(poolEnd + 6));
+        int fieldsAt = poolEnd + 6 + 2 + 2 * this.readShort(poolEnd + 6);
+
+        if (this.isWrapper(fieldsAt, interfaces)) {
+            return null;
+        }
+        int methodsAt = this.skipFields(fieldsAt);
         int methods = this.readShort(methodsAt);
 
         int[] sites = new int[methods];
@@ -95,7 +115,20 @@ final class SiteWriter {
         if (!anyHit && !anyGate) {
             return NO_CODE;
         }
-        this.out = new byte[this.in.length + MOST_POOL_GROWTH + methods * MOST_GROWTH];
+        int most = this.in.length + MOST_POOL_GROWTH + methods * MOST_GROWTH;
+        if (scratch == null) {
+            this.out = new byte[most];
+        } else {
+            if (scratch.bytes.length < most) {
+                byte[] grown = new byte[most];
+                if (most <= BIGGEST_REUSED) {
+                    scratch.bytes = grown;
+                }
+                this.out = grown;
+            } else {
+                this.out = scratch.bytes;
+            }
+        }
         System.arraycopy(this.in, 0, this.out, 0, poolEnd);
         this.to = poolEnd;
         int added = this.writePool(TripwireSites.findHolder(this.mod), anyHit, anyGate);
@@ -199,6 +232,25 @@ final class SiteWriter {
             place = this.skipAttributes(place + 6);
         }
         return place;
+    }
+
+    private boolean isWrapper(int at, List<String> interfaces) {
+        if (interfaces.isEmpty()) {
+            return false;
+        }
+        int fields = this.readShort(at);
+        int place = at + 2;
+        @Nullable String found = null;
+        for (int field = 0; field < fields; field++) {
+            if ((this.readShort(place) & Opcodes.ACC_STATIC) == 0) {
+                if (found != null) {
+                    return false;
+                }
+                found = this.readText(this.readShort(place + 4));
+            }
+            place = this.skipAttributes(place + 6);
+        }
+        return found != null && WrapperForwards.isOwnKind(interfaces, found);
     }
 
     private int skipAttributes(int at) {
@@ -319,24 +371,28 @@ final class SiteWriter {
         this.writeByte(7);
         this.writeShort(holderName);
         int type = next++;
-        this.putText(TripwireSites.OFF);
-        int name = next++;
-        this.putText("Z");
-        int desc = next++;
-        this.writeByte(12);
-        this.writeShort(name);
-        this.writeShort(desc);
-        int nameAndType = next++;
-        this.writeByte(9);
-        this.writeShort(type);
-        this.writeShort(nameAndType);
-        this.offField = next++;
+        if (!TripwireSites.CALLED) {
+            this.putText(TripwireSites.OFF);
+            int name = next++;
+            this.putText("Z");
+            int desc = next++;
+            this.writeByte(12);
+            this.writeShort(name);
+            this.writeShort(desc);
+            int nameAndType = next++;
+            this.writeByte(9);
+            this.writeShort(type);
+            this.writeShort(nameAndType);
+            this.offField = next++;
+        }
         if (anyHit) {
-            next = this.putCall(next, type, TripwireSites.HIT, "()V", this.voidType);
+            next = this.putCall(next, type, TripwireSites.CALLED ? TripwireSites.CHECK : TripwireSites.HIT, "()V",
+                    this.voidType);
             this.hitSite = next - 1;
         }
         if (anyGate) {
-            next = this.putCall(next, type, TripwireSites.SKIP, "()Z", this.booleanType);
+            next = this.putCall(next, type, TripwireSites.CALLED ? TripwireSites.GATE : TripwireSites.SKIP, "()Z",
+                    this.booleanType);
             this.gateSite = next - 1;
         }
         if (this.framesName == 0) {
@@ -443,10 +499,12 @@ final class SiteWriter {
     }
 
     private void writeSite(byte returned) {
-        this.writeByte(Opcodes.GETSTATIC);
-        this.writeShort(this.offField);
-        this.writeByte(Opcodes.IFEQ);
-        this.writeShort(this.moved - 3);
+        if (!TripwireSites.CALLED) {
+            this.writeByte(Opcodes.GETSTATIC);
+            this.writeShort(this.offField);
+            this.writeByte(Opcodes.IFEQ);
+            this.writeShort(this.moved - 3);
+        }
         this.writeByte(Opcodes.INVOKESTATIC);
         if (returned == 0) {
             this.writeShort(this.hitSite);

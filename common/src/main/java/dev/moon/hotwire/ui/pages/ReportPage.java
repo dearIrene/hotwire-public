@@ -10,6 +10,11 @@ import dev.moon.hotwire.ui.widgets.Palette;
 import dev.moon.hotwire.ui.widgets.Part;
 import dev.moon.hotwire.ui.widgets.Text;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -24,11 +29,20 @@ public final class ReportPage {
     private final Line fileButtons;
     private final Line result;
     private final Supplier<@Nullable Path> file;
+    private final Supplier<List<SessionReport>> session;
+    private final Consumer<Path> reveal;
+
+    private final Line sessionRows = Kit.column().gap(4);
+    private final Line sessionBlock;
     private @Nullable Path shown;
 
     public ReportPage(Supplier<String> report, Runnable onShowFile, Consumer<String> openLink,
-            Supplier<@Nullable Path> file, Consumer<String> onCopy) {
+            Supplier<@Nullable Path> file, Consumer<String> onCopy, Supplier<List<SessionReport>> session,
+            Consumer<Path> reveal) {
         this.file = file;
+        this.session = session;
+        this.reveal = reveal;
+        this.sessionBlock = Kit.column(Kit.text(Lang.get("hotwire.report.session")), this.sessionRows).gap(6);
         this.fileButtons = Kit.row(Kit.lead(Lang.get("hotwire.report.show_file"), onShowFile),
                 Kit.push(Lang.get("hotwire.report.copy_path"), () -> {
                     Path zip = this.shown;
@@ -44,8 +58,9 @@ public final class ReportPage {
         Part block = Kit.column(this.title, Kit.dim(Lang.get("hotwire.report.about")).wrap(),
                 Kit.row(Kit.push(Lang.get("hotwire.report.make"), () -> this.show(Lang.get("hotwire.report.title"),
                         report.get(), "")), Kit.push(Lang.get("hotwire.report.discord"),
-                        () -> openLink.accept(SettingsPage.DISCORD)), Kit.space()).gap(8), this.result)
-                .gap(10).width(WIDE);
+                        () -> openLink.accept(SettingsPage.DISCORD)), Kit.space()).gap(8), this.result,
+                this.sessionBlock).gap(10).width(WIDE);
+        this.refreshSession();
 
         this.part = Kit.column(Kit.space(), Kit.row(Kit.space(), block, Kit.space()), Kit.space().grow(2))
                 .pad(12, 10);
@@ -63,5 +78,21 @@ public final class ReportPage {
         this.fileButtons.show(this.shown != null);
         this.result.show(true);
         this.result.rise();
+        this.refreshSession();
     }
+
+    public void refreshSession() {
+        List<SessionReport> made = this.session.get();
+        List<Part> rows = new ArrayList<>();
+        for (int i = made.size() - 1; i >= 0; i--) {
+            SessionReport one = made.get(i);
+            rows.add(Kit.row(Kit.dim(TIME.format(Instant.ofEpochMilli(one.at()))), Kit.text(one.title()),
+                    Kit.space(), Kit.push(Lang.get("hotwire.report.session_show"), () -> this.reveal.accept(
+                            one.file()))).gap(8));
+        }
+        this.sessionRows.clear().with(rows.toArray(Part[]::new));
+        this.sessionBlock.show(!made.isEmpty());
+    }
+
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
 }

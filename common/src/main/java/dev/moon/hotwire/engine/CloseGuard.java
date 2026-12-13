@@ -1,7 +1,12 @@
 package dev.moon.hotwire.engine;
 
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
+import java.lang.management.ThreadMXBean;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,10 +42,11 @@ public final class CloseGuard {
                 Thread.currentThread().interrupt();
                 return;
             }
-            List<String> holding = Thread.getAllStackTraces().keySet().stream()
-                    .filter(thread -> thread.isAlive() && !thread.isDaemon() && !thread.equals(Thread.currentThread())
-                            && !thread.getName().equals("DestroyJavaVM"))
-                    .map(Thread::getName).toList();
+            long own = Thread.currentThread().threadId();
+            List<String> holding = findThreads().stream()
+                    .filter(thread -> !thread.isDaemon() && thread.getThreadId() != own
+                            && !thread.getThreadName().equals("DestroyJavaVM"))
+                    .map(ThreadInfo::getThreadName).toList();
             if (!someOff) {
                 if (closing.isAlive() || !holding.isEmpty()) {
                     LOGGER.warn("[Hotwire] the game's close has not ended; what holds it: {}", describe(closing));
@@ -75,12 +81,15 @@ public final class CloseGuard {
     }
 
     private static boolean isServerRunning() {
-        return Thread.getAllStackTraces().keySet().stream()
-                .anyMatch(thread -> thread.isAlive() && thread.getName().equals("Server thread"));
+        return findThreads().stream().anyMatch(thread -> thread.getThreadName().equals("Server thread"));
     }
 
     private static boolean isDestroying() {
-        return Thread.getAllStackTraces().keySet().stream()
-                .anyMatch(thread -> thread.getName().equals("DestroyJavaVM"));
+        return findThreads().stream().anyMatch(thread -> thread.getThreadName().equals("DestroyJavaVM"));
+    }
+
+    private static List<ThreadInfo> findThreads() {
+        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+        return Arrays.stream(threads.getThreadInfo(threads.getAllThreadIds(), 0)).filter(Objects::nonNull).toList();
     }
 }

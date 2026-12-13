@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -14,7 +15,7 @@ import org.jspecify.annotations.Nullable;
 public final class GuavaCaches {
     private static final String CACHE = "com.google.common.cache.LocalCache";
 
-    private static final ClassValue<Optional<Reader>> READERS = new ClassValue<>() {
+    private static final ClassMemo<Optional<Reader>> READERS = new ClassMemo<>() {
         @Override
         protected Optional<Reader> computeValue(Class<?> type) {
             return Optional.ofNullable(Reader.of(type));

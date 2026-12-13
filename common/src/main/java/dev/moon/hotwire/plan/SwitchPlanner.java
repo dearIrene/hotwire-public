@@ -143,6 +143,10 @@ public final class SwitchPlanner {
         }
     }
 
+    public boolean isGone(String mod) {
+        return this.settings.gone().test(mod);
+    }
+
     public SwitchPlan planOn(Collection<String> asked, Set<String> off) {
         List<Refusal> refusals = new ArrayList<>();
         Map<String, Reason> coming = new LinkedHashMap<>();

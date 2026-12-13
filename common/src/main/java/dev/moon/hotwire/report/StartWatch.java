@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadInfo;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,11 +17,14 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,9 +34,12 @@ public final class StartWatch {
     private static final long WAIT_MS = Flags.START_WATCH_MILLIS;
     private static final int MOST_FILE_BYTES = 16 << 20;
     private static final int CRASHES = 3;
+    private static final Set<String> NOT_MODS = Set.of("minecraft", "java", "fabricloader", "mixinextras");
     private static volatile Instant began = Instant.EPOCH;
     private static volatile boolean reached;
     private static volatile boolean written;
+
+    private static volatile boolean stopped;
 
     private static volatile @Nullable Path quiet;
 
@@ -92,21 +97,28 @@ public final class StartWatch {
             }
             Path zip = quiet;
             if (!reached && zip != null) {
-                showWhere(zip, why, false);
+                offerBack(zip, why, false);
             }
         }, "hotwire-start-watch");
         wait.setDaemon(true);
         wait.start();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            if (!reached) {
-                FreezeDump.stop();
-                String why = "The game closed before it reached its menu";
-                Path zip = quiet != null ? quiet : write(game, why, false);
-                if (zip != null) {
-                    showWhere(zip, why, true);
-                }
+            if (!isFailedClose(reached, stopped, quiet != null)) {
+                return;
             }
+
+            FreezeDump.stop();
+            String why = "The game closed before it reached its menu";
+            Path zip = quiet != null ? quiet : write(game, why, false);
+            if (zip == null) {
+                return;
+            }
+            offerBack(zip, why, true);
         }, "hotwire-start-close"));
+    }
+
+    static boolean isFailedClose(boolean reached, boolean stopped, boolean slow) {
+        return !reached && (!stopped || slow);
     }
 
     private static boolean isLoaded(BooleanSupplier loaded) {
@@ -119,6 +131,10 @@ public final class StartWatch {
 
     public static boolean isReached() {
         return reached || began.equals(Instant.EPOCH);
+    }
+
+    public static void noteStop() {
+        stopped = true;
     }
 
     public static void reachMenu() {
@@ -153,11 +169,14 @@ public final class StartWatch {
         try {
             Files.createDirectories(zip.getParent());
             try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
-                put(out, "diagnostic.txt", describe(game, why), personal);
+                put(out, "diagnostic.txt", describe(game, why, slow), personal);
                 putFile(out, "logs/latest.log", game.resolve("logs").resolve("latest.log"), personal);
                 putFile(out, "logs/debug.log", game.resolve("logs").resolve("debug.log"), personal);
                 for (Path file : list(game.resolve("hotwire").resolve("logs"))) {
-                    putFile(out, "hotwire/logs/" + file.getFileName(), file, personal);
+                    if (!file.getFileName().toString().equals(HotwireLog.STARTUP)
+                            || findModified(file).isAfter(began)) {
+                        putFile(out, "hotwire/logs/" + file.getFileName(), file, personal);
+                    }
                 }
                 putFile(out, "hotwire/last-freeze.txt", game.resolve("hotwire").resolve("last-freeze.txt"), personal);
                 List<Path> crashes = new ArrayList<>(list(game.resolve("crash-reports")));
@@ -174,7 +193,9 @@ public final class StartWatch {
             if (slow) {
                 LOGGER.info("[Hotwire] {}; a report is kept ready in case it never does", why);
             } else {
-                LOGGER.error("[Hotwire] {}: everything that says why is in {}", why, zip);
+                String cause = describeCause(game);
+                LOGGER.error("[Hotwire] {}: everything that says why is in {}{}", why, zip,
+                        cause == null ? "" : "\n" + cause);
             }
         } catch (IOException | RuntimeException e) {
             LOGGER.error("[Hotwire] {}, and the start report could not be written", why, e);
@@ -183,10 +204,14 @@ public final class StartWatch {
         return zip;
     }
 
-    private static String describe(Path game, String why) {
+    private static String describe(Path game, String why, boolean slow) {
         StringBuilder out = new StringBuilder();
         out.append("Hotwire start report\n").append(why).append(", at ").append(Instant.now()).append('\n');
         out.append("Started ").append(began).append("\n\n");
+        String cause = slow ? null : describeCause(game);
+        if (cause != null) {
+            out.append(cause).append("\n\n");
+        }
         for (String key : List.of("java.version", "java.vendor", "java.vm.name", "os.name", "os.version", "os.arch")) {
             out.append(key).append(": ").append(System.getProperty(key)).append('\n');
         }
@@ -199,7 +224,8 @@ public final class StartWatch {
             out.append("  ").append(mod.getFileName()).append("  ").append(findSize(mod)).append('\n');
         }
         out.append("\nThreads:\n");
-        for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(true, true)) {
+
+        for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(true, !slow)) {
             out.append('"').append(thread.getThreadName()).append("\" ").append(thread.getThreadState()).append('\n');
             for (StackTraceElement frame : thread.getStackTrace()) {
                 out.append("    at ").append(frame).append('\n');
@@ -267,36 +293,85 @@ public final class StartWatch {
         }
     }
 
-    private static void showWhere(Path zip, String why, boolean closing) {
+    private static void offerBack(Path zip, String why, boolean closing) {
+        LOGGER.error("[Hotwire] {}. The report: {}", why, zip);
         Path game = gameFolder;
+        if (game == null) {
+            return;
+        }
         try {
-            String evidence = game == null ? "" : findEvidence(game);
-            if (game != null && failedStart.offer(why, evidence, closing)) {
-                return;
-            }
-
-            int answerAt = evidence.indexOf("Hotwire involved?");
-            if (answerAt >= 0 && CrashBlame.answerOf(evidence.substring(answerAt, Math.max(answerAt,
-                    evidence.indexOf('\n', answerAt)))) == CrashBlame.Answer.NOT_OURS) {
-                LOGGER.info("[Hotwire] {}; the crash is not Hotwire's, so it shows no window. Its report: {}", why,
-                        zip);
-                return;
-            }
+            failedStart.offer(why, findEvidence(game), closing);
         } catch (RuntimeException | LinkageError e) {
-            LOGGER.warn("[Hotwire] the failed start's own window could not be shown", e);
+            LOGGER.warn("[Hotwire] the offer to take back what changed could not be shown", e);
         }
-        String message = why + ".\n\nSend this file to Hotwire:\n" + zip + "\n\nIts folder is open now.";
-        openFolder(zip);
-        Thread show = new Thread(() -> showBox("Hotwire: the game did not start", message), "hotwire-start-box");
-        show.setDaemon(!closing);
-        show.start();
-        if (closing) {
-            try {
-                show.join(10 * 60_000L);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+    }
+
+    private static @Nullable StartCause findCause(Path game) {
+        StringBuilder text = new StringBuilder(read(game.resolve("logs").resolve("latest.log")));
+        for (Path crash : list(game.resolve("crash-reports"))) {
+            if (findModified(crash).isAfter(began)) {
+                text.append('\n').append(read(crash));
             }
         }
+        return StartCause.find(text.toString(), StartWatch::findModOf);
+    }
+
+    static @Nullable String describeCause(Path game) {
+        StartCause cause;
+        try {
+            cause = findCause(game);
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+        if (cause == null) {
+            return null;
+        }
+        StringBuilder said = new StringBuilder("What stopped it: ");
+        String mod = cause.mod();
+        said.append(mod != null ? describeMod(mod) : cause.named().isEmpty() ? "no mod's code is in the crash"
+                : "no mod's code is in the crash; its words name " + String.join(", ", cause.named()));
+        said.append("\n  ").append(cause.thrown());
+        if (cause.isOtherVersion()) {
+            said.append("\n  This Minecraft (").append(findVersion("minecraft")).append(") has no such class or member:"
+                    + " the mod is likely made for another version of the game.");
+        }
+        said.append(cause.hotwire() ? "\nHotwire's own code is in the crash."
+                : "\nHotwire's own code is not in the crash.");
+        return said.toString();
+    }
+
+    private static String describeMod(String id) {
+        Optional<ModContainer> found = FabricLoader.getInstance().getModContainer(id);
+        if (found.isEmpty()) {
+            return id;
+        }
+        ModContainer mod = found.get();
+        String said = mod.getMetadata().getName() + " (" + id + " "
+                + mod.getMetadata().getVersion().getFriendlyString();
+        try {
+            List<Path> paths = mod.getOrigin().getPaths();
+            if (!paths.isEmpty() && paths.getFirst().getFileName() != null) {
+                said += ", " + paths.getFirst().getFileName();
+            }
+        } catch (UnsupportedOperationException e) {
+        }
+        return said + ")";
+    }
+
+    private static String findVersion(String id) {
+        return FabricLoader.getInstance().getModContainer(id).map(mod -> mod.getMetadata().getVersion()
+                .getFriendlyString()).orElse("?");
+    }
+
+    private static @Nullable String findModOf(String type) {
+        String file = type.replace('.', '/') + ".class";
+        for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
+            String id = mod.getMetadata().getId();
+            if (!NOT_MODS.contains(id) && mod.findPath(file).isPresent()) {
+                return id;
+            }
+        }
+        return null;
     }
 
     static String findEvidence(Path game) {
@@ -336,44 +411,4 @@ public final class StartWatch {
         }
     }
 
-    private static void openFolder(Path given) {
-        Path zip = given.toAbsolutePath().normalize();
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-
-        List<String> command = os.contains("win") ? List.of("explorer.exe", String.valueOf(zip.getParent()))
-                : os.contains("mac") ? List.of("open", "-R", zip.toString())
-                : List.of("xdg-open", String.valueOf(zip.getParent()));
-        try {
-            new ProcessBuilder(command).start();
-        } catch (IOException e) {
-            LOGGER.warn("[Hotwire] the reports folder could not be opened", e);
-        }
-    }
-
-    private static void showBox(String title, String message) {
-        if (call("org.lwjgl.util.tinyfd.TinyFileDialogs", "tinyfd_messageBox", title, message) == null) {
-            call("org.lwjgl.sdl.SDLMessageBox", "SDL_ShowSimpleMessageBox", title, message);
-        }
-    }
-
-    private static @Nullable Object call(String owner, String name, String title, String message) {
-        try {
-            Class<?> type = Class.forName(owner, true, StartWatch.class.getClassLoader());
-            for (Method method : type.getMethods()) {
-                if (!method.getName().equals(name)) {
-                    continue;
-                }
-                Class<?>[] parameters = method.getParameterTypes();
-                if (parameters.length == 5 && parameters[0] == CharSequence.class) {
-                    return method.invoke(null, title, message, "ok", "error", true);
-                }
-                if (parameters.length == 4 && parameters[0] == int.class && parameters[1] == CharSequence.class) {
-                    return method.invoke(null, 0x10, title, message, 0L);
-                }
-            }
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
-            LOGGER.warn("[Hotwire] {} could not show the start report's window", owner, e);
-        }
-        return null;
-    }
 }

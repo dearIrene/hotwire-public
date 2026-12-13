@@ -8,9 +8,21 @@ import dev.moon.hotwire.registration.Owners;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 //?}
+//? if >=26.2 {
+import java.util.Locale;
+//?}
 
 public final class DrawingDevice {
     private DrawingDevice() {
+    }
+
+    public static boolean isVulkan() {
+        //? if >=26.2 {
+        return RenderSystem.tryGetDevice() != null && RenderSystem.getDevice().getDeviceInfo().backendName()
+                .toLowerCase(Locale.ROOT).contains("vulkan");
+        //?} else {
+        /*return false;
+        *///?}
     }
 
     public static @Nullable String findOwnerAmong(Collection<String> mods) {

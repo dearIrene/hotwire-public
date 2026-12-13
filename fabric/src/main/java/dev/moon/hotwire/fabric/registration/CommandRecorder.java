@@ -5,6 +5,7 @@ import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
 import dev.moon.hotwire.fabric.GameParts;
+import dev.moon.hotwire.fabric.version.CommandTrees;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.CallerOwner;
@@ -19,6 +20,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.impl.command.client.ClientCommandInternals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -34,13 +36,26 @@ public final class CommandRecorder {
     private CommandRecorder() {
     }
 
+    public interface DispatcherRoot {
+        boolean hotwire$isOfDispatcher();
+
+        void hotwire$markOfDispatcher();
+    }
+
     private static final ThreadLocal<Boolean> SERVER_TREE = ThreadLocal.withInitial(() -> false);
 
     public static void runForServerTree(Runnable reading) {
+        callForServerTree(() -> {
+            reading.run();
+            return Boolean.TRUE;
+        });
+    }
+
+    public static <T> T callForServerTree(Supplier<T> reading) {
         boolean was = SERVER_TREE.get();
         SERVER_TREE.set(true);
         try {
-            reading.run();
+            return reading.get();
         } finally {
             SERVER_TREE.set(was);
         }
@@ -48,6 +63,9 @@ public final class CommandRecorder {
 
     @SuppressWarnings("ReferenceEquality")
     public static void onAdded(RootCommandNode<?> root, CommandNode<?> node) {
+        if (Minecraft.getInstance() == null) {
+            return;
+        }
         if (SERVER_TREE.get() || root.getChild(node.getName()) != node || !RecorderSupport.isFirst(node)
                 || isSuggestionTree(root)) {
             return;
@@ -67,7 +85,7 @@ public final class CommandRecorder {
     @SuppressWarnings("ReferenceEquality")
     private static boolean isSuggestionTree(RootCommandNode<?> root) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        return connection != null && connection.getCommands().getRoot() == root;
+        return connection != null && CommandTrees.findSuggestionRoot(connection) == root;
     }
 
     private static @Nullable String findOwner(Set<String> runs, @Nullable String caller) {

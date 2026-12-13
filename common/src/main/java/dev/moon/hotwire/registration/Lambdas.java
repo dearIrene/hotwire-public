@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Linker;
@@ -7,6 +8,7 @@ import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 
@@ -15,7 +17,7 @@ public final class Lambdas {
     private boolean asked;
     private @Nullable ConstantPools pools;
 
-    private final ClassValue<Optional<String>> told = new ClassValue<>() {
+    private final ClassMemo<Optional<String>> told = new ClassMemo<>() {
         @Override
         protected Optional<String> computeValue(Class<?> type) {
             return Optional.ofNullable(Lambdas.this.tell(type));
@@ -24,6 +26,16 @@ public final class Lambdas {
 
     public Lambdas(Instrumentation instrumentation) {
         this.instrumentation = instrumentation;
+    }
+
+    private static volatile Predicate<String> patched = name -> true;
+
+    public static void readPatchedWith(Predicate<String> isPatched) {
+        patched = isPatched;
+    }
+
+    static boolean isPatched(String internalName) {
+        return patched.test(internalName);
     }
 
     public @Nullable String findModOf(Class<?> type) {
@@ -39,9 +51,19 @@ public final class Lambdas {
             return null;
         }
         Class<?> host = type.getNestHost();
-        String target = this.findTarget(type, host);
-        if (target == null) {
+        String[] member = this.findTarget(type, host);
+        if (member == null) {
             return this.findModCalled(type, host);
+        }
+        String target = member[1];
+
+        MergedMembers.Marks marks = MergedMembers.findMarks(host);
+        if (marks != null) {
+            return marks.findMergedMod(target, member[2]);
+        }
+
+        if (!patched.test(Type.getInternalName(host))) {
+            return null;
         }
         try {
             for (Method method : host.getDeclaredMethods()) {
@@ -65,23 +87,26 @@ public final class Lambdas {
             if (member[0].equals(hostName) || member[1].startsWith("<")) {
                 continue;
             }
-            try {
-                String mod = Owners.findModOf(Class.forName(member[0].replace('/', '.'), false,
-                        lambda.getClassLoader()));
-                if (mod != null) {
-                    return mod;
-                }
-            } catch (ClassNotFoundException | LinkageError e) {
+
+            Class<?> named = Fields.findLoadedNamed(member[0].replace('/', '.'));
+            String mod = named == null ? null : Owners.findModOf(named);
+            if (mod != null) {
+                return mod;
             }
         }
         return null;
     }
 
     static @Nullable Object findWrapped(Object lambda, Class<?> type, String mod) {
+        return findWrapped(lambda, type, mod, false);
+    }
+
+    public static @Nullable Object findWrapped(Object lambda, Class<?> type, String mod, boolean wide) {
         Object found = null;
         for (FieldSlots.Slot field : Fields.getDeclared(lambda.getClass())) {
             boolean entry = Map.Entry.class.isAssignableFrom(field.getType());
-            if (field.isStatic() || (!entry && !type.isAssignableFrom(field.getType()))) {
+            if (field.isStatic() || (!entry && !type.isAssignableFrom(field.getType())
+                    && !(wide && field.getType().isAssignableFrom(type)))) {
                 continue;
             }
             try {
@@ -89,6 +114,8 @@ public final class Lambdas {
                 if (entry) {
                     value = value instanceof Map.Entry<?, ?> one && type.isInstance(one.getValue()) ? one.getValue()
                             : null;
+                } else if (!type.isInstance(value)) {
+                    value = null;
                 }
                 if (value != null && !mod.equals(Owners.findModOf(value.getClass()))) {
                     if (found != null) {
@@ -103,7 +130,7 @@ public final class Lambdas {
         return found;
     }
 
-    private @Nullable String findTarget(Class<?> lambda, Class<?> host) {
+    private String @Nullable [] findTarget(Class<?> lambda, Class<?> host) {
         ConstantPools opened = this.open();
         if (opened == null) {
             return null;
@@ -111,7 +138,7 @@ public final class Lambdas {
         String hostName = Type.getInternalName(host);
         for (String[] member : opened.getMembers(lambda)) {
             if (member[0].equals(hostName) && !member[1].startsWith("<")) {
-                return member[1];
+                return member;
             }
         }
         return null;

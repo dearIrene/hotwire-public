@@ -9,6 +9,7 @@ import java.util.function.Predicate;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.stats.ServerRecipeBook;
 import net.minecraft.world.item.crafting.Recipe;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,9 +20,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ServerRecipeBook.class)
 public abstract class ServerRecipeBookMixin {
     @Unique
-    private List<ResourceKey<Recipe<?>>> hotwire$known = List.of();
+    private @Nullable List<ResourceKey<Recipe<?>>> hotwire$known;
     @Unique
-    private List<ResourceKey<Recipe<?>>> hotwire$highlight = List.of();
+    private @Nullable List<ResourceKey<Recipe<?>>> hotwire$highlight;
 
     @Inject(method = "loadUntrusted", at = @At("HEAD"), require = 0)
     private void hotwire$carryOffMods(ServerRecipeBook.Packed packed, Predicate<ResourceKey<Recipe<?>>> known,
@@ -45,12 +46,14 @@ public abstract class ServerRecipeBookMixin {
 
     @Inject(method = "pack", at = @At("RETURN"), cancellable = true, require = 0)
     private void hotwire$writeCarried(CallbackInfoReturnable<ServerRecipeBook.Packed> cir) {
-        if (this.hotwire$known.isEmpty() && this.hotwire$highlight.isEmpty()) {
+        List<ResourceKey<Recipe<?>>> known = this.hotwire$known == null ? List.of() : this.hotwire$known;
+        List<ResourceKey<Recipe<?>>> highlight = this.hotwire$highlight == null ? List.of() : this.hotwire$highlight;
+        if (known.isEmpty() && highlight.isEmpty()) {
             return;
         }
         ServerRecipeBook.Packed packed = cir.getReturnValue();
-        cir.setReturnValue(new ServerRecipeBook.Packed(packed.settings(), hotwire$join(packed.known(),
-                this.hotwire$known), hotwire$join(packed.highlight(), this.hotwire$highlight)));
+        cir.setReturnValue(new ServerRecipeBook.Packed(packed.settings(), hotwire$join(packed.known(), known),
+                hotwire$join(packed.highlight(), highlight)));
     }
 
     @Unique

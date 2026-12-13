@@ -156,9 +156,9 @@ final class CheckReport {
     }
 
     static String describeFiled(ElementTakes.NotedTake noted) {
-        return " (filed now under " + (noted.candidates() == null ? "any" : new TreeSet<>(noted.candidates()))
-                + ", called through " + (noted.calledThrough() == null ? "anything"
-                : new TreeSet<>(noted.calledThrough())) + ")";
+        return " (filed now under " + (noted.getCandidates() == null ? "any"
+                : new TreeSet<>(noted.getCandidates())) + ", called through " + (noted.getCalledThrough() == null
+                ? "anything" : new TreeSet<>(noted.getCalledThrough())) + ")";
     }
 
     @SuppressWarnings("ReferenceEquality")

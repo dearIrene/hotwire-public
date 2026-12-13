@@ -4,14 +4,20 @@ import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.list.ModStatus;
+import dev.moon.hotwire.ui.pages.SessionReport;
+import java.io.File;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -41,6 +47,8 @@ public final class ReportZips {
     }
 
     private volatile @Nullable Path last;
+
+    private final List<SessionReport> made = new CopyOnWriteArrayList<>();
 
     private @Nullable Path replaceable;
 
@@ -126,10 +134,12 @@ public final class ReportZips {
         Path before = this.replaceable;
         if (before != null && !before.equals(zip)) {
             Files.deleteIfExists(before);
+            this.made.removeIf(report -> report.file().equals(before));
             LOGGER.info("[Hotwire] {} carries {}, which it replaces", zip.getFileName(),
                     before.getFileName());
         }
         this.replaceable = asked ? null : zip;
+        this.made.add(new SessionReport(System.currentTimeMillis(), title, zip));
         Path shown = putForSending(zip);
         this.last = shown;
         GameLog.LOGGER.info("[Hotwire] wrote the report {}: {}", zip.getFileName(), why);
@@ -165,6 +175,14 @@ public final class ReportZips {
         }
     }
 
+    public List<SessionReport> listThisSession() {
+        return List.copyOf(this.made);
+    }
+
+    public static void revealFile(Path zip) {
+        reveal(zip);
+    }
+
     public @Nullable Path findLast() {
         return this.last;
     }
@@ -188,20 +206,62 @@ public final class ReportZips {
         if (Flags.ONECLIENT) {
             return;
         }
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        String opener = "xdg-open";
-        if (os.contains("win")) {
-            opener = "explorer";
-        } else if (os.contains("mac")) {
-            opener = "open";
-        }
+        List<String> command = findOpenCommand(folder);
         try {
-            new ProcessBuilder(List.of(opener, folder.toString())).start().waitFor(2, TimeUnit.SECONDS);
+            new ProcessBuilder(command).start().waitFor(2, TimeUnit.SECONDS);
         } catch (IOException e) {
-            LOGGER.warn("[Hotwire] {} could not open {}: {}", opener, folder, e.toString());
+            LOGGER.warn("[Hotwire] {} could not open {}: {}", command.getFirst(), folder, e.toString());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    static List<String> findLinkCommand(String link) {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (os.contains("win")) {
+            return List.of("rundll32", "url.dll,FileProtocolHandler", link);
+        }
+        return List.of(os.contains("mac") ? "open" : "xdg-open", link);
+    }
+
+    static List<String> findOpenCommand(Path folder) {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (os.contains("win")) {
+            return List.of("rundll32", "url.dll,FileProtocolHandler", makeFileUri(folder));
+        }
+        return List.of(os.contains("mac") ? "open" : "xdg-open", folder.toAbsolutePath().toString());
+    }
+
+    static List<String> findShowCommand(Path file) {
+        Path absolute = file.toAbsolutePath();
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (os.contains("win") && !isSandboxed()) {
+            return List.of("explorer.exe", "/select,", '"' + absolute.toString() + '"');
+        }
+        if (os.contains("mac") && !isSandboxed()) {
+            return List.of("open", "-R", absolute.toString());
+        }
+        return findOpenCommand(Objects.requireNonNull(absolute.getParent()));
+    }
+
+    private static boolean isSandboxed() {
+        return ManagementFactory.getRuntimeMXBean().getInputArguments().stream()
+                .anyMatch(argument -> argument.startsWith("-javaagent:") && argument.contains("SandboxAgent"));
+    }
+
+    static String makeFileUri(Path folder) {
+        String path = folder.toAbsolutePath().toString().replace(File.separatorChar, '/');
+        StringBuilder uri = new StringBuilder(path.startsWith("/") ? "file://" : "file:///");
+        for (byte one : path.getBytes(StandardCharsets.UTF_8)) {
+            int unit = one & 0xff;
+            if (unit < 0x80 && (Character.isLetterOrDigit(unit) || "/:-._~".indexOf(unit) >= 0)) {
+                uri.append((char) unit);
+            } else {
+                uri.append('%').append(Character.toUpperCase(Character.forDigit(unit >> 4, 16)))
+                        .append(Character.toUpperCase(Character.forDigit(unit & 0xf, 16)));
+            }
+        }
+        return uri.toString();
     }
 
     private static void reveal(Path zip) {

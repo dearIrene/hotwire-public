@@ -2,6 +2,7 @@ package dev.moon.hotwire.add;
 
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jvm.PrivateField;
+import dev.moon.hotwire.redefine.FinalWrites;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Constructor;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -142,14 +144,17 @@ public final class LoaderModList {
         synchronized (loader) {
             HiddenMod hidden = HIDDEN.get(id);
             if (hidden != null) {
+                carryMetadata(hidden.container(), metadata);
                 copyChildren(hidden.container(), container);
                 HIDDEN.put(id, new HiddenMod(container, findHiddenEntries(hidden, container, metadata, adapters)));
+                ANY_HIDDEN.set(true);
                 swapOrder(hidden.container(), container);
                 return;
             }
             ModContainerImpl old = byId.get(id);
             int at = old == null ? -1 : mods.indexOf(old);
             if (old != null) {
+                carryMetadata(old, metadata);
                 copyChildren(old, container);
             }
             if (old != null && at >= 0) {
@@ -171,6 +176,28 @@ public final class LoaderModList {
                         LOGGER.warn("[Hotwire] the loader could not take the new {} entrypoint {} of {}", key,
                                 entrypoint.getValue(), id, e);
                     }
+                }
+            }
+        }
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private static void carryMetadata(ModContainerImpl old, LoaderModMetadata now) {
+        Object was = old.getMetadata();
+        if (was == now || was.getClass() != now.getClass()) {
+            return;
+        }
+        for (Class<?> type = now.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers())) {
+                    continue;
+                }
+                try {
+                    field.setAccessible(true);
+                    FinalWrites.write(field, was, field.get(now));
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    LOGGER.info("[Hotwire] {} keeps its old {} after the update: {}", now.getId(), field.getName(),
+                            e.toString());
                 }
             }
         }
@@ -293,6 +320,8 @@ public final class LoaderModList {
 
     private static final Map<String, HiddenMod> HIDDEN = new HashMap<>();
 
+    private static final AtomicBoolean ANY_HIDDEN = new AtomicBoolean();
+
     private static final List<ModContainerImpl> MODS_ORDER = new ArrayList<>();
     private static final Map<String, List<Object>> ENTRIES_ORDER = new HashMap<>();
 
@@ -342,6 +371,7 @@ public final class LoaderModList {
                 container.getMetadata().getProvides().forEach(provided -> byId.remove(provided, container));
                 mods.remove(container);
                 HIDDEN.put(id, new HiddenMod(container, removed.getOrDefault(id, new HashMap<>())));
+                ANY_HIDDEN.set(true);
             });
             Internals.MODS.set(loader, mods);
         }
@@ -402,6 +432,7 @@ public final class LoaderModList {
         hide(List.of(id));
         synchronized (FabricLoaderImpl.INSTANCE) {
             HIDDEN.remove(id);
+            ANY_HIDDEN.set(!HIDDEN.isEmpty());
         }
     }
 
@@ -432,9 +463,16 @@ public final class LoaderModList {
     }
 
     public static boolean isHidden(String id) {
+        if (!ANY_HIDDEN.get()) {
+            return false;
+        }
         synchronized (FabricLoaderImpl.INSTANCE) {
             return HIDDEN.containsKey(id);
         }
+    }
+
+    public static boolean isAnyHidden() {
+        return ANY_HIDDEN.get();
     }
 
     public static Set<String> getHidden() {
@@ -454,6 +492,7 @@ public final class LoaderModList {
         Map<String, List<Object>> entryMap = Internals.ENTRY_MAP.get(storage, Map.class);
         synchronized (loader) {
             HiddenMod hidden = HIDDEN.remove(id);
+            ANY_HIDDEN.set(!HIDDEN.isEmpty());
             if (hidden == null) {
                 return;
             }

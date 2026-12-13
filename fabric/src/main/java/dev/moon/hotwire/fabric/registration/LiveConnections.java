@@ -1,6 +1,8 @@
 package dev.moon.hotwire.fabric.registration;
 
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.fabric.rebuild.GameClasses;
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.StaticCopies;
@@ -22,7 +24,6 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketListener;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerConnectionListener;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -181,14 +182,14 @@ public final class LiveConnections {
         return null;
     }
 
-    private static final ClassValue<Boolean> FOLLOWED = new ClassValue<>() {
+    private static final ClassMemo<Boolean> FOLLOWED = new ClassMemo<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
             String name = type.getName();
             return !Object[].class.isAssignableFrom(type) && !Map.class.isAssignableFrom(type)
                     && !PacketListener.class.isAssignableFrom(type) && !Level.class.isAssignableFrom(type)
                     && !Entity.class.isAssignableFrom(type) && !Minecraft.class.isAssignableFrom(type)
-                    && !MinecraftServer.class.isAssignableFrom(type) && !Channel.class.isAssignableFrom(type)
+                    && !GameClasses.isServer(type) && !Channel.class.isAssignableFrom(type)
                     && (GameNames.isGame(name) || name.startsWith("net.fabricmc."));
         }
     };

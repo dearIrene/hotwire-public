@@ -70,7 +70,7 @@ public interface BatchRider {
         if (riding.isEmpty()) {
             if (!definitions.isEmpty()) {
                 synchronized (ClassRebuilder.REDEFINING) {
-                    instrumentation.redefineClasses(definitions.toArray(ClassDefinition[]::new));
+                    NextRedefinition.redefine(instrumentation, definitions.toArray(ClassDefinition[]::new));
                     rememberSent(loaded, definitions);
                 }
             }
@@ -80,7 +80,7 @@ public interface BatchRider {
         riding.forEach((type, bytes) -> all.add(new ClassDefinition(type, bytes)));
         try {
             synchronized (ClassRebuilder.REDEFINING) {
-                instrumentation.redefineClasses(all.toArray(ClassDefinition[]::new));
+                NextRedefinition.redefine(instrumentation, all.toArray(ClassDefinition[]::new));
                 rememberSent(loaded, all);
             }
         } catch (ClassNotFoundException | UnmodifiableClassException | RuntimeException | LinkageError
@@ -90,7 +90,7 @@ public interface BatchRider {
             noteUnlinkable(riding.keySet());
             if (!definitions.isEmpty()) {
                 synchronized (ClassRebuilder.REDEFINING) {
-                    instrumentation.redefineClasses(definitions.toArray(ClassDefinition[]::new));
+                    NextRedefinition.redefine(instrumentation, definitions.toArray(ClassDefinition[]::new));
                     rememberSent(loaded, definitions);
                 }
             }
@@ -110,7 +110,7 @@ public interface BatchRider {
         for (Class<?> type : types) {
             try {
                 LOGGER.debug("[Hotwire] {} links, with {} methods", type.getName(), type.getDeclaredMethods().length);
-            } catch (LinkageError e) {
+            } catch (LinkageError | RuntimeException e) {
                 UNLINKABLE.add(type);
                 LOGGER.info("[Hotwire] {} cannot link, and rides with no switch again: {}", type.getName(),
                         e.toString());
@@ -123,7 +123,7 @@ public interface BatchRider {
         for (Class<?> type : types) {
             try {
                 LOGGER.trace("[Hotwire] {} links, with {} methods", type.getName(), type.getDeclaredMethods().length);
-            } catch (LinkageError e) {
+            } catch (LinkageError | RuntimeException e) {
                 found.add(Type.getInternalName(type));
                 LOGGER.info("[Hotwire] {} cannot link, so it never runs: {}", type.getName(), e.toString());
             }

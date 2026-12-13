@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.fabric.CrashReports;
+import dev.moon.hotwire.fabric.FirstMenu;
 import dev.moon.hotwire.fabric.FrameRecovery;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.PackChoices;
@@ -16,7 +17,9 @@ import dev.moon.hotwire.fabric.registration.ClosedWorldHolders;
 import dev.moon.hotwire.fabric.registration.GameHold;
 import dev.moon.hotwire.fabric.registration.WorldSetMoment;
 import dev.moon.hotwire.fabric.registration.WorldTintCaches;
+import dev.moon.hotwire.fabric.screen.HoldFrame;
 import dev.moon.hotwire.redefine.StartArguments;
+import dev.moon.hotwire.report.StartWatch;
 import dev.moon.hotwire.switching.CrashPolicy;
 import net.minecraft.CrashReport;
 import net.minecraft.client.Minecraft;
@@ -41,8 +44,14 @@ public abstract class MinecraftMixin {
     @org.spongepowered.asm.mixin.injection.Group(name = "saveLevel")
     @Inject(method = "updateLevelInEngines(Lnet/minecraft/client/multiplayer/ClientLevel;)V", at = @At("HEAD"))
     private void hotwire$saveLevel(ClientLevel level, CallbackInfo ci) {
-        StartArguments.save(Type.getInternalName(Minecraft.class) + "." + WorldSetMoment.NAME
-                + Type.getMethodDescriptor(Type.VOID_TYPE, Type.getType(ClientLevel.class)), level);
+        StartArguments.save(WorldSetMoment.KEY, level);
+    }
+
+    @Inject(method = "run", at = @At("RETURN"), require = 0)
+    private void hotwire$noteStop(CallbackInfo ci) {
+        if (!CrashReports.isGoingDown()) {
+            StartWatch.noteStop();
+        }
     }
 
     @org.spongepowered.asm.mixin.injection.Group(name = "catchFrameThrow")
@@ -51,6 +60,7 @@ public abstract class MinecraftMixin {
     private void hotwire$catchFrameThrow(Minecraft game, boolean advance, Operation<Void> original) {
         GameParts.getHoldWork().runAtFrameEdge();
         GameParts.getDisconnects().tellAtFrame(game);
+        FirstMenu.check();
 
         FrameRecovery.leaveIfHalfJoined(game);
         try {
@@ -143,6 +153,7 @@ public abstract class MinecraftMixin {
         }
         try {
             original.call(game);
+            HoldFrame.onGameTick();
         } catch (RuntimeException | Error e) {
             if (!FrameRecovery.leaveIfHalfJoined(game) && !CrashGuard.handle(e, CrashPolicy.Site.FRAME)) {
                 throw e;

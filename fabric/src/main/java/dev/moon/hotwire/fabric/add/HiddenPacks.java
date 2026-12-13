@@ -1,10 +1,12 @@
 package dev.moon.hotwire.fabric.add;
 
 import dev.moon.hotwire.add.LoaderModList;
+import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.fabric.registration.ContentRemovals;
 import dev.moon.hotwire.fabric.registration.WorldContent;
 import dev.moon.hotwire.fabric.version.ReloadBands;
 import dev.moon.hotwire.fabric.version.Spellings;
+import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.registration.Owners;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -103,7 +105,7 @@ public final class HiddenPacks {
 
     private Set<String> findWorldPacks() {
         Set<String> used = new HashSet<>(this.opening);
-        MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+        MinecraftServer server = GameClasses.findServer(Minecraft.getInstance());
         if (server != null) {
             used.addAll(server.getPackRepository().getSelectedIds());
         }
@@ -194,7 +196,7 @@ public final class HiddenPacks {
 
     private static Optional<Set<String>> readNamespaces(String id, ModContainer container) {
         Set<String> named = new TreeSet<>();
-        for (Path root : container.getRootPaths()) {
+        for (Path root : ModRoots.of(container)) {
             Path assets = root.resolve("assets");
             if (!Files.isDirectory(assets)) {
                 continue;

@@ -3,8 +3,8 @@ package dev.moon.hotwire.registration;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.redefine.SetupHandlerStatics;
 import dev.moon.hotwire.redefine.Tripwire;
-import dev.moon.hotwire.seam.ClassKinds;
 import dev.moon.hotwire.seam.Game;
 import dev.moon.hotwire.update.LiveNames;
 import java.lang.reflect.Member;
@@ -16,6 +16,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.loader.api.ModContainer;
 import org.jspecify.annotations.Nullable;
 
@@ -35,6 +36,10 @@ final class ElementOwners {
     private final Wrappers wrappers = new Wrappers();
     private final ReflectedOwners reflected;
 
+    private final Map<String, Set<String>> librariesOf = new ConcurrentHashMap<>();
+
+    private final IdentityHashMap<Class<?>, Boolean> canRecord = new IdentityHashMap<>();
+
     ElementOwners(List<String> mods, Set<Object> registered, IdentityHashMap<Object, String> out,
             ReflectedOwners reflected) {
         this.mods = List.copyOf(mods);
@@ -43,12 +48,17 @@ final class ElementOwners {
         mods.forEach(mod -> LiveNames.findOwnIds(mod).forEach(own -> standIns.putIfAbsent(own, mod)));
         this.standIns = Map.copyOf(standIns);
         Set<String> libraries = new HashSet<>();
-        mods.forEach(mod -> libraries.addAll(Tripwire.getLibrariesOf(mod)));
+        mods.forEach(mod -> libraries.addAll(this.findLibrariesOf(mod)));
         this.libraryOfSome = Set.copyOf(libraries);
         this.registered = registered;
         this.out = out;
         this.names = new ModNames(mods, LiveNames::findOwnIds);
         this.reflected = reflected;
+        SetupHandlerStatics.lookUp();
+    }
+
+    private Set<String> findLibrariesOf(String mod) {
+        return this.librariesOf.computeIfAbsent(mod, Tripwire::getLibrariesOf);
     }
 
     private @Nullable String findClaimed(@Nullable String mod) {
@@ -138,6 +148,10 @@ final class ElementOwners {
         if (left != null) {
             return left;
         }
+        String handed = this.findClaimed(SetupHandlerStatics.findOwner(item));
+        if (handed != null) {
+            return handed;
+        }
 
         if (isGameObject(item)) {
             return null;
@@ -146,7 +160,7 @@ final class ElementOwners {
         String madeBy = ValueOwners.isLambda(item) ? Owners.findModOrShipper(item.getClass().getNestHost())
                 : null;
         if (madeBy != null && this.findClaimed(madeBy) == null && ModPolicy.isSwitchable(madeBy)
-                && ValueOwners.findForwardedTo(item) == null) {
+                && this.findClaimed(ValueOwners.findForwardedTo(item)) == null) {
             return inSmall ? this.findCapturedWrapperOf(item) : null;
         }
         String owner = this.findOwnerAmong(item);
@@ -230,27 +244,25 @@ final class ElementOwners {
         return owner;
     }
 
-    Set<String> findRecordedCandidates(@Nullable Object item) {
+    void addRecordedCandidates(@Nullable Object item, List<String> found) {
         if (item == null) {
-            return Set.of();
+            return;
         }
 
         if (ValueOwners.isLambda(item)) {
-            Set<String> found = new HashSet<>();
             for (FieldSlots.Slot captured : Fields.getReferenceFields(item.getClass(), false)) {
                 Object part = CollectionParts.read(captured, item);
                 if (part != null && !ValueOwners.isLambda(part)) {
-                    found.addAll(this.findRecordedCandidates(part));
+                    this.addRecordedCandidates(part, found);
                 }
             }
-            return found;
+            return;
         }
         String library = Owners.findModOf(item.getClass());
         boolean nested = library == null && Owners.findShippedBy(item.getClass()) != null;
         if (!nested && (library == null || !this.libraryOfSome.contains(library))) {
-            return Set.of();
+            return;
         }
-        Set<String> found = new HashSet<>();
         for (FieldSlots.Slot field : Fields.getReferenceFields(item.getClass(), false)) {
             Object inner = CollectionParts.read(field, item);
             addRecorded(found, inner);
@@ -260,10 +272,9 @@ final class ElementOwners {
                 }
             }
         }
-        return found;
     }
 
-    private static void addRecorded(Set<String> found, @Nullable Object value) {
+    private static void addRecorded(List<String> found, @Nullable Object value) {
         if (value == null || value instanceof CharSequence || value instanceof Number || value instanceof Boolean) {
             return;
         }
@@ -283,6 +294,19 @@ final class ElementOwners {
         }
     }
 
+    @Nullable String findRecordOfAnother(Object item) {
+        return this.findRegisteredBy(item);
+    }
+
+    boolean canRecordAnother(Class<?> type) {
+        return this.canRecord.computeIfAbsent(type, any -> {
+            String library = Owners.findModOf(type);
+            boolean nested = library == null && Owners.findShippedBy(type) != null;
+            return (nested || (library != null && this.libraryOfSome.contains(library)))
+                    && !Fields.getReferenceFields(type, false).isEmpty();
+        });
+    }
+
     private @Nullable String findRegisteredBy(Object item) {
         String library = Owners.findModOf(item.getClass());
         boolean nested = library == null && Owners.findShippedBy(item.getClass()) != null;
@@ -291,7 +315,9 @@ final class ElementOwners {
         }
 
         String self = nested ? Owners.findNestedModOf(item.getClass()) : library;
-        for (FieldSlots.Slot field : Fields.getReferenceFields(item.getClass(), false)) {
+        List<FieldSlots.Slot> fields = Fields.getReferenceFields(item.getClass(), false);
+        for (int at = 0; at < fields.size(); at++) {
+            FieldSlots.Slot field = fields.get(at);
             try {
                 Object inner = field.get(item);
                 String mod = inner == null ? null : this.findRecordedOwner(inner, nested);
@@ -305,7 +331,7 @@ final class ElementOwners {
                 }
 
                 if (mod != null && (nested
-                        || (!mod.equals(library) && Tripwire.getLibrariesOf(mod).contains(library)))) {
+                        || (!mod.equals(library) && this.findLibrariesOf(mod).contains(library)))) {
                     return mod;
                 }
             } catch (IllegalAccessException | RuntimeException e) {
@@ -327,6 +353,10 @@ final class ElementOwners {
             String left = this.findOutOwner(element);
             if (left != null) {
                 return left;
+            }
+            String handed = this.findClaimed(SetupHandlerStatics.findOwner(element));
+            if (handed != null) {
+                return handed;
             }
             String mod = this.findOwnerAmong(element);
             return mod != null && ElementTakes.findWrappedValue(element, mod) != null ? mod : null;

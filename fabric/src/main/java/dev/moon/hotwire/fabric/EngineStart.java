@@ -45,18 +45,22 @@ import dev.moon.hotwire.fabric.report.MachineDetails;
 import dev.moon.hotwire.fabric.screen.ModIcons;
 import dev.moon.hotwire.fabric.screen.RootScreen;
 import dev.moon.hotwire.fabric.update.UpdateGameSide;
+import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jvm.JarChannels;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
 import dev.moon.hotwire.jvm.LoadedClassList;
+import dev.moon.hotwire.jvm.WalkCompiles;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.rebuild.ForeignPatches;
 import dev.moon.hotwire.rebuild.GeneratedClasses;
 import dev.moon.hotwire.rebuild.KnotInternals;
 import dev.moon.hotwire.rebuild.LocalRefs;
 import dev.moon.hotwire.rebuild.TransformerChain;
+import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.ClassRebuilder;
+import dev.moon.hotwire.redefine.FieldFacts;
 import dev.moon.hotwire.redefine.FieldHolders;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.FinalWrites;
@@ -77,6 +81,7 @@ import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.GameLibraries;
 import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.registration.GeneratedWrappers;
+import dev.moon.hotwire.registration.Lambdas;
 import dev.moon.hotwire.registration.ModLocks;
 import dev.moon.hotwire.registration.ModThreadFinder;
 import dev.moon.hotwire.registration.OffModSaves;
@@ -98,6 +103,9 @@ import dev.moon.hotwire.switching.Progress;
 import dev.moon.hotwire.switching.SwitchApplier;
 import dev.moon.hotwire.switching.SwitchHistory;
 import dev.moon.hotwire.switching.SwitchTimes;
+import dev.moon.hotwire.telemetry.ProblemSender;
+import dev.moon.hotwire.telemetry.Telemetry;
+import dev.moon.hotwire.telemetry.UnclosedGame;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notice;
 import dev.moon.hotwire.ui.notices.Notices;
@@ -108,11 +116,13 @@ import dev.moon.hotwire.update.UpdateFolders;
 import dev.moon.hotwire.update.UpdateQueue;
 import dev.moon.hotwire.update.UpdateSupport;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -120,7 +130,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
-import java.util.stream.Collectors;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.impl.metadata.LoaderModMetadata;
@@ -134,7 +145,7 @@ import org.slf4j.LoggerFactory;
 final class EngineStart {
     private static final Logger LOGGER = LoggerFactory.getLogger(EngineStart.class);
 
-    private static final int SESSIONS_UNUSED = 3;
+    static final int SESSIONS_UNUSED = 3;
 
     private EngineStart() {
     }
@@ -166,21 +177,21 @@ final class EngineStart {
             Set<String> fixedMixins = new HashSet<>();
             mixins.forEach((id, mod) -> {
                 if (fixed.contains(id)) {
-                    mod.owns().forEach(name -> fixedMixins.add(name.replace('/', '.')));
+                    fixedMixins.addAll(mod.owns());
                 }
             });
             HandlerGuards.leaveHandlersOf(fixed, fixedMixins);
             mixins.forEach((id, mod) -> {
                 if (ModPolicy.isSwitchable(id)) {
-                    TripwireSites.registerClasses(id, mod.owns().stream()
-                            .filter(name -> !GameLibraries.has(name, null)).collect(Collectors.toSet()));
+                    TripwireSites.registerClasses(id, mod.owns(), (name, length) -> GameLibraries.has(name, length, null));
                 }
             });
             TripwireSites.packClasses();
         }
         laps.endLap("read the mixin configs, call sites");
         GameClasses classes = new GameClasses(knot, HotwireEngine.class.getClassLoader());
-        HandlerGuards.readOriginalsWith(classes::findOriginalBytes);
+
+        HandlerGuards.readOriginalsWith(classes::readOriginalBytes);
         SwitchApplier applier = new SwitchApplier(
                 new ClassRebuilder(instrumentation, GameMixinCopy.create(mixin, MixinConfigs.readDecorations(
                         mixins, mixin), classes::findOriginalBytes), mixin::getArgsClassFor),
@@ -194,6 +205,7 @@ final class EngineStart {
                 CacheStore.open(CacheLimit.findCacheFolder().resolve("mixed"), "mixed",
                         CacheBudget.findOwnCap(CacheLimit.findCacheFolder(), limit)), shapes::ask);
         CacheLimit.fitLater(CacheLimit.findCacheFolder(), limit);
+        FileHashes.storeIn(CacheLimit.findCacheFolder().resolve("jar-hashes.txt"));
         laps.endLap("open the switch cache");
         applier.getRebuilder().getHooks()
                 .sendGeneratedTo(new GeneratedClasses(gameDir.resolve("hotwire").resolve("generated")) ::write);
@@ -204,6 +216,7 @@ final class EngineStart {
         GameParts.getCommands().readUsesFrom(installed::getGraph);
         GameParts.getPacks().readContainersWith(id -> installed.getGraph().getContainers(id));
         Linker.setMixinOwners(applier.getCarriedMixins()::findModShipping);
+        Lambdas.readPatchedWith(applier.getCarriedMixins()::isPatched);
         laps.endLap("load-time mixer, hooks");
         TransformerChain chain = TransformerChain.bind(ForeignPatches.makeOwnerFinder(installed.getGraphJars()));
         ForeignPatches foreign = findForeignPatches(instrumentation, installed, applier, chain);
@@ -401,6 +414,12 @@ final class EngineStart {
         return colon < 0 ? key : key.substring(0, colon);
     }
 
+    private static String findVersion(FabricLoader loader, String id) {
+        return loader.getModContainer(id).map(mod -> mod.getMetadata().getVersion().getFriendlyString())
+                .orElse("unknown");
+    }
+
+    @SuppressWarnings("ThreadPriorityCheck")
     static HotwireEngine start(Early early) throws IOException {
         FabricLoader loader = FabricLoader.getInstance();
         Path gameDir = loader.getGameDir();
@@ -410,6 +429,35 @@ final class EngineStart {
         laps.endLap("read the installed mods");
         Progress progress = new Progress();
         LoggedFaults.install();
+
+        ProblemSender problems = new ProblemSender(settings::isSendProblemsOn, settings::isSendProblemsAsked,
+                settings::answerSendProblems, loader.isModLoaded("hotwire-harness"));
+        Path dry = System.getProperty("hotwire.telemetry.dry") == null ? null
+                : gameDir.resolve("hotwire/telemetry-dry.jsonl");
+        if (dry != null) {
+            problems.askInTests();
+        }
+        Consumer<String> told = event -> {
+                    problems.accept(event);
+                    if (dry != null) {
+                        try {
+                            Files.writeString(dry, event + System.lineSeparator(), StandardOpenOption.CREATE,
+                                    StandardOpenOption.APPEND);
+                        } catch (IOException e) {
+                        }
+                    }
+                };
+        Telemetry.install(Map.of("hotwire", findVersion(loader, "hotwire"), "minecraft",
+                findVersion(loader, "minecraft"), "loader", "fabric", "fabricloader",
+                findVersion(loader, "fabricloader"), "java", Runtime.version().toString(), "os",
+                System.getProperty("os.name", ""), "heap_mb",
+                Long.toString(Runtime.getRuntime().maxMemory() >> 20)),
+                id -> id == null ? null : loader.getModContainer(id)
+                        .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(null),
+                () -> loader.getAllMods().stream().map(mod -> mod.getMetadata().getId() + "@"
+                        + mod.getMetadata().getVersion().getFriendlyString()).sorted().toList(),
+                told);
+        UnclosedGame.start(gameDir.resolve("hotwire/unclosed.json"), told);
         GameReports reports = new GameReports(installed::nameOf, new MachineDetails());
         UpdateFolders folders = InstanceFolder.findUpdateFolders(ModsFolder.find(loader));
         UpdateQueue queue = new UpdateQueue(folders.queueFile());
@@ -447,25 +495,34 @@ final class EngineStart {
             QuietThreads.install();
             laps.endLap("look, swap at close, quiet threads");
             LoadedClassBytes loadedBytes = parts.adds().getApplier().getRebuilder().getLoadedBytes();
-            Fields.readWith(name -> parts.classes().findLoaded(name.replace('.', '/')) != null, type -> {
+            GameClasses classes = (GameClasses) parts.classes();
+            Function<Class<?>, byte @Nullable []> running = type -> {
                 if (type.isHidden()) {
                     return null;
                 }
-                String internal = Type.getInternalName(type);
                 byte[] known = loadedBytes.findKnown(type);
                 if (known == null) {
-                    known = loadedBytes.findAsLoaded(internal);
+                    known = loadedBytes.findAsLoaded(Type.getInternalName(type));
                 }
 
-                if (known == null) {
-                    known = loadedBytes.findDefinedInGame(type);
+                return known != null ? known : loadedBytes.findDefinedInGame(type);
+            };
+            Fields.readWith(classes::isLoadedNamed, type -> {
+                byte[] known = running.apply(type);
+                if (known != null || type.isHidden()) {
+                    return known;
                 }
-                return known != null ? known : ((GameClasses) parts.classes()).readOriginalBytes(internal);
-            });
+
+                return isOfJdkOrLauncher(type) ? readOwnFile(type)
+                        : classes.readOriginalBytes(Type.getInternalName(type));
+            }, new FieldFacts(new ClassFacts(loadedBytes, Owners::findCodeJar, classes::isReadAsFiled,
+                    () -> CacheStore.open(CacheLimit.findCacheFolder().resolve("statics"), "statics", ClassFacts.CAP)),
+                    running), classes::findLoadedNamed);
             AheadWork.runWhenAsked("statics", () -> parts.runner().preloadStatics(parts.instrumentation()));
             laps.endLap("fields");
 
             parts.runner().getSwitcher().getFiller().watchPlaying(Games.getNow()::isPlaying);
+            WalkCompiles.keepToQuickCompiler();
             AheadWork.runWhenAsked("switch cache", () -> {
                 if (settings.isAutoFillOn()) {
                     parts.runner().getSwitcher().getFiller().fillAll();
@@ -479,7 +536,7 @@ final class EngineStart {
                 AheadWork.ask();
             } else if (settings.countSession(SESSIONS_UNUSED) < SESSIONS_UNUSED && !Flags.NO_LOOK_EARLY) {
                 AheadWork.setLookEarly();
-                Thread.ofPlatform().name("hotwire-look-warm").daemon()
+                Thread.ofPlatform().name("hotwire-look-warm").daemon().priority(Thread.MIN_PRIORITY)
                         .start(() -> parts.runner().prepareLook());
             }
             laps.endLap("switch cache");
@@ -537,12 +594,29 @@ final class EngineStart {
         CrashReports.watch(engine.getTasks(), engine.getZips());
         engine.getTasks().run("Prism's notes", PrismIndex::putBackUnused);
         laps.endLap("crash guards and notices");
+        HotwireEngine made = engine;
+        problems.setOutdated(() -> !made.findNewerHotwire().isEmpty());
         return engine;
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private static boolean isOfJdkOrLauncher(Class<?> type) {
+        ClassLoader defining = type.getClassLoader();
+        return defining == null || defining == ClassLoader.getPlatformClassLoader()
+                || defining == ClassLoader.getSystemClassLoader();
+    }
+
+    private static byte @Nullable [] readOwnFile(Class<?> type) {
+        try (InputStream in = type.getResourceAsStream("/" + Type.getInternalName(type) + ".class")) {
+            return in == null ? null : in.readAllBytes();
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private static boolean isGameOrServerThread() {
         Minecraft game = Minecraft.getInstance();
-        MinecraftServer server = game.getSingleplayerServer();
+        MinecraftServer server = GameClasses.findServer(game);
         return game.isSameThread() || (server != null && server.isSameThread());
     }
 }

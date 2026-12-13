@@ -53,10 +53,6 @@ final class PatchScanner {
             INJECTORS + "ModifyArgs;", INJECTORS + "ModifyVariable;", INJECTORS + "ModifyConstant;",
             INJECTORS + "Redirect;");
     private static final List<String> MIXIN_ARRAYS = List.of("mixins", "client", "server");
-    private static final int METHOD_ENTRY = 10;
-    private static final int INTERFACE_METHOD_ENTRY = 11;
-    private static final int STRING_ENTRY = 8;
-    private static final int FIELD_ENTRY = 9;
 
     private static final Pattern MOD_ID = Pattern.compile("[a-z][a-z0-9_-]{1,63}");
 
@@ -72,6 +68,7 @@ final class PatchScanner {
 
     static ModPatches scan(ModManifest manifest, Collection<String> entries, ModJarReader.EntryReader reader)
             throws IOException {
+        ConstantPool pool = new ConstantPool();
         Set<String> owns = new TreeSet<>();
         for (String entry : entries) {
             if (entry.endsWith(".class") && !entry.startsWith("META-INF/") && !entry.endsWith("module-info.class")
@@ -89,6 +86,7 @@ final class PatchScanner {
         boolean callbacksOnly = true;
         Set<String> rebuildOnly = new TreeSet<>();
         Set<String> fieldsSetUp = new TreeSet<>();
+        Set<String> staticsSetUp = new TreeSet<>();
         Map<String, Set<String>> overwrites = new LinkedHashMap<>();
         Set<String> changed = new HashSet<>();
         for (MixinConfigRef ref : manifest.mixinConfigs()) {
@@ -117,6 +115,9 @@ final class PatchScanner {
                 if (read.fieldsSetUp()) {
                     fieldsSetUp.addAll(read.targets());
                 }
+                if (read.staticsSetUp()) {
+                    staticsSetUp.addAll(read.targets());
+                }
                 addOverwrites(read, mixin, overwrites);
                 if (!read.addsOnly()) {
                     changed.addAll(read.targets());
@@ -124,8 +125,8 @@ final class PatchScanner {
                 patches.addAll(read.targets());
                 configTargets.addAll(read.targets());
                 (read.hook() ? hooked : tied).addAll(read.targets());
-                collectNamedIfInTheGame(read, bytes, named);
-                collectModIds(bytes, asks);
+                collectNamedIfInTheGame(read, bytes, pool, named);
+                collectModIds(bytes, pool, asks);
             }
             String pluginPackage = readPluginPackage(config);
             if (pluginPackage != null) {
@@ -143,13 +144,16 @@ final class PatchScanner {
                         if (added.fieldsSetUp()) {
                             fieldsSetUp.addAll(added.targets());
                         }
+                        if (added.staticsSetUp()) {
+                            staticsSetUp.addAll(added.targets());
+                        }
                         addOverwrites(added, name, overwrites);
                         if (!added.addsOnly()) {
                             changed.addAll(added.targets());
                         }
                         configTargets.addAll(added.targets());
-                        collectNamedIfInTheGame(added, bytes, named);
-                        collectModIds(bytes, asks);
+                        collectNamedIfInTheGame(added, bytes, pool, named);
+                        collectModIds(bytes, pool, asks);
                     }
                 }
             }
@@ -195,11 +199,11 @@ final class PatchScanner {
                 continue;
             }
             Set<String> refs = new HashSet<>();
-            collectNamedClasses(bytes, refs);
+            collectNamedClasses(bytes, pool, refs);
             if (collected.add(type)) {
-                collectModIds(bytes, asks);
+                collectModIds(bytes, pool, asks);
             }
-            collectAsksOfFieldsRead(bytes, owns, reader, asks, collected);
+            collectAsksOfFieldsRead(bytes, pool, owns, reader, asks, collected);
             for (String ref : refs) {
                 if (owns.contains(ref)) {
                     if (!read.contains(ref)) {
@@ -221,18 +225,18 @@ final class PatchScanner {
                 calls.add(in);
             }
         });
-        Set<String> calledNames = new HashSet<>();
+        CalledNames.Hashes calledNames = new CalledNames.Hashes();
         for (String type : owns) {
-            byte[] bytes = reader.read(type + ".class");
+            byte[] bytes = reader.readPassing(type + ".class");
             if (bytes != null) {
-                collectCalledNames(bytes, calledNames);
+                collectCalledNames(bytes, pool, calledNames);
             }
         }
         Set<String> addsOnly = new TreeSet<>();
         byConfig.values().forEach(addsOnly::addAll);
         addsOnly.removeAll(changed);
         return new ModPatches(owns, patches, hooked, missing, byConfig, calls, asks, callbacksOnly, rebuildOnly,
-                CalledNames.of(calledNames), fieldsSetUp, overwrites, addsOnly);
+                CalledNames.of(calledNames), fieldsSetUp, overwrites, addsOnly, staticsSetUp);
     }
 
     private static void addOverwrites(Mixin read, String mixin, Map<String, Set<String>> into) {
@@ -244,90 +248,103 @@ final class PatchScanner {
         }
     }
 
-    private static @Nullable ClassReader openPool(byte[] bytes) {
-        try {
-            return new ClassReader(bytes);
-        } catch (RuntimeException e) {
-            return null;
-        }
-    }
-
-    private static void collectCalledNames(byte[] bytes, Set<String> into) {
-        ClassReader reader = openPool(bytes);
-        if (reader == null) {
+    static void collectCalledNames(byte[] bytes, ConstantPool pool, CalledNames.Hashes into) {
+        if (!pool.read(bytes)) {
             return;
         }
-        char[] buffer = new char[reader.getMaxStringLength()];
-        for (int item = 1; item < reader.getItemCount(); item++) {
-            int offset = reader.getItem(item);
-            if (offset == 0 || (bytes[offset - 1] != METHOD_ENTRY && bytes[offset - 1] != INTERFACE_METHOD_ENTRY)) {
+        for (int item = 1; item < pool.getCount(); item++) {
+            int tag = pool.getTag(item);
+            if (tag != ConstantPool.METHOD && tag != ConstantPool.INTERFACE_METHOD) {
                 continue;
             }
-            int nameAndType = reader.getItem(reader.readUnsignedShort(offset + 2));
-            String method = reader.readUTF8(nameAndType, buffer) + reader.readUTF8(nameAndType + 2, buffer);
-            into.add(method);
-            into.add(reader.readClass(offset, buffer) + '.' + method);
+            int owner = pool.getReference(item, 0);
+            int nameAndType = pool.getReference(item, 2);
+            if (pool.getTag(owner) != ConstantPool.CLASS || pool.getTag(nameAndType) != ConstantPool.NAME_AND_TYPE) {
+                continue;
+            }
+            int ownerName = pool.getReference(owner, 0);
+            int name = pool.getReference(nameAndType, 0);
+            int type = pool.getReference(nameAndType, 2);
+            if (pool.isAscii(ownerName) && pool.isAscii(name) && pool.isAscii(type)) {
+                into.add(pool.hashText(type, pool.hashText(name, CalledNames.START)));
+                long named = CalledNames.hash(pool.hashText(ownerName, CalledNames.START), '.');
+                into.add(pool.hashText(type, pool.hashText(name, named)));
+                continue;
+            }
+            String nameText = pool.getText(name);
+            String typeText = pool.getText(type);
+            String ownerText = pool.getText(ownerName);
+            if (nameText != null && typeText != null && ownerText != null) {
+                into.add(CalledNames.hash(nameText + typeText));
+                into.add(CalledNames.hash(ownerText + '.' + nameText + typeText));
+            }
         }
     }
 
-    private static void collectModIds(byte[] bytes, Set<String> into) {
-        ClassReader reader = openPool(bytes);
-        if (reader == null) {
+    static void collectModIds(byte[] bytes, ConstantPool pool, Set<String> into) {
+        if (!pool.read(bytes)) {
             return;
         }
-        char[] buffer = new char[reader.getMaxStringLength()];
-        for (int item = 1; item < reader.getItemCount(); item++) {
-            int offset = reader.getItem(item);
-            if (offset != 0 && bytes[offset - 1] == STRING_ENTRY) {
-                String text = reader.readUTF8(offset, buffer);
-                if (text != null && MOD_ID.matcher(text).matches()) {
-                    into.add(text);
+        for (int item = 1; item < pool.getCount(); item++) {
+            if (pool.getTag(item) == ConstantPool.STRING) {
+                int text = pool.getReference(item, 0);
+                String id = pool.isModIdShaped(text) ? pool.getText(text) : null;
+                if (id != null && MOD_ID.matcher(id).matches()) {
+                    into.add(id);
                 }
             }
         }
     }
 
-    private static void collectAsksOfFieldsRead(byte[] bytes, Set<String> owns, ModJarReader.EntryReader entries,
-            Set<String> into, Set<String> collected) throws IOException {
-        ClassReader reader = openPool(bytes);
-        if (reader == null) {
+    private static void collectAsksOfFieldsRead(byte[] bytes, ConstantPool pool, Set<String> owns,
+            ModJarReader.EntryReader entries, Set<String> into, Set<String> collected) throws IOException {
+        if (!pool.read(bytes)) {
             return;
         }
-        char[] buffer = new char[reader.getMaxStringLength()];
-        for (int item = 1; item < reader.getItemCount(); item++) {
-            int offset = reader.getItem(item);
-            if (offset != 0 && bytes[offset - 1] == FIELD_ENTRY) {
-                String owner = reader.readClass(offset, buffer);
-                byte[] holder = owns.contains(owner) && collected.add(owner) ? entries.read(owner + ".class") : null;
-                if (holder != null) {
-                    collectModIds(holder, into);
+
+        List<String> holders = new ArrayList<>();
+        for (int item = 1; item < pool.getCount(); item++) {
+            if (pool.getTag(item) == ConstantPool.FIELD) {
+                int owner = pool.getReference(item, 0);
+                String name = pool.getTag(owner) == ConstantPool.CLASS && pool.firstLook(owner)
+                        ? pool.getClassName(owner) : null;
+                if (name != null && owns.contains(name) && collected.add(name)) {
+                    holders.add(name);
                 }
+            }
+        }
+        for (String holder : holders) {
+            byte[] read = entries.read(holder + ".class");
+            if (read != null) {
+                collectModIds(read, pool, into);
             }
         }
     }
 
-    private static void collectNamedIfInTheGame(Mixin mixin, byte[] bytes, Set<String> into) {
+    private static void collectNamedIfInTheGame(Mixin mixin, byte[] bytes, ConstantPool pool, Set<String> into) {
         if (!mixin.targets().isEmpty() && mixin.targets().stream().allMatch(
                 GameNames::isGameInternal)) {
-            collectNamedClasses(bytes, into);
+            collectNamedClasses(bytes, pool, into);
         }
     }
 
-    private static void collectNamedClasses(byte[] bytes, Set<String> into) {
-        ClassReader reader = openPool(bytes);
-        if (reader == null) {
+    static void collectNamedClasses(byte[] bytes, ConstantPool pool, Set<String> into) {
+        if (!pool.read(bytes)) {
             return;
         }
-        char[] buffer = new char[reader.getMaxStringLength()];
-        for (int item = 1; item < reader.getItemCount(); item++) {
-            int offset = reader.getItem(item);
-            if (offset == 0 || (bytes[offset - 1] != METHOD_ENTRY && bytes[offset - 1] != INTERFACE_METHOD_ENTRY)) {
+        for (int item = 1; item < pool.getCount(); item++) {
+            int tag = pool.getTag(item);
+            if (tag != ConstantPool.METHOD && tag != ConstantPool.INTERFACE_METHOD) {
                 continue;
             }
-            String name = reader.readClass(offset, buffer);
+            int owner = pool.getReference(item, 0);
+            String name = pool.firstLook(owner) ? pool.getClassName(owner) : null;
+            if (name == null) {
+                continue;
+            }
             if (name.startsWith("[")) {
                 int element = name.lastIndexOf('[') + 1;
-                if (name.charAt(element) != 'L') {
+                if (element >= name.length() || name.charAt(element) != 'L') {
                     continue;
                 }
                 name = name.substring(element + 1, name.length() - 1);
@@ -461,7 +478,7 @@ final class PatchScanner {
     }
 
     private record Mixin(Set<String> targets, boolean hook, boolean callbacksOnly, boolean fieldsSetUp,
-            Set<String> overwrites, boolean addsOnly) {
+            boolean staticsSetUp, Set<String> overwrites, boolean addsOnly) {
     }
 
     static Set<String> readTargets(byte[] bytes) {
@@ -475,6 +492,7 @@ final class PatchScanner {
         boolean[] beyondCallbacks = {false};
         boolean[] ownInstanceField = {false};
         boolean[] changes = {false};
+        boolean[] staticsSetUp = {false};
         Set<String> overwrites = new TreeSet<>();
         ClassReader reader = new ClassReader(bytes);
         reader.accept(new ClassVisitor(Opcodes.ASM9) {
@@ -497,6 +515,7 @@ final class PatchScanner {
             @Override
             public MethodVisitor visitMethod(int access, String name, String descriptor, @Nullable String signature,
                     String @Nullable [] exceptions) {
+                staticsSetUp[0] |= name.equals("<clinit>");
                 boolean[] adds = {false};
                 return new MethodVisitor(Opcodes.ASM9) {
                     @Override
@@ -523,7 +542,7 @@ final class PatchScanner {
         }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         boolean fieldsSetUp = ownInstanceField[0] && setsOwnField(reader, mixin);
         return new Mixin(targets, pseudo[0] && reader.getInterfaces().length == 0 && !opens[0], !beyondCallbacks[0],
-                fieldsSetUp, overwrites, !changes[0] && !fieldsSetUp);
+                fieldsSetUp, staticsSetUp[0], overwrites, !changes[0] && !fieldsSetUp);
     }
 
     private static boolean setsOwnField(ClassReader reader, String mixin) {

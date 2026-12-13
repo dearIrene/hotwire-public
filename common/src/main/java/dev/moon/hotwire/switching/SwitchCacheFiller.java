@@ -1,7 +1,6 @@
 package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.cache.CacheKey;
-import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.redefine.CachedMixes;
@@ -21,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
@@ -66,6 +66,9 @@ public final class SwitchCacheFiller {
         }
     }
 
+    record Basis(Set<String> on, Set<String> ids, int changes, Set<String> targets, int loaded) {
+    }
+
     public record Fill(boolean running, long classesDone, long classes, long bytesDone, long bytes, long millis,
             boolean sampled, long filledBytes, boolean outdated) {
     }
@@ -87,6 +90,8 @@ public final class SwitchCacheFiller {
     private volatile boolean healing;
 
     private volatile boolean joining;
+
+    private volatile @Nullable Basis basis;
 
     private volatile boolean asked;
     private volatile int sample;
@@ -117,12 +122,25 @@ public final class SwitchCacheFiller {
         if (running != null && running.isAlive()) {
             return;
         }
+
+        Basis last = this.basis;
+        if (last != null && this.done.get() >= this.steps.size()
+                && stands(last, this.host.findOnNow(), Set.copyOf(this.host.getIds()), this.applier.getChanges(),
+                        this.applier.countLoaded(last.targets()))) {
+            LOGGER.debug("[Hotwire] the switch cache's plan stands: {} of the {} classes the mods on patch are loaded,"
+                    + " as when it was made", last.loaded(), last.targets().size());
+            return;
+        }
         this.steps = List.of();
         this.filledBytes = -1;
         this.healing = false;
         this.asked = false;
         this.joining = true;
         this.start();
+    }
+
+    static boolean stands(Basis last, Set<String> on, Set<String> ids, int changes, int loaded) {
+        return last.changes() == changes && last.loaded() == loaded && last.on().equals(on) && last.ids().equals(ids);
     }
 
     static boolean shouldHeal(int holding, int steps) {
@@ -148,6 +166,7 @@ public final class SwitchCacheFiller {
 
     public void restart() {
         this.run.incrementAndGet();
+        this.basis = null;
         this.paused = false;
         this.steps = List.of();
         this.done.set(0);
@@ -217,6 +236,7 @@ public final class SwitchCacheFiller {
     @SuppressWarnings("ThreadPriorityCheck")
     private void fill(int current) throws InterruptedException {
         long began = System.nanoTime();
+        long stepsBefore = this.nanos.get();
         this.applier.getRebuilder().getCache().resetTimes();
         if (this.steps.isEmpty()) {
             this.plan();
@@ -281,7 +301,7 @@ public final class SwitchCacheFiller {
 
         this.healing = false;
         long[] times = this.applier.getRebuilder().getCache().findTimes();
-        long work = this.nanos.get() / 1_000_000;
+        long work = (this.nanos.get() - stepsBefore) / 1_000_000;
         LOGGER.info("[Hotwire] the switch cache filled {} of {} steps: {} classes in {} ms; planned {} classes, {}"
                 + " bytes before Mixin; plan {} ms, look {}, keys {}, read back {}, Mixin {}, saves {}, the rest of the"
                 + " steps {}", this.done.get(), planned.size(), mixed, (System.nanoTime() - began) / 1_000_000,
@@ -289,12 +309,15 @@ public final class SwitchCacheFiller {
                 times[1], times[2], times[3], work - times[0] - times[1] - times[2] - times[3]);
     }
 
+    private final AtomicBoolean checkedThisStart = new AtomicBoolean();
+
     private void checkOneStep(int current) throws InterruptedException {
         int holding = Math.min(this.done.get(), this.steps.size());
-        if (holding == 0) {
+        boolean all = Flags.CACHE_AUDIT_ALL;
+
+        if (holding == 0 || (!all && !this.checkedThisStart.compareAndSet(false, true))) {
             return;
         }
-        boolean all = Flags.CACHE_AUDIT_ALL;
         CachedMixes cache = this.applier.getRebuilder().getCache();
         List<Step> unchecked = this.steps.subList(0, holding).stream()
                 .filter(step -> all || !cache.isAudited(findStepKey(step))).toList();
@@ -334,8 +357,12 @@ public final class SwitchCacheFiller {
     }
 
     private void plan() {
+        int changes = this.applier.getChanges();
         Set<String> on = this.host.findOnNow();
-        Map<String, Set<String>> patchers = this.applier.getPatchersOf(this.applier.findClassesPatchedBy(on), on, "");
+
+        Set<String> targets = this.applier.findClassesPatchedBy(on);
+        int loaded = this.applier.countLoaded(targets);
+        Map<String, Set<String>> patchers = this.applier.getPatchersOf(targets, on, "");
         Set<String> saved = new HashSet<>();
         Map<Set<String>, Step> offs = new LinkedHashMap<>();
 
@@ -405,6 +432,7 @@ public final class SwitchCacheFiller {
         CacheKey.Builder mods = CacheKey.of("fill mods 1");
         new TreeSet<>(this.host.getIds()).forEach(mods::add);
         this.mods = mods.build();
+        this.basis = new Basis(Set.copyOf(on), Set.copyOf(this.host.getIds()), changes, Set.copyOf(targets), loaded);
         long known = this.applier.getRebuilder().getCache().findFilled(this.plan);
         if (known >= 0) {
             this.filledBytes = known;
@@ -490,13 +518,10 @@ public final class SwitchCacheFiller {
             return found;
         }
         known.put(name, Set.of());
-        byte[] original = this.applier.findOriginal(name);
         Set<String> all = new HashSet<>();
-        if (original != null) {
-            for (String up : ClassHeader.of(original).findAbove()) {
-                all.add(up);
-                all.addAll(this.findAllAbove(up, known));
-            }
+        for (String up : this.applier.getShipped().find(name).above()) {
+            all.add(up);
+            all.addAll(this.findAllAbove(up, known));
         }
         known.put(name, Set.copyOf(all));
         return known.get(name);
@@ -505,8 +530,7 @@ public final class SwitchCacheFiller {
     private long sumBytes(Set<String> names) {
         long total = 0;
         for (String name : names) {
-            byte[] original = this.applier.findOriginal(name);
-            total += original == null ? 0 : original.length;
+            total += this.applier.getShipped().find(name).size();
         }
         return total;
     }

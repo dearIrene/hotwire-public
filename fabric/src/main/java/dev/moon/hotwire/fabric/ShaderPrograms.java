@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ForkJoinPool;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
@@ -73,7 +74,7 @@ final class ShaderPrograms {
         long began = System.nanoTime();
         try {
             ReloadInstance compiled = SimpleReloadInstance.create(game.getResourceManager(),
-                    List.of(shaders), Runnable::run, game,
+                    List.of(shaders), ForkJoinPool.commonPool(), game,
                     CompletableFuture.completedFuture(Unit.INSTANCE), false);
             ResourceReload.awaitWhilePaused(game, compiled::isDone);
             Throwable failure = compiled.isDone() ? ReloadFailures.findFailure(compiled) : null;

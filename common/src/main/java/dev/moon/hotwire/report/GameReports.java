@@ -5,6 +5,7 @@ import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.engine.WorldContentRecord;
 import dev.moon.hotwire.plan.SwitchPlan;
+import dev.moon.hotwire.redefine.Linker;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.store.OutdatedNotice;
 import dev.moon.hotwire.switching.ModSwitcher;
@@ -50,6 +51,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
@@ -254,22 +256,84 @@ public final class GameReports {
         List<String> messages = new ArrayList<>();
         ClassLoader game = GameReports.class.getClassLoader();
         for (Throwable at : Causes.list(crash)) {
-            boolean near = true;
-            for (StackTraceElement frame : at.getStackTrace()) {
-                frames.add(frame.getClassName());
-                if (near) {
-                    nearThrow.add(frame.getClassName());
-                    near = findModOf(frame.getClassName(), game) == null;
-                }
+            String handler = CrashSection.findOwnHandler(at.getStackTrace());
+            if (handler != null) {
+                nearThrow.add(handler);
             }
+            readFrames(at.getStackTrace(), name -> findModOf(name, game) != null, frames, nearThrow);
             messages.add(at.toString());
         }
         GameReports reports = current;
         String read = reports == null ? null : reports.findEmptiedRead(crash, game);
-        boolean isNull = Causes.findInnermost(crash) instanceof NullPointerException;
-        return describeTrace(frames, nearThrow, messages, read != null && isNull ? "Hotwire emptied " + read
-                + ", and the code that threw reads it" : null, read != null && !isNull
+        Throwable innermost = Causes.findInnermost(crash);
+        boolean isNull = innermost instanceof NullPointerException;
+        String duck = findDuckCastOf(crash);
+        String proof = read != null && isNull ? "Hotwire emptied " + read + ", and the code that threw reads it"
+                : duck != null ? "Hotwire gave loaded classes " + duck + " in a sidecar, and a cast to it was not"
+                        + " bridged" : null;
+        return describeTrace(frames, nearThrow, messages, proof, read != null && !isNull
                 ? List.of("the code that threw reads " + read + ", which Hotwire emptied") : List.of());
+    }
+
+    public static @Nullable String findDuckCastOf(Throwable crash) {
+        String[] cast = findCast(Causes.findInnermost(crash));
+        if (cast == null) {
+            return null;
+        }
+        String duck = cast[1].replace('.', '/');
+        if (!Linker.getEverDucks().contains(duck)) {
+            return null;
+        }
+        try {
+            Class<?> type = Class.forName(cast[0], false, GameReports.class.getClassLoader());
+            return Linker.carriesClass(duck, type) ? cast[1] : null;
+        } catch (ClassNotFoundException | LinkageError e) {
+            return null;
+        }
+    }
+
+    static String @Nullable [] findCast(Throwable thrown) {
+        String message = thrown instanceof ClassCastException ? thrown.getMessage() : null;
+        if (message == null) {
+            return null;
+        }
+        if (message.startsWith(CAST_THROUGH)) {
+            int to = message.indexOf(" to ", CAST_THROUGH.length());
+            return to < 0 ? null : new String[] {message.substring(CAST_THROUGH.length(), to),
+                    message.substring(to + " to ".length()).trim()};
+        }
+        int at = message.indexOf(CAST_TO);
+        if (!message.startsWith("class ") || at < 0) {
+            return null;
+        }
+        int from = at + CAST_TO.length();
+        int end = message.indexOf(' ', from);
+        return new String[] {message.substring("class ".length(), at - 1),
+                end < 0 ? message.substring(from) : message.substring(from, end)};
+    }
+
+    private static final String CAST_THROUGH = "Cannot cast ";
+    private static final String CAST_TO = "cannot be cast to class ";
+
+    private static final Set<String> PASSED_THROUGH = Set.of("dev.moon.hotwire.rebuild.TransformerChain$Link");
+
+    static void readFrames(StackTraceElement[] trace, Predicate<String> isModsCode, Set<String> frames,
+            Set<String> nearThrow) {
+        boolean near = true;
+        boolean first = true;
+        for (StackTraceElement frame : trace) {
+            String type = frame.getClassName();
+            frames.add(type);
+            if (near && (first || !PASSED_THROUGH.contains(type))) {
+                nearThrow.add(type);
+                near = !isModsCode.test(type);
+            }
+            first &= isJdk(type);
+        }
+    }
+
+    private static boolean isJdk(String type) {
+        return type.startsWith("java.") || type.startsWith("jdk.") || type.startsWith("sun.");
     }
 
     public static void noteEmptied(String owner, String field) {
@@ -634,7 +698,8 @@ public final class GameReports {
         LastThrow about = lastSession ? null : this.lastThrow;
         if (about == null && !extra.isEmpty()) {
             String crash = read(extra.get(0));
-            about = new LastThrow(Diagnosis.readMessages(crash), Diagnosis.readFrames(crash), List.of(), List.of());
+            about = new LastThrow(Diagnosis.readMessages(crash), Diagnosis.readFrames(crash),
+                    Diagnosis.readSuspectedMods(crash), List.of());
         }
         Path whole = logs.resolve(lastSession ? HotwireLog.LAST : HotwireLog.FILE);
 

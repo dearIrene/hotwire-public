@@ -1,6 +1,7 @@
 package dev.moon.hotwire.registration;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -19,6 +20,9 @@ public final class ModNames {
 
     private final Map<String, List<Word>> byFirstWord = new HashMap<>();
     private final List<String> mods;
+
+    private final int[] nameHashes;
+    private final int[] wordHashes;
 
     private record Word(String bounded, int place) {
     }
@@ -40,6 +44,8 @@ public final class ModNames {
                 this.learn(other, place);
             }
         }
+        this.nameHashes = this.places.keySet().stream().mapToInt(String::hashCode).sorted().toArray();
+        this.wordHashes = this.byFirstWord.keySet().stream().mapToInt(String::hashCode).sorted().toArray();
     }
 
     private void learn(String name, int place) {
@@ -53,11 +59,17 @@ public final class ModNames {
     }
 
     public @Nullable String find(String key) {
+        if (!this.mayName(key)) {
+            return null;
+        }
         int best = this.findPlaces(key).min().orElse(Integer.MAX_VALUE);
         return best == Integer.MAX_VALUE ? null : this.mods.get(best);
     }
 
     public Set<String> findAll(String key) {
+        if (!this.mayName(key)) {
+            return Set.of();
+        }
         return this.findPlaces(key).mapToObj(this.mods::get).collect(Collectors.toSet());
     }
 
@@ -87,6 +99,45 @@ public final class ModNames {
             }
         }
         return found.build();
+    }
+
+    private boolean mayName(String key) {
+        if (Arrays.binarySearch(this.nameHashes, key.hashCode()) >= 0) {
+            return true;
+        }
+
+        if ((key.isEmpty() || !isWordChar(key.charAt(0)) || !isWordChar(key.charAt(key.length() - 1)))
+                && Arrays.binarySearch(this.wordHashes, 0) >= 0) {
+            return true;
+        }
+        int whole = 0;
+        int word = 0;
+        boolean inWord = false;
+        for (int at = 0; at < key.length(); at++) {
+            char one = key.charAt(at);
+            if (one >= 0x80) {
+                return true;
+            }
+            if (one == '.' && Arrays.binarySearch(this.nameHashes, whole) >= 0) {
+                return true;
+            }
+            whole = 31 * whole + one;
+            char lower = one >= 'A' && one <= 'Z' ? (char) (one + ('a' - 'A')) : one;
+            if ((lower >= 'a' && lower <= 'z') || (lower >= '0' && lower <= '9')) {
+                word = inWord ? 31 * word + lower : lower;
+                inWord = true;
+            } else if (inWord) {
+                if (Arrays.binarySearch(this.wordHashes, word) >= 0) {
+                    return true;
+                }
+                inWord = false;
+            }
+        }
+        return inWord && Arrays.binarySearch(this.wordHashes, word) >= 0;
+    }
+
+    private static boolean isWordChar(char one) {
+        return (one >= 'a' && one <= 'z') || (one >= 'A' && one <= 'Z') || (one >= '0' && one <= '9');
     }
 
     static String toWords(String text) {

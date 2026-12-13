@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,6 +44,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModOrigin;
@@ -60,6 +62,7 @@ public final class AddSupport implements ModAdder.Engine {
     private final SwitchApplier.Game classes;
     private final GameReports reports;
     private final Path addedJarsFolder;
+    private static final String RUN_COPIES = "run";
     private final UpdateFolders folders;
     private final UpdateQueue queue;
     private final ModAdder adder;
@@ -87,10 +90,46 @@ public final class AddSupport implements ModAdder.Engine {
         this.classes = classes;
         this.reports = reports;
         this.addedJarsFolder = gameDir.resolve("hotwire").resolve("added");
+        clearRunCopies(this.addedJarsFolder.resolve(RUN_COPIES));
         this.folders = folders;
         this.queue = queue;
         this.game = game;
         this.adder = new ModAdder(this, game);
+    }
+
+    @Override
+    public Path findRunCopy(Path jar) throws IOException {
+        Path picked = jar.toAbsolutePath().normalize();
+        Path own = Objects.requireNonNull(this.addedJarsFolder.getParent()).toAbsolutePath().normalize();
+        if (picked.startsWith(this.folders.mods().toAbsolutePath().normalize()) || picked.startsWith(own)) {
+            return jar;
+        }
+        Path copy = this.addedJarsFolder.resolve(RUN_COPIES).resolve(FileHashes.findSha256(picked).substring(0, 16))
+                .resolve(String.valueOf(picked.getFileName()));
+        if (!Files.isRegularFile(copy)) {
+            Files.createDirectories(copy.getParent());
+            Path part = copy.resolveSibling(copy.getFileName() + ".part");
+            Files.copy(picked, part, StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.moveInto(part, copy);
+        }
+        return copy;
+    }
+
+    private static void clearRunCopies(Path folder) {
+        if (!Files.isDirectory(folder)) {
+            return;
+        }
+        try (Stream<Path> all = Files.walk(folder)) {
+            for (Path one : all.sorted(Comparator.reverseOrder()).toList()) {
+                try {
+                    Files.deleteIfExists(one);
+                } catch (IOException e) {
+                    LOGGER.debug("[Hotwire] {} stays: {}", one, e.toString());
+                }
+            }
+        } catch (IOException e) {
+            LOGGER.debug("[Hotwire] the run copies of earlier sessions stay: {}", e.toString());
+        }
     }
 
     public AddPreview preview(Path jar) {
@@ -99,8 +138,17 @@ public final class AddSupport implements ModAdder.Engine {
 
     public AddPreview preview(Path jar, List<Path> with) {
         AddPreview preview = this.adder.preview(jar, with);
-        return preview.mode() == AddMode.REFUSED ? preview
-                : preview.withIcon(this.icons.ofJar(jar)).withWarning(AddFirstLook.findConflictWarning(jar));
+        if (preview.mode() == AddMode.REFUSED) {
+            return preview;
+        }
+        AddPreview shown = preview.withIcon(this.icons.ofJar(jar)).withWarning(AddFirstLook.findConflictWarning(jar));
+
+        if (!shown.lateReach().isEmpty() || !shown.warning().isEmpty()) {
+            LOGGER.info("[Hotwire] the add window of {} gives a heads-up:{}{}", jar.getFileName(),
+                    shown.lateReach().isEmpty() ? "" : " constructor hooks that miss objects made already, on "
+                            + shown.lateReach(), shown.warning().isEmpty() ? "" : " " + shown.warning());
+        }
+        return shown;
     }
 
     public ModAdder.Result queue(Path jar) {
@@ -167,6 +215,9 @@ public final class AddSupport implements ModAdder.Engine {
             ModManifest manifest = ModJarReader.read(jar).manifest();
 
             if (Files.exists(target) && !Files.isSameFile(target, jar)) {
+                if (Files.mismatch(target, jar) == -1) {
+                    return "";
+                }
                 ModManifest there = JarLookup.findManifest(target);
                 if (there != null && there.id().equals(manifest.id())) {
                     return " A file named " + jar.getFileName() + " is in your mods folder already, so its jar was"

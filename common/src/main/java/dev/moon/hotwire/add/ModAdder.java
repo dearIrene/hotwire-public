@@ -27,9 +27,11 @@ import dev.moon.hotwire.seam.Reloads;
 import dev.moon.hotwire.switching.ModMixins;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.switching.PlayerMessages;
+import dev.moon.hotwire.switching.ServerRules;
 import dev.moon.hotwire.switching.SwitchApplier;
 import dev.moon.hotwire.switching.SwitchTimes;
 import dev.moon.hotwire.switching.UnloadedDryRun;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.AddMode;
 import dev.moon.hotwire.ui.AddPreview;
 import dev.moon.hotwire.ui.Lang;
@@ -146,6 +148,8 @@ public final class ModAdder {
 
         Path getAddedJarsFolder();
 
+        Path findRunCopy(Path jar) throws IOException;
+
         boolean isInWorld();
     }
 
@@ -186,6 +190,15 @@ public final class ModAdder {
     final Engine engine;
     private final AddGame game;
     private final Reloads reloads = Games.getNow().getReloads();
+
+    public Path findRunCopy(Path jar) {
+        try {
+            return this.engine.findRunCopy(jar);
+        } catch (IOException e) {
+            LOGGER.warn("[Hotwire] {} runs from where it lies, not copied: {}", jar.getFileName(), e.toString());
+            return jar;
+        }
+    }
 
     public ModAdder(Engine engine, AddGame game) {
         this.engine = engine;
@@ -327,23 +340,22 @@ public final class ModAdder {
             lines.add(onLoaded == 0 ? Lang.get("hotwire.add.opens", widened) : Lang.get("hotwire.add.opens_loaded",
                     widened, onLoaded));
         }
-        if (decision instanceof AddDecision.Reopen reopen) {
-            Optional<String> cannot = Games.getNow().findReopenRefusal();
-            if (cannot.isPresent()) {
-                return makeRefusal(name, version, reopen.content().isEmpty()
-                        ? Lang.get("hotwire.add.starts_refused", name, cannot.get())
-                        : Lang.get("hotwire.add.makes_refused", name, String.join(", ", reopen.content()),
-                                cannot.get()));
-            }
-            lines.add(reopen.content().isEmpty() ? Lang.get("hotwire.add.starts_before_world")
-                    : Lang.get("hotwire.add.makes", String.join(", ", reopen.content())));
-            return AddPreview.reopen(name, version, lines);
-        }
 
         List<String> late = new ArrayList<>();
         for (Part part : found.values()) {
             ContentScan.findLateConstructorHooks(this.scanOwn(part.path()), target -> this.engine.findLoaded(target)
                     != null).stream().filter(named -> !late.contains(named)).forEach(late::add);
+        }
+        if (decision instanceof AddDecision.Reopen reopen) {
+            boolean leaves = this.game.isWorldLeftOnly();
+            Optional<String> cannot = leaves ? Optional.empty() : Games.getNow().findReopenRefusal();
+            if (cannot.isPresent()) {
+                return makeRefusal(name, version, cannot.get());
+            }
+            lines.add(leaves ? Lang.get("hotwire.add.leave_server") : reopen.content().isEmpty()
+                    ? Lang.get("hotwire.add.starts_before_world")
+                    : Lang.get("hotwire.add.makes", String.join(", ", reopen.content())));
+            return AddPreview.reopen(name, version, lines, late);
         }
         return AddPreview.ofReady(name, version, lines, late);
     }
@@ -527,6 +539,20 @@ public final class ModAdder {
         }
     }
 
+    public static boolean isStartedByOneOf(List<ModManifest> manifests) {
+        if (manifests.size() < 2) {
+            return false;
+        }
+        ModManifest last = manifests.getLast();
+        Set<String> keys = last.entrypoints().keySet();
+        if (keys.isEmpty() || keys.stream().anyMatch(STARTS::contains)) {
+            return false;
+        }
+        Set<String> needed = last.getRelation(ModManifest.Relation.DEPENDS).keySet();
+        return manifests.subList(0, manifests.size() - 1).stream().anyMatch(other -> needed.contains(other.id())
+                && other.entrypoints().keySet().stream().anyMatch(STARTS::contains));
+    }
+
     private @Nullable Part findStartedByAnother(Map<String, Part> parts) {
         for (Part part : parts.values()) {
             ModManifest manifest = part.jar().manifest();
@@ -555,7 +581,8 @@ public final class ModAdder {
             case AddDecision.Reopen reopen -> {
                 String name = parts.values().stream().reduce((first, second) -> second).orElseThrow().jar()
                         .manifest().name();
-                yield new Result.Refused(reopen.content().isEmpty() ? Lang.get("hotwire.add.starts_use_reopen", name)
+                yield new Result.Refused(this.game.isWorldLeftOnly() ? Lang.get("hotwire.add.use_leave", name)
+                        : reopen.content().isEmpty() ? Lang.get("hotwire.add.starts_use_reopen", name)
                         : Lang.get("hotwire.add.makes_use_reopen", name, String.join(", ", reopen.content())), false,
                         true);
             }
@@ -604,6 +631,13 @@ public final class ModAdder {
         Optional<String> together = this.findRefusalTogether(jarPaths, parts);
         if (together.isPresent()) {
             return new AddDecision.Refused(together.get());
+        }
+
+        for (Part part : parts.values()) {
+            ModManifest brought = part.jar().manifest();
+            if (ServerRules.matches(brought.id(), brought.version())) {
+                return new AddDecision.Refused(Lang.get("hotwire.server.add", brought.name()));
+            }
         }
         Part asked = parts.values().stream().reduce((first, second) -> second).orElseThrow();
         ModManifest manifest = asked.jar().manifest();
@@ -678,10 +712,6 @@ public final class ModAdder {
                         widener.get());
             }
         }
-        Part hosted = this.findStartedByAnother(parts);
-        if (hosted != null) {
-            return new AddDecision.Later(Lang.get("hotwire.add.later.hosted", hosted.jar().manifest().name()));
-        }
         SwitchPlan plan = AddDependencies.planOn(this.engine.makePlannerFor(this.engine.makeGraphWith(jars), false,
                         findIds(jars)),
                 jars,
@@ -704,6 +734,11 @@ public final class ModAdder {
                 return new AddDecision.Later(Lang.get("hotwire.add.later.library", name),
                         missing.get() + ": " + cannot.get());
             }
+        }
+
+        Part hosted = this.findStartedByAnother(parts);
+        if (hosted != null) {
+            return new AddDecision.Later(Lang.get("hotwire.add.later.hosted", hosted.jar().manifest().name()));
         }
         if (this.engine.isInWorld()) {
             if (jarPaths.size() > 1) {
@@ -742,7 +777,12 @@ public final class ModAdder {
             Function<Set<String>, @Nullable String> beforeOn) {
         InitHookRuns.setSaidBefore(true);
         try {
-            return this.addJars(jarPaths, nameOf, leaving, beforeOn);
+            long began = System.nanoTime();
+            Result result = this.addJars(jarPaths, nameOf, leaving, beforeOn);
+
+            Telemetry.did("add", result instanceof Result.Added added ? added.ids() : List.of(),
+                    result.getClass().getSimpleName(), (System.nanoTime() - began) / 1_000_000);
+            return result;
         } finally {
             InitHookRuns.setSaidBefore(false);
 
@@ -761,6 +801,11 @@ public final class ModAdder {
         }
         String name = parts.values().stream().reduce((first, second) -> second).orElseThrow().jar().manifest().name();
         List<ModJar> jars = parts.values().stream().map(Part::jar).toList();
+
+        for (Map.Entry<String, Part> one : parts.entrySet()) {
+            Part part = one.getValue();
+            one.setValue(new Part(this.findRunCopy(part.path()), part.jar()));
+        }
         this.engine.showAddStep(1);
         CarriedLibraries asked = this.carriedLibraries;
         if (asked != null && !ready.libraries().isEmpty()) {
@@ -838,6 +883,8 @@ public final class ModAdder {
         undo.addUndo(YumiStarts.register(ids));
 
         parts.values().forEach(part -> this.game.runPlugins(part.jar().manifest(), part.path()));
+
+        parts.values().forEach(part -> SqlDrivers.start(part.path(), ModAdder.class.getClassLoader()));
 
         AddGame.Hold hold = this.game.makeHold();
         this.reloads.awaitAssets(ids);

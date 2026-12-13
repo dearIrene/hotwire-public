@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.classfile.PlainTypes;
 import java.util.Collections;
 import java.util.WeakHashMap;
 import java.util.concurrent.ForkJoinPool;
@@ -41,7 +42,7 @@ public final class LookWorkers {
         if (name.startsWith("java.util.")) {
             return !name.startsWith(VIEWS) && !name.startsWith(WeakHashMap.class.getName());
         }
-        return name.startsWith("it.unimi.dsi.fastutil.") && !name.contains("Unmodifiable")
+        return PlainTypes.findFastutilTypes(name) >= 0 && !name.contains("Unmodifiable")
                 && !name.contains("Synchronized");
     }
 }

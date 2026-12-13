@@ -43,6 +43,17 @@ public final class LoadedClassBytes {
         public byte @Nullable [] read(String name, Path jar) {
             return ClassPathIndex.read(name + ".class", jar);
         }
+
+        @Override
+        public byte @Nullable [] readArmed(String name, Path jar, String mod) {
+            byte[] bytes = ClassPathIndex.read(name + ".class", jar);
+            return bytes == null ? null : TripwireSites.armAgain(name, bytes, mod);
+        }
+
+        @Override
+        public Collection<String> list(Path jar) {
+            return ClassPathIndex.listClasses(jar);
+        }
     });
 
     static {
@@ -50,18 +61,14 @@ public final class LoadedClassBytes {
     }
     private final DefinedClasses definedAs = DEFINED;
 
-    private static final Map<String, Integer> IN_GAME = new ConcurrentHashMap<>();
-
-    private static volatile @Nullable Integer lastLoader;
-    private final Map<String, Integer> definedInGame = IN_GAME;
-
     LoadedClassBytes(Instrumentation instrumentation) {
         this.instrumentation = instrumentation;
     }
 
     public void onLoaded(String internal, byte[] bytes) {
-        this.definedAs.put(internal, bytes);
-        this.loadedAs.add(internal);
+        String name = internal.intern();
+        this.definedAs.put(name, bytes);
+        this.loadedAs.add(name);
     }
 
     public void onDefined(String internal, byte[] bytes) {
@@ -71,7 +78,7 @@ public final class LoadedClassBytes {
             return;
         }
         this.definedAs.put(internal, bytes);
-        this.definedInGame.remove(internal);
+        this.definedAs.forgetInGame(internal);
     }
 
     public static void closeDefined() {
@@ -82,22 +89,28 @@ public final class LoadedClassBytes {
     public static boolean recordDefinedInGame(String internal, byte[] bytes, ClassLoader loader) {
         boolean written = DEFINED.put(internal, bytes);
 
-        IN_GAME.put(internal, findLoaderNumber(loader));
+        DEFINED.markInGame(internal, System.identityHashCode(loader));
         return written;
     }
 
-    private static Integer findLoaderNumber(ClassLoader loader) {
-        int number = System.identityHashCode(loader);
-        Integer last = lastLoader;
-        if (last == null || last != number) {
-            last = number;
-            lastLoader = last;
-        }
-        return last;
+    @CanIgnoreReturnValue
+    public static boolean recordArmedInGame(String internal, byte[] unarmed, byte[] armed, String mod,
+            ClassLoader loader) {
+        boolean written = DEFINED.putArmed(internal, unarmed, armed, mod);
+        DEFINED.markInGame(internal, System.identityHashCode(loader));
+        return written;
     }
 
     public void onDefinedInGame(String internal, byte[] bytes, ClassLoader loader) {
         recordDefinedInGame(internal, bytes, loader);
+    }
+
+    public static byte @Nullable [] findDefinedEarly(Class<?> type) {
+        if (type.isHidden()) {
+            return null;
+        }
+        String name = Type.getInternalName(type);
+        return DEFINED.isInGame(name, System.identityHashCode(type.getClassLoader())) ? DEFINED.find(name) : null;
     }
 
     public byte @Nullable [] findAsLoaded(String internal) {
@@ -106,9 +119,21 @@ public final class LoadedClassBytes {
 
     public byte @Nullable [] findDefinedInGame(Class<?> type) {
         String name = Type.getInternalName(type);
-        Integer loader = this.definedInGame.get(name);
-        return loader != null && loader == System.identityHashCode(type.getClassLoader()) ? this.definedAs.find(name)
+        return this.definedAs.isInGame(name, System.identityHashCode(type.getClassLoader())) ? this.definedAs.find(name)
                 : null;
+    }
+
+    public @Nullable Path findJarCopy(Class<?> type, String name) {
+        return this.isDefinitionKnown(type, name) ? this.definedAs.findJar(name) : null;
+    }
+
+    public long findDefinedSum(Class<?> type, String name) {
+        return this.isDefinitionKnown(type, name) ? this.definedAs.findSum(name) : -1;
+    }
+
+    private boolean isDefinitionKnown(Class<?> type, String name) {
+        return this.loadedAs.contains(name)
+                || this.definedAs.isInGame(name, System.identityHashCode(type.getClassLoader()));
     }
 
     void remember(Class<?> type, byte[] bytes) {
@@ -193,8 +218,7 @@ public final class LoadedClassBytes {
             byte[] known = this.knownBytes.find(name);
             if (known == null) {
                 boolean asLoaded = this.loadedAs.remove(name);
-                Integer loader = this.definedInGame.remove(name);
-                boolean inGame = loader != null && loader == System.identityHashCode(type.getClassLoader());
+                boolean inGame = this.definedAs.takeInGame(name, System.identityHashCode(type.getClassLoader()));
                 known = asLoaded || inGame ? this.definedAs.find(name) : null;
                 if (known != null) {
                     this.knownBytes.putIfAbsent(name, known);
@@ -218,9 +242,7 @@ public final class LoadedClassBytes {
             byName.clear();
         }
         long start = System.nanoTime();
-        if (!byName.isEmpty()) {
-            this.capture(byName, current, refused);
-        }
+        boolean stopped = !byName.isEmpty() && this.capture(byName, current, refused);
         this.fillRefused(byName, current, refused);
         refused.forEach((name, why) -> {
             Class<?> type = byName.get(name);
@@ -244,8 +266,9 @@ public final class LoadedClassBytes {
             }
         }
         if (!byName.isEmpty()) {
-            LOGGER.info("[Hotwire] the JVM gave back {} classes in {} ms, every thread stopped: {}", byName.size(),
-                    (end - start) / 1_000_000, List.copyOf(byName.keySet()).subList(0, Math.min(12, byName.size())));
+            LOGGER.info("[Hotwire] the JVM gave back {} classes in {} ms, {}: {}", byName.size(),
+                    (end - start) / 1_000_000, stopped ? "every thread stopped" : "no thread stopped",
+                    List.copyOf(byName.keySet()).subList(0, Math.min(12, byName.size())));
         }
         return current;
     }
@@ -267,13 +290,15 @@ public final class LoadedClassBytes {
         }
     }
 
-    void capture(Map<String, Class<?>> byName, Map<String, byte[]> current, Map<String, String> refused)
+    @CanIgnoreReturnValue
+    boolean capture(Map<String, Class<?>> byName, Map<String, byte[]> current, Map<String, String> refused)
             throws RebuildException {
-        RetransformReader.capture(this.instrumentation, byName, current, refused);
+        boolean stopped = RetransformReader.capture(this.instrumentation, byName, current, refused);
         for (String name : byName.keySet()) {
             if (!current.containsKey(name)) {
                 refused.putIfAbsent(name, "the JVM gave no bytes for it");
             }
         }
+        return stopped;
     }
 }

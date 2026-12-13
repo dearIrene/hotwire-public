@@ -11,6 +11,7 @@ import dev.moon.hotwire.engine.EngineGame;
 import dev.moon.hotwire.engine.SettingsScreens;
 import dev.moon.hotwire.fabric.add.WorldReopen;
 import dev.moon.hotwire.fabric.registration.ModLifecycle;
+import dev.moon.hotwire.fabric.registration.SoundDevices;
 import dev.moon.hotwire.fabric.registration.WorldContent;
 import dev.moon.hotwire.fabric.screen.HotwireScreen;
 import dev.moon.hotwire.fabric.screen.ModFileChooser;
@@ -18,6 +19,7 @@ import dev.moon.hotwire.fabric.screen.ModIcons;
 import dev.moon.hotwire.fabric.screen.PromptGameScreen;
 import dev.moon.hotwire.fabric.store.PackFolders;
 import dev.moon.hotwire.fabric.store.ProfileLookSide;
+import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.modrinth.ModrinthClient;
 import dev.moon.hotwire.modrinth.StoreModel;
@@ -45,7 +47,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -92,8 +93,7 @@ final class EngineGameSide implements EngineGame {
             case BATCH_END -> SoundEvents.PLAYER_LEVELUP;
             case ADDED -> SoundEvents.END_PORTAL_FRAME_FILL;
         };
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch,
-                cue == LoadingScreen.Cue.MOD ? 0.35f : 0.6f));
+        Spellings.playInterfaceSound(sound, pitch, cue == LoadingScreen.Cue.MOD ? 0.35f : 0.6f);
     }
 
     @Override
@@ -140,6 +140,8 @@ final class EngineGameSide implements EngineGame {
     @Override
     public void markClosing() {
         CrashReports.markClosing();
+
+        SoundDevices.closeOffMods();
     }
 
     @Override

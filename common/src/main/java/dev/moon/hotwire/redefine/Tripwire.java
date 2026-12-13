@@ -117,6 +117,8 @@ public final class Tripwire {
 
     private static volatile Predicate<String> isOff = mod -> false;
 
+    private static volatile BooleanSupplier anyOff = () -> false;
+
     private static volatile BooleanSupplier onGameThread = () -> false;
 
     private static volatile Function<String, Set<String>> librariesOf = mod -> Set.of();
@@ -182,6 +184,11 @@ public final class Tripwire {
     }
 
     private static boolean hitOrSkip(String mod, boolean runs) {
+        ModWatch watch = MODS.get(mod);
+        if (watch == null || (watch.calls == null && watch.gate == null)) {
+            return false;
+        }
+
         if (exiting) {
             return false;
         }
@@ -238,21 +245,30 @@ public final class Tripwire {
         if ((gate != null || watch.calls != null) && isCoroutineHandover()) {
             return false;
         }
-        if (gate != null) {
-            if (paused && onGameThread.getAsBoolean()) {
-                return false;
+        boolean gameThread = onGameThread.getAsBoolean();
+
+        if (gate != null && paused && gameThread && comingOn.contains(mod)) {
+            return false;
+        }
+        if (gate != null && !(paused && gameThread)) {
+            AtomicLong counted = watch.calls;
+            if (gameThread && !runs && counted != null) {
+                count(mod, watch, counted, false);
+                return true;
             }
+            boolean answered = !runs && counted != null && !isRestOfACall(mod, watch);
             Whose whose = classify(mod);
             if (SAID_WHOSE.add(mod + "/" + Thread.currentThread().getName())) {
                 LOGGER.debug("[Hotwire] {}'s call on {} while it goes off is {}: {}", mod,
                         Thread.currentThread().getName(), whose, String.join(" < ", findCallers()));
             }
 
-            if (whose == Whose.OWN && !onGameThread.getAsBoolean()
+            if (whose == Whose.OWN && !gameThread
                     && !watch.joined.contains(Thread.currentThread()) && waitUntilOn(mod, gate)) {
                 return false;
             }
-            if (whose == Whose.OTHERS && !paused) {
+
+            if (whose == Whose.OTHERS && !paused && !answered) {
                 LOGGER.info("[Hotwire] {} is still called from {} by {}, so its threads are not held: {}", mod,
                         Thread.currentThread().getName(), OTHERS_FRAME.get(), String.join(" < ", findCallers()));
                 release(List.of(mod));
@@ -362,7 +378,7 @@ public final class Tripwire {
     }
 
     private static void count(String mod, ModWatch watch, AtomicLong calls, boolean runs) {
-        if (paused) {
+        if (paused || watch.goingOff) {
             return;
         }
 
@@ -497,6 +513,7 @@ public final class Tripwire {
     private static volatile Set<String> comingOn = Set.of();
 
     public static void noteComingOn(Collection<String> mods) {
+        WrappedReads.release(mods);
         comingOn = Set.copyOf(mods);
     }
 
@@ -686,6 +703,7 @@ public final class Tripwire {
         }
         boolean interrupted = false;
         long look = JOIN_LOOK_MILLIS;
+        long began = System.nanoTime();
         try {
             while (gate.getCount() > 0 && !exiting) {
                 try {
@@ -698,6 +716,7 @@ public final class Tripwire {
                     interrupted = true;
                 }
             }
+            MissedRuns.skip(mod, System.nanoTime() - began);
             return true;
         } finally {
             waiting.remove(thread);
@@ -760,17 +779,28 @@ public final class Tripwire {
     }
 
     public static boolean isOfOffMod(Class<?> type) {
+        if (!isAnyOff()) {
+            return false;
+        }
         String mod = owner.apply(type);
         return mod != null && (isWatched(mod) || isOff.test(mod));
     }
 
     public static boolean isOfHiddenMod(Class<?> type) {
+        if (!anyOff.getAsBoolean()) {
+            return false;
+        }
         String mod = owner.apply(type);
         return mod != null && isOff.test(mod);
     }
 
-    public static void setOffCheck(Predicate<String> off) {
+    public static void setOffCheck(Predicate<String> off, BooleanSupplier any) {
         isOff = off;
+        anyOff = any;
+    }
+
+    public static boolean isAnyOff() {
+        return WATCHED.get() > 0 || anyOff.getAsBoolean();
     }
 
     public static boolean isAnyWatched() {
@@ -793,6 +823,14 @@ public final class Tripwire {
         for (; at < stack.length && frames.size() < FRAMES; at++) {
             frames.add(stack[at].toString());
         }
+
+        for (int i = 1; frames.size() == 1 && i < stack.length; i++) {
+            if (!isLoaderFrame(stack[i])) {
+                for (int j = i; j < stack.length && frames.size() < FRAMES; j++) {
+                    frames.add(stack[j].toString());
+                }
+            }
+        }
         synchronized (watch) {
             if (watch.firstLoad == null) {
                 watch.firstLoad = List.copyOf(frames);
@@ -800,11 +838,28 @@ public final class Tripwire {
         }
     }
 
-    private static boolean isLoadingFrame(StackTraceElement frame) {
+    private static boolean isLoaderFrame(StackTraceElement frame) {
         String name = frame.getClassName();
+        return name.startsWith("java.lang.ClassLoader") || name.startsWith("java.security.SecureClassLoader")
+                || name.startsWith("jdk.internal.loader.") || name.startsWith("sun.instrument.")
+                || name.startsWith("java.lang.instrument.") || name.startsWith("net.fabricmc.loader.")
+                || name.startsWith("dev.moon.hotwire.engine.ModTripwire")
+                || name.startsWith("dev.moon.hotwire.engine.TripwireOwners")
+                || name.equals("dev.moon.hotwire.redefine.Tripwire");
+    }
+
+    private static boolean isLoadingFrame(StackTraceElement frame) {
+        return isLoadingFrame(frame.getClassName());
+    }
+
+    private static boolean isLoadingFrame(String name) {
         return name.startsWith("dev.moon.hotwire.") || name.startsWith("java.") || name.startsWith("jdk.")
                 || name.startsWith("sun.") || name.startsWith("net.fabricmc.loader.")
                 || name.startsWith("org.spongepowered.");
+    }
+
+    public static boolean isHotwiresOwnLoad() {
+        return StackWalker.getInstance().walk(frames -> frames.allMatch(frame -> isLoadingFrame(frame.getClassName())));
     }
 
     public static boolean hasSeenLoad(String mod, String className) {
@@ -820,11 +875,7 @@ public final class Tripwire {
     }
 
     public static void noteSending(@Nullable String packet) {
-        if (packet == null) {
-            SENDING.remove();
-        } else {
-            SENDING.set(packet);
-        }
+        SENDING.set(packet);
     }
 
     private static List<String> findCallers() {

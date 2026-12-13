@@ -21,6 +21,8 @@ import dev.moon.hotwire.ui.panels.AddPanel;
 import dev.moon.hotwire.ui.panels.AlsoOffPanel;
 import dev.moon.hotwire.ui.panels.CarriedPanel;
 import dev.moon.hotwire.ui.panels.ChoicesPanel;
+import dev.moon.hotwire.ui.panels.PrivacyPolicyPanel;
+import dev.moon.hotwire.ui.panels.SendProblemsPanel;
 import dev.moon.hotwire.ui.panels.ClosePanel;
 import dev.moon.hotwire.ui.panels.CrashPanel;
 import dev.moon.hotwire.ui.panels.DeletePanel;
@@ -101,6 +103,8 @@ public final class ModScreen implements JarHost {
     private static final float ROWS_IN_BY = 6;
     private final FirstOpenPanel firstOpen;
     private final ChoicesPanel choices;
+    private final SendProblemsPanel sendProblems;
+    private final PrivacyPolicyPanel policy;
     private final DownloadsWarningPanel downloadsWarning;
     private final Entrance entrance = new Entrance();
 
@@ -146,7 +150,7 @@ public final class ModScreen implements JarHost {
         this.addPanel = new AddPanel(this::confirmAdd, game::addMod, this::skipOffered, game::isAddAsked, () -> {
             this.closePanels();
             this.openSettings();
-        });
+        }, game::isWorldLeftOnly);
         this.updatePanel = new UpdatePanel(this::confirmUpdate, game::updateMod, this::skipOffered);
         this.pendingActions = new PendingActions(game, this::showMessage);
         this.reopenPanel = new ReopenPanel(game::describeOthers, game::describeWorldBackups, game::openWorldBackups,
@@ -202,8 +206,17 @@ public final class ModScreen implements JarHost {
                 () -> game.playSound(LoadingScreen.Cue.MOD, 1.3f), () -> {
             game.playSound(LoadingScreen.Cue.ADDED, 1);
             game.markChoicesMade();
-            this.presentTour();
+            this.presentSendProblems();
         }, () -> game.openLink(SettingsPage.DISCORD));
+
+        this.policy = new PrivacyPolicyPanel(this::presentSendProblems, game::openLink, game::runSoon);
+        this.sendProblems = new SendProblemsPanel(() -> {
+            game.answerSendProblems(true);
+            this.presentTour();
+        }, () -> {
+            game.answerSendProblems(false);
+            this.presentTour();
+        }, this.policy::present, () -> game.openLink(SettingsPage.DISCORD));
         this.firstOpen = new FirstOpenPanel(() -> {
             game.acceptFirstOpen();
             this.presentChoices();
@@ -211,9 +224,15 @@ public final class ModScreen implements JarHost {
         this.selfUpdate = new SelfUpdatePanel(game::updateHotwireAtNextStart, this::closePanels,
                 game::closeGame);
         this.findBroken = new FindBrokenPanel(this, game);
-        this.settings = new SettingsPage(this::chooseSetting, game::openLink, this::leave);
+        this.settings = new SettingsPage(this::chooseSetting, link -> {
+            if (link.equals(SettingsPage.PRIVACY)) {
+                this.policy.present();
+            } else {
+                game.openLink(link);
+            }
+        }, this::leave);
         this.report = new ReportPage(game::report, game::showReportFile, game::openLink, game::findReportFile,
-                game::copyText);
+                game::copyText, game::listSessionReports, game::revealReport);
         this.players = new PlayersPage(game);
         this.deck = Kit.deck(this.mods.part, this.pending.part, this.report.part, this.settings.part,
                 this.cache.part, this.updates.part, this.storeSlot, this.history.part, this.players.part);
@@ -224,7 +243,7 @@ public final class ModScreen implements JarHost {
 
         this.panels = List.of(this.findBroken, this.addPanel, this.updatePanel, this.progress,
                 this.reopenPanel, this.carriedPanel, this.alsoOffPanel, this.surePanel, this.firstOpen,
-                this.choices,
+                this.choices, this.sendProblems, this.policy,
                 this.tour,
                 this.selfUpdate, this.profilesPanel, this.hostPanel, this.downloadsWarning, this.deletePanel,
                 this.crashPanel);
@@ -290,6 +309,9 @@ public final class ModScreen implements JarHost {
     }
 
     private void turnTo(int tab, int page) {
+        if (tab == REPORT) {
+            this.report.refreshSession();
+        }
         this.rail.choose(tab);
         this.mods.popup.dismiss();
         this.deck.turnTo(page);
@@ -564,6 +586,16 @@ public final class ModScreen implements JarHost {
         return true;
     }
 
+    @Override
+    public void onJarFetched(Path jar, boolean update) {
+        this.closeStorePage();
+        if (update || this.game.canUpdate(jar)) {
+            this.updatePanel.read(jar, this.game.dryRunUpdate(jar), false);
+        } else {
+            this.addPanel.read(jar, this.game.dryRunAdd(jar), false);
+        }
+    }
+
     void onJarToAdd(Path jar) {
         if (this.game.canUpdate(jar)) {
             this.onJarToUpdate(jar);
@@ -632,6 +664,14 @@ public final class ModScreen implements JarHost {
 
     private void presentChoices() {
         if (this.game.isChoicesMade() || !this.choices.present()) {
+            this.presentSendProblems();
+        }
+    }
+
+    private void presentSendProblems() {
+        if (this.game.isSendProblemsDue()) {
+            this.sendProblems.present();
+        } else {
             this.presentTour();
         }
     }
@@ -728,11 +768,15 @@ public final class ModScreen implements JarHost {
     }
 
     public void turnOnAsking(List<String> ids) {
+        String crashed = this.game.findCrashedOnWarning(ids);
         String warning = this.game.findOnWarning(ids);
-        if (warning.isEmpty()) {
+        if (!crashed.isEmpty()) {
+            this.surePanel.present(ids, Lang.get("hotwire.on.crashed.title"),
+                    warning.isEmpty() ? crashed : crashed + " " + warning, Lang.get("hotwire.on.crashed.ask"));
+        } else if (warning.isEmpty()) {
             this.game.turnOn(ids);
         } else {
-            this.surePanel.present(ids, warning);
+            this.surePanel.present(ids, Lang.get("hotwire.on.sure.title"), warning, Lang.get("hotwire.on.sure"));
         }
     }
 
@@ -785,7 +829,7 @@ public final class ModScreen implements JarHost {
 
     void closePanels() {
         this.panels.stream().filter(panel -> panel != this.progress && panel != this.firstOpen
-                && panel != this.choices
+                && panel != this.choices && panel != this.sendProblems && panel != this.policy
                 && panel != this.tour && panel != this.findBroken)
                 .forEach(Element::dismiss);
     }

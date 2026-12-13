@@ -13,6 +13,9 @@
     "client": ["dev.moon.hotwire.fabric.HotwireClient"],
     "modmenu": ["dev.moon.hotwire.fabric.ModMenuEntry"]
   },
+  "languageAdapters": {
+    "hotwire_part": "dev.moon.hotwire.fabric.EarlyPart"
+  },
   "mixins": ["hotwire.mixins.json", "hotwire-fabric.mixins.json"],
   "depends": {
     "fabricloader": ">=0.19.3",

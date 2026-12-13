@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric;
 import dev.moon.hotwire.concurrent.AheadWork;
 import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.engine.JvmParts;
+import dev.moon.hotwire.seam.Games;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -16,39 +17,50 @@ final class InWorldWork {
     private InWorldWork() {
     }
 
-    static void lookAheadSoon(HotwireEngine engine) {
+    static void onJoined(HotwireEngine engine) {
+        JvmParts parts = engine.findParts();
+        if (parts == null) {
+            return;
+        }
+        int world = parts.runner().getWorldsOpened();
+        lookAheadSoon(parts, world);
+        fillCacheSoon(engine, parts, world);
+    }
+
+    private static boolean isStill(JvmParts parts, int world) {
+        return parts.runner().getWorldsOpened() == world && Minecraft.getInstance().level != null;
+    }
+
+    private static void lookAheadSoon(JvmParts parts, int world) {
         CompletableFuture.delayedExecutor(LOOK_DELAY.toSeconds(), TimeUnit.SECONDS).execute(() -> {
-            JvmParts parts = engine.findParts();
-            if (parts == null) {
-                return;
-            }
             Runnable look = () -> {
-                if (Minecraft.getInstance().level != null) {
+                if (isStill(parts, world)) {
                     parts.runner().lookAheadForAll();
                 }
             };
             if (AheadWork.isLookEarly()) {
-                look.run();
+                if (!Games.getNow().isPlaying()) {
+                    look.run();
+                }
             } else {
                 AheadWork.runWhenAsked("look in a world", look);
             }
 
             AheadWork.runWhenAsked("statics in a world", () -> {
-                if (Minecraft.getInstance().level != null) {
+                if (isStill(parts, world)) {
                     parts.runner().preloadStatics(parts.instrumentation());
                 }
             });
         });
     }
 
-    static void fillCacheSoon(HotwireEngine engine) {
+    private static void fillCacheSoon(HotwireEngine engine, JvmParts parts, int world) {
         if (!engine.getSettings().isAutoFillOn()) {
             return;
         }
         CompletableFuture.delayedExecutor(FILL_DELAY.toSeconds(), TimeUnit.SECONDS).execute(() -> {
-            JvmParts parts = engine.findParts();
             AheadWork.runWhenAsked("switch cache in a world", () -> {
-                if (parts != null && Minecraft.getInstance().level != null) {
+                if (isStill(parts, world)) {
                     parts.runner().getSwitcher().getFiller().fillLoadedSince();
                 }
             });

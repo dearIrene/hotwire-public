@@ -96,6 +96,10 @@ public final class PlayerLists {
             return;
         }
         this.ticks = 0;
+        IntegratedServer server = game.getSingleplayerServer();
+        if (server != null ? !server.isPublished() : !ClientPlayNetworking.canSend(Mine.TYPE)) {
+            return;
+        }
         Own mine = this.own.get();
         if (mine == null) {
             return;
@@ -105,16 +109,14 @@ public final class PlayerLists {
         if (now.equals(this.sent)) {
             return;
         }
-        IntegratedServer server = game.getSingleplayerServer();
+        this.sent = now;
         if (server != null) {
-            this.sent = now;
             UUID self = game.getUser().getProfileId();
             server.execute(() -> {
                 this.told.put(self, now);
                 this.tellAll(server);
             });
-        } else if (ClientPlayNetworking.canSend(Mine.TYPE)) {
-            this.sent = now;
+        } else {
             ClientPlayNetworking.send(now);
         }
     }

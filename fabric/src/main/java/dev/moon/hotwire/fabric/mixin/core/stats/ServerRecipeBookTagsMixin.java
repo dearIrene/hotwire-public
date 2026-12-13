@@ -29,7 +29,7 @@ public abstract class ServerRecipeBookTagsMixin {
     public abstract CompoundTag toNbt();
 
     @Unique
-    private List<List<String>> hotwire$carried = List.of(List.of(), List.of());
+    private @Nullable List<List<String>> hotwire$carried;
 
     @Unique
     private @Nullable CompoundTag hotwire$loading;
@@ -71,14 +71,15 @@ public abstract class ServerRecipeBookTagsMixin {
     @Inject(method = "toNbt", at = @At("RETURN"), require = 0)
     private void hotwire$writeCarried(CallbackInfoReturnable<CompoundTag> cir) {
         CompoundTag written = cir.getReturnValue();
-        for (int at = 0; at < LISTS.length; at++) {
-            if (this.hotwire$carried.get(at).isEmpty()) {
+        List<List<String>> carried = this.hotwire$carried;
+        for (int at = 0; carried != null && at < LISTS.length; at++) {
+            if (carried.get(at).isEmpty()) {
                 continue;
             }
             Tag there = written.get(LISTS[at]);
             ListTag list = there instanceof ListTag listed ? listed : new ListTag();
             List<String> has = hotwire$read(list);
-            this.hotwire$carried.get(at).stream().filter(name -> !has.contains(name))
+            carried.get(at).stream().filter(name -> !has.contains(name))
                     .forEach(name -> list.add(StringTag.valueOf(name)));
             written.put(LISTS[at], list);
         }

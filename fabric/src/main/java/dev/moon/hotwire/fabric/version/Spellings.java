@@ -13,6 +13,13 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvent;
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.texture.TextureHandle;
+*///?} else {
+import net.minecraft.client.renderer.texture.AbstractTexture;
+//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.components.toasts.SystemToast;
@@ -74,10 +81,26 @@ import dev.moon.hotwire.fabric.mixin.core.server.level.ChunkMapAccessor;
 *///?}
 
 public final class Spellings {
+    //? if >=26.4 {
+    /*public static final Class<?> TEXTURE_CLASS = TextureHandle.class;
+    *///?} else {
+    public static final Class<?> TEXTURE_CLASS = AbstractTexture.class;
+    //?}
+
+    public static void playInterfaceSound(SoundEvent sound, float pitch, float volume) {
+        //? if >=26.4 {
+        /*Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
+                net.minecraft.core.Holder.direct(sound), pitch, volume));
+        *///?} else {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
+        //?}
+    }
+
     //? if >=26.1 {
     public static final String MINECRAFT_CLASS = "net/minecraft/client/Minecraft";
     public static final Set<String> LOAD_FINISHED_METHODS = Set.of("onResourceLoadFinished", "onGameLoadFinished",
             "buildInitialScreens");
+    public static final Set<String> GAME_LOOP_METHODS = Set.of("run");
     public static final String OPTIONS_CLASS = "net/minecraft/client/Options";
     public static final Set<String> OPTIONS_LOAD_METHODS = Set.of("load");
     public static final String PACKET_LISTENER_CLASS = "net/minecraft/client/multiplayer/ClientPacketListener";
@@ -86,6 +109,7 @@ public final class Spellings {
     //?} else {
     /*public static final String MINECRAFT_CLASS = "net/minecraft/class_310";
     public static final Set<String> LOAD_FINISHED_METHODS = Set.of("method_53465", "method_51736", "method_53527");
+    public static final Set<String> GAME_LOOP_METHODS = Set.of("method_1514");
     public static final String OPTIONS_CLASS = "net/minecraft/class_315";
     public static final Set<String> OPTIONS_LOAD_METHODS = Set.of("method_1636");
     public static final String PACKET_LISTENER_CLASS = "net/minecraft/class_634";

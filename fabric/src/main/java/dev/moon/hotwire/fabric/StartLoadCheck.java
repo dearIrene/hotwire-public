@@ -10,7 +10,8 @@ final class StartLoadCheck {
     }
 
     static boolean isLoaded() {
-        return made && Minecraft.getInstance() != null && Spellings.openOverlay() == null
+        return made && Minecraft.getInstance() != null && Spellings.getScreenHolder() != null
+                && Spellings.openOverlay() == null
                 && (Spellings.openScreen() != null || Minecraft.getInstance().level != null);
     }
 }

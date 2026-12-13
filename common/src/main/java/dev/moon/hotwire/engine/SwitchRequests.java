@@ -16,6 +16,7 @@ import dev.moon.hotwire.seam.SharedChange;
 import dev.moon.hotwire.switching.CheckedResult;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.switching.PlayerMessages;
+import dev.moon.hotwire.switching.ServerRules;
 import dev.moon.hotwire.switching.SwitchHistory;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.ModScreen;
@@ -70,6 +71,11 @@ final class SwitchRequests {
 
         if (!disabledIds.isEmpty() && this.engine.isWorldLocked()) {
             return this.refuse(Lang.get("hotwire.switch.world_locked"), quiet);
+        }
+
+        Optional<String> held = disabledIds.stream().filter(ServerRules::isHeld).findFirst();
+        if (held.isPresent()) {
+            return this.refuse(Lang.get("hotwire.refusal.server", this.installed.nameOf(held.get())), quiet);
         }
         List<CompletableFuture<ModAdder.Result>> adds = disabledIds.stream().map(this.disabled::enableByAdd).toList();
         List<String> rest = ids.stream().filter(id -> !disabledIds.contains(id)).toList();
@@ -198,8 +204,12 @@ final class SwitchRequests {
                     && this.settings.getOffLasts() == HotwireSettings.OffLasts.UNTIL_ON;
             List<String> stayed = off && result.result() instanceof ModSwitcher.Result.Done
                     ? parts.runner().getSwitcher().getStayedOn() : List.of();
+            List<String> leftOut = !off && result.result() instanceof ModSwitcher.Result.Done
+                    ? parts.runner().getSwitcher().getLeftOut() : List.of();
             String said = PlayerMessages.describe(result.result(), this.installed::nameOf, untilOn)
                     + (stayed.isEmpty() ? "" : " " + Lang.get("hotwire.switch.stayed_on", stayed.stream()
+                            .map(this.installed::nameOf).collect(Collectors.joining(", "))))
+                    + (leftOut.isEmpty() ? "" : " " + Lang.get("hotwire.switch.left_out_deleted", leftOut.stream()
                             .map(this.installed::nameOf).collect(Collectors.joining(", "))))
                     + PlayerMessages.describe(result.check())
                     + PlayerMessages.describeFaults(result.result(), result.faults().size());
@@ -218,6 +228,11 @@ final class SwitchRequests {
                         "");
             }
             ModScreen current = this.screen.get();
+
+            List<String> asked = (!ids.isEmpty() || !(result.result() instanceof ModSwitcher.Result.Failed planned))
+                    ? ids : planned.plan().order();
+            boolean askedOff = (ids.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed planned)
+                    ? planned.plan().direction() == SwitchPlan.Direction.OFF : off;
             if (quiet) {
                 LOGGER.info("[Hotwire] for the mod that asked: {}", said);
 
@@ -230,25 +245,25 @@ final class SwitchRequests {
                 LOGGER.info("[Hotwire] {}", said);
                 current.offerReopen(ReopenPanel.Offer.ofNextStart(ids, PlayerMessages.joinNames(ids,
                         this.installed::nameOf), said));
-            } else if (off && !ids.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed failed
+            } else if (askedOff && !asked.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed failed
                     && failed.cause().isRestartOnly() && current != null) {
                 LOGGER.info("[Hotwire] {}", said);
 
-                List<String> order = new ArrayList<>(ids.stream().filter(failed.plan().order()::contains).toList());
+                List<String> order = new ArrayList<>(asked.stream().filter(failed.plan().order()::contains).toList());
                 failed.plan().order().stream().filter(id -> !order.contains(id)).forEach(order::add);
                 current.offerReopen(ReopenPanel.Offer.ofNextStart(order, PlayerMessages.joinNames(order,
                         this.installed::nameOf), this.describeWhyAtStart(order, parts.runner())));
-            } else if (!ids.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed failed
+            } else if (!asked.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed failed
                     && failed.cause().reopenFixes() && current != null
                     && (this.engine.units.isWorldLeftOnly() || Games.getNow().findReopenRefusal().isEmpty())) {
                 LOGGER.info("[Hotwire] {}", said);
                 String where = this.engine.units.isWorldLeftOnly() ? "server" : "world";
 
-                String lost = off ? this.describeLost(failed.plan().order()) : "";
-                String names = PlayerMessages.joinNames(ids, this.installed::nameOf);
-                current.offerReopen(lost.isEmpty() ? new ReopenPanel.Offer(off, ids, null, names,
-                        Lang.get("hotwire.reopen.why." + (off ? "off_" : "on_") + where),
-                        this.engine.units.isWorldLeftOnly()) : ReopenPanel.Offer.ofClose(ids, names, lost));
+                String lost = askedOff ? this.describeLost(failed.plan().order()) : "";
+                String names = PlayerMessages.joinNames(asked, this.installed::nameOf);
+                current.offerReopen(lost.isEmpty() ? new ReopenPanel.Offer(askedOff, asked, null, names,
+                        Lang.get("hotwire.reopen.why." + (askedOff ? "off_" : "on_") + where),
+                        this.engine.units.isWorldLeftOnly()) : ReopenPanel.Offer.ofClose(asked, names, lost));
             } else {
                 boolean lasting = off && result.result() instanceof ModSwitcher.Result.Done done
                         && !done.plan().order().isEmpty() && !untilOn;
@@ -353,7 +368,7 @@ final class SwitchRequests {
 
             String said = (result.map(done -> PlayerMessages.describe(done.result(), this.installed::nameOf)
                     + PlayerMessages.describe(done.check()) + PlayerMessages.describeFaults(done.result(), faults))
-                    .orElse(notOpened.isEmpty() ? Lang.get("hotwire.reopen.world_open_again") : "")
+                    .orElse(notOpened.isEmpty() && !byPlayer ? Lang.get("hotwire.reopen.world_open_again") : "")
                     + (byPlayer ? "" : brought.stream().filter(added -> !(added instanceof ModAdder.Result.Added))
                             .map(added -> " " + ModAdder.describe(added)).collect(Collectors.joining()))
                     + (notOpened.isEmpty() ? "" : " " + Lang.get("hotwire.reopen.not_reopened", notOpened))).strip();
@@ -363,9 +378,10 @@ final class SwitchRequests {
                     ? FailureReports.isUnplanned(failed.cause()) : done.faults().size() > 0).orElse(false)) {
                 FailureReports.report(this.engine, Lang.get("hotwire.report.file.switch_failed"), said, !byPlayer);
             }
-            if (byPlayer) {
+
+            if (byPlayer && !said.isEmpty()) {
                 this.say.show(said, bad, "");
-            } else {
+            } else if (!byPlayer) {
                 LOGGER.info("[Hotwire] for the mod that asked: {}", said);
             }
 

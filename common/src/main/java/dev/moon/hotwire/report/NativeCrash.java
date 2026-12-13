@@ -33,10 +33,6 @@ public record NativeCrash(String error, String thread, List<Frame> frames, boole
         frames = List.copyOf(frames);
     }
 
-    public static boolean isOne(String text) {
-        return text.contains("A fatal error has been detected by the Java Runtime Environment");
-    }
-
     public static NativeCrash read(String text) {
         String error = "";
         String thread = "";

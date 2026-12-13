@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.lang.ref.WeakReference;
@@ -30,7 +31,7 @@ final class MultimapParts {
     private record SeenMultimap(WeakReference<Object> multimap, Fields fields, List<EmptiedKey> emptied) {
     }
 
-    private static final ClassValue<@Nullable Fields> FIELDS = new ClassValue<>() {
+    private static final ClassMemo<@Nullable Fields> FIELDS = new ClassMemo<>() {
         @Override
         protected @Nullable Fields computeValue(Class<?> type) {
             for (Class<?> at = type; at != null; at = at.getSuperclass()) {

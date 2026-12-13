@@ -90,7 +90,10 @@ public final class OngoingReload {
 
     public Consumer<Optional<Throwable>> onShown(LoadingOverlay overlay, ReloadInstance reload,
             Consumer<Optional<Throwable>> onFinish) {
-        Run run = this.running.computeIfAbsent(reload, Run::new);
+        Run run = this.running.get(reload);
+        if (run == null) {
+            return onFinish;
+        }
         Consumer<Optional<Throwable>> ending = result -> {
             try {
                 onFinish.accept(result);

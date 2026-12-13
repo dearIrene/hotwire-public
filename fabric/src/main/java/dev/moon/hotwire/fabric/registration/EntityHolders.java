@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.registration;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.registration.CollectionParts;
 import dev.moon.hotwire.registration.MergedMembers;
 import dev.moon.hotwire.registration.Owners;
@@ -33,7 +34,7 @@ public final class EntityHolders {
     private record Slot(Field field, @Nullable String mergedBy) {
     }
 
-    private static final ClassValue<List<Slot>> FIELDS = new ClassValue<>() {
+    private static final ClassMemo<List<Slot>> FIELDS = new ClassMemo<>() {
         @Override
         protected List<Slot> computeValue(Class<?> type) {
             List<Slot> out = new ArrayList<>();

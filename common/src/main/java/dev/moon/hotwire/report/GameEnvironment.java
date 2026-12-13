@@ -71,6 +71,7 @@ public final class GameEnvironment {
                 LOGGER.info("[Hotwire] {} could not be hashed for the reports: {}", jar.getFileName(), e.toString());
             }
         }
+        FileHashes.saveStored();
 
         if (first || count > 0) {
             this.hashed = String.format(Locale.ROOT, "%d jars, %d MB in %d ms, %s", count, bytes / MIB,

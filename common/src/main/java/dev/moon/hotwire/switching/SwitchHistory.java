@@ -2,10 +2,12 @@ package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.config.JsonFile;
 import dev.moon.hotwire.plan.SwitchPlan;
+import dev.moon.hotwire.telemetry.Telemetry;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +67,7 @@ public final class SwitchHistory {
     public void recordDone(ModSwitcher.Result result, Cause cause, String by) {
         if (result instanceof ModSwitcher.Result.Done done) {
             boolean off = done.plan().direction() == SwitchPlan.Direction.OFF;
+            Telemetry.did(off ? "off" : "on", done.plan().order(), cause.name(), done.millis());
             this.record(done.plan().order(), off, System.currentTimeMillis(), cause, by);
 
             if (cause != Cause.UPDATE && cause != Cause.ANTI_CRASH) {
@@ -111,7 +114,23 @@ public final class SwitchHistory {
         }
     }
 
+    public synchronized boolean isCrashedOffSince(String id, long sinceMillis) {
+        List<Entry> entries = this.mods.get(id);
+        if (entries == null || entries.isEmpty()) {
+            return false;
+        }
+        Entry last = entries.getLast();
+        return last.off() && last.cause() == Cause.ANTI_CRASH && last.atMillis() >= sinceMillis;
+    }
+
     public synchronized List<Entry> find(String id) {
         return List.copyOf(this.mods.getOrDefault(id, List.of()).reversed());
+    }
+
+    public synchronized List<Map.Entry<String, Entry>> findAll() {
+        List<Map.Entry<String, Entry>> all = new ArrayList<>();
+        this.mods.forEach((id, entries) -> entries.forEach(entry -> all.add(Map.entry(id, entry))));
+        all.sort(Comparator.comparingLong((Map.Entry<String, Entry> one) -> one.getValue().atMillis()).reversed());
+        return List.copyOf(all);
     }
 }

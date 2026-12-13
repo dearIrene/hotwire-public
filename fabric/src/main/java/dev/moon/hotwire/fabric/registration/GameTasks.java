@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric.registration;
 
 import dev.moon.hotwire.fabric.mixin.core.server.TickTaskAccessor;
 import dev.moon.hotwire.fabric.mixin.core.util.thread.BlockableEventLoopAccessor;
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.registration.CollectionParts;
 import dev.moon.hotwire.registration.Fields;
@@ -95,7 +96,7 @@ public final class GameTasks {
     private static final Set<String> KOTLIN_WORK = Set.of("kotlin.Function", "kotlin.coroutines.Continuation",
             "kotlin.coroutines.CoroutineContext");
 
-    private static final ClassValue<Boolean> IS_WORK = new ClassValue<>() {
+    private static final ClassMemo<Boolean> IS_WORK = new ClassMemo<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
             return type.isHidden() || hasWorkInterface(type);

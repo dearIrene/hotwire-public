@@ -29,7 +29,7 @@ final class SwappedFields {
     private SwappedFields() {
     }
 
-    static ClassSplit.Result guard(byte[] launched, byte[] mixed, ClassSplit.Result split) {
+    static ClassSplit.Result guard(byte @Nullable [] shipped, byte[] launched, byte[] mixed, ClassSplit.Result split) {
         ClassNode before = RetainedInitializers.read(launched);
         ClassHeader now = ClassHeader.of(mixed);
         Set<String> methodsNow = new HashSet<>();
@@ -41,6 +41,12 @@ final class SwappedFields {
             if (!method.name.startsWith("<") && !methodsNow.contains(method.name + method.desc)) {
                 addWrites(method, before.name, fieldsNow, swapped);
             }
+        }
+
+        if (shipped != null) {
+            Set<String> own = new HashSet<>();
+            ClassHeader.of(shipped).fields().forEach(field -> own.add(field.name() + field.desc()));
+            swapped.retainAll(own);
         }
         if (swapped.isEmpty()) {
             return split;

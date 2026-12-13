@@ -2,36 +2,29 @@ package dev.moon.hotwire.jar;
 
 import dev.moon.hotwire.cache.CacheKey;
 import dev.moon.hotwire.cache.CacheStore;
+import dev.moon.hotwire.cache.CodeRecipe;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.URISyntaxException;
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.security.CodeSource;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassWriter;
 
 public final class JarScans {
-    private static final String KEYS = "jar scans 6";
+    private static final String KEYS = "jar scans 7";
     private static final String STAMPS = "jar stamps 2";
 
     private static final long UNWRITTEN_MILLIS = 2_000;
@@ -42,7 +35,7 @@ public final class JarScans {
     private final byte @Nullable [] recipe;
 
     public JarScans(CacheStore store) {
-        this(store, findRecipe());
+        this(store, findRecipe(store));
     }
 
     JarScans(CacheStore store, byte @Nullable [] recipe) {
@@ -132,7 +125,7 @@ public final class JarScans {
         out.writeUTF(jar.name());
         writeBytes(out, scanned.manifest());
         ModPatches patches = jar.patches();
-        writeAll(out, patches.owns());
+        ClassNameSet.of(patches.owns()).writeTo(out);
         writeAll(out, patches.patches());
         writeAll(out, patches.hookOnly());
         writeAll(out, patches.missing());
@@ -153,6 +146,7 @@ public final class JarScans {
             writeAll(out, method.getValue());
         }
         writeAll(out, patches.addsOnly());
+        writeAll(out, patches.staticsSetUp());
         out.writeInt(scanned.nested().size());
         for (Scan nested : scanned.nested()) {
             writeJar(out, nested);
@@ -167,7 +161,7 @@ public final class JarScans {
     private static ModJar readJar(DataInputStream in) throws IOException, ModJarException {
         String name = in.readUTF();
         ModManifest manifest = ModManifestParser.parse(readBytes(in), name);
-        List<String> owns = readAll(in);
+        ClassNameSet owns = ClassNameSet.readFrom(in);
         List<String> patched = readAll(in);
         List<String> hookOnly = readAll(in);
         List<String> missing = readAll(in);
@@ -186,9 +180,10 @@ public final class JarScans {
             overwrites.put(in.readUTF(), Set.copyOf(readAll(in)));
         }
         List<String> addsOnly = readAll(in);
-        ModPatches patches = new ModPatches(Set.copyOf(owns), Set.copyOf(patched), Set.copyOf(hookOnly), missing,
+        List<String> staticsSetUp = readAll(in);
+        ModPatches patches = new ModPatches(owns, Set.copyOf(patched), Set.copyOf(hookOnly), missing,
                 byConfig, Set.copyOf(calls), Set.copyOf(asks), callbacksOnly, Set.copyOf(rebuildOnly), calledNames,
-                Set.copyOf(fieldsSetUp), overwrites, Set.copyOf(addsOnly));
+                Set.copyOf(fieldsSetUp), overwrites, Set.copyOf(addsOnly), Set.copyOf(staticsSetUp));
         List<ModJar> nested = new ArrayList<>();
         for (int count = in.readInt(); count > 0; count--) {
             nested.add(readJar(in));
@@ -229,35 +224,7 @@ public final class JarScans {
         return bytes;
     }
 
-    private static byte @Nullable [] findRecipe() {
-        CacheKey.Builder recipe = CacheKey.of("jar scanner 1");
-        boolean any = false;
-        try {
-            CodeSource source = JarScans.class.getProtectionDomain().getCodeSource();
-            Path own = source == null ? null : Path.of(source.getLocation().toURI());
-            if (own == null || !Files.isRegularFile(own)) {
-                return null;
-            }
-
-            try (ZipFile zip = new ZipFile(own.toFile())) {
-                for (ZipEntry entry : Collections.list(zip.entries())) {
-                    if (entry.getName().startsWith(SCANNER) && entry.getName().endsWith(".class")) {
-                        ClassWriter bare = new ClassWriter(0);
-                        try (InputStream in = zip.getInputStream(entry)) {
-                            new ClassReader(ZipBytes.readEntry(in)).accept(bare, ClassReader.SKIP_DEBUG);
-                        }
-                        recipe.add(entry.getName()).add(bare.toByteArray());
-                        any = true;
-                    }
-                }
-            }
-        } catch (IOException | URISyntaxException | RuntimeException e) {
-            return null;
-        }
-        if (!any) {
-            return null;
-        }
-        CacheKey made = recipe.build();
-        return (Long.toHexString(made.high()) + Long.toHexString(made.low())).getBytes(StandardCharsets.UTF_8);
+    private static byte @Nullable [] findRecipe(CacheStore store) {
+        return CodeRecipe.find("jar scanner 1", name -> name.startsWith(SCANNER), store);
     }
 }

@@ -19,7 +19,8 @@ public class Sheet extends Part {
     private final Line head = Kit.row(this.mark, Kit.column(this.title, this.sub).gap(3).grow(1)).gap(10)
             .pad(14, 11).cross(Line.Cross.CENTER);
     private final Line foot = Kit.row(this.buttons.grow(1)).pad(14, 9);
-    private final Line box = Kit.column(this.head, Kit.column(this.body).pad(14, 12), this.foot);
+
+    private final Line box = Kit.column(this.head, Kit.column(Kit.scroll(this.body)).pad(14, 12), this.foot);
     private final EasedValue shown = EasedValue.ofSpeed(14);
     private final int width;
     private final @Nullable Runnable onEscape;

@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric.registration;
 
 import dev.moon.hotwire.fabric.version.Spellings;
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.lang.reflect.Field;
 import java.time.Duration;
 import java.util.concurrent.Executor;
@@ -15,7 +16,7 @@ import org.slf4j.LoggerFactory;
 final class ChunkWaits {
     private static final Logger LOGGER = LoggerFactory.getLogger(ChunkWaits.class);
 
-    private static final ClassValue<Field> QUEUES = new ClassValue<>() {
+    private static final ClassMemo<Field> QUEUES = new ClassMemo<>() {
         @Override
         protected Field computeValue(Class<?> type) {
             for (Field field : type.getDeclaredFields()) {

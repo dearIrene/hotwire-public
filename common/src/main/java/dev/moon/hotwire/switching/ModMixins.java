@@ -3,6 +3,7 @@ package dev.moon.hotwire.switching;
 import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.CalledNames;
+import dev.moon.hotwire.jar.ClassNameSet;
 import dev.moon.hotwire.jar.ModJar;
 import dev.moon.hotwire.jar.ModManifest;
 import java.util.ArrayList;
@@ -16,7 +17,7 @@ import org.slf4j.LoggerFactory;
 
 public record ModMixins(List<String> configs, Map<String, Set<String>> targetsOf, Set<String> owns,
         boolean callbacksOnly, Set<String> rebuildOnly, CalledNames calledNames, Set<String> fieldsSetUp,
-        Map<String, Set<String>> overwrites) {
+        Map<String, Set<String>> overwrites, Set<String> staticsSetUp) {
     private static final Logger LOGGER = LoggerFactory.getLogger(ModMixins.class);
 
     public ModMixins {
@@ -24,13 +25,15 @@ public record ModMixins(List<String> configs, Map<String, Set<String>> targetsOf
         fieldsSetUp = Set.copyOf(fieldsSetUp);
         configs = List.copyOf(configs);
         targetsOf = Map.copyOf(targetsOf);
-        owns = Set.copyOf(owns);
+
+        owns = ClassNameSet.of(owns);
         overwrites = Map.copyOf(overwrites);
+        staticsSetUp = Set.copyOf(staticsSetUp);
     }
 
     public ModMixins(List<String> configs, Map<String, Set<String>> targetsOf, Set<String> owns,
             boolean callbacksOnly, Set<String> rebuildOnly, CalledNames calledNames, Set<String> fieldsSetUp) {
-        this(configs, targetsOf, owns, callbacksOnly, rebuildOnly, calledNames, fieldsSetUp, Map.of());
+        this(configs, targetsOf, owns, callbacksOnly, rebuildOnly, calledNames, fieldsSetUp, Map.of(), Set.of());
     }
 
     public ModMixins(List<String> configs, Map<String, Set<String>> targetsOf, Set<String> owns) {
@@ -61,7 +64,7 @@ public record ModMixins(List<String> configs, Map<String, Set<String>> targetsOf
         }
         return new ModMixins(configs, jar.patches().byConfig(), jar.patches().owns(), jar.patches().callbacksOnly(),
                 jar.patches().rebuildOnly(), jar.patches().calledNames(), jar.patches().fieldsSetUp(),
-                jar.patches().overwrites());
+                jar.patches().overwrites(), jar.patches().staticsSetUp());
     }
 
     public Set<String> targets() {

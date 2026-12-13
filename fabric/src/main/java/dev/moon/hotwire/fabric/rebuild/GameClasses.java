@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.rebuild;
 
+import com.google.common.collect.Sets;
 import dev.moon.hotwire.add.FailedAddJars;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.fabric.add.LivePlugins;
@@ -23,31 +24,19 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
-import net.minecraft.server.level.ChunkTracker;
 import net.minecraft.server.level.DistanceManager;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.packs.PackResources;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.ChunkSource;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.chunk.storage.IOWorker;
-import net.minecraft.world.level.lighting.LevelLightEngine;
-import net.minecraft.world.level.saveddata.SavedData;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -57,6 +46,8 @@ public final class GameClasses implements SwitchApplier.Game {
     private final KnotInternals knot;
     private final ClassLoader game;
     private final Map<String, SoftReference<byte[]>> originals = new ConcurrentHashMap<>();
+
+    private final AtomicLong forgets = new AtomicLong();
 
     public GameClasses(KnotInternals knot, ClassLoader game) {
         this.knot = knot;
@@ -75,17 +66,12 @@ public final class GameClasses implements SwitchApplier.Game {
         }
     }
 
+    public boolean isLoadedNamed(String name) {
+        return this.knot.findLoadedClass(name) != null;
+    }
+
     public @Nullable Class<?> findLoadedNamed(String name) {
-        Class<?> type = name.contains("/") ? null : this.findLoaded(name.replace('.', '/'));
-        if (type != null || !(name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("jdk.")
-                || name.startsWith("sun.") || name.startsWith("com.sun."))) {
-            return type;
-        }
-        try {
-            return Class.forName(name, false, ClassLoader.getPlatformClassLoader());
-        } catch (ClassNotFoundException | LinkageError e) {
-            return null;
-        }
+        return this.knot.findLoadedNamed(name);
     }
 
     @Override
@@ -118,6 +104,12 @@ public final class GameClasses implements SwitchApplier.Game {
     @Override
     public void forgetOriginalBytes() {
         this.originals.clear();
+        this.forgets.incrementAndGet();
+    }
+
+    @Override
+    public long getOriginalsVersion() {
+        return this.forgets.get() + FailedAddJars.getVersion();
     }
 
     @Override
@@ -136,6 +128,10 @@ public final class GameClasses implements SwitchApplier.Game {
         return FailedAddJars.removeHiddenInterfaces(bytes);
     }
 
+    public boolean isReadAsFiled(String internalName) {
+        return this.knot.isReadAsFiled(internalName);
+    }
+
     public byte @Nullable [] readPoolBytes(String internalName) {
         SoftReference<byte[]> retained = this.originals.get(internalName);
         byte[] known = retained == null ? null : retained.get();
@@ -146,6 +142,7 @@ public final class GameClasses implements SwitchApplier.Game {
         return file != null ? file : this.readOriginalBytes(internalName);
     }
 
+    @Override
     public byte @Nullable [] readOriginalBytes(String internalName) {
         SoftReference<byte[]> retained = this.originals.get(internalName);
         byte[] bytes = retained == null ? null : retained.get();
@@ -258,13 +255,76 @@ public final class GameClasses implements SwitchApplier.Game {
     }
 
     private static final int LONG_LIVED_DEPTH = 4;
-    private static final List<Class<?>> WORLD_OBJECTS = List.of(Entity.class, BlockEntity.class, Level.class,
-            ChunkAccess.class, ChunkHolder.class, ChunkMap.class, LevelChunkSection.class, ChunkSource.class,
-            DistanceManager.class, ChunkTracker.class, IOWorker.class, LevelLightEngine.class, MinecraftServer.class,
-            ServerGamePacketListenerImpl.class, ClientPacketListener.class, MultiPlayerGameMode.class);
+    private static final Set<String> WORLD_OBJECTS = Set.of(
+            "net.minecraft.world.entity.Entity", "net.minecraft.class_1297",
+            "net.minecraft.world.level.block.entity.BlockEntity", "net.minecraft.class_2586",
+            "net.minecraft.world.level.Level", "net.minecraft.class_1937",
+            "net.minecraft.world.level.chunk.ChunkAccess", "net.minecraft.class_2791",
+            "net.minecraft.server.level.ChunkHolder", "net.minecraft.class_3193",
+            "net.minecraft.server.level.ChunkMap", "net.minecraft.class_3898",
+            "net.minecraft.world.level.chunk.LevelChunkSection", "net.minecraft.class_2826",
+            "net.minecraft.world.level.chunk.ChunkSource", "net.minecraft.class_2802",
+            "net.minecraft.server.level.DistanceManager", "net.minecraft.class_3204",
+            "net.minecraft.server.level.ChunkTracker", "net.minecraft.class_3196",
+            "net.minecraft.world.level.chunk.storage.IOWorker", "net.minecraft.class_4698",
+            "net.minecraft.world.level.lighting.LevelLightEngine", "net.minecraft.class_3568",
+            "net.minecraft.server.MinecraftServer",
+            "net.minecraft.server.network.ServerGamePacketListenerImpl", "net.minecraft.class_3244",
+            "net.minecraft.client.multiplayer.ClientPacketListener", "net.minecraft.class_634",
+            "net.minecraft.client.multiplayer.MultiPlayerGameMode", "net.minecraft.class_636");
 
-    private static final List<Class<?>> WORLD_ROOTS = List.of(Level.class, MinecraftServer.class,
-            ClientPacketListener.class, MultiPlayerGameMode.class, Entity.class);
+    private static final Set<String> WORLD_ROOTS = Set.of(
+            "net.minecraft.world.level.Level", "net.minecraft.class_1937",
+            "net.minecraft.server.MinecraftServer",
+            "net.minecraft.client.multiplayer.ClientPacketListener", "net.minecraft.class_634",
+            "net.minecraft.client.multiplayer.MultiPlayerGameMode", "net.minecraft.class_636",
+            "net.minecraft.world.entity.Entity", "net.minecraft.class_1297");
+
+    private static final Set<String> SAVED_WITH_WORLD = Set.of(
+            "net.minecraft.world.entity.Entity", "net.minecraft.class_1297",
+            "net.minecraft.world.level.block.entity.BlockEntity", "net.minecraft.class_2586",
+            "net.minecraft.world.level.saveddata.SavedData", "net.minecraft.class_18");
+
+    private static final Set<String> SERVER = Set.of("net.minecraft.server.MinecraftServer");
+
+    public static boolean isServer(Class<?> type) {
+        return isBelow(type, SERVER);
+    }
+
+    public static @Nullable MinecraftServer findServer(Minecraft client) {
+        Object server = client.getSingleplayerServer();
+        return (MinecraftServer) server;
+    }
+
+    public static List<String> findMisnamed(List<Class<?>> objects, List<Class<?>> roots, List<Class<?>> saved,
+            List<Class<?>> server) {
+        List<String> wrong = new ArrayList<>();
+        findMisnamed(objects, WORLD_OBJECTS, "world objects", wrong);
+        findMisnamed(roots, WORLD_ROOTS, "world roots", wrong);
+        findMisnamed(saved, SAVED_WITH_WORLD, "saved with the world", wrong);
+        findMisnamed(server, SERVER, "server", wrong);
+        return wrong;
+    }
+
+    private static void findMisnamed(List<Class<?>> types, Set<String> names, String what, List<String> wrong) {
+        for (Class<?> type : types) {
+            if (!names.contains(type.getName())) {
+                wrong.add(type.getName() + " is not among the " + what);
+            }
+            if (type.isInterface()) {
+                wrong.add(type.getName() + " is an interface");
+            }
+        }
+    }
+
+    private static boolean isBelow(Class<?> type, Set<String> classes) {
+        for (Class<?> at = type; at != null; at = at.getSuperclass()) {
+            if (classes.contains(at.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     @Override
     public boolean isMadeOnce(Class<?> type) {
@@ -303,7 +363,7 @@ public final class GameClasses implements SwitchApplier.Game {
             return true;
         }
 
-        MinecraftServer server = client.getSingleplayerServer();
+        MinecraftServer server = findServer(client);
         return server != null && server.getAllLevels().iterator().hasNext()
                 && (type.isAssignableFrom(ChunkMap.class) || type.isAssignableFrom(DistanceManager.class));
     }
@@ -321,18 +381,12 @@ public final class GameClasses implements SwitchApplier.Game {
 
     @Override
     public boolean isWorldObject(Class<?> type) {
-        for (Class<?> root : WORLD_OBJECTS) {
-            if (root.isAssignableFrom(type)) {
-                return true;
-            }
-        }
-        return false;
+        return isBelow(type, WORLD_OBJECTS);
     }
 
     @Override
     public boolean isSavedWithWorld(Class<?> type) {
-        return Entity.class.isAssignableFrom(type) || BlockEntity.class.isAssignableFrom(type)
-                || SavedData.class.isAssignableFrom(type);
+        return isBelow(type, SAVED_WITH_WORLD);
     }
 
     @Override
@@ -376,12 +430,7 @@ public final class GameClasses implements SwitchApplier.Game {
     }
 
     private static boolean isWorldRoot(Class<?> type) {
-        for (Class<?> root : WORLD_ROOTS) {
-            if (root.isAssignableFrom(type)) {
-                return true;
-            }
-        }
-        return false;
+        return isBelow(type, WORLD_ROOTS);
     }
 
     public static Set<String> getStartupMethods(String internalName) {
@@ -389,7 +438,9 @@ public final class GameClasses implements SwitchApplier.Game {
             case "com/mojang/blaze3d/systems/RenderSystem" -> Set.of("initRenderer");
 
             case "net/minecraft/client/main/Main" -> Set.of("main");
-            case Spellings.MINECRAFT_CLASS -> Spellings.LOAD_FINISHED_METHODS;
+
+            case Spellings.MINECRAFT_CLASS -> Sets.union(Spellings.LOAD_FINISHED_METHODS,
+                    Spellings.GAME_LOOP_METHODS);
 
             case Spellings.OPTIONS_CLASS -> Spellings.OPTIONS_LOAD_METHODS;
             default -> Set.of();

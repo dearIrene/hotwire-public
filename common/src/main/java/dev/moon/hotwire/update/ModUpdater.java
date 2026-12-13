@@ -249,7 +249,7 @@ public final class ModUpdater {
                 lines.add(Lang.get("hotwire.update.also", carried.manifest().name(), carried.manifest().version()));
             }
         }
-        lines.addAll(UpdateText.describeLines(whole.plan()));
+        lines.addAll(UpdateText.describeLines(whole.plan(), manifest.name()));
         LOGGER.info("[Hotwire] the update of {} to {}, in full, planned in {} ms: {}", manifest.name(),
                 manifest.version(), (System.nanoTime() - began) / 1_000_000, UpdateText.describeDetails(whole.plan()));
         return UpdatePreview.Ready.of(manifest.name(), this.engine.findIcon(manifest.id(), jar), installed,
@@ -500,9 +500,21 @@ public final class ModUpdater {
         this.wideners.clear();
         this.carried.forget();
         Map<String, ModManifest> brought = new HashMap<>();
-        jars.forEach(jar -> brought.putAll(this.findComingOf(jar)));
-        jars.forEach(jar -> this.addReplaced(jar, brought));
-        return jars.stream().map(jar -> this.sort(jar, brought, Map.of())).toList();
+        Map<Path, SortResult> together = this.sortTogether(jars, brought);
+        return jars.stream().map(jar -> {
+            SortResult known = together.get(jar);
+            return known != null ? known : this.sort(jar, brought, Map.of());
+        }).toList();
+    }
+
+    Map<Path, SortResult> sortTogether(List<Path> jars, Map<String, ModManifest> brought) {
+        return BatchRounds.decide(jars, without -> {
+            brought.clear();
+            List<Path> through = jars.stream().filter(jar -> !without.contains(jar)).toList();
+            through.forEach(jar -> brought.putAll(this.findComingOf(jar)));
+            through.forEach(jar -> this.addReplaced(jar, brought));
+            return jar -> this.sort(jar, brought, Map.of());
+        }, SortResult.Refused.class::isInstance);
     }
 
     void addReplaced(Path picked, Map<String, ModManifest> brought) {
@@ -964,7 +976,8 @@ public final class ModUpdater {
                 if (named == null) {
                     continue;
                 }
-                String missing = JarLinks.findMissing(named, old, reader);
+                String missing = JarLinks.findMissing(named, old, reader,
+                        JarGuards.lazily(this.engine.findRunningJarOf(user)));
                 if (missing != null) {
                     String name = this.engine.getGraph().find(user).map(ModManifest::name).orElse(user);
                     LOGGER.info("[Hotwire] {} {} would break {}: it uses {}", incoming.name(), incoming.version(),
@@ -1017,9 +1030,13 @@ public final class ModUpdater {
             for (Map.Entry<String, List<String>> wants : other.getRelation(ModManifest.Relation.DEPENDS).entrySet()) {
                 if (graph.resolve(wants.getKey()).equals(incoming.id()) && !wants.getValue().isEmpty()
                         && !this.engine.satisfies(incoming.version(), wants.getValue())) {
-                    return Optional.of(Lang.get("hotwire.update.other_needs", other.name(), incoming.name(),
-                            String.join(" or ", wants.getValue()), incoming.version(), other.name(),
-                            incoming.name()));
+                    String ranges = String.join(" or ", wants.getValue());
+
+                    return Optional.of(this.after.containsKey(id)
+                            ? Lang.get("hotwire.update.other_needs_still", other.name(), incoming.name(), ranges,
+                                    other.version(), other.name(), incoming.version())
+                            : Lang.get("hotwire.update.other_needs", other.name(), incoming.name(), ranges,
+                                    incoming.version(), other.name(), incoming.name()));
                 }
             }
             for (Map.Entry<String, List<String>> breaks : other.getRelation(ModManifest.Relation.BREAKS).entrySet()) {

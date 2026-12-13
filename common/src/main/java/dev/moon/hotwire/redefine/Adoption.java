@@ -1,6 +1,7 @@
 package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.ConstantCallSite;
 import java.lang.invoke.MethodHandle;
@@ -46,7 +47,7 @@ public final class Adoption {
     private static final String BOOTSTRAP_TYPE = MethodType.methodType(CallSite.class, MethodHandles.Lookup.class,
             String.class, MethodType.class).toMethodDescriptorString();
 
-    private static final ClassValue<Map<Constructor<?>, Constructor<?>>> MAKERS = new ClassValue<>() {
+    private static final ClassMemo<Map<Constructor<?>, Constructor<?>>> MAKERS = new ClassMemo<>() {
         @Override
         protected Map<Constructor<?>, Constructor<?>> computeValue(Class<?> type) {
             return new ConcurrentHashMap<>();

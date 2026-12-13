@@ -8,12 +8,16 @@ import net.minecraft.client.resources.language.LanguageManager;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import org.jspecify.annotations.Nullable;
-//? if <26.1 {
+//? if <1.21.9 {
 /*import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.resources.model.ModelManager;
 *///?}
-//? if >=1.21.5 {
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?} else if >=1.21.5 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?}
+//? if >=1.21.5 {
 import net.minecraft.client.renderer.ShaderDefines;
 import net.minecraft.client.renderer.ShaderManager;
 //?} else if >=1.21.2 {
@@ -26,7 +30,7 @@ import net.minecraft.client.renderer.ShaderProgramConfig;
 *///?}
 
 public final class ReloadBands {
-    //? if >=26.1 {
+    //? if >=1.21.9 {
     public static final List<Class<?>> HEAVY_LISTENERS = List.of(SoundManager.class, FontManager.class,
             LanguageManager.class, TextureManager.class);
     //?} else {

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.registration;
 
+import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.jar.WorldData;
 import dev.moon.hotwire.registration.Owners;
 import java.io.IOException;
@@ -103,7 +104,7 @@ public final class WorldContent {
     }
 
     private static boolean hasClasses(ModContainer mod) {
-        return mod.getRootPaths().stream().anyMatch(WorldContent::hasClassesUnder);
+        return ModRoots.of(mod).stream().anyMatch(WorldContent::hasClassesUnder);
     }
 
     private static boolean hasClassesUnder(Path root) {

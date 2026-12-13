@@ -9,12 +9,12 @@ import dev.moon.hotwire.update.PendingChanges;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 public final class ModRows {
@@ -46,10 +46,20 @@ public final class ModRows {
         }
         out.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
 
-        Set<String> ids = out.stream().map(ModStatus::id).collect(Collectors.toSet());
-        out.removeIf(row -> row.library() && ids.stream().anyMatch(other -> row.id().startsWith(other + "-")
-                && !this.isBeside(row.id(), other)));
+        Set<String> ids = new HashSet<>();
+        out.forEach(row -> ids.add(row.id()));
+        out.removeIf(row -> row.library() && this.isPartOfAnother(row.id(), ids));
         return out;
+    }
+
+    private boolean isPartOfAnother(String id, Set<String> ids) {
+        for (int dash = id.indexOf('-'); dash > 0; dash = id.indexOf('-', dash + 1)) {
+            String other = id.substring(0, dash);
+            if (ids.contains(other) && !this.isBeside(id, other)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean isBeside(String id, String other) {

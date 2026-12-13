@@ -54,7 +54,7 @@ final class NamespacedMaps {
         }
         if (!mods.isEmpty()) {
             WeakReference<Map<?, ?>> weak = new WeakReference<>(map);
-            walk.getLook().hasNoted(new ElementTakes.NotedTake(() -> "", any -> {
+            walk.getLook().hasNoted(new ElementTakes.FunctionTake(() -> "", any -> {
                 Map<?, ?> now = weak.get();
                 if (now != null) {
                     removeFrom(walk, now);

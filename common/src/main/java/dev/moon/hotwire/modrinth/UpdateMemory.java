@@ -33,6 +33,8 @@ public final class UpdateMemory {
 
     static final Duration UNKNOWN_LASTS = Duration.ofDays(7);
 
+    private static final String BY_ANY_TYPE = "unknownByAnyType";
+
     public record Entry(String projectId, String updated, @Nullable Newer newer, long checkedAt) {
         public boolean isUnknown() {
             return this.projectId.isEmpty();
@@ -77,8 +79,13 @@ public final class UpdateMemory {
         try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(Files.readAllBytes(file)))) {
             JsonObject root = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8))
                     .getAsJsonObject();
+
+            boolean byAnyType = root.has(BY_ANY_TYPE);
             for (Map.Entry<String, JsonElement> one : root.getAsJsonObject("jars").entrySet()) {
                 JsonObject entry = one.getValue().getAsJsonObject();
+                if (!byAnyType && entry.get("p").getAsString().isEmpty()) {
+                    continue;
+                }
                 JsonElement newer = entry.get("n");
                 memory.byHash.put(one.getKey(), new Entry(entry.get("p").getAsString(), entry.get("u").getAsString(),
                         newer == null || !newer.isJsonObject() ? null : readNewer(newer.getAsJsonObject()),
@@ -140,6 +147,7 @@ public final class UpdateMemory {
             jars.add(hash, one);
         });
         root.add("jars", jars);
+        root.addProperty(BY_ANY_TYPE, true);
         JsonArray toldIds = new JsonArray();
         this.told.forEach(toldIds::add);
         root.add("told", toldIds);

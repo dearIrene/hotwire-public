@@ -483,7 +483,7 @@ public final class StoreJars {
             return;
         }
         if (!next.update() || this.queued.isEmpty()) {
-            current.onJarPicked(next.jar(), next.update());
+            current.onJarFetched(next.jar(), next.update());
             return;
         }
         this.changes.dryRunUpdate(next.jar()).whenComplete((preview, failed) -> Games.getNow()
@@ -501,7 +501,7 @@ public final class StoreJars {
                     if (skip == null) {
                         JarHost shown = this.host.get();
                         if (shown != null) {
-                            shown.onJarPicked(next.jar(), true);
+                            shown.onJarFetched(next.jar(), true);
                         } else {
                             this.queued.addFirst(next);
                         }

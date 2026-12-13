@@ -4,6 +4,9 @@ import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.dev.DevMod;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.JarPaths;
+import dev.moon.hotwire.jar.ModRoots;
+import dev.moon.hotwire.jvm.ClassMemo;
+import dev.moon.hotwire.jvm.ReleasePart;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.seam.Games;
 import java.net.URI;
@@ -15,6 +18,7 @@ import java.security.CodeSource;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -63,9 +67,11 @@ public final class Owners {
 
         private final AtomicInteger learned = new AtomicInteger();
 
+        private final Set<Path> notRenamed = Collections.newSetFromMap(new IdentityHashMap<>());
+
         private final Map<CodeSource, Optional<Path>> jarOf = Collections.synchronizedMap(new WeakHashMap<>());
 
-        private final ClassValue<Kind> answers = new ClassValue<>() {
+        private final ClassMemo<Kind> answers = new ClassMemo<>(true) {
             @Override
             protected Kind computeValue(Class<?> type) {
                 return new Kind();
@@ -96,7 +102,7 @@ public final class Owners {
                     }
                     top = parent;
                 }
-                for (Path root : top.equals(mod) ? List.<Path>of() : mod.getRootPaths()) {
+                for (Path root : top.equals(mod) ? List.<Path>of() : ModRoots.of(mod)) {
                     Path jar = findJarOf(root);
                     for (Path key : jar == null ? List.<Path>of() : JarPaths.findKeysOf(jar)) {
                         this.shipperOf.put(key, top.getMetadata().getId());
@@ -104,7 +110,7 @@ public final class Owners {
                     }
                 }
 
-                for (Path root : nestedOwned.contains(mod.getMetadata().getId()) ? mod.getRootPaths()
+                for (Path root : nestedOwned.contains(mod.getMetadata().getId()) ? ModRoots.of(mod)
                         : List.<Path>of()) {
                     Path jar = findJarOf(root);
                     for (Path key : jar == null ? List.<Path>of() : JarPaths.findKeysOf(jar)) {
@@ -112,12 +118,16 @@ public final class Owners {
                     }
                 }
             }
+
+            Path part = ReleasePart.findPath();
+            for (Path key : part == null ? List.<Path>of() : JarPaths.findKeysOf(part)) {
+                this.byJar.putIfAbsent(key, GameNames.HOTWIRE);
+            }
         }
 
         private void answer(Class<?> type, Kind into) {
             int before = this.learned.get();
-            CodeSource source = type.getProtectionDomain().getCodeSource();
-            Path jar = source == null ? null : this.jarOf.computeIfAbsent(source, Owners::findJarOf).orElse(null);
+            Path jar = this.findJar(type);
             String mod = jar == null ? null : this.lookUp(jar);
 
             if (NEOFORGE.equals(mod) && GameNames.isGame(type.getName())) {
@@ -129,6 +139,11 @@ public final class Owners {
             into.shipper = jar == null ? null : this.shipperOf.get(jar);
             into.mod = game ? null : mod;
             into.learned = before;
+        }
+
+        @Nullable Path findJar(Class<?> type) {
+            CodeSource source = type.getProtectionDomain().getCodeSource();
+            return source == null ? null : this.jarOf.computeIfAbsent(source, Owners::findJarOf).orElse(null);
         }
 
         synchronized void learn(Path jar, String modId) {
@@ -148,10 +163,19 @@ public final class Owners {
 
         private synchronized @Nullable String lookUp(Path jar) {
             String mod = this.byJar.get(jar);
+            if (mod != null) {
+                return mod;
+            }
 
+            if (this.notRenamed.contains(jar)) {
+                return null;
+            }
             String name = String.valueOf(jar.getFileName());
-            return mod != null || !name.endsWith(DISABLED) ? mod
-                    : this.byJar.get(jar.resolveSibling(name.substring(0, name.length() - DISABLED.length())));
+            if (!name.endsWith(DISABLED)) {
+                this.notRenamed.add(jar);
+                return null;
+            }
+            return this.byJar.get(jar.resolveSibling(name.substring(0, name.length() - DISABLED.length())));
         }
     }
 
@@ -178,6 +202,11 @@ public final class Owners {
     private static Kind of(Class<?> type) {
         getCallers();
         return Objects.requireNonNull(jars).find(type);
+    }
+
+    public static @Nullable Path findCodeJar(Class<?> type) {
+        getCallers();
+        return Objects.requireNonNull(jars).findJar(type);
     }
 
     static Fields.FieldCache findFields(Class<?> type) {
@@ -236,6 +265,9 @@ public final class Owners {
     }
 
     public static boolean isOfOffMod(Class<?> type) {
+        if (!Tripwire.isAnyOff()) {
+            return false;
+        }
         String mod = findModOf(type);
         return (mod != null && Tripwire.isWatched(mod)) || Tripwire.isOfOffMod(type);
     }

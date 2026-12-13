@@ -10,20 +10,28 @@ import dev.moon.hotwire.engine.CacheLimit;
 import dev.moon.hotwire.engine.DevSetups;
 import dev.moon.hotwire.engine.EarlyModsReader;
 import dev.moon.hotwire.engine.GameClassIndex;
+import dev.moon.hotwire.engine.ModsFolder;
+import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.jar.ZipBytes;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
+import dev.moon.hotwire.jvm.ReleasePart;
+import dev.moon.hotwire.rebuild.KnotInternals;
+import dev.moon.hotwire.redefine.EarlyCasts;
 import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.LoadedClassBytes;
 import dev.moon.hotwire.redefine.OpenGameClasses;
+import dev.moon.hotwire.redefine.PassThroughMarks;
 import dev.moon.hotwire.redefine.SiteCache;
 import dev.moon.hotwire.redefine.SiteCode;
 import dev.moon.hotwire.redefine.TripwireSites;
+import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.HotwireLog;
 import dev.moon.hotwire.report.StartTimes;
 import dev.moon.hotwire.report.StartWatch;
 import dev.moon.hotwire.update.CopyNamesInConfigs;
+import dev.moon.hotwire.update.UpdateFolders;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.instrument.ClassFileTransformer;
@@ -63,8 +71,12 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
         }
 
         try {
-            Path game = FabricLoader.getInstance().getGameDir();
-            CopyNamesInConfigs.fixUnder(List.of(game.resolve("config"), game.resolve("oneconfig")));
+            FabricLoader fabric = FabricLoader.getInstance();
+            Path game = fabric.getGameDir();
+            long fixing = System.nanoTime();
+            CopyNamesInConfigs.fixAfterCopies(UpdateFolders.ofMods(ModsFolder.find(fabric)).liveCopies(),
+                    List.of(game.resolve("config"), game.resolve("oneconfig")));
+            StartTimes.add("pre-launch: settings files after a live copy", fixing);
             StartWatch.begin(FabricLoader.getInstance().getGameDir(), StartLoadCheck::isLoaded);
             StartRevert.listen();
             LostHooks.listen();
@@ -80,6 +92,17 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
     }
 
     private static volatile @Nullable String failure;
+
+    private static void readEarly() {
+        try {
+            KnotInternals knot = KnotInternals.bind();
+            Fields.readEarlyWith(name -> knot.findLoadedClass(name) != null, LoadedClassBytes::findDefinedEarly,
+                    knot::findLoadedNamed);
+        } catch (IllegalStateException e) {
+            LOGGER.debug("[Hotwire] the game's classes are read by reflection until the engine starts: {}",
+                    e.toString());
+        }
+    }
 
     static @Nullable String findFailure() {
         return failure;
@@ -106,7 +129,15 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             DevSession.takeEarlySources(DevSetups.getBuildFolder());
         }
 
-        HotwireSettings settings = new HotwireSettings(loader.getConfigDir().resolve("hotwire/settings.json"));
+        Path answers = loader.isModLoaded("hotwire-harness") || Flags.CACHE_FOLDER != null ? null
+                : CacheLimit.findCacheFolder().resolveSibling("answers.json");
+        HotwireSettings settings = new HotwireSettings(loader.getConfigDir().resolve("hotwire/settings.json"),
+                answers);
+        if (Flags.LITE && settings.getSessionsUnused() >= EngineStart.SESSIONS_UNUSED) {
+            TripwireSites.skipArmAtLoad();
+            LOGGER.info("[Hotwire] not used in the last {} sessions: mods' classes load as they are, and a mod's"
+                    + " first off wires them", EngineStart.SESSIONS_UNUSED);
+        }
         Early watched = null;
         if (watching) {
             if (Flags.findGuards() == null && settings.isRebuildEverySwitch(loader.isDevelopmentEnvironment())) {
@@ -157,14 +188,18 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                         StartTimes.add("early watcher: handler sites", began);
                     }
                     long sited = System.nanoTime();
-                    String mod = HandlerGuards.ENABLED ? TripwireSites.findModOfClass(name) : null;
+                    String mod = HandlerGuards.ENABLED && TripwireSites.isArmedAtLoad()
+                            ? TripwireSites.findModOfClass(name) : null;
+
+                    byte[] armedOnly = null;
                     if (mod != null) {
                         try {
                             byte[] armed = TripwireSites.arm(name, made == null ? bytes : made, mod);
                             if (armed != null) {
+                                armedOnly = made == null ? armed : null;
                                 made = armed;
                             }
-                        } catch (RuntimeException | LinkageError e) {
+                        } catch (RuntimeException | LinkageError | StackOverflowError e) {
                             LOGGER.debug("[Hotwire] {} loads without its mod's flag: {}", name, e.toString());
                         }
                     }
@@ -172,20 +207,32 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                     if (mod != null) {
                         StartTimes.add("early watcher: mod flags", sited, rewritten);
                     }
-                    byte[] recorded = made == null ? bytes : made;
-                    boolean written = LoadedClassBytes.recordDefinedInGame(name, recorded, loader);
                     StartTimes.add("early watcher: call sites", began, rewritten);
                     if (made != null) {
                         StartTimes.add("early watcher: call sites, classes given sites", began, rewritten);
                     }
-                    StartTimes.add("early watcher: keep the bytes", rewritten);
+                    byte[] asked = EarlyCasts.bridge(name, made == null ? bytes : made);
+                    long recording = System.nanoTime();
+                    if (asked != null) {
+                        made = asked;
+                        StartTimes.add("early watcher: questions of a Class bridged", rewritten, recording);
+                    }
+                    byte[] recorded = made == null ? bytes : made;
+                    boolean written = (armedOnly != null && armedOnly == recorded && mod != null)
+                            ? LoadedClassBytes.recordArmedInGame(name, bytes, recorded, mod, loader)
+                            : LoadedClassBytes.recordDefinedInGame(name, recorded, loader);
+                    StartTimes.add("early watcher: keep the bytes", recording);
                     StartTimes.addBytes("early watcher: keep the bytes", written ? recorded.length : 0);
-                    return made;
+
+                    byte[] unmarked = PassThroughMarks.stripLoaded(name, recorded);
+                    return unmarked == null ? made : unmarked;
                 }
             };
 
             found.addTransformer(new OpenGameClasses(game));
+            TripwireSites.prepare();
             found.addTransformer(watcher);
+            readEarly();
             reached = new Early(found, watcher, settings, EarlyModsReader.start(fabric, settings));
             GameClassIndex.begin(found, game);
             if (HandlerGuards.ENABLED && !DevSetups.get().inSetup() && game.getParent() instanceof URLClassLoader jars
@@ -237,7 +284,7 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             }
             Path folder = CacheLimit.findCacheFolder().resolve("sites");
             tellChanged(folder.resolve("sites.jars"), told);
-            SiteCache.open(CacheStore.open(folder, "sites", SITES_CAP), stamp.build(),
+            SiteCache.open(CacheStore.open(folder, "sites", SITES_CAP), stamp.build(), code,
                     folder.resolve("sites.distrust"));
         } catch (IOException | URISyntaxException | RuntimeException e) {
             LOGGER.debug("[Hotwire] call sites are made as classes load: {}", e.toString());
@@ -254,12 +301,17 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             if (mod.getOrigin().getKind() == ModOrigin.Kind.PATH) {
                 mod.getOrigin().getPaths().forEach(jar -> own.add(jar.toAbsolutePath().normalize()));
             }
-            for (Path root : mod.getRootPaths()) {
+            for (Path root : ModRoots.of(mod)) {
                 Path jar = Owners.findJarOf(root);
                 if (jar != null) {
                     own.add(jar);
                 }
             }
+        }
+
+        Path part = ReleasePart.findPath();
+        if (part != null) {
+            own.add(part.toAbsolutePath().normalize());
         }
         return own;
     }
@@ -272,7 +324,7 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
         List<String> changed = new ArrayList<>(jars);
         changed.removeAll(before);
         if (!before.isEmpty()) {
-            LOGGER.info("[Hotwire] call sites are made again for {} jars new or changed since the last start: {}",
+            LOGGER.info("[Hotwire] call sites are checked again for {} jars new or changed since the last start: {}",
                     changed.size(), changed.subList(0, Math.min(5, changed.size())));
         }
         Files.createDirectories(file.getParent());

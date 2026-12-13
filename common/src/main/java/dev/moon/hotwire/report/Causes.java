@@ -28,4 +28,21 @@ public final class Causes {
     public static boolean hasCause(Throwable thrown, Class<? extends Throwable> type) {
         return list(thrown).stream().anyMatch(type::isInstance);
     }
+
+    public static void dropCatchFrames(Throwable thrown) {
+        for (Throwable at : list(thrown)) {
+            StackTraceElement[] frames = at.getStackTrace();
+            List<StackTraceElement> kept = new ArrayList<>(frames.length);
+            for (StackTraceElement frame : frames) {
+                if (!frame.getMethodName().contains(CATCH)) {
+                    kept.add(frame);
+                }
+            }
+            if (kept.size() < frames.length) {
+                at.setStackTrace(kept.toArray(StackTraceElement[]::new));
+            }
+        }
+    }
+
+    private static final String CATCH = "hotwire$catch";
 }

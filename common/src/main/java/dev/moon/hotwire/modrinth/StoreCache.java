@@ -29,6 +29,8 @@ import org.slf4j.LoggerFactory;
 public final class StoreCache {
     private static final Logger LOGGER = LoggerFactory.getLogger(StoreCache.class);
     static final Duration SEARCH_FRESH = Duration.ofHours(1);
+
+    static final Duration LINKED_FRESH = Duration.ofDays(1);
     public static final int DEFAULT_MEGABYTES = 64;
 
     public enum Kind {
@@ -79,9 +81,10 @@ public final class StoreCache {
             }
             Instant written = Files.getLastModifiedTime(file).toInstant();
             byte[] bytes = Files.readAllBytes(file);
-            boolean fresh = kind != Kind.SEARCH || written.isAfter(Instant.now().minus(SEARCH_FRESH));
+            Duration window = findFresh(kind, key);
+            boolean fresh = window == null || written.isAfter(Instant.now().minus(window));
 
-            if (kind != Kind.SEARCH) {
+            if (window == null) {
                 Files.setLastModifiedTime(file, FileTime.from(Instant.now()));
             }
             return Optional.of(new Entry(bytes, fresh));
@@ -108,6 +111,14 @@ public final class StoreCache {
                 return Optional.empty();
             }
         });
+    }
+
+    static @Nullable Duration findFresh(Kind kind, String key) {
+        return switch (kind) {
+            case SEARCH -> SEARCH_FRESH;
+            case PICTURE -> key.startsWith("https://cdn.modrinth.com/") ? null : LINKED_FRESH;
+            case PAGE, VERSIONS -> null;
+        };
     }
 
     public void save(Kind kind, String key, byte[] bytes) {

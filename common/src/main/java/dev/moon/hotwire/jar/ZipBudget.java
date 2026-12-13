@@ -25,8 +25,12 @@ public final class ZipBudget {
     }
 
     public byte[] read(InputStream in) throws IOException {
+        return this.read(in, -1);
+    }
+
+    public byte[] read(InputStream in, long size) throws IOException {
         long left = Math.max(0, this.mostBytes - this.bytes.get());
-        byte[] read = in.readNBytes((int) Math.min(ZipBytes.MOST_ENTRY_BYTES, left) + 1);
+        byte[] read = ZipBytes.readUpTo(in, size, (int) Math.min(ZipBytes.MOST_ENTRY_BYTES, left));
         this.count(read.length);
         if (read.length > ZipBytes.MOST_ENTRY_BYTES) {
             throw new ZipException("an entry of over " + ZipBytes.MOST_ENTRY_BYTES / (1024 * 1024) + " MB");

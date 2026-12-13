@@ -69,6 +69,14 @@ public final class HotwireClient implements ClientModInitializer {
         }
     });
 
+    private static final ServerRulesChannel RULES = new ServerRulesChannel((text, bad) -> {
+        HotwireEngine started = engine;
+        if (started != null) {
+            started.showMessage(text, bad);
+        }
+    }, FabricLoader.getInstance().getGameDir().resolve("hotwire").resolve("server-off.txt"), () -> engine);
+    private static boolean rulesBroughtBack;
+
     private static WeakReference<Connection> profiled = new WeakReference<>(null);
 
     private static volatile WeakReference<Thread> serverThread = new WeakReference<>(null);
@@ -123,6 +131,7 @@ public final class HotwireClient implements ClientModInitializer {
             }
         });
         PLAYERS.register();
+        RULES.register();
         if (FabricLoader.getInstance().isModLoaded("fabric-data-attachment-api-v1")) {
             EntityAttachments.register();
         }
@@ -214,7 +223,6 @@ public final class HotwireClient implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             FreezeDump.stop();
             ActionJournal.get().flush();
-            OffModClose.run(client);
             OffModClose.exitWhenStuck(client);
             HotwireEngine started = engine;
             if (started != null) {
@@ -253,8 +261,7 @@ public final class HotwireClient implements ClientModInitializer {
             started.onWorldOpened();
             OpenKey.tellConflicts(started.getSettings());
             GameParts.getCommands().readOffFrom(id -> !started.isOn(id) || Tripwire.isWatched(id));
-            InWorldWork.lookAheadSoon(started);
-            InWorldWork.fillCacheSoon(started);
+            InWorldWork.onJoined(started);
             started.showUpdateInChat();
 
             if (profiled.get() != connection) {
@@ -272,6 +279,10 @@ public final class HotwireClient implements ClientModInitializer {
     }
 
     public static void onTitleScreen() {
+        if (!rulesBroughtBack && engine != null) {
+            rulesBroughtBack = true;
+            RULES.bringBackKept();
+        }
         if (StartTimes.hasMark(TITLE)) {
             return;
         }

@@ -2,13 +2,17 @@ package dev.moon.hotwire.registration;
 
 import com.google.common.collect.MapMaker;
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jvm.LoadedClassList;
+import dev.moon.hotwire.jvm.ThreadCost;
 import dev.moon.hotwire.redefine.ClassArrivals;
+import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.FieldHolders;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.ReplacedStatics;
-import dev.moon.hotwire.seam.ClassKinds;
+import dev.moon.hotwire.redefine.SetupHandlerStatics;
+import dev.moon.hotwire.redefine.WrappedReads;
 import dev.moon.hotwire.seam.Game;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.switching.SwitchTimes;
@@ -28,6 +32,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -50,7 +55,7 @@ public final class FieldReferences {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FieldReferences.class);
 
-    record Replacement(FieldSlots.Slot field, @Nullable Object holder, Object modsValue, Object put) {
+    record Replacement(FieldSlots.Slot field, @Nullable Object holder, Object modsValue, @Nullable Object put) {
     }
 
     record RemainingReference(FieldSlots.Slot field, @Nullable Object holder, Object value) {
@@ -60,6 +65,9 @@ public final class FieldReferences {
     final Function<String, byte @Nullable []> originalBytes;
     private final Function<String, byte @Nullable []> readOnce;
     private final Map<String, List<Replacement>> replacements = new ConcurrentHashMap<>();
+
+    private final Set<Replacement> recomputedOnes = Collections.synchronizedSet(
+            Collections.newSetFromMap(new IdentityHashMap<>()));
 
     private final Map<String, Set<String>> usedBy = new ConcurrentHashMap<>();
     private final CollectionReferences elements;
@@ -77,6 +85,7 @@ public final class FieldReferences {
     private final AtomicBoolean refreshDue = new AtomicBoolean();
     private final LoadedCheckAnswers loadedChecks;
     private final StaticRecomputer recomputer;
+    private final ClassRebuilder rebuilder;
     private final Function<String, Set<String>> mixinTargets;
     final Lambdas lambdas;
     private final Function<String, Set<String>> handedTo;
@@ -97,20 +106,26 @@ public final class FieldReferences {
         Wrappers.readTargetsWith(mixinTargets);
         this.handedTo = handedTo;
         this.roots = new LookRoots(mixinTargets, handedTo, this::isInitialized);
+        SetupHandlerStatics.useCheck(this::isInitialized);
         this.lambdas = new Lambdas(instrumentation);
         this.arrivals = rebuilder.getArrivals();
+        this.rebuilder = rebuilder;
         this.recomputer = new StaticRecomputer(rebuilder, this.lambdas::findModOf, generatedBy);
         this.loadedChecks = new LoadedCheckAnswers(instrumentation, originalBytes, this::write);
         this.elements = new CollectionReferences(this::write);
-        this.elements.candidates.readLoadedWith(instrumentation::getAllLoadedClasses);
+        this.elements.candidates.readLoadedWith(() -> LoadedClassList.of(instrumentation));
         ValueOwners.setLambdaOwners(this.lambdas::findModOf);
         ReflectedOwners.readBytesWith(originalBytes);
         FieldHolders.readBytesWith(originalBytes);
     }
 
     public void takeOut(Collection<String> mods, Predicate<String> on) {
+        WrappedReads.armFor(this.rebuilder, mods);
         LoadedClasses scan = this.findLoadedAhead(mods);
         SwitchTimes.mark("field references: classes");
+        if (Flags.FIND_USERS) {
+            this.sayUsers(mods, on, scan);
+        }
         Map<String, List<Replacement>> planned = new HashMap<>();
         Games.getNow().runOnGameAndWait(() -> planned.putAll(this.plan(mods, on, scan)));
         SwitchTimes.mark("field references: planned");
@@ -143,6 +158,7 @@ public final class FieldReferences {
         List<StaticRecomputer.Recomputation> recomputed = this.recomputer.recompute(mod, this.mixinTargets.apply(mod),
                 loaded, others, writer);
         recomputed.forEach(one -> made.add(new Replacement(one.field(), one.holder(), one.old(), one.made())));
+        made.stream().filter(one -> one.holder() == null).forEach(this.recomputedOnes::add);
         if (!made.isEmpty()) {
             List<Replacement> all = new ArrayList<>(this.replacements.getOrDefault(mod, List.of()));
             all.addAll(made);
@@ -234,8 +250,56 @@ public final class FieldReferences {
                 this.fieldGiveBacks.giveBack(owner, null, mod, mine, retained, false);
             }
         }
+        this.readThroughWrappers(mod, retained);
         FieldGiveBacks.checkSameAsGiven(retained, mine);
         return mine;
+    }
+
+    private void readThroughWrappers(String mod, List<RemainingReference> retained) {
+        Set<Class<?>> holders = new LinkedHashSet<>();
+        retained.removeIf(one -> {
+            FieldSlots.Slot inner = one.holder() == null ? null : findOneWrapped(one, mod);
+            if (inner == null) {
+                return false;
+            }
+            if (WrappedReads.note(one.field(), one.value().getClass(), inner, mod)) {
+                holders.add(one.field().getDeclaringClass());
+            }
+            return true;
+        });
+        WrappedReads.guardRunning(this.rebuilder, holders);
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private static FieldSlots.@Nullable Slot findOneWrapped(RemainingReference one, String mod) {
+        FieldSlots.Slot same = null;
+        FieldSlots.Slot fits = null;
+        int sames = 0;
+        int fitting = 0;
+        for (FieldSlots.Slot field : Fields.getDeclared(one.value().getClass())) {
+            if (field.isStatic() || !one.field().getType().isAssignableFrom(field.getType())) {
+                continue;
+            }
+            Object inner;
+            try {
+                inner = field.get(one.value());
+            } catch (IllegalAccessException | RuntimeException e) {
+                return null;
+            }
+            if (inner == null || inner == one.holder() || mod.equals(Owners.findModOf(inner.getClass()))) {
+                continue;
+            }
+            fitting++;
+            fits = field;
+            if (field.getType() == one.field().getType()) {
+                sames++;
+                same = field;
+            }
+        }
+        if (sames == 1) {
+            return same;
+        }
+        return fitting == 1 ? fits : null;
     }
 
     public void finishEveryLook() {
@@ -282,11 +346,19 @@ public final class FieldReferences {
     public void lookForEvery(Collection<String> mods, Predicate<String> on) {
         this.loadedChecks.beginEvery();
         this.arrivals.listen();
+        ThreadCost checks = new ThreadCost();
         this.loadedChecks.readForEvery(mods, this.lambdas.open());
+        String checked = checks.toString();
         ElementLook.stopIfAsked();
+        ThreadCost used = new ThreadCost();
         LoadedClasses scan = this.findLoaded(mods);
+        String scanned = used.toString();
         ElementLook.stopIfAsked();
+        ThreadCost walk = new ThreadCost();
         this.removeElements(mods, on, scan, Map.of(), true);
+        LOGGER.info("[Hotwire] the look for every mod by part: what is worked out from whether a mod is there {}; the"
+                + " classes each mod's use {}; the walk {}; {} classes not set up wait for a look", checked, scanned,
+                walk, this.notSetUp.size());
     }
 
     public boolean refreshEvery(Collection<String> mods, Predicate<String> on) {
@@ -313,15 +385,19 @@ public final class FieldReferences {
             }
         }
         this.notSetUp.addAll(arrived);
+        int setUp = 0;
         for (Iterator<Class<?>> each = this.notSetUp.iterator(); each.hasNext();) {
             Class<?> owner = each.next();
             if (this.isInitialized(owner)) {
                 each.remove();
                 if (isStaying(owner, on)) {
                     statics.add(owner);
+                    setUp++;
                 }
             }
         }
+        LOGGER.info("[Hotwire] the look reads {} classes arrived or set up since the last, {} classes not set up wait",
+                setUp, this.notSetUp.size());
         this.elements.takeOut(List.copyOf(mods), List.of(), statics, HandedSearch.NONE);
         return true;
     }
@@ -364,13 +440,71 @@ public final class FieldReferences {
                 || on.test(mod)));
     }
 
-    private LoadedClasses findLoaded(Collection<String> mods) {
-        return LoadedClasses.scan(this.instrumentation, mods, name -> this.usedBy.computeIfAbsent(name,
-                this::findClassesUsed));
+    private void sayUsers(Collection<String> mods, Predicate<String> on, LoadedClasses scan) {
+        Set<String> theirs = new HashSet<>();
+        mods.forEach(mod -> scan.classesOf().getOrDefault(mod, List.of())
+                .forEach(type -> theirs.add(Type.getInternalName(type))));
+        Map<String, Set<String>> users = new java.util.TreeMap<>();
+        scan.byName().forEach((name, type) -> {
+            String mod = Owners.findModOf(type);
+            if (mod == null || mods.contains(mod) || !on.test(mod) || mod.equals(GameNames.HOTWIRE)) {
+                return;
+            }
+            for (String used : this.findClassesUsed(type, name)) {
+                if (theirs.contains(used)) {
+                    users.computeIfAbsent(mod, any -> new java.util.TreeSet<>()).add(name + " -> " + used);
+                    return;
+                }
+            }
+        });
+        users.forEach((user, how) -> LOGGER.info("[Hotwire] users: {} stays on and its loaded classes name {}'s: {}",
+                user, mods, how));
     }
 
-    private Set<String> findClassesUsed(String internalName) {
-        byte[] bytes = this.readOnce.apply(internalName);
+    private LoadedClasses findLoaded(Collection<String> mods) {
+        return LoadedClasses.scan(this.instrumentation, mods, (type, name) -> this.usedBy.computeIfAbsent(name,
+                any -> this.findClassesUsed(type, name)));
+    }
+
+    private volatile ClassFacts.@Nullable Kind<Set<String>> usedFacts;
+    private volatile @Nullable ClassFacts usedFactsOf;
+
+    private Set<String> findClassesUsed(Class<?> type, String internalName) {
+        ClassFacts facts = Fields.findClassFacts();
+        if (facts == null) {
+            return this.readClassesUsed(internalName);
+        }
+        Set<String> used = this.findUsedFacts(facts).find(type, (one, size, crc) -> {
+            byte[] bytes = this.readOnce.apply(internalName);
+
+            return new ClassFacts.Worked<>(findUsedIn(bytes), bytes != null && ClassFacts.isOf(bytes, size, crc));
+        });
+        return used == null ? this.readClassesUsed(internalName) : used;
+    }
+
+    private ClassFacts.Kind<Set<String>> findUsedFacts(ClassFacts facts) {
+        ClassFacts.Kind<Set<String>> kind = this.usedFacts;
+        if (kind == null || this.usedFactsOf != facts) {
+            synchronized (this) {
+                kind = this.usedFacts;
+                if (kind == null || this.usedFactsOf != facts) {
+                    kind = facts.kind("classes used 2", "the classes each class's code names", ClassFacts.Source.FILE,
+                            name -> name.startsWith("dev/moon/hotwire/registration/ClassFileSummary")
+                                    || name.startsWith("dev/moon/hotwire/rebuild/PreMixinReads")
+                                    || name.startsWith("dev/moon/hotwire/rebuild/KnotInternals"), ClassFacts.NAME_SET);
+                    this.usedFacts = kind;
+                    this.usedFactsOf = facts;
+                }
+            }
+        }
+        return kind;
+    }
+
+    private Set<String> readClassesUsed(String internalName) {
+        return findUsedIn(this.readOnce.apply(internalName));
+    }
+
+    private static Set<String> findUsedIn(byte @Nullable [] bytes) {
         if (bytes == null) {
             return Set.of();
         }
@@ -392,8 +526,8 @@ public final class FieldReferences {
     private LoadedClasses peekAhead(Collection<String> mods) {
         EarlyScan ahead = this.scanAhead;
         long[] counts = countLoads();
-        if (ahead != null && ahead.mods().containsAll(mods) && ahead.loaded() == counts[0]
-                && ahead.unloaded() == counts[1]) {
+        if (ahead != null && this.isStillWhole(ahead, mods, counts)) {
+            this.scanAhead = new EarlyScan(ahead.mods(), ahead.scan(), counts[0], counts[1]);
             return ahead.scan();
         }
         EarlyScan made = new EarlyScan(Set.copyOf(mods), this.findLoaded(mods), counts[0], counts[1]);
@@ -404,12 +538,15 @@ public final class FieldReferences {
     private LoadedClasses findLoadedAhead(Collection<String> mods) {
         EarlyScan ahead = this.scanAhead;
         this.scanAhead = null;
-        long[] counts = countLoads();
-        if (ahead != null && ahead.mods().containsAll(mods) && ahead.loaded() == counts[0]
-                && ahead.unloaded() == counts[1]) {
+        if (ahead != null && this.isStillWhole(ahead, mods, countLoads())) {
             return ahead.scan();
         }
         return this.findLoaded(mods);
+    }
+
+    private boolean isStillWhole(EarlyScan ahead, Collection<String> mods, long[] counts) {
+        return ahead.mods().containsAll(mods) && ahead.unloaded() == counts[1] && (ahead.loaded() == counts[0]
+                || LoadedClasses.countScanned(LoadedClassList.of(this.instrumentation)) == ahead.scan().scanned());
     }
 
     private static long[] countLoads() {
@@ -446,6 +583,7 @@ public final class FieldReferences {
                 return;
             }
             LookRoots.Roots roots = this.roots.find(mods, on, scan, targets, entities, others, every);
+            this.notSetUp.addAll(roots.notSetUp());
             this.elements.takeOut(List.copyOf(mods), roots.holders(), roots.statics(), roots.handed());
         } finally {
             hold.run();
@@ -506,15 +644,18 @@ public final class FieldReferences {
         if (replaced.isEmpty()) {
             return;
         }
+        long began = System.nanoTime();
         Predicate<Class<?>> initialized = this::isInitialized;
         List<Class<?>> holders = this.recomputer.findHolders(names, this.lambdas.open(), this.instrumentation,
                 initialized.and(others));
-        List<Runnable> undo = DeepCopies.swap(holders, replaced, this::write);
+        long found = System.nanoTime();
+        List<Runnable> undo = StaticCopies.swapUnder(holders, replaced, this::write);
         if (!undo.isEmpty()) {
             ReplacedStatics.noteUndo(Set.copyOf(mods), undo);
         }
-        LOGGER.info("[Hotwire] {} copies further down of {} statics made again took the new ones, under {} classes",
-                undo.size(), names.size(), holders.size());
+        LOGGER.info("[Hotwire] {} copies further down of {} statics made again took the new ones, under {} classes,"
+                + " in {} ms ({} ms finding those classes)", undo.size(), names.size(), holders.size(),
+                (System.nanoTime() - began) / 1_000_000, (found - began) / 1_000_000);
     }
 
     public void writeStatic(Field field, Object value) throws IllegalAccessException {
@@ -592,15 +733,22 @@ public final class FieldReferences {
         Games.getNow().runOnGameAndWait(() -> mods.forEach(mod -> {
             for (Replacement one : this.replacements.getOrDefault(mod, List.of())) {
                 try {
-                    if (one.field().get(one.holder()) == one.put()) {
+                    Object now = one.field().get(one.holder());
+                    if (now == one.put() || (one.put() == null && now != null
+                            && !one.modsValue().getClass().isInstance(now))) {
                         FieldGiveBacks.carry(one.put(), one.modsValue());
                         this.write(one.field(), one.holder(), one.modsValue());
+                        if (this.recomputedOnes.remove(one)) {
+                            this.recomputer.clearCachesBuiltFrom(one.field().getDeclaringClass(),
+                                    one.field().getName());
+                        }
                     }
                 } catch (IllegalAccessException | RuntimeException e) {
                     LOGGER.warn("[Hotwire] {} could not be given {}'s object back", one.field(), mod, e);
                 }
             }
             rebuildTabs(this.replacements.getOrDefault(mod, List.of()));
+            this.replacements.getOrDefault(mod, List.of()).forEach(this.recomputedOnes::remove);
             this.replacements.remove(mod);
         }));
         this.loadedChecks.match(mods, false, this.lambdas.open(), getOthers(Set.of(), id -> true),

@@ -13,6 +13,51 @@ public static final dev.moon.hotwire.api.ApiStatus$State
   public static final dev.moon.hotwire.api.ApiStatus$State dev.moon.hotwire.api.ApiStatus$State.READY
   public static final dev.moon.hotwire.api.ApiStatus$State dev.moon.hotwire.api.ApiStatus$State.STARTING
   public static final dev.moon.hotwire.api.ApiStatus$State dev.moon.hotwire.api.ApiStatus$State.UNAVAILABLE
+public final dev.moon.hotwire.api.BrokenModPlan
+  public dev.moon.hotwire.api.BrokenModPlan(java.util.List<java.lang.String>,java.util.List<dev.moon.hotwire.api.BrokenModPlan$Skip>,int)
+  public final boolean dev.moon.hotwire.api.BrokenModPlan.equals(java.lang.Object)
+  public final int dev.moon.hotwire.api.BrokenModPlan.hashCode()
+  public final java.lang.String dev.moon.hotwire.api.BrokenModPlan.toString()
+  public int dev.moon.hotwire.api.BrokenModPlan.rounds()
+  public java.util.List<dev.moon.hotwire.api.BrokenModPlan$Skip> dev.moon.hotwire.api.BrokenModPlan.skipped()
+  public java.util.List<java.lang.String> dev.moon.hotwire.api.BrokenModPlan.tested()
+public static final dev.moon.hotwire.api.BrokenModPlan$Skip
+  public dev.moon.hotwire.api.BrokenModPlan$Skip(java.lang.String,java.lang.String)
+  public final boolean dev.moon.hotwire.api.BrokenModPlan$Skip.equals(java.lang.Object)
+  public final int dev.moon.hotwire.api.BrokenModPlan$Skip.hashCode()
+  public final java.lang.String dev.moon.hotwire.api.BrokenModPlan$Skip.toString()
+  public java.lang.String dev.moon.hotwire.api.BrokenModPlan$Skip.modId()
+  public java.lang.String dev.moon.hotwire.api.BrokenModPlan$Skip.why()
+public abstract interface dev.moon.hotwire.api.BrokenModSearchRun
+  public abstract boolean dev.moon.hotwire.api.BrokenModSearchRun.answer(boolean)
+  public abstract boolean dev.moon.hotwire.api.BrokenModSearchRun.stop()
+  public abstract dev.moon.hotwire.api.BrokenModSearchRun$Outcome dev.moon.hotwire.api.BrokenModSearchRun.getOutcome()
+  public abstract dev.moon.hotwire.api.BrokenModSearchRun$Phase dev.moon.hotwire.api.BrokenModSearchRun.getPhase()
+  public abstract int dev.moon.hotwire.api.BrokenModSearchRun.getRound()
+  public abstract int dev.moon.hotwire.api.BrokenModSearchRun.getRounds()
+  public abstract java.lang.String dev.moon.hotwire.api.BrokenModSearchRun.writeReport()
+  public abstract java.util.List<java.lang.String> dev.moon.hotwire.api.BrokenModSearchRun.getEndLines()
+  public abstract java.util.List<java.lang.String> dev.moon.hotwire.api.BrokenModSearchRun.getNamed()
+  public abstract java.util.List<java.lang.String> dev.moon.hotwire.api.BrokenModSearchRun.getOffNow()
+  public abstract java.util.List<java.lang.String> dev.moon.hotwire.api.BrokenModSearchRun.getQuestion()
+  public abstract java.util.List<java.lang.String> dev.moon.hotwire.api.BrokenModSearchRun.getTested()
+  public abstract void dev.moon.hotwire.api.BrokenModSearchRun.leaveOff()
+  public abstract void dev.moon.hotwire.api.BrokenModSearchRun.turnBackOn()
+public static final dev.moon.hotwire.api.BrokenModSearchRun$Outcome
+  public static dev.moon.hotwire.api.BrokenModSearchRun$Outcome dev.moon.hotwire.api.BrokenModSearchRun$Outcome.valueOf(java.lang.String)
+  public static dev.moon.hotwire.api.BrokenModSearchRun$Outcome[] dev.moon.hotwire.api.BrokenModSearchRun$Outcome.values()
+  public static final dev.moon.hotwire.api.BrokenModSearchRun$Outcome dev.moon.hotwire.api.BrokenModSearchRun$Outcome.FAILED
+  public static final dev.moon.hotwire.api.BrokenModSearchRun$Outcome dev.moon.hotwire.api.BrokenModSearchRun$Outcome.FOUND
+  public static final dev.moon.hotwire.api.BrokenModSearchRun$Outcome dev.moon.hotwire.api.BrokenModSearchRun$Outcome.NONE
+  public static final dev.moon.hotwire.api.BrokenModSearchRun$Outcome dev.moon.hotwire.api.BrokenModSearchRun$Outcome.STOPPED
+  public static final dev.moon.hotwire.api.BrokenModSearchRun$Outcome dev.moon.hotwire.api.BrokenModSearchRun$Outcome.TIED
+public static final dev.moon.hotwire.api.BrokenModSearchRun$Phase
+  public static dev.moon.hotwire.api.BrokenModSearchRun$Phase dev.moon.hotwire.api.BrokenModSearchRun$Phase.valueOf(java.lang.String)
+  public static dev.moon.hotwire.api.BrokenModSearchRun$Phase[] dev.moon.hotwire.api.BrokenModSearchRun$Phase.values()
+  public static final dev.moon.hotwire.api.BrokenModSearchRun$Phase dev.moon.hotwire.api.BrokenModSearchRun$Phase.ASKING
+  public static final dev.moon.hotwire.api.BrokenModSearchRun$Phase dev.moon.hotwire.api.BrokenModSearchRun$Phase.DONE
+  public static final dev.moon.hotwire.api.BrokenModSearchRun$Phase dev.moon.hotwire.api.BrokenModSearchRun$Phase.RESTORING
+  public static final dev.moon.hotwire.api.BrokenModSearchRun$Phase dev.moon.hotwire.api.BrokenModSearchRun$Phase.SWITCHING
 public abstract interface dev.moon.hotwire.api.ChangePlan
   public abstract boolean dev.moon.hotwire.api.ChangePlan.canApply()
   public abstract boolean dev.moon.hotwire.api.ChangePlan.canWaitForNextStart()
@@ -53,15 +98,21 @@ public static final dev.moon.hotwire.api.ChangeRequest$Add
   public java.lang.String dev.moon.hotwire.api.ChangeRequest$Add.versionId()
 public abstract interface dev.moon.hotwire.api.HotwireApi
   public abstract boolean dev.moon.hotwire.api.HotwireApi.cancelPendingTask(java.lang.String)
+  public abstract boolean dev.moon.hotwire.api.HotwireApi.chooseSetting(java.lang.String,int)
+  public abstract boolean dev.moon.hotwire.api.HotwireApi.cleanUpEarlierVersions(java.lang.String)
+  public abstract boolean dev.moon.hotwire.api.HotwireApi.clearSwitchCache()
+  public abstract boolean dev.moon.hotwire.api.HotwireApi.fillSwitchCache(boolean)
   public abstract boolean dev.moon.hotwire.api.HotwireApi.isAddedThisSession(java.lang.String)
   public abstract boolean dev.moon.hotwire.api.HotwireApi.isUpdateCheckOn()
   public abstract boolean dev.moon.hotwire.api.HotwireApi.pauseDownload(int)
   public abstract boolean dev.moon.hotwire.api.HotwireApi.resumeDownload(int)
+  public abstract boolean dev.moon.hotwire.api.HotwireApi.revertPendingTask(java.lang.String)
   public abstract boolean dev.moon.hotwire.api.HotwireApi.showPrompt()
   public abstract boolean dev.moon.hotwire.api.HotwireApi.stopDownload(int)
   public abstract dev.moon.hotwire.api.ApiStatus dev.moon.hotwire.api.HotwireApi.getStatus()
   public abstract dev.moon.hotwire.api.OpeningPrompt dev.moon.hotwire.api.HotwireApi.findDownloadsWarning()
   public abstract dev.moon.hotwire.api.OpeningPrompt dev.moon.hotwire.api.HotwireApi.findOpeningPrompt()
+  public abstract dev.moon.hotwire.api.Registration dev.moon.hotwire.api.HotwireApi.addBrokenModListener(java.lang.Runnable)
   public abstract dev.moon.hotwire.api.Registration dev.moon.hotwire.api.HotwireApi.addJarProcessor(dev.moon.hotwire.api.JarProcessor)
   public abstract dev.moon.hotwire.api.Registration dev.moon.hotwire.api.HotwireApi.addLifecycleListener(dev.moon.hotwire.api.ModLifecycleListener)
   public abstract dev.moon.hotwire.api.Registration dev.moon.hotwire.api.HotwireApi.addLifecycleListener(java.lang.String,dev.moon.hotwire.api.ModLifecycleListener)
@@ -72,16 +123,29 @@ public abstract interface dev.moon.hotwire.api.HotwireApi
   public abstract dev.moon.hotwire.api.SwitchProgress dev.moon.hotwire.api.HotwireApi.getProgress()
   public abstract dev.moon.hotwire.api.UrgentHotwire dev.moon.hotwire.api.HotwireApi.findUrgentHotwire()
   public abstract int dev.moon.hotwire.api.HotwireApi.getRevision()
+  public abstract java.lang.String dev.moon.hotwire.api.HotwireApi.findCurrentProfile()
   public abstract java.lang.String dev.moon.hotwire.api.HotwireApi.findNewerHotwire()
   public abstract java.lang.String dev.moon.hotwire.api.HotwireApi.findOwnName(java.lang.Class<?>)
   public abstract java.util.List<dev.moon.hotwire.api.ModState> dev.moon.hotwire.api.HotwireApi.getMods()
+  public abstract java.util.List<dev.moon.hotwire.api.OtherPlayer> dev.moon.hotwire.api.HotwireApi.getPlayers()
   public abstract java.util.List<dev.moon.hotwire.api.PendingTask> dev.moon.hotwire.api.HotwireApi.getPendingTasks()
+  public abstract java.util.List<dev.moon.hotwire.api.Profile> dev.moon.hotwire.api.HotwireApi.getProfiles()
+  public abstract java.util.List<dev.moon.hotwire.api.SettingGroup> dev.moon.hotwire.api.HotwireApi.getSettings()
   public abstract java.util.List<dev.moon.hotwire.api.StoreCategory> dev.moon.hotwire.api.HotwireApi.getStoreCategories(dev.moon.hotwire.api.StoreKind)
   public abstract java.util.List<dev.moon.hotwire.api.StoreDownload> dev.moon.hotwire.api.HotwireApi.getStoreDownloads()
+  public abstract java.util.List<dev.moon.hotwire.api.SwitchEntry> dev.moon.hotwire.api.HotwireApi.findHistory(java.lang.String)
+  public abstract java.util.List<dev.moon.hotwire.api.SwitchEntry> dev.moon.hotwire.api.HotwireApi.getHistory()
+  public abstract java.util.List<java.lang.String> dev.moon.hotwire.api.HotwireApi.findCutOffSearch()
+  public abstract java.util.List<java.lang.String> dev.moon.hotwire.api.HotwireApi.findDependents(java.lang.String)
   public abstract java.util.Optional<byte[]> dev.moon.hotwire.api.HotwireApi.findIcon(java.lang.String)
+  public abstract java.util.Optional<dev.moon.hotwire.api.BrokenModSearchRun> dev.moon.hotwire.api.HotwireApi.findBrokenModSearch()
   public abstract java.util.Optional<dev.moon.hotwire.api.ModState> dev.moon.hotwire.api.HotwireApi.findMod(java.lang.String)
+  public abstract java.util.Optional<dev.moon.hotwire.api.SwitchCache> dev.moon.hotwire.api.HotwireApi.getSwitchCache()
   public abstract java.util.Optional<java.lang.Class<?>> dev.moon.hotwire.api.HotwireApi.findRunningClass(java.lang.String)
+  public abstract java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.BrokenModPlan> dev.moon.hotwire.api.HotwireApi.planBrokenModSearch(java.util.Collection<java.lang.String>)
   public abstract java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.ChangePlan> dev.moon.hotwire.api.HotwireApi.planChange(dev.moon.hotwire.api.ChangeRequest)
+  public abstract java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.ChangePlan> dev.moon.hotwire.api.HotwireApi.planMatchPlayer(java.util.UUID)
+  public abstract java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.ChangePlan> dev.moon.hotwire.api.HotwireApi.planProfile(java.lang.String)
   public abstract java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.ModUpdates> dev.moon.hotwire.api.HotwireApi.checkUpdates()
   public abstract java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.StorePage> dev.moon.hotwire.api.HotwireApi.searchStore(dev.moon.hotwire.api.StoreQuery)
   public abstract java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.SwitchResult> dev.moon.hotwire.api.HotwireApi.fetchPack(dev.moon.hotwire.api.StoreKind,java.lang.String,java.lang.String)
@@ -91,14 +155,24 @@ public abstract interface dev.moon.hotwire.api.HotwireApi
   public abstract java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.SwitchResult> dev.moon.hotwire.api.HotwireApi.turnOff(java.util.Collection<java.lang.String>)
   public abstract java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.SwitchResult> dev.moon.hotwire.api.HotwireApi.turnOn(java.util.Collection<java.lang.String>)
   public abstract java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.SwitchResult> dev.moon.hotwire.api.HotwireApi.updateHotwire()
+  public abstract java.util.concurrent.CompletableFuture<java.lang.String> dev.moon.hotwire.api.HotwireApi.addProfileServer(java.lang.String,java.lang.String)
+  public abstract java.util.concurrent.CompletableFuture<java.lang.String> dev.moon.hotwire.api.HotwireApi.deleteProfile(java.lang.String)
+  public abstract java.util.concurrent.CompletableFuture<java.lang.String> dev.moon.hotwire.api.HotwireApi.removeProfileServer(java.lang.String,java.lang.String)
+  public abstract java.util.concurrent.CompletableFuture<java.lang.String> dev.moon.hotwire.api.HotwireApi.renameProfile(java.lang.String,java.lang.String)
+  public abstract java.util.concurrent.CompletableFuture<java.lang.String> dev.moon.hotwire.api.HotwireApi.saveProfile(java.lang.String)
+  public abstract java.util.concurrent.CompletableFuture<java.lang.String> dev.moon.hotwire.api.HotwireApi.setProfileLooks(java.lang.String,boolean,boolean)
+  public abstract java.util.concurrent.CompletableFuture<java.lang.String> dev.moon.hotwire.api.HotwireApi.startBrokenModSearch(java.util.Collection<java.lang.String>)
   public abstract java.util.concurrent.CompletableFuture<java.lang.Void> dev.moon.hotwire.api.HotwireApi.awaitIdle()
   public abstract java.util.concurrent.CompletableFuture<java.nio.file.Path> dev.moon.hotwire.api.HotwireApi.writeReport(java.lang.String)
   public abstract java.util.concurrent.CompletableFuture<java.util.List<java.lang.String>> dev.moon.hotwire.api.HotwireApi.findStoreGameVersions()
   public abstract java.util.concurrent.CompletableFuture<java.util.Optional<dev.moon.hotwire.api.StoreProject>> dev.moon.hotwire.api.HotwireApi.findStoreProject(dev.moon.hotwire.api.StoreQuery,java.lang.String)
   public abstract void dev.moon.hotwire.api.HotwireApi.hideUrgentNotice()
+  public abstract void dev.moon.hotwire.api.HotwireApi.leaveCutOffOff()
   public abstract void dev.moon.hotwire.api.HotwireApi.openDownloads()
   public abstract void dev.moon.hotwire.api.HotwireApi.openScreen()
+  public abstract void dev.moon.hotwire.api.HotwireApi.pointKeyCardsHere()
   public abstract void dev.moon.hotwire.api.HotwireApi.skipOnboarding()
+  public abstract void dev.moon.hotwire.api.HotwireApi.turnCutOffBackOn()
   public default boolean dev.moon.hotwire.api.HotwireApi.hasRevision(int)
   public default java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.SwitchResult> dev.moon.hotwire.api.HotwireApi.fetchPack(dev.moon.hotwire.api.StoreKind,java.lang.String)
   public default java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.SwitchResult> dev.moon.hotwire.api.HotwireApi.queueForNextStart(java.lang.String)
@@ -114,11 +188,12 @@ public abstract interface dev.moon.hotwire.api.ModLifecycleListener
   public default void dev.moon.hotwire.api.ModLifecycleListener.prepareOff(java.util.List<java.lang.String>)
   public default void dev.moon.hotwire.api.ModLifecycleListener.prepareStart(java.util.List<java.lang.String>)
 public final dev.moon.hotwire.api.ModState
+  public boolean dev.moon.hotwire.api.ModState.crashedOff()
   public boolean dev.moon.hotwire.api.ModState.library()
   public boolean dev.moon.hotwire.api.ModState.offSinceStart()
   public boolean dev.moon.hotwire.api.ModState.on()
   public boolean dev.moon.hotwire.api.ModState.switchable()
-  public dev.moon.hotwire.api.ModState(java.lang.String,java.lang.String,java.lang.String,boolean,boolean,boolean,java.lang.String,java.lang.String,boolean)
+  public dev.moon.hotwire.api.ModState(java.lang.String,java.lang.String,java.lang.String,boolean,boolean,boolean,java.lang.String,java.lang.String,boolean,boolean,java.util.List<java.lang.String>)
   public final boolean dev.moon.hotwire.api.ModState.equals(java.lang.Object)
   public final int dev.moon.hotwire.api.ModState.hashCode()
   public final java.lang.String dev.moon.hotwire.api.ModState.toString()
@@ -127,6 +202,7 @@ public final dev.moon.hotwire.api.ModState
   public java.lang.String dev.moon.hotwire.api.ModState.id()
   public java.lang.String dev.moon.hotwire.api.ModState.name()
   public java.lang.String dev.moon.hotwire.api.ModState.version()
+  public java.util.List<java.lang.String> dev.moon.hotwire.api.ModState.authors()
 public final dev.moon.hotwire.api.ModUpdate
   public dev.moon.hotwire.api.ModUpdate(java.lang.String,java.lang.String,java.lang.String,java.lang.String,java.lang.String)
   public final boolean dev.moon.hotwire.api.ModUpdate.equals(java.lang.Object)
@@ -152,14 +228,38 @@ public abstract interface dev.moon.hotwire.api.OpeningPrompt
   public abstract java.util.List<java.lang.String> dev.moon.hotwire.api.OpeningPrompt.getLines()
   public abstract void dev.moon.hotwire.api.OpeningPrompt.accept()
   public abstract void dev.moon.hotwire.api.OpeningPrompt.acceptAndOpenHotwire()
+public final dev.moon.hotwire.api.OtherPlayer
+  public boolean dev.moon.hotwire.api.OtherPlayer.sharing()
+  public dev.moon.hotwire.api.OtherPlayer(java.util.UUID,java.lang.String,boolean,java.util.List<dev.moon.hotwire.api.OtherPlayer$Mod>)
+  public final boolean dev.moon.hotwire.api.OtherPlayer.equals(java.lang.Object)
+  public final int dev.moon.hotwire.api.OtherPlayer.hashCode()
+  public final java.lang.String dev.moon.hotwire.api.OtherPlayer.toString()
+  public java.lang.String dev.moon.hotwire.api.OtherPlayer.name()
+  public java.util.List<dev.moon.hotwire.api.OtherPlayer$Mod> dev.moon.hotwire.api.OtherPlayer.mods()
+  public java.util.UUID dev.moon.hotwire.api.OtherPlayer.id()
+public static final dev.moon.hotwire.api.OtherPlayer$Mod
+  public boolean dev.moon.hotwire.api.OtherPlayer$Mod.on()
+  public dev.moon.hotwire.api.OtherPlayer$Mod(java.lang.String,boolean,java.lang.String,java.lang.String)
+  public final boolean dev.moon.hotwire.api.OtherPlayer$Mod.equals(java.lang.Object)
+  public final int dev.moon.hotwire.api.OtherPlayer$Mod.hashCode()
+  public final java.lang.String dev.moon.hotwire.api.OtherPlayer$Mod.toString()
+  public java.lang.String dev.moon.hotwire.api.OtherPlayer$Mod.id()
+  public java.lang.String dev.moon.hotwire.api.OtherPlayer$Mod.project()
+  public java.lang.String dev.moon.hotwire.api.OtherPlayer$Mod.version()
 public final dev.moon.hotwire.api.PendingTask
   public dev.moon.hotwire.api.PendingTask$Kind dev.moon.hotwire.api.PendingTask.kind()
-  public dev.moon.hotwire.api.PendingTask(java.lang.String,java.lang.String,dev.moon.hotwire.api.PendingTask$Kind)
+  public dev.moon.hotwire.api.PendingTask(java.lang.String,java.lang.String,dev.moon.hotwire.api.PendingTask$Kind,java.lang.String,java.lang.String,java.lang.String,java.lang.String,long,java.lang.String)
   public final boolean dev.moon.hotwire.api.PendingTask.equals(java.lang.Object)
   public final int dev.moon.hotwire.api.PendingTask.hashCode()
   public final java.lang.String dev.moon.hotwire.api.PendingTask.toString()
+  public java.lang.String dev.moon.hotwire.api.PendingTask.closeFailure()
   public java.lang.String dev.moon.hotwire.api.PendingTask.modId()
   public java.lang.String dev.moon.hotwire.api.PendingTask.name()
+  public java.lang.String dev.moon.hotwire.api.PendingTask.newJar()
+  public java.lang.String dev.moon.hotwire.api.PendingTask.newVersion()
+  public java.lang.String dev.moon.hotwire.api.PendingTask.oldJar()
+  public java.lang.String dev.moon.hotwire.api.PendingTask.oldVersion()
+  public long dev.moon.hotwire.api.PendingTask.queuedAtMillis()
 public static final dev.moon.hotwire.api.PendingTask$Kind
   public static dev.moon.hotwire.api.PendingTask$Kind dev.moon.hotwire.api.PendingTask$Kind.valueOf(java.lang.String)
   public static dev.moon.hotwire.api.PendingTask$Kind[] dev.moon.hotwire.api.PendingTask$Kind.values()
@@ -167,6 +267,16 @@ public static final dev.moon.hotwire.api.PendingTask$Kind
   public static final dev.moon.hotwire.api.PendingTask$Kind dev.moon.hotwire.api.PendingTask$Kind.OFF_AT_START
   public static final dev.moon.hotwire.api.PendingTask$Kind dev.moon.hotwire.api.PendingTask$Kind.REVERTABLE
   public static final dev.moon.hotwire.api.PendingTask$Kind dev.moon.hotwire.api.PendingTask$Kind.UPDATE
+public final dev.moon.hotwire.api.Profile
+  public boolean dev.moon.hotwire.api.Profile.packs()
+  public boolean dev.moon.hotwire.api.Profile.shader()
+  public dev.moon.hotwire.api.Profile(java.lang.String,java.util.List<java.lang.String>,java.util.List<java.lang.String>,boolean,boolean)
+  public final boolean dev.moon.hotwire.api.Profile.equals(java.lang.Object)
+  public final int dev.moon.hotwire.api.Profile.hashCode()
+  public final java.lang.String dev.moon.hotwire.api.Profile.toString()
+  public java.lang.String dev.moon.hotwire.api.Profile.name()
+  public java.util.List<java.lang.String> dev.moon.hotwire.api.Profile.modsOn()
+  public java.util.List<java.lang.String> dev.moon.hotwire.api.Profile.servers()
 public final dev.moon.hotwire.api.Reason
   public static dev.moon.hotwire.api.Reason dev.moon.hotwire.api.Reason.valueOf(java.lang.String)
   public static dev.moon.hotwire.api.Reason[] dev.moon.hotwire.api.Reason.values()
@@ -182,6 +292,30 @@ public final dev.moon.hotwire.api.Reason
   public static final dev.moon.hotwire.api.Reason dev.moon.hotwire.api.Reason.WORLD_LOCKED
 public abstract interface dev.moon.hotwire.api.Registration
   public abstract void dev.moon.hotwire.api.Registration.remove()
+public final dev.moon.hotwire.api.SettingGroup
+  public dev.moon.hotwire.api.SettingGroup(java.lang.String,java.lang.String,java.util.List<dev.moon.hotwire.api.SettingGroup$Setting>)
+  public final boolean dev.moon.hotwire.api.SettingGroup.equals(java.lang.Object)
+  public final int dev.moon.hotwire.api.SettingGroup.hashCode()
+  public final java.lang.String dev.moon.hotwire.api.SettingGroup.toString()
+  public java.lang.String dev.moon.hotwire.api.SettingGroup.note()
+  public java.lang.String dev.moon.hotwire.api.SettingGroup.title()
+  public java.util.List<dev.moon.hotwire.api.SettingGroup$Setting> dev.moon.hotwire.api.SettingGroup.settings()
+public static final dev.moon.hotwire.api.SettingGroup$Choice
+  public dev.moon.hotwire.api.SettingGroup$Choice(java.lang.String,java.lang.String)
+  public final boolean dev.moon.hotwire.api.SettingGroup$Choice.equals(java.lang.Object)
+  public final int dev.moon.hotwire.api.SettingGroup$Choice.hashCode()
+  public final java.lang.String dev.moon.hotwire.api.SettingGroup$Choice.toString()
+  public java.lang.String dev.moon.hotwire.api.SettingGroup$Choice.explains()
+  public java.lang.String dev.moon.hotwire.api.SettingGroup$Choice.name()
+public static final dev.moon.hotwire.api.SettingGroup$Setting
+  public dev.moon.hotwire.api.SettingGroup$Setting(java.lang.String,java.lang.String,java.util.List<dev.moon.hotwire.api.SettingGroup$Choice>,int)
+  public final boolean dev.moon.hotwire.api.SettingGroup$Setting.equals(java.lang.Object)
+  public final int dev.moon.hotwire.api.SettingGroup$Setting.hashCode()
+  public final java.lang.String dev.moon.hotwire.api.SettingGroup$Setting.toString()
+  public int dev.moon.hotwire.api.SettingGroup$Setting.chosen()
+  public java.lang.String dev.moon.hotwire.api.SettingGroup$Setting.id()
+  public java.lang.String dev.moon.hotwire.api.SettingGroup$Setting.name()
+  public java.util.List<dev.moon.hotwire.api.SettingGroup$Choice> dev.moon.hotwire.api.SettingGroup$Setting.choices()
 public final dev.moon.hotwire.api.StoreCategory
   public dev.moon.hotwire.api.StoreCategory(java.lang.String,java.util.List<java.lang.String>)
   public final boolean dev.moon.hotwire.api.StoreCategory.equals(java.lang.Object)
@@ -296,6 +430,38 @@ public final dev.moon.hotwire.api.StoreVersion
   public java.util.List<java.lang.String> dev.moon.hotwire.api.StoreVersion.gameVersions()
   public java.util.List<java.lang.String> dev.moon.hotwire.api.StoreVersion.needs()
   public long dev.moon.hotwire.api.StoreVersion.size()
+public final dev.moon.hotwire.api.SwitchCache
+  public boolean dev.moon.hotwire.api.SwitchCache.outdated()
+  public boolean dev.moon.hotwire.api.SwitchCache.running()
+  public dev.moon.hotwire.api.SwitchCache(int,int,boolean,long,long,long,long,long,boolean)
+  public final boolean dev.moon.hotwire.api.SwitchCache.equals(java.lang.Object)
+  public final int dev.moon.hotwire.api.SwitchCache.hashCode()
+  public final java.lang.String dev.moon.hotwire.api.SwitchCache.toString()
+  public int dev.moon.hotwire.api.SwitchCache.done()
+  public int dev.moon.hotwire.api.SwitchCache.of()
+  public long dev.moon.hotwire.api.SwitchCache.estimatedBytes()
+  public long dev.moon.hotwire.api.SwitchCache.folderBytes()
+  public long dev.moon.hotwire.api.SwitchCache.limitBytes()
+  public long dev.moon.hotwire.api.SwitchCache.millisLeft()
+  public long dev.moon.hotwire.api.SwitchCache.savedBytes()
+public final dev.moon.hotwire.api.SwitchEntry
+  public boolean dev.moon.hotwire.api.SwitchEntry.off()
+  public dev.moon.hotwire.api.SwitchEntry$Cause dev.moon.hotwire.api.SwitchEntry.cause()
+  public dev.moon.hotwire.api.SwitchEntry(java.lang.String,boolean,long,dev.moon.hotwire.api.SwitchEntry$Cause,java.lang.String)
+  public final boolean dev.moon.hotwire.api.SwitchEntry.equals(java.lang.Object)
+  public final int dev.moon.hotwire.api.SwitchEntry.hashCode()
+  public final java.lang.String dev.moon.hotwire.api.SwitchEntry.toString()
+  public java.lang.String dev.moon.hotwire.api.SwitchEntry.by()
+  public java.lang.String dev.moon.hotwire.api.SwitchEntry.modId()
+  public long dev.moon.hotwire.api.SwitchEntry.atMillis()
+public static final dev.moon.hotwire.api.SwitchEntry$Cause
+  public static dev.moon.hotwire.api.SwitchEntry$Cause dev.moon.hotwire.api.SwitchEntry$Cause.valueOf(java.lang.String)
+  public static dev.moon.hotwire.api.SwitchEntry$Cause[] dev.moon.hotwire.api.SwitchEntry$Cause.values()
+  public static final dev.moon.hotwire.api.SwitchEntry$Cause dev.moon.hotwire.api.SwitchEntry$Cause.ANTI_CRASH
+  public static final dev.moon.hotwire.api.SwitchEntry$Cause dev.moon.hotwire.api.SwitchEntry$Cause.MOD
+  public static final dev.moon.hotwire.api.SwitchEntry$Cause dev.moon.hotwire.api.SwitchEntry$Cause.PLAYER
+  public static final dev.moon.hotwire.api.SwitchEntry$Cause dev.moon.hotwire.api.SwitchEntry$Cause.PROFILE
+  public static final dev.moon.hotwire.api.SwitchEntry$Cause dev.moon.hotwire.api.SwitchEntry$Cause.UPDATE
 public final dev.moon.hotwire.api.SwitchPreview
   public boolean dev.moon.hotwire.api.SwitchPreview.possible()
   public dev.moon.hotwire.api.Reason dev.moon.hotwire.api.SwitchPreview.reason()

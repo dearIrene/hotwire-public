@@ -36,7 +36,10 @@ public abstract class TitleScreenMixin {
         }
     }
 
-    //? if >=26.1 {
+    //? if >=26.4 {
+    /*@Inject(method = "extractRenderState", at = @At("TAIL"), require = 0)
+    private void hotwire$drawNotices(GuiGraphicsExtractor graphics, CallbackInfo info) {
+    *///?} else if >=26.1 {
     @Inject(method = "extractRenderState", at = @At("TAIL"), require = 0)
     private void hotwire$drawNotices(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partial,
             CallbackInfo info) {

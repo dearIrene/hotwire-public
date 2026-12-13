@@ -44,12 +44,18 @@ public final class KnotInternals {
     private final Function<String, byte @Nullable []> preMixin;
     private final Predicate<String> loaded;
 
+    private final @Nullable Function<String, @Nullable Class<?>> loadedClass;
+    private final ClassLoader game;
+
     private volatile @Nullable PreMixinReads ownFileReads;
     private final AtomicInteger checkedReads = new AtomicInteger();
 
-    private KnotInternals(Function<String, byte @Nullable []> preMixin, Predicate<String> loaded) {
+    private KnotInternals(Function<String, byte @Nullable []> preMixin, Predicate<String> loaded,
+            @Nullable Function<String, @Nullable Class<?>> loadedClass, ClassLoader game) {
         this.preMixin = preMixin;
         this.loaded = loaded;
+        this.loadedClass = loadedClass;
+        this.game = game;
         this.ownFileReads = PreMixinReads.bind();
     }
 
@@ -63,8 +69,18 @@ public final class KnotInternals {
                     MethodType.methodType(byte[].class, String.class)).bindTo(delegate);
             MethodHandle isLoaded = lookup.findVirtual(delegate.getClass(), "isClassLoaded",
                     MethodType.methodType(boolean.class, String.class)).bindTo(delegate);
+            ClassLoader game = launcher.getTargetClassLoader();
+            Function<String, @Nullable Class<?>> loadedClass = null;
+            try {
+                MethodHandle found = MethodHandles.privateLookupIn(game.getClass(), MethodHandles.lookup())
+                        .findVirtual(game.getClass(), "findLoadedClassFwd",
+                                MethodType.methodType(Class.class, String.class)).bindTo(game);
+                loadedClass = MethodHandleProxies.asInterfaceInstance(Function.class, found);
+            } catch (NoSuchMethodException | IllegalAccessException | RuntimeException e) {
+                LOGGER.debug("[Hotwire] Knot's loaded classes are asked through its lock: {}", e.toString());
+            }
             return new KnotInternals(MethodHandleProxies.asInterfaceInstance(Function.class, bytes),
-                    MethodHandleProxies.asInterfaceInstance(Predicate.class, isLoaded));
+                    MethodHandleProxies.asInterfaceInstance(Predicate.class, isLoaded), loadedClass, game);
         } catch (NoSuchMethodException | IllegalAccessException e) {
             throw new IllegalStateException("[Hotwire] cannot reach Knot's class bytes in "
                     + delegate.getClass().getName() + ": " + e, e);
@@ -314,6 +330,32 @@ public final class KnotInternals {
         }
     }
 
+    public @Nullable Class<?> findLoadedNamed(String name) {
+        Class<?> type = name.contains("/") ? null : this.findLoadedClass(name);
+        if (type != null || !(name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("jdk.")
+                || name.startsWith("sun.") || name.startsWith("com.sun."))) {
+            return type;
+        }
+        try {
+            return Class.forName(name, false, ClassLoader.getPlatformClassLoader());
+        } catch (ClassNotFoundException | LinkageError e) {
+            return null;
+        }
+    }
+
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    public @Nullable Class<?> findLoadedClass(String binary) {
+        Function<String, @Nullable Class<?>> quick = this.loadedClass;
+        try {
+            if (quick != null) {
+                return quick.apply(binary);
+            }
+            return this.loaded.test(binary) ? Class.forName(binary, false, this.game) : null;
+        } catch (ClassNotFoundException | RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
     public boolean isLoaded(String internal) {
         return this.loaded.test(internal.replace('/', '.'));
     }
@@ -325,6 +367,11 @@ public final class KnotInternals {
             LOGGER.warn("[Hotwire] {} could not be read from its jar: {}", internal, e.toString());
             return null;
         }
+    }
+
+    public boolean isReadAsFiled(String internal) {
+        PreMixinReads reads = this.ownFileReads;
+        return reads != null && reads.isReadAsFiled(internal);
     }
 
     public byte @Nullable [] findSamePoolBytes(String internal, @Nullable Class<?> loaded) {

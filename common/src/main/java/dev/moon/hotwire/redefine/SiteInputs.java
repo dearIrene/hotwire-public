@@ -1,12 +1,14 @@
 package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.config.Flags;
+import dev.moon.hotwire.jar.ModClassTable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -53,13 +55,23 @@ final class SiteInputs {
     }
 
     static void writeNeverSwitched(Set<String> mods, Set<String> mixins) {
+        if (FOLDER == null) {
+            return;
+        }
         mods.forEach(mod -> append("never.txt", "mod\t" + mod));
-        mixins.forEach(mixin -> append("never.txt", "mixin\t" + mixin));
+        mixins.forEach(mixin -> append("never.txt", "mixin\t" + mixin.replace('/', '.')));
     }
 
-    static void writeClasses(String mod, Set<String> classes) {
+    static void writeClasses(ModClassTable.Told told) {
         if (FOLDER != null) {
-            append("classes.txt", mod + "\t" + String.join(",", classes));
+            StringJoiner own = new StringJoiner(",");
+            int place = 0;
+            for (String name : told.getNames()) {
+                if (told.isOwn(place++)) {
+                    own.add(name);
+                }
+            }
+            append("classes.txt", told.getMod() + "\t" + own);
         }
     }
 

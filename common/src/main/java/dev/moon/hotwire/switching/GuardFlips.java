@@ -13,6 +13,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,16 +27,19 @@ final class GuardFlips {
     private final Set<String> onAtLaunch;
 
     private final BiPredicate<String, String> mixedWith;
+
+    private final Predicate<Class<?>> setupToRun;
     private final Set<String> flipped = ConcurrentHashMap.newKeySet();
 
     private Set<String> flippedBefore = Set.of();
 
     GuardFlips(Map<String, ModMixins> mods, SwitchApplier.Game game, Set<String> onAtLaunch,
-            BiPredicate<String, String> mixedWith) {
+            BiPredicate<String, String> mixedWith, Predicate<Class<?>> setupToRun) {
         this.mods = mods;
         this.game = game;
         this.onAtLaunch = onAtLaunch;
         this.mixedWith = mixedWith;
+        this.setupToRun = setupToRun;
     }
 
     boolean isFlipped(String id) {
@@ -92,9 +96,11 @@ final class GuardFlips {
                 return null;
             }
             Set<String> own = new HashSet<>();
+            boolean unloaded = false;
             for (String target : mixins.targets()) {
-                if (this.game.findLoaded(target) == null) {
-                    mixins.owns().forEach(mixin -> own.add(mixin.replace('/', '.')));
+                Class<?> loaded = this.game.findLoaded(target);
+                if (loaded == null) {
+                    unloaded = true;
                     continue;
                 }
                 Set<String> here = new HashSet<>();
@@ -105,7 +111,7 @@ final class GuardFlips {
                 }
 
                 own.addAll(here);
-                Why why = this.findWhy(id, target, mixins, replaced, onAfter, !here.isEmpty());
+                Why why = this.findWhy(id, target, loaded, mixins, replaced, onAfter, !here.isEmpty());
                 if (why != null) {
                     rebuild.add(target);
                     if (said && why == Why.STUCK) {
@@ -119,6 +125,9 @@ final class GuardFlips {
                     flipped.add(target);
                 }
             }
+            if (unloaded && said) {
+                mixins.owns().forEach(mixin -> own.add(mixin.replace('/', '.')));
+            }
             flips.put(id, own);
         }
         if (said && !whys.isEmpty()) {
@@ -130,7 +139,7 @@ final class GuardFlips {
 
         for (String id : switched) {
             ModMixins mixins = this.mods.get(id);
-            if (mixins != null && onAfter.contains(id)) {
+            if (mixins != null && onAfter.contains(id) && said) {
                 Set<String> own = flips.computeIfAbsent(id, any -> new LinkedHashSet<>());
                 for (String mixin : mixins.owns()) {
                     own.add(mixin.replace('/', '.'));
@@ -145,6 +154,8 @@ final class GuardFlips {
         REPLACED("replaced"),
         REBUILD_ONLY("fields set up or an injector unknown"),
 
+        SETUP_TO_RUN("a setup of its own still to run"),
+
         NOT_WRITTEN("not written as it loaded"),
         NOT_IN_IT("mixins not in it"),
 
@@ -157,7 +168,7 @@ final class GuardFlips {
         }
     }
 
-    private @Nullable Why findWhy(String id, String target, ModMixins mixins, Set<String> replaced,
+    private @Nullable Why findWhy(String id, String target, Class<?> loaded, ModMixins mixins, Set<String> replaced,
             Set<String> onAfter, boolean sited) {
         if (findStuck(id, target, mixins, false).blocks()) {
             return Why.STUCK;
@@ -167,6 +178,9 @@ final class GuardFlips {
         }
         if (mixins.rebuildOnly().contains(target)) {
             return Why.REBUILD_ONLY;
+        }
+        if (mixins.staticsSetUp().contains(target) && !onAfter.contains(id) && this.setupToRun.test(loaded)) {
+            return Why.SETUP_TO_RUN;
         }
         if (!HandlerGuards.isWritten(target)) {
             return Why.NOT_WRITTEN;

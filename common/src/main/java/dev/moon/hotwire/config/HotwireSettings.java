@@ -1,6 +1,7 @@
 package dev.moon.hotwire.config;
 
 import dev.moon.hotwire.plan.SwitchPlanner.NestedJars;
+import dev.moon.hotwire.telemetry.ProblemSender;
 import dev.moon.hotwire.ui.Lang;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -35,6 +36,8 @@ public final class HotwireSettings {
     public enum UpdateChannel { RELEASE, BETA, ALPHA }
 
     public enum AntiCrash { OFF, ON }
+
+    public enum SendProblems { OFF, ON }
 
     public enum DevReload { ON, OFF }
 
@@ -82,6 +85,7 @@ public final class HotwireSettings {
     static final String ADD_PROMPT = "add-prompt";
     static final String UPDATE_CHANNEL = "update-channel";
     static final String ANTI_CRASH = "anti-crash";
+    static final String SEND_PROBLEMS = "send-problems";
     static final String DEV_RELOAD = "dev-reload";
     static final String RELOAD_POPUPS = "reload-popups";
     static final String DEV_CATCH = "dev-catch";
@@ -137,6 +141,9 @@ public final class HotwireSettings {
     private static final List<AntiCrash> ANTI_CRASH_ORDER = List.of(AntiCrash.OFF, AntiCrash.ON);
     private static final List<String> ANTI_CRASH_CHOICES = List.of("hotwire.settings.anti_crash.off",
             "hotwire.settings.anti_crash.on");
+    private static final List<SendProblems> SEND_PROBLEMS_ORDER = List.of(SendProblems.OFF, SendProblems.ON);
+    private static final List<String> SEND_PROBLEMS_CHOICES = List.of("hotwire.settings.send_problems.off",
+            "hotwire.settings.send_problems.on");
     private static final List<DevReload> DEV_RELOAD_ORDER = List.of(DevReload.OFF, DevReload.ON);
     private static final List<String> DEV_RELOAD_CHOICES = List.of("hotwire.settings.dev_reload.off",
             "hotwire.settings.dev_reload.on");
@@ -190,6 +197,8 @@ public final class HotwireSettings {
         @Nullable UpdateChannel updateChannel = UpdateChannel.RELEASE;
         @Nullable List<String> ignoredUpdates;
         @Nullable AntiCrash antiCrash = AntiCrash.OFF;
+        @Nullable SendProblems sendProblems = SendProblems.OFF;
+        int sendProblemsAsked;
         @Nullable DevReload devReload = DevReload.ON;
         @Nullable ReloadPopups reloadPopups = ReloadPopups.ALL;
         @Nullable DevCatch devCatch = DevCatch.ON;
@@ -212,7 +221,8 @@ public final class HotwireSettings {
         @Nullable String promptAcceptedFor;
         boolean keyCardShown;
         boolean tourSeen;
-        int sessionsUnused;
+
+        int sessionsUnused = Integer.MAX_VALUE;
         @Nullable Boolean shareMods;
 
         boolean storeNoteRead;
@@ -226,7 +236,22 @@ public final class HotwireSettings {
         @Nullable List<String> storeHidden;
     }
 
+    @SuppressWarnings("NullAway.Init")
+    private static final class AnswersJson {
+        @Nullable String promptAcceptedFor;
+        boolean keyCardShown;
+        boolean tourSeen;
+        boolean choicesMade;
+        @Nullable OffLasts offLasts;
+        @Nullable AntiCrash antiCrash;
+        int sendProblemsAsked;
+        @Nullable SendProblems sendProblems;
+    }
+
     private final JsonFile<SettingsJson> file;
+    private final @Nullable JsonFile<AnswersJson> answers;
+
+    private volatile String answersWritten = "";
     private volatile InWorld inWorld;
     private volatile OffLasts offLasts;
     private volatile NestedJars nestedJars;
@@ -241,6 +266,8 @@ public final class HotwireSettings {
 
     private volatile List<String> ignoredUpdates = List.of();
     private volatile AntiCrash antiCrash;
+    private volatile SendProblems sendProblems;
+    private volatile int sendProblemsAsked;
     private volatile DevReload devReload;
     private volatile ReloadPopups reloadPopups;
     private volatile DevCatch devCatch;
@@ -270,6 +297,11 @@ public final class HotwireSettings {
     private volatile List<String> storeHidden = List.of();
 
     public HotwireSettings(Path path) {
+        this(path, null);
+    }
+
+    public HotwireSettings(Path path, @Nullable Path shared) {
+        this.answers = shared == null ? null : new JsonFile<>(shared, AnswersJson.class, AnswersJson::new);
         this.file = new JsonFile<>(path, SettingsJson.class, SettingsJson::new);
         SettingsJson saved = this.file.load();
         if (saved.format > FORMAT) {
@@ -293,6 +325,8 @@ public final class HotwireSettings {
         }
 
         this.antiCrash = saved.antiCrash == null ? AntiCrash.OFF : saved.antiCrash;
+        this.sendProblems = saved.sendProblems == null ? SendProblems.OFF : saved.sendProblems;
+        this.sendProblemsAsked = saved.sendProblemsAsked;
         this.devReload = saved.devReload == null ? DevReload.ON : saved.devReload;
         this.reloadPopups = saved.reloadPopups == null ? ReloadPopups.ALL : saved.reloadPopups;
         this.devCatch = saved.devCatch == null ? DevCatch.ON : saved.devCatch;
@@ -319,6 +353,7 @@ public final class HotwireSettings {
         this.downloadsWarned = saved.storeNoteRead;
         this.antiCrashOfferOff = saved.antiCrashOfferOff;
         this.choicesMade = saved.choicesMade;
+        this.takeAnswers();
         if (saved.favorites != null) {
             saved.favorites.stream().filter(Objects::nonNull).forEach(this.favorites::add);
         }
@@ -375,6 +410,20 @@ public final class HotwireSettings {
 
     public boolean isAntiCrashOn() {
         return this.antiCrash == AntiCrash.ON;
+    }
+
+    public boolean isSendProblemsOn() {
+        return this.sendProblems == SendProblems.ON;
+    }
+
+    public boolean isSendProblemsAsked(int wording) {
+        return this.sendProblemsAsked >= wording;
+    }
+
+    public void answerSendProblems(int wording, boolean yes) {
+        this.sendProblemsAsked = wording;
+        this.choose(SEND_PROBLEMS, SEND_PROBLEMS_ORDER.indexOf(yes ? SendProblems.ON : SendProblems.OFF));
+        this.save();
     }
 
     public boolean isDevReloadOn(boolean inSetup) {
@@ -581,6 +630,10 @@ public final class HotwireSettings {
         return before;
     }
 
+    public int getSessionsUnused() {
+        return this.sessionsUnused;
+    }
+
     public void markUsed() {
         if (this.sessionsUnused != 0) {
             this.sessionsUnused = 0;
@@ -625,7 +678,10 @@ public final class HotwireSettings {
     }
 
     public List<SettingsSection> getSections(DevSetup dev) {
-        return List.of(new SettingsSection(Lang.get("hotwire.settings.section.general"), List.of(
+        SettingsSection problems = new SettingsSection(Lang.get("hotwire.settings.section.send_problems"), List.of(
+                makeOption(SEND_PROBLEMS, "hotwire.settings.send_problems", SEND_PROBLEMS_CHOICES,
+                        SEND_PROBLEMS_ORDER, this.sendProblems)));
+        List<SettingsSection> all = List.of(new SettingsSection(Lang.get("hotwire.settings.section.general"), List.of(
                         makeOption(PAUSE_GAME, "hotwire.settings.pause", PAUSE_CHOICES, PAUSE_ORDER, this.pauseGame),
                         makeOption(KEY_ALERT, "hotwire.settings.key_alert", KEY_ALERT_CHOICES, KEY_ALERT_ORDER,
                                 this.keyAlert),
@@ -643,6 +699,7 @@ public final class HotwireSettings {
                 new SettingsSection(Lang.get("hotwire.settings.section.anti_crash"), List.of(
                         makeOption(ANTI_CRASH, "hotwire.settings.anti_crash", ANTI_CRASH_CHOICES, ANTI_CRASH_ORDER,
                                 this.antiCrash))),
+                problems,
                 new SettingsSection(Lang.get("hotwire.settings.section.updates"), List.of(
                         makeOption(UPDATE_CHECKS, "hotwire.settings.update_checks", UPDATE_CHECKS_CHOICES,
                                 UPDATE_CHECKS_ORDER, this.updateChecks),
@@ -651,6 +708,7 @@ public final class HotwireSettings {
                         makeOption(AUTO_FILL, "hotwire.settings.auto_fill", AUTO_FILL_CHOICES, AUTO_FILL_ORDER,
                                 this.autoFill))),
                 this.findDeveloperSection(dev));
+        return ProblemSender.isOffered() ? all : all.stream().filter(section -> !section.equals(problems)).toList();
     }
 
     private SettingsSection findDeveloperSection(DevSetup dev) {
@@ -713,6 +771,8 @@ public final class HotwireSettings {
         UpdateChannel channel = UPDATE_CHANNEL.equals(option) ? pick(UPDATE_CHANNEL_ORDER, choice,
                 this.updateChannel) : this.updateChannel;
         AntiCrash crash = ANTI_CRASH.equals(option) ? pick(ANTI_CRASH_ORDER, choice, this.antiCrash) : this.antiCrash;
+        SendProblems sends = SEND_PROBLEMS.equals(option) ? pick(SEND_PROBLEMS_ORDER, choice, this.sendProblems)
+                : this.sendProblems;
         DevReload reload = DEV_RELOAD.equals(option) ? pick(DEV_RELOAD_ORDER, choice, this.devReload) : this.devReload;
         ReloadPopups popups = RELOAD_POPUPS.equals(option) ? pick(RELOAD_POPUPS_ORDER, choice, this.reloadPopups)
                 : this.reloadPopups;
@@ -734,6 +794,7 @@ public final class HotwireSettings {
                 && fill == this.autoFill && dev == this.developer
                 && asks == this.addPrompt
                 && checks == this.updateChecks && channel == this.updateChannel && crash == this.antiCrash
+                && sends == this.sendProblems
                 && reload == this.devReload
                 && popups == this.reloadPopups && caught == this.devCatch && leaks == this.devLeaks
                 && limit == this.devBuildLimit && autoBack == this.devAutoBack && history == this.devHistory
@@ -752,6 +813,7 @@ public final class HotwireSettings {
         this.devMark = mark;
         this.devCatch = caught;
         this.antiCrash = crash;
+        this.sendProblems = sends;
         this.devReload = reload;
         this.reloadPopups = popups;
         this.updateChecks = checks;
@@ -767,7 +829,61 @@ public final class HotwireSettings {
         this.save();
     }
 
+    private void takeAnswers() {
+        if (this.answers == null) {
+            return;
+        }
+        AnswersJson given;
+        try {
+            given = this.answers.load();
+        } catch (RuntimeException e) {
+            return;
+        }
+        if (this.promptAcceptedFor == null) {
+            this.promptAcceptedFor = given.promptAcceptedFor;
+        }
+        this.keyCardShown |= given.keyCardShown;
+        this.tourSeen |= given.tourSeen;
+        if (!this.choicesMade && given.choicesMade) {
+            this.choicesMade = true;
+            this.offLasts = given.offLasts == null ? this.offLasts : given.offLasts;
+            this.antiCrash = given.antiCrash == null ? this.antiCrash : given.antiCrash;
+        }
+        if (given.sendProblemsAsked > this.sendProblemsAsked) {
+            this.sendProblemsAsked = given.sendProblemsAsked;
+            this.sendProblems = given.sendProblems == null ? SendProblems.OFF : given.sendProblems;
+        }
+        this.answersWritten = this.writeAnswers();
+    }
+
+    private String writeAnswers() {
+        return this.promptAcceptedFor + " " + this.keyCardShown + this.tourSeen + this.choicesMade + this.offLasts
+                + this.antiCrash + this.sendProblemsAsked + this.sendProblems;
+    }
+
+    private void saveAnswers() {
+        String now = this.writeAnswers();
+        if (this.answers == null || now.equals(this.answersWritten)) {
+            return;
+        }
+        AnswersJson given = new AnswersJson();
+        given.promptAcceptedFor = this.promptAcceptedFor;
+        given.keyCardShown = this.keyCardShown;
+        given.tourSeen = this.tourSeen;
+        given.choicesMade = this.choicesMade;
+        given.offLasts = this.offLasts;
+        given.antiCrash = this.antiCrash;
+        given.sendProblemsAsked = this.sendProblemsAsked;
+        given.sendProblems = this.sendProblems;
+        try {
+            this.answers.save(given);
+            this.answersWritten = now;
+        } catch (IOException | RuntimeException e) {
+        }
+    }
+
     private void save() {
+        this.saveAnswers();
         SettingsJson saved = new SettingsJson();
         saved.inWorld = this.inWorld;
         saved.offLasts = this.offLasts;
@@ -781,6 +897,8 @@ public final class HotwireSettings {
         saved.addPrompt = this.addPrompt;
         saved.updateChannel = this.updateChannel;
         saved.antiCrash = this.antiCrash;
+        saved.sendProblems = this.sendProblems;
+        saved.sendProblemsAsked = this.sendProblemsAsked;
         saved.devReload = this.devReload;
         saved.reloadPopups = this.reloadPopups;
         saved.devCatch = this.devCatch;

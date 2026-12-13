@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -21,7 +22,7 @@ final class JdkContracts {
             InvocationHandler.class, Thread.UncaughtExceptionHandler.class, Flow.Subscriber.class,
             CompletionHandler.class);
 
-    private static final ClassValue<Set<String>> ASKED = new ClassValue<>() {
+    private static final ClassMemo<Set<String>> ASKED = new ClassMemo<>() {
         @Override
         protected Set<String> computeValue(Class<?> type) {
             Set<String> asked = new HashSet<>();

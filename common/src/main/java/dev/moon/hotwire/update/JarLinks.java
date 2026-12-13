@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.zip.ZipEntry;
@@ -41,7 +42,7 @@ public final class JarLinks {
     private JarLinks() {
     }
 
-    private static void visitClasses(InputStream jar, Consumer<byte[]> each, int depth, ZipBudget budget)
+    static void visitClasses(InputStream jar, Consumer<byte[]> each, int depth, ZipBudget budget)
             throws IOException {
         ZipBudget.checkDepth(depth);
         ZipInputStream zip = new ZipInputStream(jar);
@@ -243,16 +244,24 @@ public final class JarLinks {
 
     public static @Nullable String findMissing(Map<String, Set<String>> named, Set<String> suspects,
             GameClassReader running) {
+        return findMissing(named, suspects, running, (owner, member) -> false);
+    }
+
+    public static @Nullable String findMissing(Map<String, Set<String>> named, Set<String> suspects,
+            GameClassReader running, BiPredicate<String, @Nullable String> excused) {
         for (Map.Entry<String, Set<String>> one : named.entrySet()) {
             String owner = one.getKey();
             if (!suspects.contains(owner)) {
                 continue;
             }
             if (running.find(owner) == null) {
+                if (excused.test(owner, null)) {
+                    continue;
+                }
                 return "the class " + owner;
             }
             for (String member : one.getValue()) {
-                if (!hasMember(owner, member, running)) {
+                if (!hasMember(owner, member, running) && !excused.test(owner, member)) {
                     return owner + "." + member;
                 }
             }

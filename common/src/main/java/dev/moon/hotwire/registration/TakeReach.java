@@ -1,6 +1,7 @@
 package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.io.Serializable;
 import java.lang.constant.Constable;
 import java.lang.constant.ConstantDesc;
@@ -22,7 +23,7 @@ final class TakeReach {
 
     private static final Set<Class<?>> NOTHING_TO_CALL = Set.of(Object.class, Record.class, Enum.class,
             Comparable.class, Serializable.class, Cloneable.class, Constable.class, ConstantDesc.class);
-    private static final ClassValue<Optional<Set<String>>> CALLED_THROUGH = new ClassValue<>() {
+    private static final ClassMemo<Optional<Set<String>>> CALLED_THROUGH = new ClassMemo<>() {
         @Override
         protected Optional<Set<String>> computeValue(Class<?> type) {
             Set<String> mods = new HashSet<>();
@@ -52,6 +53,11 @@ final class TakeReach {
         return mod == null ? reachedBy : share(Set.of(mod));
     }
 
+    private record Joined(Set<String> one, Set<String> other, Set<String> both) {
+    }
+
+    private static final Joined[] JOINED = new Joined[1024];
+
     @SuppressWarnings("ReferenceEquality")
     static Set<String> join(Set<String> one, Set<String> other) {
         if (one == other || one == GAME) {
@@ -60,15 +66,23 @@ final class TakeReach {
         if (other == GAME) {
             return other;
         }
+        int slot = (System.identityHashCode(one) * 31 + System.identityHashCode(other)) & (JOINED.length - 1);
+        Joined last = JOINED[slot];
+        if (last != null && last.one() == one && last.other() == other) {
+            return last.both();
+        }
+        Set<String> both;
         if (one.containsAll(other)) {
-            return one;
+            both = one;
+        } else if (other.containsAll(one)) {
+            both = other;
+        } else {
+            Set<String> all = new HashSet<>(one);
+            all.addAll(other);
+            both = share(all);
         }
-        if (other.containsAll(one)) {
-            return other;
-        }
-        Set<String> both = new HashSet<>(one);
-        both.addAll(other);
-        return share(both);
+        JOINED[slot] = new Joined(one, other, both);
+        return both;
     }
 
     static @Nullable Set<String> findCalledThrough(@Nullable Object one) {

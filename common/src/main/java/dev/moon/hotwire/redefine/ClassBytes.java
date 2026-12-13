@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 public final class ClassBytes {
+    private static final ThreadLocal<int[]> STEPS = new ThreadLocal<>();
+
     private ClassBytes() {
     }
 
@@ -16,7 +18,11 @@ public final class ClassBytes {
         if (last < 0) {
             return true;
         }
-        int[] step = new int[1 << Byte.SIZE];
+        int[] step = STEPS.get();
+        if (step == null) {
+            step = new int[1 << Byte.SIZE];
+            STEPS.set(step);
+        }
         Arrays.fill(step, wanted.length);
         for (int in = 0; in < last; in++) {
             step[wanted[in] & 0xFF] = last - in;

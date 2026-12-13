@@ -5,6 +5,8 @@ import dev.moon.hotwire.add.HostLists;
 import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.SoundRestart;
+import dev.moon.hotwire.fabric.rebuild.GameClasses;
+import dev.moon.hotwire.fabric.version.CommandTrees;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.registration.ArchitecturyEventRegistration;
@@ -96,7 +98,7 @@ public final class ModLifecycle {
         }
         List<String> ofPlayers = new ArrayList<>();
         List<String> ofServer = new ArrayList<>();
-        MinecraftServer server = client.getSingleplayerServer();
+        MinecraftServer server = GameClasses.findServer(client);
         Set<String> serverParts = ConcurrentHashMap.newKeySet();
         Predicate<Object> noted = listener -> {
             serverParts.add(findPartOf(id, listener));
@@ -139,7 +141,7 @@ public final class ModLifecycle {
 
     private List<String> start(String id, RegistrationJournal journal, Minecraft client, List<String> threw) {
         List<String> ran = new ArrayList<>();
-        MinecraftServer server = client.getSingleplayerServer();
+        MinecraftServer server = GameClasses.findServer(client);
         LastStop before = this.lastStops.remove(id);
         LastStop last = before != null && before.isOf(server) ? before : EVERYTHING;
 
@@ -184,8 +186,7 @@ public final class ModLifecycle {
             }
             CommandDispatcher<FabricClientCommandSource> commands = ClientCommandInternals.getActiveDispatcher();
             if (commands != null) {
-                CommandBuildContext context = CommandBuildContext.simple(connection.registryAccess(),
-                        connection.enabledFeatures());
+                CommandBuildContext context = CommandTrees.makeBuildContext(connection);
                 int already = ran.size();
                 callEach(id, journal, ClientCommandRegistrationCallback.EVENT, ran, threw, listener ->
                         ((ClientCommandRegistrationCallback) listener).register(commands, context), listener -> true);

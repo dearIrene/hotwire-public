@@ -4,6 +4,11 @@ import dev.moon.hotwire.engine.CacheLimit;
 import dev.moon.hotwire.engine.InstalledMods;
 import dev.moon.hotwire.engine.JarProcessors;
 import dev.moon.hotwire.engine.LoadedMods;
+import dev.moon.hotwire.jar.JarLookup;
+import dev.moon.hotwire.jar.ModJar;
+import dev.moon.hotwire.jar.ModJarException;
+import dev.moon.hotwire.jar.ModJarReader;
+import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.modrinth.Channel;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.modrinth.ModrinthClient;
@@ -18,12 +23,17 @@ import dev.moon.hotwire.update.UpdateOffer;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -185,8 +195,10 @@ public final class ModStore {
                     new HashSet<>(Set.of(wanted.projectId())),
                     (needed, named) -> this.findNewestNeeded(asking, needed, named)));
             all.add(wanted);
-            List<Path> jars = this.fetchAll(all).stream().map(JarProcessors::process).toList();
-            List<String> projects = all.stream().map(ModrinthClient.Version::projectId).toList();
+            List<Path> fetched = new ArrayList<>(this.fetchAll(all));
+            List<String> projects = new ArrayList<>(all.stream().map(ModrinthClient.Version::projectId).toList());
+            this.fetchUnlisted(fetched, projects, asking);
+            List<Path> jars = fetched.stream().map(JarProcessors::process).toList();
             client.runOnGame(() -> onJars.accept(jars, projects));
         } catch (Downloads.DownloadStop e) {
             LOGGER.info("[Hotwire] the download of {} was stopped", title);
@@ -196,6 +208,77 @@ public final class ModStore {
             client.runOnGame(() -> onFailure.accept(Lang.get("hotwire.store.download_failed", title,
                     e.getMessage())));
         }
+    }
+
+    private void fetchUnlisted(List<Path> jars, List<String> projects, ModrinthClient asking) throws IOException {
+        List<Path> asked = jars;
+        Set<String> tried = new HashSet<>();
+        for (int round = 0; round < MOST_UNLISTED_ROUNDS && !asked.isEmpty(); round++) {
+            List<ModJar> read = new ArrayList<>();
+            for (Path jar : jars) {
+                try {
+                    read.add(ModJarReader.read(jar));
+                } catch (ModJarException e) {
+                    LOGGER.debug("[Hotwire] {} could not be read for what it requires: {}", jar.getFileName(),
+                            e.toString());
+                }
+            }
+            List<ModrinthClient.Version> found = new ArrayList<>();
+            for (String id : findUnlistedNeeds(read, id -> FabricLoader.getInstance().isModLoaded(id)
+                    || this.model.isInstalledProject(id))) {
+                if (!tried.add(id)) {
+                    continue;
+                }
+                try {
+                    List<ModrinthClient.Version> versions = asking.findVersions(ModrinthClient.Kind.MOD,
+                            asking.findProject(id).id());
+                    if (!versions.isEmpty()) {
+                        found.add(pickNeeded(versions, null));
+                    }
+                } catch (IOException e) {
+                    LOGGER.info("[Hotwire] {} is required by a jar and not found on Modrinth by that id: {}", id,
+                            e.toString());
+                }
+            }
+            List<Path> fetched = found.isEmpty() ? List.of() : this.fetchAll(found);
+            List<Path> matching = new ArrayList<>();
+            for (int i = 0; i < fetched.size(); i++) {
+                ModManifest manifest = JarLookup.findManifest(fetched.get(i));
+                if (manifest != null && (tried.contains(manifest.id())
+                        || manifest.provides().stream().anyMatch(tried::contains))) {
+                    matching.add(fetched.get(i));
+                    jars.add(0, fetched.get(i));
+                    projects.add(0, found.get(i).projectId());
+                    LOGGER.info("[Hotwire] {} came with the add: a jar requires it and its listing does not say so",
+                            manifest.name());
+                } else {
+                    Files.deleteIfExists(fetched.get(i));
+                }
+            }
+            asked = matching;
+        }
+    }
+
+    private static final int MOST_UNLISTED_ROUNDS = 3;
+
+    static Set<String> findUnlistedNeeds(List<ModJar> jars, Predicate<String> present) {
+        Set<String> have = new HashSet<>();
+        List<ModJar> walk = new ArrayList<>(jars);
+        for (int i = 0; i < walk.size(); i++) {
+            ModJar jar = walk.get(i);
+            have.add(jar.manifest().id());
+            have.addAll(jar.manifest().provides());
+            walk.addAll(jar.nested());
+        }
+        Set<String> needed = new TreeSet<>();
+        for (ModJar jar : walk) {
+            for (String id : jar.manifest().getRelation(ModManifest.Relation.DEPENDS).keySet()) {
+                if (!have.contains(id) && !present.test(id)) {
+                    needed.add(id);
+                }
+            }
+        }
+        return needed;
     }
 
     interface NeedLookup {
@@ -222,8 +305,31 @@ public final class ModStore {
     }
 
     static ModrinthClient.Version pickNeeded(List<ModrinthClient.Version> versions, @Nullable String named) {
-        return versions.stream().filter(version -> version.id().equals(named)).findFirst()
-                .orElseGet(() -> Channel.pick(versions));
+        Optional<ModrinthClient.Version> asked = versions.stream().filter(version -> version.id().equals(named))
+                .findFirst();
+        if (asked.isPresent()) {
+            return asked.get();
+        }
+        ModrinthClient.Version newest = versions.getFirst();
+        for (String kind : List.of("release", "beta")) {
+            Optional<ModrinthClient.Version> steady = versions.stream().filter(version -> version.type().equals(kind))
+                    .findFirst();
+            if (steady.isPresent() && !isStale(steady.get(), newest)) {
+                return steady.get();
+            }
+        }
+        return newest;
+    }
+
+    static final Duration STALE = Duration.ofDays(60);
+
+    private static boolean isStale(ModrinthClient.Version version, ModrinthClient.Version newest) {
+        try {
+            return Duration.between(Instant.parse(version.published()), Instant.parse(newest.published()))
+                    .compareTo(STALE) > 0;
+        } catch (DateTimeParseException e) {
+            return false;
+        }
     }
 
     private List<ModrinthClient.Version> findNewestNeeded(ModrinthClient asking, String needed,

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.concurrent.Parallel;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.ClassRebuilder;
@@ -61,12 +62,25 @@ final class StaticRecomputer {
         Set<String> generated = Set.copyOf(this.generatedBy.apply(mod));
         for (String target : targets) {
             Class<?> owner = loaded.get(target);
-            byte[] launched = owner == null ? null : this.rebuilder.launchBytes(target);
-            byte[] running = owner == null ? null : this.rebuilder.getLoadedBytes().findKnown(owner);
-            if (owner == null || launched == null || running == null || !others.test(owner)) {
+            if (owner == null || !others.test(owner)) {
                 continue;
             }
-            for (String key : StaticRecomputation.findMadeWith(launched, mod)) {
+            byte[] launched = this.rebuilder.launchBytes(target);
+            List<String> keys = launched == null ? List.of() : StaticRecomputation.findMadeWith(launched, mod);
+
+            List<String> overwritten = launched == null ? List.of()
+                    : StaticRecomputation.findOverwrittenBy(launched, mod);
+            if (!overwritten.isEmpty()) {
+                List<String> both = new ArrayList<>(keys);
+                overwritten.stream().filter(key -> !both.contains(key)).forEach(both::add);
+                keys = both;
+            }
+
+            byte[] running = keys.isEmpty() ? null : this.rebuilder.getLoadedBytes().findKnown(owner);
+            if (running == null) {
+                continue;
+            }
+            for (String key : keys) {
                 FieldSlots.Slot field = Fields.getDeclared(owner).stream()
                         .filter(one -> key.equals(one.getName() + one.getType().descriptorString())).findFirst()
                         .orElse(null);
@@ -76,7 +90,8 @@ final class StaticRecomputer {
                 }
                 try {
                     Object old = field.get(null);
-                    if (old == null || !this.reaches(old, mod, replaced, generated)) {
+                    boolean mine = overwritten.contains(key);
+                    if (old == null || (!mine && !this.reaches(old, mod, replaced, generated))) {
                         continue;
                     }
                     Object now = InitialValues.ofStatic(owner, running, field.getName(),
@@ -87,6 +102,7 @@ final class StaticRecomputer {
                         writer.write(field, null, now);
                         made.add(new Recomputation(field, null, old, now));
                         replaced.add(old);
+                        this.clearCachesBuiltFrom(owner, field.getName());
                     }
                 } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                     LOGGER.warn("[Hotwire] {}.{} keeps what {} made of it: {}", owner.getName(), field.getName(), mod,
@@ -95,6 +111,30 @@ final class StaticRecomputer {
             }
         }
         return made;
+    }
+
+    void clearCachesBuiltFrom(Class<?> owner, String field) {
+        byte[] running = this.rebuilder.getLoadedBytes().findKnown(owner);
+        if (running == null) {
+            return;
+        }
+        for (String name : StaticRecomputation.findCachesBuiltFrom(running, field)) {
+            for (FieldSlots.Slot cache : Fields.getDeclared(owner)) {
+                if (!cache.getName().equals(name) || !Map.class.isAssignableFrom(cache.getType())) {
+                    continue;
+                }
+                try {
+                    if (cache.get(null) instanceof Map<?, ?> map) {
+                        LOGGER.info("[Hotwire] {}.{} emptied of {} built from {}", owner.getName(), name, map.size(),
+                                field);
+                        map.clear();
+                    }
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    LOGGER.warn("[Hotwire] {}.{} keeps what it built from {}: {}", owner.getName(), name, field,
+                            e.toString());
+                }
+            }
+        }
     }
 
     @SuppressWarnings("ReferenceEquality")
@@ -124,14 +164,26 @@ final class StaticRecomputer {
         ClassLoader game = StaticRecomputer.class.getClassLoader();
         Set<Class<?>> known = new HashSet<>();
         Set<String> names = statics;
-        for (int depth = 0; depth < 6 && !names.isEmpty(); depth++) {
+        StringBuilder steps = new StringBuilder();
+
+        Set<Set<String>> askedSets = new HashSet<>();
+        for (int depth = 0; depth < 6 && !names.isEmpty() && askedSets.add(names); depth++) {
+            long began = System.nanoTime();
             Set<String> asked = names;
             Scan scan = this.scans.computeIfAbsent(asked, any -> new Scan());
             List<Class<?>> unread = Arrays.<Class<?>>stream(LoadedClassList.of(instrumentation))
                     .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden()
                             && !type.isArray() && !scan.looked.contains(type)).toList();
-            List<Class<?>> naming = unread.parallelStream().filter(type -> pools.getMembers(type).stream()
-                    .anyMatch(member -> asked.contains(member[0] + "." + member[1]))).toList();
+            long listed = System.nanoTime();
+
+            Set<String> owners = new HashSet<>();
+            asked.forEach(name -> owners.add(name.substring(0, name.lastIndexOf('.'))));
+            Set<String> loadedNames = new HashSet<>();
+            owners.forEach(owner -> loadedNames.add(owner.replace('/', '.')));
+            List<Class<?>> naming = Parallel.filter(unread, type -> pools.names(type, owners::contains,
+                    loaded -> loadedNames.contains(loaded.getName())) && pools.getMembers(type).stream()
+                    .anyMatch(member -> asked.contains(member[0] + "." + member[1])));
+            long scanned = System.nanoTime();
             scan.looked.addAll(unread);
             scan.readers.addAll(naming);
             if (!naming.isEmpty()) {
@@ -140,7 +192,13 @@ final class StaticRecomputer {
             }
             scan.readers.stream().filter(initialized).filter(known::add).forEach(holders::add);
             names = scan.handing;
+            steps.append(depth == 0 ? "" : "; ").append(asked.size()).append(" asked of ").append(unread.size())
+                    .append(", ").append(naming.size()).append(" naming, ").append(names.size())
+                    .append(" handed on, ").append((listed - began) / 1_000_000).append('+')
+                    .append((scanned - listed) / 1_000_000).append('+')
+                    .append((System.nanoTime() - scanned) / 1_000_000).append(" ms");
         }
+        LOGGER.debug("[Hotwire] the classes naming statics made again, by depth: {}", steps);
         return holders;
     }
 
@@ -198,13 +256,8 @@ final class StaticRecomputer {
                         || (type.isHidden() && mod.equals(this.lambdaOwner.apply(type)))) {
                     return true;
                 }
-                if (one instanceof Collection<?> items && items.size() < 1000) {
-                    items.forEach(item -> addIfObject(next, item));
-                } else if (one instanceof Map<?, ?> map && map.size() < 1000) {
-                    map.forEach((key, value) -> {
-                        addIfObject(next, key);
-                        addIfObject(next, value);
-                    });
+                if (one instanceof Collection<?> || one instanceof Map<?, ?>) {
+                    addItems(next, one);
                 } else if (one instanceof Object[] array && array.length < 1000) {
                     for (Object item : array) {
                         addIfObject(next, item);
@@ -221,6 +274,20 @@ final class StaticRecomputer {
             step = next;
         }
         return false;
+    }
+
+    private static void addItems(List<Object> next, Object container) {
+        try {
+            if (container instanceof Collection<?> items && items.size() < 1000) {
+                items.forEach(item -> addIfObject(next, item));
+            } else if (container instanceof Map<?, ?> map && map.size() < 1000) {
+                map.forEach((key, value) -> {
+                    addIfObject(next, key);
+                    addIfObject(next, value);
+                });
+            }
+        } catch (RuntimeException e) {
+        }
     }
 
     private static void addIfObject(List<Object> next, @Nullable Object value) {

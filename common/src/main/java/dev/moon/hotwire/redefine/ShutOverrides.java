@@ -1,6 +1,7 @@
 package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -43,7 +44,7 @@ public final class ShutOverrides {
     private static final Logger LOGGER = LoggerFactory.getLogger(ShutOverrides.class);
 
     private static final Map<String, List<Shut>> BY_OVERRIDING = new ConcurrentHashMap<>();
-    private static final ClassValue<Map<String, Optional<MethodHandle>>> FOUND = new ClassValue<>() {
+    private static final ClassMemo<Map<String, Optional<MethodHandle>>> FOUND = new ClassMemo<>() {
         @Override
         protected Map<String, Optional<MethodHandle>> computeValue(Class<?> type) {
             return new ConcurrentHashMap<>();

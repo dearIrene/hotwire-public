@@ -67,6 +67,8 @@ public final class FieldHolders {
 
     private static final Map<Field, Field> NOW = new ConcurrentHashMap<>();
 
+    private static volatile boolean anyHolder;
+
     private record Fill(Class<?> type, Object instance, Object made) {
     }
 
@@ -110,6 +112,7 @@ public final class FieldHolders {
                 initInstance(lookup, type, target), new MapMaker().weakKeys().makeMap(), Set.copyOf(restarted),
                 new AtomicBoolean(), new AtomicBoolean(), OffValues.of());
         Linker.link(target).holder = holder;
+        anyHolder = true;
         TARGET_OF.put(type, target);
         NOW.clear();
     }
@@ -430,6 +433,9 @@ public final class FieldHolders {
     }
 
     static Field getCurrent(Field field) {
+        if (!anyHolder) {
+            return field;
+        }
         Class<?> declaring = field.getDeclaringClass();
         Class<?> target = TARGET_OF.get(declaring);
         Holder now = target == null ? null : findHolder(target);
@@ -460,6 +466,7 @@ public final class FieldHolders {
         if (holder == null) {
             Linker.dropIfEmpty(target);
         } else {
+            anyHolder = true;
             TARGET_OF.put(holder.type(), target);
         }
     }
@@ -479,11 +486,11 @@ public final class FieldHolders {
     }
 
     static @Nullable Class<?> findTargetOfHolder(Class<?> type) {
-        return TARGET_OF.get(type);
+        return anyHolder ? TARGET_OF.get(type) : null;
     }
 
     static boolean isHolderClass(Class<?> type) {
-        return TARGET_OF.containsKey(type);
+        return anyHolder && TARGET_OF.containsKey(type);
     }
 
     static Object getHolderOf(Class<?> holderClass, Object instance) {

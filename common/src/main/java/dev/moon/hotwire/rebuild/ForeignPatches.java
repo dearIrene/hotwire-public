@@ -4,6 +4,7 @@ import dev.moon.hotwire.concurrent.Parallel;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.JarPaths;
 import dev.moon.hotwire.jar.ModJar;
+import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.registration.Owners;
 import java.lang.instrument.Instrumentation;
@@ -23,6 +24,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModOrigin;
@@ -71,7 +73,7 @@ public final class ForeignPatches {
         FabricLoader loader = FabricLoader.getInstance();
         for (ModContainer mod : loader.getAllMods()) {
             if (this.isInFamily(loader, mod)) {
-                for (Path root : mod.getRootPaths()) {
+                for (Path root : ModRoots.of(mod)) {
                     Path jar = Owners.findJarOf(root);
                     if (jar != null) {
                         this.familyJars.addAll(JarPaths.findKeysOf(jar));
@@ -154,23 +156,26 @@ public final class ForeignPatches {
         Set<String> named = this.findOwnedBy(switched);
 
         Set<String> off = this.findOwnedOff(on);
-        Class<?>[] loaded = LoadedClassList.of(this.instrumentation);
-        this.scanned = loaded;
         List<Class<?>> read = new ArrayList<>();
         List<Class<?>> others = new ArrayList<>();
-        for (Class<?> type : loaded) {
+        for (Class<?> type : LoadedClassList.of(this.instrumentation)) {
             if (type.getClassLoader() != this.game || type.isHidden()) {
                 continue;
             }
             boolean ours = !this.fromFamily(type) && !off.contains(Type.getInternalName(type));
             (ours ? read : others).add(type);
         }
-        for (Class<?> type : Parallel.filter(read, type -> this.pools.names(type, named::contains))) {
+
+        List<Class<?>> game = new ArrayList<>(read);
+        game.addAll(others);
+        this.scanned = game.toArray(new Class<?>[0]);
+        Predicate<Class<?>> loadedNamed = byClassName(named);
+        for (Class<?> type : Parallel.filter(read, type -> this.pools.names(type, named::contains, loadedNamed))) {
             classes.add(Type.getInternalName(type));
         }
 
         List<String> leftOut = new ArrayList<>();
-        for (Class<?> type : Parallel.filter(others, type -> this.pools.names(type, named::contains))) {
+        for (Class<?> type : Parallel.filter(others, type -> this.pools.names(type, named::contains, loadedNamed))) {
             if (leftOut.size() < 12) {
                 leftOut.add(type.getName() + (this.fromFamily(type) ? " (family)" : " (off)"));
             }
@@ -212,7 +217,8 @@ public final class ForeignPatches {
             }
         }
         Set<String> classes = new HashSet<>();
-        for (Class<?> type : Parallel.filter(fresh, type -> this.pools.names(type, named::contains))) {
+        Predicate<Class<?>> loadedNamed = byClassName(named);
+        for (Class<?> type : Parallel.filter(fresh, type -> this.pools.names(type, named::contains, loadedNamed))) {
             classes.add(Type.getInternalName(type));
         }
 
@@ -232,6 +238,12 @@ public final class ForeignPatches {
             }
         });
         return changed;
+    }
+
+    private static Predicate<Class<?>> byClassName(Set<String> internalNames) {
+        Set<String> names = new HashSet<>();
+        internalNames.forEach(name -> names.add(name.replace('/', '.')));
+        return type -> names.contains(type.getName());
     }
 
     private Set<String> findOwnedBy(Set<String> mods) {

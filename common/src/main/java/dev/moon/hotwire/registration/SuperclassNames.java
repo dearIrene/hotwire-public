@@ -1,12 +1,13 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.jvm.ClassMemo;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.objectweb.asm.Type;
 
 final class SuperclassNames {
-    private static final ClassValue<List<String>> NAMES = new ClassValue<>() {
+    private static final ClassMemo<List<String>> NAMES = new ClassMemo<>() {
         @Override
         protected List<String> computeValue(Class<?> type) {
             List<String> names = new ArrayList<>();

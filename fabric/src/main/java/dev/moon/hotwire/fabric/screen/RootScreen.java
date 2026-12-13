@@ -90,7 +90,26 @@ public abstract class RootScreen extends Screen {
         pausing = choice;
     }
 
-    //? if >=26.1 {
+    //? if >=26.4 {
+    /*// Hotwire's own frame alone, drawn while a switch holds the game (HoldFrame): no other mod's screen hooks run.
+    public void drawInHold(GuiGraphicsExtractor graphics) {
+        this.drawFrame(new GuiCanvas(graphics, this.font), System.nanoTime(), -1, -1);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
+        this.drawn = true;
+        this.drawFrame(new GuiCanvas(graphics, this.font), System.nanoTime(), graphics.mouseX(), graphics.mouseY());
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        if (this.isBackgroundShown()) {
+            super.extractBackground(graphics);
+        }
+    }
+    *///?} else if >=26.1 {
     public void drawInHold(GuiGraphicsExtractor graphics) {
         this.drawFrame(new GuiCanvas(graphics, this.font), System.nanoTime(), -1, -1);
     }

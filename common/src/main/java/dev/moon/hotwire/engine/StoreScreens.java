@@ -1,6 +1,9 @@
 package dev.moon.hotwire.engine;
 
+import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.config.HotwireSettings;
+import dev.moon.hotwire.jar.JarLookup;
+import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.modrinth.ModrinthClient;
 import dev.moon.hotwire.modrinth.StoreCache;
 import dev.moon.hotwire.modrinth.StoreModel;
@@ -322,6 +325,17 @@ final class StoreScreens {
             }
             if (!Games.getNow().isHotwireShown()) {
                 Games.getNow().showScreen(this.engine.getScreens().makeScreen(back));
+            }
+            List<ModManifest> manifests = fetched.stream().map(JarLookup::findManifest).filter(Objects::nonNull)
+                    .toList();
+            List<Path> fresh = fetched.stream().filter(jar -> !this.engine.isInstalledJar(jar)).toList();
+            if (!update && manifests.size() == fetched.size() && fresh.size() > 1
+                    && ModAdder.isStartedByOneOf(manifests)) {
+                Path asked = fetched.getLast();
+                this.jars.remember(fetched, projects);
+                this.engine.addWith(asked, fresh.subList(0, fresh.size() - 1));
+                this.jars.queue(List.of(asked), false, List.of(projects.getLast()), unasked);
+                return;
             }
             this.jars.queue(fetched, update, projects, unasked);
         }, failure -> {

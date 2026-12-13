@@ -1,23 +1,32 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.config.Flags;
+import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.seam.Game;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class Wrappers {
+    private static final Logger LOGGER = LoggerFactory.getLogger(Wrappers.class);
+
     private static final int ELEMENTS = 64;
 
     private static final int NONE_OPEN = Integer.MAX_VALUE;
@@ -34,6 +43,9 @@ public final class Wrappers {
 
     private int asked;
     private long lookedAt;
+
+    private long inertPassed;
+    private int inertWrong;
     private int overBudget;
     private int budget;
 
@@ -311,7 +323,19 @@ public final class Wrappers {
                 if (asked && isRegistry(inside)) {
                     continue;
                 }
-                rests = Math.min(rests, this.reach(inside, known));
+                boolean inert = isInert(inside);
+                if (inert) {
+                    this.inertPassed++;
+                    if (!Flags.SHADOW_INERT) {
+                        continue;
+                    }
+                }
+                int rest = this.reach(inside, known);
+                if (inert && (this.reached || rest != NONE_OPEN) && this.inertWrong++ < 20) {
+                    LOGGER.warn("[Hotwire] a {} passed by as reaching nothing reached {}",
+                            Objects.requireNonNull(inside).getClass().getName(), this.reached ? this.reachedMod : rest);
+                }
+                rests = Math.min(rests, rest);
                 if (this.reached) {
                     return NONE_OPEN;
                 }
@@ -325,6 +349,24 @@ public final class Wrappers {
     static boolean isRegistry(@Nullable Object inside) {
         return inside instanceof Collection<?> || inside instanceof Map<?, ?>;
     }
+
+    static boolean isInert(@Nullable Object value) {
+        if (value == null || value instanceof Class<?>) {
+            return true;
+        }
+        if (value instanceof Enum<?> constant) {
+            return !isOfAMod(constant.getDeclaringClass());
+        }
+        return ValueOwners.isPlain(value) || (HOLDS_NONE.get(value.getClass()) && !isOfAMod(value));
+    }
+
+    private static final ClassMemo<Boolean> HOLDS_NONE = new ClassMemo<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            return !type.isHidden() && !Collection.class.isAssignableFrom(type) && !Map.class.isAssignableFrom(type)
+                    && !Object[].class.isAssignableFrom(type) && !ClassKinds.isClass(type, Game.ID | Game.KEY);
+        }
+    };
 
     private static volatile Function<String, Set<String>> targetsOf = mod -> Set.of();
 
@@ -403,7 +445,8 @@ public final class Wrappers {
         List<FieldSlots.Slot> parts = Fields.getRecordParts(item.getClass());
         String owner = null;
         try {
-            for (FieldSlots.Slot field : parts) {
+            for (int at = 0; at < parts.size(); at++) {
+                FieldSlots.Slot field = parts.get(at);
                 if (field.getType().isPrimitive()) {
                     continue;
                 }
@@ -428,7 +471,9 @@ public final class Wrappers {
 
     static @Nullable Object findFirstPart(Object item) {
         try {
-            for (FieldSlots.Slot field : Fields.getRecordParts(item.getClass())) {
+            List<FieldSlots.Slot> parts = Fields.getRecordParts(item.getClass());
+            for (int at = 0; at < parts.size(); at++) {
+                FieldSlots.Slot field = parts.get(at);
                 if (field.getType().isPrimitive()) {
                     continue;
                 }
@@ -480,6 +525,18 @@ public final class Wrappers {
         }
         boolean makesValues = makesValues(map);
         List<Map.Entry<Object, Object>> pairs = new ArrayList<>(map.size());
+
+        if (map instanceof EnumMap<?, ?> byConstant) {
+            for (Object key : byConstant.keySet()) {
+                pairs.add(new AbstractMap.SimpleEntry<>(key, map.get(key)));
+            }
+            return pairs;
+        }
+
+        if (!makesValues && FastutilArrays.forEachEntry(map,
+                (key, value) -> pairs.add(new AbstractMap.SimpleEntry<>(key, value)))) {
+            return pairs;
+        }
         for (Map.Entry<Object, Object> entry : map.entrySet()) {
             Object value = null;
             if (!makesValues) {
@@ -522,6 +579,10 @@ public final class Wrappers {
             List<Object> values = GuavaCaches.readItems(map);
             return values == null ? List.of() : values;
         }
+        List<Object> read = new ArrayList<>();
+        if (FastutilArrays.forEachObject(map, read::add)) {
+            return read;
+        }
         try {
             return new ArrayList<>(map.values());
         } catch (RuntimeException refused) {
@@ -531,7 +592,11 @@ public final class Wrappers {
 
     static void addParts(Object value, List<Object> into) {
         switch (value) {
-            case Collection<?> all -> into.addAll(all);
+            case Collection<?> all -> {
+                if (!FastutilArrays.forEachObject(all, into::add)) {
+                    into.addAll(all);
+                }
+            }
             case Map<?, ?> map -> addValues(map, into);
             case Object[] array -> Collections.addAll(into, array);
             default -> {
@@ -557,6 +622,9 @@ public final class Wrappers {
             }
             return;
         }
+        if (FastutilArrays.forEachObject(map, into::add)) {
+            return;
+        }
         try {
             map.forEach((key, value) -> into.add(value));
         } catch (RuntimeException refused) {
@@ -568,6 +636,11 @@ public final class Wrappers {
         if (GuavaCaches.isCache(items)) {
             List<Object> read = GuavaCaches.readItems(items);
             return read == null ? List.of() : (Collection<T>) read;
+        }
+
+        List<Object> read = new ArrayList<>();
+        if (FastutilArrays.forEachObject(items, read::add)) {
+            return (Collection<T>) read;
         }
         return new ArrayList<>(items);
     }
@@ -596,8 +669,9 @@ public final class Wrappers {
 
     String describe() {
         return this.asked + " asked whether another mod's object is there for them, " + this.lookedAt
-                + " objects looked through" + (this.overBudget > 0 ? ", " + this.overBudget + " stopped at "
-                + BUDGET + " objects" : "");
+                + " objects looked through, " + this.inertPassed + " values passed by by class"
+                + (Flags.SHADOW_INERT ? " (" + this.inertWrong + " of them reached)" : "")
+                + (this.overBudget > 0 ? ", " + this.overBudget + " stopped at " + BUDGET + " objects" : "");
     }
 
     static boolean isOfAMod(Object value) {

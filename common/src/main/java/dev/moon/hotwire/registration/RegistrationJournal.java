@@ -63,6 +63,8 @@ public final class RegistrationJournal {
     private final Map<String, List<Take>> takes = new LinkedHashMap<>();
 
     private final Set<Object> recorderKeys = Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
+
+    private final Set<Object> copiedEvents = Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
     private final Map<Object, Long> recorderSequences = new MapMaker().weakKeys().makeMap();
 
     private final Set<String> unownedLines = new HashSet<>();
@@ -137,6 +139,10 @@ public final class RegistrationJournal {
 
     public synchronized boolean isLive(long sequence) {
         return this.entries.stream().anyMatch(entry -> entry.sequence() == sequence && !this.removed.contains(entry));
+    }
+
+    Set<Object> getCopiedEvents() {
+        return this.copiedEvents;
     }
 
     Set<Object> getRecorderKeys() {

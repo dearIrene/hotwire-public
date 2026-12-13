@@ -1,8 +1,9 @@
 package dev.moon.hotwire.fabric.registration;
 
+import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.registration.Fields;
 import it.unimi.dsi.fastutil.objects.Reference2ReferenceMap;
 import it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap;
-import java.lang.reflect.Field;
 import java.util.Set;
 import net.fabricmc.fabric.impl.client.rendering.ColorResolverRegistryImpl;
 import net.minecraft.client.Minecraft;
@@ -15,7 +16,7 @@ import org.slf4j.LoggerFactory;
 
 public final class WorldTintCaches {
     private static final Logger LOGGER = LoggerFactory.getLogger(WorldTintCaches.class);
-    private static @Nullable Field caches;
+    private static FieldSlots.@Nullable Slot caches;
     private static boolean looked;
 
     private WorldTintCaches() {
@@ -24,7 +25,7 @@ public final class WorldTintCaches {
     @SuppressWarnings("unchecked")
     public static void tick(Minecraft game) {
         ClientLevel level = game.level;
-        Field field = find();
+        FieldSlots.Slot field = level == null ? null : find();
         if (level == null || field == null) {
             return;
         }
@@ -51,13 +52,12 @@ public final class WorldTintCaches {
         }
     }
 
-    private static @Nullable Field find() {
+    private static FieldSlots.@Nullable Slot find() {
         if (!looked) {
             looked = true;
-            for (Field field : ClientLevel.class.getDeclaredFields()) {
+            for (FieldSlots.Slot field : Fields.getDeclared(ClientLevel.class)) {
                 if (field.getName().endsWith("customColorCache")
                         && Reference2ReferenceMap.class.isAssignableFrom(field.getType())) {
-                    field.setAccessible(true);
                     caches = field;
                 }
             }

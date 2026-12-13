@@ -31,6 +31,8 @@ public final class Diagnosis {
     private static final List<String> NOT_NAMED = List.of("java.", "javax.", "jdk.", "sun.", "com.sun.",
             "dev.moon.hotwire.", "org.spongepowered.", "com.llamalad7.", "io.netty.", "it.unimi.", "com.google.");
 
+    private static final Pattern SUSPECTED = Pattern.compile("\\(([a-z0-9_.-]+)\\)");
+    private static final Set<String> NOT_SUSPECTS = Set.of("minecraft", "fabricloader", "java");
     private static final List<Pattern> NAMINGS = List.of(Pattern.compile("from mod ([a-z0-9_-]+)"),
             Pattern.compile("provided by '([a-z0-9_-]+)'"),
             Pattern.compile("Missing element ResourceKey\\[[^\\]/ ]+ / ([a-z0-9_.-]+):"));
@@ -177,6 +179,21 @@ public final class Diagnosis {
             }
         }
         return frames;
+    }
+
+    public static List<String> readSuspectedMods(String crash) {
+        Set<String> found = new LinkedHashSet<>();
+        for (String line : crash.lines().map(String::strip).toList()) {
+            if (line.startsWith("Suspected Mods:")) {
+                Matcher id = SUSPECTED.matcher(line);
+                while (id.find()) {
+                    if (!NOT_SUSPECTS.contains(id.group(1))) {
+                        found.add(id.group(1));
+                    }
+                }
+            }
+        }
+        return List.copyOf(found);
     }
 
     public static List<String> readMessages(String trace) {

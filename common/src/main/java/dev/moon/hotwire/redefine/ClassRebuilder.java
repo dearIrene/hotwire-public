@@ -39,6 +39,7 @@ import org.slf4j.LoggerFactory;
 
 public final class ClassRebuilder {
     private static final HotwireLoaders SEEING = new HotwireLoaders();
+    private static final String HOTWIRE_PACKAGE = "dev/moon/hotwire/";
 
     private static volatile Predicate<String> wholeClasses = name -> false;
 
@@ -68,6 +69,9 @@ public final class ClassRebuilder {
     private volatile @Nullable LastApply lastApplied;
 
     private final Set<Class<?>> staticsToStart = ConcurrentHashMap.newKeySet();
+
+    private final Set<Class<?>> failedSetups =
+            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     private final Map<Class<?>, Set<String>> atLaunch = Collections.synchronizedMap(new WeakHashMap<>());
     private final Map<String, Set<String>> launchAtLoad = new ConcurrentHashMap<>();
@@ -277,16 +281,6 @@ public final class ClassRebuilder {
     public PreparedRebuild prepare(Map<Class<?>, byte[]> originals, Map<String, byte[]> current,
             Map<String, byte[]> classes,
             Map<String, byte[]> resources, List<String> on, Predicate<String> mods) throws RebuildException {
-        List<String> apart = new ArrayList<>();
-        for (Class<?> type : originals.keySet()) {
-            if (!SEEING.seesHotwire(type.getClassLoader())) {
-                apart.add(type.getName());
-            }
-        }
-        if (!apart.isEmpty()) {
-            throw RebuildException.ofRestartOnly("its mixins are in classes loaded where Hotwire's code cannot be"
-                    + " reached: " + apart);
-        }
         RebuildCache.Inputs inputs = new RebuildCache.Inputs(originals, current, classes, resources, on, this.toLaunch,
                 OffWindowObjects.findMadeWithout(originals.keySet()), this.copy.findClassPathChanges());
         PreparedRebuild cached = this.ahead.find(inputs);
@@ -321,7 +315,21 @@ public final class ClassRebuilder {
         Map<String, Set<String>> carried = new HashMap<>();
         mixed.forEach((name, bytes) -> carried.put(name, AppliedMixins.of(bytes, readable.get(name))));
         splitting.end("marks");
-        Map<Class<?>, ClassSplit.Result> splits = this.splitAll(byName, current, mixed, anyClass, splitting);
+        Map<Class<?>, ClassSplit.Result> splits = this.splitAll(byName, originals, current, mixed, anyClass,
+                splitting);
+
+        List<String> apart = new ArrayList<>();
+        for (Map.Entry<Class<?>, ClassSplit.Result> split : splits.entrySet()) {
+            if (!SEEING.seesHotwire(split.getKey().getClassLoader())
+                    && (ClassBytes.mentions(split.getValue().target(), HOTWIRE_PACKAGE)
+                    || ClassBytes.mentions(split.getValue().sidecar(), HOTWIRE_PACKAGE))) {
+                apart.add(split.getKey().getName());
+            }
+        }
+        if (!apart.isEmpty()) {
+            throw RebuildException.ofRestartOnly("its mixins are in classes loaded where Hotwire's code cannot be"
+                    + " reached: " + apart);
+        }
         Set<String> newlyBuilt = this.findNewlyBuilt(splits, originals, current);
         splitting.end("constructors");
         if (splitting.getMillis() > SLOW_SPLIT.toMillis()) {
@@ -342,6 +350,10 @@ public final class ClassRebuilder {
         return prepared;
     }
 
+    public boolean isSetupToRun(Class<?> type) {
+        return !FieldSlots.isSetUp(type) && !this.failedSetups.contains(type);
+    }
+
     private Set<String> findFailedSetups(List<ClassDefinition> definitions) {
         Set<String> failed = new TreeSet<>();
         for (ClassDefinition definition : definitions) {
@@ -357,6 +369,7 @@ public final class ClassRebuilder {
                 }
             } catch (InternalError refused) {
                 failed.add(Type.getInternalName(type));
+                this.failedSetups.add(type);
                 LOGGER.warn("[Hotwire] {}'s own setup failed, and the JVM changes it no more", type.getName());
             } catch (ClassNotFoundException | UnmodifiableClassException | RuntimeException | LinkageError other) {
                 LOGGER.debug("[Hotwire] {} was not asked of the JVM: {}", type.getName(), other.toString());
@@ -445,14 +458,16 @@ public final class ClassRebuilder {
         return retained;
     }
 
-    private Map<Class<?>, ClassSplit.Result> splitAll(Map<String, Class<?>> byName, Map<String, byte[]> current,
-            Map<String, byte[]> mixed, Function<String, byte @Nullable []> anyClass, StageTimes times)
+    private Map<Class<?>, ClassSplit.Result> splitAll(Map<String, Class<?>> byName, Map<Class<?>, byte[]> originals,
+            Map<String, byte[]> current, Map<String, byte[]> mixed, Function<String, byte @Nullable []> anyClass,
+            StageTimes times)
             throws RebuildException {
         Set<String> batchDucks = BatchShapes.findDucksGained(current, mixed, anyClass);
         if (!batchDucks.isEmpty()) {
             LOGGER.info("[Hotwire] the classes rebuilt gain the interfaces {}", batchDucks);
         }
         Set<String> batchMoved = BatchShapes.findMethodsGained(current, mixed);
+        batchMoved.addAll(BatchShapes.findDefaultsGained(batchDucks, anyClass));
         Map<String, Set<String>> batchAdded = BatchShapes.findFieldsGained(current, mixed);
 
         Map<String, Set<String>> elsewhere = new ConcurrentHashMap<>();
@@ -483,8 +498,9 @@ public final class ClassRebuilder {
                 byte[] launched = this.launch.find(name);
                 split = launched == null ? split : StaleFields.reset(launched,
                         Objects.requireNonNull(mixed.get(name)), split);
-                split = launched == null ? split : SwappedFields.guard(launched,
+                split = launched == null ? split : SwappedFields.guard(originals.get(byName.get(name)), launched,
                         Objects.requireNonNull(mixed.get(name)), split);
+                split = WrappedReads.guard(name, split);
                 split = StaleFields.markRestarted(this.mixedNow.get(name), Objects.requireNonNull(mixed.get(name)),
                         split);
                 splitOrFailure.put(name, split);
@@ -553,7 +569,7 @@ public final class ClassRebuilder {
         }
         synchronized (REDEFINING) {
             try {
-                this.instrumentation.redefineClasses(definitions);
+                NextRedefinition.redefine(this.instrumentation, definitions);
             } catch (ClassNotFoundException | UnmodifiableClassException | RuntimeException | LinkageError
                     | InternalError e) {
                 throw new RebuildException("could not redefine " + classes.keySet() + ": " + e, e);

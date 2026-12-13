@@ -27,7 +27,7 @@ final class LookRoots {
 
     static final int LARGEST = 100_000;
 
-    record Roots(List<Object> holders, Set<Class<?>> statics, HandedSearch handed) {
+    record Roots(List<Object> holders, Set<Class<?>> statics, HandedSearch handed, Set<Class<?>> notSetUp) {
     }
 
     private final Function<String, Set<String>> mixinTargets;
@@ -48,9 +48,12 @@ final class LookRoots {
         Map<String, List<Class<?>>> classesOf = scan.classesOf();
 
         Set<String> patched = new HashSet<>(targets);
+
+        Map<String, Set<String>> talks = new HashMap<>();
         for (String mod : mods) {
-            this.findTalksTo(mod, used.getOrDefault(mod, Set.of()), loaded, mods, on, every)
-                    .forEach(other -> patched.addAll(this.mixinTargets.apply(other)));
+            Set<String> talked = this.findTalksTo(mod, used.getOrDefault(mod, Set.of()), loaded, mods, on, every);
+            talks.put(mod, talked);
+            talked.forEach(other -> patched.addAll(this.mixinTargets.apply(other)));
         }
         List<Object> holders = findHolders(entities, patched);
         Set<Class<?>> statics = new LinkedHashSet<>();
@@ -66,13 +69,28 @@ final class LookRoots {
         Map<String, List<Class<?>>> initialized = new HashMap<>();
 
         Set<String> listed = new HashSet<>();
-        Function<String, List<Class<?>>> initializedOf = group -> initialized.computeIfAbsent(group,
-                key -> classesOf.getOrDefault(key, List.of()).stream().filter(this.initialized).toList());
+
+        boolean waits = every && this.initialized.test(Object.class);
+        Set<Class<?>> notSetUp = waits ? new LinkedHashSet<>() : Set.of();
+        Function<String, List<Class<?>>> initializedOf = group -> initialized.computeIfAbsent(group, key -> {
+            List<Class<?>> set = new ArrayList<>();
+            for (Class<?> type : classesOf.getOrDefault(key, List.of())) {
+                if (this.initialized.test(type)) {
+                    set.add(type);
+                } else if (waits) {
+                    notSetUp.add(type);
+                }
+            }
+            return set;
+        });
         for (String mod : mods) {
             Set<String> names = used.getOrDefault(mod, Set.of());
             names.stream().map(loaded::get).filter(Objects::nonNull).filter(others).forEach(statics::add);
 
-            Set<String> talked = this.findTalksTo(mod, names, loaded, mods, on, every);
+            Set<String> talked = talks.remove(mod);
+            if (talked == null) {
+                talked = this.findTalksTo(mod, names, loaded, mods, on, every);
+            }
 
             List<String> talksTo = List.copyOf(talked);
             staying.forEach(talked::add);
@@ -101,7 +119,18 @@ final class LookRoots {
         List<Class<?>> consumerClasses = new ArrayList<>();
         consumers.forEach(consumer -> consumerClasses.addAll(initializedOf.apply(consumer)));
         HandedSearch search = new HandedSearch(handed, consumers, consumerClasses);
-        return new Roots(holders.stream().filter(one -> others.test(one.getClass())).toList(), statics, search);
+
+        if (waits) {
+            statics.removeIf(owner -> {
+                if (this.initialized.test(owner)) {
+                    return false;
+                }
+                notSetUp.add(owner);
+                return true;
+            });
+        }
+        return new Roots(holders.stream().filter(one -> others.test(one.getClass())).toList(), statics, search,
+                notSetUp);
     }
 
     private static List<Object> findHolders(List<Object> entities, Set<String> targets) {

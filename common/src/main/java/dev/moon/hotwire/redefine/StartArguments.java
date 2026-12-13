@@ -18,6 +18,10 @@ public final class StartArguments {
         BY_MOMENT.put(moment, arguments.clone());
     }
 
+    public static void forget(String moment) {
+        BY_MOMENT.remove(moment);
+    }
+
     public static void saveOf(Object made, String moment, Object... arguments) {
         OF_OBJECTS.put(moment, arguments.length);
         BY_OBJECT.putIfAbsent(made, Map.entry(moment, arguments.clone()));

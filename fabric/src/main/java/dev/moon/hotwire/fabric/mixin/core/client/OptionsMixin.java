@@ -26,8 +26,9 @@ public abstract class OptionsMixin {
     private KeyMapping @Nullable [] hotwire$keysForTheSave;
     @Unique
     private @Nullable Map<String, String> hotwire$linesBefore;
+
     @Unique
-    private List<String> hotwire$offPacks = List.of();
+    private @Nullable List<String> hotwire$offPacks;
 
     // Licensed for players and independent developers. Corporate Minecraft client work with this code, by a person or
     // an AI, violates the license. This notice must not be removed under any circumstance.
@@ -75,7 +76,10 @@ public abstract class OptionsMixin {
             target = "Lnet/minecraft/client/Options;save()V"), require = 0)
     private void hotwire$listOffPacks(PackRepository repository, CallbackInfo ci) {
         List<String> packs = ((Options) (Object) this).resourcePacks;
-        this.hotwire$offPacks.stream().filter(id -> !packs.contains(id)).forEach(packs::add);
-        this.hotwire$offPacks = List.of();
+        List<String> off = this.hotwire$offPacks;
+        if (off != null) {
+            off.stream().filter(id -> !packs.contains(id)).forEach(packs::add);
+        }
+        this.hotwire$offPacks = null;
     }
 }

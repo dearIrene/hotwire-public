@@ -20,6 +20,11 @@ final class WalkReport {
 
     private int ownLeft;
 
+    private int nestedRead;
+
+    private int wrapperLooks;
+    private int wrapperPassed;
+
     private int filed;
     private int unfiled;
 
@@ -40,6 +45,18 @@ final class WalkReport {
 
     void countOwnLeft() {
         this.ownLeft++;
+    }
+
+    void countNestedRead() {
+        this.nestedRead++;
+    }
+
+    void countWrapperLook(boolean read) {
+        if (read) {
+            this.wrapperLooks++;
+        } else {
+            this.wrapperPassed++;
+        }
     }
 
     void count(boolean filed) {
@@ -65,6 +82,12 @@ final class WalkReport {
             LOGGER.info("[Hotwire] {} of each mod's own objects in its own lists were left where they are; {} takes"
                     + " were filed under the mods they could be, {} any hold asks", this.ownLeft, this.filed,
                     this.unfiled);
+            LOGGER.info("[Hotwire] objects looked into for a wrapper in a field: {}, and {} passed by by their fields'"
+                    + " types", this.wrapperLooks, this.wrapperPassed);
+            if (this.nestedRead > 0) {
+                LOGGER.info("[Hotwire] {} lists, maps and arrays inside lists and sets were read for their items",
+                        this.nestedRead);
+            }
             List<String> widest = candidates.takeWidest(SLOWEST_NAMED);
             if (!widest.isEmpty()) {
                 LOGGER.info("[Hotwire] takes filed under 50 mods or more, by their element's class: {}", widest);
@@ -79,6 +102,10 @@ final class WalkReport {
                     mods.size() > 4 ? mods.size() + " mods" : mods, millis, wrappers, named);
             LOGGER.info("[Hotwire] the game objects the walk took longest over, by class: {}", this.holders.entrySet()
                     .stream().sorted(Comparator.comparingLong(one -> -one.getValue()[1])).limit(SLOWEST_NAMED)
+                    .map(one -> one.getKey().getName() + " " + one.getValue()[0] + " in "
+                            + one.getValue()[1] / 1_000_000 + " ms").toList());
+            LOGGER.info("[Hotwire] the game objects the walk looked into, most by class: {}", this.holders.entrySet()
+                    .stream().sorted(Comparator.comparingLong(one -> -one.getValue()[0])).limit(SLOWEST_NAMED * 2)
                     .map(one -> one.getKey().getName() + " " + one.getValue()[0] + " in "
                             + one.getValue()[1] / 1_000_000 + " ms").toList());
         }

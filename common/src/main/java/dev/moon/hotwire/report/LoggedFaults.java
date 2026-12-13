@@ -2,6 +2,7 @@ package dev.moon.hotwire.report;
 
 import dev.moon.hotwire.redefine.MissingMember;
 import dev.moon.hotwire.redefine.SidecarReflection;
+import dev.moon.hotwire.telemetry.Telemetry;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import org.apache.logging.log4j.Level;
@@ -49,9 +50,11 @@ public final class LoggedFaults extends AbstractFilter {
     @Override
     public Result filter(Logger logger, Level level, @Nullable Marker marker, @Nullable String message,
             Object... params) {
+        trail(logger, level, message, params);
         if (message != null && level.isMoreSpecificThan(Level.WARN)) {
             ParameterizedMessage said = new ParameterizedMessage(message, params);
             note(logger, said::getFormattedMessage, said.getThrowable());
+            tell(logger, level, message, params, said.getThrowable());
         }
         return Result.NEUTRAL;
     }
@@ -63,6 +66,7 @@ public final class LoggedFaults extends AbstractFilter {
             @Nullable Throwable thrown) {
         if (message != null && level.isMoreSpecificThan(Level.WARN)) {
             note(logger, () -> String.valueOf(message), thrown);
+            tell(logger, level, null, null, thrown);
         }
         return Result.NEUTRAL;
     }
@@ -72,6 +76,10 @@ public final class LoggedFaults extends AbstractFilter {
             @Nullable Throwable thrown) {
         if (message != null && level.isMoreSpecificThan(Level.WARN)) {
             note(logger, message::getFormattedMessage, thrown == null ? message.getThrowable() : thrown);
+
+            Object[] values = message.getParameters();
+            tell(logger, level, values == null || values.length == 0 ? null : message.getFormat(), values,
+                    thrown == null ? message.getThrowable() : thrown);
         }
         return Result.NEUTRAL;
     }
@@ -90,6 +98,29 @@ public final class LoggedFaults extends AbstractFilter {
                 String said = readWords(words);
                 SwitchFaults.note(said + " (" + thrown + ")", thrown);
                 ownThrow.accept(said, thrown);
+            }
+        } catch (RuntimeException | LinkageError e) {
+        }
+    }
+
+    private static void trail(Logger logger, Level level, @Nullable String pattern, Object @Nullable [] values) {
+        try {
+            String name = logger.getName();
+
+            if (pattern != null && level.isMoreSpecificThan(Level.INFO) && name.startsWith(OWN)
+                    && !name.startsWith(HARNESS)) {
+                Telemetry.trail(level.name(), pattern, values);
+            }
+        } catch (RuntimeException | LinkageError e) {
+        }
+    }
+
+    private static void tell(Logger logger, Level level, @Nullable String pattern, Object @Nullable [] values,
+            @Nullable Throwable thrown) {
+        try {
+            String name = logger.getName();
+            if (name.startsWith(OWN) && !name.startsWith(HARNESS)) {
+                Telemetry.note(name, level.name(), pattern, values, thrown);
             }
         } catch (RuntimeException | LinkageError e) {
         }

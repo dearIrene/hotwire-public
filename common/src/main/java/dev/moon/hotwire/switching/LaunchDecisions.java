@@ -41,6 +41,8 @@ final class LaunchDecisions {
     private final Map<String, Boolean> firstOnly = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> unlisted = new ConcurrentHashMap<>();
 
+    private final Map<String, Optional<String>> superNames = new ConcurrentHashMap<>();
+
     record Result(Map<String, byte[]> configs, Set<String> askedAgain) {
         boolean isAskedAgain(String mixin) {
             return this.askedAgain.contains(mixin);
@@ -69,6 +71,11 @@ final class LaunchDecisions {
         this.transforms.clear();
         this.firstOnly.clear();
         this.unlisted.clear();
+        this.superNames.clear();
+    }
+
+    private byte @Nullable [] readClass(String internalName) {
+        return this.game.findConfigBytes(internalName + ".class");
     }
 
     private byte @Nullable [] findBytes(String name) {
@@ -197,7 +204,7 @@ final class LaunchDecisions {
 
     private boolean isRunLive(String config, String plugin) {
         return this.game.hasLivePlugin(config) && this.firstOnly.computeIfAbsent(plugin,
-                name -> PluginShape.isReshapingFirstOnly(name, type -> this.findBytes(type + ".class")));
+                name -> PluginShape.isReshapingFirstOnly(name, this::readClass));
     }
 
     private Set<String> findListedOutside(String config) {
@@ -253,8 +260,7 @@ final class LaunchDecisions {
     private boolean extendsAny(String mixin, Set<String> parents) {
         String at = mixin;
         for (int depth = 0; depth < MOST_PARENTS; depth++) {
-            byte[] bytes = this.findBytes(at.replace('.', '/') + ".class");
-            String parent = bytes == null ? null : new ClassReader(bytes).getSuperName();
+            String parent = this.findSuperName(at.replace('.', '/'));
             if (parent == null || parent.startsWith("java/")) {
                 return false;
             }
@@ -264,6 +270,14 @@ final class LaunchDecisions {
             }
         }
         return false;
+    }
+
+    private @Nullable String findSuperName(String internalName) {
+        return this.superNames.computeIfAbsent(internalName, name -> {
+            byte[] bytes = this.game.findConfigBytes(name + ".class");
+            String parent = bytes == null ? null : new ClassReader(bytes).getSuperName();
+            return Optional.ofNullable(parent == null ? null : parent.intern());
+        }).orElse(null);
     }
 
     private static Set<String> withGiven(Set<String> chosen, Set<String> given) {
@@ -320,7 +334,7 @@ final class LaunchDecisions {
     private boolean isPluginRetained(String plugin, byte[] config, Set<String> listed, Set<String> applied,
             Predicate<String> elsewhere, Set<String> asked, boolean live) {
         boolean retained = this.transforms.computeIfAbsent(plugin,
-                name -> PluginShape.transforms(name, type -> this.findBytes(type + ".class")));
+                name -> PluginShape.transforms(name, this::readClass));
         if (retained && !live) {
             asked.addAll(listed);
             String prefix = ConfigTrim.readPackageOf(config);

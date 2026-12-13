@@ -59,6 +59,9 @@ public record SwitchPlan(Direction direction, List<String> order, Map<String, Re
         record Staying(String mod) implements Refusal {
         }
 
+        record ServerHeld(String mod) implements Refusal {
+        }
+
         record Breaks(String mod, String other) implements Refusal {
         }
 

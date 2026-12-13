@@ -34,18 +34,24 @@ public final class HotwireLog extends AbstractAppender {
 
     private final Writer out;
 
-    private final Map<String, int[]> said = new LinkedHashMap<>(256, 0.75f, true) {
+    private final Map<Long, Said> said = new LinkedHashMap<>(256, 0.75f, true) {
         private static final long serialVersionUID = 1L;
 
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, int[]> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<Long, Said> eldest) {
             return this.size() > 4096;
         }
     };
 
     private final boolean handsOn;
 
-    private HotwireLog(Writer out, boolean handsOn) {
+    private static final class Said {
+        private int times;
+        private int written;
+        private @Nullable String text;
+    }
+
+    HotwireLog(Writer out, boolean handsOn) {
         super("Hotwire", null, null, true, Property.EMPTY_ARRAY);
         this.out = out;
         this.handsOn = handsOn;
@@ -98,17 +104,17 @@ public final class HotwireLog extends AbstractAppender {
         }
     }
 
-    private String describeRepeats() {
+    String describeRepeats() {
         StringBuilder out = new StringBuilder();
         String now = TIME.format(Instant.now());
         synchronized (this.said) {
-            this.said.forEach((text, count) -> {
-                if (count[0] > 1 && count[0] != count[1]) {
-                    count[1] = count[0];
-                    out.append('[').append(now).append("] [Hotwire/DEBUG]: x").append(count[0]).append(' ')
-                            .append(text).append('\n');
+            for (Said one : this.said.values()) {
+                if (one.times > 1 && one.times != one.written) {
+                    one.written = one.times;
+                    out.append('[').append(now).append("] [Hotwire/DEBUG]: x").append(one.times).append(' ')
+                            .append(one.text).append('\n');
                 }
-            });
+            }
         }
         return out.toString();
     }
@@ -122,9 +128,14 @@ public final class HotwireLog extends AbstractAppender {
     public void append(LogEvent event) {
         String text = event.getMessage().getFormattedMessage();
 
+        long digest = digest(text);
         int times;
         synchronized (this.said) {
-            times = ++this.said.computeIfAbsent(text, key -> new int[2])[0];
+            Said one = this.said.computeIfAbsent(digest, key -> new Said());
+            times = ++one.times;
+            if (times == 2) {
+                one.text = text;
+            }
         }
         if (times > 1 && !isPowerOfTen(times)) {
             return;
@@ -152,6 +163,14 @@ public final class HotwireLog extends AbstractAppender {
                 && LogManager.getContext(false) instanceof LoggerContext context) {
             context.getConfiguration().getRootLogger().log(event);
         }
+    }
+
+    static long digest(String text) {
+        long hash = 0xcbf29ce484222325L;
+        for (int at = 0; at < text.length(); at++) {
+            hash = (hash ^ text.charAt(at)) * 0x100000001b3L;
+        }
+        return hash;
     }
 
     private static boolean isPowerOfTen(int times) {

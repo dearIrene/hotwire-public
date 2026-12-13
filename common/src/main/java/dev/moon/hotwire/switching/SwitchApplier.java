@@ -31,6 +31,8 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
@@ -46,6 +48,14 @@ public final class SwitchApplier {
         @Nullable Class<?> findLoaded(String internalName);
 
         byte @Nullable [] findOriginalBytes(String internalName);
+
+        default byte @Nullable [] readOriginalBytes(String internalName) {
+            return this.findOriginalBytes(internalName);
+        }
+
+        default long getOriginalsVersion() {
+            return 0;
+        }
 
         default void forgetOriginalBytes() {
         }
@@ -144,19 +154,24 @@ public final class SwitchApplier {
     private final Game game;
 
     final Map<String, ModMixins> mods;
+
+    private final AtomicInteger changes = new AtomicInteger();
     private final Map<String, String> ownerOfConfig = new ConcurrentHashMap<>();
 
     private final Set<String> bridged = ConcurrentHashMap.newKeySet();
     private final DuckRebridge.Ride duckRide;
 
     final Set<String> onAtLaunch = ConcurrentHashMap.newKeySet();
-    private final MixinChoice choice = new MixinChoice(this::findOriginal);
+    private final MixinChoice choice = new MixinChoice(this::readOriginal, this::getOriginalsVersion);
+    private final ShippedClasses shipped = new ShippedClasses(this::readOriginal, this::getOriginalsVersion);
     private final LaunchDecisions decisions;
     private final List<String> unowned;
 
     private final List<String> launchOrder;
 
     private volatile OnState on;
+
+    private volatile @Nullable Set<String> onAsSwitchBegan;
 
     private volatile BiFunction<Set<String>, Set<String>, Set<String>> alsoRebuilt = (switched, on) -> Set.of();
 
@@ -171,6 +186,8 @@ public final class SwitchApplier {
     private volatile @Nullable LastDryRun lastDryRun;
 
     private final Map<String, byte[]> replaced = new ConcurrentHashMap<>();
+
+    private final AtomicLong replacedChanges = new AtomicLong();
 
     private final Set<String> updatedLive = ConcurrentHashMap.newKeySet();
 
@@ -236,6 +253,9 @@ public final class SwitchApplier {
                 Games.getNow().getReloads().closeBuilt(prepared.newlyBuilt());
                 SwitchTimes.mark("close objects");
             }
+            if (Games.getNow().getReloads().hasHoldFrameAfterStop()) {
+                throw new RebuildException("Hotwire's own frame was still being drawn as the classes were to change");
+            }
             beforeChange.run();
             Runnable rebuildObjects = RebuildSteps.apply(this.rebuilder, prepared, this.afterRebuild,
                     Games.getNow()::runOnGameAndWait, this.game.isInWorld(), this.catchUps.findHolder(), flipped);
@@ -269,7 +289,8 @@ public final class SwitchApplier {
         this.mods = new ConcurrentSkipListMap<>(mods);
         this.carriedMixins = new CarriedMixins(this.mods, game);
         this.guardFlips = new GuardFlips(this.mods, game, this.onAtLaunch,
-                (target, mod) -> rebuilder.isMixedWith(target, mod, this.onAtLaunch.contains(mod)));
+                (target, mod) -> rebuilder.isMixedWith(target, mod, this.onAtLaunch.contains(mod)),
+                rebuilder::isSetupToRun);
         this.mods.forEach((id, mixins) -> mixins.configs()
                 .forEach(config -> this.ownerOfConfig.putIfAbsent(config, id)));
         this.onAtLaunch.addAll(onAtLaunch);
@@ -304,6 +325,7 @@ public final class SwitchApplier {
     }
 
     public synchronized void learn(String id, ModMixins mixins) {
+        this.changes.incrementAndGet();
         this.decisions.forget();
         this.patched = null;
         this.mods.put(id, mixins);
@@ -362,6 +384,7 @@ public final class SwitchApplier {
     }
 
     public synchronized void forget(String id) {
+        this.changes.incrementAndGet();
         this.decisions.forget();
         this.patched = null;
         ModMixins mixins = this.mods.remove(id);
@@ -393,9 +416,13 @@ public final class SwitchApplier {
 
     public ApplyResult apply(Set<String> switched, Set<String> onAfter, Runnable beforeHold, Runnable inPause)
             throws RebuildException {
+        this.onAsSwitchBegan = this.on.mods();
         try {
             return this.applyNow(switched, onAfter, beforeHold, inPause);
         } finally {
+            this.onAsSwitchBegan = null;
+            this.changes.incrementAndGet();
+
             HeapCensus.forget();
         }
     }
@@ -440,7 +467,7 @@ public final class SwitchApplier {
                 return made;
             }
             if (round == 16) {
-                throw new RebuildException("the classes " + switched + " override kept growing past 16 rounds");
+                throw new RebuildException("the classes " + switched + " override offWithSites growing past 16 rounds");
             }
         }
     }
@@ -486,8 +513,10 @@ public final class SwitchApplier {
             this.lastDryRun = null;
             return null;
         }
+
         List<String> leftBehind = prepared == null ? List.of()
-                : this.carriedMixins.findLeftBehind(prepared.carried(), onAfter);
+                : this.carriedMixins.findLeftBehind(prepared.carried(), onAfter).stream()
+                        .filter(entry -> !isBehindOffSites(entry)).toList();
         if (!leftBehind.isEmpty()) {
             LOGGER.error("[Hotwire] Mods that are off would still patch: {}", leftBehind);
         }
@@ -497,6 +526,7 @@ public final class SwitchApplier {
 
     public synchronized ApplyResult replace(Collection<String> ids, Map<String, byte[]> classes, Set<String> on,
             Set<String> targets, Runnable joined) throws RebuildException {
+        this.changes.incrementAndGet();
         TransformerChain.linkBeforeMixin();
         this.decisions.forget();
         Map<Class<?>, byte[]> originals = new LinkedHashMap<>();
@@ -517,6 +547,7 @@ public final class SwitchApplier {
         }
         Runnable served = () -> {
             this.replaced.putAll(classes);
+            this.replacedChanges.incrementAndGet();
             this.rebuilder.copy().replace(classes);
         };
         if (originals.isEmpty()) {
@@ -545,6 +576,7 @@ public final class SwitchApplier {
         } catch (RebuildException e) {
             classes.keySet().forEach(this.replaced::remove);
             this.replaced.putAll(servedBefore);
+            this.replacedChanges.incrementAndGet();
             this.rebuilder.copy().restore(classes.keySet(), servedBefore);
             throw e;
         }
@@ -576,6 +608,19 @@ public final class SwitchApplier {
     byte @Nullable [] findOriginal(String internalName) {
         byte[] replaced = this.replaced.get(internalName);
         return replaced != null ? replaced : this.game.findOriginalBytes(internalName);
+    }
+
+    byte @Nullable [] readOriginal(String internalName) {
+        byte[] replaced = this.replaced.get(internalName);
+        return replaced != null ? replaced : this.game.readOriginalBytes(internalName);
+    }
+
+    long getOriginalsVersion() {
+        return this.replacedChanges.get() + this.game.getOriginalsVersion();
+    }
+
+    ShippedClasses getShipped() {
+        return this.shipped;
     }
 
     LaunchDecisions getDecisions() {
@@ -627,6 +672,10 @@ public final class SwitchApplier {
             this.patched = names;
         }
         return names;
+    }
+
+    int getChanges() {
+        return this.changes.get();
     }
 
     int countLoaded(Collection<String> classes) {
@@ -819,12 +868,23 @@ public final class SwitchApplier {
     private ClassRebuilder.PreparedRebuild prepare(Map<Class<?>, byte[]> originals, Map<Class<?>, byte[]> before,
             Map<String, byte[]> classes, List<String> configs, Set<String> on, Set<String> replacing, String what)
             throws RebuildException {
+        return this.prepare(originals, before, classes, configs, on, replacing, what, Set.of());
+    }
+
+    private ClassRebuilder.PreparedRebuild prepare(Map<Class<?>, byte[]> originals, Map<Class<?>, byte[]> before,
+            Map<String, byte[]> classes, List<String> configs, Set<String> on, Set<String> replacing, String what,
+            Set<String> offWithSites) throws RebuildException {
         StopPoint.check();
+        Set<String> mixedFor = new HashSet<>(on);
+        mixedFor.addAll(offWithSites);
         Map<String, byte[]> current = this.rebuilder.getLoadedBytes().readCurrent(originals.keySet());
         SwitchTimes.mark("read back");
         Map<String, Set<String>> carriedNow = new HashMap<>();
         Map<String, Set<String>> atLaunch = new HashMap<>();
         Set<String> rebuilt = new HashSet<>();
+        Set<String> comingOn = new HashSet<>(on);
+        Set<String> began = this.onAsSwitchBegan;
+        comingOn.removeAll(began != null ? began : this.on.mods());
         before.forEach((type, old) -> {
             String name = Type.getInternalName(type);
             byte[] bytes = Objects.requireNonNull(current.get(name));
@@ -842,24 +902,31 @@ public final class SwitchApplier {
 
             Set<String> now = new HashSet<>(applied);
             atLaunch.get(name).stream()
-                    .filter(mixin -> this.carriedMixins.findModShipping(mixin.replace('.', '/')) != null)
+                    .filter(mixin -> this.carriedMixins.findModShipping(mixin.replace('.', '/')) != null
+                            || comingOn.contains(this.carriedMixins.findModMaking(mixin, id -> true)))
                     .forEach(now::add);
             carriedNow.put(name, now);
         });
-        List<String> patching = this.findPatching(configs, rebuilt);
+        List<String> patching = this.findPatching(offWithSites.isEmpty() ? configs : this.getConfigsOf(mixedFor),
+                rebuilt);
 
-        LaunchDecisions.Result decided = this.decisions.of(patching, carriedNow, on::contains);
+        LaunchDecisions.Result decided = this.decisions.of(patching, carriedNow, mixedFor::contains);
         if (ClassRebuilder.isStopAsked()) {
             throw new RebuildException("the rebuild worked out ahead gave way to a switch");
         }
         SwitchTimes.mark("marks and decisions");
         ClassRebuilder.PreparedRebuild mixed = this.rebuilder.prepare(originals, current, classes,
                 decided.configs(),
-                patching, on::contains);
+                patching, mixedFor::contains);
         SwitchTimes.mark("mix");
 
         Set<String> staying = new HashSet<>(on);
         staying.removeAll(replacing);
+        if (!offWithSites.isEmpty() && !this.canMixOffWithSites(offWithSites, carriedNow, mixed.carried())) {
+            throw RebuildException.ofRestartOnly("the " + what + " would give the classes mixins of " + offWithSites
+                    + " they do not carry now").withBlamed(offWithSites.stream()
+                            .map(id -> RebuildException.MOD_MARK + id).collect(Collectors.toSet()));
+        }
         List<String> lost = this.carriedMixins.findLost(carriedNow, mixed.carried(), mixed.mixed(), staying,
                 decided::isAskedAgain, replacing);
 
@@ -868,10 +935,10 @@ public final class SwitchApplier {
             prepared = LiveObjects.check(mixed, current, Games.getNow().getReloads()::isRebuiltWhilePaused, this.game,
                 this::findOriginal, this.rebuilder, what, mixin -> {
                     String owner = this.carriedMixins.findModMaking(mixin, id -> true);
-                    return owner != null && !on.contains(owner);
+                    return owner != null && !mixedFor.contains(owner);
                 }, type -> {
                     String shipping = this.carriedMixins.findModShipping(type);
-                    return shipping != null && !on.contains(shipping);
+                    return shipping != null && !mixedFor.contains(shipping);
                 });
         } finally {
             SwitchTimes.mark("live objects");
@@ -879,18 +946,69 @@ public final class SwitchApplier {
 
         if (!lost.isEmpty() && lost.stream().allMatch(entry -> entry.endsWith(CarriedMixins.SAVES_WHILE_OFF))) {
             Set<String> waiting = this.carriedMixins.findOwnersAmong(lost, id -> !on.contains(id));
+
+            if (offWithSites.isEmpty() && !waiting.isEmpty() && this.canMixOffWithSites(waiting, carriedNow, null)) {
+                ClassRebuilder.PreparedRebuild again = this.prepare(originals, before, classes, configs, on,
+                        replacing, what, waiting);
+                LOGGER.info("[Hotwire] the {} keeps the mixins of {} behind their sites, as the classes carry them now,"
+                        + " for their save hooks", what, waiting);
+                return again;
+            }
             throw RebuildException.ofRestartOnly("the " + what + " would lose what these save while off: " + lost)
                     .withBlamed(waiting.stream().map(id -> RebuildException.MOD_MARK + id)
                             .collect(Collectors.toSet()));
         }
         if (!lost.isEmpty()) {
             this.describeLost(lost, carriedNow, mixed.carried(), decided.configs().keySet());
+
+            Set<String> lacking = new TreeSet<>(this.carriedMixins.findOwnersAmong(lost, id -> true));
+            lacking.retainAll(comingOn);
+            if (!lacking.isEmpty()) {
+                throw RebuildException.ofRestartOnly("the " + what + " would leave out patches " + lacking
+                        + " made as the game started: " + lost);
+            }
             throw RebuildException.ofLosing("the " + what + " would drop patches of mods that stay on: " + lost,
                             this.carriedMixins.findOwnersOf(lost, on));
         }
         this.rebuilder.checkShapes(prepared);
         SwitchTimes.mark("shape check");
         return prepared;
+    }
+
+    private static boolean isBehindOffSites(String entry) {
+        int at = entry.indexOf(" <- ");
+        String type = entry.substring(0, at);
+        String mixin = entry.substring(at + " <- ".length());
+        return HandlerGuards.isOff(mixin) && !HandlerGuards.findUnflippableAt(type).contains(mixin)
+                && HandlerGuards.getGuardedMixins(type).contains(mixin);
+    }
+
+    private boolean canMixOffWithSites(Set<String> mods, Map<String, Set<String>> carriedNow,
+            @Nullable Map<String, Set<String>> after) {
+        for (String id : mods) {
+            ModMixins mixins = this.mods.get(id);
+            if (!this.onAtLaunch.contains(id) || mixins == null) {
+                return false;
+            }
+            for (Map.Entry<String, Set<String>> one : carriedNow.entrySet()) {
+                String type = one.getKey();
+                if (mixins.rebuildOnly().contains(type) || mixins.fieldsSetUp().contains(type)) {
+                    return false;
+                }
+                Set<String> unflippable = HandlerGuards.findUnflippableAt(type);
+                Set<String> check = after == null ? one.getValue() : after.getOrDefault(type, Set.of());
+                for (String mixin : check) {
+                    if (this.carriedMixins.findModMaking(mixin, id::equals) == null) {
+                        continue;
+                    }
+                    if (!one.getValue().contains(mixin) || unflippable.contains(mixin)
+                            || !HandlerGuards.isOff(mixin)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
     }
 
     private void describeLost(List<String> lost, Map<String, Set<String>> carriedNow, Map<String, Set<String>> carried,

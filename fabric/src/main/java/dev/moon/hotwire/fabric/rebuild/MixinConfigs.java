@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.rebuild;
 
+import dev.moon.hotwire.jar.ClassNameSet;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.switching.ModMixins;
 import java.util.ArrayList;
@@ -48,7 +49,8 @@ public final class MixinConfigs {
                     config.getTargets().forEach(target -> patched.add(target.replace('.', '/')));
                     targets.put(config.getName(), patched);
                     all.put(mod.getKey(), new ModMixins(configs, targets, before.owns(), before.callbacksOnly(),
-                            before.rebuildOnly(), before.calledNames(), before.fieldsSetUp(), before.overwrites()));
+                            before.rebuildOnly(), before.calledNames(), before.fieldsSetUp(), before.overwrites(),
+                            before.staticsSetUp()));
                     LOGGER.info("[Hotwire] {} is {}'s: it holds the mixins of {}", config.getName(), mod.getKey(),
                             config.getMixinPackage());
                     break;
@@ -75,16 +77,11 @@ public final class MixinConfigs {
             }
         }
         return grown ? new ModMixins(mod.configs(), targets, mod.owns(), mod.callbacksOnly(),
-                mod.rebuildOnly(), mod.calledNames(), mod.fieldsSetUp(), mod.overwrites()) : mod;
+                mod.rebuildOnly(), mod.calledNames(), mod.fieldsSetUp(), mod.overwrites(), mod.staticsSetUp()) : mod;
     }
 
     private static boolean hasClassUnder(ModMixins mod, String prefix) {
-        for (String name : mod.owns()) {
-            if (name.startsWith(prefix)) {
-                return true;
-            }
-        }
-        return false;
+        return ClassNameSet.of(mod.owns()).hasNameStartingWith(prefix);
     }
 
     public static List<String> findUnowned(List<String> applied, Map<String, ModMixins> mixins) {

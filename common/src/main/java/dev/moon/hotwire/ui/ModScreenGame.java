@@ -11,6 +11,7 @@ import dev.moon.hotwire.switching.SwitchHistory;
 import dev.moon.hotwire.ui.list.Badges;
 import dev.moon.hotwire.ui.list.ModCatalog;
 import dev.moon.hotwire.ui.list.ModStatus;
+import dev.moon.hotwire.ui.pages.SessionReport;
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.update.PendingChange;
 import dev.moon.hotwire.update.UpdateMethod;
@@ -55,6 +56,10 @@ public interface ModScreenGame {
         return "";
     }
 
+    default String findCrashedOnWarning(List<String> ids) {
+        return "";
+    }
+
     default void prepareAhead(List<String> ids, boolean off) {
     }
 
@@ -88,6 +93,13 @@ public interface ModScreenGame {
 
     default @Nullable Path findReportFile() {
         return null;
+    }
+
+    default List<SessionReport> listSessionReports() {
+        return List.of();
+    }
+
+    default void revealReport(Path file) {
     }
 
     default void copyText(String text) {
@@ -128,6 +140,10 @@ public interface ModScreenGame {
 
     default boolean isSharingMods() {
         return true;
+    }
+
+    default boolean isWorldLeftOnly() {
+        return false;
     }
 
     default void setSharingMods(boolean share) {
@@ -244,6 +260,13 @@ public interface ModScreenGame {
     default void markChoicesMade() {
     }
 
+    default boolean isSendProblemsDue() {
+        return false;
+    }
+
+    default void answerSendProblems(boolean yes) {
+    }
+
     default String findDescription(String id) {
         return "";
     }
@@ -307,5 +330,8 @@ public interface ModScreenGame {
     }
 
     default void closeGame() {
+    }
+
+    default void runSoon(Runnable work) {
     }
 }

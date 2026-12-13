@@ -5,6 +5,7 @@ import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.mixin.core.brigadier.tree.CommandNodeAccessor;
+import dev.moon.hotwire.fabric.version.CommandTrees;
 import dev.moon.hotwire.registration.Registration;
 import java.lang.ref.WeakReference;
 import net.fabricmc.fabric.impl.command.client.ClientCommandInternals;
@@ -24,6 +25,8 @@ final class CommandRegistration implements Registration {
 
     private @Nullable CommandDispatcher<?> outOf;
     private @Nullable CommandNode<?> removed;
+
+    private Runnable unwrapped = () -> { };
 
     CommandRegistration(RootCommandNode<?> addedTo, String name, String mod, boolean client) {
         this.addedTo = new WeakReference<>(addedTo);
@@ -61,6 +64,7 @@ final class CommandRegistration implements Registration {
             if (there != null) {
                 LOGGER.info("[Hotwire] /{} of {} is left in: the command of that name in use runs {}", this.name,
                         this.mod, CommandRecorder.findModsRun(there));
+                this.unwrapped = WrappedRequirements.giveBack(there, this.mod);
             }
             return;
         }
@@ -75,6 +79,8 @@ final class CommandRegistration implements Registration {
     @Override
     @SuppressWarnings("ReferenceEquality")
     public void restore() {
+        this.unwrapped.run();
+        this.unwrapped = () -> { };
         CommandNode<?> node = this.removed;
         CommandDispatcher<?> dispatcher = this.outOf;
         this.removed = null;
@@ -109,6 +115,6 @@ final class CommandRegistration implements Registration {
             return ClientCommandInternals.getActiveDispatcher();
         }
         IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
-        return server == null ? null : server.getCommands().getDispatcher();
+        return server == null ? null : CommandTrees.findServerTree(server);
     }
 }

@@ -93,7 +93,7 @@ public final class ProfileStore {
         return List.copyOf(this.profiles.keySet());
     }
 
-    synchronized Set<String> getModsIn(String name) {
+    public synchronized Set<String> getModsIn(String name) {
         this.load();
         return Collections.unmodifiableSet(new LinkedHashSet<>(this.profiles.getOrDefault(name, Set.of())));
     }
@@ -264,7 +264,7 @@ public final class ProfileStore {
         }
     }
 
-    private static String clean(String name) {
+    public static String clean(String name) {
         return name.replace('=', '-').replaceFirst("^[#@\\s]+", "").strip();
     }
 

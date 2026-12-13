@@ -1,11 +1,8 @@
 package dev.moon.hotwire.fabric.registration;
 
-import dev.moon.hotwire.redefine.Tripwire;
-import dev.moon.hotwire.registration.GameRegistrations;
-import dev.moon.hotwire.registration.RegistrationJournal;
+import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
@@ -22,7 +19,7 @@ public final class OffModClose {
     private static final long WORKING_NANOS = 20_000_000;
 
     public static void exitWhenStuck(Minecraft client) {
-        MinecraftServer server = client.getSingleplayerServer();
+        MinecraftServer server = GameClasses.findServer(client);
         Thread game = Thread.currentThread();
         Thread watch = new Thread(() -> {
             try {
@@ -44,11 +41,14 @@ public final class OffModClose {
                                 .filter(thread -> !thread.isDaemon() && thread.isAlive()
                                         && !thread.getName().equals("DestroyJavaVM"))
                                 .map(Thread::getName).toList());
-                Thread exit = new Thread(() -> System.exit(0), "hotwire-close-exit");
-                exit.setDaemon(true);
-                exit.start();
 
-                Thread.sleep(3 * EXIT_AFTER_MILLIS);
+                if (!isExiting()) {
+                    Thread exit = new Thread(() -> System.exit(0), "hotwire-close-exit");
+                    exit.setDaemon(true);
+                    exit.start();
+
+                    Thread.sleep(3 * EXIT_AFTER_MILLIS);
+                }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return;
@@ -57,6 +57,17 @@ public final class OffModClose {
         }, "hotwire-close-watch");
         watch.setDaemon(true);
         watch.start();
+    }
+
+    private static boolean isExiting() {
+        Thread probe = new Thread(() -> { });
+        try {
+            Runtime.getRuntime().addShutdownHook(probe);
+            Runtime.getRuntime().removeShutdownHook(probe);
+            return false;
+        } catch (IllegalStateException e) {
+            return true;
+        }
     }
 
     private static long countWork() {
@@ -69,27 +80,5 @@ public final class OffModClose {
             all += Math.max(0, threads.getThreadCpuTime(id));
         }
         return all;
-    }
-
-    public static void run(Minecraft client) {
-        RegistrationJournal journal = GameRegistrations.getJournal();
-        for (String mod : journal.countByOwner().keySet()) {
-            if (!Tripwire.isWatched(mod)) {
-                continue;
-            }
-            for (RegistrationJournal.Entry entry : journal.getEntries(mod)) {
-                if (entry.registration() instanceof EventRegistration event
-                        && event.listensTo(ClientLifecycleEvents.CLIENT_STOPPING) && event.isOutOfEvent()
-                        && event.findListener() instanceof ClientLifecycleEvents.ClientStopping stopping) {
-                    Tripwire.runAsHotwire(() -> {
-                        try {
-                            stopping.onClientStopping(client);
-                        } catch (RuntimeException | LinkageError e) {
-                            LOGGER.info("[Hotwire] {}'s listener for the game's close threw: {}", mod, e.toString());
-                        }
-                    });
-                }
-            }
-        }
     }
 }

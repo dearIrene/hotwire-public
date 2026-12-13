@@ -115,6 +115,20 @@ public final class RebuildException extends Exception {
         return this.blamedClasses;
     }
 
+    public Set<String> findBlamedMods() {
+        Set<String> texts = new HashSet<>(this.blamedClasses);
+        for (RebuildException part : this.getParts()) {
+            texts.addAll(part.getBlamedClasses());
+        }
+        Set<String> mods = new HashSet<>();
+        for (String text : texts) {
+            if (text.startsWith(MOD_MARK)) {
+                mods.add(text.substring(MOD_MARK.length()));
+            }
+        }
+        return mods;
+    }
+
     public RebuildException withNotFitting(Map<Class<?>, Set<String>> mods) {
         this.notFitting = Collections.unmodifiableMap(new LinkedHashMap<>(mods));
         return this;
