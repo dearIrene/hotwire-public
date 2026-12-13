@@ -4,6 +4,7 @@ import dev.moon.hotwire.add.EntrypointLists;
 import dev.moon.hotwire.add.HostLists;
 import dev.moon.hotwire.fabric.GameParts;
 
+import dev.moon.hotwire.redefine.ArrivingClasses;
 import dev.moon.hotwire.registration.GameRegistrations;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +46,8 @@ public final class LaunchSteps {
             if (skipped.contains(step.name())) {
                 continue;
             }
-            step.work().run();
+
+            ArrivingClasses.runStart(step.work());
             ran.add(step.name());
         }
         LOGGER.info("[Hotwire] {}: launch steps {}{}", what, ran, skipped.isEmpty() ? "" : ", skipped " + skipped);
