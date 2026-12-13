@@ -194,6 +194,11 @@ public final class FieldReferences {
     }
 
     public int takeStillCalled(String mod, List<String> frames, Predicate<String> on, BooleanSupplier stale) {
+        return this.takeStillCalled(mod, frames, on, stale, Set.of());
+    }
+
+    public int takeStillCalled(String mod, List<String> frames, Predicate<String> on, BooleanSupplier stale,
+            Set<String> users) {
         String calledName = CalledSearch.findClassOf(frames.getFirst());
         List<String> mods = List.of(mod);
         LoadedClasses scan = this.findLoaded(mods);
@@ -201,7 +206,12 @@ public final class FieldReferences {
         if (called == null) {
             return 0;
         }
-        Predicate<Class<?>> others = getOthers(mods, on);
+
+        Predicate<Class<?>> notUsers = type -> {
+            String holder = users.isEmpty() ? null : Owners.findModOrShipper(type);
+            return holder == null || !users.contains(holder);
+        };
+        Predicate<Class<?>> others = getOthers(mods, on).and(notUsers);
 
         LookRoots.Roots roots;
         Runnable hold = Games.getNow().hold();
@@ -232,8 +242,8 @@ public final class FieldReferences {
                 return 0;
             }
             return this.putIn(mod, given) + this.elements.takeFromHolders(mods,
-                    found.holders().stream().filter(one -> others.test(one.getClass())).toList(), found.statics(),
-                    stale);
+                    found.holders().stream().filter(one -> others.test(one.getClass())).toList(),
+                    found.statics().stream().filter(notUsers).toList(), stale);
         } finally {
             hold.run();
 

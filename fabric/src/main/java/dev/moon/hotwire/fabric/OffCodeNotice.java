@@ -88,6 +88,12 @@ final class OffCodeNotice {
             return;
         }
 
+        String user = findUser(engine, installed, mod, first);
+        SeenUses seen = ModPolicy.getSeenUses();
+        if (user != null && seen != null && seen.add(user, mod)) {
+            LOGGER.info("[Hotwire] {} runs {}'s code by its own hand: from now on it goes off with it", user, mod);
+        }
+
         JvmParts parts = engine.findParts();
         if (parts != null) {
             parts.runner().takeStillCalled(mod, first);
@@ -104,7 +110,6 @@ final class OffCodeNotice {
                     + " too, and the game loads one copy for both", mod, shared);
             return;
         }
-        String user = findUser(engine, installed, mod, first);
         Object watch = Tripwire.findWatch(mod);
         if (ran && !this.hasRunAgain(mod, watch)) {
             return;
@@ -131,11 +136,7 @@ final class OffCodeNotice {
                     String.join(" < ", first));
         }
 
-        SeenUses seen = ModPolicy.getSeenUses();
         if (user != null && seen != null) {
-            if (seen.add(user, mod)) {
-                LOGGER.info("[Hotwire] {} runs {}'s code by its own hand: from now on it goes off with it", user, mod);
-            }
             if (ran) {
                 engine.showMessage(Lang.get("hotwire.off_code.used_by", installed.nameOf(mod), installed.nameOf(user)),
                         true);
@@ -282,6 +283,8 @@ final class OffCodeNotice {
             String why;
             if (owner == null || !ModPolicy.isSwitchable(owner) || !engine.isOn(owner)) {
                 why = "no mod that is on";
+            } else if (isCallingTheMod(type, frame, mod)) {
+                return owner;
             } else if (isLibraryOf(installed.getGraph(), mod, owner)
                     || (nested != null && isLibraryOf(installed.getGraph(), mod, nested))) {
                 why = "a library of it";
@@ -321,26 +324,34 @@ final class OffCodeNotice {
     }
 
     private static boolean isCallingOthersOnly(Class<?> type, String frame, String mod) {
+        return findCalled(type, frame, mod) == 0;
+    }
+
+    private static boolean isCallingTheMod(Class<?> type, String frame, String mod) {
+        return findCalled(type, frame, mod) > 0;
+    }
+
+    private static int findCalled(Class<?> type, String frame, String mod) {
         int colon = frame.lastIndexOf(':');
         int close = frame.lastIndexOf(')');
         int line;
         try {
             line = colon < 0 || close < colon ? -1 : Integer.parseInt(frame.substring(colon + 1, close));
         } catch (NumberFormatException e) {
-            return false;
+            return -1;
         }
         ClassLoader loader = type.getClassLoader();
         if (line < 0 || loader == null) {
-            return false;
+            return -1;
         }
         byte[] bytes;
         try (InputStream in = loader.getResourceAsStream(type.getName().replace('.', '/') + ".class")) {
             if (in == null) {
-                return false;
+                return -1;
             }
             bytes = in.readAllBytes();
         } catch (IOException e) {
-            return false;
+            return -1;
         }
         boolean any = false;
         for (MethodNode method : ClassNodes.read(bytes, ClassReader.SKIP_FRAMES).methods) {
@@ -353,15 +364,15 @@ final class OffCodeNotice {
                     try {
                         Class<?> called = Class.forName(call.owner.replace('/', '.'), false, loader);
                         if (mod.equals(Owners.findModOrShipper(called))) {
-                            return false;
+                            return 1;
                         }
                     } catch (ClassNotFoundException | LinkageError e) {
-                        return false;
+                        return -1;
                     }
                 }
             }
         }
-        return any;
+        return any ? 0 : -1;
     }
 
     private static boolean isDeclaredOutside(Class<?> type, String method, String mod) {

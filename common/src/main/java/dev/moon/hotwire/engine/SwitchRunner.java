@@ -323,7 +323,9 @@ public final class SwitchRunner {
                 return;
             }
             try {
-                if (this.fieldReferences.takeStillCalled(mod, first, this.switcher::isOn, stale) > 0) {
+                SeenUses seen = ModPolicy.getSeenUses();
+                if (this.fieldReferences.takeStillCalled(mod, first, this.switcher::isOn, stale,
+                        seen == null ? Set.of() : seen.findUsersOf(mod)) > 0) {
                     Tripwire.listenAgain(mod);
                 }
             } catch (RuntimeException | LinkageError e) {
