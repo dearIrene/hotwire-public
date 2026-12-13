@@ -28,6 +28,10 @@ import org.jspecify.annotations.Nullable;
 public interface ModScreenGame {
     List<ModStatus> getMods();
 
+    default List<ModStatus> getDeletedMods() {
+        return List.of();
+    }
+
     ModCatalog getCatalog();
 
     Badges getBadges();

@@ -397,6 +397,7 @@
   "hotwire.carried.no": "いいえ",
   "hotwire.row.settings": "設定",
   "hotwire.row.delete": "削除",
+  "hotwire.row.deleted": "削除済み",
   "hotwire.delete.title": "%s を削除しますか？",
   "hotwire.delete.body": "jar は %s に移るので、気が変わったら戻せます",
   "hotwire.delete.bin": "ごみ箱",

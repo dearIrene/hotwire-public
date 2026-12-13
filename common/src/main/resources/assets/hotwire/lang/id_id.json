@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Tidak",
   "hotwire.row.settings": "Pengaturan",
   "hotwire.row.delete": "Hapus",
+  "hotwire.row.deleted": "Dihapus",
   "hotwire.delete.title": "Hapus %s?",
   "hotwire.delete.body": "Jar-nya akan masuk ke %s kamu, jadi kamu bisa mengambilnya lagi kalau berubah pikiran",
   "hotwire.delete.bin": "Recycle Bin",

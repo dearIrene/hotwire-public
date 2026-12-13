@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Nej",
   "hotwire.row.settings": "Inställningar",
   "hotwire.row.delete": "Ta bort",
+  "hotwire.row.deleted": "Borttagen",
   "hotwire.delete.title": "Ta bort %s?",
   "hotwire.delete.body": "Dess jar-fil hamnar i din %s, så du kan få tillbaka den om du ändrar dig",
   "hotwire.delete.bin": "Papperskorg",

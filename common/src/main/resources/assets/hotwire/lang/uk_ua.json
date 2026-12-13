@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Ні",
   "hotwire.row.settings": "Налаштування",
   "hotwire.row.delete": "Видалити",
+  "hotwire.row.deleted": "Видалено",
   "hotwire.delete.title": "Видалити %s?",
   "hotwire.delete.body": "Його jar піде сюди: %s, тож його можна повернути, якщо передумаєш",
   "hotwire.delete.bin": "Кошик",

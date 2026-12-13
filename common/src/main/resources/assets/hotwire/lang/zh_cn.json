@@ -397,6 +397,7 @@
   "hotwire.carried.no": "不",
   "hotwire.row.settings": "设置",
   "hotwire.row.delete": "删除",
+  "hotwire.row.deleted": "已删除",
   "hotwire.delete.title": "删除 %s？",
   "hotwire.delete.body": "它的 jar 会进入你的%s，改主意的话可以找回来",
   "hotwire.delete.bin": "回收站",

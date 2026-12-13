@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Không",
   "hotwire.row.settings": "Cài đặt",
   "hotwire.row.delete": "Xóa",
+  "hotwire.row.deleted": "Đã xóa",
   "hotwire.delete.title": "Xóa %s?",
   "hotwire.delete.body": "Jar của nó sẽ vào %s, nên bạn có thể lấy lại nếu đổi ý",
   "hotwire.delete.bin": "Thùng rác",

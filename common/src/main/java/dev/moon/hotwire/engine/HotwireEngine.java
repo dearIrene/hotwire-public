@@ -508,6 +508,11 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     }
 
     @Override
+    public List<ModStatus> getDeletedMods() {
+        return this.rows.getDeleted();
+    }
+
+    @Override
     public List<SwitchHistory.Entry> findHistory(String id) {
         return SwitchHistory.get().find(id);
     }

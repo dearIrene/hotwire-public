@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Όχι",
   "hotwire.row.settings": "Ρυθμίσεις",
   "hotwire.row.delete": "Διαγραφή",
+  "hotwire.row.deleted": "Διαγράφηκε",
   "hotwire.delete.title": "Διαγραφή του %s;",
   "hotwire.delete.body": "Το jar του πάει εδώ: %s, οπότε μπορείς να το πάρεις πίσω αν αλλάξεις γνώμη",
   "hotwire.delete.bin": "Κάδος Ανακύκλωσης",

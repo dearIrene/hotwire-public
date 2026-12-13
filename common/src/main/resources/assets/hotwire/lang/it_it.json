@@ -397,6 +397,7 @@
   "hotwire.carried.no": "No",
   "hotwire.row.settings": "Impostazioni",
   "hotwire.row.delete": "Elimina",
+  "hotwire.row.deleted": "Eliminato",
   "hotwire.delete.title": "Eliminare %s?",
   "hotwire.delete.body": "Il suo jar va nel tuo %s, così puoi riprenderlo se cambi idea",
   "hotwire.delete.bin": "Cestino",

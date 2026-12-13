@@ -229,6 +229,10 @@ public final class InstalledMods {
         this.folderJarOf.put(id, jar);
     }
 
+    public synchronized SortedSet<String> getDeleted() {
+        return new TreeSet<>(this.deleted);
+    }
+
     public synchronized boolean isDeleted(String id) {
         return this.deleted.contains(id);
     }

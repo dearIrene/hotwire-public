@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Ne",
   "hotwire.row.settings": "Nastavení",
   "hotwire.row.delete": "Smazat",
+  "hotwire.row.deleted": "Smazáno",
   "hotwire.delete.title": "Smazat %s?",
   "hotwire.delete.body": "Jeho jar půjde do: %s, takže ho můžeš vrátit, když si to rozmyslíš",
   "hotwire.delete.bin": "Koš",

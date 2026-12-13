@@ -397,6 +397,7 @@
   "hotwire.carried.no": "ไม่",
   "hotwire.row.settings": "การตั้งค่า",
   "hotwire.row.delete": "ลบ",
+  "hotwire.row.deleted": "ลบแล้ว",
   "hotwire.delete.title": "ลบ %s?",
   "hotwire.delete.body": "jar ของมันจะไปอยู่ใน%s ถ้าเปลี่ยนใจก็เอากลับมาได้",
   "hotwire.delete.bin": "ถังรีไซเคิล",

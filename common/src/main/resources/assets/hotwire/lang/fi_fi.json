@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Ei",
   "hotwire.row.settings": "Asetukset",
   "hotwire.row.delete": "Poista",
+  "hotwire.row.deleted": "Poistettu",
   "hotwire.delete.title": "Poistetaanko %s?",
   "hotwire.delete.body": "Sen jar-tiedosto siirtyy paikkaan %s, joten saat sen takaisin, jos muutat mielesi",
   "hotwire.delete.bin": "Roskakori",

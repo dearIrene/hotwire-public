@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Nei",
   "hotwire.row.settings": "Innstillinger",
   "hotwire.row.delete": "Slett",
+  "hotwire.row.deleted": "Slettet",
   "hotwire.delete.title": "Slette %s?",
   "hotwire.delete.body": "Jar-filen havner i %s, så du kan få den tilbake hvis du ombestemmer deg",
   "hotwire.delete.bin": "Papirkurven",

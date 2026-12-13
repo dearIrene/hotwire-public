@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Nu",
   "hotwire.row.settings": "Setări",
   "hotwire.row.delete": "Șterge",
+  "hotwire.row.deleted": "Șters",
   "hotwire.delete.title": "Ștergi %s?",
   "hotwire.delete.body": "Jar-ul lui merge în %s, ca să-l poți recupera dacă te răzgândești",
   "hotwire.delete.bin": "Coșul de reciclare",

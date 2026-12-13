@@ -44,7 +44,7 @@ public final class ModsPage implements ProfileMenu.Screen {
     private static final int SHIFT = 1;
     public static final long DOUBLE_NANOS = 350_000_000L;
 
-    record ModRow(ModStatus mod, boolean child, String note) {
+    record ModRow(ModStatus mod, boolean child, String note, boolean deleted) {
     }
 
     public final ModListModel model;
@@ -130,6 +130,13 @@ public final class ModsPage implements ProfileMenu.Screen {
     private Part makeRow(ModRow shown) {
         ModStatus mod = shown.mod();
         String id = mod.id();
+        if (shown.deleted()) {
+            Line gone = Kit.row(Kit.picture(() -> this.game.findIcon(id), mod.name(), 16),
+                    Kit.column(Kit.text(mod.name(), Palette.FAINT), Kit.text(mod.version(), Palette.FAINT)).gap(3)
+                            .grow(1), Kit.text(shown.note(), Palette.FAINT).spare()).gap(8).cross(Line.Cross.CENTER);
+            gone.setAlpha(0.45F);
+            return Kit.row(gone.grow(1)).pad(6, 0).cross(Line.Cross.CENTER);
+        }
         Line row = Kit.row().gap(8).pad(6, 0).cross(Line.Cross.CENTER);
         if (shown.child()) {
             row.with(new Part().width(10));
@@ -230,6 +237,9 @@ public final class ModsPage implements ProfileMenu.Screen {
         @Override
         public void drag(double x, double y) {
             ModRow under = ModsPage.this.rows.findAt(y);
+            if (under != null && under.deleted()) {
+                under = null;
+            }
             String id = under == null ? ModsPage.this.swept : under.mod().id();
             if (!Objects.equals(id, ModsPage.this.swept)) {
                 ModsPage.this.swept = id;
@@ -304,7 +314,7 @@ public final class ModsPage implements ProfileMenu.Screen {
         this.chooseDone.active(idle && !this.chosen.isEmpty());
         this.findBroken.active(idle);
         ModRow pointed = this.rows.findPointed();
-        this.ahead.askForPointer(pointed == null ? null : pointed.mod().id(), nowNanos, idle);
+        this.ahead.askForPointer(pointed == null || pointed.deleted() ? null : pointed.mod().id(), nowNanos, idle);
     }
 
     private boolean findShownState(ModStatus mod) {
@@ -549,7 +559,24 @@ public final class ModsPage implements ProfileMenu.Screen {
         List<ModRow> now = new ArrayList<>();
         for (String id : this.model.group(this.model.applyFilter(relevant))) {
             ModStatus mod = Objects.requireNonNull(byId.get(id));
-            now.add(new ModRow(mod, this.model.findGroupedUnder(id) != null, this.describe(mod)));
+            now.add(new ModRow(mod, this.model.findGroupedUnder(id) != null, this.describe(mod), false));
+        }
+
+        String sought = this.search.getText().toLowerCase(java.util.Locale.ROOT);
+        for (ModStatus gone : this.game.getDeletedMods()) {
+            if (this.model.getShowing() != Show.ALL || byId.containsKey(gone.id())
+                    || !gone.name().toLowerCase(java.util.Locale.ROOT).contains(sought)
+                    || (gone.library() && !this.model.isShowingLibraries())) {
+                continue;
+            }
+            int at = 0;
+            for (int slot = 0; slot < now.size(); slot++) {
+                ModRow row = now.get(slot);
+                if (row.child() || row.mod().name().compareToIgnoreCase(gone.name()) <= 0) {
+                    at = slot + 1;
+                }
+            }
+            now.add(at, new ModRow(gone, false, Lang.get("hotwire.row.deleted"), true));
         }
         this.shown = now;
         this.rows.set(now);

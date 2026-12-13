@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Nee",
   "hotwire.row.settings": "Instellingen",
   "hotwire.row.delete": "Verwijderen",
+  "hotwire.row.deleted": "Verwijderd",
   "hotwire.delete.title": "%s verwijderen?",
   "hotwire.delete.body": "De jar gaat naar je %s, dus je kunt hem terughalen als je van gedachten verandert",
   "hotwire.delete.bin": "Prullenbak",

@@ -52,6 +52,15 @@ public final class ModRows {
         return out;
     }
 
+    public List<ModStatus> getDeleted() {
+        List<ModStatus> out = new ArrayList<>();
+        for (String id : this.installed.getDeleted()) {
+            this.installed.find(id).ifPresent(mod -> out.add(new ModStatus(id, mod.name(), mod.version(), false,
+                    String.join(", ", mod.authors()), mod.library(), false, null)));
+        }
+        return out;
+    }
+
     private boolean isPartOfAnother(String id, Set<String> ids) {
         for (int dash = id.indexOf('-'); dash > 0; dash = id.indexOf('-', dash + 1)) {
             String other = id.substring(0, dash);

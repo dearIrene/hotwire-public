@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Hayır",
   "hotwire.row.settings": "Ayarlar",
   "hotwire.row.delete": "Sil",
+  "hotwire.row.deleted": "Silindi",
   "hotwire.delete.title": "Silinsin mi: %s?",
   "hotwire.delete.body": "Jar dosyası şuraya gider: %s. Fikrini değiştirirsen geri alabilirsin",
   "hotwire.delete.bin": "Geri Dönüşüm Kutusu",

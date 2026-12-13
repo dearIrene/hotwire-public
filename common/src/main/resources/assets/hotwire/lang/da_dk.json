@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Nej",
   "hotwire.row.settings": "Indstillinger",
   "hotwire.row.delete": "Slet",
+  "hotwire.row.deleted": "Slettet",
   "hotwire.delete.title": "Slet %s?",
   "hotwire.delete.body": "Dens jar ryger i din %s, så du kan få den tilbage, hvis du fortryder",
   "hotwire.delete.bin": "Papirkurv",

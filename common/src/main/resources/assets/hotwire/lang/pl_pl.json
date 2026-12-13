@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Nie",
   "hotwire.row.settings": "Ustawienia",
   "hotwire.row.delete": "Usuń",
+  "hotwire.row.deleted": "Usunięto",
   "hotwire.delete.title": "Usunąć %s?",
   "hotwire.delete.body": "Jego plik jar trafi do: %s, więc możesz go odzyskać, jeśli zmienisz zdanie",
   "hotwire.delete.bin": "Kosz",

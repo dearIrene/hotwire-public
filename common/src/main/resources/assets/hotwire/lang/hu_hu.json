@@ -397,6 +397,7 @@
   "hotwire.carried.no": "Nem",
   "hotwire.row.settings": "Beállítások",
   "hotwire.row.delete": "Törlés",
+  "hotwire.row.deleted": "Törölve",
   "hotwire.delete.title": "Törlöd ezt: %s?",
   "hotwire.delete.body": "A jarja ide kerül: %s, így visszaszerezheted, ha meggondolod magad",
   "hotwire.delete.bin": "Lomtár",
