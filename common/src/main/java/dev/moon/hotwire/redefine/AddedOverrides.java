@@ -13,6 +13,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -125,16 +126,49 @@ public final class AddedOverrides {
             Set<String> had = new HashSet<>();
             ClassHeader.of(running).methods().forEach(method -> had.add(method.name() + method.desc()));
             ClassHeader header = ClassHeader.of(bytes);
-            if (header.isInterface()) {
-                return;
-            }
             for (ClassHeader.Member method : header.methods()) {
                 if (!had.contains(method.name() + method.desc()) && (method.access() & NEVER_OVERRIDES) == 0
                         && !method.name().startsWith("<")) {
-                    note(name, header, method.name(), method.desc(), classBytes);
+                    if (header.isInterface()) {
+                        noteDefault(name, header, method.name(), method.desc(), current, mixed, classBytes);
+                    } else {
+                        note(name, header, method.name(), method.desc(), classBytes);
+                    }
                 }
             }
         });
+    }
+
+    private static void noteDefault(String name, ClassHeader header, String method, String descriptor,
+            Map<String, byte[]> current, Map<String, byte[]> mixed, Function<String, byte @Nullable []> classBytes) {
+        String key = method + descriptor;
+        if (!JUDGED.add(name + "." + key)) {
+            return;
+        }
+        Set<String> seen = new HashSet<>();
+        Deque<String> queue = new ArrayDeque<>(header.interfaces());
+        while (!queue.isEmpty()) {
+            String above = queue.poll();
+            if (!seen.add(above) || isOfJava(above)) {
+                continue;
+            }
+            byte[] running = current.containsKey(above) ? current.get(above) : classBytes.apply(above);
+            if (running == null) {
+                continue;
+            }
+            boolean runs = ClassHeader.of(running).methods().stream().anyMatch(has -> has.name().equals(method)
+                    && has.desc().equals(descriptor) && (has.access() & NEVER_OVERRIDES) == 0);
+            if (runs) {
+                if (!UNSPLIT.contains(above) && !above.equals(OWNERS.computeIfAbsent(name,
+                        added -> new ConcurrentHashMap<>()).put(key, above))) {
+                    LOGGER.info("[Hotwire] {} gains {} over the one it inherits from {}, which is rebuilt to ask for"
+                            + " it", name, key, above);
+                }
+                return;
+            }
+            byte[] now = mixed.getOrDefault(above, running);
+            queue.addAll(ClassHeader.of(now).interfaces());
+        }
     }
 
     private static void note(String name, ClassHeader header, String method, String descriptor,
@@ -297,7 +331,45 @@ public final class AddedOverrides {
                 return null;
             }
         }
-        return null;
+        return findDefaultOverride(type, owner, method, key.substring(dot + 1, open), key.substring(open));
+    }
+
+    private static @Nullable MethodHandle findDefaultOverride(Class<?> type, String owner, String method, String name,
+            String descriptor) {
+        Class<?> nearest = null;
+        MethodHandle found = null;
+        Set<Class<?>> seen = new HashSet<>();
+        Deque<Class<?>> queue = new ArrayDeque<>();
+        for (Class<?> at = type; at != null; at = at.getSuperclass()) {
+            queue.addAll(List.of(at.getInterfaces()));
+        }
+        while (!queue.isEmpty()) {
+            Class<?> above = queue.poll();
+            if (!seen.add(above)) {
+                continue;
+            }
+            queue.addAll(List.of(above.getInterfaces()));
+            MethodHandles.Lookup side = Linker.findCurrentLookup(above);
+            if (side == null || OWNERS.getOrDefault(Type.getInternalName(above), Map.of()).get(method) == null
+                    || (nearest != null && !nearest.isAssignableFrom(above))) {
+                continue;
+            }
+            try {
+                MethodType shape = MethodType.fromMethodDescriptorString(descriptor, above.getClassLoader());
+                Class<?> declaring = Class.forName(owner.replace('/', '.'), false, above.getClassLoader());
+                found = MethodHandles.explicitCastArguments(side.findStatic(side.lookupClass(), name,
+                        shape.insertParameterTypes(0, above)), shape.insertParameterTypes(0, declaring));
+                nearest = above;
+            } catch (NoSuchMethodException off) {
+            } catch (ReflectiveOperationException | LinkageError e) {
+                LOGGER.error("[Hotwire] the default {} that {} gained was not found; the method's own runs", method,
+                        above.getName(), e);
+            }
+        }
+        if (found != null && nearest != null && REACHED.add(nearest.getName() + "." + method)) {
+            LOGGER.info("[Hotwire] {}'s added {} is called through {}'s", nearest.getName(), method, owner);
+        }
+        return found;
     }
 
     static void forget() {

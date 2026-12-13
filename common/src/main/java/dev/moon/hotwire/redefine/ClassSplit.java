@@ -184,6 +184,11 @@ public final class ClassSplit {
             }
             List<MethodNode> inDuck = read(bytes).methods;
 
+            Set<String> fromBelow = InheritedMethods.findBelow(mixed.interfaces, mixed.superName, duck, name -> {
+                byte[] now = mixedOf.apply(name);
+                return now != null ? now : classBytes.apply(name);
+            });
+
             Map<String, String> moved = new HashMap<>();
             for (MethodNode inherited : inDuck) {
                 if ((inherited.access & Opcodes.ACC_PRIVATE) != 0 && !inherited.name.startsWith("<")) {
@@ -201,7 +206,8 @@ public final class ClassSplit {
                     inherited.name = renamed;
                     addedMethods.putIfAbsent(renamed + inherited.desc, inherited);
                 } else if (concrete && !mixedMethods.containsKey(inherited.name + inherited.desc)
-                        && !fromParents.contains(inherited.name + inherited.desc)) {
+                        && !fromParents.contains(inherited.name + inherited.desc)
+                        && !fromBelow.contains(inherited.name + inherited.desc)) {
                     reachMoved(inherited, duck, running.name, moved);
                     addedMethods.putIfAbsent(inherited.name + inherited.desc, inherited);
                 }

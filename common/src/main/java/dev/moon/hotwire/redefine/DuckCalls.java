@@ -247,9 +247,11 @@ final class DuckCalls {
         MethodType type = MethodType.fromMethodDescriptorString(descriptor, receiver.getClassLoader());
 
         boolean gained = false;
+
+        MethodHandle own = null;
         if (throughReal && real != null && real.isAssignableFrom(receiver)) {
             try {
-                return MethodHandles.publicLookup().findVirtual(real, method, type);
+                own = findOnInterface(real, method, type);
             } catch (NoSuchMethodException notOnTheInterface) {
                 gained = true;
             }
@@ -271,16 +273,49 @@ final class DuckCalls {
             }
         }
 
-        for (String one : named) {
-            for (Class<?> container : Linker.getContainers(one)) {
-                MethodHandles.Lookup side = Linker.findCurrentLookup(container);
-                if (side != null && container.isInterface() && container.isAssignableFrom(receiver)) {
-                    return side.findStatic(side.lookupClass(), method, type.insertParameterTypes(0, container));
+        Set<String> carried = new LinkedHashSet<>(named);
+        if (real != null) {
+            for (String other : Linker.getDucks()) {
+                Class<?> child = findReal(other, receiver);
+                if (child != null && real.isAssignableFrom(child)) {
+                    carried.add(other);
                 }
             }
         }
+        Class<?> nearest = null;
+        MethodHandle nearestMethod = null;
+        for (String one : carried) {
+            for (Class<?> container : Linker.getContainers(one)) {
+                MethodHandles.Lookup side = Linker.findCurrentLookup(container);
+                if (side == null || !container.isInterface() || !container.isAssignableFrom(receiver)
+                        || (nearest != null && !nearest.isAssignableFrom(container))) {
+                    continue;
+                }
+                try {
+                    nearestMethod = side.findStatic(side.lookupClass(), method,
+                            type.insertParameterTypes(0, container));
+                    nearest = container;
+                } catch (NoSuchMethodException notThisOne) {
+                }
+            }
+        }
+        if (nearestMethod != null) {
+            return nearestMethod;
+        }
+        if (own != null) {
+            return own;
+        }
         throw new NoSuchMethodException("[Hotwire] " + receiver.getName() + " has no " + method + descriptor
                 + " for " + duck.replace('/', '.'));
+    }
+
+    private static MethodHandle findOnInterface(Class<?> real, String method, MethodType type)
+            throws NoSuchMethodException, IllegalAccessException {
+        try {
+            return MethodHandles.publicLookup().findVirtual(real, method, type);
+        } catch (IllegalAccessException notPublic) {
+            return MethodHandles.privateLookupIn(real, MethodHandles.lookup()).findVirtual(real, method, type);
+        }
     }
 
     private static @Nullable MethodHandle findIn(MethodHandles.Lookup side, Class<?> at, String method,
