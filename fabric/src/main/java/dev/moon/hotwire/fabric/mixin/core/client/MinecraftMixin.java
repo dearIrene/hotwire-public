@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric.mixin.core.client;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.fabric.CrashReports;
 import dev.moon.hotwire.fabric.FirstMenu;
@@ -93,8 +94,8 @@ public abstract class MinecraftMixin {
 
     @org.spongepowered.asm.mixin.injection.Group(name = "notePackChoice")
     @Inject(method = "clearResourcePacksOnError", at = @At("HEAD"))
-    private void hotwire$notePackChoice(CallbackInfo ci) {
-        PackChoices.note(((Minecraft) (Object) this).options);
+    private void hotwire$notePackChoice(CallbackInfo ci, @Local(argsOnly = true) Throwable cause) {
+        PackChoices.note(((Minecraft) (Object) this).options, cause);
     }
 
     @org.spongepowered.asm.mixin.injection.Group(name = "keepPackChoice")

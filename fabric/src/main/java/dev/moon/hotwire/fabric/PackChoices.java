@@ -24,12 +24,14 @@ public final class PackChoices {
     private PackChoices() {
     }
 
-    public static void note(Options options) {
+    public static void note(Options options, Throwable cause) {
         ActionJournal journal = ActionJournal.get();
         if (!journal.isChangeUnderWay() && journal.getLastChange().isEmpty()) {
             chosen = null;
             return;
         }
+        LOGGER.warn("[Hotwire] a resource reload failed after a mod change; the game turns the packs off for this"
+                + " session", cause);
         chosen = List.copyOf(options.resourcePacks);
         incompatible = List.copyOf(options.incompatibleResourcePacks);
     }
@@ -47,8 +49,7 @@ public final class PackChoices {
         options.incompatibleResourcePacks.clear();
         options.incompatibleResourcePacks.addAll(allowed);
         failed = Set.copyOf(packs);
-        LOGGER.warn("[Hotwire] a resource reload failed after a mod change; the game turned the packs off for this"
-                + " session, and the player's choice of {} stays in options.txt", packs.size());
+        LOGGER.info("[Hotwire] the player's choice of {} packs stays in options.txt", packs.size());
         if (!packs.isEmpty()) {
             Notices.show("Hotwire", Lang.get("hotwire.reload.packs_kept"));
         }
