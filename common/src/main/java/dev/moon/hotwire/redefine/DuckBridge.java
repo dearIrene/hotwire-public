@@ -296,8 +296,10 @@ public final class DuckBridge {
         if (ducks.contains(target.getOwner())) {
             return true;
         }
+
         for (String duck : ducks) {
-            if (instantiated.getDescriptor().contains("L" + duck + ";")) {
+            String named = "L" + duck + ";";
+            if (instantiated.getDescriptor().contains(named) || target.getDesc().contains(named)) {
                 return true;
             }
         }
