@@ -1032,6 +1032,7 @@
   "hotwire.report.show_file_now": "Show me the file",
   "hotwire.report.show_ask": "Open the folder with that file now?",
   "hotwire.add.refused.clash": "%1$s can't be added: it and %2$s both change the same thing in the game (%3$s), and the game would crash with both. Nothing changed. This isn't a Hotwire bug, the two mods don't work together.",
+  "hotwire.add.refused.language": "%1$s can't be added: it's written for \"%2$s\", and the mod that brings that isn't installed or is off (for kotlin, that's Fabric Language Kotlin). Nothing changed. This isn't a Hotwire bug, the game wouldn't start with it either. Add that mod first.",
   "hotwire.add.refused.patch": "%1$s can't be added: it doesn't fit this version of the game or your other mods (its change to %2$s fails), and the game would crash with it. Nothing changed. This isn't a Hotwire bug, check that it's made for your Minecraft version.",
   "hotwire.add.pick": "Pick the mod's .jar file, or drop it onto this screen.",
   "hotwire.update.pick": "Pick the newer .jar file, or drop it onto this screen.",

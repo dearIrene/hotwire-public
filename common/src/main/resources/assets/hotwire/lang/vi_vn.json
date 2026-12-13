@@ -1032,6 +1032,7 @@
   "hotwire.report.show_file_now": "Cho mình xem file",
   "hotwire.report.show_ask": "Mở thư mục chứa file đó ngay?",
   "hotwire.add.refused.clash": "Không thể thêm %1$s: nó và %2$s cùng thay đổi một thứ trong trò chơi (%3$s), và trò chơi sẽ bị sập khi có cả hai. Không có gì thay đổi. Đây không phải lỗi của Hotwire, hai mod này không chạy cùng nhau.",
+  "hotwire.add.refused.language": "Không thể thêm %1$s: nó được viết cho \"%2$s\", và mod cung cấp thứ đó chưa được cài hoặc đang tắt (với kotlin, đó là Fabric Language Kotlin). Không có gì thay đổi. Đây không phải lỗi của Hotwire, trò chơi cũng sẽ không khởi động được với nó. Hãy thêm mod đó trước.",
   "hotwire.add.refused.patch": "Không thể thêm %1$s: nó không hợp với phiên bản trò chơi này hoặc các mod khác của bạn (thay đổi của nó với %2$s thất bại), và trò chơi sẽ bị sập vì nó. Không có gì thay đổi. Đây không phải lỗi của Hotwire, hãy kiểm tra nó có được làm cho phiên bản Minecraft của bạn không.",
   "hotwire.add.pick": "Chọn file .jar của mod, hoặc thả nó vào màn hình này.",
   "hotwire.update.pick": "Chọn file .jar mới hơn, hoặc thả nó vào màn hình này.",

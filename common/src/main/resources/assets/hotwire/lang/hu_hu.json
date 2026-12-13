@@ -1032,6 +1032,7 @@
   "hotwire.report.show_file_now": "Mutasd a fájlt",
   "hotwire.report.show_ask": "Megnyitod most a mappát, amelyben a fájl van?",
   "hotwire.add.refused.clash": "%1$s nem adható hozzá: ő és %2$s ugyanazt változtatja a játékban (%3$s), és a játék összeomlana mindkettővel. Semmi sem változott. Ez nem Hotwire-hiba, a két mod nem működik együtt.",
+  "hotwire.add.refused.language": "A(z) %1$s nem adható hozzá: „%2$s” nyelvre íródott, és az ezt biztosító mod nincs telepítve vagy ki van kapcsolva (kotlin esetén ez a Fabric Language Kotlin). Semmi sem változott. Ez nem a Hotwire hibája, a játék sem indulna el vele. Előbb azt a modot add hozzá.",
   "hotwire.add.refused.patch": "%1$s nem adható hozzá: nem illik ehhez a játékverzióhoz vagy a többi mododhoz (a(z) %2$s módosítása nem sikerül), és a játék összeomlana vele. Semmi sem változott. Ez nem Hotwire-hiba, ellenőrizd, hogy a Minecraft-verziódhoz készült-e.",
   "hotwire.add.pick": "Válaszd ki a mod .jar fájlját, vagy dobd rá erre a képernyőre.",
   "hotwire.update.pick": "Válaszd ki az újabb .jar fájlt, vagy dobd rá erre a képernyőre.",

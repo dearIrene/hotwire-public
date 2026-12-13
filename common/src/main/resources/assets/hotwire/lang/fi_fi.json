@@ -1032,6 +1032,7 @@
   "hotwire.report.show_file_now": "Näytä tiedosto",
   "hotwire.report.show_ask": "Avataanko tiedoston sisältävä kansio nyt?",
   "hotwire.add.refused.clash": "%1$s ei voi lisätä: se ja %2$s muuttavat samaa asiaa pelissä (%3$s), ja peli kaatuisi molempien kanssa. Mitään ei muutettu. Tämä ei ole Hotwiren vika, nämä kaksi modia eivät toimi yhdessä.",
+  "hotwire.add.refused.language": "Modia %1$s ei voi lisätä: se on kirjoitettu kielelle \"%2$s\", eikä sen tuovaa modia ole asennettu tai se on pois päältä (kotlinille se on Fabric Language Kotlin). Mikään ei muuttunut. Tämä ei ole Hotwiren vika, peli ei käynnistyisi sen kanssa muutenkaan. Lisää ensin se modi.",
   "hotwire.add.refused.patch": "%1$s ei voi lisätä: se ei sovi tähän peliversioon tai muihin modeihisi (sen muutos kohteeseen %2$s epäonnistuu), ja peli kaatuisi sen kanssa. Mitään ei muutettu. Tämä ei ole Hotwiren vika, tarkista, että se on tehty Minecraft-versiollesi.",
   "hotwire.add.pick": "Valitse modin .jar-tiedosto tai pudota se tähän näkymään.",
   "hotwire.update.pick": "Valitse uudempi .jar-tiedosto tai pudota se tähän näkymään.",

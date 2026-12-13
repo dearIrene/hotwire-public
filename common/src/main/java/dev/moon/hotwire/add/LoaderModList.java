@@ -503,6 +503,23 @@ public final class LoaderModList {
         return null;
     }
 
+    @SuppressWarnings("unchecked")
+    public static @Nullable String findMissingLanguageAdapter(Collection<ModManifest> manifests) {
+        Map<String, LanguageAdapter> adapters = Internals.ADAPTERS.get(FabricLoaderImpl.INSTANCE, Map.class);
+        for (ModManifest manifest : manifests) {
+            for (List<ModManifest.Entrypoint> entries : manifest.entrypoints().values()) {
+                for (ModManifest.Entrypoint entry : entries) {
+                    String asked = entry.adapter();
+                    if (!adapters.containsKey(asked)
+                            && manifests.stream().noneMatch(one -> one.languageAdapters().containsKey(asked))) {
+                        return asked;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     public static boolean isHidden(String id) {
         if (!ANY_HIDDEN.get()) {
             return false;

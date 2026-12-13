@@ -1032,6 +1032,7 @@
   "hotwire.report.show_file_now": "Arată-mi fișierul",
   "hotwire.report.show_ask": "Deschizi acum folderul cu fișierul ăla?",
   "hotwire.add.refused.clash": "%1$s nu poate fi adăugat: el și %2$s schimbă același lucru în joc (%3$s), iar jocul ar da crash cu amândouă. Nu s-a schimbat nimic. Nu e un bug Hotwire, cele două moduri nu merg împreună.",
+  "hotwire.add.refused.language": "%1$s nu poate fi adăugat: este scris pentru „%2$s”, iar modul care aduce asta nu este instalat sau este oprit (pentru kotlin, este Fabric Language Kotlin). Nu s-a schimbat nimic. Nu este un bug Hotwire, nici jocul nu ar porni cu el. Adaugă mai întâi acel mod.",
   "hotwire.add.refused.patch": "%1$s nu poate fi adăugat: nu se potrivește cu această versiune a jocului sau cu celelalte moduri (schimbarea lui la %2$s eșuează), iar jocul ar da crash cu el. Nu s-a schimbat nimic. Nu e un bug Hotwire, verifică dacă e făcut pentru versiunea ta de Minecraft.",
   "hotwire.add.pick": "Alege fișierul .jar al modului, sau trage-l pe ecranul ăsta.",
   "hotwire.update.pick": "Alege fișierul .jar mai nou, sau trage-l pe ecranul ăsta.",

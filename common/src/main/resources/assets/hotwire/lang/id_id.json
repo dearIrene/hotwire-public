@@ -1032,6 +1032,7 @@
   "hotwire.report.show_file_now": "Tunjukkan file-nya",
   "hotwire.report.show_ask": "Buka folder berisi file itu sekarang?",
   "hotwire.add.refused.clash": "%1$s tidak bisa ditambahkan: mod ini dan %2$s mengubah hal yang sama di game (%3$s), dan game akan crash dengan keduanya. Tidak ada yang berubah. Ini bukan bug Hotwire, kedua mod itu tidak bisa jalan bersama.",
+  "hotwire.add.refused.language": "%1$s tidak bisa ditambahkan: mod ini ditulis untuk \"%2$s\", dan mod yang menyediakannya belum terpasang atau sedang mati (untuk kotlin, itu Fabric Language Kotlin). Tidak ada yang berubah. Ini bukan bug Hotwire, game juga tidak akan bisa dimulai dengannya. Tambahkan mod itu dulu.",
   "hotwire.add.refused.patch": "%1$s tidak bisa ditambahkan: tidak cocok dengan versi game ini atau mod kamu yang lain (perubahannya pada %2$s gagal), dan game akan crash karenanya. Tidak ada yang berubah. Ini bukan bug Hotwire, cek apakah dibuat untuk versi Minecraft kamu.",
   "hotwire.add.pick": "Pilih file .jar mod-nya, atau taruh ke layar ini.",
   "hotwire.update.pick": "Pilih file .jar yang lebih baru, atau taruh ke layar ini.",

@@ -1032,6 +1032,7 @@
   "hotwire.report.show_file_now": "Vis meg filen",
   "hotwire.report.show_ask": "Åpne mappen med den filen nå?",
   "hotwire.add.refused.clash": "%1$s kan ikke legges til: den og %2$s endrer det samme i spillet (%3$s), og spillet ville krasjet med begge. Ingenting ble endret. Dette er ikke en Hotwire-feil, de to modene fungerer ikke sammen.",
+  "hotwire.add.refused.language": "%1$s kan ikke legges til: den er skrevet for \"%2$s\", og modden som leverer det er ikke installert eller er slått av (for kotlin er det Fabric Language Kotlin). Ingenting ble endret. Dette er ikke en Hotwire-feil, spillet ville heller ikke startet med den. Legg til den modden først.",
   "hotwire.add.refused.patch": "%1$s kan ikke legges til: den passer ikke til denne spillversjonen eller de andre modene dine (endringen av %2$s feiler), og spillet ville krasjet med den. Ingenting ble endret. Dette er ikke en Hotwire-feil, sjekk at den er laget for din Minecraft-versjon.",
   "hotwire.add.pick": "Velg .jar-filen til moden, eller slipp den på denne skjermen.",
   "hotwire.update.pick": "Velg den nyere .jar-filen, eller slipp den på denne skjermen.",

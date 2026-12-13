@@ -1032,6 +1032,7 @@
   "hotwire.report.show_file_now": "給我看檔案",
   "hotwire.report.show_ask": "現在要開啟那個檔案所在的資料夾嗎？",
   "hotwire.add.refused.clash": "無法加入 %1$s：它和 %2$s 修改了遊戲中的同一處（%3$s），兩個同時存在會讓遊戲崩潰。沒有任何變更。這不是 Hotwire 的問題，這兩個模組無法一起使用。",
+  "hotwire.add.refused.language": "無法新增 %1$s：它是為「%2$s」編寫的，而提供它的模組沒有安裝或已關閉（對於 kotlin，是 Fabric Language Kotlin）。沒有任何變更。這不是 Hotwire 的問題，遊戲帶著它也無法啟動。請先新增那個模組。",
   "hotwire.add.refused.patch": "無法加入 %1$s：它不適合這個遊戲版本或你的其他模組（它對 %2$s 的修改失敗），會讓遊戲崩潰。沒有任何變更。這不是 Hotwire 的問題，請確認它是為你的 Minecraft 版本做的。",
   "hotwire.add.pick": "選擇模組的 .jar 檔案，或把它拖到這個畫面上。",
   "hotwire.update.pick": "選擇較新的 .jar 檔案，或把它拖到這個畫面上。",

@@ -847,6 +847,10 @@ public final class ModAdder {
         if (hasEarlyRisers(jars.stream().map(ModJar::manifest).toList())) {
             return new AddDecision.Later(Lang.get("hotwire.add.later.adapter", name));
         }
+        String language = LoaderModList.findMissingLanguageAdapter(jars.stream().map(ModJar::manifest).toList());
+        if (language != null) {
+            return new AddDecision.Refused(Lang.get("hotwire.add.refused.language", name, language));
+        }
         if (LoaderModList.findNewLanguageAdapter(jars.stream().map(ModJar::manifest).toList(),
                 type -> jarPaths.stream().anyMatch(jarPath -> ContentScan.isQuietAdapter(this.scan(jarPath), type)))
                 != null) {

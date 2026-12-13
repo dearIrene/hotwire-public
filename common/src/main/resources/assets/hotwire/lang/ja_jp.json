@@ -1032,6 +1032,7 @@
   "hotwire.report.show_file_now": "ファイルを見せて",
   "hotwire.report.show_ask": "そのファイルがあるフォルダを今開きますか？",
   "hotwire.add.refused.clash": "%1$s は追加できません:%2$s と同じものをゲーム内で変更しており (%3$s)、両方があるとゲームがクラッシュします。何も変わっていません。Hotwire のバグではなく、この 2 つの MOD は一緒に動きません。",
+  "hotwire.add.refused.language": "%1$s は追加できません。「%2$s」向けに書かれていますが、それを提供するModが入っていないか、オフになっています（kotlin の場合は Fabric Language Kotlin）。何も変更されていません。Hotwire の不具合ではなく、ゲームもこのままでは起動しません。先にそのModを追加してください。",
   "hotwire.add.refused.patch": "%1$s は追加できません:このゲームのバージョンや他の MOD に合っておらず (%2$s への変更が失敗します)、ゲームがクラッシュします。何も変わっていません。Hotwire のバグではありません。お使いの Minecraft のバージョン用か確認してください。",
   "hotwire.add.pick": "Mod の .jar ファイルを選ぶか、この画面にドロップしてください。",
   "hotwire.update.pick": "新しい .jar ファイルを選ぶか、この画面にドロップしてください。",

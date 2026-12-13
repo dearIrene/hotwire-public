@@ -1032,6 +1032,7 @@
   "hotwire.report.show_file_now": "Fammi vedere il file",
   "hotwire.report.show_ask": "Aprire ora la cartella con quel file?",
   "hotwire.add.refused.clash": "%1$s non può essere aggiunta: lei e %2$s cambiano la stessa cosa nel gioco (%3$s), e il gioco crasherebbe con entrambe. Non è cambiato niente. Non è un bug di Hotwire, le due mod non funzionano insieme.",
+  "hotwire.add.refused.language": "%1$s non può essere aggiunta: è scritta per \"%2$s\" e la mod che lo fornisce non è installata o è spenta (per kotlin è Fabric Language Kotlin). Non è cambiato nulla. Non è un bug di Hotwire, nemmeno il gioco partirebbe con lei. Aggiungi prima quella mod.",
   "hotwire.add.refused.patch": "%1$s non può essere aggiunta: non si adatta a questa versione del gioco o alle tue altre mod (la sua modifica a %2$s fallisce), e il gioco crasherebbe. Non è cambiato niente. Non è un bug di Hotwire, controlla che sia fatta per la tua versione di Minecraft.",
   "hotwire.add.pick": "Scegli il file .jar della mod, o trascinalo su questa schermata.",
   "hotwire.update.pick": "Scegli il file .jar più nuovo, o trascinalo su questa schermata.",

@@ -1032,6 +1032,7 @@
   "hotwire.report.show_file_now": "Ukaž mi ten soubor",
   "hotwire.report.show_ask": "Otevřít teď složku s tím souborem?",
   "hotwire.add.refused.clash": "%1$s nejde přidat: on i %2$s mění ve hře stejnou věc (%3$s) a hra by s oběma spadla. Nic se nezměnilo. Není to chyba Hotwire, ty dva mody spolu nefungují.",
+  "hotwire.add.refused.language": "%1$s nelze přidat: je napsaný pro „%2$s“ a mod, který to přináší, není nainstalovaný nebo je vypnutý (pro kotlin je to Fabric Language Kotlin). Nic se nezměnilo. Není to chyba Hotwire, hra by se s ním nespustila ani tak. Nejdřív přidej ten mod.",
   "hotwire.add.refused.patch": "%1$s nejde přidat: nesedí k této verzi hry nebo k tvým dalším modům (jeho změna v %2$s selhává) a hra by s ním spadla. Nic se nezměnilo. Není to chyba Hotwire, ověř, že je pro tvou verzi Minecraftu.",
   "hotwire.add.pick": "Vyber soubor .jar modu, nebo ho přetáhni na tuhle obrazovku.",
   "hotwire.update.pick": "Vyber novější soubor .jar, nebo ho přetáhni na tuhle obrazovku.",
