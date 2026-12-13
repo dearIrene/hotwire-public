@@ -749,6 +749,17 @@ public final class ClassRebuilder {
                     }
                 }
                 named = BatchVerifier.findNamed(made.keySet(), problems);
+
+                for (Class<?> type : made.keySet()) {
+                    String internal = Type.getInternalName(type);
+                    byte[] mixedBytes = prepared.mixed().get(internal);
+                    if (named.contains(internal)) {
+                        LOGGER.warn("[Hotwire] malformed {} carries {}; Mixin's own mix of it is {}", internal,
+                                prepared.carried().getOrDefault(internal, Set.of()), mixedBytes == null ? "not there"
+                                        : BatchVerifier.findJvmProblem(type, mixedBytes) == null ? "well formed"
+                                        : "malformed too");
+                    }
+                }
             }
             if (e instanceof InternalError && why != null && why.contains("invalid class")) {
                 named = this.findFailedSetups(definitions);

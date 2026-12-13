@@ -180,6 +180,10 @@ public final class GameHold {
         } catch (ExecutionException e) {
             LOGGER.warn("[Hotwire] {} could not be done on the game thread", what, e);
         } catch (TimeoutException e) {
+            ThreadFrames at = findFramesOf("Render thread");
+            if (at != null && e.getCause() == null) {
+                e.initCause(at);
+            }
             LOGGER.warn("[Hotwire] {} could not be done on the game thread", what, e);
             return false;
         }

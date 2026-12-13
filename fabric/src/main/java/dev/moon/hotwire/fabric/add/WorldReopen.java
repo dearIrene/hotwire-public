@@ -244,7 +244,7 @@ public final class WorldReopen {
                     showStopped(added.name());
                     return back;
                 } catch (IllegalStateException e) {
-                    LOGGER.warn("[Hotwire] the world {} did not open again: {}", level, e.getMessage());
+                    tellNotReopened(level, e);
                     Notices.show("Hotwire", Lang.get("hotwire.reopen.not_reopened", e.getMessage()));
                     WorldBackups.noteNotReopened(String.valueOf(e.getMessage()));
                     return result;
@@ -362,7 +362,7 @@ public final class WorldReopen {
             WorldLossWarning.allowOnce(level);
             open(client, level);
         } catch (IllegalStateException e) {
-            LOGGER.warn("[Hotwire] the world {} did not open again: {}", level, e.getMessage());
+            tellNotReopened(level, e);
             Notices.show("Hotwire", Lang.get("hotwire.reopen.not_reopened", e.getMessage()));
             WorldBackups.noteNotReopened(String.valueOf(e.getMessage()));
         }
@@ -517,8 +517,13 @@ public final class WorldReopen {
             }
             if (System.nanoTime() > deadline) {
                 Object shown = ModViews.openScreen();
-                throw new IllegalStateException("the world " + level + " did not open again in " + WAIT.toSeconds()
-                        + " s; the game shows " + (shown == null ? "no screen" : shown.getClass().getName()));
+                String why = "the world " + level + " did not open again in " + WAIT.toSeconds()
+                        + " s; the game shows " + (shown == null ? "no screen" : shown.getClass().getName());
+
+                if (shown instanceof Screen screen && !screen.children().isEmpty()) {
+                    throw new WaitsOnPlayer(why);
+                }
+                throw new IllegalStateException(why);
             }
             Thread.sleep(200);
         }
@@ -555,6 +560,22 @@ public final class WorldReopen {
         private static final long serialVersionUID = 1L;
 
         WorldRefusal(String message) {
+            super(message);
+        }
+    }
+
+    private static void tellNotReopened(String level, IllegalStateException e) {
+        if (e instanceof WaitsOnPlayer) {
+            LOGGER.info("[Hotwire] the world {} waits on the player: {}", level, e.getMessage());
+        } else {
+            LOGGER.warn("[Hotwire] the world {} did not open again: {}", level, e.getMessage());
+        }
+    }
+
+    static final class WaitsOnPlayer extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+
+        WaitsOnPlayer(String message) {
             super(message);
         }
     }
