@@ -8,6 +8,7 @@ import dev.moon.hotwire.fabric.OtherPlayers;
 import dev.moon.hotwire.fabric.ResourceReload;
 import dev.moon.hotwire.fabric.WorldLossWarning;
 import dev.moon.hotwire.fabric.mixin.core.client.gui.screens.DatapackLoadFailureScreenAccessor;
+import dev.moon.hotwire.fabric.registration.GameHold;
 import dev.moon.hotwire.fabric.registration.NetworkHandlers;
 import dev.moon.hotwire.fabric.mixin.core.util.thread.BlockableEventLoopAccessor;
 import dev.moon.hotwire.fabric.version.Spellings;
@@ -507,7 +508,7 @@ public final class WorldReopen {
             }
 
             if (ModViews.openScreen() instanceof DatapackLoadFailureScreen failed && failed != before) {
-                client.submit(((DatapackLoadFailureScreenAccessor) failed).hotwire$getCancel()).join();
+                GameHold.onGameAndWait(((DatapackLoadFailureScreenAccessor) failed).hotwire$getCancel());
                 throw new WorldRefusal("the data packs of the world " + level + " failed to load");
             }
 

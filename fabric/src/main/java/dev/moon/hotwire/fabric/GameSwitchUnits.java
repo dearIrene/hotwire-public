@@ -80,7 +80,7 @@ final class GameSwitchUnits implements SwitchUnits {
 
     @Override
     public void removeContent(Collection<String> mods) {
-        Minecraft.getInstance().executeBlocking(() -> ContentRemovals.take(mods));
+        GameHold.onGameAndWait(() -> ContentRemovals.take(mods));
     }
 
     @Override
@@ -90,7 +90,7 @@ final class GameSwitchUnits implements SwitchUnits {
 
     @Override
     public void restoreContent(Collection<String> mods) {
-        Minecraft.getInstance().executeBlocking(() -> ContentRemovals.restore(mods));
+        GameHold.onGameAndWait(() -> ContentRemovals.restore(mods));
     }
 
     @Override
