@@ -606,7 +606,8 @@ public final class GameReports {
                             } catch (IOException e) {
                                 return false;
                             }
-                        }).filter(GameReports::namesHotwire).reduce((first, second) -> second);
+                        }).filter(file -> !isOutlived(file, game)).filter(GameReports::namesHotwire)
+                        .reduce((first, second) -> second);
 
                 Path freeze = game.resolve("hotwire").resolve("logs").resolve(FreezeDump.FILE);
                 if (crash.isEmpty() && Files.isRegularFile(freeze)) {
@@ -649,6 +650,26 @@ public final class GameReports {
         } catch (IOException e) {
             return Instant.MIN;
         }
+    }
+
+    static final long OUTLIVED_SECONDS = 120;
+
+    private static boolean isOutlived(Path crash, Path game) {
+        Path logs = game.resolve("hotwire").resolve("logs");
+        Instant wrote = Instant.MIN;
+        for (String name : List.of(HotwireLog.LAST, ActionJournal.LAST)) {
+            Instant one = getWritten(logs.resolve(name));
+            wrote = one.isAfter(wrote) ? one : wrote;
+        }
+        boolean outlived = isOutlived(getWritten(crash), wrote);
+        if (outlived) {
+            LOGGER.info("[Hotwire] the last session went on after {}: no crash of its end", crash.getFileName());
+        }
+        return outlived;
+    }
+
+    static boolean isOutlived(Instant crashWritten, Instant sessionWrote) {
+        return !crashWritten.equals(Instant.MIN) && sessionWrote.isAfter(crashWritten.plusSeconds(OUTLIVED_SECONDS));
     }
 
     private static boolean namesHotwire(Path file) {
