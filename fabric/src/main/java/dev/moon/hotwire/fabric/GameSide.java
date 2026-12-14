@@ -199,7 +199,11 @@ public final class GameSide implements Game {
 
     @Override
     public void playClick() {
+        //? if >=26.4 {
+        /*Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1, 0.25F));
+        *///?} else {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
+        //?}
     }
 
     @Override

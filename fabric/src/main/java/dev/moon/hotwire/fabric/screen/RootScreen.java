@@ -9,7 +9,9 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
-//? if >=1.21.6 {
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
+*///?} else if >=1.21.6 {
 import net.minecraft.client.renderer.RenderPipelines;
 //?}
 //? if >=26.1 {
@@ -151,8 +153,32 @@ public abstract class RootScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics) {
         if (this.isBackgroundShown()) {
+            this.glowX = graphics.mouseX();
+            this.glowY = graphics.mouseY();
             super.extractBackground(graphics);
         }
+    }
+
+    @Override
+    protected void extractMenuBackground(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+        if (this.minecraft.level != null) {
+            if (this.drawsWorldDarkening()) {
+                super.extractMenuBackground(graphics, x, y, width, height);
+            }
+            return;
+        }
+        graphics.blit(GuiPipeline.TEXTURED, MENU_BACKGROUND, x, y, 0, 0, width, height, 32, 32,
+                this.findBackgroundTint());
+    }
+
+    @Override
+    protected void extractBlurredBackground(GuiGraphicsExtractor graphics) {
+        if (this.minecraft.options.getMenuBackgroundBlurriness() >= 1) {
+            graphics.nextStratum();
+            this.drawGlow(new GuiCanvas(graphics, this.font), this.glowX, this.glowY);
+            graphics.nextStratum();
+        }
+        super.extractBlurredBackground(graphics);
     }
     *///?} else if >=26.1 {
     public void drawInHold(GuiGraphicsExtractor graphics) {

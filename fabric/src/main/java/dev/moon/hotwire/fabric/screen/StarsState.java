@@ -1,6 +1,8 @@
 package dev.moon.hotwire.fabric.screen;
 
-//? if >=26.3 {
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
+*///?} else if >=26.3 {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 //?} else if >=1.21.6 {
 /*import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -19,14 +21,22 @@ import org.jspecify.annotations.Nullable;
 
 final class StarsState implements GuiElementRenderState {
     private static final Matrix3x2f SCREEN = new Matrix3x2f();
+    //? if >=26.4 {
+    /*private final GuiPipeline pipeline;
+    *///?} else {
     private final RenderPipeline pipeline;
+    //?}
     private final float[] corners;
     private final int[] colours;
     private final int count;
     private final @Nullable ScreenRectangle scissorArea;
     private final @Nullable ScreenRectangle bounds;
 
+    //? if >=26.4 {
+    /*StarsState(GuiPipeline pipeline, float[] corners, int[] colours, int count,
+    *///?} else {
     StarsState(RenderPipeline pipeline, float[] corners, int[] colours, int count,
+    //?}
             @Nullable ScreenRectangle scissorArea, @Nullable ScreenRectangle bounds) {
         this.pipeline = pipeline;
         this.corners = corners;
@@ -37,7 +47,11 @@ final class StarsState implements GuiElementRenderState {
     }
 
     @Override
+    //? if >=26.4 {
+    /*public GuiPipeline pipeline() {
+    *///?} else {
     public RenderPipeline pipeline() {
+    //?}
         return this.pipeline;
     }
 

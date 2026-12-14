@@ -32,17 +32,20 @@ import net.minecraft.client.gui.components.PlayerFaceRenderer;
 *///?}
 //? if >=26.4 {
 /*import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.texture.TextureHandle;
 *///?} else if >=1.21.6 {
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+//?} else if >=1.21.2 {
+/*import net.minecraft.client.renderer.RenderType;
+*///?}
+//? if >=1.21.6 {
 import java.util.ArrayDeque;
 import java.util.Deque;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import org.joml.Matrix3x2f;
-//?} else if >=1.21.2 {
-/*import net.minecraft.client.renderer.RenderType;
-*///?}
+//?}
 //? if >=1.21.6 && <26.1 {
 /*import dev.moon.hotwire.fabric.mixin.core.client.gui.GuiGraphicsAccessor;
 *///?}
@@ -206,8 +209,14 @@ public final class GuiCanvas implements Canvas {
             return;
         }
         //? if >=1.21.6 {
+        //? if >=26.4 {
+        /*TextureHandle image = Minecraft.getInstance().getTextureManager().getTexture(BUTTON_FILE);
+        TextureSetup texture = TextureSetup.singleTexture(image.textureView(), image.sampler());
+        *///?} else {
         AbstractTexture image = Minecraft.getInstance().getTextureManager().getTexture(BUTTON_FILE);
-        //? if >=1.21.11 {
+        //?}
+        //? if >=26.4 {
+        //?} else if >=1.21.11 {
         TextureSetup texture = TextureSetup.singleTexture(image.getTextureView(), image.getSampler());
         //?} else {
         /*TextureSetup texture = TextureSetup.singleTexture(image.getTextureView());
@@ -221,7 +230,11 @@ public final class GuiCanvas implements Canvas {
             for (int[] column : columns) {
                 float left = x + column[0];
                 float right = left + column[1];
+                //? if >=26.4 {
+                /*this.submit(new QuadState(GuiPipeline.TEXTURED, texture, pose, left, top, right, bottom,
+                *///?} else {
                 this.submit(new QuadState(RenderPipelines.GUI_TEXTURED, texture, pose, left, top, right, bottom,
+                //?}
                         column[2] / (float) BUTTON_WIDE, row[2] / (float) BUTTON_TALL,
                         (column[2] + column[1]) / (float) BUTTON_WIDE, (row[2] + row[1]) / (float) BUTTON_TALL,
                         this.tintAt(pose, left, top, alpha), this.tintAt(pose, left, bottom, alpha),
@@ -281,7 +294,11 @@ public final class GuiCanvas implements Canvas {
         int boundsTop = (int) Math.floor(boxTop);
         ScreenRectangle box = new ScreenRectangle(boundsLeft, boundsTop, (int) Math.ceil(boxRight) - boundsLeft,
                 (int) Math.ceil(boxBottom) - boundsTop);
+        //? if >=26.4 {
+        /*this.submit(new StarsState(GuiPipeline.DEFAULT, corners[0], colours[0], count[0], clip,
+        *///?} else {
         this.submit(new StarsState(RenderPipelines.GUI, corners[0], colours[0], count[0], clip,
+        //?}
                 clip != null ? clip.intersection(box) : box));
     }
 
@@ -405,7 +422,11 @@ public final class GuiCanvas implements Canvas {
         if (((argb1 | argb2 | argb3 | argb4) >>> 24) == 0) {
             return;
         }
+        //? if >=26.4 {
+        /*this.submit(new QuadState(GuiPipeline.DEFAULT, new Matrix3x2f(this.graphics.pose()), x1, y1, x2, y2, x3, y3,
+        *///?} else {
         this.submit(new QuadState(RenderPipelines.GUI, new Matrix3x2f(this.graphics.pose()), x1, y1, x2, y2, x3, y3,
+        //?}
                 x4, y4, argb1, argb2, argb3, argb4, this.clips.peekLast()));
     }
 
