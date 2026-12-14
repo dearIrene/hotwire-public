@@ -1,0 +1,27 @@
+# Forge mod description file (Forge 1.20.1 = loader 47).
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="hotswaptest"
+version="0.1.0"
+displayName="Hotswap Test Mod"
+description='''
+A tiny mod used to test loading mods into a running game.
+It logs a line and writes hotswaptest-ran.txt when Forge runs its setup event.
+'''
+
+[[dependencies.hotswaptest]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.hotswaptest]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"

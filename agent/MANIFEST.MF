@@ -1,0 +1,4 @@
+Premain-Class: hotswap.agent.HotswapAgent
+Agent-Class: hotswap.agent.HotswapAgent
+Can-Redefine-Classes: true
+Can-Retransform-Classes: true
