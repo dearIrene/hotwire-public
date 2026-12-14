@@ -91,6 +91,8 @@ public final class OffWords {
         return false;
     }
 
+    private static final Object LOADING = new Object();
+
     private static ClientLanguage load(LanguageManager manager, ResourceManager resources) {
         String chosen = manager.getSelected();
         List<String> codes = new ArrayList<>(2);
@@ -103,6 +105,9 @@ public final class OffWords {
                 bidirectional = info.bidirectional();
             }
         }
-        return ClientLanguage.loadFrom(resources, codes, bidirectional);
+
+        synchronized (LOADING) {
+            return ClientLanguage.loadFrom(resources, codes, bidirectional);
+        }
     }
 }
