@@ -685,7 +685,12 @@ public final class ResourceReload {
             CompletableFuture<Void> begun = new CompletableFuture<>();
             CompletableFuture<Void> reload = CompletableFuture.completedFuture(game).thenComposeAsync(on -> {
                 List<CompletableFuture<Void>> started = new ArrayList<>();
-                Tripwire.expect(closing, () -> started.add(on.reloadResourcePacks()));
+                try {
+                    Tripwire.expect(closing, () -> started.add(on.reloadResourcePacks()));
+                } catch (RuntimeException | LinkageError thrown) {
+                    begun.completeExceptionally(thrown);
+                    throw thrown;
+                }
                 begun.complete(null);
                 return started.getFirst();
             }, game);
