@@ -414,7 +414,7 @@ public final class CrashGuard {
                 if (shouldSayBlame(last.at() + " " + frame.type().getName())) {
                     LOGGER.warn("[Hotwire] the game's own code threw within 30 s of {}'s switch, through {}, which"
                             + " that switch redefined, with no mod in the trace: taken as that switch's", last.ids(),
-                            frame.type().getName());
+                            frame.type().getName(), thrown);
                 }
                 return last.ids().getFirst();
             }
@@ -424,7 +424,7 @@ public final class CrashGuard {
                 && frames.stream().anyMatch(frame -> GameReports.isRebuilt(frame.type().getName()))) {
             if (shouldSayBlame(String.valueOf(lastSwitchedAt))) {
                 LOGGER.warn("[Hotwire] the game's own code threw within 30 s of {}'s switch, through a class a switch"
-                        + " redefined and with no mod in the trace: taken as that switch's", recent);
+                        + " redefined and with no mod in the trace: taken as that switch's", recent, thrown);
             }
             return recent.getFirst();
         }
