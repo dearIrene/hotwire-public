@@ -266,6 +266,19 @@ final class Overrides {
         reads.put(internalName, hash != null ? hash : hashOf(internalName, reader.apply(internalName), now));
     }
 
+    static final String MOD_OF = "mod of ";
+
+    static void noteModAsked(String internalName, @Nullable String mod) {
+        Map<String, Long> reads = READS.get();
+        if (reads != null) {
+            reads.put(MOD_OF + internalName, hashOfMod(mod));
+        }
+    }
+
+    static long hashOfMod(@Nullable String mod) {
+        return mod == null ? 0 : CacheKey.of("mod of 1").add(mod).build().low() | 1;
+    }
+
     static long readHash(String internalName) {
         Function<String, byte @Nullable []> reader = HandlerGuards.originals;
         ShippedMemo now = findMemo(reader);

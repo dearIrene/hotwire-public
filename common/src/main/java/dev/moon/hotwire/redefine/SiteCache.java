@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -51,10 +51,12 @@ public final class SiteCache {
 
     private static final int NOTERS = Math.max(1, Runtime.getRuntime().availableProcessors() / 2);
     private static final int WAITING_MOST = 16;
+
+    static volatile int checkOneIn = 64;
     private final List<Thread> noting = new CopyOnWriteArrayList<>();
 
     @SuppressWarnings("ThreadPriorityCheck")
-    private final ExecutorService notes = new ThreadPoolExecutor(NOTERS, NOTERS, 0, TimeUnit.SECONDS,
+    private final ThreadPoolExecutor notes = new ThreadPoolExecutor(NOTERS, NOTERS, 0, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(WAITING_MOST), task -> {
                 Thread thread = Thread.ofPlatform().daemon().name("hotwire-sites").priority(Thread.MIN_PRIORITY)
                         .unstarted(task);
@@ -147,8 +149,16 @@ public final class SiteCache {
                 this.byParents.incrementAndGet();
                 this.store.put(key, writeKey(fromParents), null);
             }
-            byte[] stored = fromParents != null ? null : this.store.get(findNotesKey(key), null);
-            if (stored != null && !Flags.VERIFY_SITE_NOTES && SiteNotes.restore(internalName, stored)) {
+            byte[] stored = this.store.get(findNotesKey(key), null);
+            if (stored == null && fromParents != null && parents != null) {
+                stored = this.store.get(findNotesKey(parents), null);
+                if (stored != null) {
+                    this.store.put(findNotesKey(key), stored, null);
+                }
+            }
+
+            boolean checked = stored != null && (Flags.VERIFY_SITE_NOTES || this.isCheckedNow());
+            if (stored != null && !checked && SiteNotes.restore(internalName, stored)) {
                 this.restored.incrementAndGet();
             } else {
                 this.note(internalName, bytes, fit.getBytes(), key, stored);
@@ -180,7 +190,12 @@ public final class SiteCache {
             this.store.put(madeSites, pack(names, sited), null);
         }
         this.store.put(key, writeKey(madeSites), null);
-        this.putParents(parents == null ? this.findParentsKey(internalName, plain) : parents, madeSites, reads);
+        CacheKey madeFrom = parents == null ? this.findParentsKey(internalName, plain) : parents;
+        this.putParents(madeFrom, madeSites, reads);
+
+        byte[] noted = SiteNotes.capture(internalName);
+        this.putOver(findNotesKey(key), noted);
+        this.putOver(findNotesKey(madeFrom), noted);
         this.made.incrementAndGet();
         return sited;
     }
@@ -199,7 +214,7 @@ public final class SiteCache {
     }
 
     private CacheKey findParentsKey(String internalName, long plain) {
-        return CacheKey.of("call site parents 1").add(this.code).add(Runtime.version().toString()).add(internalName)
+        return CacheKey.of("call site parents 2").add(this.code).add(Runtime.version().toString()).add(internalName)
                 .add(plain).build();
     }
 
@@ -212,7 +227,11 @@ public final class SiteCache {
             CacheKey sites = new CacheKey(data.readLong(), data.readLong());
             for (int count = data.readInt(), at = 0; at < count; at++) {
                 String name = data.readUTF();
-                if (Overrides.readHash(name) != data.readLong()) {
+                long was = data.readLong();
+
+                if (name.startsWith(Overrides.MOD_OF)
+                        ? !TripwireSites.isModStill(name.substring(Overrides.MOD_OF.length()), was)
+                        : Overrides.readHash(name) != was) {
                     return null;
                 }
             }
@@ -239,6 +258,17 @@ public final class SiteCache {
         this.store.put(parents, out.toByteArray(), null);
     }
 
+    private void putOver(CacheKey key, byte[] value) {
+        this.store.remove(key);
+        this.store.put(key, value, null);
+    }
+
+    private boolean isCheckedNow() {
+        int oneIn = checkOneIn;
+        return oneIn > 0 && this.notes.getQueue().remainingCapacity() > 0
+                && ThreadLocalRandom.current().nextInt(oneIn) == 0;
+    }
+
     private void note(String internalName, byte[] bytes, byte @Nullable [] given, CacheKey key,
             byte @Nullable [] stored) {
         Runnable task = () -> {
@@ -259,6 +289,7 @@ public final class SiteCache {
                         this.notesDiffering.incrementAndGet();
                         LOGGER.warn("[Hotwire] {}'s notes from the store are not the notes made now: {}", internalName,
                                 SiteNotes.findDifference(internalName, stored, noted));
+                        this.putOver(findNotesKey(key), noted);
                     }
                 }
             } catch (RuntimeException | LinkageError e) {

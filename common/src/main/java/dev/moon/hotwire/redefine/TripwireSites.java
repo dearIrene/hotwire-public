@@ -136,7 +136,14 @@ public final class TripwireSites {
         if (mod == null && !told) {
             SiteCache.markUnsure();
         }
+        Overrides.noteModAsked(internalName, mod);
         return mod;
+    }
+
+    static boolean isModStill(String internalName, long was) {
+        boolean told = packed;
+        String mod = findModOfClass(internalName);
+        return (mod != null || told) && Overrides.hashOfMod(mod) == was;
     }
 
     public static boolean isArmedAtLoad() {
