@@ -6,6 +6,7 @@ import dev.moon.hotwire.fabric.ResourceReload;
 import dev.moon.hotwire.fabric.WordsReload;
 import dev.moon.hotwire.fabric.mixin.core.client.ReloadableResourceManagerAccessor;
 import dev.moon.hotwire.fabric.registration.ReloadedLists;
+import dev.moon.hotwire.fabric.version.ReloadBands;
 
 import dev.moon.hotwire.jar.ZipBytes;
 import dev.moon.hotwire.registration.GameRegistrations;
@@ -54,6 +55,10 @@ public final class AddAssets {
             return;
         }
         reopenPacks(manager);
+
+        if (parts.stream().anyMatch(part -> ZipBytes.shipsShaders(part.path()))) {
+            ReloadBands.readShadersFromOpenPacks(Minecraft.getInstance());
+        }
     }
 
     public static void reloadForUpdated(Map<String, Path> jars, Map<String, Path> running, Runnable then) {
@@ -77,6 +82,10 @@ public final class AddAssets {
         GameParts.getHoldWork().runNextAtFrameEdge(() -> {
             if (Minecraft.getInstance().getResourceManager() instanceof ReloadableResourceManager manager) {
                 reopenPacks(manager);
+
+                if (shipping.stream().anyMatch(entry -> ZipBytes.shipsShaders(entry.getValue()))) {
+                    ReloadBands.readShadersFromOpenPacks(Minecraft.getInstance());
+                }
             }
             boolean wordsAlone = listening.isEmpty() && shipping.stream().allMatch(entry
                     -> changed.getOrDefault(entry.getKey(), EVERY_ASSET).stream().allMatch(WordsReload::isWords));

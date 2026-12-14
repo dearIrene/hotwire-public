@@ -251,6 +251,15 @@ public final class ZipBytes {
         throw new ZipException("no end of central directory");
     }
 
+    public static boolean shipsShaders(Path jar) {
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            return zip.stream().anyMatch(entry -> entry.getName().startsWith("assets/")
+                    && entry.getName().contains("/shaders/"));
+        } catch (IOException e) {
+            return true;
+        }
+    }
+
     public static boolean shipsAssets(Path jar) {
         try (ZipFile zip = new ZipFile(jar.toFile())) {
             return zip.stream().anyMatch(entry -> entry.getName().startsWith("assets/"));
