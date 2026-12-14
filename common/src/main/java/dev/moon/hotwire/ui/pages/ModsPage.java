@@ -534,6 +534,11 @@ public final class ModsPage implements ProfileMenu.Screen {
         private static final int ICON = 7;
         private static final int KEPT_ICON = 9;
         private static final float KEPT_SCALE = 1.6f;
+
+        private static final float TURN = (float) Math.PI;
+        private static final float TURN_SPEED = 5.5f;
+
+        private final EasedValue turn = EasedValue.ofSpeed(TURN_SPEED);
         private final String icon;
         private final int ink;
         private boolean kept;
@@ -555,6 +560,15 @@ public final class ModsPage implements ProfileMenu.Screen {
         }
 
         @Override
+        public void step(float dt) {
+            super.step(dt);
+            if (this.kept) {
+                this.turn.to(this.isHovered() ? 1 : 0);
+                this.turn.step(dt);
+            }
+        }
+
+        @Override
         protected void paint(Canvas canvas, float alpha) {
             float shown = this.findAlpha(alpha);
             if (shown <= 0.01f) {
@@ -565,9 +579,18 @@ public final class ModsPage implements ProfileMenu.Screen {
             int middle = (SIDE - icon) / 2;
             canvas.pushScale((this.kept ? KEPT_SCALE : SCALE) + 0.25f * this.hot.getValue(), this.getX() + SIDE / 2f,
                     this.getY() + SIDE / 2f);
+
+            float turned = this.turn.getValue();
+            boolean turning = turned > 0.001f && turned < 0.999f;
+            if (turning) {
+                canvas.pushTurn(turned * TURN, this.getX() + SIDE / 2f, this.getY() + SIDE / 2f);
+            }
             canvas.drawIcon(this.icon, this.getX() + middle, this.getY() + middle, icon,
                     Colors.fade(this.kept ? Colors.mix(Palette.DIM, this.ink, 0.35f + 0.65f * this.hot.getValue())
                             : Colors.mix(this.findGrey(), this.ink, this.hot.getValue() * 0.5f), shown));
+            if (turning) {
+                canvas.popScale();
+            }
             canvas.popScale();
         }
     }

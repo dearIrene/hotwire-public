@@ -488,6 +488,16 @@ public final class GuiCanvas implements Canvas {
     }
 
     @Override
+    public void pushTurn(float radians, float centerX, float centerY) {
+        this.pushScale(1, centerX, centerY);
+        //? if >=1.21.6 {
+        this.graphics.pose().rotateAbout(radians, centerX, centerY);
+        //?} else {
+        /*this.graphics.pose().rotateAround(com.mojang.math.Axis.ZP.rotation(radians), centerX, centerY, 0);
+        *///?}
+    }
+
+    @Override
     public void pushShift(float dx, float dy) {
         //? if >=1.21.6 {
         this.graphics.pose().pushMatrix();

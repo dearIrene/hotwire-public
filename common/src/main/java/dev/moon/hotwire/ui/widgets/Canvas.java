@@ -68,6 +68,10 @@ public interface Canvas {
 
     void popScale();
 
+    default void pushTurn(float radians, float centerX, float centerY) {
+        this.pushScale(1, centerX, centerY);
+    }
+
     default void pushScale(float scaleX, float scaleY, float centerX, float centerY) {
         this.pushScale((scaleX + scaleY) / 2, centerX, centerY);
     }
