@@ -358,6 +358,16 @@ final class EngineStart {
         }
     }
 
+    static boolean lacksInstrumentLibrary(Throwable failure) {
+        for (Throwable at = failure; at != null; at = at.getCause()) {
+            if (at instanceof UnsatisfiedLinkError || (at instanceof NoClassDefFoundError
+                    && String.valueOf(at.getMessage()).contains("sun.instrument.InstrumentationImpl"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean isLunar() {
         try {
             Class.forName("com.moonsworth.lunar.genesis.Genesis", false, ClassLoader.getSystemClassLoader());
@@ -564,6 +574,9 @@ final class EngineStart {
         } catch (JvmAccessException | RuntimeException | LinkageError e) {
             if (isLunar()) {
                 LOGGER.info("[Hotwire] Switching mods is not possible in Lunar Client: {}", e.getMessage());
+            } else if (lacksInstrumentLibrary(e)) {
+                LOGGER.info("[Hotwire] Switching mods is not possible on this Java, which has no instrument library:"
+                        + " {}", e.getMessage());
             } else {
                 LOGGER.error("[Hotwire] Switching mods is not possible in this game: {}", e.getMessage(), e);
             }
