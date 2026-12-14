@@ -200,6 +200,10 @@ public final class FieldReferences {
     public int takeStillCalled(String mod, List<String> frames, Predicate<String> on, BooleanSupplier stale,
             Set<String> users) {
         String calledName = CalledSearch.findClassOf(frames.getFirst());
+
+        if (calledName.equals("dev.moon.hotwire.redefine.Linker")) {
+            return 0;
+        }
         List<String> mods = List.of(mod);
         LoadedClasses scan = this.findLoaded(mods);
         Class<?> called = scan.byName().get(calledName.replace('.', '/'));

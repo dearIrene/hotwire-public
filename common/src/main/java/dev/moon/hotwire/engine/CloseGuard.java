@@ -23,10 +23,18 @@ public final class CloseGuard {
     private static final Duration QUIET = Duration.ofSeconds(3);
     private static final Duration LONGEST = Duration.ofSeconds(60);
 
+    private static volatile boolean begun;
+
     private CloseGuard() {
     }
 
+    public static boolean isBegun() {
+        return begun;
+    }
+
     public static void watch(Thread closing, boolean someOff) {
+        begun = true;
+
         if (UnclosedGame.isKept()) {
             Telemetry.did("close", List.of(), "begun", 0);
         }

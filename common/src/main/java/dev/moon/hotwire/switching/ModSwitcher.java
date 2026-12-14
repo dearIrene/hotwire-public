@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import dev.moon.hotwire.engine.CloseGuard;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.plan.ModGraph;
@@ -367,6 +368,12 @@ public final class ModSwitcher {
             });
         }
         return result;
+    }
+
+    public void learnRestartOnly(String id, String why) {
+        String known = this.graph.resolve(id);
+        this.restartOnly.put(known, why);
+        this.restartLearned.accept(known, why);
     }
 
     private void remember(Collection<String> mods, Result result) {
@@ -1016,6 +1023,9 @@ public final class ModSwitcher {
             } else if (ClassRebuilder.isOlderExtrasRefusing(e)) {
                 LOGGER.info("[Hotwire] Switching {} {} failed and nothing changed: a mod there needs a newer Fabric"
                         + " Loader than this game runs, whose MixinExtras cannot read its mixins ({})",
+                        goingOff ? "off" : "on", plan.order(), e.getMessage());
+            } else if (CloseGuard.isBegun()) {
+                LOGGER.info("[Hotwire] Switching {} {} failed and nothing changed: the game was closing ({})",
                         goingOff ? "off" : "on", plan.order(), e.getMessage());
             } else {
                 LOGGER.warn("[Hotwire] Switching {} {} failed and nothing changed", goingOff ? "off" : "on",

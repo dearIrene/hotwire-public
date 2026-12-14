@@ -203,7 +203,8 @@ public final class ModPolicy {
         guarded.addAll(findNeededByUnread(graph.getIds()));
         SwitchPlanner planner = new SwitchPlanner(graph, new SwitchPlanner.Settings(nestedJars,
                 findBuiltIn(graph.getIds()), guarded, VERSIONS,
-                seenUses != null ? seenUses : KnownUses.NONE, ModPolicy::isStaying,
+
+                KnownUses.NONE, ModPolicy::isStaying,
                 mod -> !back.contains(mod) && isGone(mod)));
 
         if (isInstalling) {

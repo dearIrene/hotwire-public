@@ -55,6 +55,8 @@ final class OffCodeNotice {
 
     private final Set<String> reported = ConcurrentHashMap.newKeySet();
 
+    private final Set<String> cameBack = ConcurrentHashMap.newKeySet();
+
     private record FirstRun(@Nullable Object watch, long runs) {
     }
 
@@ -91,7 +93,8 @@ final class OffCodeNotice {
         String user = findUser(engine, installed, mod, first);
         SeenUses seen = ModPolicy.getSeenUses();
         if (user != null && seen != null && seen.add(user, mod)) {
-            LOGGER.info("[Hotwire] {} runs {}'s code by its own hand: from now on it goes off with it", user, mod);
+            LOGGER.info("[Hotwire] {} runs {}'s code by its own hand: what it calls of it goes on answering", user,
+                    mod);
         }
 
         JvmParts parts = engine.findParts();
@@ -123,6 +126,11 @@ final class OffCodeNotice {
         } else if (ran && user != null) {
             LOGGER.info("[Hotwire] {} is off, and {}, which is on, still calls it: {}", mod, user,
                     String.join(" < ", first));
+        } else if (ran && this.comeBackOn(engine, installed, parts, mod, first)) {
+            return;
+        } else if (ran && parts != null && ((GameClasses) parts.classes()).isReachedFromWorld(mod, first)) {
+            LOGGER.info("[Hotwire] {} is off and the world still holds what it made, so its code ran: {}", mod,
+                    String.join(" < ", first));
         } else if (ran) {
             LOGGER.warn("[Hotwire] {} is off, yet its code ran: {}", mod, String.join(" < ", first),
                     ThreadFrames.fromLines(first));
@@ -136,11 +144,7 @@ final class OffCodeNotice {
                     String.join(" < ", first));
         }
 
-        if (user != null && seen != null) {
-            if (ran) {
-                engine.showMessage(Lang.get("hotwire.off_code.used_by", installed.nameOf(mod), installed.nameOf(user)),
-                        true);
-            }
+        if (user != null) {
             return;
         }
         if (!ran) {
@@ -188,6 +192,30 @@ final class OffCodeNotice {
         } catch (java.io.IOException | RuntimeException e) {
             return null;
         }
+    }
+
+    @SuppressWarnings("FutureReturnValueIgnored")
+    private boolean comeBackOn(HotwireEngine engine, InstalledMods installed, @Nullable JvmParts parts, String mod,
+            List<String> first) {
+        if (parts == null || !engine.findCrashedOnWarning(List.of(mod)).isEmpty()
+                || ((GameClasses) parts.classes()).isReachedFromWorld(mod, first) || !this.cameBack.add(mod)) {
+            return false;
+        }
+        LOGGER.info("[Hotwire] {} is off and its code still ran, with nothing left to take out: it comes back on,"
+                + " and goes off at a start from now on: {}", mod, String.join(" < ", first));
+        parts.runner().getSwitcher().learnRestartOnly(mod, "its code went on running after its off: "
+                + first.getFirst());
+
+        String shown = findShownName(installed, mod);
+        engine.switchForServer(false, List.of(mod)).thenAccept(result -> {
+            if (result.isDone()) {
+                engine.showMessage(Lang.get("hotwire.off_code.back_on", shown), true);
+            } else {
+                LOGGER.warn("[Hotwire] {} is off, its code still runs, and it would not come back on: {}", mod,
+                        result.message());
+            }
+        });
+        return true;
     }
 
     private static String findShownName(InstalledMods installed, String mod) {
