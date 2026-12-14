@@ -62,6 +62,8 @@ public final class BrokenModRun implements BrokenModSearchRun {
 
     private boolean questionCameUp;
 
+    private boolean askedEnded;
+
     private BrokenModRun(ModScreenGame game, List<String> mods) {
         this.game = game;
         this.catalog = game.getCatalog();
@@ -85,6 +87,13 @@ public final class BrokenModRun implements BrokenModSearchRun {
     public static boolean isUnderWay() {
         BrokenModRun run = current;
         return run != null && run.phase != Phase.DONE;
+    }
+
+    public static void noteEnded(boolean off, List<String> ids) {
+        BrokenModRun run = current;
+        if (run != null && off == run.askedOff && !ids.isEmpty() && run.asked.containsAll(ids)) {
+            run.askedEnded = true;
+        }
     }
 
     public static boolean refuseWithNoScreen(String why) {
@@ -379,6 +388,7 @@ public final class BrokenModRun implements BrokenModSearchRun {
         this.waitsForReopen = false;
         this.reopens = true;
         this.askedWithReopen = true;
+        this.askedEnded = false;
         this.game.switchWithReopen(this.askedOff, this.asked);
         onChange.run();
     }
@@ -472,6 +482,7 @@ public final class BrokenModRun implements BrokenModSearchRun {
         this.askedOff = off;
         this.worldInTheWay = false;
         this.askedWithReopen = false;
+        this.askedEnded = false;
         if (off) {
             this.game.turnOff(ids);
         } else {
@@ -491,9 +502,11 @@ public final class BrokenModRun implements BrokenModSearchRun {
     }
 
     boolean checkSwitch() {
-        if ((this.phase != Phase.SWITCHING && this.phase != Phase.RESTORING) || this.waitsForReopen) {
+        if ((this.phase != Phase.SWITCHING && this.phase != Phase.RESTORING) || this.waitsForReopen
+                || !this.askedEnded) {
             return false;
         }
+        this.askedEnded = false;
         boolean round = this.phase == Phase.SWITCHING;
         this.game.getStayedOn().stream().filter(this.mods::contains).forEach(this.stuck::add);
         List<String> left = this.asked.stream()
@@ -503,6 +516,7 @@ public final class BrokenModRun implements BrokenModSearchRun {
         } else if (this.worldInTheWay && !this.askedWithReopen) {
             if (this.reopens) {
                 this.askedWithReopen = true;
+                this.askedEnded = false;
                 this.game.switchWithReopen(this.askedOff, this.asked);
             } else {
                 this.waitsForReopen = true;

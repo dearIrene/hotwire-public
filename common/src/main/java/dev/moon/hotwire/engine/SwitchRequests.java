@@ -188,14 +188,18 @@ final class SwitchRequests {
     private CompletableFuture<SwitchResult> run(Function<SwitchRunner, CheckedResult> work, boolean off,
             List<String> ids, boolean quiet, boolean undoable) {
         JvmParts parts = this.engine.findParts();
+
         if (parts == null) {
+            BrokenModRun.noteEnded(off, ids);
             return this.refuse(this.engine.getSwitchRefusal(), quiet);
         }
         if (this.engine.isWorldLocked()) {
+            BrokenModRun.noteEnded(off, ids);
             return this.refuse(Lang.get("hotwire.switch.world_locked"), quiet);
         }
 
         if (Games.getNow().isServerSaving()) {
+            BrokenModRun.noteEnded(off, ids);
             return this.refuse(Lang.get("hotwire.switch.saving"), quiet);
         }
         CompletableFuture<SwitchResult> ended = EngineApi.beginSwitch(this.engine);
@@ -287,6 +291,7 @@ final class SwitchRequests {
                     this.say.show(said, bad, hint);
                 }
             }
+            BrokenModRun.noteEnded(off, ids);
             this.engine.refreshScreen();
 
             SwitchResult answer = EngineApi.toResult(result.result(), said, result.faults());
@@ -406,6 +411,7 @@ final class SwitchRequests {
             if (byPlayer && !searching) {
                 result.ifPresent(done -> this.followInProfile(done.result()));
             }
+            BrokenModRun.noteEnded(off, ids);
             this.engine.refreshScreen();
             EngineApi.endSwitch(this.engine, ended, withBrought(result.map(done -> EngineApi.toResult(
                     done.result(), said, done.faults()))
