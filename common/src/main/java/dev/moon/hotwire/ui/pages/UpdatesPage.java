@@ -75,8 +75,8 @@ public final class UpdatesPage {
         this.jobs = jobs;
         this.onCheck = onCheck;
 
-        this.part = Kit.column(Kit.row(Kit.push(Lang.get("hotwire.updates.back"), onBack),
-                Kit.text(Lang.get("hotwire.updates.title")).big(), Kit.space(), this.other, this.main).gap(8)
+        this.part = Kit.column(Kit.row(Kit.push("\u2039", onBack),
+                Kit.text(Lang.get("hotwire.screen.updates")).big(), Kit.space(), this.other, this.main).gap(8)
                 .cross(Line.Cross.CENTER), this.summary, this.total, Kit.scroll(this.list).runOn()).pad(12, 10).gap(8);
         this.fill();
     }

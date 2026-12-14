@@ -78,21 +78,19 @@ public final class ModScreen implements JarHost {
     static final int MODS = 1;
 
     static final int STORE = 2;
-
-    static final int UPDATES = 3;
-    static final int HISTORY = 4;
-    static final int CACHE = 5;
-    static final int PLAYERS = 6;
-    static final int REPORT = 7;
-    static final int SETTINGS = 8;
-    static final int ABOUT = 9;
+    static final int HISTORY = 3;
+    static final int CACHE = 4;
+    static final int PLAYERS = 5;
+    static final int REPORT = 6;
+    static final int SETTINGS = 7;
+    static final int ABOUT = 8;
     private static final int TABS = ABOUT + 1;
 
     private static final String[] TAB_NAMES = {"hotwire.screen.search", "hotwire.screen.mods", "hotwire.screen.store",
-        "hotwire.screen.updates", "hotwire.screen.history_short", "hotwire.screen.switch_cache_short", "hotwire.screen.players_short",
+        "hotwire.screen.history_short", "hotwire.screen.switch_cache_short", "hotwire.screen.players_short",
         "hotwire.screen.report_short", "hotwire.screen.advanced_short", "hotwire.screen.about_short"};
-    private static final String[] TAB_ICONS = {Icons.SEARCH, Icons.MODS, Icons.STORE, Icons.UPDATES,
-        Icons.HISTORY, Icons.CACHE, Icons.PLAYERS, Icons.REPORT, Icons.SETTINGS, Icons.ABOUT};
+    private static final String[] TAB_ICONS = {Icons.SEARCH, Icons.MODS, Icons.STORE, Icons.HISTORY, Icons.CACHE,
+        Icons.PLAYERS, Icons.REPORT, Icons.SETTINGS, Icons.ABOUT};
 
     final ModScreenGame game;
     private final Root root = new Root();
@@ -143,8 +141,6 @@ public final class ModScreen implements JarHost {
 
     private final Deck storeArea;
     private Push addLocal = Kit.push("", () -> { });
-    private Push openUpdates = Kit.push("", () -> { });
-    private int offerCount;
     private @Nullable StorePage store;
     private int pendingCount;
     private List<UpdateOffer> foundOffers = List.of();
@@ -167,7 +163,7 @@ public final class ModScreen implements JarHost {
         this.cache = new CachePage(game.getCaches());
         this.updates = new UpdatesPage(game::updateFromStore, game::updateAllFromStore, game::findIcon,
                 game::checkForUpdates, game::findUpdateDownloads, game::getIgnoredUpdates, game::setIgnoredUpdates,
-                () -> this.pickRail(STORE));
+                () -> this.pickRail(MODS));
         this.progress = new LoadingScreen(game.getProgress(), game::playSound);
         this.progress.showIconsFrom(game::findIcon);
         this.addPanel = new AddPanel(this::confirmAdd, game::addMod, this::skipOffered, game::isAddAsked, () -> {
@@ -311,7 +307,6 @@ public final class ModScreen implements JarHost {
             case SEARCH -> this.spotlight.present();
             case MODS -> this.turnTo(MODS, 0);
             case STORE -> this.runAfterWarning(this.game::openStore);
-            case UPDATES -> this.openUpdates();
             case HISTORY -> {
                 this.pending.set(this.game.getPendingChanges());
                 this.refreshHistory();
@@ -402,9 +397,8 @@ public final class ModScreen implements JarHost {
             }
 
             this.addLocal = Kit.push(Lang.get("hotwire.store.add_local"), this.game::addMod);
-            this.openUpdates = Kit.push("", this::openUpdates);
             shop = new StorePage(model, store, icons, loader, gameVersion, this.root, this::leave,
-                    Kit.row(this.addLocal, this.openUpdates).gap(4), this::showMessage);
+                    this.addLocal, this::showMessage);
             shop.whenColumnsPicked(this.game::setModsInColumns);
             this.store = shop;
             this.storeSlot.clear().with(shop.part);
@@ -590,8 +584,6 @@ public final class ModScreen implements JarHost {
             this.rail.setActive(tab, idle);
         }
         this.addLocal.active(idle && this.game.canAdd());
-        this.openUpdates.label(this.offerCount > 0 ? Lang.get("hotwire.store.updates_count", this.offerCount)
-                : Lang.get("hotwire.screen.updates")).active(idle && this.game.canUpdate());
     }
 
     public void showMessage(String text, boolean bad) {
@@ -835,13 +827,13 @@ public final class ModScreen implements JarHost {
         }
         List<UpdateOffer> shown = this.foundOffers.stream().filter(offer -> !queued.contains(offer.id())).toList();
         this.updates.setOffers(shown, this.offersChecked);
-        this.offerCount = shown.size();
-        this.rail.setCount(UPDATES, shown.size());
+        this.mods.setUpdates(shown);
+        this.rail.setCount(MODS, shown.size());
     }
 
     public void openUpdates() {
         this.storeArea.turnTo(1);
-        this.turnTo(UPDATES, 5);
+        this.turnTo(MODS, 5);
     }
 
     public void openCache() {

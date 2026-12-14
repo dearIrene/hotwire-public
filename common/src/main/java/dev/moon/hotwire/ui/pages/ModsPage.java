@@ -3,6 +3,7 @@ package dev.moon.hotwire.ui.pages;
 import dev.moon.hotwire.config.HotwireSettings;
 import dev.moon.hotwire.config.ProfileStore;
 import dev.moon.hotwire.switching.BestTimes;
+import dev.moon.hotwire.ui.CacheFill;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.ModScreen;
 import dev.moon.hotwire.ui.ModScreenGame;
@@ -34,6 +35,7 @@ import dev.moon.hotwire.ui.widgets.SidePane;
 import dev.moon.hotwire.ui.widgets.Tag;
 import dev.moon.hotwire.ui.widgets.Text;
 import dev.moon.hotwire.ui.widgets.TextField;
+import dev.moon.hotwire.update.UpdateOffer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -107,6 +109,9 @@ public final class ModsPage implements ProfileMenu.Screen {
     private final Text[] findTitles = new Text[2];
 
     private final Part[] findRows = new Part[2];
+
+    private final Text[] updateNotes = new Text[2];
+    private String updateNote = Lang.get("hotwire.updates.check");
     private final Text counts = Kit.dim("");
     private final Text empty = Kit.dim("");
     private final Text pickedNote = Kit.dim("");
@@ -376,31 +381,58 @@ public final class ModsPage implements ProfileMenu.Screen {
         int side = this.small ? 16 : 32;
         Text title = Kit.text(Lang.get("hotwire.find.title"));
         this.findTitles[at] = title;
-        Part row = Kit.row(new BugTile().width(side).height(side),
-                Kit.column(title, Kit.dim(Lang.get("hotwire.find.sub"))).gap(this.small ? 2 : 3)
-                .grow(1)).gap(8).pad(this.findIconInset(), 0).cross(Line.Cross.CENTER)
-                .press((button, modifiers) -> {
+        int gap = this.small ? 2 : 3;
+        Part find = Kit.row(new IconTile("report", Palette.ON).width(side).height(side),
+                Kit.column(title, Kit.dim(Lang.get("hotwire.find.sub"))).gap(gap).grow(1)).gap(8)
+                .cross(Line.Cross.CENTER).grow(1).press((button, modifiers) -> {
                     if (button == 0 && this.screen.isIdle()) {
                         this.screen.openFindBroken();
                     }
                 });
+        Text note = Kit.dim(this.updateNote);
+        this.updateNotes[at] = note;
+        Part updates = Kit.row(new IconTile("updates", Palette.PINK).width(side).height(side),
+                Kit.column(Kit.text(Lang.get("hotwire.screen.updates")), note).gap(gap).grow(1)).gap(8)
+                .cross(Line.Cross.CENTER).grow(1).press((button, modifiers) -> {
+                    if (button == 0) {
+                        this.screen.openUpdates();
+                    }
+                });
+        Part row = Kit.row(find, updates).gap(8).pad(this.findIconInset(), 0).cross(Line.Cross.CENTER);
         this.findRows[at] = row;
         return row;
     }
 
-    private static final class BugTile extends Part {
+    public void setUpdates(List<UpdateOffer> offers) {
+        this.updateNote = offers.isEmpty() ? Lang.get("hotwire.updates.check") : Lang.get("hotwire.updates.summary",
+                offers.size(), CacheFill.describeBytes(offers.stream().mapToLong(UpdateOffer::size).sum()));
+        for (Text note : this.updateNotes) {
+            if (note != null) {
+                note.set(this.updateNote);
+            }
+        }
+    }
+
+    private static final class IconTile extends Part {
         private static final int BUG = 16;
+        private final String sign;
+        private final int tint;
+
+        IconTile(String sign, int tint) {
+            this.sign = sign;
+            this.tint = tint;
+        }
 
         @Override
         protected void paint(Canvas canvas, float alpha) {
             int x = this.getX();
             int y = this.getY();
             int side = this.getWidth();
-            int top = Colors.fade(Colors.mix(Palette.ON, 0xFF000000, 0.55f), alpha);
-            int bottom = Colors.fade(Colors.mix(Palette.ON, 0xFF000000, 0.7f), alpha);
+            int top = Colors.fade(Colors.mix(this.tint, 0xFF000000, 0.55f), alpha);
+            int bottom = Colors.fade(Colors.mix(this.tint, 0xFF000000, 0.7f), alpha);
             Shapes.fill(canvas, x, y, x + side, y + side, top, bottom, bottom, top);
             int bug = Math.min(BUG, side - 4);
-            canvas.drawIcon("report", x + (side - bug) / 2, y + (side - bug) / 2, bug,
+            canvas.drawIcon(this.sign, x + (side - bug) / 2, y + (side - bug) / 2, bug,
                     Colors.fade(Palette.TEXT, alpha));
         }
 
