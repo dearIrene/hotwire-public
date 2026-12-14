@@ -300,6 +300,10 @@ public final class ModScreen implements JarHost {
         return this.rail.press(index);
     }
 
+    public void pickTab(int index) {
+        this.pickRail(index);
+    }
+
     private void pickRail(int index) {
         switch (index) {
             case SEARCH -> this.spotlight.present();
