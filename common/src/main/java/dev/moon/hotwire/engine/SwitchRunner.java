@@ -480,6 +480,7 @@ public final class SwitchRunner {
             }
             return result;
         } finally {
+            FreezeDump.onSwitchEnded();
             LifecycleListeners.end(this.switcher::isOn);
             SwitchTimes.mark("listeners told");
 
@@ -497,8 +498,6 @@ public final class SwitchRunner {
             } else {
                 this.reloads.endAssetWait();
             }
-
-            FreezeDump.onSwitchEnded();
             this.reports.onEnded();
 
             this.switcher.hideProgress();
