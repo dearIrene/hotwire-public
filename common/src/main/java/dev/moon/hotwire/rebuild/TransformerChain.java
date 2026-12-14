@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.fabricmc.loader.impl.launch.FabricLauncher;
 import net.fabricmc.loader.impl.launch.FabricLauncherBase;
 import org.jspecify.annotations.Nullable;
@@ -36,6 +37,8 @@ public final class TransformerChain {
     private static volatile @Nullable Runnable linkUnwrapped;
 
     private static volatile Set<String> unpassable = Set.of();
+
+    private static volatile @Nullable Supplier<Set<String>> unbound;
 
     private static final ThreadLocal<Boolean> PASSING = ThreadLocal.withInitial(() -> false);
 
@@ -100,6 +103,7 @@ public final class TransformerChain {
                     if (owner != null) {
                         unpassable = Set.of(owner);
                     }
+                    unbound = () -> findOwnersBelow(head, knot, modOf);
                     LOGGER.info("[Hotwire] Knot's transformer {} wraps no Mixin Hotwire can find; a mod's transformer"
                             + " runs as it is{}", at.getClass().getName(),
                             owner == null ? "" : ", and " + owner + " goes off only at a start");
@@ -146,7 +150,53 @@ public final class TransformerChain {
                 return mod;
             }
         }
+
+        Supplier<Set<String>> below = unbound;
+        if (below != null) {
+            for (String mod : below.get()) {
+                if (mods.contains(mod)) {
+                    return mod;
+                }
+            }
+        }
         return null;
+    }
+
+    private static Set<String> findOwnersBelow(Field head, Object knot, Function<Class<?>, @Nullable String> modOf) {
+        Set<String> owners = new java.util.HashSet<>();
+        Set<Object> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        java.util.ArrayDeque<Object> next = new java.util.ArrayDeque<>();
+        try {
+            Object first = head.get(knot);
+            if (first != null) {
+                next.add(first);
+            }
+            while (!next.isEmpty() && seen.size() < 64) {
+                Object at = findCode(next.poll());
+                if (!seen.add(at) || isMixins(at)) {
+                    continue;
+                }
+                String owner = modOf.apply(at.getClass());
+                if (owner != null) {
+                    owners.add(owner);
+                }
+                for (Class<?> type = at.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+                    for (Field field : type.getDeclaredFields()) {
+                        if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()
+                                || !field.trySetAccessible()) {
+                            continue;
+                        }
+                        Object held = field.get(at);
+                        if (held != null && (isTransformer(held.getClass()) || Proxy.isProxyClass(held.getClass()))) {
+                            next.add(held);
+                        }
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOGGER.debug("[Hotwire] the transformers below Knot's could not be read: {}", e.toString());
+        }
+        return owners;
     }
 
     static Object findCode(Object wrapper) {
