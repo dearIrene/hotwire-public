@@ -362,6 +362,7 @@
   "hotwire.find.with": "Buscar mods en conflicto",
   "hotwire.find.skip.kept": "lo dejaste activado",
   "hotwire.find.skip.restart": "solo se desactiva reiniciando",
+  "hotwire.find.skip.content": "sus bloques u objetos están en tus mundos",
   "hotwire.find.stuck": "Sin probar, estos no se pueden desactivar con el juego abierto: %s",
   "hotwire.switch.stayed_on": "Estos no se pueden desactivar con el juego abierto, así que se quedaron activados: %s.",
   "hotwire.switch.stayed_on.title": "Algunos mods siguen activos",

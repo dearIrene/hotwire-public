@@ -362,6 +362,7 @@
   "hotwire.find.with": "Знайти конфліктні моди",
   "hotwire.find.skip.kept": "ти залишив його увімкненим",
   "hotwire.find.skip.restart": "вимикається лише з перезапуском",
+  "hotwire.find.skip.content": "його блоки чи предмети є у ваших світах",
   "hotwire.find.stuck": "Не перевірено, ці не можна вимкнути, поки гра працює: %s",
   "hotwire.switch.stayed_on": "Ці не можна вимкнути, поки гра працює, тож вони лишилися увімкненими: %s.",
   "hotwire.switch.stayed_on.title": "Деякі моди лишилися ввімкненими",

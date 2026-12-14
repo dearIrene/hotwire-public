@@ -362,6 +362,7 @@
   "hotwire.find.with": "Ütköző modok keresése",
   "hotwire.find.skip.kept": "bekapcsolva hagytad",
   "hotwire.find.skip.restart": "csak újraindítással kapcsol ki",
+  "hotwire.find.skip.content": "a blokkjai vagy tárgyai a világaidban vannak",
   "hotwire.find.stuck": "Nem tesztelve, ezek nem kapcsolhatók ki futó játék közben: %s",
   "hotwire.switch.stayed_on": "Ezek nem kapcsolhatók ki futó játék közben, ezért bekapcsolva maradtak: %s.",
   "hotwire.switch.stayed_on.title": "Néhány mod bekapcsolva maradt",

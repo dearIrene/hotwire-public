@@ -116,6 +116,8 @@ public final class BrokenModRun implements BrokenModSearchRun {
     public static BrokenModPlan plan(ModScreenGame game, Collection<String> pinned) {
         ModCatalog catalog = game.getCatalog();
         Set<String> restartOnly = game.findRestartOnly();
+
+        Set<String> content = game.findWithWorldContent();
         List<String> mods = new ArrayList<>();
         List<BrokenModPlan.Skip> skipped = new ArrayList<>();
         for (ModStatus mod : game.getMods()) {
@@ -127,6 +129,10 @@ public final class BrokenModRun implements BrokenModSearchRun {
             for (String other : BrokenModSearch.findAllGoing(id, one -> findGoingWith(catalog, one))) {
                 if (restartOnly.contains(other)) {
                     why = Lang.get("hotwire.find.skip.restart");
+                    break;
+                }
+                if (content.contains(other)) {
+                    why = Lang.get("hotwire.find.skip.content");
                     break;
                 }
                 if (pinned.contains(other)) {

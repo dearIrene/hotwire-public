@@ -362,6 +362,7 @@
   "hotwire.find.with": "Trova le mod in conflitto",
   "hotwire.find.skip.kept": "l'hai tenuta attiva",
   "hotwire.find.skip.restart": "si disattiva solo con un riavvio",
+  "hotwire.find.skip.content": "i suoi blocchi o oggetti sono nei tuoi mondi",
   "hotwire.find.stuck": "Non provate, queste non possono disattivarsi mentre il gioco gira: %s",
   "hotwire.switch.stayed_on": "Queste non possono disattivarsi mentre il gioco gira, quindi sono rimaste attive: %s.",
   "hotwire.switch.stayed_on.title": "Alcune mod sono rimaste attive",

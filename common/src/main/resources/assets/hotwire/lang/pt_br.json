@@ -362,6 +362,7 @@
   "hotwire.find.with": "Encontrar mods em conflito",
   "hotwire.find.skip.kept": "você deixou ligado",
   "hotwire.find.skip.restart": "só desliga reiniciando",
+  "hotwire.find.skip.content": "seus blocos ou itens estão nos seus mundos",
   "hotwire.find.stuck": "Não testados, estes não podem desligar com o jogo aberto: %s",
   "hotwire.switch.stayed_on": "Estes não podem desligar com o jogo aberto, então ficaram ligados: %s.",
   "hotwire.switch.stayed_on.title": "Alguns mods continuaram ativados",

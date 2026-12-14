@@ -362,6 +362,7 @@
   "hotwire.find.with": "查找冲突的模组",
   "hotwire.find.skip.kept": "你让它保持开启",
   "hotwire.find.skip.restart": "只能通过重启关闭",
+  "hotwire.find.skip.content": "它的方块或物品在你的世界里",
   "hotwire.find.stuck": "未测试，这些在游戏运行时无法关闭：%s",
   "hotwire.switch.stayed_on": "这些在游戏运行时无法关闭，所以保持开启：%s。",
   "hotwire.switch.stayed_on.title": "部分模组仍保持开启",

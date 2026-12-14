@@ -362,6 +362,7 @@
   "hotwire.find.with": "Найти конфликтующие моды",
   "hotwire.find.skip.kept": "ты оставил его включённым",
   "hotwire.find.skip.restart": "выключается только перезапуском",
+  "hotwire.find.skip.content": "его блоки или предметы есть в ваших мирах",
   "hotwire.find.stuck": "Не проверены, эти нельзя выключить, пока игра работает: %s",
   "hotwire.switch.stayed_on": "Эти нельзя выключить, пока игра работает, поэтому они остались включены: %s.",
   "hotwire.switch.stayed_on.title": "Некоторые моды остались включены",

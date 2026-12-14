@@ -362,6 +362,7 @@
   "hotwire.find.with": "หาม็อดที่ขัดกับตัวนี้",
   "hotwire.find.skip.kept": "คุณเปิดมันไว้",
   "hotwire.find.skip.restart": "ปิดได้แค่ตอนรีสตาร์ท",
+  "hotwire.find.skip.content": "บล็อกหรือไอเทมของมันอยู่ในโลกของคุณ",
   "hotwire.find.stuck": "ไม่ได้ทดสอบ พวกนี้ปิดไม่ได้ระหว่างเกมรัน: %s",
   "hotwire.switch.stayed_on": "พวกนี้ปิดไม่ได้ระหว่างเกมรัน เลยยังเปิดอยู่: %s",
   "hotwire.switch.stayed_on.title": "ม็อดบางตัวยังเปิดอยู่",

@@ -362,6 +362,7 @@
   "hotwire.find.with": "Find mods i konflikt",
   "hotwire.find.skip.kept": "du holdt den slået til",
   "hotwire.find.skip.restart": "slås kun fra med en genstart",
+  "hotwire.find.skip.content": "dens blokke eller genstande er i dine verdener",
   "hotwire.find.stuck": "Ikke testet, de her kan ikke slås fra, mens spillet kører: %s",
   "hotwire.switch.stayed_on": "De her kan ikke slås fra, mens spillet kører, så de forblev slået til: %s.",
   "hotwire.switch.stayed_on.title": "Nogle mods forblev slået til",

@@ -316,6 +316,10 @@ public interface ModScreenGame {
         return Set.of();
     }
 
+    default Set<String> findWithWorldContent() {
+        return Set.of();
+    }
+
     default List<String> getStayedOn() {
         return List.of();
     }

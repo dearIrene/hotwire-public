@@ -362,6 +362,7 @@
   "hotwire.find.with": "Conflicterende mods zoeken",
   "hotwire.find.skip.kept": "jij liet hem aan",
   "hotwire.find.skip.restart": "gaat alleen uit met een herstart",
+  "hotwire.find.skip.content": "de blokken of items ervan zitten in je werelden",
   "hotwire.find.stuck": "Niet getest, deze kunnen niet uit terwijl het spel draait: %s",
   "hotwire.switch.stayed_on": "Deze kunnen niet uit terwijl het spel draait, dus ze bleven aan: %s.",
   "hotwire.switch.stayed_on.title": "Sommige mods bleven aan",

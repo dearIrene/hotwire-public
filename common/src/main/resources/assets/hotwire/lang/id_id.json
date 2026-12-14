@@ -362,6 +362,7 @@
   "hotwire.find.with": "Cari mod yang bentrok",
   "hotwire.find.skip.kept": "kamu membiarkannya nyala",
   "hotwire.find.skip.restart": "hanya bisa mati dengan mulai ulang",
+  "hotwire.find.skip.content": "blok atau itemnya ada di duniamu",
   "hotwire.find.stuck": "Tidak dites, ini tidak bisa dimatikan selagi game berjalan: %s",
   "hotwire.switch.stayed_on": "Ini tidak bisa dimatikan selagi game berjalan, jadi tetap nyala: %s.",
   "hotwire.switch.stayed_on.title": "Beberapa mod tetap aktif",

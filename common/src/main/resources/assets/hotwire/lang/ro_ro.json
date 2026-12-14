@@ -362,6 +362,7 @@
   "hotwire.find.with": "Găsește modurile în conflict",
   "hotwire.find.skip.kept": "l-ai lăsat pornit",
   "hotwire.find.skip.restart": "se oprește doar cu o repornire",
+  "hotwire.find.skip.content": "blocurile sau obiectele lui sunt în lumile tale",
   "hotwire.find.stuck": "Netestate, astea nu se pot opri cât rulează jocul: %s",
   "hotwire.switch.stayed_on": "Astea nu se pot opri cât rulează jocul, așa că au rămas pornite: %s.",
   "hotwire.switch.stayed_on.title": "Unele moduri au rămas pornite",

@@ -362,6 +362,7 @@
   "hotwire.find.with": "Find conflicting mods",
   "hotwire.find.skip.kept": "you kept it on",
   "hotwire.find.skip.restart": "only goes off with a restart",
+  "hotwire.find.skip.content": "its blocks or items are in your worlds",
   "hotwire.find.stuck": "Not tested, these can't go off while the game runs: %s",
   "hotwire.switch.stayed_on": "These can't go off while the game runs so they stayed on: %s.",
   "hotwire.switch.stayed_on.title": "Some mods stayed on",

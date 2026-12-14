@@ -362,6 +362,7 @@
   "hotwire.find.with": "Εύρεση mods σε σύγκρουση",
   "hotwire.find.skip.kept": "το κράτησες ενεργό",
   "hotwire.find.skip.restart": "απενεργοποιείται μόνο με επανεκκίνηση",
+  "hotwire.find.skip.content": "τα μπλοκ ή τα αντικείμενά του είναι στους κόσμους σου",
   "hotwire.find.stuck": "Δεν δοκιμάστηκαν, αυτά δεν γίνεται να απενεργοποιηθούν όσο τρέχει το παιχνίδι: %s",
   "hotwire.switch.stayed_on": "Αυτά δεν γίνεται να απενεργοποιηθούν όσο τρέχει το παιχνίδι, οπότε έμειναν ενεργά: %s.",
   "hotwire.switch.stayed_on.title": "Κάποια mods έμειναν ενεργά",

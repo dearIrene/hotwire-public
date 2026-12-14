@@ -362,6 +362,7 @@
   "hotwire.find.with": "Hitta moddar i konflikt",
   "hotwire.find.skip.kept": "du behöll den på",
   "hotwire.find.skip.restart": "stängs bara av med en omstart",
+  "hotwire.find.skip.content": "dess block eller föremål finns i dina världar",
   "hotwire.find.stuck": "Inte testade, de här kan inte stängas av medan spelet körs: %s",
   "hotwire.switch.stayed_on": "De här kan inte stängas av medan spelet körs, så de förblev på: %s.",
   "hotwire.switch.stayed_on.title": "Vissa moddar förblev på",

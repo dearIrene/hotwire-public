@@ -738,6 +738,10 @@ public final class SwitchRunner {
         return !this.units.findWorldContent(this.switcher.planOff(ids).order()).isEmpty();
     }
 
+    public Set<String> findWithWorldContent(List<String> ids) {
+        return this.units.findWorldContent(ids).keySet();
+    }
+
     public boolean hasLeavingContent(List<String> ids) {
         Map<String, List<String>> content = this.units.findWorldContent(this.switcher.planOff(ids).order());
         return !content.isEmpty() && this.units.canContentLeave(content);

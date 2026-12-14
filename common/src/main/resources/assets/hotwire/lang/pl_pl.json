@@ -362,6 +362,7 @@
   "hotwire.find.with": "Znajdź mody w konflikcie",
   "hotwire.find.skip.kept": "zostawiłeś go włączonego",
   "hotwire.find.skip.restart": "wyłącza się tylko z restartem",
+  "hotwire.find.skip.content": "jego bloki lub przedmioty są w twoich światach",
   "hotwire.find.stuck": "Niesprawdzone, te nie mogą się wyłączyć, kiedy gra działa: %s",
   "hotwire.switch.stayed_on": "Te nie mogą się wyłączyć, kiedy gra działa, więc zostały włączone: %s.",
   "hotwire.switch.stayed_on.title": "Niektóre mody pozostały włączone",

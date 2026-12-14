@@ -362,6 +362,7 @@
   "hotwire.find.with": "Najít kolidující mody",
   "hotwire.find.skip.kept": "nechal jsi ho zapnutý",
   "hotwire.find.skip.restart": "vypne se jen s restartem",
+  "hotwire.find.skip.content": "jeho bloky nebo předměty jsou ve tvých světech",
   "hotwire.find.stuck": "Netestováno, tyhle se nemůžou vypnout, dokud hra běží: %s",
   "hotwire.switch.stayed_on": "Tyhle se nemůžou vypnout, dokud hra běží, takže zůstaly zapnuté: %s.",
   "hotwire.switch.stayed_on.title": "Některé mody zůstaly zapnuté",

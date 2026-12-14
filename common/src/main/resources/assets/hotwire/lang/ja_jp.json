@@ -362,6 +362,7 @@
   "hotwire.find.with": "競合する Mod を探す",
   "hotwire.find.skip.kept": "オンのままにしたもの",
   "hotwire.find.skip.restart": "再起動しないとオフにならない",
+  "hotwire.find.skip.content": "そのブロックやアイテムがワールドにあります",
   "hotwire.find.stuck": "未テスト。これらはゲームの実行中にオフにできません: %s",
   "hotwire.switch.stayed_on": "これらはゲームの実行中にオフにできないので、オンのままです: %s。",
   "hotwire.switch.stayed_on.title": "一部のModはオンのままです",
