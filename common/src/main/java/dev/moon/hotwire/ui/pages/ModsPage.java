@@ -566,8 +566,8 @@ public final class ModsPage implements ProfileMenu.Screen {
             canvas.pushScale((this.kept ? KEPT_SCALE : SCALE) + 0.25f * this.hot.getValue(), this.getX() + SIDE / 2f,
                     this.getY() + SIDE / 2f);
             canvas.drawIcon(this.icon, this.getX() + middle, this.getY() + middle, icon,
-                    Colors.fade(this.kept ? this.ink : Colors.mix(this.findGrey(), this.ink,
-                            this.hot.getValue() * 0.5f), shown));
+                    Colors.fade(this.kept ? Colors.mix(Palette.DIM, this.ink, 0.35f + 0.65f * this.hot.getValue())
+                            : Colors.mix(this.findGrey(), this.ink, this.hot.getValue() * 0.5f), shown));
             canvas.popScale();
         }
     }
