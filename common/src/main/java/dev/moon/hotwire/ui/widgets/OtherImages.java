@@ -56,6 +56,14 @@ public final class OtherImages {
     }
 
     private static BufferedImage read(byte[] bytes, long mostPixels) throws IOException {
+        try {
+            return readNow(bytes, mostPixels);
+        } catch (LinkageError e) {
+            throw new IOException("this Java's picture reader would not start: " + e, e);
+        }
+    }
+
+    private static BufferedImage readNow(byte[] bytes, long mostPixels) throws IOException {
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) {

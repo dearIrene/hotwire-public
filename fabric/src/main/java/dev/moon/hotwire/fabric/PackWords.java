@@ -77,9 +77,13 @@ final class PackWords {
                 continue;
             }
             for (PackResources pack : packs) {
-                IoSupplier<InputStream> found = pack.getResource(PackType.CLIENT_RESOURCES, file);
-                if (found != null) {
-                    readInto(read, found, pack.packId());
+                try {
+                    IoSupplier<InputStream> found = pack.getResource(PackType.CLIENT_RESOURCES, file);
+                    if (found != null) {
+                        readInto(read, found, pack.packId());
+                    }
+                } catch (RuntimeException | LinkageError e) {
+                    LOGGER.debug("[Hotwire] a pack could not be asked for Hotwire's words: {}", e.toString());
                 }
             }
         }
