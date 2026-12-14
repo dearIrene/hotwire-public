@@ -47,9 +47,32 @@ final class Overrides {
             return null;
         }
         MethodInsnNode call = findSuperCall(owner, method.name, method.desc, classBytes);
-        if (call == null) {
+        return call == null ? null : makeCalling(method, call);
+    }
+
+    static @Nullable MethodNode findInheritedMixed(ClassNode owner, MethodNode method,
+            Function<String, byte @Nullable []> mixedOf) {
+        if ((method.access & SKIPPED) != 0 || method.name.startsWith("<")
+                || (owner.access & Opcodes.ACC_INTERFACE) != 0) {
             return null;
         }
+        for (String type = owner.superName; type != null && !type.startsWith("java/"); ) {
+            byte[] bytes = mixedOf.apply(type);
+            if (bytes == null) {
+                return null;
+            }
+            ClassHeader above = ClassHeader.of(bytes);
+            ClassHeader.Member found = above.findMethod(method.name, method.desc);
+            if (found != null) {
+                return (found.access() & NOT_CALLED) != 0 ? null : makeCalling(method,
+                        new MethodInsnNode(Opcodes.INVOKESPECIAL, owner.superName, method.name, method.desc, false));
+            }
+            type = above.superName();
+        }
+        return null;
+    }
+
+    private static MethodNode makeCalling(MethodNode method, MethodInsnNode call) {
         MethodNode body = new MethodNode(method.access, method.name, method.desc, method.signature,
                 method.exceptions.toArray(String[]::new));
         body.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));

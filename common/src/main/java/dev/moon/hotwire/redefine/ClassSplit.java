@@ -267,6 +267,7 @@ public final class ClassSplit {
 
                 stubbed.add(shape.name + shape.desc);
                 MethodNode inherited = Overrides.findInherited(running, shape, classBytes);
+                inherited = inherited != null ? inherited : Overrides.findInheritedMixed(running, shape, mixedOf);
                 if (shape.name.equals("<clinit>")) {
                     body.instructions.add(new InsnNode(Opcodes.RETURN));
                 } else if (inherited != null) {
