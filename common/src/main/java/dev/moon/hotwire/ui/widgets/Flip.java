@@ -9,8 +9,6 @@ public final class Flip extends Part {
 
     private static final int POWER = 9;
 
-    private static final int POWER_ROOM = 3;
-
     private final BooleanSupplier on;
     private final Runnable action;
 
@@ -81,7 +79,7 @@ public final class Flip extends Part {
         int shadow = Colors.fade(Colors.mix(0xFF000000, ink, 0.25f), alpha * pulse);
         float half = (HEIGHT - 1) / 2f;
         if (this.power) {
-            this.paintPower(canvas, face, ink, alpha * pulse);
+            this.paintPower(canvas, face);
             return;
         }
         float cx = this.getX() + half;
@@ -95,19 +93,12 @@ public final class Flip extends Part {
         }
     }
 
-    private void paintPower(Canvas canvas, int face, int ink, float alpha) {
-        int left = this.getX() - POWER_ROOM;
-        int top = this.getY() - POWER_ROOM;
-        int right = this.getX() + WIDTH + POWER_ROOM;
-        int bottom = this.getY() + HEIGHT + POWER_ROOM;
-        Palette.outlinedFace(canvas, left, top, right, bottom, Colors.mix(Palette.PANEL | 0xFF000000, ink, 0.14f),
-                alpha);
-        Shapes.boxOutline(canvas, left, top, right - 1, bottom - 1, Colors.fade(ink, alpha * 0.7f));
+    private void paintPower(Canvas canvas, int face) {
         int x = this.getX() + (WIDTH - POWER) / 2;
         int y = this.getY() + (HEIGHT - POWER) / 2;
 
         float glow = this.active ? this.getHoverGlow() : 0;
-        float grow = 1.25f + 0.25f * glow + 0.35f * this.pop.getValue();
+        float grow = 1.6f + 0.25f * glow + 0.35f * this.pop.getValue();
         canvas.pushScale(grow, x + POWER / 2f, y + POWER / 2f);
 
         canvas.drawIcon("power", x, y, POWER, face);

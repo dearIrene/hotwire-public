@@ -432,7 +432,7 @@ public final class ModsPage implements ProfileMenu.Screen {
         }
         List<Part> buttons = new ArrayList<>();
         if (this.hasSettings(id)) {
-            buttons.add(new Glyph("dev_settings", Palette.TEXT, row::isHovered).kept()
+            buttons.add(new Glyph("settings", Palette.TEXT, row::isHovered).kept()
                     .press((button, modifiers) -> this.openSettings(id)));
         } else if (!mod.on() && this.game.canDelete(id)) {
             buttons.add(new Glyph("trash", Palette.BAD, row::isHovered)
@@ -532,6 +532,8 @@ public final class ModsPage implements ProfileMenu.Screen {
 
     private static final class Glyph extends CardIcon {
         private static final int ICON = 7;
+        private static final int KEPT_ICON = 9;
+        private static final float KEPT_SCALE = 1.6f;
         private final String icon;
         private final int ink;
         private boolean kept;
@@ -558,11 +560,14 @@ public final class ModsPage implements ProfileMenu.Screen {
             if (shown <= 0.01f) {
                 return;
             }
-            int middle = (SIDE - ICON) / 2;
-            canvas.pushScale(SCALE + 0.25f * this.hot.getValue(), this.getX() + SIDE / 2f, this.getY() + SIDE / 2f);
-            canvas.drawIcon(this.icon, this.getX() + middle, this.getY() + middle, ICON,
-                    Colors.fade(Colors.mix(this.kept ? Palette.DIM : this.findGrey(), this.ink,
-                            this.hot.getValue() * (this.kept ? 1 : 0.5f)), shown));
+
+            int icon = this.kept ? KEPT_ICON : ICON;
+            int middle = (SIDE - icon) / 2;
+            canvas.pushScale((this.kept ? KEPT_SCALE : SCALE) + 0.25f * this.hot.getValue(), this.getX() + SIDE / 2f,
+                    this.getY() + SIDE / 2f);
+            canvas.drawIcon(this.icon, this.getX() + middle, this.getY() + middle, icon,
+                    Colors.fade(this.kept ? this.ink : Colors.mix(this.findGrey(), this.ink,
+                            this.hot.getValue() * 0.5f), shown));
             canvas.popScale();
         }
     }
