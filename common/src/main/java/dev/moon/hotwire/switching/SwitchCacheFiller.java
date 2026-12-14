@@ -99,6 +99,7 @@ public final class SwitchCacheFiller {
     private final AtomicInteger run = new AtomicInteger();
     private volatile int threadRun;
     private volatile boolean paused;
+    private volatile boolean held;
     private volatile boolean lookReady;
 
     private volatile @Nullable CacheKey plan;
@@ -118,7 +119,7 @@ public final class SwitchCacheFiller {
 
     public void fillLoadedSince() {
         Thread running = this.thread;
-        if (running != null && running.isAlive()) {
+        if (this.held || (running != null && running.isAlive())) {
             return;
         }
 
@@ -157,6 +158,10 @@ public final class SwitchCacheFiller {
 
     public void pause(boolean paused) {
         this.paused = paused;
+    }
+
+    public void hold(boolean held) {
+        this.held = held;
     }
 
     public void watchPlaying(BooleanSupplier playing) {
@@ -229,7 +234,7 @@ public final class SwitchCacheFiller {
     }
 
     private boolean isWaiting() {
-        return this.paused || this.host.isSwitching();
+        return this.paused || this.held || this.host.isSwitching();
     }
 
     @SuppressWarnings("ThreadPriorityCheck")

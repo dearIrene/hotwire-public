@@ -22,6 +22,10 @@ public interface BrokenModSearchRun {
 
     boolean answer(boolean stillBroken);
 
+    boolean needsWorldReopen();
+
+    void allowWorldReopen();
+
     boolean stop();
 
     @Nullable Outcome getOutcome();

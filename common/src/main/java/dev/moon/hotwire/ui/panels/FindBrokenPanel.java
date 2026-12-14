@@ -38,7 +38,7 @@ public final class FindBrokenPanel extends Sheet {
     private static final int PINS_WIDE = 230;
 
     private static final float STUCK = 3;
-    private static final String CARD = "find-broken";
+    static final String CARD = "find-broken";
 
     private enum View { OPENING, ROUND, CUT_OFF }
 
@@ -257,6 +257,11 @@ public final class FindBrokenPanel extends Sheet {
         this.buttons.clear();
         int round = search.getRound();
         String rounds = Lang.get("hotwire.find.round", round, round - 1 + search.countRoundsLeft());
+        if (run.needsWorldReopen()) {
+            this.showReopenQuestion(run);
+            this.show();
+            return;
+        }
         switch (run.getPhase()) {
             case SWITCHING -> {
                 this.title.set(rounds);
@@ -278,6 +283,19 @@ public final class FindBrokenPanel extends Sheet {
             case BrokenModSearch.Result.Tied tied -> tied.ids().contains(id);
             case BrokenModSearch.Result.NotAmong ignored -> false;
         };
+    }
+
+    private void showReopenQuestion(BrokenModRun run) {
+        boolean restoring = run.getPhase() == BrokenModRun.Phase.RESTORING;
+        this.title.set(Lang.get("hotwire.find.reopen.title"));
+        this.body.with(Kit.text(Lang.get("hotwire.find.reopen.line")).wrap());
+        this.buttons.with(Kit.space(), this.setLead(Kit.lead(Lang.get("hotwire.find.reopen.yes"), () -> {
+            run.allowWorldReopen();
+            this.showRun();
+        })), restoring ? Kit.push(Lang.get("hotwire.find.cut_off.leave"), () -> {
+            run.leaveWorldClosed();
+            this.showRun();
+        }) : Kit.push(Lang.get("hotwire.find.stop"), this::stop));
     }
 
     private void showQuestion(BrokenModRun run, String rounds) {
@@ -341,6 +359,10 @@ public final class FindBrokenPanel extends Sheet {
     }
 
     private void close() {
+        BrokenModRun run = BrokenModRun.getCurrent();
+        if (run != null) {
+            run.leaveOff();
+        }
         BrokenModRun.end();
         this.dismiss();
     }

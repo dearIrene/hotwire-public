@@ -22,6 +22,7 @@ import dev.moon.hotwire.switching.SwitchHistory;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.ModScreen;
 import dev.moon.hotwire.ui.notices.Notices;
+import dev.moon.hotwire.ui.panels.BrokenModRun;
 import dev.moon.hotwire.ui.panels.ReopenPanel;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -221,11 +222,12 @@ final class SwitchRequests {
                 FailureReports.report(this.engine, Lang.get("hotwire.report.file.switch_failed"), said, quiet);
             }
 
-            if (!quiet && !ids.isEmpty()) {
+            boolean searching = BrokenModRun.isUnderWay();
+            if (!quiet && !ids.isEmpty() && !searching) {
                 SwitchHistory.get().recordDone(result.result(), SwitchHistory.Cause.PLAYER, "");
                 this.followInProfile(result.result());
             }
-            if (result.result() instanceof ModSwitcher.Result.Done done) {
+            if (!searching && result.result() instanceof ModSwitcher.Result.Done done) {
                 this.engine.shareWithOthers(off ? SharedChange.Kind.OFF : SharedChange.Kind.ON, done.plan().order(),
                         "");
             }
@@ -235,7 +237,14 @@ final class SwitchRequests {
                     ? ids : planned.plan().order();
             boolean askedOff = (ids.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed planned)
                     ? planned.plan().direction() == SwitchPlan.Direction.OFF : off;
-            if (quiet) {
+            boolean reopenOffered = !asked.isEmpty() && result.result() instanceof ModSwitcher.Result.Failed refused
+                    && refused.cause().reopenFixes()
+                    && (this.engine.units.isWorldLeftOnly() || Games.getNow().findReopenRefusal().isEmpty());
+            if (searching && current == null && reopenOffered && BrokenModRun.refuseWithNoScreen(said)) {
+                LOGGER.info("[Hotwire] {}", said);
+            } else if (searching && !reopenOffered) {
+                LOGGER.info("[Hotwire] for the search: {}", said);
+            } else if (quiet) {
                 LOGGER.info("[Hotwire] for the mod that asked: {}", said);
 
                 if (!stayed.isEmpty()) {
@@ -381,15 +390,20 @@ final class SwitchRequests {
                 FailureReports.report(this.engine, Lang.get("hotwire.report.file.switch_failed"), said, !byPlayer);
             }
 
-            if (byPlayer && !said.isEmpty()) {
+            boolean searching = BrokenModRun.isUnderWay();
+            if (searching) {
+                LOGGER.info("[Hotwire] for the search: {}", said);
+            } else if (byPlayer && !said.isEmpty()) {
                 this.say.show(said, bad, "");
             } else if (!byPlayer) {
                 LOGGER.info("[Hotwire] for the mod that asked: {}", said);
             }
 
-            result.ifPresent(done -> SwitchHistory.get().recordDone(done.result(), byPlayer
-                    ? SwitchHistory.Cause.PLAYER : SwitchHistory.Cause.MOD, ""));
-            if (byPlayer) {
+            if (!searching) {
+                result.ifPresent(done -> SwitchHistory.get().recordDone(done.result(), byPlayer
+                        ? SwitchHistory.Cause.PLAYER : SwitchHistory.Cause.MOD, ""));
+            }
+            if (byPlayer && !searching) {
                 result.ifPresent(done -> this.followInProfile(done.result()));
             }
             this.engine.refreshScreen();

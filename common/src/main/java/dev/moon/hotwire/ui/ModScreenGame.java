@@ -281,6 +281,12 @@ public interface ModScreenGame {
     default void switchWithReopen(boolean off, List<String> ids) {
     }
 
+    default void holdCacheFill(boolean held) {
+    }
+
+    default void keepOff(List<String> ids) {
+    }
+
     default boolean isFirstOpenAccepted() {
         return true;
     }

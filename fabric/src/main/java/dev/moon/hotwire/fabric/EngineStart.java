@@ -111,6 +111,7 @@ import dev.moon.hotwire.telemetry.UnclosedGame;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notice;
 import dev.moon.hotwire.ui.notices.Notices;
+import dev.moon.hotwire.ui.panels.BrokenModRun;
 import dev.moon.hotwire.update.LiveNames;
 import dev.moon.hotwire.update.OldStatics;
 import dev.moon.hotwire.update.SwapAtClose;
@@ -621,7 +622,9 @@ final class EngineStart {
         JvmParts ready = started.findParts();
         if (ready != null) {
             ready.runner().setAfterOff(result -> {
-                started.getDisabled().disableAfter(result);
+                if (!BrokenModRun.isUnderWay()) {
+                    started.getDisabled().disableAfter(result);
+                }
 
                 started.checkQueueAfterOff();
             });

@@ -215,12 +215,17 @@ public final class DisabledMods {
     }
 
     public void disableAfter(ModSwitcher.Result result) {
-        if (!(result instanceof ModSwitcher.Result.Done done)
-                || this.settings.getOffLasts() != HotwireSettings.OffLasts.UNTIL_ON) {
+        if (result instanceof ModSwitcher.Result.Done done) {
+            this.keepOff(done.plan().order());
+        }
+    }
+
+    public void keepOff(List<String> off) {
+        if (this.settings.getOffLasts() != HotwireSettings.OffLasts.UNTIL_ON) {
             return;
         }
         Path mods = this.modsFolder.toAbsolutePath().normalize();
-        List<String> ids = done.plan().order().stream().filter(id -> {
+        List<String> ids = off.stream().filter(id -> {
             Path jar = this.installed.findFolderJarOf(id);
             return jar != null && this.installed.isTopLevel(id) && !this.installed.isDisabled(id)
                     && mods.equals(jar.toAbsolutePath().normalize().getParent());

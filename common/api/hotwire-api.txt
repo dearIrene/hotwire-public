@@ -30,6 +30,7 @@ public static final dev.moon.hotwire.api.BrokenModPlan$Skip
   public java.lang.String dev.moon.hotwire.api.BrokenModPlan$Skip.why()
 public abstract interface dev.moon.hotwire.api.BrokenModSearchRun
   public abstract boolean dev.moon.hotwire.api.BrokenModSearchRun.answer(boolean)
+  public abstract boolean dev.moon.hotwire.api.BrokenModSearchRun.needsWorldReopen()
   public abstract boolean dev.moon.hotwire.api.BrokenModSearchRun.stop()
   public abstract dev.moon.hotwire.api.BrokenModSearchRun$Outcome dev.moon.hotwire.api.BrokenModSearchRun.getOutcome()
   public abstract dev.moon.hotwire.api.BrokenModSearchRun$Phase dev.moon.hotwire.api.BrokenModSearchRun.getPhase()
@@ -41,6 +42,7 @@ public abstract interface dev.moon.hotwire.api.BrokenModSearchRun
   public abstract java.util.List<java.lang.String> dev.moon.hotwire.api.BrokenModSearchRun.getOffNow()
   public abstract java.util.List<java.lang.String> dev.moon.hotwire.api.BrokenModSearchRun.getQuestion()
   public abstract java.util.List<java.lang.String> dev.moon.hotwire.api.BrokenModSearchRun.getTested()
+  public abstract void dev.moon.hotwire.api.BrokenModSearchRun.allowWorldReopen()
   public abstract void dev.moon.hotwire.api.BrokenModSearchRun.leaveOff()
   public abstract void dev.moon.hotwire.api.BrokenModSearchRun.turnBackOn()
 public static final dev.moon.hotwire.api.BrokenModSearchRun$Outcome

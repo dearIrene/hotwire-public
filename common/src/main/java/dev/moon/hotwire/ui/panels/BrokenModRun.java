@@ -7,8 +7,12 @@ import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.ModScreenGame;
 import dev.moon.hotwire.ui.list.ModCatalog;
 import dev.moon.hotwire.ui.list.ModStatus;
+import dev.moon.hotwire.ui.notices.Notice;
+import dev.moon.hotwire.ui.notices.Notices;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -24,7 +28,7 @@ public final class BrokenModRun implements BrokenModSearchRun {
     public record End(String title, List<Line> lines) {
     }
 
-    private static final int TRIES = 2;
+    private static final int TRIES = 64;
 
     private static final int MOST_NAMED = 6;
     private static @Nullable BrokenModRun current;
@@ -45,6 +49,19 @@ public final class BrokenModRun implements BrokenModSearchRun {
 
     private final Set<String> stuck = new LinkedHashSet<>();
 
+    private final Deque<List<String>> offParts = new ArrayDeque<>();
+
+    private List<String> asked = List.of();
+    private boolean askedOff;
+
+    private boolean worldInTheWay;
+    private boolean askedWithReopen;
+
+    private boolean reopens;
+    private boolean waitsForReopen;
+
+    private boolean questionCameUp;
+
     private BrokenModRun(ModScreenGame game, List<String> mods) {
         this.game = game;
         this.catalog = game.getCatalog();
@@ -57,8 +74,22 @@ public final class BrokenModRun implements BrokenModSearchRun {
     }
 
     public static void end() {
+        BrokenModRun run = current;
         current = null;
+        if (run != null) {
+            run.game.holdCacheFill(false);
+        }
         onChange.run();
+    }
+
+    public static boolean isUnderWay() {
+        BrokenModRun run = current;
+        return run != null && run.phase != Phase.DONE;
+    }
+
+    public static boolean refuseWithNoScreen(String why) {
+        BrokenModRun run = current;
+        return run != null && run.refuse(why);
     }
 
     public static void setOnChange(Runnable told) {
@@ -69,6 +100,10 @@ public final class BrokenModRun implements BrokenModSearchRun {
         BrokenModRun run = current;
         if (run != null) {
             run.checkSwitch();
+            if (run.waitsForReopen) {
+                Notices.show(new Notice(Notice.Kind.ASK, Lang.get("hotwire.find.reopen.title"),
+                        Lang.get("hotwire.find.card_detail"), FindBrokenPanel.CARD));
+            }
         }
     }
 
@@ -129,6 +164,7 @@ public final class BrokenModRun implements BrokenModSearchRun {
         BrokenModRun run = new BrokenModRun(game, plan.tested());
         current = run;
         game.setSearchSetup(run.mods);
+        game.holdCacheFill(true);
         run.switchTo(Phase.SWITCHING);
         onChange.run();
         return run;
@@ -325,6 +361,31 @@ public final class BrokenModRun implements BrokenModSearchRun {
     }
 
     @Override
+    public boolean needsWorldReopen() {
+        return this.waitsForReopen;
+    }
+
+    @Override
+    public void allowWorldReopen() {
+        if (!this.waitsForReopen) {
+            return;
+        }
+        this.waitsForReopen = false;
+        this.reopens = true;
+        this.askedWithReopen = true;
+        this.game.switchWithReopen(this.askedOff, this.asked);
+        onChange.run();
+    }
+
+    void leaveWorldClosed() {
+        if (this.waitsForReopen && this.phase == Phase.RESTORING) {
+            this.waitsForReopen = false;
+            this.arrive();
+            onChange.run();
+        }
+    }
+
+    @Override
     public void turnBackOn() {
         if (this.phase != Phase.DONE || current != this) {
             return;
@@ -339,7 +400,9 @@ public final class BrokenModRun implements BrokenModSearchRun {
     @Override
     public void leaveOff() {
         if (this.phase == Phase.DONE && current == this) {
+            List<String> off = this.leftOff.stream().filter(id -> !this.catalog.isOn(id)).toList();
             end();
+            this.game.keepOff(off);
         }
     }
 
@@ -349,10 +412,11 @@ public final class BrokenModRun implements BrokenModSearchRun {
     }
 
     boolean refuse(String why) {
-        if (this.phase != Phase.SWITCHING) {
+        if (this.phase != Phase.SWITCHING && this.phase != Phase.RESTORING) {
             return false;
         }
         this.refusal = why;
+        this.worldInTheWay = true;
         return true;
     }
 
@@ -369,45 +433,84 @@ public final class BrokenModRun implements BrokenModSearchRun {
 
     private void switchTo(Phase waiting) {
         this.phase = waiting;
+        this.tries = 0;
+        this.questionCameUp = false;
+        this.offParts.clear();
+        this.switchOn();
+    }
+
+    private void switchOn() {
         List<String> toOn = this.findToSwitch(true);
-        List<String> toOff = this.findToSwitch(false);
-        this.tries++;
         if (!toOn.isEmpty()) {
-            this.game.turnOn(toOn);
-        } else if (!toOff.isEmpty()) {
-            this.game.turnOff(toOff);
+            this.ask(false, toOn);
+            return;
+        }
+        if (this.offParts.isEmpty()) {
+            this.offParts.add(this.findToSwitch(false));
+        }
+        while (!this.offParts.isEmpty()) {
+            List<String> part = this.offParts.peek().stream()
+                    .filter(id -> !this.stuck.contains(id) && this.catalog.isOn(id)).toList();
+            if (!part.isEmpty()) {
+                this.ask(true, part);
+                return;
+            }
+            this.offParts.poll();
+        }
+        this.arrive();
+    }
+
+    private void ask(boolean off, List<String> ids) {
+        this.tries++;
+        this.asked = ids;
+        this.askedOff = off;
+        this.worldInTheWay = false;
+        this.askedWithReopen = false;
+        if (off) {
+            this.game.turnOff(ids);
         } else {
-            this.arrive();
+            this.game.turnOn(ids);
         }
     }
 
     private void arrive() {
         if (this.phase == Phase.SWITCHING) {
             this.phase = Phase.ASKING;
-
-            List<String> more = this.search.getOffIfFurther().stream()
-                    .filter(id -> !this.stuck.contains(id) && this.catalog.isOn(id)).toList();
-            if (!more.isEmpty()) {
-                this.game.prepareAhead(more, true);
-            }
+            this.questionCameUp = true;
         } else {
             this.phase = Phase.DONE;
             this.game.setSearchSetup(this.findUnrestored());
+            this.game.holdCacheFill(false);
         }
     }
 
     boolean checkSwitch() {
-        if (this.phase != Phase.SWITCHING && this.phase != Phase.RESTORING) {
+        if ((this.phase != Phase.SWITCHING && this.phase != Phase.RESTORING) || this.waitsForReopen) {
             return false;
         }
         boolean round = this.phase == Phase.SWITCHING;
         this.game.getStayedOn().stream().filter(this.mods::contains).forEach(this.stuck::add);
-        boolean asks = false;
-        if (this.findToSwitch(true).isEmpty() && this.findToSwitch(false).isEmpty()) {
-            this.arrive();
-            asks = round;
-        } else if (this.tries < TRIES && (!round || this.refusal.isEmpty())) {
-            this.switchTo(this.phase);
+        List<String> left = this.asked.stream()
+                .filter(id -> this.catalog.isOn(id) == this.askedOff && !this.stuck.contains(id)).toList();
+        if (left.isEmpty() || left.size() < this.asked.size()) {
+            this.goOn(round);
+        } else if (this.worldInTheWay && !this.askedWithReopen) {
+            if (this.reopens) {
+                this.askedWithReopen = true;
+                this.game.switchWithReopen(this.askedOff, this.asked);
+            } else {
+                this.waitsForReopen = true;
+            }
+        } else if (this.askedOff && this.asked.size() > 1) {
+            this.offParts.poll();
+            int half = this.asked.size() / 2;
+            this.offParts.addFirst(this.asked.subList(half, this.asked.size()));
+            this.offParts.addFirst(this.asked.subList(0, half));
+            this.goOn(round);
+        } else if (this.askedOff) {
+            this.stuck.add(this.asked.getFirst());
+            this.offParts.poll();
+            this.goOn(round);
         } else if (round) {
             this.failed = true;
             this.restore();
@@ -415,7 +518,21 @@ public final class BrokenModRun implements BrokenModSearchRun {
             this.arrive();
         }
         onChange.run();
+
+        boolean asks = this.questionCameUp;
+        this.questionCameUp = false;
         return asks;
+    }
+
+    private void goOn(boolean round) {
+        if (this.tries < TRIES) {
+            this.switchOn();
+        } else if (round) {
+            this.failed = true;
+            this.restore();
+        } else {
+            this.arrive();
+        }
     }
 
     @Override
@@ -424,7 +541,6 @@ public final class BrokenModRun implements BrokenModSearchRun {
             return false;
         }
         this.search.answer(stillThere);
-        this.tries = 0;
         if (!this.search.isDone()) {
             this.switchTo(Phase.SWITCHING);
             onChange.run();
@@ -452,7 +568,7 @@ public final class BrokenModRun implements BrokenModSearchRun {
     }
 
     private void restore() {
-        this.tries = 0;
+        this.waitsForReopen = false;
         this.switchTo(Phase.RESTORING);
     }
 

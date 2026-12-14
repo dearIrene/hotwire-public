@@ -464,6 +464,19 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     }
 
     @Override
+    public void holdCacheFill(boolean held) {
+        JvmParts parts = this.findParts();
+        if (parts != null) {
+            parts.runner().getSwitcher().getFiller().hold(held);
+        }
+    }
+
+    @Override
+    public void keepOff(List<String> ids) {
+        this.disabled.keepOff(ids);
+    }
+
+    @Override
     @SuppressWarnings("FutureReturnValueIgnored")
     public void switchWithReopen(boolean off, List<String> ids) {
         this.switches.switchWithReopen(this.requireSwitching().runner(), off, ids, true);
