@@ -18,6 +18,13 @@ final class SiteWriter {
     private static final int ALIGN = 4;
     private static final int MOST_CODE = 65_535;
 
+    private static final int DEFER_LENGTH = 20;
+    private static final int DEFER_RUNS_AT = 16;
+
+    private static final byte DEFERRED = 1;
+    private static final int ALOAD_0 = 42;
+    private static final int ALOAD_1 = 43;
+
     private static final int MOST_GROWTH = 32;
 
     private static final int MOST_POOL_GROWTH = 512;
@@ -43,6 +50,12 @@ final class SiteWriter {
     private int offField;
     private int hitSite;
     private int gateSite;
+
+    private int deferSite;
+
+    private int objectType;
+
+    private boolean deferred;
 
     private int moved;
 
@@ -108,11 +121,13 @@ final class SiteWriter {
         int attributesAt = planned.getAsInt();
         boolean anyHit = false;
         boolean anyGate = false;
+        boolean anyDefer = false;
         for (int method = 0; method < methods; method++) {
             anyHit |= sites[method] > 0 && gates[method] == 0;
-            anyGate |= gates[method] != 0;
+            anyDefer |= gates[method] == DEFERRED;
+            anyGate |= gates[method] != 0 && gates[method] != DEFERRED;
         }
-        if (!anyHit && !anyGate) {
+        if (!anyHit && !anyGate && !anyDefer) {
             return NO_CODE;
         }
         int most = this.in.length + MOST_POOL_GROWTH + methods * MOST_GROWTH;
@@ -131,7 +146,7 @@ final class SiteWriter {
         }
         System.arraycopy(this.in, 0, this.out, 0, poolEnd);
         this.to = poolEnd;
-        int added = this.writePool(TripwireSites.findHolder(this.mod), anyHit, anyGate);
+        int added = this.writePool(TripwireSites.findHolder(this.mod), anyHit, anyGate, anyDefer);
         if (added > MOST_CODE) {
             return null;
         }
@@ -265,13 +280,14 @@ final class SiteWriter {
     private OptionalInt planMethods(int first, int[] sites, byte[] gates) {
         int at = first;
         for (int method = 0; method < sites.length; method++) {
+            boolean ofAnObject = (this.readShort(at) & Opcodes.ACC_STATIC) == 0;
             int name = this.readShort(at + 2);
             int desc = this.readShort(at + 4);
             int attributes = this.readShort(at + 6);
             at += 8;
             for (int attribute = 0; attribute < attributes; attribute++) {
                 if (this.codeName != 0 && this.readShort(at) == this.codeName
-                        && !this.planCode(at, name, desc, sites, gates, method)) {
+                        && !this.planCode(at, name, desc, sites, gates, method, ofAnObject)) {
                     return OptionalInt.empty();
                 }
                 at += 6 + this.readInt(at + 2);
@@ -280,7 +296,8 @@ final class SiteWriter {
         return OptionalInt.of(at);
     }
 
-    private boolean planCode(int at, int name, int desc, int[] sites, byte[] gates, int method) {
+    private boolean planCode(int at, int name, int desc, int[] sites, byte[] gates, int method,
+            boolean ofAnObject) {
         int length = this.readInt(at + 10);
         int code = at + 14;
         int exceptions = this.readShort(code + length);
@@ -301,7 +318,14 @@ final class SiteWriter {
             return false;
         }
         int site = HIT_LENGTH;
-        if (TripwireSites.isGated(nameText, descText)) {
+
+        if (DueCoroutines.isBody(this.superName, nameText, descText)) {
+            if (!ofAnObject) {
+                return false;
+            }
+            gates[method] = DEFERRED;
+            site = DEFER_LENGTH;
+        } else if (TripwireSites.isGated(nameText, descText)) {
             byte returned = (byte) descText.charAt(descText.indexOf(')') + 1);
             gates[method] = returned;
             site = GATE_LENGTH + (returned == 'V' ? 1 : 2);
@@ -364,7 +388,7 @@ final class SiteWriter {
         return lengths;
     }
 
-    private int writePool(String holder, boolean anyHit, boolean anyGate) {
+    private int writePool(String holder, boolean anyHit, boolean anyGate, boolean anyDefer) {
         int next = this.pool.length;
         this.putText(holder);
         int holderName = next++;
@@ -394,6 +418,18 @@ final class SiteWriter {
             next = this.putCall(next, type, TripwireSites.CALLED ? TripwireSites.GATE : TripwireSites.SKIP, "()Z",
                     this.booleanType);
             this.gateSite = next - 1;
+        }
+        if (anyDefer) {
+            if (TripwireSites.CALLED) {
+                next = this.putCall(next, type, TripwireSites.OFF, "()Z", this.booleanType);
+                this.offField = next - 1;
+            }
+            next = this.putCall(next, type, TripwireSites.DEFER, TripwireSites.DEFER_DESC, 0);
+            this.deferSite = next - 1;
+            this.putText("java/lang/Object");
+            this.writeByte(7);
+            this.writeShort(next++);
+            this.objectType = next++;
         }
         if (this.framesName == 0) {
             this.putText("StackMapTable");
@@ -454,7 +490,8 @@ final class SiteWriter {
         int lengthAt = this.to;
         this.to += 4;
         int stack = this.readShort(at + 6);
-        this.writeShort(Math.max(stack, returned == 'J' || returned == 'D' ? 2 : 1));
+        this.deferred = returned == DEFERRED;
+        this.writeShort(Math.max(stack, this.deferred || returned == 'J' || returned == 'D' ? 2 : 1));
         this.copy(at + 8, 2);
         this.writeInt(length + this.moved);
         this.writeSite(returned);
@@ -489,9 +526,10 @@ final class SiteWriter {
         }
         if (!framed) {
             this.writeShort(this.framesName);
-            this.writeInt(3);
-            this.writeShort(1);
-            this.writeByte(this.moved);
+            this.writeInt(this.deferred ? 7 : 3);
+            this.writeShort(this.deferred ? 2 : 1);
+            this.writeSiteFrame();
+            this.writeByte(this.findStartDelta());
             this.out[countAt] = (byte) ((attributes + 1) >>> 8);
             this.out[countAt + 1] = (byte) (attributes + 1);
         }
@@ -499,6 +537,24 @@ final class SiteWriter {
     }
 
     private void writeSite(byte returned) {
+        if (returned == DEFERRED) {
+            this.writeByte(TripwireSites.CALLED ? Opcodes.INVOKESTATIC : Opcodes.GETSTATIC);
+            this.writeShort(this.offField);
+            this.writeByte(Opcodes.IFEQ);
+            this.writeShort(this.moved - 3);
+            this.writeByte(ALOAD_0);
+            this.writeByte(ALOAD_1);
+            this.writeByte(Opcodes.INVOKESTATIC);
+            this.writeShort(this.deferSite);
+            this.writeByte(Opcodes.DUP);
+            this.writeByte(Opcodes.IFNULL);
+            this.writeShort(4);
+            this.writeByte(Opcodes.ARETURN);
+            this.writeByte(Opcodes.POP);
+            this.writeByte(Opcodes.GOTO);
+            this.writeShort(this.moved - DEFER_RUNS_AT - 1);
+            return;
+        }
         if (!TripwireSites.CALLED) {
             this.writeByte(Opcodes.GETSTATIC);
             this.writeShort(this.offField);
@@ -563,22 +619,37 @@ final class SiteWriter {
         this.to += 4;
         int entries = this.readShort(at + 6);
         int place = at + 8;
+        int ofTheSite = this.deferred ? 1 : 0;
         if (entries == 0) {
-            this.writeShort(1);
-            this.writeByte(this.moved);
+            this.writeShort(1 + ofTheSite);
+            this.writeSiteFrame();
+            this.writeByte(this.findStartDelta());
         } else {
             int first = this.findDelta(place);
             boolean ownFrame = first != 0;
-            this.writeShort(entries + (ownFrame ? 1 : 0));
+            this.writeShort(entries + (ownFrame ? 1 : 0) + ofTheSite);
+            this.writeSiteFrame();
             if (ownFrame) {
-                this.writeByte(this.moved);
+                this.writeByte(this.findStartDelta());
             }
-            place = this.writeFrame(place, ownFrame ? first - 1 : this.moved);
+            place = this.writeFrame(place, ownFrame ? first - 1 : this.findStartDelta());
             for (int entry = 1; entry < entries; entry++) {
                 place = this.writeFrame(place, this.findDelta(place));
             }
         }
         this.patchInt(lengthAt, this.to - lengthAt - 4);
+    }
+
+    private void writeSiteFrame() {
+        if (this.deferred) {
+            this.writeByte(64 + DEFER_RUNS_AT);
+            this.writeByte(7);
+            this.writeShort(this.objectType);
+        }
+    }
+
+    private int findStartDelta() {
+        return this.deferred ? this.moved - DEFER_RUNS_AT - 1 : this.moved;
     }
 
     private int findDelta(int at) {

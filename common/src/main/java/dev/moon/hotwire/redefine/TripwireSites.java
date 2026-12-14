@@ -4,6 +4,7 @@ import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jar.ClassNameSet;
 import dev.moon.hotwire.jar.ModClassTable;
+import dev.moon.hotwire.report.StartTimes;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MutableCallSite;
@@ -186,7 +187,16 @@ public final class TripwireSites {
                 return withSites;
             }
         }
-        return armByRewrite(internalName, classBytes, mod, relinked);
+        if (relinked) {
+            return armByRewrite(internalName, classBytes, mod, true);
+        }
+
+        long began = System.nanoTime();
+        try {
+            return armByRewrite(internalName, classBytes, mod, false);
+        } finally {
+            StartTimes.add("early watcher: mod flags, classes written whole", began);
+        }
     }
 
     static byte @Nullable [] armAgain(String internalName, byte[] classBytes, String mod) {
@@ -374,8 +384,7 @@ public final class TripwireSites {
     }
 
     static boolean isRewriteOnly(@Nullable String superName, Set<String> asked, String name, String desc) {
-        return (isGated(name, desc) && asked.contains(name + desc)) || DueCoroutines.isBody(superName, name, desc)
-                || hasJdkBody(superName, name, desc);
+        return (isGated(name, desc) && asked.contains(name + desc)) || hasJdkBody(superName, name, desc);
     }
 
     private static InsnList makeJdkGate(MethodNode method, String holder, String superName) {
