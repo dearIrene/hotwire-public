@@ -264,7 +264,7 @@ public final class HotwireSettings {
         @Nullable MenuBlur menuBlur = MenuBlur.GAME;
         @Nullable Stars stars = Stars.ON;
         @Nullable CardDetails cardDetails = CardDetails.SHOWN;
-        @Nullable StoreScroll storeScroll = StoreScroll.ENDLESS;
+        @Nullable StoreScroll storeScroll = StoreScroll.PAGES;
         @Nullable AutoFill autoFill = AutoFill.ON;
         @Nullable Developer developer = Developer.OFF;
         @Nullable UpdateChecks updateChecks = UpdateChecks.ON;
@@ -410,7 +410,7 @@ public final class HotwireSettings {
         this.stars = checkKnown(saved.stars, Stars.ON, "stars");
         Palette.useStars(this.stars == Stars.ON);
         this.cardDetails = checkKnown(saved.cardDetails, CardDetails.SHOWN, "cardDetails");
-        this.storeScroll = checkKnown(saved.storeScroll, StoreScroll.ENDLESS, "storeScroll");
+        this.storeScroll = checkKnown(saved.storeScroll, StoreScroll.PAGES, "storeScroll");
         this.autoFill = saved.format < AUTO_FILL_ON_FROM ? AutoFill.ON
                 : checkKnown(saved.autoFill, AutoFill.ON, "autoFill");
         this.developer = checkKnown(saved.developer, Developer.OFF, "developer");
