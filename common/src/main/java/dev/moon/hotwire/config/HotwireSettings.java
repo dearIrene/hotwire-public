@@ -754,11 +754,21 @@ public final class HotwireSettings {
         this.save();
     }
 
+    private volatile @Nullable Thread sessionSave;
+
+    void awaitSessionSaved() throws InterruptedException {
+        Thread saving = this.sessionSave;
+        if (saving != null) {
+            saving.join();
+        }
+    }
+
     public int countSession(int most) {
         int before = this.sessionsUnused;
         if (before < most) {
             this.sessionsUnused = before + 1;
-            this.save();
+
+            this.sessionSave = Thread.ofPlatform().daemon().name("hotwire-settings-save").start(this::save);
         }
         return before;
     }
@@ -1062,7 +1072,7 @@ public final class HotwireSettings {
         }
     }
 
-    private void save() {
+    private synchronized void save() {
         this.saveAnswers();
         SettingsJson saved = new SettingsJson();
         saved.inWorld = this.inWorld;
