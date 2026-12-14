@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.zip.CRC32;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -283,7 +284,18 @@ final class Overrides {
         Function<String, byte @Nullable []> reader = HandlerGuards.originals;
         ShippedMemo now = findMemo(reader);
         Long hash = now == null ? null : now.hashes().get(internalName);
-        return hash != null ? hash : hashOf(internalName, reader.apply(internalName), now);
+        if (hash != null) {
+            return hash;
+        }
+
+        long told = HandlerGuards.originalSums.applyAsLong(internalName);
+        if (told == NO_SUM) {
+            return hashOf(internalName, reader.apply(internalName), now);
+        }
+        if (now != null && told != 0) {
+            now.hashes().put(internalName, told);
+        }
+        return told;
     }
 
     static @Nullable Map<String, Long> beginReads() {
@@ -302,6 +314,13 @@ final class Overrides {
         return reads == null ? Map.of() : reads;
     }
 
+    static final long NO_SUM = -1;
+
+    static long sumOf(long crc, long length) {
+        long sum = (crc << 32) | (length & 0xFFFF_FFFFL);
+        return sum == 0 || sum == NO_SUM ? 1 : sum;
+    }
+
     private static long hashOf(String internalName, byte @Nullable [] bytes, @Nullable ShippedMemo now) {
         if (bytes == null) {
             return 0;
@@ -310,8 +329,9 @@ final class Overrides {
         if (known != null) {
             return known;
         }
-        long hash = CacheKey.of("shipped class 1").add(bytes).build().low();
-        hash = hash == 0 ? 1 : hash;
+        CRC32 crc = new CRC32();
+        crc.update(bytes);
+        long hash = sumOf(crc.getValue(), bytes.length);
         if (now != null) {
             now.hashes().put(internalName, hash);
         }

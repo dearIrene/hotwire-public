@@ -24,6 +24,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
+import java.util.function.ToLongFunction;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Handle;
@@ -111,6 +112,8 @@ public final class HandlerGuards {
 
     static volatile Function<String, byte @Nullable []> originals = name -> null;
 
+    static volatile ToLongFunction<String> originalSums = name -> Overrides.NO_SUM;
+
     static volatile Function<String, Set<String>> overwriters = method -> Set.of();
 
     private record Guard(MethodHandle handler, MethodHandle standIn, boolean ofChunks) {
@@ -152,6 +155,18 @@ public final class HandlerGuards {
 
     public static void readOriginalsWith(Function<String, byte @Nullable []> reader) {
         originals = Overrides.recordReads(SiteInputs.writeAsked(reader));
+    }
+
+    public static void readOriginalSumsWith(ToLongFunction<String> reader) {
+        originalSums = reader;
+    }
+
+    public static long getUnknownSum() {
+        return Overrides.NO_SUM;
+    }
+
+    public static long sumOfShipped(long crc, long length) {
+        return Overrides.sumOf(crc, length);
     }
 
     public static void readOverwritersWith(Function<String, Set<String>> reader) {

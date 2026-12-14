@@ -36,6 +36,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
+import java.net.JarURLConnection;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -50,6 +51,7 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.jar.JarEntry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
@@ -173,6 +175,23 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                 } catch (IOException e) {
                     return null;
                 }
+            });
+
+            HandlerGuards.readOriginalSumsWith(name -> {
+                URL place = game.getResource(name + ".class");
+                if (place == null) {
+                    return 0;
+                }
+                try {
+                    if (place.openConnection() instanceof JarURLConnection inJar) {
+                        JarEntry entry = inJar.getJarEntry();
+                        if (entry != null && entry.getCrc() >= 0 && entry.getSize() >= 0) {
+                            return HandlerGuards.sumOfShipped(entry.getCrc(), entry.getSize());
+                        }
+                    }
+                } catch (IOException | RuntimeException e) {
+                }
+                return HandlerGuards.getUnknownSum();
             });
             ClassFileTransformer watcher = new ClassFileTransformer() {
                 @Override
