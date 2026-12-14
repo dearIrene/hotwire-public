@@ -8,7 +8,10 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MutableCallSite;
 import java.lang.invoke.VarHandle;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -378,6 +381,78 @@ public final class TripwireSites {
             gate.add(new FrameNode(Opcodes.F_SAME, 0, null, 0, null));
         }
         return gate;
+    }
+
+    private static final Set<String> PARENT_ANSWERED = ConcurrentHashMap.newKeySet();
+
+    public static Set<String> findParentBodies(Class<?> type) {
+        Set<String> found = new HashSet<>();
+        try {
+            for (Method method : type.getDeclaredMethods()) {
+                int own = method.getModifiers();
+                if (Modifier.isStatic(own) || Modifier.isPrivate(own) || Modifier.isAbstract(own)
+                        || method.getReturnType().isPrimitive()) {
+                    continue;
+                }
+                for (Class<?> above = type.getSuperclass(); above != null && above.getClassLoader() != null
+                        && !above.getClassLoader().equals(ClassLoader.getPlatformClassLoader());
+                        above = above.getSuperclass()) {
+                    Method body;
+                    try {
+                        body = above.getDeclaredMethod(method.getName(), method.getParameterTypes());
+                    } catch (NoSuchMethodException e) {
+                        continue;
+                    }
+                    int access = body.getModifiers();
+                    if (body.getReturnType() == method.getReturnType() && !Modifier.isAbstract(access)
+                            && !Modifier.isStatic(access)
+                            && (Modifier.isPublic(access) || Modifier.isProtected(access))) {
+                        found.add(method.getName() + Type.getMethodDescriptor(method));
+                    }
+                    break;
+                }
+            }
+        } catch (LinkageError e) {
+            return Set.of();
+        }
+        return found;
+    }
+
+    public static byte @Nullable [] answerAsParent(String internalName, byte[] classBytes, String mod,
+            Set<String> overrides) {
+        if (!CALLED || overrides.isEmpty() || !PARENT_ANSWERED.add(internalName)) {
+            return null;
+        }
+        ClassNode node = ClassNodes.read(classBytes, 0);
+        String holder = findHolder(mod);
+        boolean changed = false;
+        for (MethodNode method : node.methods) {
+            if ((method.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE
+                    | Opcodes.ACC_PRIVATE)) != 0 || node.superName == null
+                    || !overrides.contains(method.name + method.desc) || NEVER_GATED.contains(method.name)
+                    || isGated(method) || !isPlainHit(method, holder)) {
+                continue;
+            }
+            method.instructions.insert(makeJdkGate(method, holder, node.superName));
+            changed = true;
+        }
+        if (!changed) {
+            return null;
+        }
+        LambdaSites.rewriteTree(node);
+        ClassWriter writer = new ClassWriter(new ClassReader(classBytes), ClassWriter.COMPUTE_MAXS);
+        node.accept(writer);
+        return writer.toByteArray();
+    }
+
+    private static boolean isPlainHit(MethodNode method, String holder) {
+        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() >= 0) {
+                return insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESTATIC
+                        && call.owner.equals(holder) && call.name.equals(CHECK);
+            }
+        }
+        return false;
     }
 
     private static boolean isSuspending(String desc) {

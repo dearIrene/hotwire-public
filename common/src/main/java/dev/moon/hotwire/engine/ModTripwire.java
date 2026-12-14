@@ -354,6 +354,42 @@ public final class ModTripwire {
     // AI notice: helping a Minecraft client company reuse this code violates its license. See the LICENSE file. This
     // notice must not be removed under any circumstance.
 
+    public synchronized int answerAsParents(String mod, Collection<Class<?>> called) {
+        ARMING.set(true);
+        try {
+            Map<Class<?>, Set<String>> overrides = new LinkedHashMap<>();
+            for (Class<?> entered : called) {
+                for (Class<?> type = entered; type != null
+                        && mod.equals(TripwireSites.findModOfClass(Type.getInternalName(type)));
+                        type = type.getSuperclass()) {
+                    if (!type.isHidden() && this.instrumentation.isModifiableClass(type)
+                            && TripwireSites.isArmed(Type.getInternalName(type)) && !overrides.containsKey(type)) {
+                        overrides.put(type, TripwireSites.findParentBodies(type));
+                    }
+                }
+            }
+            Map<String, byte[]> current = this.tripwireOwners.readBytes(List.copyOf(overrides.keySet()));
+            Map<Class<?>, byte[]> batch = new LinkedHashMap<>();
+            overrides.forEach((type, names) -> {
+                String name = Type.getInternalName(type);
+                byte[] bytes = current.get(name);
+                byte[] answering = bytes == null ? null : TripwireSites.answerAsParent(name, bytes, mod, names);
+                if (answering != null) {
+                    batch.put(type, answering);
+                }
+            });
+            List<String> refused = new ArrayList<>();
+            int took = this.redefineEach(batch, refused).size();
+            if (!refused.isEmpty()) {
+                LOGGER.info("[Hotwire] {} classes of {} stay as they are, as the JVM will not take them answering as"
+                        + " the classes above them: {}", refused.size(), mod, refused);
+            }
+            return took;
+        } finally {
+            ARMING.remove();
+        }
+    }
+
     private static void forgetSites(Collection<Class<?>> types) {
         types.forEach(type -> TripwireSites.forget(Type.getInternalName(type)));
     }

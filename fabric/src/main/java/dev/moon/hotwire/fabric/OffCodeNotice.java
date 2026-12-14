@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
@@ -126,6 +127,10 @@ final class OffCodeNotice {
         } else if (ran && user != null) {
             LOGGER.info("[Hotwire] {} is off, and {}, which is on, still calls it: {}", mod, user,
                     String.join(" < ", first));
+        } else if (ran && engine.getTripwire().answerAsParents(mod, findEntered(mod, first)) > 0) {
+            LOGGER.info("[Hotwire] {} is off and an object of it is still held and called; it answers as the class"
+                    + " above it from now on: {}", mod, String.join(" < ", first));
+            return;
         } else if (ran && this.comeBackOn(engine, installed, parts, mod, first)) {
             return;
         } else if (ran && parts != null && ((GameClasses) parts.classes()).isReachedFromWorld(mod, first)) {
@@ -192,6 +197,30 @@ final class OffCodeNotice {
         } catch (java.io.IOException | RuntimeException e) {
             return null;
         }
+    }
+
+    private static List<Class<?>> findEntered(String mod, List<String> frames) {
+        List<Class<?>> entered = new ArrayList<>();
+        for (String frame : frames) {
+            int paren = frame.indexOf('(');
+            String method = paren < 0 ? frame : frame.substring(0, paren);
+            int slash = method.lastIndexOf('/');
+            int dot = method.lastIndexOf('.');
+            Class<?> type;
+            try {
+                type = dot <= slash ? null
+                        : Class.forName(method.substring(slash + 1, dot), false, OffCodeNotice.class.getClassLoader());
+            } catch (ClassNotFoundException | LinkageError e) {
+                type = null;
+            }
+            if (type == null || !mod.equals(Owners.findModOrShipper(type))) {
+                break;
+            }
+            if (!entered.contains(type)) {
+                entered.add(type);
+            }
+        }
+        return entered;
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
