@@ -21,6 +21,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -47,12 +48,13 @@ public final class SiteCache {
     private final long code;
     private final Path distrust;
 
-    private volatile @Nullable Thread noting;
+    private static final int NOTERS = Runtime.getRuntime().availableProcessors() / 2;
+    private final List<Thread> noting = new CopyOnWriteArrayList<>();
     @SuppressWarnings("ThreadPriorityCheck")
-    private final ExecutorService notes = Executors.newSingleThreadExecutor(task -> {
+    private final ExecutorService notes = Executors.newFixedThreadPool(Math.max(1, NOTERS), task -> {
         Thread thread = Thread.ofPlatform().daemon().name("hotwire-sites").priority(Thread.MIN_PRIORITY)
                 .unstarted(task);
-        this.noting = thread;
+        this.noting.add(thread);
         return thread;
     });
     private final AtomicInteger given = new AtomicInteger();
@@ -238,6 +240,11 @@ public final class SiteCache {
             }
             StartTimes.add("call sites: notes beside the start", began);
         };
+
+        if (NOTERS < 2) {
+            task.run();
+            return;
+        }
         try {
             this.notes.execute(task);
         } catch (RejectedExecutionException e) {
@@ -280,10 +287,8 @@ public final class SiteCache {
         opened = null;
         active = null;
         cache.notes.shutdown();
-        Thread noting = cache.noting;
-        if (noting != null) {
-            noting.setPriority(Thread.NORM_PRIORITY);
-        }
+
+        cache.noting.forEach(thread -> thread.setPriority(Thread.NORM_PRIORITY));
         try {
             while (!cache.notes.awaitTermination(1, TimeUnit.MINUTES)) {
                 LOGGER.warn("[Hotwire] the notes of the classes given their sites are still being made");
