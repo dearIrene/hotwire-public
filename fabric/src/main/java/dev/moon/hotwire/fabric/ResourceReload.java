@@ -412,7 +412,7 @@ public final class ResourceReload {
             return;
         }
         if (!reload.isDone()) {
-            LOGGER.warn("[Hotwire] the resource reload held the game for {} s; it ends with the game drawing",
+            LOGGER.info("[Hotwire] the resource reload held the game for {} s; it ends with the game drawing",
                     PAUSED_WAIT.toSeconds());
             return;
         }
