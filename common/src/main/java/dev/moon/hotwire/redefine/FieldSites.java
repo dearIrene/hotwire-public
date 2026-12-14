@@ -118,7 +118,7 @@ final class FieldSites {
         original.methods.forEach(method -> methods.add(method.name + method.desc));
         Map<String, String> modOfMixin = new HashMap<>();
         for (String mixin : merged) {
-            String mod = TripwireSites.findModOfClass(mixin.replace('.', '/'));
+            String mod = TripwireSites.findModForSites(mixin.replace('.', '/'));
             if (mod != null) {
                 modOfMixin.put(mixin, mod);
             }
@@ -333,7 +333,7 @@ final class FieldSites {
             if (owner == null || owner.equals(self) || owner.startsWith("[")) {
                 continue;
             }
-            String mod = TripwireSites.findModOfClass(owner);
+            String mod = TripwireSites.findModForSites(owner);
             if (mod == null) {
                 continue;
             }

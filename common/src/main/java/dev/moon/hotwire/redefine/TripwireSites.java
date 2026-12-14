@@ -72,6 +72,8 @@ public final class TripwireSites {
     private static volatile List<ModClassTable.Told> pending = List.of();
     private static volatile ModClassTable classTable = ModClassTable.EMPTY;
 
+    static volatile boolean packed;
+
     private static volatile boolean armedAtLoad = !Flags.NO_ARM_AT_LOAD;
 
     private TripwireSites() {
@@ -121,12 +123,20 @@ public final class TripwireSites {
 
     public static synchronized void packClasses() {
         List<ModClassTable.Told> now = pending;
-        if (now.isEmpty()) {
-            return;
+        if (!now.isEmpty()) {
+            classTable = classTable.makeWith(now);
+            pending = List.of();
         }
+        packed = true;
+    }
 
-        classTable = classTable.makeWith(now);
-        pending = List.of();
+    static @Nullable String findModForSites(String internalName) {
+        boolean told = packed;
+        String mod = findModOfClass(internalName);
+        if (mod == null && !told) {
+            SiteCache.markUnsure();
+        }
+        return mod;
     }
 
     public static boolean isArmedAtLoad() {

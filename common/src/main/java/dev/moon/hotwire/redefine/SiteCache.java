@@ -21,10 +21,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.Nullable;
@@ -41,6 +41,7 @@ public final class SiteCache {
     private static volatile @Nullable CacheStore last;
 
     private static volatile String lastSaid = "";
+    private static final ThreadLocal<Boolean> UNSURE = new ThreadLocal<>();
 
     private final CacheStore store;
     private final CacheKey stamp;
@@ -48,19 +49,23 @@ public final class SiteCache {
     private final long code;
     private final Path distrust;
 
-    private static final int NOTERS = Runtime.getRuntime().availableProcessors() / 2;
+    private static final int NOTERS = Math.max(1, Runtime.getRuntime().availableProcessors() / 2);
+    private static final int WAITING_MOST = 16;
     private final List<Thread> noting = new CopyOnWriteArrayList<>();
+
     @SuppressWarnings("ThreadPriorityCheck")
-    private final ExecutorService notes = Executors.newFixedThreadPool(Math.max(1, NOTERS), task -> {
-        Thread thread = Thread.ofPlatform().daemon().name("hotwire-sites").priority(Thread.MIN_PRIORITY)
-                .unstarted(task);
-        this.noting.add(thread);
-        return thread;
-    });
+    private final ExecutorService notes = new ThreadPoolExecutor(NOTERS, NOTERS, 0, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(WAITING_MOST), task -> {
+                Thread thread = Thread.ofPlatform().daemon().name("hotwire-sites").priority(Thread.MIN_PRIORITY)
+                        .unstarted(task);
+                this.noting.add(thread);
+                return thread;
+            }, (task, pool) -> task.run());
     private final AtomicInteger given = new AtomicInteger();
     private final AtomicInteger byParents = new AtomicInteger();
     private final AtomicInteger restored = new AtomicInteger();
     private final AtomicInteger made = new AtomicInteger();
+    private final AtomicInteger early = new AtomicInteger();
     private final AtomicInteger differing = new AtomicInteger();
     private final AtomicInteger notesDiffering = new AtomicInteger();
 
@@ -86,12 +91,23 @@ public final class SiteCache {
         active = opened;
     }
 
+    static void markUnsure() {
+        UNSURE.set(Boolean.TRUE);
+    }
+
+    static boolean takeUnsure() {
+        boolean unsure = UNSURE.get() != null;
+        UNSURE.remove();
+        return unsure;
+    }
+
     public static byte @Nullable [] rewrite(String internalName, byte[] bytes) {
         SiteInputs.writeMixed(internalName, bytes);
         SiteCache cache = active;
         if (cache == null || !ClassBytes.mentions(bytes, HandlerGuards.MERGED_BYTES)) {
             return HandlerGuards.rewrite(internalName, bytes);
         }
+
         try {
             return cache.find(internalName, bytes);
         } catch (RuntimeException | LinkageError e) {
@@ -142,10 +158,15 @@ public final class SiteCache {
         Map<String, Long> before = Overrides.beginReads();
         byte[] sited;
         Map<String, Long> reads;
+        UNSURE.remove();
         try {
             sited = HandlerGuards.rewriteOrThrow(internalName, bytes, true);
         } finally {
             reads = Overrides.endReads(before);
+        }
+        if (takeUnsure()) {
+            this.early.incrementAndGet();
+            return sited;
         }
 
         long sitesHash = 0;
@@ -223,16 +244,21 @@ public final class SiteCache {
         Runnable task = () -> {
             long began = System.nanoTime();
             try {
-                if (!Arrays.equals(HandlerGuards.rewriteOrThrow(internalName, bytes, true), given)) {
+                UNSURE.remove();
+                byte[] now = HandlerGuards.rewriteOrThrow(internalName, bytes, true);
+
+                if (takeUnsure()) {
+                    this.early.incrementAndGet();
+                } else if (!Arrays.equals(now, given)) {
                     this.markDistrusted(internalName, "they are not the sites made now");
                 } else {
-                    byte[] now = SiteNotes.capture(internalName);
+                    byte[] noted = SiteNotes.capture(internalName);
                     if (stored == null) {
-                        this.store.put(findNotesKey(key), now, null);
-                    } else if (!Arrays.equals(stored, now)) {
+                        this.store.put(findNotesKey(key), noted, null);
+                    } else if (!Arrays.equals(stored, noted)) {
                         this.notesDiffering.incrementAndGet();
                         LOGGER.warn("[Hotwire] {}'s notes from the store are not the notes made now: {}", internalName,
-                                SiteNotes.findDifference(internalName, stored, now));
+                                SiteNotes.findDifference(internalName, stored, noted));
                     }
                 }
             } catch (RuntimeException | LinkageError e) {
@@ -240,16 +266,7 @@ public final class SiteCache {
             }
             StartTimes.add("call sites: notes beside the start", began);
         };
-
-        if (NOTERS < 2) {
-            task.run();
-            return;
-        }
-        try {
-            this.notes.execute(task);
-        } catch (RejectedExecutionException e) {
-            task.run();
-        }
+        this.notes.execute(task);
     }
 
     private void markDistrusted(String internalName, String why) {
@@ -289,16 +306,25 @@ public final class SiteCache {
         cache.notes.shutdown();
 
         cache.noting.forEach(thread -> thread.setPriority(Thread.NORM_PRIORITY));
-        try {
-            while (!cache.notes.awaitTermination(1, TimeUnit.MINUTES)) {
+
+        boolean interrupted = false;
+        while (true) {
+            try {
+                if (cache.notes.awaitTermination(1, TimeUnit.MINUTES)) {
+                    break;
+                }
                 LOGGER.warn("[Hotwire] the notes of the classes given their sites are still being made");
+            } catch (InterruptedException e) {
+                interrupted = true;
             }
-        } catch (InterruptedException e) {
+        }
+        if (interrupted) {
             Thread.currentThread().interrupt();
         }
         Overrides.endStart();
         lastSaid = "call sites: " + cache.given.get() + " classes given theirs (" + cache.byParents.get()
                 + " by their parents, " + cache.restored.get() + " with their notes), " + cache.made.get() + " made, "
+                + cache.early.get() + " before the mods were read, "
                 + cache.differing.get() + " differing" + (Flags.VERIFY_SITE_NOTES ? ", "
                 + cache.notesDiffering.get() + " with other notes" : "");
         StartTimes.mark(lastSaid);
