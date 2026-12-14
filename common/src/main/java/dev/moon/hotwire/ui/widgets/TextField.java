@@ -31,6 +31,7 @@ public final class TextField extends Element {
     private static final int CLEAR = 9;
 
     private final String hint;
+    private @Nullable String shortHint;
     private final Consumer<String> onChange;
     private final Runnable onEnter;
     private final Runnable onEscape;
@@ -84,6 +85,11 @@ public final class TextField extends Element {
 
     public TextField typeToFocus() {
         this.typeToFocus = true;
+        return this;
+    }
+
+    public TextField shortHint(String hint) {
+        this.shortHint = hint;
         return this;
     }
 
@@ -367,7 +373,9 @@ public final class TextField extends Element {
         this.placeCaret(canvas);
         int textY = y + (h - 8) / 2;
         if (this.text.isEmpty() && !this.isTyping()) {
-            String words = canvas.clip(this.hint, Math.max(0, w - 8));
+            String whole = this.shortHint != null && canvas.measureText(this.hint) > w - 8 ? this.shortHint
+                    : this.hint;
+            String words = canvas.clip(whole, Math.max(0, w - 8));
             int hintX = this.typeToFocus ? x + (w - canvas.measureText(words)) / 2 : x + 4;
             canvas.drawText(words, hintX, textY, Colors.fade(Palette.FAINT, alpha));
             return;

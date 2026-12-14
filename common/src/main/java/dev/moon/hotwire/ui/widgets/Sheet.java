@@ -153,6 +153,10 @@ public class Sheet extends Part {
             canvas.fill(x - ring - 1, y - ring, right + ring + 1, bottom + ring + 2,
                     Colors.fade(0xFF000000, in * 0.07f));
         }
+
+        if (Palette.textured) {
+            Palette.backing(canvas, x, y, right, bottom, in);
+        }
         Palette.outlinedFace(canvas, x - 1, y - 1, right + 1, bottom + 1, Palette.PANEL | 0xFF000000, in);
         Shapes.boxOutline(canvas, x - 1, y - 1, right, bottom, Colors.fade(Palette.outline(), in));
         if (!this.compact) {

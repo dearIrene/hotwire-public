@@ -141,7 +141,7 @@ public final class ModsPage implements ProfileMenu.Screen {
         this.ahead = new AheadRequests(game);
         this.withSettings = game.getModsWithSettings();
         this.search = new TextField(Lang.get("hotwire.screen.search_typing"), this::onSearched, this::switchPicked,
-                screen::leave).clearable().typeToFocus();
+                screen::leave).clearable().typeToFocus().shortHint(Lang.get("hotwire.screen.search"));
         this.profiles = new ProfileMenu(store, this, root, this.search, this.show, this.popup,
                 screen::openProfiles);
         this.small = game.isSmallRows();

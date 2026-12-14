@@ -155,7 +155,7 @@ public final class StorePage {
             } else {
                 onEscape.run();
             }
-        }).clearable().typeToFocus();
+        }).clearable().typeToFocus().shortHint(Lang.get("hotwire.screen.search"));
         this.search.setText(model.getWords());
         this.rows = new Rows<StoreModel.Card>(card -> card.hit().projectId(), this::makeRow, ROW, ROW_GAP)
                 .hideMark().across();
