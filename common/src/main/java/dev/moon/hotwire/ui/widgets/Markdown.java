@@ -1,6 +1,5 @@
 package dev.moon.hotwire.ui.widgets;
 
-import dev.moon.hotwire.ui.Lang;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;

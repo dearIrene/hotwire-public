@@ -5,9 +5,11 @@ import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.Colors;
 import dev.moon.hotwire.ui.widgets.EasedValue;
 import dev.moon.hotwire.ui.widgets.Palette;
+import dev.moon.hotwire.ui.widgets.Sparks;
 import dev.moon.hotwire.ui.widgets.Part;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -24,11 +26,17 @@ public final class LoadingScreen extends Part {
     private static final int INSET_X = 20;
     private static final int INSET_Y = 14;
     private static final int ROW = 14;
+
+    private static final int CARD_ONE_WIDE = 320;
+    private static final int CARD_ONE_TALL = 150;
+
+    private static final int CARD_MANY_WIDE = 440;
+    private static final int CARD_MANY_TALL = 240;
     private static final int ICON = 10;
     private static final int COUNT_WIDE = 96;
 
     private static final int BLOCK = 330;
-    private static final int FACE = 0xD80B0912;
+    private static final int FACE = 0xD80A0810;
 
     private static final float BATCH_BASE = 1;
     private static final float FIRST_OFF = 0.06f;
@@ -53,10 +61,11 @@ public final class LoadingScreen extends Part {
     private final EasedValue shown = EasedValue.ofSpeed(14);
     private final EasedValue bar = EasedValue.ofSpeed(8);
     private final EasedValue nameIn = EasedValue.ofSpeed(18);
-    private final EasedValue tailAt = EasedValue.ofSpeed(14);
     private final EasedValue wordsIn = EasedValue.ofSpeed(9);
     private final EasedValue hit = EasedValue.ofSpeed(16);
     private final EasedValue ended = EasedValue.ofSpeed(10);
+    private final Sparks mainSparks = new Sparks();
+    private final Sparks batchSparks = new Sparks();
     private Progress.Snapshot now;
     private boolean wanted;
     private boolean wasRunning;
@@ -154,7 +163,6 @@ public final class LoadingScreen extends Part {
             this.nameIn.snap(0);
         }
         this.nameIn.step(dt);
-        this.tailAt.step(dt);
         String words = now.describe();
         if (!words.equals(this.words)) {
             this.words = words;
@@ -197,7 +205,6 @@ public final class LoadingScreen extends Part {
         this.shortVersions.clear();
         this.name = "";
         this.nameIn.snap(0);
-        this.tailAt.snap(0);
         this.hit.snap(0);
         this.ended.snap(0);
         int count = now.queue().size();
@@ -244,16 +251,28 @@ public final class LoadingScreen extends Part {
         Progress.Snapshot now = this.now;
         canvas.fill(0, 0, this.getWidth(), this.getHeight(), Colors.fade(Palette.SCRIM, in));
         int x = INSET_X;
-        int y = INSET_Y + Math.round((1 - this.shown.getValue()) * RISE);
+        float rise = (1 - this.shown.getValue()) * RISE;
+
+        int y = INSET_Y + (int) Math.floor(rise);
+        canvas.pushShift(0, rise - (int) Math.floor(rise));
         int right = this.getWidth() - INSET_X;
         int bottom = this.getHeight() - INSET_Y;
-        canvas.fill(x - 1, y - 1, right + 1, bottom + 1, Colors.fade(Palette.PANEL_EDGE, in));
-        canvas.fill(x, y, right, bottom, Colors.fade(FACE, in));
         Roll roll = this.roll;
-        if (roll == null || now.queue().size() < 2) {
+        boolean single = roll == null || now.queue().size() < 2;
+        boolean reel = this.progress.isUpdating() && now.at() <= 0 && !this.progress.getReel().isEmpty();
+        if (!reel) {
+            int wide = Math.min(right - x, single ? CARD_ONE_WIDE : CARD_MANY_WIDE);
+            int tall = Math.min(bottom - y, single ? CARD_ONE_TALL : CARD_MANY_TALL);
+            x = (this.getWidth() - wide) / 2;
+            right = x + wide;
+            y = y + (bottom - y - tall) / 2;
+            bottom = y + tall;
+        }
+        Palette.box(canvas, x - 1, y - 1, right + 1, bottom + 1, FACE, Palette.outline(), in);
+        if (roll == null || single) {
             canvas.fillAcross(x, y, right, y + 2, Colors.fade(Palette.ON, in), Colors.fade(Palette.ACCENT, in));
 
-            int scale = bottom - y >= 300 ? 2 : 1;
+            int scale = !reel || bottom - y < 300 ? 1 : 2;
             int wide = Math.min((right - x - 44) / scale, BLOCK);
             int from = x + (right - x - wide * scale) / 2;
             int middle = (y + bottom) / 2;
@@ -261,20 +280,21 @@ public final class LoadingScreen extends Part {
             this.paintMain(canvas, now, from, middle, from + wide, in);
             canvas.popScale();
             this.stopRight = this.stopLeft;
-            if (this.progress.isUpdating() && now.at() <= 0 && !this.progress.getReel().isEmpty()) {
+            if (reel) {
                 this.paintReel(canvas, x + 22, bottom - 72, right - 22, in);
                 if (this.progress.canStop()) {
                     this.paintStop(canvas, (x + right) / 2, bottom - 30, in);
                 }
             }
+            canvas.popShift();
             return;
         }
         float ended = this.ended.getValue();
 
-        canvas.fillAcross(x, y, x + Math.round((right - x) * ended), y + 2, Colors.fade(Palette.ON, in),
-                Colors.fade(Palette.ACCENT, in));
+        canvas.fillAcross(x, y, right, y + 2, Colors.fade(Palette.ON, in), Colors.fade(Palette.ACCENT, in));
         this.paintBatch(canvas, now, roll, x + 22, y, right - 22, bottom, in * (1 - ended));
         this.paintEnd(canvas, now, (x + right) / 2, (y + bottom) / 2, in * ended, ended);
+        canvas.popShift();
     }
 
     private void paintMain(Canvas canvas, Progress.Snapshot now, int left, int middle, int right, float alpha) {
@@ -288,26 +308,23 @@ public final class LoadingScreen extends Part {
         Canvas.Image icon = now.queue().size() == 1 && !now.queue().getFirst().id().isEmpty()
                 ? this.icons.apply(now.queue().getFirst().id()) : null;
         if (icon != null) {
-            float in = this.nameIn.getValue();
-            canvas.drawImage(icon, left, top - 28 + Math.round((1 - in) * (1 - in) * 8), 20, 20, alpha * in);
+            canvas.drawImage(icon, left, top - 28, 20, 20, alpha * this.nameIn.getValue());
         }
         canvas.pushClip(left, top - 2, right, top + 20);
         canvas.pushScale(2, left, top);
         int leadWide = canvas.measureText(lead);
         String name = canvas.clip(this.name, Math.max(0, (right - left) / 2 - leadWide - canvas.measureText(tail)
                 - 6));
-        this.tailAt.to(leadWide + canvas.measureText(name) + 4);
         canvas.drawText(lead, left, top, Colors.fade(Palette.TEXT, alpha));
-        float t = this.nameIn.getValue();
-        canvas.drawText(name, left + leadWide, top + Math.round((1 - t) * (1 - t) * 10),
-                Colors.fade(Palette.ACCENT, alpha * t));
-        canvas.drawText(tail, left + this.tailAt.getRounded(), top, Colors.fade(Palette.TEXT, alpha));
+        canvas.drawText(name, left + leadWide, top, Colors.fade(Palette.ACCENT, alpha * this.nameIn.getValue()));
+        canvas.drawText(tail, left + leadWide + canvas.measureText(name) + 4, top, Colors.fade(Palette.TEXT, alpha));
         canvas.popScale();
         canvas.popClip();
         int barY = top + 34;
         canvas.fill(left, barY, right, barY + 3, Colors.fade(Palette.ON, alpha * 0.22f));
-        canvas.fillAcross(left, barY, left + Math.round((right - left) * this.bar.getValue()), barY + 3,
+        canvas.fillAcross(left, barY, left + (right - left) * this.bar.getValue(), barY + 3,
                 Colors.fade(Palette.ON, alpha), Colors.fade(Palette.ACCENT, alpha));
+        this.mainSparks.paint(canvas, left + (right - left) * this.bar.getValue(), barY, barY + 3, alpha);
         int lineY = barY + 14;
         String far = Math.round(this.bar.getValue() * 100) + "%";
         canvas.drawText(far, right - canvas.measureText(far), lineY, Colors.fade(Palette.DIM, alpha));
@@ -379,27 +396,23 @@ public final class LoadingScreen extends Part {
         Double share = landedAt == 0 ? this.underWay.get(item.file()) : null;
         float pop = landedAt == 0 ? 0 : (float) Math.clamp(1 - (clock - landedAt) / POP_NANOS, 0, 1);
         float lit = 0.45f;
-        int edge = Palette.PANEL_EDGE;
+        int edge = Palette.outline();
         int ink = Palette.DIM;
         if (landedAt != 0) {
             lit = 1;
-            edge = Colors.mix(Colors.mix(Palette.PANEL_EDGE, Palette.ACCENT, 0.55f), Palette.ACCENT, pop);
+            edge = Colors.mix(Colors.mix(Palette.outline(), Palette.ACCENT, 0.55f), Palette.ACCENT, pop);
             ink = Palette.TEXT;
         } else if (share != null) {
             lit = 0.9f;
-            edge = Colors.mix(Palette.PANEL_EDGE, Palette.ON, 0.45f);
+            edge = Colors.mix(Palette.outline(), Palette.ON, 0.45f);
             ink = Palette.TEXT;
         }
-        int y = top - Math.round(pop * pop * 3);
+        int y = top;
+        canvas.pushShift(0, -pop * pop * 3);
         int right = cardX + CARD_WIDE;
         int bottom = y + CARD_TALL;
 
-        canvas.fill(cardX + 1, y + 1, right - 1, bottom - 1, Colors.fade(Palette.HAIRLINE, soft));
-        int line = Colors.fade(edge, soft);
-        canvas.fill(cardX, y, right, y + 1, line);
-        canvas.fill(cardX, bottom - 1, right, bottom, line);
-        canvas.fill(cardX, y + 1, cardX + 1, bottom - 1, line);
-        canvas.fill(right - 1, y + 1, right, bottom - 1, line);
+        Palette.box(canvas, cardX, y, right, bottom, Palette.HAIRLINE, edge, soft);
         if (pop > 0) {
             canvas.fill(cardX + 1, y + 1, right - 1, bottom - 1, Colors.fade(Palette.ACCENT, soft * pop * 0.22f));
         }
@@ -426,9 +439,10 @@ public final class LoadingScreen extends Part {
         if (share != null) {
             int barY = bottom - 3;
             canvas.fill(cardX + 1, barY, right - 1, barY + 2, Colors.fade(Palette.ON, soft * 0.18f));
-            canvas.fillAcross(cardX + 1, barY, cardX + 1 + (int) Math.round((CARD_WIDE - 2) * share), barY + 2,
+            canvas.fillAcross(cardX + 1, barY, cardX + 1 + (float) ((CARD_WIDE - 2) * share), barY + 2,
                     Colors.fade(Palette.ON, soft), Colors.fade(Palette.ACCENT, soft));
         }
+        canvas.popShift();
     }
 
     private void paintStop(Canvas canvas, int centerX, int top, float alpha) {
@@ -463,30 +477,23 @@ public final class LoadingScreen extends Part {
         float hit = this.hit.getValue();
 
         int tint = Colors.mix(Palette.ON, Palette.ACCENT, filled);
-        double each = (right - left - (count - 1.0)) / count;
-        for (int at = 0; at < count; at++) {
-            int from = left + (int) Math.round(at * (each + 1));
-            int to = Math.max(from + 1, left + (int) Math.round(at * (each + 1) + each));
-            boolean dark = at < this.gone;
-            int ink = dark ? Palette.PANEL_EDGE : Colors.mix(Palette.ON, Palette.ACCENT, at / (float) (count - 1));
-            canvas.fill(from, top + (dark ? 14 : 12), to, top + (dark ? 16 : 18), Colors.fade(ink, alpha));
-        }
         int barY = bottom - 22;
         int middle = (top + 18 + barY) / 2;
 
-        int scale = bottom - top >= 300 ? 2 : 1;
-        int wide = Math.min((right - left) / scale, BLOCK);
-        int from = left + (right - left - wide * scale) / 2;
+        float scale = Math.clamp((float) Math.floor(Math.min((right - left) / 200f, (bottom - top) / 120f) * 2) / 2,
+                1, 2);
+        int wide = Math.min((int) ((right - left) / scale), BLOCK);
+        int from = left + Math.round((right - left - wide * scale) / 2);
         int far = from + wide;
         canvas.pushClip(left, top + 24, right, barY - 10);
         canvas.pushScale(scale, from, middle);
         canvas.pushScale(3, from, middle - 12);
-        canvas.drawText(Integer.toString(this.gone), from, middle - 12 + Math.round(hit), Colors.fade(tint, alpha));
+        canvas.drawText(Integer.toString(this.gone), from, middle - 12 + hit, Colors.fade(tint, alpha));
         canvas.popScale();
         canvas.drawText(Lang.get(now.goingOff() ? "hotwire.progress.of_off" : "hotwire.progress.of_on", count), from,
                 middle + 16, Colors.fade(Palette.DIM, alpha));
         int reel = from + COUNT_WIDE;
-        canvas.fill(reel - 8 - Math.round(hit), middle - 3, reel - 6 + Math.round(hit), middle + 11,
+        canvas.fill(reel - 8 - hit, middle - 3, reel - 6 + hit, middle + 11,
                 Colors.fade(tint, alpha));
         String word = Lang.get(now.goingOff() ? "hotwire.screen.off" : "hotwire.screen.on");
         for (int at = 0; at < count; at++) {
@@ -495,15 +502,15 @@ public final class LoadingScreen extends Part {
             if (near <= 0) {
                 continue;
             }
-            int rowY = middle - Math.round(away * ROW);
-            int textX = reel + Math.round(4 * Math.max(0, 1 - Math.abs(away)));
+            float rowY = middle - away * ROW;
+            float textX = reel + 4 * Math.max(0, 1 - Math.abs(away));
             Progress.Entry entry = queue.get(at);
             Canvas.Image icon = entry.id().isEmpty() ? null : this.icons.apply(entry.id());
             if (icon != null && canvas.drawImage(icon, textX, rowY - 1, ICON, ICON, alpha * near)) {
                 textX += ICON + 5;
             }
             boolean went = at < this.gone;
-            String name = canvas.clip(entry.name(), far - textX - canvas.measureText(word) - 8);
+            String name = canvas.clip(entry.name(), (int) (far - textX) - canvas.measureText(word) - 8);
             int ink = at == this.gone ? Palette.TEXT : Palette.DIM;
             canvas.drawText(name, textX, rowY, Colors.fade(went ? Palette.FAINT : ink, alpha * near));
             if (went) {
@@ -512,12 +519,11 @@ public final class LoadingScreen extends Part {
         }
         canvas.popScale();
         canvas.popClip();
-        int reach = left + Math.round((right - left) * filled);
-        int lift = Math.round(2 * hit);
+
+        float reach = left + (right - left) * filled;
         canvas.fill(left, barY, right, barY + 5, Colors.fade(Palette.ON, alpha * 0.22f));
-        canvas.fillAcross(left, barY - lift, reach, barY + 5 + lift, Colors.fade(Palette.ON, alpha),
-                Colors.fade(tint, alpha));
-        canvas.fill(reach - 1, barY - 4 - lift, reach + 1, barY + 9 + lift, Colors.fade(Palette.TEXT, alpha));
+        canvas.fillAcross(left, barY, reach, barY + 5, Colors.fade(Palette.ON, alpha), Colors.fade(tint, alpha));
+        this.batchSparks.paint(canvas, reach, barY, barY + 5, alpha);
         this.paintWorldClosed(canvas, left, top + 26, alpha);
     }
 
@@ -527,8 +533,8 @@ public final class LoadingScreen extends Part {
         }
         String went = Lang.get(now.goingOff() ? "hotwire.progress.batch_off" : "hotwire.progress.batch_on",
                 now.queue().size());
-        String time = Lang.get("hotwire.time.seconds", String.format(java.util.Locale.ROOT, "%.1f", this.took));
-        int y = middle - 14 + Math.round((1 - ended) * 6);
+        String time = Lang.get("hotwire.time.seconds", String.format(Locale.ROOT, "%.1f", this.took));
+        float y = middle - 14 + (1 - ended) * 6;
         int wide = canvas.measureText(went);
         canvas.pushScale(2, centerX - wide, y);
         canvas.drawText(went, centerX - wide, y, Colors.fade(Palette.ACCENT, alpha));

@@ -15,6 +15,9 @@ public class Part extends Element {
     boolean left;
     private @Nullable Press onPress;
 
+    private double dragX;
+    private double dragY;
+
     protected int hugWidth;
     protected int hugHeight;
 
@@ -91,13 +94,28 @@ public class Part extends Element {
         if (this.onPress == null) {
             return super.onClick(px, py, button, modifiers);
         }
+        if (button == 0) {
+            Clicks.play();
+            this.setHeld(true);
+            this.dragX = px;
+            this.dragY = py;
+        }
         this.onPress.press(button, modifiers);
         return true;
     }
 
     @Override
+    public boolean onRelease(double px, double py, int button) {
+        this.setHeld(false);
+        return super.onRelease(px, py, button);
+    }
+
+    @Override
     public boolean onDrag(double px, double py, int button) {
         if (this.onPress != null && button == 0) {
+            this.dragWobble(px - this.dragX, py - this.dragY);
+            this.dragX = px;
+            this.dragY = py;
             this.onPress.drag(px, py);
         }
         return this.onPress != null;

@@ -12,9 +12,6 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 
 public final class UpdateChat {
-    private static final int FROM = Palette.ACCENT_SOFT;
-    private static final int TO = Palette.ACCENT;
-
     private UpdateChat() {
     }
 
@@ -36,7 +33,7 @@ public final class UpdateChat {
         MutableComponent line = Component.empty();
         int last = Math.max(1, text.length() - 1);
         for (int at = 0; at < text.length(); at++) {
-            int color = blend(FROM, TO, (float) at / last);
+            int color = blend(Palette.ACCENT_SOFT, Palette.ACCENT, (float) at / last);
             line.append(Component.literal(String.valueOf(text.charAt(at)))
                     .withStyle(style.withColor(TextColor.fromRgb(color & 0xFFFFFF))));
         }

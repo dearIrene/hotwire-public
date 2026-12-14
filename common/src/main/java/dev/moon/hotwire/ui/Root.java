@@ -4,8 +4,11 @@ import dev.moon.hotwire.ui.panels.DownloadsPanel;
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.Element;
 import dev.moon.hotwire.ui.widgets.FrameClock;
+import dev.moon.hotwire.ui.widgets.Glide;
+import dev.moon.hotwire.ui.widgets.Palette;
 import dev.moon.hotwire.ui.widgets.Scroll;
 import dev.moon.hotwire.ui.widgets.Sheet;
+import dev.moon.hotwire.ui.widgets.TextField;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -54,6 +57,7 @@ public final class Root {
     }
 
     public void resize(int width, int height) {
+        Palette.noteScreen(width, height);
         this.base.setBounds(0, 0, width, height);
         this.menus.setBounds(0, 0, width, height);
         this.modal.setBounds(0, 0, width, height);
@@ -72,6 +76,17 @@ public final class Root {
         this.modal.draw(canvas, 1);
     }
 
+    public void drawGlow(Canvas canvas) {
+        Element.setGlowing(true);
+        try {
+            this.base.draw(canvas, 1);
+            this.menus.draw(canvas, 1);
+            this.modal.draw(canvas, 1);
+        } finally {
+            Element.setGlowing(false);
+        }
+    }
+
     boolean isModalOpen() {
         return isAnyOpen(this.modal);
     }
@@ -81,6 +96,9 @@ public final class Root {
     }
 
     void hover(double x, double y) {
+        Element.noteScreenPointer(x, y);
+        Palette.notePointer((float) (x / Math.max(1, this.base.getWidth())),
+                (float) (y / Math.max(1, this.base.getHeight())));
         List<Element> path = new ArrayList<>();
         if (this.isModalOpen()) {
             this.modal.collectUnder(x, y, path);
@@ -104,6 +122,12 @@ public final class Root {
     }
 
     public boolean click(double x, double y, int button, int modifiers) {
+        boolean taken = this.pressAt(x, y, button, modifiers);
+        TextField.notePress(this.pressed);
+        return taken;
+    }
+
+    private boolean pressAt(double x, double y, int button, int modifiers) {
         this.pressX = x;
         this.pressY = y;
         this.dragY = y;
@@ -120,7 +144,11 @@ public final class Root {
         long began = System.nanoTime();
         this.pressed = this.base.press(x, y, button, modifiers);
 
-        wereOpen.stream().filter(menu -> menu.open() && !menu.isOpenedSince(began)).forEach(Element::dismiss);
+        if (this.pressed == null || !this.pressed.keepsMenus()) {
+            Element pressed = this.pressed;
+            wereOpen.stream().filter(menu -> menu.open() && !menu.isOpenedSince(began) && !menu.isHungFrom(pressed))
+                    .forEach(Element::dismiss);
+        }
         return this.pressed != null;
     }
 
@@ -138,10 +166,18 @@ public final class Root {
         this.dragScrolling = true;
         double moved = y - this.dragY;
         this.dragY = y;
-        return moved != 0 && this.scroll(this.pressX, this.pressY, moved / Scroll.STEP);
+        if (moved == 0) {
+            return false;
+        }
+        boolean[] scrolled = new boolean[1];
+        Glide.duringDrag(() -> scrolled[0] = this.scroll(this.pressX, this.pressY, moved / Scroll.STEP));
+        return scrolled[0];
     }
 
     public boolean release(double x, double y, int button) {
+        if (this.dragScrolling) {
+            Glide.letGo();
+        }
         Element released = this.pressed;
         this.pressed = null;
         return released != null && released.onRelease(x, y, button);
@@ -176,6 +212,11 @@ public final class Root {
     public boolean pressKey(int key, int modifiers) {
         if (this.isModalOpen()) {
             return this.modal.pressKey(key, modifiers);
+        }
+
+        if (key == TextField.ESCAPE && this.isMenuOpen()) {
+            this.menus.getChildren().stream().filter(Element::open).toList().forEach(Element::dismiss);
+            return true;
         }
         if (this.focus != null && this.focus.open() && this.focus.onKey(key, modifiers)) {
             return true;

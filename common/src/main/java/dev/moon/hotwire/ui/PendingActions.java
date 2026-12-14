@@ -24,9 +24,7 @@ final class PendingActions {
                 }
                 case PendingChange.Copied copied -> {
                     this.game.removeCopy(copied.modId());
-                    this.say.accept(copied.name() + " runs until you close the game, and the next launch is"
-                            + " without it:"
-                            + " " + copied.jar() + " was taken out of your mods folder.", false);
+                    this.say.accept(Lang.get("hotwire.pending.copy_removed", copied.name(), copied.jar()), false);
                 }
                 case PendingChange.OffAtStart off -> {
                     this.game.cancelOffAtNextStart(off.modId());
@@ -34,8 +32,8 @@ final class PendingActions {
                 }
                 case PendingChange.Revertable back -> {
                     this.game.revertAtNextStart(back.modId());
-                    this.say.accept(back.name() + " goes back to " + back.oldVersion() + " when you close the game."
-                            + " Cancel it any time from Pending tasks.", false);
+                    this.say.accept(Lang.get("hotwire.pending.reverts_at_close", back.name(), back.oldVersion()),
+                            false);
                 }
             }
         } catch (IOException e) {

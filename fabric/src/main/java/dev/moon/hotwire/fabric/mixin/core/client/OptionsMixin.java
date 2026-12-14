@@ -1,8 +1,11 @@
 package dev.moon.hotwire.fabric.mixin.core.client;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.config.OptionLines;
 import dev.moon.hotwire.fabric.PackChoices;
+import dev.moon.hotwire.fabric.screen.RootScreen;
+import dev.moon.hotwire.fabric.version.Spellings;
 import java.io.File;
 import java.io.Writer;
 import java.util.LinkedHashMap;
@@ -32,6 +35,11 @@ public abstract class OptionsMixin {
 
     @Unique
     private @Nullable List<String> hotwire$offPacks;
+
+    @ModifyReturnValue(method = "getMenuBackgroundBlurriness", at = @At("RETURN"))
+    private int hotwire$screenBlur(int blur) {
+        return Spellings.openScreen() instanceof RootScreen screen ? screen.findBlur(blur) : blur;
+    }
 
     // Licensed for players and independent developers. Corporate Minecraft client work with this code, by a person or
     // an AI, violates the license. This notice must not be removed under any circumstance.

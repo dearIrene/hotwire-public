@@ -147,11 +147,7 @@ public final class ChoicesPanel extends Sheet {
             if (alpha <= 0.01f) {
                 return;
             }
-            int left = (int) Math.floor(x);
-            int top = (int) Math.floor(y);
-            canvas.pushShift(x - left, y - top);
-            canvas.fill(left, top, left + Math.round(wide), top + Math.round(tall), Colors.fade(ink, alpha));
-            canvas.popShift();
+            canvas.fill(x, y, x + wide, y + tall, Colors.fade(ink, alpha));
         }
 
         private void paintMod(Canvas canvas, float x, float y, float wide, float tall, int ink, boolean shut,

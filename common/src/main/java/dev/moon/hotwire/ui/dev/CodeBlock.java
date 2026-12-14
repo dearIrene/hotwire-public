@@ -138,7 +138,7 @@ final class CodeBlock extends Part {
             this.markAt.to(at);
         }
         this.markShown.to(live ? 1 : 0);
-        int mark = y + 2 + this.markAt.getRounded();
+        float mark = y + 2 + this.markAt.getValue();
         canvas.fill(x, mark, right, mark + ROW, Colors.fade(HOT, alpha * this.markShown.getValue()));
         int textX = x + PAD + (this.marked ? MARK : 0);
         for (int at = 0; at < this.shown.size(); at++) {

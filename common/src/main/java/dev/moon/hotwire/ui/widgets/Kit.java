@@ -1,6 +1,8 @@
 package dev.moon.hotwire.ui.widgets;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 import java.util.function.IntConsumer;
@@ -91,8 +93,9 @@ public final class Kit {
             int x = this.getX();
             int y = this.getY();
             float on = this.on.getValue();
-            canvas.fill(x, y, x + SIDE, y + SIDE, Colors.fade(Colors.mix(Palette.PANEL_EDGE, Palette.ON, on), alpha));
-            canvas.fill(x + 1, y + 1, x + SIDE - 1, y + SIDE - 1, Colors.fade(Palette.PANEL, alpha));
+            Palette.box(canvas, x, y, x + SIDE, y + SIDE, Palette.PANEL,
+                    Colors.mix(Colors.mix(Palette.outline(), Palette.ON, this.getHoverGlow() * 0.6f), Palette.ON, on),
+                    alpha);
             canvas.fill(x + 3, y + 3, x + SIDE - 3, y + SIDE - 3, Colors.fade(Palette.ON, alpha * on));
         }
     }
@@ -103,6 +106,22 @@ public final class Kit {
 
     public static Part fit(Element... inner) {
         return new Fit(inner);
+    }
+
+    public static Part when(BooleanSupplier shown, Part inner) {
+        return new When(shown, inner);
+    }
+
+    public static Part balanced(Part left, Part middle, Part right, int gap) {
+        return new Balanced(left, middle, right, gap);
+    }
+
+    public static Part gate(Part inner, BooleanSupplier usable) {
+        return new Gate(inner, usable);
+    }
+
+    public static Part centered(Part inner, Part beside, Drawer... drawers) {
+        return new Centered(inner, beside, List.of(drawers));
     }
 
     public static Drawer drawer(boolean down, Part inner, int size) {
@@ -130,6 +149,7 @@ public final class Kit {
     static final class Meter extends Part {
         private final DoubleSupplier part;
         private final EasedValue shown = EasedValue.ofSpeed(9);
+        private final Sparks sparks = new Sparks();
 
         Meter(DoubleSupplier part) {
             this.part = part;
@@ -147,11 +167,12 @@ public final class Kit {
             int y = this.getY();
             int bottom = y + this.getHeight();
             canvas.fill(x, y, x + this.getWidth(), bottom, Colors.fade(Palette.TRACK, alpha));
-            int filled = Math.round(this.getWidth() * this.shown.getValue());
-            if (filled > 0) {
+            float filled = this.getWidth() * this.shown.getValue();
+            if (filled > 0.01f) {
                 canvas.fillAcross(x, y, x + filled, bottom, Colors.fade(Palette.ON, alpha),
                         Colors.fade(Palette.ACCENT, alpha));
             }
+            this.sparks.paint(canvas, x + filled, y, bottom, alpha);
         }
     }
 
@@ -163,9 +184,15 @@ public final class Kit {
         private static final float GLARE_SPEED = 150;
         private static final int GLARE_REST = 360;
         private static final float GLARE_MOST = 0.16f;
+
+        private static final float BURST_LEAST = 0.8f;
+        private static final float BURST_MORE = 1.6f;
+        private static final int BURSTS = 3;
         private float clock;
         private final DoubleSupplier part;
         private final EasedValue shown = EasedValue.ofSpeed(6);
+        private final Sparks sparks = new Sparks();
+        private final float[] nextBurst = {BURST_LEAST, BURST_LEAST + BURST_MORE / 2, BURST_LEAST + BURST_MORE};
 
         Cells(DoubleSupplier part) {
             this.part = part;
@@ -176,6 +203,24 @@ public final class Kit {
             this.shown.to((float) Math.clamp(this.part.getAsDouble(), 0, 1));
             this.shown.step(dt);
             this.clock += dt;
+            int columns = (this.getWidth() + GAP) / (SIDE + GAP);
+            for (int at = 0; at < BURSTS; at++) {
+                this.nextBurst[at] -= dt;
+                if (this.nextBurst[at] <= 0 && columns > 0) {
+                    this.nextBurst[at] = BURST_LEAST + ThreadLocalRandom.current().nextFloat() * BURST_MORE * BURSTS;
+                    this.burst(columns);
+                }
+            }
+        }
+
+        private void burst(int columns) {
+            ThreadLocalRandom random = ThreadLocalRandom.current();
+
+            int lit = (int) (columns * 2 * this.shown.getValue());
+            int cell = random.nextInt(lit > 0 ? lit : columns * 2);
+            int x = cell / 2 * (SIDE + GAP);
+            int y = cell % 2 * (SIDE + GAP);
+            this.sparks.burst(x + 2, x + SIDE - 2, y, 3 + random.nextInt(5));
         }
 
         @Override
@@ -184,21 +229,25 @@ public final class Kit {
             float lit = columns * 2 * this.shown.getValue();
 
             int reach = this.getWidth() + this.getHeight() + 2 * GLARE;
-            int glare = Math.round(this.clock * GLARE_SPEED % (reach + GLARE_REST)) - GLARE;
+            float glare = this.clock * GLARE_SPEED % (reach + GLARE_REST) - GLARE;
             for (int cell = 0; cell < columns * 2; cell++) {
                 int x = this.getX() + cell / 2 * (SIDE + GAP);
                 int y = this.getY() + cell % 2 * (SIDE + GAP);
                 float on = Math.clamp(lit - cell, 0, 1);
                 int ink = Colors.mix(Palette.TRACK, Colors.mix(Palette.ON, Palette.ACCENT, cell / (columns * 2f)), on);
                 canvas.fill(x, y, x + SIDE, y + SIDE, Colors.fade(ink, alpha));
-                int far = x - this.getX() + y - this.getY() + SIDE - glare;
+                Palette.stars(canvas, x, y, x + SIDE, y + SIDE, alpha);
+                float far = x - this.getX() + y - this.getY() + SIDE - glare;
                 if (on > 0.5f && Math.abs(far) < GLARE + SIDE) {
                     this.paintGlare(canvas, x, y, this.getX() + glare - (y - this.getY()), alpha);
                 }
             }
+            canvas.pushShift(this.getX(), this.getY());
+            this.sparks.paint(canvas, alpha);
+            canvas.popShift();
         }
 
-        private void paintGlare(Canvas canvas, int x, int y, int middle, float alpha) {
+        private void paintGlare(Canvas canvas, int x, int y, float middle, float alpha) {
             int clear = Palette.TEXT & 0x00FFFFFF;
             int most = Colors.fade(Palette.TEXT, alpha * GLARE_MOST);
             canvas.pushClip(x, y, x + SIDE, y + SIDE);
@@ -229,6 +278,7 @@ public final class Kit {
     }
 
     static final class Icon extends Part {
+        private static final int LETTER_TALL = 7;
         private static final int[] TILES = {0xFF2B2447, 0xFF2E3A4F, 0xFF4A2F3F, 0xFF3A2F4F, 0xFF2B4549, 0xFF45352B};
         private final @Nullable String pixels;
         private final @Nullable Supplier<Canvas.@Nullable Image> image;
@@ -263,10 +313,18 @@ public final class Kit {
             if (this.drawn != null && canvas.drawImage(this.drawn, x, y, side, side, alpha)) {
                 return;
             }
-            canvas.fill(x, y, x + side, y + side, Colors.fade(this.tile, alpha));
-            canvas.pushScale(side >= 24 ? 2 : 1, x + side / 2f, y + side / 2f);
-            canvas.drawText(this.letter, x + (side - canvas.measureText(this.letter) + 1) / 2, y + side / 2 - 3,
-                    Colors.fade(this.ink, alpha));
+
+            int top = Colors.fade(this.tile, alpha);
+            int bottom = Colors.fade(Colors.mix(this.tile, 0xFF000000, 0.25f), alpha);
+            Shapes.fill(canvas, x, y, x + side, y + side, top, bottom, bottom, top);
+            float cx = x + side / 2f;
+            float cy = y + side / 2f;
+            canvas.pushScale(side >= 24 ? 2 : 1, cx, cy);
+
+            float letterX = cx - (canvas.measureText(this.letter) - 1) / 2f;
+            float letterY = cy - LETTER_TALL / 2f;
+
+            canvas.drawText(this.letter, letterX, letterY, Colors.fade(this.ink, alpha));
             canvas.popScale();
         }
 

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.ui.widgets;
 
+import java.util.Objects;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
@@ -8,7 +9,6 @@ public class Sheet extends Part {
     private static final float BOX_LAG = 0.18f;
     private static final int MARGIN = 8;
     private static final int SHADOW = 5;
-    private static final int FACE = Palette.PANEL | 0xFF000000;
 
     protected final Text title = Kit.text("");
 
@@ -20,7 +20,8 @@ public class Sheet extends Part {
             .pad(14, 11).cross(Line.Cross.CENTER);
     private final Line foot = Kit.row(this.buttons.grow(1)).pad(14, 9);
 
-    private final Line box = Kit.column(this.head, Kit.column(Kit.scroll(this.body)).pad(14, 12), this.foot);
+    private final Line inside = Kit.column(Kit.scroll(this.body)).pad(14, 12);
+    private final Line box = Kit.column(this.head, this.inside, this.foot);
     private final EasedValue shown = EasedValue.ofSpeed(14);
     private final int width;
     private final @Nullable Runnable onEscape;
@@ -29,6 +30,7 @@ public class Sheet extends Part {
     private boolean refused;
     private int placedAt = -1;
     private int placedIn;
+    private boolean compact;
 
     @SuppressWarnings("this-escape")
     public Sheet(int width, @Nullable Runnable onEscape) {
@@ -73,6 +75,13 @@ public class Sheet extends Part {
         this.mark.show(true);
     }
 
+    protected void compact() {
+        this.compact = true;
+        this.head.show(false);
+        this.foot.show(false);
+        this.inside.pad(6, 6);
+    }
+
     protected void setSub(String words) {
         this.sub.set(words).show(!words.isEmpty());
     }
@@ -87,7 +96,7 @@ public class Sheet extends Part {
     }
 
     protected Push getLead() {
-        return java.util.Objects.requireNonNull(this.lead);
+        return Objects.requireNonNull(this.lead);
     }
 
     public boolean pressPrimary() {
@@ -125,14 +134,18 @@ public class Sheet extends Part {
             int wide = Math.min(this.width, this.getWidth() - 2 * MARGIN);
             this.box.measure(canvas, wide);
             int tall = Math.min(this.box.findHeight(), this.getHeight() - 2 * MARGIN);
-            this.box.lay(canvas, this.getX() + (this.getWidth() - wide) / 2,
-                    this.getY() + (this.getHeight() - tall) / 2, wide, tall);
+            int top = this.compact
+                    ? Math.max(MARGIN, Math.min(this.getHeight() / 5, this.getHeight() - tall - MARGIN))
+                    : (this.getHeight() - tall) / 2;
+            this.box.lay(canvas, this.getX() + (this.getWidth() - wide) / 2, this.getY() + top, wide, tall);
             this.placedAt = findChanges();
             this.placedIn = room;
         }
         float in = alpha * this.findBoxShown();
         int x = this.box.getX();
-        int y = this.box.getY() + Math.round((1 - this.findBoxShown()) * RISE);
+        int y = this.box.getY();
+
+        canvas.pushShift(0, (1 - this.findBoxShown()) * RISE);
         int right = x + this.box.getWidth();
         int bottom = y + this.box.getHeight();
 
@@ -140,21 +153,24 @@ public class Sheet extends Part {
             canvas.fill(x - ring - 1, y - ring, right + ring + 1, bottom + ring + 2,
                     Colors.fade(0xFF000000, in * 0.07f));
         }
-        canvas.fill(x - 1, y - 1, right + 1, bottom + 1, Colors.fade(Palette.PANEL_EDGE, in));
-        canvas.fill(x, y, right, bottom, Colors.fade(FACE, in));
-        int under = y + this.head.getHeight();
-        canvas.fillAcross(x, y, right, under, Colors.fade(this.findTint(), in * 0.16f),
-                Colors.fade(this.findTint(), in * 0.02f));
-        canvas.fill(x, under, right, under + 1, Colors.fade(Palette.PANEL_EDGE, in));
-        int over = bottom - this.foot.getHeight();
-        canvas.fill(x, over, right, bottom, Colors.fade(Palette.HAIRLINE, in));
-        canvas.fill(x, over, right, over + 1, Colors.fade(Palette.PANEL_EDGE, in));
+        Palette.outlinedFace(canvas, x - 1, y - 1, right + 1, bottom + 1, Palette.PANEL | 0xFF000000, in);
+        Shapes.boxOutline(canvas, x - 1, y - 1, right, bottom, Colors.fade(Palette.outline(), in));
+        if (!this.compact) {
+            int under = y + this.head.getHeight();
+            canvas.fillAcross(x, y, right, under, Colors.fade(this.findTint(), in * 0.16f),
+                    Colors.fade(this.findTint(), in * 0.02f));
+            canvas.fill(x, under, right, under + 1, Colors.fade(Palette.PANEL_EDGE, in));
+            int over = bottom - this.foot.getHeight();
+            canvas.fill(x, over, right, bottom, Colors.fade(Palette.HAIRLINE, in));
+            canvas.fill(x, over, right, over + 1, Colors.fade(Palette.PANEL_EDGE, in));
+        }
+        canvas.popShift();
     }
 
     @Override
     protected void paintOver(Canvas canvas, float alpha) {
         int x = this.box.getX();
-        int y = this.box.getY() + Math.round((1 - this.findBoxShown()) * RISE);
+        float y = this.box.getY() + (1 - this.findBoxShown()) * RISE;
         float in = alpha * this.findBoxShown();
         canvas.fillAcross(x, y, x + this.box.getWidth(), y + 2, Colors.fade(this.findTint(), in),
                 Colors.fade(this.refused ? Palette.BAD : Palette.ACCENT, in));
@@ -180,7 +196,8 @@ public class Sheet extends Part {
                 return;
             }
             canvas.fill(x, y, x + SIDE, y + SIDE, Colors.fade(tint, alpha * 0.5f));
-            canvas.fill(x + 1, y + 1, x + SIDE - 1, y + SIDE - 1, Colors.fade(Colors.mix(FACE, tint, 0.16f), alpha));
+            canvas.fill(x + 1, y + 1, x + SIDE - 1, y + SIDE - 1,
+                    Colors.fade(Colors.mix(Palette.PANEL | 0xFF000000, tint, 0.16f), alpha));
             canvas.drawIcon(this.icon, x + (SIDE - SIGN) / 2, y + (SIDE - SIGN) / 2, SIGN, Colors.fade(Colors.mix(tint,
                     Palette.TEXT, 0.4f), alpha));
         }
@@ -201,6 +218,10 @@ public class Sheet extends Part {
 
     @Override
     protected boolean onClick(double px, double py, int button, int modifiers) {
+        if (this.compact && (px < this.box.getX() || px >= this.box.getX() + this.box.getWidth()
+                || py < this.box.getY() || py >= this.box.getY() + this.box.getHeight())) {
+            this.dismiss();
+        }
         return true;
     }
 }

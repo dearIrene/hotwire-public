@@ -42,6 +42,7 @@ public final class Fingerprints {
         }
     }
 
+    @SuppressWarnings("checkstyle:RegexpSinglelineJava")
     private static long read(Object container) {
         String type = container.getClass().getName();
         if (type.startsWith("java.util.ImmutableCollections$")

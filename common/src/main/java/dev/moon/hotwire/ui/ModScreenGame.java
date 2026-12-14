@@ -74,14 +74,45 @@ public interface ModScreenGame {
     default void openStore() {
     }
 
+    default String getHotwireVersion() {
+        return "";
+    }
+
+    default boolean isModsInColumns() {
+        return false;
+    }
+
+    default void setModsInColumns(boolean inColumns) {
+    }
+
+    default boolean isSmallRows() {
+        return false;
+    }
+
+    default boolean isDetailsOnHover() {
+        return false;
+    }
+
+    default boolean isStoreEndless() {
+        return true;
+    }
+
+    default boolean isShowingSides() {
+        return false;
+    }
+
+    default @Nullable String findProjectOf(String id) {
+        return null;
+    }
+
+    default void openVersions(String projectId, String title) {
+    }
+
     default boolean openSettings(String id) {
         return false;
     }
 
     void applyProfile(String name, ProfileStore.ProfilePlan plan);
-
-    default void applyChoices(ProfileStore.ProfilePlan plan) {
-    }
 
     default @Nullable String findJoinedAddress() {
         return null;

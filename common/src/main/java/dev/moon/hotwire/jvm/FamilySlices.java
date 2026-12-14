@@ -6,6 +6,7 @@ public final class FamilySlices {
     private FamilySlices() {
     }
 
+    @SuppressWarnings("checkstyle:RegexpSinglelineJava")
     public static @Nullable String findRunning() {
         try {
             Object slice = Class.forName("dev.moon.hotwire.family.Start").getMethod("findSlice").invoke(null);

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.report;
 
+import com.sun.management.OperatingSystemMXBean;
 import java.io.IOException;
 import java.lang.management.ClassLoadingMXBean;
 import java.lang.management.CompilationMXBean;
@@ -194,7 +195,7 @@ public final class StartTimes {
         ClassLoadingMXBean classes = ManagementFactory.getClassLoadingMXBean();
         out.append(String.format("classes: %d loaded, %d now%n", classes.getTotalLoadedClassCount(),
                 classes.getLoadedClassCount()));
-        if (ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean system) {
+        if (ManagementFactory.getOperatingSystemMXBean() instanceof OperatingSystemMXBean system) {
             out.append(String.format("process CPU: %.1f s; machine load now %.0f%%, free memory %d MB of %d MB%n",
                     system.getProcessCpuTime() / 1e9, Math.max(0, system.getCpuLoad()) * 100,
                     system.getFreeMemorySize() >> 20, system.getTotalMemorySize() >> 20));

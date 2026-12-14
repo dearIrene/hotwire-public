@@ -49,6 +49,10 @@ checkstyle {
     maxWarnings = 0
 }
 
+tasks.withType<Checkstyle>().configureEach {
+    maxHeapSize = "2g"
+}
+
 dependencies {
     "errorprone"("com.google.errorprone:error_prone_core:2.50.0")
     "errorprone"("com.uber.nullaway:nullaway:0.14.1")

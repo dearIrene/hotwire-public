@@ -13,8 +13,11 @@ import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class Lang {
+    private static final Logger LOGGER = LoggerFactory.getLogger(Lang.class);
     private static final String ENGLISH_FILE = "assets/hotwire/lang/en_us.json";
     private static final Pattern BLANK = Pattern.compile("%(?:([1-9][0-9]?)\\$)?([sd%])");
     private static volatile BiFunction<String, @Nullable Object[], @Nullable String> translator = Lang::getEnglish;
@@ -78,8 +81,11 @@ public final class Lang {
                     return Map.copyOf(words);
                 }
             } catch (IOException | RuntimeException e) {
+                LOGGER.debug("[Hotwire] couldn't read the English words from one place: {}", e.toString());
             }
         }
+
+        LOGGER.warn("[Hotwire] couldn't read the English words from anywhere, labels show their keys");
         return Map.of();
     }
 

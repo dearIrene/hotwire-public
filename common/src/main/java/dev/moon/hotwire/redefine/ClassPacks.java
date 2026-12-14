@@ -5,7 +5,6 @@ import dev.moon.hotwire.cache.CacheStore;
 import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.classfile.ClassSlices;
 import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.lang.ref.SoftReference;
 import java.nio.BufferUnderflowException;

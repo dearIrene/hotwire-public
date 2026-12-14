@@ -102,6 +102,11 @@ tasks.named("build") { finalizedBy(collectJar) }
 
 extensions.configure<net.fabricmc.loom.api.LoomGradleExtensionAPI> {
     runConfigs.configureEach { runDir = "../../run" }
+
+    mods.create("hotwire") {
+        sourceSet(sourceSets["main"])
+        sourceSet(common.extensions.getByType<SourceSetContainer>()["main"])
+    }
 }
 
 tasks.named<ProcessResources>("processResources") {

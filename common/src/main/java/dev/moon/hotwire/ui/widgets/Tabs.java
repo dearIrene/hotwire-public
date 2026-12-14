@@ -15,6 +15,10 @@ public final class Tabs extends Part {
     private static final int RAIL_ROOMY = 29;
     private static final int RAIL_WORDED = 26;
     private static final int RAIL_SHORT = 17;
+    private static final int RAIL_BLEED = 3;
+
+    private static final int RAIL_SECTION_GAP = 5;
+    private static final int RAIL_LINE_INSET = 12;
     private static final int ICON = 9;
     private static final int WORD_GAP = 14;
     private static final int BOX_PAD = 8;
@@ -28,6 +32,8 @@ public final class Tabs extends Part {
         private String badge = "";
         private int badgeInk = Palette.ACCENT;
         private boolean active = true;
+
+        private boolean hidden;
         private int labelWidth;
 
         private int at;
@@ -52,6 +58,8 @@ public final class Tabs extends Part {
     private int signTop = 4;
     private int placedOrigin = Integer.MIN_VALUE;
     private int railWidth = RAIL_WIDTH;
+
+    private int sectionLine = -1;
     private int placedSize;
 
     Tabs(Look look, IntConsumer picked) {
@@ -102,6 +110,14 @@ public final class Tabs extends Part {
 
     public void setActive(int index, boolean active) {
         this.tabs.get(index).active = active;
+    }
+
+    public void setHidden(int index, boolean hidden) {
+        Tab tab = this.tabs.get(index);
+        if (tab.hidden != hidden) {
+            tab.hidden = hidden;
+            markChanged();
+        }
     }
 
     public boolean press(int index) {
@@ -158,16 +174,23 @@ public final class Tabs extends Part {
         if (this.look == Look.WORDS) {
             this.placeWords(this.getX(), this.getWidth());
         } else if (this.look == Look.RAIL) {
-            int room = (this.getHeight() - 8) / Math.max(1, this.tabs.size());
+            int shown = (int) this.tabs.stream().filter(tab -> !tab.hidden).count();
+            int lows = (int) this.tabs.stream().filter(tab -> tab.low && !tab.hidden).count();
+            int gap = lows > 0 && lows < shown ? RAIL_SECTION_GAP : 0;
+            int room = (this.getHeight() - gap) / Math.max(1, shown);
             this.worded = room >= RAIL_WORDED;
             this.signTop = room >= RAIL_ROOMY ? 4 : 2;
             int tall = this.worded ? Math.min(RAIL_TALL, room) : RAIL_SHORT;
-            int high = this.getY() + 4;
-            int lows = (int) this.tabs.stream().filter(tab -> tab.low).count();
-            int low = this.getY() + this.getHeight() - 4 - tall * lows;
+
+            int high = this.getY() + Math.max(0, (this.getHeight() - tall * shown - gap) / 2);
+            int low = high + tall * (shown - lows) + gap;
+            this.sectionLine = gap > 0 ? low - gap / 2 - 1 : -1;
             for (Tab tab : this.tabs) {
-                tab.span = tall;
+                tab.span = tab.hidden ? 0 : tall;
                 tab.at = tab.low ? low : high;
+                if (tab.hidden) {
+                    continue;
+                }
                 low += tab.low ? tall : 0;
                 high += tab.low ? 0 : tall;
             }
@@ -221,14 +244,19 @@ public final class Tabs extends Part {
         int y = this.getY();
         int right = x + this.getWidth();
         int bottom = y + this.getHeight();
-        int mark = this.markAt.getRounded();
-        int span = this.markSpan.getRounded();
+        float mark = this.markAt.getValue();
+        float span = this.markSpan.getValue();
         switch (this.look) {
             case RAIL -> {
-                canvas.fill(x, y, right, bottom, Colors.fade(Palette.PANEL, alpha));
+                Palette.face(canvas, x - RAIL_BLEED, y - RAIL_BLEED, right, bottom + RAIL_BLEED, Palette.PANEL, alpha);
                 canvas.fill(right - 1, y, right, bottom, Colors.fade(Palette.PANEL_EDGE, alpha));
                 canvas.fill(x, mark, right - 1, mark + span, Colors.fade(Palette.HAIRLINE, alpha));
                 canvas.fill(x, mark, x + 2, mark + span, Colors.fade(Palette.ACCENT, alpha));
+                if (this.sectionLine >= 0) {
+                    canvas.fill(x + RAIL_LINE_INSET, this.sectionLine, right - 1 - RAIL_LINE_INSET,
+                            this.sectionLine + 1, Colors.fade(Palette.textured ? Palette.outline() : Palette.PANEL_EDGE,
+                            alpha));
+                }
             }
             case WORDS -> {
                 canvas.fill(x, bottom - 1, right, bottom, Colors.fade(Palette.PANEL_EDGE, alpha));
@@ -237,14 +265,19 @@ public final class Tabs extends Part {
                 canvas.fill(mark, under - 2, mark + span, under, Colors.fade(Palette.ACCENT, alpha));
             }
             case BOX -> {
-                canvas.fill(x, y, right, bottom, Colors.fade(Palette.PANEL_EDGE, alpha));
-                canvas.fill(x + 1, y + 1, right - 1, bottom - 1, Colors.fade(Palette.PANEL, alpha));
+                Palette.outlinedFace(canvas, x, y, right, bottom, Palette.PANEL, alpha);
+                Shapes.boxOutline(canvas, x, y, right - 1, bottom - 1, Colors.fade(Palette.outline(), alpha));
                 canvas.fill(mark, y + 1, mark + span, bottom - 1, Colors.fade(Palette.PANEL_EDGE, alpha));
+
+                Palette.stars(canvas, Math.round(mark), y + 1, Math.round(mark + span), bottom - 1, alpha);
                 canvas.fill(mark, bottom - 2, mark + span, bottom - 1, Colors.fade(Palette.ON, alpha));
             }
         }
         for (int i = 0; i < this.tabs.size(); i++) {
             Tab tab = this.tabs.get(i);
+            if (tab.hidden) {
+                continue;
+            }
             int ink = Palette.FAINT;
             if (tab.active) {
                 ink = i == this.chosen ? Palette.TEXT : Colors.mix(Palette.DIM, Palette.TEXT, tab.hover.getValue());
@@ -280,6 +313,7 @@ public final class Tabs extends Part {
     protected boolean onClick(double px, double py, int button) {
         Tab tab = this.findAt(px, py);
         if (button == 0 && tab != null && tab.active) {
+            Clicks.play();
             this.picked.accept(this.tabs.indexOf(tab));
         }
         return true;

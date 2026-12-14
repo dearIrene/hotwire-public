@@ -6,8 +6,6 @@ import dev.moon.hotwire.ui.notices.Notices;
 import dev.moon.hotwire.ui.widgets.Kit;
 import dev.moon.hotwire.ui.widgets.Line;
 import dev.moon.hotwire.ui.widgets.Palette;
-import dev.moon.hotwire.ui.widgets.Part;
-import dev.moon.hotwire.ui.widgets.Scroll;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -18,24 +16,21 @@ import org.jspecify.annotations.Nullable;
 public final class HistoryPage {
     private static final DateTimeFormatter AT = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT);
 
-    public final Part part;
-    private final Line list = Kit.column().gap(12);
-    private final Scroll scroll = Kit.scroll(this.list);
-
-    private final Part none = Kit.column(Kit.space(), Kit.row(Kit.space(),
-            Kit.dim(Lang.get("hotwire.history.none")), Kit.space()), Kit.space()).grow(1);
+    public final Line list = Kit.column().gap(12);
     private final ZoneId zone;
+    private boolean empty = true;
 
     public HistoryPage(ZoneId zone) {
         this.zone = zone;
-        this.part = Kit.column(Kit.row(Kit.text(Lang.get("hotwire.screen.history")).big(), Kit.space(),
-                Kit.dim(Lang.get("hotwire.history.session"))), this.scroll, this.none).pad(12, 10).gap(10);
+    }
+
+    public boolean isEmpty() {
+        return this.empty;
     }
 
     public void set(List<Notices.Told> told, @Nullable String last, Runnable undo) {
         this.list.clear();
-        this.none.show(told.isEmpty() && last == null);
-        this.scroll.show(!told.isEmpty() || last != null);
+        this.empty = told.isEmpty() && last == null;
         if (last != null) {
             this.list.with(Kit.row(Kit.text(Lang.get("hotwire.history.last"), Palette.TEXT), Kit.rule().grow(1))
                     .gap(6));

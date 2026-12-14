@@ -42,7 +42,7 @@ public final class SkippedConstructorCalls {
                 .asCollector(Object[].class, type.parameterCount()).asType(type);
     }
 
-    @SuppressWarnings("UnusedMethod")
+    @SuppressWarnings({"UnusedMethod", "checkstyle:IllegalCatch"})
     private static void record(String mixin, MethodHandle handler, Object[] arguments) {
         if (!isRecorded(mixin, handler, arguments)) {
             try {
@@ -98,6 +98,7 @@ public final class SkippedConstructorCalls {
         return false;
     }
 
+    @SuppressWarnings("checkstyle:IllegalCatch")
     static void replay(Set<String> mixins) {
         for (String mixin : mixins) {
             List<Call> calls = CALLS.remove(mixin);

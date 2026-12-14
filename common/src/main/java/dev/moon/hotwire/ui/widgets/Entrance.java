@@ -4,7 +4,7 @@ public final class Entrance {
     static final float WIRE = 0.66f;
     static final float DROP = 0.58f;
     static final float ROW_GAP = 0.05f;
-    static final float CLOSE = 0.4f;
+    static final float CLOSE = 0.3f;
 
     static final float ROW_IN = 0.22f;
 
@@ -12,7 +12,7 @@ public final class Entrance {
     private static final float ROWS_AT = DROP_AT + DROP * 0.5f;
 
     private static final float FADE = CLOSE * 0.3f;
-    private static final float ROLL = CLOSE * 0.6f;
+    private static final float ROLL = CLOSE * 0.8f;
 
     private long openedAt;
     private long closingAt;
@@ -42,7 +42,7 @@ public final class Entrance {
     }
 
     public boolean isClosed(long now) {
-        return this.closingAt != 0 && this.findSince(this.closingAt, now) >= CLOSE;
+        return this.closingAt != 0 && this.findSince(this.closingAt, now) >= ROLL;
     }
 
     private float findSince(long then, long now) {
@@ -66,6 +66,10 @@ public final class Entrance {
             return 1 - ease(this.findSince(this.closingAt, now) / ROLL);
         }
         return this.openedAt == 0 ? 1 : ease((this.findSince(this.openedAt, now) - DROP_AT) / DROP);
+    }
+
+    public float findStaying(long now) {
+        return this.closingAt == 0 ? 1 : 1 - ease(this.findSince(this.closingAt, now) / ROLL);
     }
 
     public float findShown(long now) {

@@ -81,6 +81,7 @@ public final class HotwireScreen extends RootScreen {
             this.onResized(this.width, this.height);
         }
         float f = this.factor;
+        this.findScreen().setBackdropShown(this.findFade());
         canvas.pushScale(f, 0, 0);
         this.findScreen().drawFrame(canvas, nowNanos, mouseX < 0 ? mouseX : Math.round(mouseX / f),
                 mouseY < 0 ? mouseY : Math.round(mouseY / f));
@@ -89,13 +90,27 @@ public final class HotwireScreen extends RootScreen {
     }
 
     @Override
+    protected void drawGlow(GuiCanvas canvas, int mouseX, int mouseY) {
+        float f = this.factor;
+        canvas.pushScale(f, 0, 0);
+        this.findScreen().drawGlow(canvas, System.nanoTime(), mouseX < 0 ? mouseX : mouseX / f,
+                mouseY < 0 ? mouseY : mouseY / f);
+        canvas.popScale();
+    }
+
+    @Override
     public void onClose() {
         this.findScreen().leave(() -> super.onClose());
     }
 
     @Override
-    protected boolean isBackgroundShown() {
-        return Minecraft.getInstance().level == null;
+    public float findFade() {
+        return super.findFade() * this.findScreen().findStaying(System.nanoTime());
+    }
+
+    @Override
+    protected boolean drawsWorldDarkening() {
+        return false;
     }
 
     @Override

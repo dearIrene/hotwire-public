@@ -3,8 +3,8 @@ package dev.moon.hotwire.ui.panels;
 import dev.moon.hotwire.config.ProfileLooks;
 import dev.moon.hotwire.config.ProfileStore;
 import dev.moon.hotwire.ui.Lang;
-import dev.moon.hotwire.ui.pages.ModsPage;
 import dev.moon.hotwire.ui.pages.ProfileMenu;
+import dev.moon.hotwire.ui.widgets.DoubleClick;
 import dev.moon.hotwire.ui.widgets.Kit;
 import dev.moon.hotwire.ui.widgets.Line;
 import dev.moon.hotwire.ui.widgets.Palette;
@@ -38,8 +38,7 @@ public final class ProfilesPanel extends Sheet {
     private @Nullable String picked;
     private @Nullable String renaming;
     private @Nullable String deleting;
-    private @Nullable String pressed;
-    private long pressedAt;
+    private final DoubleClick clicks = new DoubleClick();
 
     public ProfilesPanel(ProfileStore profiles, ProfileMenu.Screen screen, Supplier<@Nullable String> joined,
             Runnable onClose) {
@@ -155,10 +154,7 @@ public final class ProfilesPanel extends Sheet {
         if (button != 0 || name.equals(this.renaming)) {
             return;
         }
-        long now = System.nanoTime();
-        boolean again = name.equals(this.pressed) && now - this.pressedAt < ModsPage.DOUBLE_NANOS;
-        this.pressed = again ? null : name;
-        this.pressedAt = now;
+        boolean again = this.clicks.isDouble(name);
         this.picked = name;
         this.deleting = null;
         this.renaming = again ? name : null;

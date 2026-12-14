@@ -20,6 +20,9 @@ public final class Line extends Part {
     private int padX;
     private int padY;
     private int face;
+    private boolean backed;
+    private boolean shaded;
+    private boolean seeThrough;
 
     Line(boolean down, Part... parts) {
         this.down = down;
@@ -62,16 +65,44 @@ public final class Line extends Part {
         return this.parts.isEmpty();
     }
 
+    public Line shaded() {
+        this.shaded = true;
+        return this;
+    }
+
+    Line seeThrough() {
+        this.seeThrough = true;
+        return this;
+    }
+
+    @Override
+    protected boolean isSeeThrough() {
+        return this.seeThrough;
+    }
+
     public Line face(int argb) {
         this.face = argb;
         return this;
     }
 
+    public Line backed() {
+        this.backed = true;
+        return this;
+    }
+
     @Override
     protected void paint(Canvas canvas, float alpha) {
+        if (this.shaded && this.getWidth() > 2 * this.padX && this.getHeight() > 2 * this.padY) {
+            Shapes.shadeOverList(canvas, this.getX(), this.getY(), this.getX() + this.getWidth(),
+                    this.getY() + this.getHeight(), alpha);
+        }
         if (this.face != 0) {
-            canvas.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(),
-                    Colors.fade(this.face, alpha));
+            if (this.backed) {
+                Palette.backing(canvas, this.getX(), this.getY(), this.getX() + this.getWidth(),
+                        this.getY() + this.getHeight(), alpha);
+            }
+            Palette.panel(canvas, this.getX(), this.getY(), this.getX() + this.getWidth(),
+                    this.getY() + this.getHeight(), this.face, alpha);
         }
     }
 

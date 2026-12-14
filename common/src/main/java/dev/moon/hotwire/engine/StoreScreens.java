@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
 
 final class StoreScreens {
@@ -70,44 +71,66 @@ final class StoreScreens {
     }
 
     StoreCacheView getCacheView() {
-        return new StoreCacheView() {
-            private static final long SIZES_READ_NANOS = 1_000_000_000L;
-            private Map<String, Long> sizes = Map.of();
-            private long sizesAt;
+        return this.cacheView;
+    }
 
-            @Override
-            public Map<String, Long> getSizes() {
-                long now = System.nanoTime();
-                if (this.sizesAt != 0 && now - this.sizesAt < SIZES_READ_NANOS) {
-                    return this.sizes;
-                }
-                Map<String, Long> out = new HashMap<>();
-                StoreScreens.this.findCache().findSizes().forEach((kind, bytes) -> out.put(
-                        kind.name().toLowerCase(Locale.ROOT), bytes));
-                this.sizes = out;
-                this.sizesAt = now;
-                return out;
+    private final StoreCacheView cacheView = new StoreCacheView() {
+        private static final long SIZES_READ_NANOS = 1_000_000_000L;
+        private volatile Map<String, Long> sizes = Map.of();
+        private volatile long sizesAt;
+        private final AtomicBoolean reading = new AtomicBoolean();
+
+        private volatile int clears;
+
+        @Override
+        public Map<String, Long> getSizes() {
+            if ((this.sizesAt == 0 || System.nanoTime() - this.sizesAt > SIZES_READ_NANOS)
+                    && this.reading.compareAndSet(false, true)) {
+                int seen = this.clears;
+                Thread.ofPlatform().name("hotwire-store-cache-sizes").daemon().start(() -> {
+                    try {
+                        Map<String, Long> out = new HashMap<>();
+                        StoreScreens.this.findCache().findSizes().forEach((kind, bytes) -> out.put(
+                                kind.name().toLowerCase(Locale.ROOT), bytes));
+                        synchronized (this) {
+                            if (this.clears == seen) {
+                                this.sizes = out;
+                                this.sizesAt = System.nanoTime();
+                            }
+                        }
+                    } finally {
+                        this.reading.set(false);
+                    }
+                });
             }
+            return this.sizes;
+        }
 
-            @Override
-            public void clear(@Nullable String kind) {
-                StoreScreens.this.findCache().clear(kind == null ? null
-                        : StoreCache.Kind.valueOf(kind.toUpperCase(Locale.ROOT)));
+        @Override
+        public void clear(@Nullable String kind) {
+            StoreScreens.this.findCache().clear(kind == null ? null
+                    : StoreCache.Kind.valueOf(kind.toUpperCase(Locale.ROOT)));
+
+            synchronized (this) {
+                this.clears++;
+                Map<String, Long> left = new HashMap<>(this.sizes);
+                left.keySet().removeIf(one -> kind == null || one.equals(kind));
+                this.sizes = left;
                 this.sizesAt = 0;
             }
+        }
 
-            @Override
-            public int getLimit() {
-                return CacheLimit.readStore();
-            }
+        @Override
+        public int getLimit() {
+            return CacheLimit.readStore();
+        }
 
-            @Override
-            public void setLimit(int megabytes) {
-                CacheLimit.writeStore(megabytes);
-                StoreScreens.this.findCache().setLimitBytes((long) CacheLimit.readStore() << 20);
-            }
-        };
-    }
+        @Override
+        public void setLimit(int megabytes) {
+            CacheLimit.writeStore(megabytes);
+            StoreScreens.this.findCache().setLimitBytes((long) CacheLimit.readStore() << 20);
+        }
+    };
 
     private StoreCache findCache() {
         ModStore made = this.store;
@@ -130,6 +153,19 @@ final class StoreScreens {
             made.getModel().setWords(words);
         }
         this.openStore(made, back);
+    }
+
+    void openVersionsNow(String projectId, String title, @Nullable Object back) {
+        ModStore made = this.findStore();
+        StoreModel model = made.getModel();
+        if (model.getKind() != ModrinthClient.Kind.MOD) {
+            model.setKind(ModrinthClient.Kind.MOD);
+        }
+        this.openStore(made, back);
+        StorePage shown = this.findShown();
+        if (shown != null) {
+            shown.showVersions(projectId, title);
+        }
     }
 
     void addFromStoreNow(String projectId, String versionId, @Nullable Object back) {

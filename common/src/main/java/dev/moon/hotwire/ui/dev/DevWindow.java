@@ -44,7 +44,6 @@ public final class DevWindow extends Element {
     private static final int NARROW = 400;
     private static final int RISE = 8;
     private static final int SHADOW = 5;
-    private static final int FACE = Palette.PANEL | 0xFF000000;
     private static final float REFRESH_SECONDS = 0.25f;
 
     public static final int PEEK_KEY = 342;
@@ -411,8 +410,8 @@ public final class DevWindow extends Element {
         if (cursor != null) {
             canvas.requestCursor(cursor);
         }
-        y0 += Math.round((1 - this.shown.getValue()) * RISE);
-        y1 += Math.round((1 - this.shown.getValue()) * RISE);
+
+        canvas.pushShift(0, (1 - this.shown.getValue()) * RISE);
         float solid = in * DevCards.getSolid();
 
         for (int ring = 1; ring <= SHADOW; ring++) {
@@ -420,17 +419,18 @@ public final class DevWindow extends Element {
                     Colors.fade(0xFF000000, solid * 0.07f * (SHADOW + 1 - ring)));
         }
         paintEdge(canvas, x0 - 1, y0 - 1, x1 + 1, y1 + 1, Colors.fade(Palette.PANEL_EDGE, in));
-        canvas.fill(x0, y0, x1, y1, Colors.fade(FACE, solid));
+        Palette.face(canvas, x0, y0, x1, y1, Palette.PANEL | 0xFF000000, solid);
         canvas.fillAcross(x0, y0, x1, y0 + TITLE, Colors.fade(Palette.ON, in * 0.14f),
                 Colors.fade(Palette.ON, in * 0.02f));
+        canvas.popShift();
     }
 
     @Override
     protected void paintOver(Canvas canvas, float alpha) {
         float in = alpha * this.shown.getValue();
-        int lift = Math.round((1 - this.shown.getValue()) * RISE);
+        float lift = (1 - this.shown.getValue()) * RISE;
         int x1 = this.getX() + this.getWidth();
-        int y1 = this.getY() + this.getHeight() + lift;
+        float y1 = this.getY() + this.getHeight() + lift;
         canvas.fillAcross(this.getX(), this.getY() + lift, x1, this.getY() + lift + 2, Colors.fade(Palette.ON, in),
                 Colors.fade(Palette.ACCENT, in));
         for (int dot = 0; dot < 3 && !this.frame.isMaximized(); dot++) {

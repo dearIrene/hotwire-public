@@ -15,9 +15,22 @@ public class Element {
     private float alpha = 1;
     private float lift;
     private boolean hovered;
+
+    private final EasedValue hoverGlow = EasedValue.ofSpeed(16);
+    private long glowAt;
+
+    private boolean held;
+    private final EasedValue heldGlow = EasedValue.ofSpeed(25);
+
+    private final Shapes.Wobble wobble = new Shapes.Wobble();
     private boolean focused;
     private double pointerX;
     private double pointerY;
+
+    private static double screenPointerX = -1;
+    private static double screenPointerY = -1;
+
+    private static boolean glowing;
 
     public final <T extends Element> T add(T child) {
         this.children.add(child);
@@ -79,6 +92,10 @@ public class Element {
         return false;
     }
 
+    public boolean isHungFrom(@Nullable Element button) {
+        return false;
+    }
+
     public void setAlpha(float alpha) {
         this.alpha = alpha;
     }
@@ -91,6 +108,30 @@ public class Element {
         this.hovered = hovered;
     }
 
+    protected final float getHoverGlow() {
+        return this.hoverGlow.getValue();
+    }
+
+    final void setHeld(boolean held) {
+        this.held = held;
+    }
+
+    public final float getHeldGlow() {
+        return this.heldGlow.getValue();
+    }
+
+    final void dragWobble(double dx, double dy) {
+        this.wobble.drag(dx, dy);
+    }
+
+    public final float getWobbleX() {
+        return this.wobble.getX();
+    }
+
+    public final float getWobbleY() {
+        return this.wobble.getY();
+    }
+
     public void setPointer(double x, double y) {
         this.pointerX = x;
         this.pointerY = y;
@@ -98,6 +139,27 @@ public class Element {
 
     public void setFocused(boolean focused) {
         this.focused = focused;
+    }
+
+    public static void noteScreenPointer(double x, double y) {
+        screenPointerX = x;
+        screenPointerY = y;
+    }
+
+    public static void setGlowing(boolean now) {
+        glowing = now;
+    }
+
+    static boolean isGlowing() {
+        return glowing;
+    }
+
+    static double getScreenPointerX() {
+        return screenPointerX;
+    }
+
+    static double getScreenPointerY() {
+        return screenPointerY;
     }
 
     public final double getPointerX() {
@@ -122,21 +184,50 @@ public class Element {
         }
     }
 
+    private static float lifted;
+
+    public static int findRestingBottom(Canvas canvas) {
+        return canvas.getBottom() + (int) Math.ceil(lifted);
+    }
+
     public final void draw(Canvas canvas, float parentAlpha) {
         float shown = parentAlpha * this.alpha;
         if (!this.visible || shown <= 0) {
             return;
         }
-        if (this.lift != 0) {
-            canvas.pushShift(0, this.lift);
+        float lift = this.lift;
+        if (lift != 0) {
+            canvas.pushShift(0, lift);
+            lifted += lift;
+        }
+        long now = System.nanoTime();
+
+        float dt = this.glowAt == 0 ? 0 : Math.min(0.1f, (now - this.glowAt) / 1e9f);
+        this.glowAt = now;
+        this.hoverGlow.to(this.hovered ? 1 : 0);
+        this.hoverGlow.step(dt);
+
+        this.held &= this.hovered;
+        this.heldGlow.to(this.held ? 1 : 0);
+        this.heldGlow.step(dt);
+        if (!this.held) {
+            this.wobble.springBack(dt);
+        }
+        boolean wobbling = this.wobble.getX() != 0 || this.wobble.getY() != 0;
+        if (wobbling) {
+            canvas.pushShift(this.wobble.getX(), this.wobble.getY());
         }
         this.paint(canvas, shown);
         for (Element child : this.children) {
             child.draw(canvas, shown);
         }
         this.paintOver(canvas, shown);
-        if (this.lift != 0) {
+        if (wobbling) {
             canvas.popShift();
+        }
+        if (lift != 0) {
+            canvas.popShift();
+            lifted -= lift;
         }
     }
 
@@ -229,14 +320,23 @@ public class Element {
         return this.onTyped(codePoint);
     }
 
+    public boolean keepsMenus() {
+        return false;
+    }
+
     protected boolean takesPointer() {
         return true;
+    }
+
+    protected boolean isSeeThrough() {
+        return false;
     }
 
     public final void collectUnder(double px, double py, List<Element> path) {
         if (!this.open() || !this.takesPointer() || !this.contains(px, py)) {
             return;
         }
+        int self = path.size();
         path.add(this);
         for (int i = this.children.size() - 1; i >= 0; i--) {
             int before = path.size();
@@ -244,6 +344,9 @@ public class Element {
             if (path.size() > before) {
                 return;
             }
+        }
+        if (this.isSeeThrough()) {
+            path.remove(self);
         }
     }
 }

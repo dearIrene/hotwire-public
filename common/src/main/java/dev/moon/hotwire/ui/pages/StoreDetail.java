@@ -3,6 +3,7 @@ package dev.moon.hotwire.ui.pages;
 import dev.moon.hotwire.modrinth.ModrinthClient;
 import dev.moon.hotwire.modrinth.StoreModel;
 import dev.moon.hotwire.ui.Lang;
+import dev.moon.hotwire.ui.widgets.BackArrow;
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.Colors;
 import dev.moon.hotwire.ui.widgets.Drawer;
@@ -91,7 +92,7 @@ public final class StoreDetail {
         this.page = Kit.scroll(this.shownTab);
         this.words.within(this.page);
         Line body = Kit.column(this.header, this.actions, this.tabs, this.page.grow(1)).pad(10, 10).gap(8)
-                .face(Palette.PANEL);
+                .face(Palette.PANEL).backed();
         this.body = new Body(body).grow(1);
         this.part = Kit.drawer(false, Kit.row(Kit.rule().width(1), this.beside.grow(1))
                 .cross(Line.Cross.STRETCH), WIDTH);
@@ -109,7 +110,7 @@ public final class StoreDetail {
         this.header.clear().with(Kit.picture(() -> hit.iconUrl().isEmpty() ? null
                 : this.icons.find(hit.projectId(), hit.iconUrl()), hit.title(), ICON),
                 Kit.column(this.title, this.sub).gap(3).grow(1),
-                Kit.push("×", this::dismiss));
+                new BackArrow(this::dismiss));
         this.showTab(ABOUT);
         this.fill();
         boolean popped = this.model.isGrid();
@@ -150,6 +151,11 @@ public final class StoreDetail {
         this.over.wanted = false;
     }
 
+    void openVersions(ModrinthClient.Hit hit) {
+        this.open(hit);
+        this.showTab(ABOUT + 1);
+    }
+
     private void showTab(int tab) {
         this.tabs.choose(tab);
         this.shownTab.clear().with(tab == ABOUT ? this.about : this.versions);
@@ -171,8 +177,13 @@ public final class StoreDetail {
 
     private void openMenu(Element at, List<Popup.Item> items) {
         Part within = this.bounds.get();
-        this.popup.openAt(at.getPointerX(), at.getPointerY(), within.getX() + within.getWidth(),
-                within.getY() + within.getHeight(), items);
+        int right = within.getX() + within.getWidth();
+        int bottom = within.getY() + within.getHeight();
+        if (at == this.words) {
+            this.popup.openAt(at.getPointerX(), at.getPointerY(), right, bottom, items);
+        } else {
+            this.popup.openBelow(at, right, bottom, items);
+        }
     }
 
     private void askToOpen(Element at, String url) {
@@ -181,7 +192,8 @@ public final class StoreDetail {
             items.add(new Popup.Item(url.substring(from, Math.min(url.length(), from + ADDRESS_LINE)), Palette.DIM,
                     null));
         }
-        items.add(new Popup.Item(Lang.get("hotwire.store.open_link"), Palette.TEXT, () -> this.game.openLink(url)));
+        items.add(new Popup.Item(Lang.get("hotwire.store.open_link"), Palette.TEXT, () -> this.game.openLink(url))
+                .icon("link"));
         this.openMenu(at, items);
     }
 

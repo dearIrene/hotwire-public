@@ -8,9 +8,10 @@ import com.mojang.blaze3d.platform.cursor.CursorTypes;
 *///?}
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.Colors;
-//? if <1.21.6 {
-/*import java.util.Arrays;
-*///?}
+import dev.moon.hotwire.ui.widgets.Palette;
+import dev.moon.hotwire.ui.widgets.Shapes;
+import dev.moon.hotwire.ui.widgets.Starfield;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -33,8 +34,17 @@ import net.minecraft.client.gui.components.PlayerFaceRenderer;
 /*import net.minecraft.client.gui.GuiPipeline;
 *///?} else if >=1.21.6 {
 import net.minecraft.client.renderer.RenderPipelines;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import org.joml.Matrix3x2f;
 //?} else if >=1.21.2 {
 /*import net.minecraft.client.renderer.RenderType;
+*///?}
+//? if >=1.21.6 && <26.1 {
+/*import dev.moon.hotwire.fabric.mixin.core.client.gui.GuiGraphicsAccessor;
 *///?}
 
 public final class GuiCanvas implements Canvas {
@@ -54,6 +64,7 @@ public final class GuiCanvas implements Canvas {
     *///?}
     private final Font font;
     //? if >=1.21.6 {
+    private final Deque<ScreenRectangle> clips = new ArrayDeque<>();
     //?} else {
     /*// The scales pushed so far as one: x times scale plus shift. Before 1.21.6 the scissor takes no pose, so a clip
     private float scale = 1;
@@ -106,9 +117,18 @@ public final class GuiCanvas implements Canvas {
         }
     }
 
-    @SuppressWarnings("ReferenceEquality")
     @Override
     public void drawText(String text, int x, int y, int argb) {
+        this.drawText(text, x, y, argb, true);
+    }
+
+    @Override
+    public void drawTextFlat(String text, int x, int y, int argb) {
+        this.drawText(text, x, y, argb, false);
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private void drawText(String text, int x, int y, int argb, boolean shadow) {
         if (argb >>> 24 < 4 || text.isEmpty()) {
             return;
         }
@@ -119,10 +139,11 @@ public final class GuiCanvas implements Canvas {
         }
         FormattedCharSequence ordered = ORDERED.computeIfAbsent(text,
                 words -> language.getVisualOrder(FormattedText.of(words)));
+
         //? if >=26.1 {
-        this.graphics.text(this.font, ordered, x, y, argb, false);
+        this.graphics.text(this.font, ordered, x, y, argb, shadow);
         //?} else {
-        /*this.graphics.drawString(this.font, ordered, x, y, argb, false);
+        /*this.graphics.drawString(this.font, ordered, x, y, argb, shadow);
         *///?}
     }
 
@@ -166,6 +187,118 @@ public final class GuiCanvas implements Canvas {
         RenderSystem.disableBlend();
         *///?}
     }
+
+    //? if <1.21.6 {
+    /*private static final Identifier BUTTON = Identifier.fromNamespaceAndPath("hotwire", "widget/button");
+    *///?}
+
+    //? if >=1.21.6 {
+    private static final Identifier BUTTON_FILE = Identifier.fromNamespaceAndPath("hotwire",
+            "textures/gui/sprites/widget/button.png");
+    private static final int BUTTON_WIDE = 200;
+    private static final int BUTTON_TALL = 20;
+    private static final int BUTTON_EDGE = 3;
+    //?}
+
+    @Override
+    public void drawButtonTexture(int x, int y, int width, int height, float alpha) {
+        if (alpha <= 0 || width <= 0 || height <= 0) {
+            return;
+        }
+        //? if >=1.21.6 {
+        AbstractTexture image = Minecraft.getInstance().getTextureManager().getTexture(BUTTON_FILE);
+        //? if >=1.21.11 {
+        TextureSetup texture = TextureSetup.singleTexture(image.getTextureView(), image.getSampler());
+        //?} else {
+        /*TextureSetup texture = TextureSetup.singleTexture(image.getTextureView());
+        *///?}
+        Matrix3x2f pose = new Matrix3x2f(this.graphics.pose());
+        ScreenRectangle clip = this.clips.peekLast();
+        var columns = Shapes.nineSlices(width, BUTTON_WIDE, BUTTON_EDGE, BUTTON_WIDE);
+        for (int[] row : Shapes.nineSlices(height, BUTTON_TALL, BUTTON_EDGE, BUTTON_TALL)) {
+            float top = y + row[0];
+            float bottom = top + row[1];
+            for (int[] column : columns) {
+                float left = x + column[0];
+                float right = left + column[1];
+                this.submit(new QuadState(RenderPipelines.GUI_TEXTURED, texture, pose, left, top, right, bottom,
+                        column[2] / (float) BUTTON_WIDE, row[2] / (float) BUTTON_TALL,
+                        (column[2] + column[1]) / (float) BUTTON_WIDE, (row[2] + row[1]) / (float) BUTTON_TALL,
+                        this.tintAt(pose, left, top, alpha), this.tintAt(pose, left, bottom, alpha),
+                        this.tintAt(pose, right, bottom, alpha), this.tintAt(pose, right, top, alpha), clip));
+            }
+        }
+        //?} else {
+        /*// shortcut: before 1.21.6 a piece of a sprite can't be tinted, so the box gets the tint at its middle
+        float u = ((x + width / 2f) * this.scale + this.shiftX) / this.graphics.guiWidth();
+        float v = ((y + height / 2f) * this.scale + this.shiftY) / this.graphics.guiHeight();
+        int argb = Colors.fade(Palette.tintAt(u, v), alpha);
+        *///?}
+        //? if >=1.21.2 && <1.21.6 {
+        /*this.graphics.blitSprite(RenderType::guiTextured, BUTTON, x, y, width, height, argb);
+        *///?} else if <1.21.2 {
+        /*RenderSystem.enableBlend();
+        RenderSystem.setShaderColor((argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                (argb >>> 24) / 255f);
+        this.graphics.blitSprite(BUTTON, x, y, width, height);
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+        RenderSystem.disableBlend();
+        *///?}
+    }
+
+    //? if >=1.21.6 {
+    @Override
+    public void drawStars(int x0, int y0, int x1, int y1, float alpha) {
+        Matrix3x2f pose = this.graphics.pose();
+        float left = pose.m00() * x0 + pose.m20();
+        float top = pose.m11() * y0 + pose.m21();
+        float right = pose.m00() * x1 + pose.m20();
+        float bottom = pose.m11() * y1 + pose.m21();
+        float boxLeft = Math.min(left, right);
+        float boxTop = Math.min(top, bottom);
+        float boxRight = Math.max(left, right);
+        float boxBottom = Math.max(top, bottom);
+        float[][] corners = {new float[64]};
+        int[][] colours = {new int[16]};
+        int[] count = {0};
+        Starfield.paint(boxLeft, boxTop, boxRight, boxBottom, this.getGuiScale(), alpha, (sx0, sy0, sx1, sy1, argb) -> {
+            int at = count[0]++;
+            if (at == colours[0].length) {
+                corners[0] = Arrays.copyOf(corners[0], at * 8);
+                colours[0] = Arrays.copyOf(colours[0], at * 2);
+            }
+            corners[0][at * 4] = sx0;
+            corners[0][at * 4 + 1] = sy0;
+            corners[0][at * 4 + 2] = sx1;
+            corners[0][at * 4 + 3] = sy1;
+            colours[0][at] = argb;
+        });
+        if (count[0] == 0) {
+            return;
+        }
+        ScreenRectangle clip = this.clips.peekLast();
+        int boundsLeft = (int) Math.floor(boxLeft);
+        int boundsTop = (int) Math.floor(boxTop);
+        ScreenRectangle box = new ScreenRectangle(boundsLeft, boundsTop, (int) Math.ceil(boxRight) - boundsLeft,
+                (int) Math.ceil(boxBottom) - boundsTop);
+        this.submit(new StarsState(RenderPipelines.GUI, corners[0], colours[0], count[0], clip,
+                clip != null ? clip.intersection(box) : box));
+    }
+
+    private void submit(StarsState stars) {
+        //? if >=26.1 {
+        this.graphics.guiRenderState.addGuiElement(stars);
+        //?} else {
+        /*((GuiGraphicsAccessor) this.graphics).hotwire$getGuiRenderState().submitGuiElement(stars);
+        *///?}
+    }
+
+    private int tintAt(Matrix3x2f pose, float x, float y, float alpha) {
+        float u = (pose.m00() * x + pose.m20()) / this.graphics.guiWidth();
+        float v = (pose.m11() * y + pose.m21()) / this.graphics.guiHeight();
+        return Colors.fade(Palette.tintAt(u, v), alpha);
+    }
+    //?}
 
     @Override
     public boolean drawFace(UUID player, int x, int y, int side) {
@@ -222,17 +355,86 @@ public final class GuiCanvas implements Canvas {
     @Override
     public void pushClip(int x0, int y0, int x1, int y1) {
         //? if >=1.21.6 {
-        this.graphics.enableScissor(x0, y0, x1, y1);
+        //? if >=26.2 {
+        ExactScissor.enable(this.graphics, x0, y0, x1, y1);
+        ScreenRectangle kept = this.graphics.scissorStack.peek();
+        this.clips.addLast(kept != null ? kept : ScreenRectangle.empty());
         //?} else {
-        /*this.graphics.enableScissor(Math.round(x0 * this.scale + this.shiftX), Math.round(y0 * this.scale
-                + this.shiftY), Math.round(x1 * this.scale + this.shiftX), Math.round(y1 * this.scale + this.shiftY));
+        /*// kept on the screen: the game refuses a scissor reaching past it, as a list running on to the bottom would
+        Matrix3x2f pose = this.graphics.pose();
+        int left = (int) Math.ceil(-pose.m20() / pose.m00());
+        int top = (int) Math.ceil(-pose.m21() / pose.m11());
+        int right = Math.max(left, this.getRight());
+        int bottom = Math.max(top, this.getBottom());
+        x0 = Math.clamp(x0, left, right);
+        y0 = Math.clamp(y0, top, bottom);
+        x1 = Math.clamp(x1, x0, right);
+        y1 = Math.clamp(y1, y0, bottom);
+        this.graphics.enableScissor(x0, y0, x1, y1);
+        ScreenRectangle clip = new ScreenRectangle(x0, y0, x1 - x0, y1 - y0)
+                .transformAxisAligned(this.graphics.pose());
+        ScreenRectangle outer = this.clips.peekLast();
+        if (outer != null) {
+            ScreenRectangle both = outer.intersection(clip);
+            clip = both != null ? both : ScreenRectangle.empty();
+        }
+        this.clips.addLast(clip);
+        *///?}
+        //?} else {
+        /*int wide = this.graphics.guiWidth();
+        int tall = this.graphics.guiHeight();
+        int left = Math.clamp(Math.round(x0 * this.scale + this.shiftX), 0, wide);
+        int top = Math.clamp(Math.round(y0 * this.scale + this.shiftY), 0, tall);
+        this.graphics.enableScissor(left, top, Math.clamp(Math.round(x1 * this.scale + this.shiftX), left, wide),
+                Math.clamp(Math.round(y1 * this.scale + this.shiftY), top, tall));
         *///?}
     }
 
     @Override
     public void popClip() {
         this.graphics.disableScissor();
+        //? if >=1.21.6 {
+        this.clips.pollLast();
+        //?}
     }
+
+    //? if >=1.21.6 {
+    @Override
+    public void fillQuad(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int argb1,
+            int argb2, int argb3, int argb4) {
+        if (((argb1 | argb2 | argb3 | argb4) >>> 24) == 0) {
+            return;
+        }
+        this.submit(new QuadState(RenderPipelines.GUI, new Matrix3x2f(this.graphics.pose()), x1, y1, x2, y2, x3, y3,
+                x4, y4, argb1, argb2, argb3, argb4, this.clips.peekLast()));
+    }
+
+    private void submit(QuadState quad) {
+        //? if >=26.1 {
+        this.graphics.guiRenderState.addGuiElement(quad);
+        //?} else {
+        /*((GuiGraphicsAccessor) this.graphics).hotwire$getGuiRenderState().submitGuiElement(quad);
+        *///?}
+    }
+
+    @Override
+    public void fill(float x0, float y0, float x1, float y1, int argb) {
+        this.fillQuad(x0, y0, x0, y1, x1, y1, x1, y0, argb, argb, argb, argb);
+    }
+
+    @Override
+    public void fillAcross(float x0, float y0, float x1, float y1, int leftArgb, int rightArgb) {
+        this.fillQuad(x0, y0, x0, y1, x1, y1, x1, y0, leftArgb, leftArgb, rightArgb, rightArgb);
+    }
+
+    @Override
+    public void pushScale(float scaleX, float scaleY, float centerX, float centerY) {
+        this.graphics.pose().pushMatrix();
+        this.graphics.pose().translate(centerX, centerY);
+        this.graphics.pose().scale(scaleX, scaleY);
+        this.graphics.pose().translate(-centerX, -centerY);
+    }
+    //?}
 
     @Override
     public void pushScale(float scale, float centerX, float centerY) {
@@ -265,12 +467,39 @@ public final class GuiCanvas implements Canvas {
         //?} else {
         /*this.graphics.pose().pushPose();
         this.graphics.pose().translate(dx, dy, 0);
+        float[] pushed = Arrays.copyOf(this.scales, this.scales.length + 3);
+        pushed[pushed.length - 3] = this.scale;
+        pushed[pushed.length - 2] = this.shiftX;
+        pushed[pushed.length - 1] = this.shiftY;
+        this.scales = pushed;
+        this.shiftX += this.scale * dx;
+        this.shiftY += this.scale * dy;
         *///?}
     }
 
     @Override
     public void popShift() {
         this.popScale();
+    }
+
+    @Override
+    public int getRight() {
+        //? if >=1.21.6 {
+        Matrix3x2f pose = this.graphics.pose();
+        return (int) Math.floor((this.graphics.guiWidth() - pose.m20()) / pose.m00());
+        //?} else {
+        /*return (int) Math.floor((this.graphics.guiWidth() - this.shiftX) / this.scale);
+        *///?}
+    }
+
+    @Override
+    public int getBottom() {
+        //? if >=1.21.6 {
+        Matrix3x2f pose = this.graphics.pose();
+        return (int) Math.floor((this.graphics.guiHeight() - pose.m21()) / pose.m11());
+        //?} else {
+        /*return (int) Math.floor((this.graphics.guiHeight() - this.shiftY) / this.scale);
+        *///?}
     }
 
     @Override

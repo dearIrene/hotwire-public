@@ -33,7 +33,7 @@ public final class Slider extends Part {
     protected void paint(Canvas canvas, float alpha) {
         int x = this.getX();
         int middle = this.getY() + this.getHeight() / 2;
-        int knob = x + Math.round(this.at.getValue() * (this.getWidth() - KNOB));
+        float knob = x + this.at.getValue() * (this.getWidth() - KNOB);
         canvas.fill(x, middle - 1, x + this.getWidth(), middle + 1, Colors.fade(Palette.PANEL_EDGE, alpha));
         canvas.fill(x, middle - 1, knob, middle + 1, Colors.fade(Palette.ON, alpha));
         canvas.fill(knob, this.getY() + 1, knob + KNOB, this.getY() + this.getHeight() - 1,

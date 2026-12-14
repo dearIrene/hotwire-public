@@ -43,6 +43,10 @@ public final class ModListModel {
     }
 
     private static final String HOTWIRE = "hotwire";
+
+    private static final int FUZZY_THRESHOLD = 70;
+    private static final int FUZZY = 4;
+    private static final int FUZZY_LETTERS = 5;
     private final ModCatalog catalog;
     private final Set<String> chosen = new LinkedHashSet<>();
     private final Map<String, Set<String>> broughtIn = new LinkedHashMap<>();
@@ -201,13 +205,23 @@ public final class ModListModel {
     }
 
     public List<String> applyFilter(List<String> relevant) {
-        List<List<String>> byRank = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        List<List<String>> byRank = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(),
+                new ArrayList<>());
+        Map<String, Integer> fuzzy = new HashMap<>();
         for (String id : relevant) {
             int rank = this.isShown(id) ? this.rank(id) : -1;
             if (rank >= 0) {
                 byRank.get(rank).add(id);
+            } else if (this.isShown(id)) {
+                int score = this.scoreFuzzy(id);
+                if (score >= FUZZY_THRESHOLD) {
+                    fuzzy.put(id, score);
+                    byRank.get(FUZZY).add(id);
+                }
             }
         }
+
+        byRank.get(FUZZY).sort(Comparator.comparingInt((String id) -> fuzzy.get(id)).reversed());
         List<String> out = new ArrayList<>();
         byRank.forEach(out::addAll);
 
@@ -240,6 +254,15 @@ public final class ModListModel {
             return 2;
         }
         return this.catalog.getAuthors(id).toLowerCase(Locale.ROOT).contains(this.filter) ? 3 : -1;
+    }
+
+    private int scoreFuzzy(String id) {
+        if (this.filter.length() < FUZZY_LETTERS) {
+            return 0;
+        }
+        int name = FuzzyMatch.scoreName(this.catalog.name(id).toLowerCase(Locale.ROOT), this.filter);
+        int own = FuzzyMatch.scoreName(id.toLowerCase(Locale.ROOT), this.filter);
+        return Math.max(name, own);
     }
 
     public List<String> group(List<String> flat) {

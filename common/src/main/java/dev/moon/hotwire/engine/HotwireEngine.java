@@ -912,11 +912,6 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         }
     }
 
-    @Override
-    public void applyChoices(ProfileStore.ProfilePlan plan) {
-        this.applyPlan(plan, SwitchHistory.Cause.PLAYER, "");
-    }
-
     @SuppressWarnings("FutureReturnValueIgnored")
     private void applyPlan(ProfileStore.ProfilePlan plan, SwitchHistory.Cause cause, String by) {
         this.runPlan(plan, cause, by);
@@ -1340,6 +1335,56 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     @Override
     public void openStore() {
         this.stores.openStoreNow("", this.under);
+    }
+
+    @Override
+    public String getHotwireVersion() {
+        return LoadedMods.findVersion(GameNames.HOTWIRE, "");
+    }
+
+    @Override
+    public boolean isModsInColumns() {
+        return this.settings.isModsInColumns();
+    }
+
+    @Override
+    public void setModsInColumns(boolean inColumns) {
+        this.settings.setModsInColumns(inColumns);
+    }
+
+    @Override
+    public boolean isSmallRows() {
+        return this.settings.isSmallRows();
+    }
+
+    @Override
+    public boolean isDetailsOnHover() {
+        return this.settings.isDetailsOnHover();
+    }
+
+    @Override
+    public boolean isStoreEndless() {
+        return this.settings.isStoreEndless();
+    }
+
+    @Override
+    public boolean isShowingSides() {
+        return this.settings.isSideBadgesOn();
+    }
+
+    @Override
+    public @Nullable String findProjectOf(String id) {
+        String project = this.storeJars.getCheck().findProjectById().get(id);
+        if (project != null) {
+            return project;
+        }
+        return this.storeJars.getCheck().getIdByProject().entrySet().stream()
+                .filter(entry -> entry.getValue().equals(id)).map(Map.Entry::getKey).findFirst().orElse(null);
+    }
+
+    @Override
+    public void openVersions(String projectId, String title) {
+        this.stores.openVersionsNow(projectId, title, this.under);
     }
 
     public void openStoreNow(String words) {

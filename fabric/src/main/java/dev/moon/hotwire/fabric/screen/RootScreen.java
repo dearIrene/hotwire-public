@@ -1,10 +1,17 @@
 package dev.moon.hotwire.fabric.screen;
 
+import dev.moon.hotwire.engine.HotwireEngine;
+import dev.moon.hotwire.fabric.HotwireClient;
+import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.ui.Root;
+import net.minecraft.client.gui.screens.TitleScreen;
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
+//? if >=1.21.6 {
+import net.minecraft.client.renderer.RenderPipelines;
+//?}
 //? if >=26.1 {
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 //?} else {
@@ -38,10 +45,45 @@ public abstract class RootScreen extends Screen {
 
     private static volatile BooleanSupplier pausing = () -> false;
 
+    private static final float FADE_SPEED = 8;
+
     private boolean drawn;
+
+    @SuppressWarnings("UnusedVariable")
+    private int glowX = -1;
+    @SuppressWarnings("UnusedVariable")
+    private int glowY = -1;
+
+    private final boolean fadesIn;
+    private long fadeFrom;
 
     protected RootScreen(String title) {
         super(Component.literal(title));
+        Screen before = Spellings.openScreen();
+        this.fadesIn = before == null || before instanceof TitleScreen;
+    }
+
+    public float findFade() {
+        if (!this.fadesIn) {
+            return 1;
+        }
+        long now = System.nanoTime();
+        if (this.fadeFrom == 0) {
+            this.fadeFrom = now;
+        }
+        float shown = 1 - (float) Math.exp(-FADE_SPEED * (now - this.fadeFrom) / 1e9);
+        return shown > 0.995f ? 1 : shown;
+    }
+
+    public int findBlur(int game) {
+        HotwireEngine engine = HotwireClient.findEngine();
+        int radius = engine == null ? game : engine.getSettings().findMenuBlur(game);
+        return Math.round(radius * this.findFade());
+    }
+
+    @SuppressWarnings("UnusedMethod")
+    private int findBackgroundTint() {
+        return Math.round(this.findFade() * 255) << 24 | 0xFFFFFF;
     }
 
     protected abstract Root getRoot();
@@ -54,6 +96,9 @@ public abstract class RootScreen extends Screen {
     }
 
     protected abstract void drawFrame(GuiCanvas canvas, long nowNanos, int mouseX, int mouseY);
+
+    protected void drawGlow(GuiCanvas canvas, int mouseX, int mouseY) {
+    }
 
     protected abstract void onResized(int width, int height);
 
@@ -124,8 +169,32 @@ public abstract class RootScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (this.isBackgroundShown()) {
+            this.glowX = mouseX;
+            this.glowY = mouseY;
             super.extractBackground(graphics, mouseX, mouseY, partialTick);
         }
+    }
+
+    @Override
+    protected void extractMenuBackground(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+        if (this.minecraft.level != null) {
+            if (this.drawsWorldDarkening()) {
+                super.extractMenuBackground(graphics, x, y, width, height);
+            }
+            return;
+        }
+        graphics.blit(RenderPipelines.GUI_TEXTURED, MENU_BACKGROUND, x, y, 0, 0, width, height, 32, 32,
+                this.findBackgroundTint());
+    }
+
+    @Override
+    protected void extractBlurredBackground(GuiGraphicsExtractor graphics) {
+        if (this.minecraft.options.getMenuBackgroundBlurriness() >= 1) {
+            graphics.nextStratum();
+            this.drawGlow(new GuiCanvas(graphics, this.font), this.glowX, this.glowY);
+            graphics.nextStratum();
+        }
+        super.extractBlurredBackground(graphics);
     }
     //?} else {
     /*// Hotwire's own frame alone, drawn while a switch holds the game (HoldFrame): no other mod's screen hooks run.
@@ -143,12 +212,42 @@ public abstract class RootScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (this.isBackgroundShown()) {
+            this.glowX = mouseX;
+            this.glowY = mouseY;
             super.renderBackground(graphics, mouseX, mouseY, partialTick);
         }
     }
     *///?}
+    //? if >=1.21.6 && <26.1 {
+    /*@Override
+    protected void renderMenuBackground(GuiGraphics graphics, int x, int y, int width, int height) {
+        if (this.minecraft.level != null) {
+            if (this.drawsWorldDarkening()) {
+                super.renderMenuBackground(graphics, x, y, width, height);
+            }
+            return;
+        }
+        graphics.blit(RenderPipelines.GUI_TEXTURED, MENU_BACKGROUND, x, y, 0, 0, width, height, 32, 32,
+                this.findBackgroundTint());
+    }
+
+    @Override
+    protected void renderBlurredBackground(GuiGraphics graphics) {
+        if (this.minecraft.options.getMenuBackgroundBlurriness() >= 1) {
+            graphics.nextStratum();
+            this.drawGlow(new GuiCanvas(graphics, this.font), this.glowX, this.glowY);
+            graphics.nextStratum();
+        }
+        super.renderBlurredBackground(graphics);
+    }
+    *///?}
 
     protected boolean isBackgroundShown() {
+        return true;
+    }
+
+    @SuppressWarnings("UnusedMethod")
+    protected boolean drawsWorldDarkening() {
         return true;
     }
 

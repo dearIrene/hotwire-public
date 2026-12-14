@@ -530,6 +530,7 @@ final class FieldSites {
         }
     }
 
+    @SuppressWarnings("checkstyle:IllegalCatch")
     private static void giveSetUp(String mixin, Init init, List<Object> made) {
         int failed = 0;
         for (Object object : made) {
@@ -546,7 +547,7 @@ final class FieldSites {
                 init.className(), mixin, failed);
     }
 
-    @SuppressWarnings("UnusedMethod")
+    @SuppressWarnings({"UnusedMethod", "checkstyle:IllegalCatch"})
     private static void onMadeOff(Object made, String className, String mixin, MethodHandle setUp) {
         if (OffWindowObjects.onMadeWhile(made, className, () -> HandlerGuards.isOff(mixin),
                 () -> hasOtherOff(className, mixin))) {

@@ -131,6 +131,10 @@ public final class StoreModel implements AutoCloseable {
         return this.total;
     }
 
+    public boolean isSearching() {
+        return this.searchPending || this.loading;
+    }
+
     public boolean isLoading() {
         return this.loading;
     }
@@ -237,7 +241,22 @@ public final class StoreModel implements AutoCloseable {
             return;
         }
         this.cards = List.of();
-        this.ask(page * PAGE);
+        this.ask(page * PAGE, List.of());
+    }
+
+    public void showMore() {
+        if (this.loading || this.failure != null || this.page + 1 >= this.countPages()) {
+            return;
+        }
+
+        int next = this.page + 1;
+        this.page = next;
+        this.ask(next * PAGE, this.cards);
+    }
+
+    public void retryMore() {
+        this.failure = null;
+        this.showMore();
     }
 
     private void searchFresh() {
@@ -260,17 +279,21 @@ public final class StoreModel implements AutoCloseable {
         }
         this.cards = List.of();
         this.total = 0;
-        this.ask(0);
+        this.ask(0, List.of());
     }
 
-    private void show(ModrinthClient.Search found, ModrinthClient.Kind kind, String words, String category) {
-        List<Card> next = new ArrayList<>();
+    private void show(ModrinthClient.Search found, ModrinthClient.Kind kind, String words, String category,
+            List<Card> before) {
+        List<Card> next = new ArrayList<>(before);
         for (ModrinthClient.Hit hit : found.hits()) {
             next.add(this.makeCard(hit));
         }
         this.cards = Collections.unmodifiableList(next);
         this.total = found.total();
-        this.saveAnswer(kind, words, category, this.cards, this.total);
+
+        if (before.isEmpty()) {
+            this.saveAnswer(kind, words, category, this.cards, this.total);
+        }
         this.loading = false;
     }
 
@@ -285,10 +308,10 @@ public final class StoreModel implements AutoCloseable {
             return false;
         }
         int ticket = this.asked.incrementAndGet();
-        this.show(found, kind, words, category);
+        this.show(found, kind, words, category, List.of());
         this.onChanged.run();
         if (!saved.fresh()) {
-            this.worker.execute(() -> this.refresh(ticket, kind, words, category, 0, key));
+            this.worker.execute(() -> this.refresh(ticket, kind, words, category, 0, key, List.of()));
         }
         return true;
     }
@@ -373,7 +396,7 @@ public final class StoreModel implements AutoCloseable {
         }
     }
 
-    private void ask(int offset) {
+    private void ask(int offset, List<Card> before) {
         int ticket = this.asked.incrementAndGet();
         String words = this.words;
         String category = this.category;
@@ -394,6 +417,9 @@ public final class StoreModel implements AutoCloseable {
                 }
             } catch (IOException | RuntimeException e) {
                 if (ticket == this.asked.get()) {
+                    if (!before.isEmpty()) {
+                        this.page = offset / PAGE - 1;
+                    }
                     this.failure = e.getMessage() == null ? e.toString() : e.getMessage();
                     this.loading = false;
                     this.onChanged.run();
@@ -404,16 +430,16 @@ public final class StoreModel implements AutoCloseable {
             if (ticket != this.asked.get()) {
                 return;
             }
-            this.show(found, kind, words, category);
+            this.show(found, kind, words, category, before);
             this.onChanged.run();
             if (stale) {
-                this.refresh(ticket, kind, words, category, offset, key);
+                this.refresh(ticket, kind, words, category, offset, key, before);
             }
         });
     }
 
     private void refresh(int ticket, ModrinthClient.Kind kind, String words, String category, int offset,
-            String key) {
+            String key, List<Card> before) {
         ModrinthClient.Search fresh;
         try {
             fresh = this.client.search(kind, words, category, offset, PAGE);
@@ -425,13 +451,15 @@ public final class StoreModel implements AutoCloseable {
         if (ticket != this.asked.get()) {
             return;
         }
-        List<Card> next = new ArrayList<>();
+        List<Card> next = new ArrayList<>(before);
         for (ModrinthClient.Hit hit : fresh.hits()) {
             next.add(this.makeCard(hit));
         }
         this.cards = Collections.unmodifiableList(next);
         this.total = fresh.total();
-        this.saveAnswer(kind, words, category, this.cards, this.total);
+        if (before.isEmpty()) {
+            this.saveAnswer(kind, words, category, this.cards, this.total);
+        }
         this.onChanged.run();
     }
 

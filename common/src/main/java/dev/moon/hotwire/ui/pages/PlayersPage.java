@@ -54,13 +54,13 @@ public final class PlayersPage {
         this.game = game;
         Part header = Kit.row(new Face(), Kit.column(this.heading, this.summary).gap(3), Kit.space(), this.matchAll)
                 .gap(8).cross(Line.Cross.CENTER);
-        Part detail = Kit.column(header, Kit.scroll(this.rows).grow(1)).gap(10).grow(1);
+        Part detail = Kit.column(header, Kit.scroll(this.rows).runOn().grow(1)).gap(10).grow(1);
         this.part = Kit.column(
                 Kit.row(Kit.text(Lang.get("hotwire.players.title")).big(), Kit.space(),
                         Kit.dim(Lang.get("hotwire.players.share")),
                         Kit.check(game::isSharingMods, () -> game.setSharingMods(!game.isSharingMods()))).gap(8),
                 this.empty,
-                Kit.row(Kit.scroll(this.people).width(PEOPLE_WIDE), Kit.rule().width(1), detail).gap(10)
+                Kit.row(Kit.scroll(this.people).runOn().width(PEOPLE_WIDE), Kit.rule().width(1), detail).gap(10)
                         .cross(Line.Cross.STRETCH).grow(1))
                 .pad(12, 10).gap(10).grow(1);
     }
@@ -260,12 +260,8 @@ public final class PlayersPage {
             int y = this.getY();
             int right = x + this.getWidth();
             int bottom = y + this.getHeight();
-            int edge = picked ? Palette.ACCENT : this.isHovered() ? Palette.DIM : Palette.PANEL_EDGE;
-            canvas.fill(x + 1, y + 1, right - 1, bottom - 1, Colors.fade(Palette.HAIRLINE, alpha));
-            canvas.fill(x, y, right, y + 1, Colors.fade(edge, alpha));
-            canvas.fill(x, bottom - 1, right, bottom, Colors.fade(edge, alpha));
-            canvas.fill(x, y, x + 1, bottom, Colors.fade(edge, alpha));
-            canvas.fill(right - 1, y, right, bottom, Colors.fade(edge, alpha));
+            int edge = picked ? Palette.ACCENT : Colors.mix(Palette.outline(), Palette.DIM, this.getHoverGlow());
+            Palette.box(canvas, x, y, right, bottom, Palette.HAIRLINE, edge, alpha);
             drawFace(canvas, this.player.player(), x + 6, y + (CARD_TALL - FACE) / 2, FACE, alpha);
             int textX = x + 6 + FACE + 6;
             int room = right - 6 - textX;

@@ -144,6 +144,8 @@ pitest {
 tasks.named("pitest") {
     dependsOn(agentJar)
     dependsOn(libraryFixtures.output)
+
+    onlyIf { !sourceSets.test.get().allJava.isEmpty }
 }
 
 tasks.named("check") {

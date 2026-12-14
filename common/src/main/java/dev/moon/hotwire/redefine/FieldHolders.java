@@ -680,6 +680,7 @@ public final class FieldHolders {
         }
     }
 
+    @SuppressWarnings("checkstyle:IllegalCatch")
     static void call(MethodHandle handle, @Nullable Object... arguments) {
         try {
             handle.invokeWithArguments(arguments);

@@ -184,7 +184,7 @@ public final class CacheFillControl implements CacheHost {
             CacheBudget.clearStores(here);
         }
         for (CacheVersion one : this.readVersions()) {
-            if (!one.current() && (version == null || version.equals(one.version()))) {
+            if (!one.current() && (version == null ? !one.inUse() : version.equals(one.version()))) {
                 this.delete(here.resolveSibling(one.version()), one.version());
             }
         }

@@ -62,13 +62,8 @@ public final class ProfileMenu {
     }
 
     private void openMenu() {
-        if (this.popup.isShowing(this.items)) {
-            this.popup.dismiss();
-            return;
-        }
         Element base = this.root.getBase();
-        this.popup.openAt(this.menu.getX(), this.menu.getY() + this.menu.getHeight() + 2, base.getWidth(),
-                base.getHeight(), this.items);
+        this.popup.openBelow(this.menu, base.getWidth(), base.getHeight(), this.items);
     }
 
     void refresh(List<String> relevant, Predicate<String> on) {
@@ -88,10 +83,10 @@ public final class ProfileMenu {
             }
             boolean now = name.equals(current);
             items.add(new Popup.Item(name + "  " + (now ? Lang.get("hotwire.setup.current") : plan.describe()),
-                    now ? Palette.ON : Palette.TEXT, () -> this.apply(name)));
+                    now ? Palette.ON : Palette.TEXT, () -> this.apply(name)).icon("mods"));
         }
-        items.add(new Popup.Item(Lang.get("hotwire.setup.save"), Palette.TEXT, this::startNaming));
-        items.add(new Popup.Item(Lang.get("hotwire.setup.manage"), Palette.TEXT, this.manage));
+        items.add(new Popup.Item(Lang.get("hotwire.setup.save"), Palette.TEXT, this::startNaming).icon("add"));
+        items.add(new Popup.Item(Lang.get("hotwire.setup.manage"), Palette.TEXT, this.manage).icon("settings"));
         this.items = items;
         this.menu.label(current == null ? this.unsaved : current);
     }
@@ -100,7 +95,7 @@ public final class ProfileMenu {
         ProfileStore.ProfilePlan plan = this.profiles.planFor(name, this.screen.getRelevantIds(), this.screen::isOn);
         if (plan.isEmpty()) {
             this.note(name);
-            this.screen.showMessage("'" + name + "' is already what is loaded.", false);
+            this.screen.showMessage(Lang.get("hotwire.profiles.already_loaded", name), false);
             this.screen.refilter();
             return;
         }

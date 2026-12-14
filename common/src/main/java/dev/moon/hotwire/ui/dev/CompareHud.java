@@ -49,8 +49,7 @@ public final class CompareHud {
         int boxH = PAD + LINE + 2 + rows.size() * LINE + last.why.findHeight() + 4 + LINE + PAD - 2;
         int x = Math.max(0, width - boxW - 8);
         int y = 8;
-        canvas.fill(x, y, x + boxW, y + boxH, Colors.fade(Palette.PANEL_EDGE, alpha));
-        canvas.fill(x + 1, y + 1, x + boxW - 1, y + boxH - 1, Colors.fade(Palette.PANEL, alpha * 0.92f));
+        Palette.box(canvas, x, y, x + boxW, y + boxH, Colors.fade(Palette.PANEL, 0.92f), Palette.outline(), alpha);
         canvas.fill(x + 1, y + 1, x + boxW - 1, y + 2, Colors.fade(Palette.ACCENT, alpha));
         int[] columnX = {x + PAD, x + PAD + widths[0] + COLUMN_GAP, x + PAD + widths[0] + widths[1] + 2 * COLUMN_GAP};
         int lineY = y + PAD;

@@ -6,29 +6,34 @@ import dev.moon.hotwire.modrinth.StoreModel;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.Root;
 import dev.moon.hotwire.ui.widgets.Canvas;
-import dev.moon.hotwire.ui.widgets.Colors;
+import dev.moon.hotwire.ui.widgets.DoubleClick;
 import dev.moon.hotwire.ui.widgets.Drawer;
 import dev.moon.hotwire.ui.widgets.EasedValue;
 import dev.moon.hotwire.ui.widgets.Flip;
 import dev.moon.hotwire.ui.widgets.Flow;
+import dev.moon.hotwire.ui.widgets.HoverMark;
 import dev.moon.hotwire.ui.widgets.Kit;
 import dev.moon.hotwire.ui.widgets.Line;
+import dev.moon.hotwire.ui.widgets.Overlay;
 import dev.moon.hotwire.ui.widgets.Palette;
 import dev.moon.hotwire.ui.widgets.Part;
 import dev.moon.hotwire.ui.widgets.Popup;
 import dev.moon.hotwire.ui.widgets.Push;
+import dev.moon.hotwire.ui.widgets.Reveal;
 import dev.moon.hotwire.ui.widgets.Rows;
 import dev.moon.hotwire.ui.widgets.Scroll;
 import dev.moon.hotwire.ui.widgets.StoreIcons;
 import dev.moon.hotwire.ui.widgets.Text;
 import dev.moon.hotwire.ui.widgets.TextField;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
@@ -55,13 +60,12 @@ public final class StorePage {
     private static final int ROW = 34;
     private static final int ICON = 24;
 
-    private static final int CARD = 60;
-    private static final int CARD_WIDE = 170;
-    private static final int CARD_GAP = 6;
+    private static final int COLUMNS = 2;
+    private static final int CARD_GAP = 8;
+    private static final int ROW_GAP = 4;
 
     public static final int MOST_PICKED = 5;
 
-    private static final int NARROW = 560;
     private static final int SMALL = 470;
 
     private static final int NEAR = 2;
@@ -75,7 +79,7 @@ public final class StorePage {
 
     private final Game game;
     private final StoreIcons icons;
-    private final Popup popup;
+    public final Popup popup;
     private final String loader;
     private final String gameVersion;
     private final Line sideBody = Kit.column().pad(10, 10).gap(3);
@@ -84,27 +88,48 @@ public final class StorePage {
     private final Line chips = Kit.row().gap(4);
     private final Text note = Kit.dim("");
 
-    private final Line pages = Kit.row().gap(4);
+    private final Line pages = Kit.row().gap(2);
+    private final Line top;
+    private @Nullable String versionsOf;
+    private String versionsTitle = "";
+
+    private String wordsBefore = "";
+    private boolean hidBefore;
     private int pageShown = -1;
     private int pagesCounted = -1;
+    private boolean pagesLoading;
+    private boolean pagesFailed;
+
+    private boolean endless = true;
+    private static final int MORE_WITHIN = 200;
     private final Rows<StoreModel.Card> rows;
 
     private final Rows<GridRow> grid;
+    private final HoverMark rowsMark;
+    private final HoverMark gridMark;
+    private boolean detailsOnHover;
+    private Consumer<Boolean> columnsPicked;
     private int columns = 1;
     private List<StoreModel.Card> gridOf = List.of();
 
     private final Set<String> shut = new HashSet<>();
 
     private final Map<String, ModrinthClient.Hit> picked = new LinkedHashMap<>();
+
+    private @Nullable String swept;
+    private boolean sweeping;
+
+    private final Map<String, Part> columnCards = new HashMap<>();
     private final Text pickedNote = Kit.text("");
     private final Push addPicked = Kit.lead("", this::addPicked);
     private final Drawer pickBar;
 
-    private @Nullable String pressed;
-    private long pressedAt;
+    private final DoubleClick clicks = new DoubleClick();
+    private final BiConsumer<String, Boolean> say;
     private final Part main;
 
-    private @Nullable Boolean sidebarAsked;
+    private boolean sidebarAsked;
+    private boolean detailWasOpen;
 
     private volatile List<String> releases;
     private List<StoreModel.Card> shown = List.of();
@@ -112,8 +137,9 @@ public final class StorePage {
     private String filtersMadeFor = "";
 
     public StorePage(StoreModel model, Game game, StoreIcons icons, String loader, String gameVersion, Root root,
-            Runnable onEscape) {
+            Runnable onEscape, Part tools, BiConsumer<String, Boolean> say) {
         this.model = model;
+        this.say = say;
         this.game = game;
         this.icons = icons;
         this.loader = loader;
@@ -129,25 +155,39 @@ public final class StorePage {
             } else {
                 onEscape.run();
             }
-        });
+        }).clearable().typeToFocus();
         this.search.setText(model.getWords());
-        this.rows = new Rows<StoreModel.Card>(card -> card.hit().projectId(), this::makeRow, ROW, 2)
-                .hideMark();
+        this.rows = new Rows<StoreModel.Card>(card -> card.hit().projectId(), this::makeRow, ROW, ROW_GAP)
+                .hideMark().across();
         this.grid = new Rows<GridRow>(row -> row.cards().get(0).hit().projectId() + "/" + row.columns(),
-                this::makeGridRow, CARD, CARD_GAP).hideMark();
-        this.pickBar = Kit.drawer(true, Kit.row(this.pickedNote, Kit.space(),
-                Kit.push(Lang.get("hotwire.screen.unpick_all"), this::unpickAll), this.addPicked).gap(6).pad(8, 0)
-                .face(Palette.PANEL), Push.HEIGHT + 8);
+                this::makeGridRow, ROW, ROW_GAP).hideMark().across();
+        this.rowsMark = new HoverMark(this.rows);
+        this.gridMark = new HoverMark(this.grid);
+        this.rows.under(this.rowsMark);
+        this.grid.under(this.gridMark);
+        this.columnsPicked = model::setGrid;
+
+        this.pickBar = Kit.drawer(false, Kit.row(new Part().width(2), this.pickedNote,
+                Kit.push(Lang.get("hotwire.screen.unpick_all"), this::unpickAll), this.addPicked).gap(6)
+                .cross(Line.Cross.CENTER), 0).hug().plain();
         Scroll sideScroll = Kit.scroll(this.sideBody).fade();
         this.side = Kit.drawer(false, Kit.row(sideScroll.grow(1), Kit.rule().width(1)).cross(Line.Cross.STRETCH),
                 SIDEBAR);
-        this.side.open(true);
-        this.main = Kit.column(
-                Kit.row(Kit.push(Lang.get("hotwire.store.filters"), this::flipSidebar),
-                        Kit.fit(this.search).width(80).height(20).grow(1), this.order,
-                        Kit.row(new LayoutPick(false), new LayoutPick(true)).gap(2)).gap(6)
-                        .cross(Line.Cross.CENTER),
-                this.chips, this.note, this.rows, this.grid, this.pages, this.pickBar).pad(10, 10).gap(6).grow(1);
+        this.side.open(false);
+
+        this.top = Kit.row(Kit.balanced(Kit.row(Kit.text(Lang.get("hotwire.screen.store")).big(),
+                        Kit.push(Lang.get("hotwire.store.filters"), this::flipSidebar), Kit.space()).gap(8),
+                Kit.fit(this.search).width(80).height(20).most(160),
+                Kit.row(Kit.space(), tools, this.order).gap(4), 4).grow(1), new Part().width(Scroll.GUTTER));
+        this.rows.glowTo(() -> this.top.getY() + this.top.getHeight());
+        this.grid.glowTo(() -> this.top.getY() + this.top.getHeight());
+
+        Line footer = Kit.row(Kit.centered(Kit.row(this.pages, this.pickBar).cross(Line.Cross.CENTER).pad(4, 2)
+                .shaded(), this.pages, this.pickBar)).pad(10, 3);
+        this.rows.endRoom(6);
+        this.grid.endRoom(6);
+        this.main = new Overlay(Kit.column(new Part().height(4), this.top, this.chips, this.note, this.rows,
+                this.grid).pad(10, 0).gap(6).grow(1), footer);
         this.part = new Layers(Kit.row(this.side, this.main, this.detail.part).cross(Line.Cross.STRETCH),
                 this.detail.over).grow(1);
         this.showFilters();
@@ -155,6 +195,9 @@ public final class StorePage {
 
     private void flipSidebar() {
         this.sidebarAsked = !this.side.isOpen();
+        if (this.sidebarAsked && this.detail.isOpen()) {
+            this.detail.dismiss();
+        }
     }
 
     private Part getPart() {
@@ -328,17 +371,36 @@ public final class StorePage {
     }
 
     private Push makeOrder() {
+        Push[] button = new Push[1];
+        button[0] = Kit.push(Lang.get("hotwire.store.order.default") + " ▾",
+                () -> {
+                    this.popup.whole();
+                    this.openMenu(button[0], this.makeViewItems());
+                });
+        return button[0];
+    }
+
+    private List<Popup.Item> makeViewItems() {
         ModrinthClient client = this.model.getClient();
         ModrinthClient.Order now = client.getOrder();
-        Push[] button = new Push[1];
         List<Popup.Item> items = new ArrayList<>();
+
         for (ModrinthClient.Order choice : ModrinthClient.Order.values()) {
-            items.add(new Popup.Item(Lang.get("hotwire.store.order." + choice.name().toLowerCase(Locale.ROOT)),
-                    choice == now ? Palette.ON : Palette.TEXT, () -> this.model.setFilters(choice, client.getSide())));
+            if (choice != ModrinthClient.Order.DEFAULT) {
+                items.add(Popup.tick(Lang.get("hotwire.store.order." + choice.name().toLowerCase(Locale.ROOT)),
+
+                        choice == now || (choice == ModrinthClient.Order.RELEVANCE
+                                && now == ModrinthClient.Order.DEFAULT),
+                        () -> this.model.setFilters(choice, client.getSide())));
+            }
         }
-        button[0] = Kit.push(Lang.get("hotwire.store.order." + now.name().toLowerCase(Locale.ROOT)) + " ▾",
-                () -> this.openMenu(button[0], items));
-        return button[0];
+        items.add(Popup.SEPARATOR);
+
+        items.add(Popup.tick(Lang.get("hotwire.screen.layout_list"), !this.model.isGrid(),
+                () -> this.columnsPicked.accept(false)).icon("layout_list"));
+        items.add(Popup.tick(Lang.get("hotwire.screen.layout_columns"), this.model.isGrid(),
+                () -> this.columnsPicked.accept(true)).icon("layout_columns"));
+        return items;
     }
 
     private Push makeBrowse(String now, String yours, List<String> options, boolean ofLoader) {
@@ -357,18 +419,23 @@ public final class StorePage {
     }
 
     private void openMenu(Part by, List<Popup.Item> items) {
-        this.popup.openAt(by.getPointerX(), by.getPointerY(), this.part.getX() + this.part.getWidth(),
+        this.popup.openBelow(by, this.part.getX() + this.part.getWidth(),
                 this.part.getY() + this.part.getHeight(), items);
     }
 
     @SuppressWarnings("ReferenceEquality")
     public void refresh() {
         this.model.tick();
+        this.openAskedVersions();
         this.showFilters();
         int wide = this.part.getWidth();
         boolean open = this.detail.isBeside();
-        Boolean asked = this.sidebarAsked;
-        this.side.open(asked != null ? asked : wide >= (open ? NARROW : SMALL));
+        boolean detailOpen = this.detail.isOpen();
+        if (detailOpen && !this.detailWasOpen) {
+            this.sidebarAsked = false;
+        }
+        this.detailWasOpen = detailOpen;
+        this.side.open(this.sidebarAsked);
         boolean whole = open && wide < SMALL;
         this.detail.part.setSize(whole ? Math.max(StoreDetail.WIDTH, wide) : StoreDetail.WIDTH);
         this.main.show(!whole);
@@ -379,12 +446,15 @@ public final class StorePage {
         }
         boolean tiled = this.model.isGrid();
 
+        this.rows.setRowClock(-1);
+        this.grid.setRowClock(-1);
+
         if (this.detail.isOpen() && tiled != this.detail.isPopped()) {
             this.detail.dismiss();
         }
         this.rows.show(!tiled);
         this.grid.show(tiled);
-        int across = Math.max(1, (this.grid.getWidth() + CARD_GAP) / (CARD_WIDE + CARD_GAP));
+        int across = COLUMNS;
         if (tiled && (cards != this.gridOf || across != this.columns)) {
             this.gridOf = cards;
             this.columns = across;
@@ -393,53 +463,108 @@ public final class StorePage {
                 lines.add(new GridRow(cards.subList(at, Math.min(cards.size(), at + across)), across));
             }
             this.grid.set(lines);
+
+            Set<String> ids = new HashSet<>();
+            cards.forEach(card -> ids.add(card.hit().projectId()));
+            this.columnCards.keySet().retainAll(ids);
         }
         String failure = this.model.getFailure();
         String words = "";
         if (cards.isEmpty() && failure != null) {
             words = Lang.get("hotwire.store.failed", failure);
-        } else if (this.model.isLoading()) {
+        } else if (this.model.isLoading() && cards.isEmpty()) {
             words = Lang.get("hotwire.store.loading");
         } else if (cards.isEmpty()) {
             words = Lang.get("hotwire.store.nothing");
         }
         this.note.set(words).ink(failure != null && cards.isEmpty() ? Palette.BAD : Palette.DIM)
                 .show(!words.isEmpty());
-        this.showPages();
+        if (this.endless && (tiled ? this.grid : this.rows).findLeftBelow() < MORE_WITHIN) {
+            this.model.showMore();
+        }
+        this.showPages(!cards.isEmpty());
     }
 
-    private void showPages() {
+    public void whenColumnsPicked(Consumer<Boolean> picked) {
+        this.columnsPicked = picked;
+    }
+
+    public void syncColumns(boolean columns) {
+        if (columns != this.model.isGrid()) {
+            this.model.setGrid(columns);
+            (columns ? this.grid : this.rows).scrollToTop();
+
+            (columns ? this.grid : this.rows).replay();
+        }
+    }
+
+    public void setDetailsOnHover(boolean onHover) {
+        if (onHover != this.detailsOnHover) {
+            this.detailsOnHover = onHover;
+            this.rows.setTall(ROW, ROW_GAP);
+            this.grid.setTall(ROW, ROW_GAP);
+            this.shown = List.of();
+            this.gridOf = List.of();
+            this.columns = 0;
+        }
+    }
+
+    public void setEndless(boolean endless) {
+        if (endless != this.endless) {
+            this.endless = endless;
+            this.pageShown = -1;
+
+            this.model.showPage(0);
+            this.rows.scrollToTop();
+            this.grid.scrollToTop();
+        }
+    }
+
+    private void showPages(boolean any) {
         int page = this.model.getPage();
         int count = this.model.countPages();
-        if (page == this.pageShown && count == this.pagesCounted) {
+        boolean loading = this.endless && any && this.model.isLoading();
+
+        boolean failed = this.endless && any && this.model.getFailure() != null;
+        if (page == this.pageShown && count == this.pagesCounted && loading == this.pagesLoading
+                && failed == this.pagesFailed) {
             return;
         }
         this.pageShown = page;
         this.pagesCounted = count;
+        this.pagesLoading = loading;
+        this.pagesFailed = failed;
         this.pages.clear();
-        if (count < 2) {
+        if (loading) {
+            this.pages.with(Kit.dim(Lang.get("hotwire.store.loading")));
+        }
+        if (failed) {
+            this.pages.with(Kit.push(Lang.get("hotwire.store.more_failed"), this.model::retryMore).compact());
+        }
+        if (count < 2 || this.endless) {
             return;
         }
-        this.pages.with(Kit.space(), this.makePage("‹", page - 1).active(page > 0));
+        this.pages.with(this.makePage("‹", page - 1).active(page > 0));
         int last = -1;
         for (int at = 0; at < count; at++) {
             if (at == 0 || at == count - 1 || Math.abs(at - page) <= NEAR) {
-                if (at != last + 1) {
+                if (last >= 0 && at > last + 1) {
                     this.pages.with(Kit.dim("…"));
                 }
                 this.pages.with(this.makePage(Integer.toString(at + 1), at).lead(at == page));
                 last = at;
             }
         }
-        this.pages.with(this.makePage("›", page + 1).active(page < count - 1), Kit.space());
+        this.pages.with(this.makePage("›", page + 1).active(page < count - 1));
     }
 
     private Push makePage(String label, int page) {
         return Kit.push(label, () -> {
             this.model.showPage(page);
+            this.pageShown = -1;
             this.rows.scrollToTop();
             this.grid.scrollToTop();
-        });
+        }).compact().solid();
     }
 
     private Part makeRow(StoreModel.Card card) {
@@ -451,7 +576,11 @@ public final class StorePage {
 
     private Part makeGridRow(GridRow row) {
         Line line = Kit.row().gap(CARD_GAP).cross(Line.Cross.STRETCH);
-        row.cards().forEach(card -> line.with(new Result(card, true).grow(1)));
+        for (StoreModel.Card card : row.cards()) {
+            Part shown = new Result(card, true).grow(1);
+            this.columnCards.put(card.hit().projectId(), shown);
+            line.with(shown);
+        }
         for (int more = row.cards().size(); more < row.columns(); more++) {
             line.with(Kit.space());
         }
@@ -470,6 +599,7 @@ public final class StorePage {
     private void pressResult(StoreModel.Card card, int button) {
         ModrinthClient.Hit hit = card.hit();
         String id = hit.projectId();
+        this.swept = null;
         if (button == 1 || !this.canPick(card)) {
             if (this.detail.isShowing(id)) {
                 this.detail.dismiss();
@@ -481,17 +611,103 @@ public final class StorePage {
         if (button != 0) {
             return;
         }
-        long now = System.nanoTime();
-        boolean again = id.equals(this.pressed) && now - this.pressedAt < ModsPage.DOUBLE_NANOS;
-        this.pressed = again ? null : id;
-        this.pressedAt = now;
-        if (this.picked.remove(id) == null && this.picked.size() < MOST_PICKED) {
+        boolean again = this.clicks.isDouble(id);
+        if (this.picked.remove(id) == null) {
+            if (this.picked.size() >= MOST_PICKED) {
+                if (again) {
+                    this.detail.open(hit);
+                } else {
+                    this.say.accept(Lang.get("hotwire.store.picked_most", MOST_PICKED), true);
+                }
+                return;
+            }
             this.picked.put(id, hit);
         }
+        this.swept = id;
+        this.sweeping = this.picked.containsKey(id);
         if (again) {
             this.detail.open(hit);
         }
         this.showPicked();
+    }
+
+    private final class ResultPress implements Part.Press {
+        private final StoreModel.Card card;
+
+        ResultPress(StoreModel.Card card) {
+            this.card = card;
+        }
+
+        @Override
+        public void press(int button, int modifiers) {
+            StorePage.this.pressResult(this.card, button);
+        }
+
+        @Override
+        public void drag(double x, double y) {
+            StorePage page = StorePage.this;
+            StoreModel.Card under = page.findCardAt(x, y);
+            if (page.swept == null || under == null || under.hit().projectId().equals(page.swept)) {
+                return;
+            }
+            String id = under.hit().projectId();
+            page.swept = id;
+            if (!page.canPick(under) || page.picked.containsKey(id) == page.sweeping) {
+                return;
+            }
+            if (page.sweeping && page.picked.size() < MOST_PICKED) {
+                page.picked.put(id, under.hit());
+            } else if (!page.sweeping) {
+                page.picked.remove(id);
+            }
+            page.showPicked();
+        }
+    }
+
+    private StoreModel.@Nullable Card findCardAt(double x, double y) {
+        if (!this.model.isGrid()) {
+            return this.rows.findAt(y);
+        }
+        GridRow line = this.grid.findAt(y);
+        if (line == null) {
+            return null;
+        }
+        for (StoreModel.Card card : line.cards()) {
+            Part shown = this.columnCards.get(card.hit().projectId());
+            if (shown != null && x >= shown.getX() && x < shown.getX() + shown.getWidth()) {
+                return card;
+            }
+        }
+        return null;
+    }
+
+    public void showVersions(String projectId, String title) {
+        this.wordsBefore = this.search.getText();
+        this.hidBefore = this.model.isHidingInstalled();
+
+        if (this.hidBefore) {
+            this.model.setHideInstalled(false);
+        }
+        this.model.setWords(title);
+        this.search.setText(title);
+        this.versionsOf = projectId;
+        this.versionsTitle = title;
+    }
+
+    private void openAskedVersions() {
+        String asked = this.versionsOf;
+        if (asked == null || this.model.isSearching()) {
+            return;
+        }
+        this.versionsOf = null;
+        StoreModel.Card card = this.model.getCardsByProject().get(asked);
+        this.detail.openVersions(card != null ? card.hit()
+                : new ModrinthClient.Hit(asked, "", this.versionsTitle, "", "", 0, "", List.of(), ""));
+        if (this.hidBefore) {
+            this.model.setHideInstalled(true);
+        }
+        this.model.setWords(this.wordsBefore);
+        this.search.setText(this.wordsBefore);
     }
 
     public void pressResult(String projectId) {
@@ -533,36 +749,6 @@ public final class StorePage {
         }
     }
 
-    private final class LayoutPick extends Part {
-        private final boolean tiled;
-
-        LayoutPick(boolean tiled) {
-            this.tiled = tiled;
-            this.width(Push.HEIGHT).height(Push.HEIGHT);
-            this.press((button, modifiers) -> StorePage.this.model.setGrid(tiled));
-        }
-
-        @Override
-        protected void paint(Canvas canvas, float alpha) {
-            boolean chosen = StorePage.this.model.isGrid() == this.tiled;
-            int x = this.getX();
-            int y = this.getY();
-            int side = Push.HEIGHT;
-            canvas.fill(x, y, x + side, y + side, Colors.fade(chosen || this.isHovered() ? Palette.TRACK
-                    : Palette.HAIRLINE, alpha));
-            int ink = Colors.fade(chosen ? Palette.ON : Palette.DIM, alpha);
-            for (int at = 0; at < (this.tiled ? 4 : 3); at++) {
-                if (this.tiled) {
-                    int left = x + 5 + at % 2 * 6;
-                    int top = y + 5 + at / 2 * 6;
-                    canvas.fill(left, top, left + 4, top + 4, ink);
-                } else {
-                    canvas.fill(x + 5, y + 5 + at * 4, x + side - 5, y + 7 + at * 4, ink);
-                }
-            }
-        }
-    }
-
     public boolean openPage(String projectId) {
         StoreModel.Card card = this.model.getCardsByProject().get(projectId);
         if (card != null) {
@@ -588,16 +774,16 @@ public final class StorePage {
         List<Popup.Item> items = new ArrayList<>();
         if (model.canAdd() && !installed && !model.isQueuedProject(id)) {
             items.add(new Popup.Item(Lang.get("hotwire.store.download.next_start"), Palette.TEXT,
-                    () -> few.run(hit, () -> game.queueFromStore(id, versionId, hit.title()))));
+                    () -> few.run(hit, () -> game.queueFromStore(id, versionId, hit.title()))).icon("download"));
         }
         items.add(new Popup.Item(Lang.get("hotwire.store.download.to_folder"), Palette.TEXT,
-                () -> few.run(hit, () -> game.saveFromStore(id, versionId, hit.title()))));
+                () -> few.run(hit, () -> game.saveFromStore(id, versionId, hit.title()))).icon("folder"));
         return items;
     }
 
     static Part makeDownloadCount(long downloads) {
         return Kit.text("↓ " + describeDownloads(downloads),
-                downloads < FewDownloadsSheet.FEW ? Palette.WARN : Palette.TEXT);
+                downloads < FewDownloadsSheet.FEW ? Palette.WARN : Palette.DIM);
     }
 
     static String describeDownloads(long downloads) {
@@ -644,15 +830,28 @@ public final class StorePage {
             this.tile = tile;
             Part picture = Kit.picture(() -> hit.iconUrl().isEmpty() ? null
                     : StorePage.this.icons.find(hit.projectId(), hit.iconUrl()), hit.title(), ICON);
-            this.inner = this.add(tile ? Kit.column(Kit.row(picture, Kit.column(Kit.text(hit.title()).lines(1),
-                    Kit.row(makeDownloadCount(hit.downloads()), Kit.text(hit.author(), Palette.FAINT).lines(1)
-                            .grow(1)).gap(6)).gap(4).grow(1), new Action(card)).gap(8).cross(Line.Cross.CENTER),
-                    Kit.dim(hit.description()).lines(2)).gap(5).pad(8, 6).cross(Line.Cross.STRETCH)
-                    : Kit.row(picture, Kit.column(Kit.row(Kit.text(hit.title()).lines(1), Kit.text(hit.author(),
-                            Palette.FAINT).lines(1).spare(), makeDownloadCount(hit.downloads()).spare()).gap(6),
-                            Kit.dim(hit.description()).lines(1)).gap(4).grow(1),
-                    new Action(card)).gap(8).pad(8, 5).cross(Line.Cross.CENTER));
-            this.press((button, modifiers) -> StorePage.this.pressResult(card, button));
+
+            Part author = Kit.text(hit.author(), Palette.FAINT).lines(1);
+            Part middle;
+            if (tile) {
+                middle = StorePage.this.detailsOnHover
+                        ? new Reveal(Kit.text(hit.title()).lines(1),
+                                Kit.row(makeDownloadCount(hit.downloads()), author.grow(1)).gap(6), 4,
+                                this::isHovered).grow(1)
+                        : Kit.column(Kit.row(Kit.text(hit.title()).lines(1),
+                                makeDownloadCount(hit.downloads()).spare()).gap(6), author).gap(4).grow(1);
+            } else {
+                Part description = Kit.dim(hit.description()).lines(1);
+                middle = StorePage.this.detailsOnHover
+                        ? new Reveal(Kit.text(hit.title()).lines(1), Kit.row(makeDownloadCount(hit.downloads()),
+                                author.spare(), description.grow(1)).gap(6), 4, this::isHovered).grow(1)
+                        : Kit.column(Kit.row(Kit.text(hit.title()).lines(1),
+                                makeDownloadCount(hit.downloads()).spare(), author.spare()).gap(6), description)
+                                .gap(4).grow(1);
+            }
+            this.inner = this.add(Kit.row(picture, middle, new Action(card)).gap(8).pad(8, 5)
+                    .cross(Line.Cross.CENTER));
+            this.press(new ResultPress(card));
         }
 
         @Override
@@ -661,6 +860,7 @@ public final class StorePage {
             this.hot.step(dt);
             this.lit.to(StorePage.this.isLit(this.id) ? 1 : 0);
             this.lit.step(dt);
+            (this.tile ? StorePage.this.gridMark : StorePage.this.rowsMark).note(this);
             super.step(dt);
         }
 
@@ -669,7 +869,7 @@ public final class StorePage {
             this.inner.measure(canvas, room);
 
             this.hugWidth = this.tile ? 0 : this.inner.findWidth();
-            this.hugHeight = this.tile ? CARD : ROW;
+            this.hugHeight = ROW;
         }
 
         @Override
@@ -682,13 +882,15 @@ public final class StorePage {
             float hot = this.hot.getValue();
             int x = this.getX();
             int y = this.getY();
-            canvas.fill(x, y, x + this.getWidth(), y + this.getHeight(),
-                    Colors.fade(Colors.mix(Palette.PANEL, Palette.TRACK, hot) | 0xFF000000, alpha));
+
+            if (Palette.textured) {
+                Palette.card(canvas, x, y, x + this.getWidth(), y + this.getHeight(),
+                        Math.max(hot, this.lit.getValue()), this.getHeldGlow(), alpha);
+            }
 
             float lit = alpha * this.lit.getValue();
             if (lit > 0.01f) {
-                canvas.fill(x, y, x + this.getWidth(), y + this.getHeight(), Colors.fade(Palette.ON, lit * 0.12f));
-                canvas.fill(x, y, x + 2, y + this.getHeight(), Colors.fade(Palette.ON, lit));
+                Palette.picked(canvas, x, y, x + this.getWidth(), y + this.getHeight(), lit);
             }
         }
     }

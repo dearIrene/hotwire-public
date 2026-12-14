@@ -25,17 +25,18 @@ public final class PendingPage {
 
     public final Part part;
     private final Line list = Kit.column().gap(12);
-    private final Scroll scroll = Kit.scroll(this.list);
+    private final HistoryPage history;
+    private final Scroll scroll;
 
     private final Part none = Kit.column(Kit.space(), Kit.row(Kit.space(),
-            Kit.dim(Lang.get("hotwire.pending.none")), Kit.space()), Kit.space()).grow(1);
+            Kit.dim(Lang.get("hotwire.history.none")), Kit.space()), Kit.space()).grow(1);
     private final Push cleanUpAll;
     private final Push closeGame;
 
     private List<PendingChange> waiting = List.of();
     private List<PendingChange> changes = List.of();
 
-    private final Set<Kind> opened = EnumSet.noneOf(Kind.class);
+    private final Set<Kind> opened = EnumSet.allOf(Kind.class);
     private final Consumer<PendingChange> onAct;
 
     private final Consumer<String> onCleanUp;
@@ -43,22 +44,31 @@ public final class PendingPage {
     private final ZoneId zone;
 
     public PendingPage(Consumer<PendingChange> onAct, Consumer<String> onCleanUp,
-            Function<String, Canvas.@Nullable Image> icons, ZoneId zone, Consumer<List<PendingChange>> onClose) {
+            Function<String, Canvas.@Nullable Image> icons, ZoneId zone, Consumer<List<PendingChange>> onClose,
+            HistoryPage history) {
+        this.history = history;
         this.onAct = onAct;
         this.onCleanUp = onCleanUp;
         this.icons = icons;
         this.zone = zone;
         this.cleanUpAll = Kit.push(Lang.get("hotwire.pending.clean_up_all"), () -> onCleanUp.accept(""));
         this.closeGame = Kit.lead(Lang.get("hotwire.pending.close_game"), () -> onClose.accept(this.waiting));
-        this.part = Kit.column(Kit.row(Kit.text(Lang.get("hotwire.screen.pending")).big(), Kit.space(),
+
+        this.scroll = Kit.scroll(Kit.column(this.list, history.list).gap(12)).runOn();
+        this.part = Kit.column(Kit.row(Kit.text(Lang.get("hotwire.screen.history")).big(), Kit.space(),
                 this.cleanUpAll), Kit.row(this.closeGame, Kit.space()), this.scroll, this.none).pad(12, 10).gap(10);
+    }
+
+    public void showEmpty() {
+        boolean empty = this.changes.isEmpty() && this.history.isEmpty();
+        this.none.show(empty);
+        this.scroll.show(!empty);
     }
 
     public void set(List<PendingChange> changes) {
         this.changes = List.copyOf(changes);
         this.list.clear();
-        this.none.show(changes.isEmpty());
-        this.scroll.show(!changes.isEmpty());
+        this.showEmpty();
         for (Kind kind : Kind.values()) {
             List<PendingChange> ofKind = changes.stream().filter(kind.type::isInstance).toList();
             if (!ofKind.isEmpty()) {

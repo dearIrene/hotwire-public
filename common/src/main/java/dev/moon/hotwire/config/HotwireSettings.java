@@ -3,6 +3,7 @@ package dev.moon.hotwire.config;
 import dev.moon.hotwire.plan.SwitchPlanner.NestedJars;
 import dev.moon.hotwire.telemetry.ProblemSender;
 import dev.moon.hotwire.ui.Lang;
+import dev.moon.hotwire.ui.widgets.Palette;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -24,6 +25,38 @@ public final class HotwireSettings {
     public enum KeyAlert { ON, OFF }
 
     public enum SwitchSounds { ON, OFF }
+
+    public enum SideBadges { OFF, ON }
+
+    public enum Stars { ON, OFF }
+
+    public enum RowSize { LARGE, SMALL }
+
+    public enum CardDetails { SHOWN, ON_HOVER }
+
+    public enum StoreScroll { ENDLESS, PAGES }
+
+    public enum UiStyle { HOTWIRE, MODERN_MENU }
+
+    public enum ButtonTint {
+        WEAK(0.3f), MEDIUM(0.5f), STRONG(0.75f);
+
+        private final float strength;
+
+        ButtonTint(float strength) {
+            this.strength = strength;
+        }
+    }
+
+    public enum MenuBlur {
+        GAME(-1), NONE(0), LIGHT(3), MEDIUM(5), STRONG(8), FULL(10);
+
+        private final int radius;
+
+        MenuBlur(int radius) {
+            this.radius = radius;
+        }
+    }
 
     public enum AutoFill { OFF, ON }
 
@@ -79,6 +112,27 @@ public final class HotwireSettings {
     static final String PAUSE_GAME = "pause-game";
     static final String KEY_ALERT = "key-alert";
     static final String SOUNDS = "sounds";
+    static final String SIDE_BADGES = "side-badges";
+    public static final String ROW_SIZE = "row-size";
+    static final String UI_STYLE = "ui-style";
+    static final String MENU_BLUR = "menu-blur";
+    static final String BUTTON_TINT = "button-tint";
+    private static final List<ButtonTint> BUTTON_TINT_ORDER = List.of(ButtonTint.WEAK, ButtonTint.MEDIUM,
+            ButtonTint.STRONG);
+    private static final List<String> BUTTON_TINT_CHOICES = List.of("hotwire.settings.button_tint.weak",
+            "hotwire.settings.button_tint.medium", "hotwire.settings.button_tint.strong");
+    static final String STARS = "stars";
+    private static final List<Stars> STARS_ORDER = List.of(Stars.ON, Stars.OFF);
+    private static final List<String> STARS_CHOICES = List.of("hotwire.settings.stars.on",
+            "hotwire.settings.stars.off");
+    static final String CARD_DETAILS = "card-details";
+    private static final List<CardDetails> CARD_DETAILS_ORDER = List.of(CardDetails.SHOWN, CardDetails.ON_HOVER);
+    private static final List<String> CARD_DETAILS_CHOICES = List.of("hotwire.settings.card_details.shown",
+            "hotwire.settings.card_details.on_hover");
+    static final String STORE_SCROLL = "store-scroll";
+    private static final List<StoreScroll> STORE_SCROLL_ORDER = List.of(StoreScroll.ENDLESS, StoreScroll.PAGES);
+    private static final List<String> STORE_SCROLL_CHOICES = List.of("hotwire.settings.store_scroll.endless",
+            "hotwire.settings.store_scroll.pages");
     static final String AUTO_FILL = "auto-fill";
     static final String DEVELOPER = "developer";
     static final String UPDATE_CHECKS = "update-checks";
@@ -119,6 +173,19 @@ public final class HotwireSettings {
     private static final List<SwitchSounds> SOUNDS_ORDER = List.of(SwitchSounds.OFF, SwitchSounds.ON);
     private static final List<String> SOUNDS_CHOICES = List.of("hotwire.settings.sounds.off",
             "hotwire.settings.sounds.on");
+    private static final List<MenuBlur> MENU_BLUR_ORDER = List.of(MenuBlur.values());
+    private static final List<String> MENU_BLUR_CHOICES = List.of("hotwire.settings.menu_blur.game",
+            "hotwire.settings.menu_blur.none", "hotwire.settings.menu_blur.light", "hotwire.settings.menu_blur.medium",
+            "hotwire.settings.menu_blur.strong", "hotwire.settings.menu_blur.full");
+    private static final List<RowSize> ROW_SIZE_ORDER = List.of(RowSize.LARGE, RowSize.SMALL);
+    private static final List<String> ROW_SIZE_CHOICES = List.of("hotwire.settings.row_size.large",
+            "hotwire.settings.row_size.small");
+    private static final List<UiStyle> UI_STYLE_ORDER = List.of(UiStyle.HOTWIRE, UiStyle.MODERN_MENU);
+    private static final List<String> UI_STYLE_CHOICES = List.of("hotwire.settings.ui_style.hotwire",
+            "hotwire.settings.ui_style.modern_menu");
+    private static final List<SideBadges> SIDE_BADGES_ORDER = List.of(SideBadges.OFF, SideBadges.ON);
+    private static final List<String> SIDE_BADGES_CHOICES = List.of("hotwire.settings.side_badges.off",
+            "hotwire.settings.side_badges.on");
     private static final List<AutoFill> AUTO_FILL_ORDER = List.of(AutoFill.OFF, AutoFill.ON);
     private static final List<String> AUTO_FILL_CHOICES = List.of("hotwire.settings.auto_fill.off",
             "hotwire.settings.auto_fill.on");
@@ -190,12 +257,21 @@ public final class HotwireSettings {
         @Nullable PauseGame pauseGame = PauseGame.NO;
         @Nullable KeyAlert keyAlert = KeyAlert.ON;
         @Nullable SwitchSounds sounds = SwitchSounds.ON;
+        @Nullable SideBadges sideBadges = SideBadges.ON;
+        @Nullable RowSize rowSize = RowSize.LARGE;
+        @Nullable UiStyle uiStyle = UiStyle.HOTWIRE;
+        @Nullable ButtonTint buttonTint = ButtonTint.MEDIUM;
+        @Nullable MenuBlur menuBlur = MenuBlur.MEDIUM;
+        @Nullable Stars stars = Stars.ON;
+        @Nullable CardDetails cardDetails = CardDetails.SHOWN;
+        @Nullable StoreScroll storeScroll = StoreScroll.ENDLESS;
         @Nullable AutoFill autoFill = AutoFill.ON;
         @Nullable Developer developer = Developer.OFF;
         @Nullable UpdateChecks updateChecks = UpdateChecks.ON;
         @Nullable AddPrompt addPrompt = AddPrompt.ALWAYS;
         @Nullable UpdateChannel updateChannel = UpdateChannel.RELEASE;
         @Nullable List<String> ignoredUpdates;
+        @Nullable Boolean modsInColumns;
         @Nullable AntiCrash antiCrash = AntiCrash.OFF;
         @Nullable SendProblems sendProblems = SendProblems.OFF;
         int sendProblemsAsked;
@@ -259,6 +335,14 @@ public final class HotwireSettings {
     private volatile PauseGame pauseGame;
     private volatile KeyAlert keyAlert;
     private volatile SwitchSounds sounds;
+    private volatile SideBadges sideBadges;
+    private volatile RowSize rowSize;
+    private volatile UiStyle uiStyle;
+    private volatile ButtonTint buttonTint;
+    private volatile MenuBlur menuBlur;
+    private volatile Stars stars;
+    private volatile CardDetails cardDetails;
+    private volatile StoreScroll storeScroll;
     private volatile AutoFill autoFill;
     private volatile Developer developer;
     private volatile UpdateChecks updateChecks;
@@ -266,6 +350,7 @@ public final class HotwireSettings {
     private volatile UpdateChannel updateChannel;
 
     private volatile List<String> ignoredUpdates = List.of();
+    private volatile boolean modsInColumns;
     private volatile AntiCrash antiCrash;
     private volatile SendProblems sendProblems;
     private volatile int sendProblemsAsked;
@@ -315,12 +400,24 @@ public final class HotwireSettings {
         this.pauseGame = checkKnown(saved.pauseGame, PauseGame.NO, "pauseGame");
         this.keyAlert = checkKnown(saved.keyAlert, KeyAlert.ON, "keyAlert");
         this.sounds = checkKnown(saved.sounds, SwitchSounds.ON, "sounds");
+        this.sideBadges = checkKnown(saved.sideBadges, SideBadges.ON, "sideBadges");
+        this.rowSize = checkKnown(saved.rowSize, RowSize.LARGE, "rowSize");
+        this.uiStyle = checkKnown(saved.uiStyle, UiStyle.HOTWIRE, "uiStyle");
+        Palette.use(this.uiStyle == UiStyle.MODERN_MENU);
+        this.buttonTint = checkKnown(saved.buttonTint, ButtonTint.MEDIUM, "buttonTint");
+        Palette.useTint(this.buttonTint.strength);
+        this.menuBlur = checkKnown(saved.menuBlur, MenuBlur.MEDIUM, "menuBlur");
+        this.stars = checkKnown(saved.stars, Stars.ON, "stars");
+        Palette.useStars(this.stars == Stars.ON);
+        this.cardDetails = checkKnown(saved.cardDetails, CardDetails.SHOWN, "cardDetails");
+        this.storeScroll = checkKnown(saved.storeScroll, StoreScroll.ENDLESS, "storeScroll");
         this.autoFill = saved.format < AUTO_FILL_ON_FROM ? AutoFill.ON
                 : checkKnown(saved.autoFill, AutoFill.ON, "autoFill");
         this.developer = checkKnown(saved.developer, Developer.OFF, "developer");
         this.updateChecks = checkKnown(saved.updateChecks, UpdateChecks.ON, "updateChecks");
         this.addPrompt = checkKnown(saved.addPrompt, AddPrompt.ALWAYS, "addPrompt");
         this.updateChannel = checkKnown(saved.updateChannel, UpdateChannel.RELEASE, "updateChannel");
+        this.modsInColumns = Boolean.TRUE.equals(saved.modsInColumns);
         if (saved.ignoredUpdates != null) {
             this.ignoredUpdates = saved.ignoredUpdates.stream().filter(Objects::nonNull).toList();
         }
@@ -403,6 +500,37 @@ public final class HotwireSettings {
 
     public boolean isSoundOn() {
         return this.sounds == SwitchSounds.ON;
+    }
+
+    public boolean isModsInColumns() {
+        return this.modsInColumns;
+    }
+
+    public void setModsInColumns(boolean inColumns) {
+        if (inColumns != this.modsInColumns) {
+            this.modsInColumns = inColumns;
+            this.save();
+        }
+    }
+
+    public int findMenuBlur(int game) {
+        return this.menuBlur == MenuBlur.GAME ? game : this.menuBlur.radius;
+    }
+
+    public boolean isSmallRows() {
+        return this.rowSize == RowSize.SMALL;
+    }
+
+    public boolean isDetailsOnHover() {
+        return this.cardDetails == CardDetails.ON_HOVER;
+    }
+
+    public boolean isStoreEndless() {
+        return this.storeScroll == StoreScroll.ENDLESS;
+    }
+
+    public boolean isSideBadgesOn() {
+        return this.sideBadges == SideBadges.ON;
     }
 
     public boolean isAutoFillOn() {
@@ -691,7 +819,25 @@ public final class HotwireSettings {
                         makeOption(KEY_ALERT, "hotwire.settings.key_alert", KEY_ALERT_CHOICES, KEY_ALERT_ORDER,
                                 this.keyAlert),
                         makeOption(SOUNDS, "hotwire.settings.sounds", SOUNDS_CHOICES, SOUNDS_ORDER,
-                                this.sounds))),
+                                this.sounds),
+                        makeOption(STORE_SCROLL, "hotwire.settings.store_scroll", STORE_SCROLL_CHOICES,
+                                STORE_SCROLL_ORDER, this.storeScroll))),
+                new SettingsSection(Lang.get("hotwire.settings.section.visual"), List.of(
+                        makeOption(SIDE_BADGES, "hotwire.settings.side_badges", SIDE_BADGES_CHOICES,
+                                SIDE_BADGES_ORDER, this.sideBadges),
+                        makeOption(ROW_SIZE, "hotwire.settings.row_size", ROW_SIZE_CHOICES, ROW_SIZE_ORDER,
+                                this.rowSize),
+                        makeOption(CARD_DETAILS, "hotwire.settings.card_details", CARD_DETAILS_CHOICES,
+                                CARD_DETAILS_ORDER, this.cardDetails),
+                        makeOption(UI_STYLE, "hotwire.settings.ui_style", UI_STYLE_CHOICES, UI_STYLE_ORDER,
+                                this.uiStyle),
+
+                        new SettingOption(BUTTON_TINT, Lang.get("hotwire.settings.button_tint"),
+                                read(BUTTON_TINT_CHOICES), BUTTON_TINT_ORDER.indexOf(this.buttonTint),
+                                this.uiStyle == UiStyle.MODERN_MENU),
+                        makeOption(STARS, "hotwire.settings.stars", STARS_CHOICES, STARS_ORDER, this.stars),
+                        makeOption(MENU_BLUR, "hotwire.settings.menu_blur", MENU_BLUR_CHOICES, MENU_BLUR_ORDER,
+                                this.menuBlur))),
                 new SettingsSection(Lang.get("hotwire.settings.section.switching"), List.of(
                         makeOption(ADD_PROMPT, "hotwire.settings.add_prompt", ADD_PROMPT_CHOICES, ADD_PROMPT_ORDER,
                                 this.addPrompt),
@@ -772,6 +918,18 @@ public final class HotwireSettings {
         PauseGame pause = PAUSE_GAME.equals(option) ? pick(PAUSE_ORDER, choice, this.pauseGame) : this.pauseGame;
         KeyAlert alert = KEY_ALERT.equals(option) ? pick(KEY_ALERT_ORDER, choice, this.keyAlert) : this.keyAlert;
         SwitchSounds heard = SOUNDS.equals(option) ? pick(SOUNDS_ORDER, choice, this.sounds) : this.sounds;
+        MenuBlur blur = MENU_BLUR.equals(option) ? pick(MENU_BLUR_ORDER, choice, this.menuBlur) : this.menuBlur;
+        Stars shown = STARS.equals(option) ? pick(STARS_ORDER, choice, this.stars) : this.stars;
+        RowSize size = ROW_SIZE.equals(option) ? pick(ROW_SIZE_ORDER, choice, this.rowSize) : this.rowSize;
+        CardDetails details = CARD_DETAILS.equals(option) ? pick(CARD_DETAILS_ORDER, choice, this.cardDetails)
+                : this.cardDetails;
+        StoreScroll paging = STORE_SCROLL.equals(option) ? pick(STORE_SCROLL_ORDER, choice, this.storeScroll)
+                : this.storeScroll;
+        UiStyle style = UI_STYLE.equals(option) ? pick(UI_STYLE_ORDER, choice, this.uiStyle) : this.uiStyle;
+        ButtonTint tint = BUTTON_TINT.equals(option) ? pick(BUTTON_TINT_ORDER, choice, this.buttonTint)
+                : this.buttonTint;
+        SideBadges sides = SIDE_BADGES.equals(option) ? pick(SIDE_BADGES_ORDER, choice, this.sideBadges)
+                : this.sideBadges;
         AutoFill fill = AUTO_FILL.equals(option) ? pick(AUTO_FILL_ORDER, choice, this.autoFill) : this.autoFill;
         Developer dev = DEVELOPER.equals(option) ? pick(DEVELOPER_ORDER, choice, this.developer) : this.developer;
         AddPrompt asks = ADD_PROMPT.equals(option) ? pick(ADD_PROMPT_ORDER, choice, this.addPrompt) : this.addPrompt;
@@ -799,7 +957,9 @@ public final class HotwireSettings {
                 : this.devHistory;
         BuildMark mark = DEV_MARK.equals(option) ? pick(DEV_MARK_ORDER, choice, this.devMark) : this.devMark;
         if (world == this.inWorld && nested == this.nestedJars && lasts == this.offLasts && pause == this.pauseGame
-                && alert == this.keyAlert && heard == this.sounds
+                && alert == this.keyAlert && heard == this.sounds && sides == this.sideBadges && blur == this.menuBlur
+                && size == this.rowSize && details == this.cardDetails && paging == this.storeScroll
+                && style == this.uiStyle && tint == this.buttonTint && shown == this.stars
                 && fill == this.autoFill && dev == this.developer
                 && asks == this.addPrompt
                 && checks == this.updateChecks && channel == this.updateChannel && crash == this.antiCrash
@@ -832,6 +992,17 @@ public final class HotwireSettings {
         this.pauseGame = pause;
         this.keyAlert = alert;
         this.sounds = heard;
+        this.sideBadges = sides;
+        this.rowSize = size;
+        this.cardDetails = details;
+        this.storeScroll = paging;
+        this.uiStyle = style;
+        Palette.use(style == UiStyle.MODERN_MENU);
+        this.buttonTint = tint;
+        Palette.useTint(tint.strength);
+        this.menuBlur = blur;
+        this.stars = shown;
+        Palette.useStars(shown == Stars.ON);
         this.inWorld = world;
         this.offLasts = lasts;
         this.nestedJars = nested;
@@ -900,6 +1071,14 @@ public final class HotwireSettings {
         saved.pauseGame = this.pauseGame;
         saved.keyAlert = this.keyAlert;
         saved.sounds = this.sounds;
+        saved.sideBadges = this.sideBadges;
+        saved.rowSize = this.rowSize;
+        saved.uiStyle = this.uiStyle;
+        saved.buttonTint = this.buttonTint;
+        saved.menuBlur = this.menuBlur;
+        saved.stars = this.stars;
+        saved.cardDetails = this.cardDetails;
+        saved.storeScroll = this.storeScroll;
         saved.autoFill = this.autoFill;
         saved.developer = this.developer;
         saved.updateChecks = this.updateChecks;
@@ -938,6 +1117,7 @@ public final class HotwireSettings {
         saved.searchPins = this.searchPins.isEmpty() ? null : this.searchPins;
         saved.storeHidden = this.storeHidden.isEmpty() ? null : this.storeHidden;
         saved.ignoredUpdates = this.ignoredUpdates.isEmpty() ? null : this.ignoredUpdates;
+        saved.modsInColumns = this.modsInColumns ? Boolean.TRUE : null;
         try {
             this.file.save(saved);
         } catch (IOException e) {

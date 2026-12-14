@@ -93,7 +93,7 @@ final class SearchSquares extends Part {
             boolean found = this.looks.get(index) == Look.FOUND;
             int ink = Colors.mix(Palette.TRACK, Colors.mix(Palette.FAINT, found ? Palette.ACCENT : lit, this.on[index]),
                     there);
-            int inset = Math.round(side * (1 - GONE_SIZE) / 2 * (1 - there));
+            float inset = side * (1 - GONE_SIZE) / 2 * (1 - there);
             if (found) {
                 canvas.fill(x - 1, y - 1, x + side + 1, y + side + 1,
                         Colors.fade(Palette.TEXT, alpha * this.on[index]));

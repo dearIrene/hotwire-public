@@ -1,5 +1,6 @@
 package dev.moon.hotwire.ui.pages;
 
+import dev.moon.hotwire.config.HotwireSettings;
 import dev.moon.hotwire.config.ProfileStore;
 import dev.moon.hotwire.switching.BestTimes;
 import dev.moon.hotwire.ui.Lang;
@@ -12,69 +13,112 @@ import dev.moon.hotwire.ui.list.ModListModel.Show;
 import dev.moon.hotwire.ui.list.ModStatus;
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.Colors;
+import dev.moon.hotwire.ui.widgets.DoubleClick;
 import dev.moon.hotwire.ui.widgets.Drawer;
+import dev.moon.hotwire.ui.widgets.EasedValue;
 import dev.moon.hotwire.ui.widgets.Flip;
+import dev.moon.hotwire.ui.widgets.GlowTitle;
+import dev.moon.hotwire.ui.widgets.HoverMark;
 import dev.moon.hotwire.ui.widgets.Kit;
 import dev.moon.hotwire.ui.widgets.Line;
+import dev.moon.hotwire.ui.widgets.Overlay;
 import dev.moon.hotwire.ui.widgets.Palette;
 import dev.moon.hotwire.ui.widgets.Part;
 import dev.moon.hotwire.ui.widgets.Popup;
 import dev.moon.hotwire.ui.widgets.Push;
+import dev.moon.hotwire.ui.widgets.Reveal;
 import dev.moon.hotwire.ui.widgets.Rows;
-import dev.moon.hotwire.ui.widgets.Tabs;
+import dev.moon.hotwire.ui.widgets.Scroll;
+import dev.moon.hotwire.ui.widgets.Shapes;
+import dev.moon.hotwire.ui.widgets.SidePane;
 import dev.moon.hotwire.ui.widgets.Tag;
 import dev.moon.hotwire.ui.widgets.Text;
 import dev.moon.hotwire.ui.widgets.TextField;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import org.jspecify.annotations.Nullable;
 
 public final class ModsPage implements ProfileMenu.Screen {
     private static final List<Show> SHOWS = List.of(Show.ALL, Show.ON, Show.OFF, Show.SELECTED);
     public static final String AUTHOR = "Moonshee";
-    private static final int ROW = 26;
+
+    private static final int ROW = 36;
+
+    private static final float OFF_DARKER = 0.3f;
+    private static final float OFF_ICON = 0.5f;
+    private static final int SMALL_ROW = 26;
+    private static final int ROW_INSET = 8;
+
+    private static final int ICON_INSET = 2;
+    private static final int GAP = 1;
+
+    private static final int SMALL_GAP = 3;
+
+    private static final int COLUMNS = 2;
+    private static final int COLUMN_GAP = 6;
     private static final int DETAILS = 190;
 
     private static final int SMALL = 470;
     private static final int SHIFT = 1;
-    public static final long DOUBLE_NANOS = 350_000_000L;
 
     record ModRow(ModStatus mod, boolean child, String note, boolean deleted) {
     }
 
+    record ModTiles(List<ModRow> mods, int columns) {
+    }
+
     public final ModListModel model;
     public final TextField search;
+    private @Nullable String found;
     public final ProfileMenu profiles;
     public final Rows<ModRow> rows;
+    public final Rows<ModTiles> grid;
+    private final Map<String, Part> tiles = new HashMap<>();
+    private final Map<String, EasedValue> tileLit = new HashMap<>();
+
+    private final Map<String, float[]> tileAt = new HashMap<>();
+    private static final float TILE_GLIDE = 14;
+
+    private final HoverMark tileMark;
+    private boolean tiled;
+
+    private boolean configurableOnly;
+    private boolean small;
+    private boolean detailsOnHover;
+
+    private final Part titleInset = new Part();
+    private int columns;
+
+    private int filled;
+    private int tiledOf = -1;
     public final Part part;
     private final ModScreen screen;
     private final ModScreenGame game;
     private final ModCatalog catalog;
     private final AheadRequests ahead;
-    private final Tabs show = Kit.tabs(Tabs.Look.BOX, this::showPicked);
-    private final Push libraries = Kit.push(Lang.get("hotwire.screen.show_libraries"), this::toggleLibraries);
-    private final Push findBroken;
+
+    private final Push show = Kit.push(Lang.get("hotwire.screen.view"), this::openShowMenu).menu();
+
+    private final Text[] findTitles = new Text[2];
+
+    private final Part[] findRows = new Part[2];
     private final Text counts = Kit.dim("");
     private final Text empty = Kit.dim("");
-    private final Text pickedNote = Kit.text("");
+    private final Text pickedNote = Kit.dim("");
     private final Push turnOff = Kit.push("", () -> this.switchPicked(false));
     private final Push turnOn = Kit.lead("", () -> this.switchPicked(true));
     private final Drawer pickBar;
 
-    private boolean choosing;
-    private final Map<String, Boolean> chosen = new LinkedHashMap<>();
-    private final Push choose = Kit.push(Lang.get("hotwire.choose.start"), this::beginChoosing);
-    private final Text chosenNote = Kit.text("");
-    private final Push chooseDone = Kit.lead(Lang.get("hotwire.choose.done"), this::applyChosen);
-    private final Drawer chooseBar;
-    private final Line detailsBody = Kit.column().pad(10, 10).gap(6).face(Palette.PANEL);
+    private final Line detailsBody = Kit.column().pad(10, 10).gap(6).face(Palette.PANEL).backed();
     private final Drawer details;
     private final Part main;
+
+    private final Line topButtons;
 
     private final Map<String, Boolean> wishes = new HashMap<>();
     private List<ModRow> shown = List.of();
@@ -85,46 +129,285 @@ public final class ModsPage implements ProfileMenu.Screen {
     private @Nullable String anchor;
     public final Popup popup = new Popup();
 
-    private @Nullable String pressed;
-    private long pressedAt;
+    private final DoubleClick clicks = new DoubleClick();
     private @Nullable String swept;
     private boolean sweeping;
 
     public ModsPage(ModScreen screen, ModScreenGame game, ProfileStore store, Root root) {
         this.screen = screen;
         this.game = game;
-        this.findBroken = Kit.push(Lang.get("hotwire.find.title"), screen::openFindBroken);
         this.catalog = game.getCatalog();
         this.model = new ModListModel(this.catalog);
         this.ahead = new AheadRequests(game);
         this.withSettings = game.getModsWithSettings();
-        this.search = new TextField(Lang.get("hotwire.screen.search"), this::onSearched, this::switchPicked,
-                screen::leave);
-        SHOWS.forEach(choice -> this.show.tab(choice.getLabel()));
+        this.search = new TextField(Lang.get("hotwire.screen.search_typing"), this::onSearched, this::switchPicked,
+                screen::leave).clearable().typeToFocus();
         this.profiles = new ProfileMenu(store, this, root, this.search, this.show, this.popup,
                 screen::openProfiles);
-        this.rows = new Rows<ModRow>(shown -> shown.mod().id(), this::makeRow, ROW, 2)
-                .mark(shown -> this.choosing ? this.chosen.containsKey(shown.mod().id())
-                        : this.model.getPicked().contains(shown.mod().id()));
+        this.small = game.isSmallRows();
+        this.detailsOnHover = game.isDetailsOnHover();
+        this.titleInset.width(this.findIconInset());
+        this.grid = new Rows<ModTiles>(line -> line.mods().get(0).mod().id() + "/" + line.columns(),
+                this::makeTiles, this.findRowTall(), this.findRowGap()).hideMark().across();
+        this.tileMark = new HoverMark(this.grid);
+        this.grid.under(this.tileMark);
+        this.grid.show(false);
+        this.rows = new Rows<ModRow>(shown -> shown.mod().id(), this::makeRow, this.findRowTall(), this.findRowGap())
+                .across().mark(shown -> this.isMarked(shown.mod().id()));
         root.getMenus().add(this.popup);
-        this.pickBar = Kit.drawer(true, Kit.row(this.pickedNote, Kit.space(), this.turnOff, this.turnOn).gap(6)
-                .pad(8, 0).face(Palette.PANEL), Push.HEIGHT + 8);
-        this.chooseBar = Kit.drawer(true, Kit.row(this.chosenNote, Kit.space(),
-                Kit.push(Lang.get("hotwire.choose.cancel"), this::endChoosing), this.chooseDone).gap(6)
-                .pad(8, 0).face(Palette.PANEL), Push.HEIGHT + 8);
+
+        this.pickBar = Kit.drawer(false, Kit.row(new Part().width(2), this.pickedNote, this.turnOff,
+                Kit.push(Lang.get("hotwire.screen.unpick_all"), this::unpickAll), this.turnOn).gap(6)
+                .cross(Line.Cross.CENTER), 0).hug().plain();
         this.detailsBody.grow(1);
         this.details = Kit.drawer(false, Kit.row(Kit.rule().width(1), this.detailsBody)
                 .cross(Line.Cross.STRETCH), DETAILS);
-        Line title = Kit.column(Kit.text("Hotwire").big(), Kit.row(Kit.dim(Lang.get("hotwire.header.credit",
-                AUTHOR)), Kit.text("❤", Palette.ACCENT)).gap(3)).gap(3).cross(Line.Cross.START);
-        this.main = Kit.column(
-                Kit.row(title, Kit.space(), Kit.fit(this.search).width(80).height(20).grow(4).most(180)).gap(8),
-                Kit.row(this.counts, Kit.meter(() -> this.onPart).grow(1), this.choose).gap(8),
-                Kit.row(Kit.fit(this.profiles.menu, this.profiles.naming).width(90).height(Push.HEIGHT).grow(4)
-                        .most(150), this.show, Kit.space(), this.libraries.spare(), this.findBroken.spare()).gap(8),
-                this.empty, this.rows, this.pickBar, this.chooseBar).pad(12, 10).gap(8).grow(1);
-        this.part = Kit.row(this.main, this.details).cross(Line.Cross.STRETCH);
+
+        String version = game.getHotwireVersion().split("[+-]", 2)[0];
+        Line name = Kit.row(new GlowTitle("Hotwire").sparking('i')).gap(3).cross(Line.Cross.END);
+        if (!version.isEmpty()) {
+            name.with(Kit.dim("v" + version));
+        }
+        Line title = Kit.column(name, Kit.row(Kit.dim(Lang.get("hotwire.header.credit",
+                AUTHOR)), Kit.text("❤", Palette.ACCENT)).gap(3)).gap(3).cross(Line.Cross.CENTER);
+
+        this.topButtons = Kit.row(Kit.fit(this.profiles.menu, this.profiles.naming).width(70)
+                .height(Push.HEIGHT).grow(1), this.show).gap(4);
+
+        Line header = Kit.row(Kit.balanced(Kit.row(this.titleInset, title, Kit.space()),
+                Kit.fit(this.search).width(80).height(20).most(180),
+                Kit.row(Kit.space(), Kit.gate(this.topButtons, () -> !this.details.isOpen())), 4).grow(1),
+                new Part().width(Scroll.GUTTER)).pad(12, 0);
+        this.rows.glowTo(() -> header.getY() + header.getHeight());
+        this.grid.glowTo(() -> header.getY() + header.getHeight());
+        this.main = Kit.column(this.empty, this.rows, this.grid).pad(12, 0).gap(8).grow(1);
+
+        Line footer = Kit.column(Kit.row(Kit.row(Kit.centered(Kit.row(this.counts, this.pickBar)
+                .cross(Line.Cross.CENTER).pad(6, 2).shaded(), this.counts, this.pickBar, this.details))
+                .pad(12, 1).grow(1), SidePane.room(this.details)),
+                Kit.meter(() -> this.onPart)).cross(Line.Cross.STRETCH);
+
+        Part page = new SidePane(Kit.column(new Part().height(2), header, Kit.row(this.main,
+                SidePane.room(this.details)).cross(Line.Cross.STRETCH).grow(1)).gap(8).cross(Line.Cross.STRETCH),
+                this.details);
+
+        this.rows.endRoom(24);
+        this.grid.endRoom(24);
+        this.part = new Overlay(page, footer);
+        this.headFindRows();
         this.refilter();
+        if (game.isModsInColumns()) {
+            this.setTiled(true, false);
+        }
+    }
+
+    private Part makeTiles(ModTiles line) {
+        Line tiles = Kit.row().gap(COLUMN_GAP).cross(Line.Cross.STRETCH);
+        line.mods().forEach(shown -> tiles.with(this.makeTile(shown).width(0).grow(1)));
+        for (int more = line.mods().size(); more < line.columns(); more++) {
+            tiles.with(Kit.space().width(0).grow(1));
+        }
+        return tiles;
+    }
+
+    private Part makeTile(ModRow shown) {
+        ModStatus mod = shown.mod();
+        String id = mod.id();
+
+        Part tile = new Tile(id, this.makeRow(shown));
+        this.tiles.put(id, tile);
+        return tile;
+    }
+
+    private final class Tile extends Part {
+        private final String id;
+        private final Part inner;
+        private final EasedValue lit;
+        private final float[] at;
+
+        Tile(String id, Part inner) {
+            this.id = id;
+            this.inner = this.add(inner);
+            this.lit = ModsPage.this.tileLit.computeIfAbsent(id, made -> EasedValue.ofSpeed(16));
+            this.at = ModsPage.this.tileAt.computeIfAbsent(id, made -> new float[] {Float.NaN, 0, 0, 0});
+        }
+
+        @Override
+        public void measure(Canvas canvas, int room) {
+            this.inner.measure(canvas, room);
+            this.hugWidth = this.inner.findWidth();
+            this.hugHeight = this.inner.findHeight();
+        }
+
+        @Override
+        protected void place(Canvas canvas) {
+            this.inner.lay(canvas, this.getX(), this.getY(), this.getWidth(), this.getHeight());
+        }
+
+        @Override
+        public void step(float dt) {
+            this.lit.to(ModsPage.this.isMarked(this.id) ? 1 : 0);
+            this.lit.step(dt);
+            ModsPage.this.tileMark.note(this);
+
+            if (ModsPage.this.tiles.get(this.id) == this && !Float.isNaN(this.at[0])) {
+                float k = EasedValue.computeFactor(TILE_GLIDE, dt);
+                this.at[0] += (this.at[2] - this.at[0]) * k;
+                this.at[1] += (this.at[3] - this.at[1]) * k;
+            }
+            super.step(dt);
+        }
+
+        @Override
+        protected void paint(Canvas canvas, float alpha) {
+            int x = this.getX();
+            int y = this.getY();
+            int right = x + this.getWidth();
+            int bottom = y + this.getHeight();
+            float lit = this.lit.getValue();
+            float goingX = x;
+            float goingY = y + ModsPage.this.grid.getScrolledRounded();
+            if (Float.isNaN(this.at[0])) {
+                this.at[0] = goingX;
+                this.at[1] = goingY;
+            }
+            this.at[2] = goingX;
+            this.at[3] = goingY;
+
+            canvas.pushShift(this.at[0] - goingX, this.at[1] - goingY);
+
+            canvas.pushShift(this.inner.getWobbleX(), this.inner.getWobbleY());
+            if (Palette.textured) {
+                Palette.card(canvas, x, y, right, bottom, Math.max(lit, this.getHoverGlow()), this.inner.getHeldGlow(),
+                        alpha);
+            }
+            if (lit > 0.01f) {
+                Palette.picked(canvas, x, y, right, bottom, alpha * lit);
+            }
+            canvas.popShift();
+        }
+
+        @Override
+        protected void paintOver(Canvas canvas, float alpha) {
+            canvas.popShift();
+        }
+    }
+
+    private int findRowTall() {
+        return this.small ? SMALL_ROW : ROW;
+    }
+
+    private int findIconInset() {
+        return this.small ? ROW_INSET : ICON_INSET;
+    }
+
+    private int findRowGap() {
+        return this.small ? SMALL_GAP : GAP;
+    }
+
+    private void resizeRows() {
+        boolean onHover = this.game.isDetailsOnHover();
+        if (this.small == this.game.isSmallRows() && onHover == this.detailsOnHover) {
+            return;
+        }
+        this.small = this.game.isSmallRows();
+        this.detailsOnHover = onHover;
+        this.titleInset.width(this.findIconInset());
+        this.tileAt.clear();
+        this.rows.setTall(this.findRowTall(), this.findRowGap());
+        this.grid.setTall(this.findRowTall(), this.findRowGap());
+        this.headFindRows();
+        this.tiledOf = -1;
+        this.rows.set(this.shown);
+        this.retile();
+
+        (this.tiled ? this.grid : this.rows).replay();
+    }
+
+    private boolean isMarked(String id) {
+        return this.model.getPicked().contains(id);
+    }
+
+    private void setTiled(boolean tiled) {
+        this.setTiled(tiled, true);
+    }
+
+    private void setTiled(boolean tiled, boolean replay) {
+        if (tiled == this.tiled) {
+            return;
+        }
+        this.tiled = tiled;
+        this.tileAt.clear();
+        this.game.setModsInColumns(tiled);
+        this.rows.show(!tiled);
+        this.grid.show(tiled);
+        this.columns = 0;
+        this.refilter();
+        this.retile();
+        this.grid.scrollToTop();
+        this.rows.scrollToTop();
+
+        if (replay) {
+            (tiled ? this.grid : this.rows).replay();
+        }
+    }
+
+    private void retile() {
+        int across = COLUMNS;
+        if (!this.tiled || (this.filled == this.tiledOf && across == this.columns)) {
+            return;
+        }
+        this.tiledOf = this.filled;
+        this.columns = across;
+        List<ModTiles> lines = new ArrayList<>();
+        for (int at = 0; at < this.shown.size(); at += across) {
+            lines.add(new ModTiles(this.shown.subList(at, Math.min(this.shown.size(), at + across)), across));
+        }
+        this.grid.set(lines);
+    }
+
+    private void headFindRows() {
+        BooleanSupplier wanted = () -> this.search.getText().isEmpty();
+        this.rows.head(this.makeFindRow(0), wanted);
+        this.grid.head(this.makeFindRow(1), wanted);
+    }
+
+    private Part makeFindRow(int at) {
+        int side = this.small ? 16 : 32;
+        Text title = Kit.text(Lang.get("hotwire.find.title"));
+        this.findTitles[at] = title;
+        Part row = Kit.row(new BugTile().width(side).height(side),
+                Kit.column(title, Kit.dim(Lang.get("hotwire.find.sub"))).gap(this.small ? 2 : 3)
+                .grow(1)).gap(8).pad(this.findIconInset(), 0).cross(Line.Cross.CENTER)
+                .press((button, modifiers) -> {
+                    if (button == 0 && this.screen.isIdle()) {
+                        this.screen.openFindBroken();
+                    }
+                });
+        this.findRows[at] = row;
+        return row;
+    }
+
+    private static final class BugTile extends Part {
+        private static final int BUG = 16;
+
+        @Override
+        protected void paint(Canvas canvas, float alpha) {
+            int x = this.getX();
+            int y = this.getY();
+            int side = this.getWidth();
+            int top = Colors.fade(Colors.mix(Palette.ON, 0xFF000000, 0.55f), alpha);
+            int bottom = Colors.fade(Colors.mix(Palette.ON, 0xFF000000, 0.7f), alpha);
+            Shapes.fill(canvas, x, y, x + side, y + side, top, bottom, bottom, top);
+            int bug = Math.min(BUG, side - 4);
+            canvas.drawIcon("report", x + (side - bug) / 2, y + (side - bug) / 2, bug,
+                    Colors.fade(Palette.TEXT, alpha));
+        }
+
+        @Override
+        protected boolean takesPointer() {
+            return false;
+        }
     }
 
     private Part makeRow(ModRow shown) {
@@ -137,47 +420,197 @@ public final class ModsPage implements ProfileMenu.Screen {
             gone.setAlpha(0.45F);
             return Kit.row(gone.grow(1)).pad(6, 0).cross(Line.Cross.CENTER);
         }
-        Line row = Kit.row().gap(8).pad(6, 0).cross(Line.Cross.CENTER);
+        Line row = Kit.row().gap(8).pad(this.findIconInset(), 0).cross(Line.Cross.CENTER);
         if (shown.child()) {
             row.with(new Part().width(10));
         }
-        row.with(Kit.picture(() -> this.game.findIcon(id), mod.name(), 16),
-                Kit.column(Kit.text(mod.name()), Kit.dim(mod.version())).gap(3).grow(1),
-                Kit.text(shown.note(), Palette.FAINT).spare(), this.makeTags(mod).spare());
-        if (this.hasSettings(id)) {
-            row.with(Kit.push(Lang.get("hotwire.row.settings"), () -> this.openSettings(id)));
-        } else if (!mod.on() && this.game.canDelete(id)) {
-            row.with(Kit.lead(Lang.get("hotwire.row.delete"), () -> this.screen.confirmDelete(id, mod.name()))
-                    .ink(Palette.BAD));
+
+        int gap = this.small ? 2 : 3;
+        Part picture = Kit.picture(() -> this.game.findIcon(id), mod.name(), this.small ? 16 : 32);
+        if (!mod.on()) {
+            picture.setAlpha(OFF_ICON);
         }
-        row.with(new Star(id).press((button, modifiers) -> this.toggleFavorite(id)),
-                new Flip(() -> this.findShownState(mod), () -> this.toggle(mod))
-                        .pending(() -> this.wishes.containsKey(id)).active(() -> this.canSwitch(id)));
+        List<Part> buttons = new ArrayList<>();
+        if (this.hasSettings(id)) {
+            buttons.add(new Glyph("dev_settings", Palette.TEXT, row::isHovered)
+                    .press((button, modifiers) -> this.openSettings(id)));
+        } else if (!mod.on() && this.game.canDelete(id)) {
+            buttons.add(new Glyph("trash", Palette.BAD, row::isHovered)
+                    .press((button, modifiers) -> this.screen.confirmDelete(id, mod.name())));
+        }
+        buttons.add(new Star(id, row::isHovered).press((button, modifiers) -> this.toggleFavorite(id)));
+        buttons.add(new Flip(() -> this.findShownState(mod), () -> this.toggle(mod)).power()
+                .struck(() -> this.findShownState(mod) && (this.catalog.isProtected(id)
+                        || this.game.findRestartOnly().contains(id)))
+                .pending(() -> this.wishes.containsKey(id)).active(() -> this.canSwitch(id)));
+        Part aside = Kit.row(Kit.text(shown.note(), Palette.FAINT), this.makeTags(mod, false)).gap(8)
+                .cross(Line.Cross.CENTER);
+        row.with(picture, this.describe(mod, gap, row::isHovered),
+                aside.spare());
+        buttons.forEach(row::with);
+        if (!this.small) {
+            row.with(new Part());
+        }
         return row.press(new RowPress(mod));
     }
 
-    private final class Star extends Part {
-        private final String id;
+    private Part describe(ModStatus mod, int gap, BooleanSupplier hovered) {
+        String version = shortenVersion(mod.version());
+        String authors = this.catalog.getAuthors(mod.id());
+        Part by = Kit.text(Lang.get("hotwire.row.by", authors), darkenIfOff(Palette.FAINT, mod));
+        Line title = Kit.row(Kit.text(mod.name(), darkenIfOff(Palette.TEXT, mod))).gap(6);
+        if (mod.library()) {
+            title.with(Kit.text(Lang.get("hotwire.row.library"), darkenIfOff(Palette.PATH, mod)).spare());
+        }
+        int versionInk = darkenIfOff(Palette.DIM, mod);
+        if (this.detailsOnHover) {
+            Part under = Kit.text(version, versionInk);
+            Line details = Kit.row(under).gap(6);
+            if (authors.isBlank()) {
+                return new Reveal(title, details, gap, hovered).grow(1);
+            }
+            details.with(by.grow(1));
 
-        Star(String id) {
-            this.id = id;
-            this.width(9).height(9);
+            Part beside = Kit.text(version, versionInk).spare();
+            title.with(beside);
+            String byText = Lang.get("hotwire.row.by", authors);
+            return new Reveal(title, details, gap, hovered).fading(beside).beforeMeasure((canvas, room) -> {
+                boolean fits = canvas.measureText(version) + 6 + canvas.measureText(byText) <= room;
+                under.setVisible(fits);
+                beside.setVisible(!fits);
+            }).grow(1);
+        }
+        title.with(Kit.text(version, versionInk).spare());
+        return (authors.isBlank() ? Kit.column(title) : Kit.column(title, by)).gap(gap).grow(1);
+    }
+
+    private static int darkenIfOff(int ink, ModStatus mod) {
+        return mod.on() ? ink : Colors.mix(ink, 0xFF000000, OFF_DARKER);
+    }
+
+    private static String shortenVersion(String version) {
+        int plus = version.indexOf('+');
+        return plus < 0 ? version : version.substring(0, plus);
+    }
+
+    private abstract static class CardIcon extends Part {
+        static final int SIDE = 11;
+
+        static final float SCALE = 1.25f;
+
+        private static final float RESTING = 0.35f;
+        final EasedValue hot = EasedValue.ofSpeed(18);
+        private final EasedValue shown = EasedValue.ofSpeed(12);
+        private final BooleanSupplier cardHovered;
+
+        CardIcon(BooleanSupplier cardHovered) {
+            this.cardHovered = cardHovered;
+            this.width(SIDE).height(SIDE);
+        }
+
+        boolean isKept() {
+            return false;
+        }
+
+        @Override
+        public void step(float dt) {
+            this.hot.to(this.isHovered() ? 1 : 0);
+            this.hot.step(dt);
+            this.shown.to(this.cardHovered.getAsBoolean() || this.isKept() ? 1 : RESTING);
+            this.shown.step(dt);
+        }
+
+        final float findAlpha(float alpha) {
+            return alpha * this.shown.getValue();
+        }
+
+        final int findGrey() {
+            return Palette.textured ? Colors.mix(Palette.DIM, Palette.TEXT, this.hot.getValue())
+                    : Colors.mix(Palette.PANEL_EDGE, Palette.DIM, this.hot.getValue());
+        }
+    }
+
+    private static final class Glyph extends CardIcon {
+        private static final int ICON = 7;
+        private final String icon;
+        private final int ink;
+
+        Glyph(String icon, int ink, BooleanSupplier cardHovered) {
+            super(cardHovered);
+            this.icon = icon;
+            this.ink = ink;
         }
 
         @Override
         protected void paint(Canvas canvas, float alpha) {
-            int ink = this.isHovered() ? Palette.DIM : Palette.PANEL_EDGE;
-            canvas.drawText("\u2605", this.getX(), this.getY() + 1,
-                    Colors.fade(ModsPage.this.catalog.isFavorite(this.id) ? Palette.WARN : ink, alpha));
+            float shown = this.findAlpha(alpha);
+            if (shown <= 0.01f) {
+                return;
+            }
+            int middle = (SIDE - ICON) / 2;
+            canvas.pushScale(SCALE + 0.25f * this.hot.getValue(), this.getX() + SIDE / 2f, this.getY() + SIDE / 2f);
+            canvas.drawIcon(this.icon, this.getX() + middle, this.getY() + middle, ICON,
+                    Colors.fade(Colors.mix(this.findGrey(), this.ink, this.hot.getValue() * 0.5f), shown));
+            canvas.popScale();
         }
     }
 
-    private Line makeTags(ModStatus mod) {
+    private final class Star extends CardIcon {
+        private final String id;
+
+        private final EasedValue love = EasedValue.ofSpeed(10);
+        private final EasedValue pop = EasedValue.ofSpeed(9);
+        private boolean liked;
+
+        Star(String id, BooleanSupplier cardHovered) {
+            super(cardHovered);
+            this.id = id;
+            this.liked = ModsPage.this.catalog.isFavorite(id);
+            this.love.snap(this.liked ? 1 : 0);
+        }
+
+        @Override
+        boolean isKept() {
+            return this.liked;
+        }
+
+        @Override
+        public void step(float dt) {
+            super.step(dt);
+            boolean now = ModsPage.this.catalog.isFavorite(this.id);
+            if (now && !this.liked) {
+                this.pop.snap(1);
+            }
+            this.liked = now;
+            this.love.to(now ? 1 : 0);
+            this.love.step(dt);
+            this.pop.to(0);
+            this.pop.step(dt);
+        }
+
+        @Override
+        protected void paint(Canvas canvas, float alpha) {
+            float shown = this.findAlpha(alpha);
+            if (shown <= 0.01f) {
+                return;
+            }
+            float hot = this.hot.getValue();
+            int pink = Colors.mix(Palette.PINK, Palette.TEXT, hot * 0.3f);
+
+            canvas.pushScale(SCALE + 0.25f * hot + 0.35f * this.pop.getValue(), this.getX() + 5.5f, this.getY() + 6);
+            canvas.drawTextFlat("\u2764", this.getX() + 1, this.getY() + 2,
+                    Colors.fade(Colors.mix(this.findGrey(), pink, this.love.getValue()), shown));
+            canvas.popScale();
+        }
+    }
+
+    private Line makeTags(ModStatus mod, boolean library) {
         Line tags = Kit.row().gap(4);
-        if (mod.library()) {
+        if (library && mod.library()) {
             tags.with(Tag.ofLibrary());
         }
-        return tags.with(Tag.ofSide(this.game.getBadges().getEnvironmentOf(mod.id())));
+        return tags.with(Kit.when(this.game::isShowingSides, Tag.ofSide(this.game.getBadges()
+                .getEnvironmentOf(mod.id()))));
     }
 
     private boolean canSwitch(String id) {
@@ -210,22 +643,14 @@ public final class ModsPage implements ProfileMenu.Screen {
         @Override
         public void press(int button, int modifiers) {
             String id = this.mod.id();
-            long now = System.nanoTime();
             if (button == 1) {
                 ModsPage.this.openMenu(this.mod);
             }
             if (button != 0) {
                 return;
             }
-            if (ModsPage.this.choosing) {
-                ModsPage.this.swept = id;
-                ModsPage.this.sweeping = !ModsPage.this.findShownState(this.mod);
-                ModsPage.this.setChoice(this.mod, ModsPage.this.sweeping);
-                return;
-            }
-            boolean again = id.equals(ModsPage.this.pressed) && now - ModsPage.this.pressedAt < DOUBLE_NANOS;
-            ModsPage.this.pressed = again ? null : id;
-            ModsPage.this.pressedAt = now;
+
+            boolean again = ModsPage.this.clicks.isDouble(id);
             ModsPage.this.swept = id;
             ModsPage.this.pick(id, modifiers);
             ModsPage.this.sweeping = ModsPage.this.model.getPicked().contains(id);
@@ -236,22 +661,35 @@ public final class ModsPage implements ProfileMenu.Screen {
 
         @Override
         public void drag(double x, double y) {
-            ModRow under = ModsPage.this.rows.findAt(y);
+            ModRow under = ModsPage.this.findRowAt(x, y);
             if (under != null && under.deleted()) {
                 under = null;
             }
             String id = under == null ? ModsPage.this.swept : under.mod().id();
             if (!Objects.equals(id, ModsPage.this.swept)) {
                 ModsPage.this.swept = id;
-                if (ModsPage.this.choosing) {
-                    if (under != null) {
-                        ModsPage.this.setChoice(under.mod(), ModsPage.this.sweeping);
-                    }
-                } else if (ModsPage.this.model.getPicked().contains(id) != ModsPage.this.sweeping) {
+                if (ModsPage.this.model.getPicked().contains(id) != ModsPage.this.sweeping) {
                     ModsPage.this.pick(Objects.requireNonNull(id), 0);
                 }
             }
         }
+    }
+
+    private @Nullable ModRow findRowAt(double x, double y) {
+        if (!this.tiled) {
+            return this.rows.findAt(y);
+        }
+        ModTiles line = this.grid.findAt(y);
+        if (line == null) {
+            return null;
+        }
+        for (ModRow shown : line.mods()) {
+            Part tile = this.tiles.get(shown.mod().id());
+            if (tile != null && x >= tile.getX() && x < tile.getX() + tile.getWidth()) {
+                return shown;
+            }
+        }
+        return null;
     }
 
     private void openMenu(ModStatus mod) {
@@ -263,26 +701,42 @@ public final class ModsPage implements ProfileMenu.Screen {
             int on = this.findPicked(false).size();
             if (off > 0) {
                 items.add(new Popup.Item(Lang.get("hotwire.screen.turn_off_count", off), Palette.TEXT,
-                        idle ? () -> this.switchPicked(false) : null));
+                        idle ? () -> this.switchPicked(false) : null).icon("power"));
             }
             if (on > 0) {
                 items.add(new Popup.Item(Lang.get("hotwire.screen.turn_on_count", on), Palette.TEXT,
-                        idle ? () -> this.switchPicked(true) : null));
+                        idle ? () -> this.switchPicked(true) : null).icon("power"));
             }
-            items.add(new Popup.Item(Lang.get("hotwire.screen.unpick_all"), Palette.DIM, this::unpickAll));
+            items.add(new Popup.Item(Lang.get("hotwire.screen.unpick_all"), Palette.DIM, this::unpickAll)
+                    .icon("dev_close"));
         } else {
             items.add(new Popup.Item(Lang.get(mod.on() ? "hotwire.screen.turn_off" : "hotwire.screen.turn_on"),
-                    Palette.TEXT, idle && this.canSwitch(id) ? () -> this.toggle(mod) : null));
+                    Palette.TEXT, idle && this.canSwitch(id) ? () -> this.toggle(mod) : null).icon("power"));
         }
-        items.add(new Popup.Item(Lang.get("hotwire.row.details"), Palette.DIM, () -> this.showDetails(id)));
+        if (!id.equals(this.detailed)) {
+            items.add(new Popup.Item(Lang.get("hotwire.row.details"), Palette.DIM, () -> this.showDetails(id))
+                    .icon("about"));
+        }
         if (this.hasSettings(id)) {
-            items.add(new Popup.Item(Lang.get("hotwire.row.settings"), Palette.DIM, () -> this.openSettings(id)));
+            items.add(new Popup.Item(Lang.get("hotwire.row.settings"), Palette.DIM, () -> this.openSettings(id))
+                    .icon("settings"));
+        }
+
+        if (!mod.on() && this.game.canDelete(id)) {
+            items.add(new Popup.Item(Lang.get("hotwire.row.delete"), Palette.BAD,
+                    () -> this.screen.confirmDelete(id, mod.name())).icon("trash"));
         }
         items.add(new Popup.Item(Lang.get(this.catalog.isFavorite(id) ? "hotwire.row.unfavorite"
-                : "hotwire.row.favorite"), Palette.DIM, () -> this.toggleFavorite(id)));
+                : "hotwire.row.favorite"), Palette.DIM, () -> this.toggleFavorite(id)).icon("heart"));
+        String project = this.game.findProjectOf(id);
+        if (project != null) {
+            items.add(new Popup.Item(Lang.get("hotwire.row.versions"), Palette.DIM,
+                    () -> this.screen.runAfterWarning(() -> this.game.openVersions(project, mod.name())))
+                    .icon("updates"));
+        }
         items.add(new Popup.Item(Lang.get("hotwire.find.with"), Palette.DIM,
-                idle && mod.on() ? () -> this.screen.openFindBroken(Set.of(id)) : null));
-        Part row = Objects.requireNonNull(this.rows.find(id));
+                idle && mod.on() ? () -> this.screen.openFindBroken(Set.of(id)) : null).icon("report"));
+        Part row = Objects.requireNonNull(this.tiled ? this.tiles.get(id) : this.rows.find(id));
 
         this.popup.openAt(row.getPointerX() + 6, row.getPointerY() - 8, this.part.getX() + this.part.getWidth(),
                 this.part.getY() + this.part.getHeight(), items);
@@ -303,6 +757,14 @@ public final class ModsPage implements ProfileMenu.Screen {
     }
 
     public void refresh(long nowNanos) {
+        Part find = this.findRows[1];
+        if (find != null) {
+            this.tileMark.note(find);
+        }
+
+        if (this.game.isModsInColumns() != this.tiled) {
+            this.setTiled(!this.tiled);
+        }
         boolean idle = this.screen.isIdle();
         int wide = this.part.getWidth();
         boolean whole = this.details.isOpen() && wide > 0 && wide < SMALL;
@@ -310,64 +772,20 @@ public final class ModsPage implements ProfileMenu.Screen {
         this.main.show(!whole);
         this.turnOff.active(idle);
         this.turnOn.active(idle);
-        this.choose.active(idle);
-        this.chooseDone.active(idle && !this.chosen.isEmpty());
-        this.findBroken.active(idle);
-        ModRow pointed = this.rows.findPointed();
+        for (Text title : this.findTitles) {
+            title.ink(idle ? Palette.TEXT : Palette.FAINT);
+        }
+        this.resizeRows();
+        this.retile();
+        ModRow pointed = this.tiled ? null : this.rows.findPointed();
         this.ahead.askForPointer(pointed == null || pointed.deleted() ? null : pointed.mod().id(), nowNanos, idle);
     }
 
     private boolean findShownState(ModStatus mod) {
-        Boolean choice = this.choosing ? this.chosen.get(mod.id()) : null;
-        return choice != null ? choice : this.wishes.getOrDefault(mod.id(), mod.on());
-    }
-
-    private void setChoice(ModStatus mod, boolean on) {
-        if (!this.canSwitch(mod.id())) {
-            return;
-        }
-        if (on == mod.on()) {
-            this.chosen.remove(mod.id());
-        } else {
-            this.chosen.put(mod.id(), on);
-        }
-        this.refilter();
-    }
-
-    private void beginChoosing() {
-        if (!this.screen.isIdle()) {
-            this.screen.showMessage(Lang.get("hotwire.screen.still_switching"), false);
-            return;
-        }
-        this.choosing = true;
-        this.chosen.clear();
-        this.model.clear();
-        this.refilter();
-    }
-
-    private void endChoosing() {
-        this.choosing = false;
-        this.chosen.clear();
-        this.refilter();
-    }
-
-    private void applyChosen() {
-        if (this.chosen.isEmpty() || !this.screen.isIdle()) {
-            return;
-        }
-        List<String> off = new ArrayList<>();
-        List<String> on = new ArrayList<>();
-        this.chosen.forEach((id, wanted) -> (wanted ? on : off).add(id));
-        this.wishes.putAll(this.chosen);
-        this.endChoosing();
-        this.game.applyChoices(new ProfileStore.ProfilePlan(off, on));
+        return this.wishes.getOrDefault(mod.id(), mod.on());
     }
 
     private void toggle(ModStatus mod) {
-        if (this.choosing) {
-            this.setChoice(mod, !this.findShownState(mod));
-            return;
-        }
         if (!this.screen.isIdle()) {
             this.screen.showMessage(Lang.get("hotwire.screen.still_switching"), false);
             return;
@@ -422,7 +840,11 @@ public final class ModsPage implements ProfileMenu.Screen {
 
     void switchPicked(boolean on) {
         List<String> ids = this.findPicked(!on);
-        if (ids.isEmpty() || !this.screen.isIdle()) {
+        if (ids.isEmpty()) {
+            return;
+        }
+        if (!this.screen.isIdle()) {
+            this.screen.showMessage(Lang.get("hotwire.screen.still_switching"), false);
             return;
         }
         ids.forEach(id -> this.wishes.put(id, on));
@@ -457,6 +879,20 @@ public final class ModsPage implements ProfileMenu.Screen {
         }
     }
 
+    public void find(String words) {
+        this.found = words;
+        this.search.setText(words);
+        this.onSearched(words);
+    }
+
+    public void dropFound() {
+        if (this.found != null && this.found.equals(this.search.getText())) {
+            this.search.setText("");
+            this.onSearched("");
+        }
+        this.found = null;
+    }
+
     private void onSearched(String text) {
         if (this.model.setFilter(text)) {
             this.rows.scrollToTop();
@@ -464,10 +900,44 @@ public final class ModsPage implements ProfileMenu.Screen {
         }
     }
 
-    private void showPicked(int index) {
-        this.model.setShowing(SHOWS.get(index));
+    private void showPicked(Show choice) {
+        this.model.setShowing(choice);
         this.rows.scrollToTop();
         this.refilter();
+    }
+
+    private String findShowLabel(Show choice) {
+        int picked = this.model.getPicked().size();
+        return choice == Show.SELECTED && picked > 0 ? choice.getLabel() + " (" + picked + ")" : choice.getLabel();
+    }
+
+    private void openShowMenu() {
+        List<Popup.Item> items = new ArrayList<>();
+        for (Show choice : SHOWS) {
+            boolean now = choice == this.model.getShowing();
+            items.add(Popup.tick(this.findShowLabel(choice), now, () -> this.showPicked(choice)));
+        }
+        items.add(Popup.SEPARATOR);
+        items.add(Popup.tick(Lang.get("hotwire.screen.show_libraries"), this.model.isShowingLibraries(),
+                this::toggleLibraries));
+        items.add(Popup.tick(Lang.get("hotwire.screen.configurable_only"), this.configurableOnly, () -> {
+            this.configurableOnly = !this.configurableOnly;
+            this.rows.scrollToTop();
+            this.refilter();
+        }));
+        items.add(Popup.SEPARATOR);
+        items.add(Popup.tick(Lang.get("hotwire.screen.layout_list"), !this.tiled, () -> this.setTiled(false))
+                .icon("layout_list"));
+        items.add(Popup.tick(Lang.get("hotwire.screen.layout_columns"), this.tiled, () -> this.setTiled(true))
+                .icon("layout_columns"));
+        items.add(Popup.SEPARATOR);
+
+        items.add(Popup.tick(Lang.get("hotwire.screen.cards_large"), !this.small,
+                () -> this.screen.chooseSetting(HotwireSettings.ROW_SIZE, 0)));
+        items.add(Popup.tick(Lang.get("hotwire.screen.cards_small"), this.small,
+                () -> this.screen.chooseSetting(HotwireSettings.ROW_SIZE, 1)));
+        this.popup.whole().openBelow(this.show, this.part.getX() + this.part.getWidth(),
+                this.part.getY() + this.part.getHeight(), items);
     }
 
     private void toggleLibraries() {
@@ -492,7 +962,7 @@ public final class ModsPage implements ProfileMenu.Screen {
         this.detailsBody.clear().with(
                 Kit.row(Kit.picture(() -> this.game.findIcon(id), mod.name(), 32),
                         Kit.column(Kit.text(mod.name()).wrap(), Kit.dim(mod.version())).gap(3).grow(1)).gap(8),
-                this.makeTags(mod).cross(Line.Cross.START), Kit.dim(mod.authors()).wrap(),
+                this.makeTags(mod, true).cross(Line.Cross.START), Kit.dim(mod.authors()).wrap(),
                 Kit.text(id, Palette.FAINT));
         String about = this.game.findDescription(id);
         if (!about.isEmpty()) {
@@ -557,9 +1027,13 @@ public final class ModsPage implements ProfileMenu.Screen {
         this.counts.set(Lang.get("hotwire.header.mods_on", on, relevant.size()));
         this.onPart = relevant.isEmpty() ? 0 : on / (float) relevant.size();
         List<ModRow> now = new ArrayList<>();
-        for (String id : this.model.group(this.model.applyFilter(relevant))) {
+
+        List<String> listed = this.configurableOnly ? relevant.stream().filter(this::hasSettings).toList() : relevant;
+        List<String> filtered = this.model.applyFilter(listed);
+
+        for (String id : this.tiled ? filtered : this.model.group(filtered)) {
             ModStatus mod = Objects.requireNonNull(byId.get(id));
-            now.add(new ModRow(mod, this.model.findGroupedUnder(id) != null, this.describe(mod), false));
+            now.add(new ModRow(mod, !this.tiled && this.model.findGroupedUnder(id) != null, this.describe(mod), false));
         }
 
         String sought = this.search.getText().toLowerCase(java.util.Locale.ROOT);
@@ -579,6 +1053,7 @@ public final class ModsPage implements ProfileMenu.Screen {
             now.add(at, new ModRow(gone, false, Lang.get("hotwire.row.deleted"), true));
         }
         this.shown = now;
+        this.filled++;
         this.rows.set(now);
         String filter = this.search.getText();
         this.empty.set(filter.isEmpty() ? Lang.get("hotwire.list.nothing") : Lang.get("hotwire.list.no_match", filter))
@@ -586,21 +1061,13 @@ public final class ModsPage implements ProfileMenu.Screen {
         this.profiles.refresh(relevant, this.catalog::isOn);
         int picked = this.model.getPicked().size();
         int forYou = this.model.getPickedForYou().size();
-        this.show.choose(SHOWS.indexOf(this.model.getShowing()));
-        this.show.setBadge(SHOWS.indexOf(Show.SELECTED), picked > 0 ? String.valueOf(picked) : "", Palette.ON);
-        this.libraries.lead(this.model.isShowingLibraries());
         this.pickedNote.set(forYou == 0 ? Lang.get("hotwire.screen.picked", picked)
                 : Lang.get("hotwire.screen.picked_with", picked - forYou, forYou));
         int off = this.findPicked(true).size();
         int ons = this.findPicked(false).size();
         this.turnOff.label(Lang.get("hotwire.screen.turn_off_count", off)).show(off > 0);
         this.turnOn.label(Lang.get("hotwire.screen.turn_on_count", ons)).show(ons > 0);
-        this.pickBar.open(picked > 0 && !this.choosing);
-        long turningOn = this.chosen.values().stream().filter(Boolean::booleanValue).count();
-        this.chosenNote.set(this.chosen.isEmpty() ? Lang.get("hotwire.choose.hint")
-                : Lang.get("hotwire.choose.count", turningOn, this.chosen.size() - turningOn));
-        this.choose.show(!this.choosing);
-        this.chooseBar.open(this.choosing);
+        this.pickBar.open(picked > 0);
         this.fillDetails(false);
     }
 }

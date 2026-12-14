@@ -128,7 +128,7 @@ public final class TourPanel extends Sheet {
                 int x = this.getX() + card * STEP;
                 canvas.fill(x, y, x + SIDE, y + SIDE, Colors.fade(Palette.PANEL_EDGE, alpha));
             }
-            int x = this.getX() + this.markAt.getRounded();
+            float x = this.getX() + this.markAt.getValue();
             canvas.fill(x, y, x + SIDE, y + SIDE, Colors.fade(Palette.ACCENT, alpha));
         }
     }

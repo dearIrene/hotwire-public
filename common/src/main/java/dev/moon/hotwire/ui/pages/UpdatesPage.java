@@ -66,7 +66,7 @@ public final class UpdatesPage {
 
     public UpdatesPage(Consumer<UpdateOffer> onUpdate, Consumer<List<UpdateOffer>> onUpdateAll,
             Function<String, Canvas.@Nullable Image> icons, Runnable onCheck, Supplier<List<Downloads.Job>> jobs,
-            Supplier<List<String>> ignored, Consumer<List<String>> setIgnored) {
+            Supplier<List<String>> ignored, Consumer<List<String>> setIgnored, Runnable onBack) {
         this.ignored = ignored;
         this.setIgnored = setIgnored;
         this.onUpdate = onUpdate;
@@ -74,8 +74,10 @@ public final class UpdatesPage {
         this.icons = icons;
         this.jobs = jobs;
         this.onCheck = onCheck;
-        this.part = Kit.column(Kit.row(Kit.text(Lang.get("hotwire.updates.title")).big(), Kit.space(), this.other,
-                this.main).gap(8), this.summary, this.total, Kit.scroll(this.list)).pad(12, 10).gap(8);
+
+        this.part = Kit.column(Kit.row(Kit.push(Lang.get("hotwire.updates.back"), onBack),
+                Kit.text(Lang.get("hotwire.updates.title")).big(), Kit.space(), this.other, this.main).gap(8)
+                .cross(Line.Cross.CENTER), this.summary, this.total, Kit.scroll(this.list).runOn()).pad(12, 10).gap(8);
         this.fill();
     }
 

@@ -677,6 +677,7 @@ final class ApiChanges {
         }
 
         @Override
+        @SuppressWarnings("checkstyle:IllegalCatch")
         public CompletableFuture<SwitchResult> acceptAtNextStart() {
             CompletableFuture<SwitchResult> ended = new CompletableFuture<>();
             HotwireEngine engine = EngineApi.findEngine();
@@ -744,6 +745,7 @@ final class ApiChanges {
         }
 
         @Override
+        @SuppressWarnings("checkstyle:IllegalCatch")
         public CompletableFuture<SwitchResult> accept() {
             CompletableFuture<SwitchResult> ended = new CompletableFuture<>();
             HotwireEngine engine = EngineApi.findEngine();

@@ -363,7 +363,7 @@ public final class CopyMixer implements Function<Object[], Object[]> {
         return best;
     }
 
-    @SuppressWarnings("ReferenceEquality")
+    @SuppressWarnings({"ReferenceEquality", "checkstyle:RegexpSinglelineJava"})
     private static void bridgeCancellers(@Nullable ClassLoader game) {
         ClassLoader own = CopyMixer.class.getClassLoader();
         try {
