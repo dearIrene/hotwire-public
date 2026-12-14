@@ -709,7 +709,9 @@ public final class ResourceReload {
             Minecraft.getInstance().execute(ResourceReload::layOutChat);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (ExecutionException | TimeoutException e) {
+        } catch (ExecutionException e) {
+            LOGGER.warn("[Hotwire] the resource reload ({}) threw as it began", why, e);
+        } catch (TimeoutException e) {
             LOGGER.warn("[Hotwire] the resource reload ({}) did not begin in {} s", why, WAIT.toSeconds(), e);
             logReloadThreads();
         }
