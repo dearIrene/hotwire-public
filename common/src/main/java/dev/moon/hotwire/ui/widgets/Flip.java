@@ -9,6 +9,8 @@ public final class Flip extends Part {
 
     private static final int POWER = 9;
 
+    private static final int POWER_ROOM = 3;
+
     private final BooleanSupplier on;
     private final Runnable action;
 
@@ -79,7 +81,7 @@ public final class Flip extends Part {
         int shadow = Colors.fade(Colors.mix(0xFF000000, ink, 0.25f), alpha * pulse);
         float half = (HEIGHT - 1) / 2f;
         if (this.power) {
-            this.paintPower(canvas, face);
+            this.paintPower(canvas, face, ink, alpha * pulse);
             return;
         }
         float cx = this.getX() + half;
@@ -93,7 +95,14 @@ public final class Flip extends Part {
         }
     }
 
-    private void paintPower(Canvas canvas, int face) {
+    private void paintPower(Canvas canvas, int face, int ink, float alpha) {
+        int left = this.getX() - POWER_ROOM;
+        int top = this.getY() - POWER_ROOM;
+        int right = this.getX() + WIDTH + POWER_ROOM;
+        int bottom = this.getY() + HEIGHT + POWER_ROOM;
+        Palette.outlinedFace(canvas, left, top, right, bottom, Colors.mix(Palette.PANEL | 0xFF000000, ink, 0.14f),
+                alpha);
+        Shapes.boxOutline(canvas, left, top, right - 1, bottom - 1, Colors.fade(ink, alpha * 0.7f));
         int x = this.getX() + (WIDTH - POWER) / 2;
         int y = this.getY() + (HEIGHT - POWER) / 2;
 
