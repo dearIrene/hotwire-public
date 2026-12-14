@@ -5,6 +5,7 @@ import dev.moon.hotwire.registration.FieldReferences;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
@@ -95,15 +96,26 @@ public final class LiveCancellers {
         return false;
     }
 
+    private static final ClassValue<Optional<Method>> ASKS = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> type) {
+            return Optional.ofNullable(findAskOf(type));
+        }
+    };
+
     private static @Nullable Method findAsk(Object entry) {
-        for (Class<?> type : entry.getClass().getInterfaces()) {
+        return ASKS.get(entry.getClass()).orElse(null);
+    }
+
+    private static @Nullable Method findAskOf(Class<?> entry) {
+        for (Class<?> type : entry.getInterfaces()) {
             try {
                 return type.getMethod("shouldCancel", List.class, String.class);
             } catch (NoSuchMethodException none) {
             }
         }
         try {
-            return entry.getClass().getMethod("shouldCancel", List.class, String.class);
+            return entry.getMethod("shouldCancel", List.class, String.class);
         } catch (NoSuchMethodException none) {
             return null;
         }
