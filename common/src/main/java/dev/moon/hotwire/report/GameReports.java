@@ -398,7 +398,7 @@ public final class GameReports {
         return null;
     }
 
-    static String findNamedClass(String frameClass) {
+    public static String findNamedClass(String frameClass) {
         int hidden = frameClass.indexOf('/');
         String named = hidden < 0 ? frameClass : frameClass.substring(0, hidden);
         int lambda = named.indexOf("$$Lambda");

@@ -394,7 +394,7 @@ public final class CrashGuard {
             StackTraceElement deeper = null;
             for (StackTraceElement element : findFramesAbove(at)) {
                 try {
-                    Class<?> type = Class.forName(element.getClassName(), false, game);
+                    Class<?> type = Class.forName(GameReports.findNamedClass(element.getClassName()), false, game);
                     if (!isRunningOriginal(type, deeper)) {
                         frames.add(new CallerOwner.Frame(type, element.getMethodName()));
                     }
