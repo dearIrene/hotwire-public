@@ -2,9 +2,12 @@ package dev.moon.hotwire.ui.widgets;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 public final class Deck extends Part {
     private static final float SPEED = 12;
+
+    private static LongSupplier clock = System::nanoTime;
 
     private final List<Part> pages = new ArrayList<>();
 
@@ -17,6 +20,10 @@ public final class Deck extends Part {
     private float fromStart;
 
     private int way = 1;
+
+    public static void useClock(LongSupplier time) {
+        clock = time;
+    }
 
     Deck(Part... pages) {
         for (Part page : pages) {
@@ -46,7 +53,7 @@ public final class Deck extends Part {
         Part page = this.pages.get(index);
         page.setVisible(true);
         this.moved = 0;
-        this.turnedAt = System.nanoTime();
+        this.turnedAt = clock.getAsLong();
         this.placeTurn(page);
         markChanged();
     }
@@ -72,7 +79,7 @@ public final class Deck extends Part {
     public void step(float dt) {
         float entering = this.findEntering();
         if (this.from >= 0) {
-            this.moved = EasedValue.computeFactor(SPEED, (System.nanoTime() - this.turnedAt) / 1e9f);
+            this.moved = EasedValue.computeFactor(SPEED, (clock.getAsLong() - this.turnedAt) / 1e9f);
         }
         Part page = this.pages.get(this.at);
         if (this.from >= 0 && this.moved > 0.999f) {
