@@ -310,6 +310,7 @@ final class OffCodeNotice {
             List<String> frames) {
         @Nullable Class<?> entered = null;
         String enteredMethod = "";
+        boolean kept = false;
         for (String frame : frames) {
             int paren = frame.indexOf('(');
             String method = paren < 0 ? frame : frame.substring(0, paren);
@@ -326,6 +327,17 @@ final class OffCodeNotice {
             }
 
             if (CALL_PLUMBING.contains(type.getPackageName()) || type == SidecarReflection.class) {
+                continue;
+            }
+
+            if (type.getName().equals("dev.moon.hotwire.redefine.Linker")) {
+                kept = true;
+                continue;
+            }
+            if (kept) {
+                kept = false;
+                entered = type;
+                enteredMethod = method.substring(dot + 1);
                 continue;
             }
 
