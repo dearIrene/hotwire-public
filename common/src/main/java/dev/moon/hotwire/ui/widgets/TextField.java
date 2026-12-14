@@ -1,6 +1,7 @@
 package dev.moon.hotwire.ui.widgets;
 
 import dev.moon.hotwire.seam.Games;
+import java.lang.ref.WeakReference;
 import java.util.function.Consumer;
 import java.util.function.IntPredicate;
 import java.util.function.ToIntFunction;
@@ -64,7 +65,8 @@ public final class TextField extends Element {
     private boolean caretFresh = true;
 
     private static int presses;
-    private static @Nullable Element lastPressed;
+
+    private static WeakReference<Element> lastPressed = new WeakReference<>(null);
     private int seenPresses;
     private boolean selectionFresh = true;
 
@@ -114,7 +116,7 @@ public final class TextField extends Element {
 
     public static void notePress(@Nullable Element pressed) {
         presses++;
-        lastPressed = pressed;
+        lastPressed = new WeakReference<>(pressed);
     }
 
     public void startTyping() {
@@ -150,7 +152,7 @@ public final class TextField extends Element {
         this.clock += dt;
         if (this.seenPresses != presses) {
             this.seenPresses = presses;
-            this.clicked &= lastPressed == this;
+            this.clicked &= lastPressed.get() == this;
         }
         this.hover.to(this.isHovered() || this.isTyping() ? 1 : 0);
         this.hover.step(dt);
@@ -365,8 +367,9 @@ public final class TextField extends Element {
         this.placeCaret(canvas);
         int textY = y + (h - 8) / 2;
         if (this.text.isEmpty() && !this.isTyping()) {
-            int hintX = this.typeToFocus ? x + (w - canvas.measureText(this.hint)) / 2 : x + 4;
-            canvas.drawText(this.hint, hintX, textY, Colors.fade(Palette.FAINT, alpha));
+            String words = canvas.clip(this.hint, Math.max(0, w - 8));
+            int hintX = this.typeToFocus ? x + (w - canvas.measureText(words)) / 2 : x + 4;
+            canvas.drawText(words, hintX, textY, Colors.fade(Palette.FAINT, alpha));
             return;
         }
 

@@ -46,11 +46,15 @@ final class Centered extends Part {
         int room = this.getWidth() - wide;
         this.shiftX = room / 2f - Math.floorDiv(room, 2) + off / 2;
         this.shiftY = tallOff;
+
+        canvas.pushClip(this.getX(), this.getY() - 1, this.getX() + this.getWidth(),
+                this.getY() + this.getHeight() + 1);
         canvas.pushShift(this.shiftX, this.shiftY);
     }
 
     @Override
     protected void paintOver(Canvas canvas, float alpha) {
         canvas.popShift();
+        canvas.popClip();
     }
 }

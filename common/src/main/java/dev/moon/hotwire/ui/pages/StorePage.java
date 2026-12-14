@@ -175,7 +175,7 @@ public final class StorePage {
                 SIDEBAR);
         this.side.open(false);
 
-        this.top = Kit.row(Kit.balanced(Kit.row(Kit.text(Lang.get("hotwire.screen.store")).big(),
+        this.top = Kit.row(Kit.balanced(Kit.row(Kit.text(Lang.get("hotwire.screen.store")).big().spare(),
                         Kit.push(Lang.get("hotwire.store.filters"), this::flipSidebar), Kit.space()).gap(8),
                 Kit.fit(this.search).width(80).height(20).most(160),
                 Kit.row(Kit.space(), tools, this.order).gap(4), 4).grow(1), new Part().width(Scroll.GUTTER));

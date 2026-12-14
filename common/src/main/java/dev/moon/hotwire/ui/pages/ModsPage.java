@@ -166,7 +166,7 @@ public final class ModsPage implements ProfileMenu.Screen {
         String version = game.getHotwireVersion().split("[+-]", 2)[0];
         Line name = Kit.row(new GlowTitle("Hotwire").sparking('i')).gap(3).cross(Line.Cross.END);
         if (!version.isEmpty()) {
-            name.with(Kit.dim("v" + version));
+            name.with(Kit.dim("v" + version).spare());
         }
         Line title = Kit.column(name, Kit.row(Kit.dim(Lang.get("hotwire.header.credit",
                 AUTHOR)), Kit.text("❤", Palette.ACCENT)).gap(3)).gap(3).cross(Line.Cross.CENTER);
@@ -432,7 +432,7 @@ public final class ModsPage implements ProfileMenu.Screen {
         }
         List<Part> buttons = new ArrayList<>();
         if (this.hasSettings(id)) {
-            buttons.add(new Glyph("dev_settings", Palette.TEXT, row::isHovered)
+            buttons.add(new Glyph("dev_settings", Palette.TEXT, row::isHovered).kept()
                     .press((button, modifiers) -> this.openSettings(id)));
         } else if (!mod.on() && this.game.canDelete(id)) {
             buttons.add(new Glyph("trash", Palette.BAD, row::isHovered)
@@ -534,6 +534,17 @@ public final class ModsPage implements ProfileMenu.Screen {
         private static final int ICON = 7;
         private final String icon;
         private final int ink;
+        private boolean kept;
+
+        Glyph kept() {
+            this.kept = true;
+            return this;
+        }
+
+        @Override
+        boolean isKept() {
+            return this.kept;
+        }
 
         Glyph(String icon, int ink, BooleanSupplier cardHovered) {
             super(cardHovered);
@@ -550,7 +561,8 @@ public final class ModsPage implements ProfileMenu.Screen {
             int middle = (SIDE - ICON) / 2;
             canvas.pushScale(SCALE + 0.25f * this.hot.getValue(), this.getX() + SIDE / 2f, this.getY() + SIDE / 2f);
             canvas.drawIcon(this.icon, this.getX() + middle, this.getY() + middle, ICON,
-                    Colors.fade(Colors.mix(this.findGrey(), this.ink, this.hot.getValue() * 0.5f), shown));
+                    Colors.fade(Colors.mix(this.kept ? Palette.DIM : this.findGrey(), this.ink,
+                            this.hot.getValue() * (this.kept ? 1 : 0.5f)), shown));
             canvas.popScale();
         }
     }
