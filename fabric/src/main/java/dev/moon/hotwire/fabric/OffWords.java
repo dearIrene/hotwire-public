@@ -4,11 +4,16 @@ import com.google.gson.JsonParseException;
 import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.fabric.mixin.core.client.resources.language.LanguageManagerAccessor;
 import dev.moon.hotwire.fabric.version.Spellings;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.nio.channels.ClosedChannelException;
 import java.nio.file.ClosedFileSystemException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.ClientLanguage;
@@ -57,6 +62,8 @@ public final class OffWords {
             if (Language.getInstance() == was) {
                 Spellings.injectLanguage(made);
                 ((LanguageManagerAccessor) manager).hotwire$getReloadCallback().accept(made);
+                REPLACED.add(was);
+                REPLACED.forEach(old -> handOver(old, made));
                 LOGGER.info("[Hotwire] the language table was made again in {} ms, the game drawing",
                         (System.nanoTime() - began) / 1_000_000);
             }
@@ -92,6 +99,29 @@ public final class OffWords {
     }
 
     private static final Object LOADING = new Object();
+
+    private static final Set<Language> REPLACED = Collections.newSetFromMap(new WeakHashMap<>());
+
+    @SuppressWarnings("ReferenceEquality")
+    private static void handOver(Language old, Language made) {
+        if (old == made || old.getClass() != made.getClass()) {
+            return;
+        }
+        for (Field field : old.getClass().getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers()) || !Map.class.isAssignableFrom(field.getType())) {
+                continue;
+            }
+            try {
+                field.setAccessible(true);
+                Object now = field.get(made);
+                if (now != null && field.get(old) != now) {
+                    field.set(old, now);
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                LOGGER.debug("[Hotwire] a replaced language table keeps its {}: {}", field.getName(), e.toString());
+            }
+        }
+    }
 
     private static ClientLanguage load(LanguageManager manager, ResourceManager resources) {
         String chosen = manager.getSelected();
