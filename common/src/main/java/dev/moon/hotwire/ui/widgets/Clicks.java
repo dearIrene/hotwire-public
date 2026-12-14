@@ -1,14 +1,16 @@
 package dev.moon.hotwire.ui.widgets;
 
-import dev.moon.hotwire.seam.Games;
+public final class Clicks {
+    private static volatile Runnable sound = () -> { };
 
-final class Clicks {
     private Clicks() {
     }
 
+    public static void use(Runnable click) {
+        sound = click;
+    }
+
     static void play() {
-        if (Games.isStarted()) {
-            Games.getNow().playClick();
-        }
+        sound.run();
     }
 }

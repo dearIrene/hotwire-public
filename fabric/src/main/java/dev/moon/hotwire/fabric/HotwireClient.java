@@ -30,6 +30,7 @@ import dev.moon.hotwire.seam.SharedMod;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.ModScreen;
 import dev.moon.hotwire.ui.notices.DownloadNotices;
+import dev.moon.hotwire.ui.widgets.Clicks;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.nio.file.Files;
@@ -116,6 +117,7 @@ public final class HotwireClient implements ClientModInitializer {
     private static void start() {
         StartTimes.mark("Hotwire's client start begins");
         Games.start(new GameSide());
+        Clicks.use(GameSide::playClick);
         EngineApi.start(HotwireClient::findEngine);
         long began = System.nanoTime();
 
