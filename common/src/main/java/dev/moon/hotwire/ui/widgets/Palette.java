@@ -27,13 +27,13 @@ public final class Palette {
     public static final int TRACK = 0xFF1F1830;
     public static final int SCRIM = 0xC00A0810;
 
-    public static boolean textured;
+    public static volatile boolean textured;
 
     private static final int DARK_OUTLINE = 0xFF0B0812;
 
     private static final int TINT_GREY = 0xFFA0A0A0;
 
-    private static float tintStrength = 0.5f;
+    private static volatile float tintStrength = 0.5f;
 
     private static final float TINT_BLACK = 0.3f;
 
@@ -59,7 +59,7 @@ public final class Palette {
     private static float pointerV = 0.5f;
     private static long leanAt;
 
-    private static boolean stars = true;
+    private static volatile boolean stars = true;
 
     private Palette() {
     }

@@ -259,9 +259,9 @@ public final class HotwireSettings {
         @Nullable SwitchSounds sounds = SwitchSounds.ON;
         @Nullable SideBadges sideBadges = SideBadges.ON;
         @Nullable RowSize rowSize = RowSize.LARGE;
-        @Nullable UiStyle uiStyle = UiStyle.HOTWIRE;
+        @Nullable UiStyle uiStyle = UiStyle.MODERN_MENU;
         @Nullable ButtonTint buttonTint = ButtonTint.MEDIUM;
-        @Nullable MenuBlur menuBlur = MenuBlur.MEDIUM;
+        @Nullable MenuBlur menuBlur = MenuBlur.GAME;
         @Nullable Stars stars = Stars.ON;
         @Nullable CardDetails cardDetails = CardDetails.SHOWN;
         @Nullable StoreScroll storeScroll = StoreScroll.ENDLESS;
@@ -402,11 +402,11 @@ public final class HotwireSettings {
         this.sounds = checkKnown(saved.sounds, SwitchSounds.ON, "sounds");
         this.sideBadges = checkKnown(saved.sideBadges, SideBadges.ON, "sideBadges");
         this.rowSize = checkKnown(saved.rowSize, RowSize.LARGE, "rowSize");
-        this.uiStyle = checkKnown(saved.uiStyle, UiStyle.HOTWIRE, "uiStyle");
+        this.uiStyle = checkKnown(saved.uiStyle, UiStyle.MODERN_MENU, "uiStyle");
         Palette.use(this.uiStyle == UiStyle.MODERN_MENU);
         this.buttonTint = checkKnown(saved.buttonTint, ButtonTint.MEDIUM, "buttonTint");
         Palette.useTint(this.buttonTint.strength);
-        this.menuBlur = checkKnown(saved.menuBlur, MenuBlur.MEDIUM, "menuBlur");
+        this.menuBlur = checkKnown(saved.menuBlur, MenuBlur.GAME, "menuBlur");
         this.stars = checkKnown(saved.stars, Stars.ON, "stars");
         Palette.useStars(this.stars == Stars.ON);
         this.cardDetails = checkKnown(saved.cardDetails, CardDetails.SHOWN, "cardDetails");
