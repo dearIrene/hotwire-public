@@ -404,7 +404,10 @@ final class ElementTakes {
         return new Answers(takes, where, owners, prints, moved);
     }
 
+    private static volatile Set<String> leaving = Set.of();
+
     static Set<Object> applyPrepared(Answers prepared, Collection<String> mods, Function<Object, String> reachedFrom) {
+        leaving = Set.copyOf(mods);
         IdentityHashMap<Object, Boolean> changed = new IdentityHashMap<>();
         prepared.movedSinceLook().forEach(container -> changed.put(container, true));
         prepared.prints().forEach((container, print) -> {
@@ -496,6 +499,7 @@ final class ElementTakes {
         }
         Set<Object> moved = Collections.newSetFromMap(new IdentityHashMap<>());
         moved.addAll(changed.keySet());
+        leaving = Set.of();
         return moved;
     }
 
@@ -527,7 +531,8 @@ final class ElementTakes {
 
     @SuppressWarnings("ReferenceEquality")
     static void takeOrUnwrapInList(List<Object> items, Object item, String mod, List<Removal> out) {
-        if (mod.equals(Owners.findModOrShipper(items.getClass()))) {
+        String listOf = Owners.findModOrShipper(items.getClass());
+        if (mod.equals(listOf) || (listOf != null && leaving.contains(listOf))) {
             LOGGER.debug("[Hotwire] {} stays in {}'s own {}: the list goes with the mod", item.getClass().getName(),
                     mod, items.getClass().getName());
             return;
