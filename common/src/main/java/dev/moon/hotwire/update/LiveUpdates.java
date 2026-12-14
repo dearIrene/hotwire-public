@@ -245,9 +245,32 @@ public final class LiveUpdates implements ModUpdater.Live {
             ConstructedFields.startUpdating(changed.keySet());
             boolean ships = ready.stream().anyMatch(one -> ZipBytes.shipsAssets(one.planned().jar()));
             List<IntSupplier> late = ships ? InitHookRuns.beginWaitingLate() : List.of();
+            Map<String, Path> paths = new LinkedHashMap<>();
+            Map<String, Path> running = new LinkedHashMap<>();
+            ready.forEach(one -> {
+                paths.put(one.manifest().id(), one.planned().jar());
+                running.put(one.manifest().id(), one.planned().running());
+            });
+            String updated = String.join(", ", paths.keySet());
+
+            Runnable joinedWithAssets = () -> {
+                joined.run();
+                try {
+                    this.game.reloadForUpdated(paths, running, () -> {
+                        int failed = late.stream().mapToInt(IntSupplier::getAsInt).sum();
+                        if (failed > 0) {
+                            LOGGER.warn("[Hotwire] {} of the late hooks of {} failed after its new assets loaded",
+                                    failed, updated);
+                        }
+                    });
+                } catch (RuntimeException | LinkageError e) {
+                    LOGGER.warn("[Hotwire] the new assets of {} wait for the game's next reload", updated, e);
+                }
+            };
             SwitchApplier.ApplyResult applied;
             try {
-                applied = this.engine.getApplier().replace(ids, changed, this.engine.on(), targets, joined);
+                applied = this.engine.getApplier().replace(ids, changed, this.engine.on(), targets,
+                        joinedWithAssets);
                 replaced = true;
             } finally {
                 ConstructedFields.endUpdating();
@@ -260,18 +283,6 @@ public final class LiveUpdates implements ModUpdater.Live {
             runAfterReplace(String.join(", ", jars.keySet()), "Hotwire's own list of mods",
                     () -> this.engine.onUpdated(jars));
             SwitchTimes.mark("update: learn");
-            Map<String, Path> paths = new LinkedHashMap<>();
-            jars.forEach((id, jar) -> paths.put(id, jar.jar()));
-            String updated = String.join(", ", paths.keySet());
-            Map<String, Path> running = new LinkedHashMap<>();
-            ready.forEach(one -> running.put(one.manifest().id(), one.planned().running()));
-            this.game.reloadForUpdated(paths, running, () -> {
-                int failed = late.stream().mapToInt(IntSupplier::getAsInt).sum();
-                if (failed > 0) {
-                    LOGGER.warn("[Hotwire] {} of the late hooks of {} failed after its new assets loaded", failed,
-                            updated);
-                }
-            });
             Progress shown = this.engine.getProgress();
             shown.stepUpdating(4);
             List<String> started = new ArrayList<>();
