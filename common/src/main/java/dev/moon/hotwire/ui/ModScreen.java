@@ -74,17 +74,17 @@ public final class ModScreen implements JarHost {
     private static final int GLOW_BACKDROP = 0x900A0810;
     private boolean glowing;
 
-    private static final int SEARCH = 0;
-    private static final int MODS = 1;
+    static final int SEARCH = 0;
+    static final int MODS = 1;
 
-    private static final int STORE = 2;
-    private static final int HISTORY = 3;
-    private static final int CACHE = 4;
-    private static final int PLAYERS = 5;
+    static final int STORE = 2;
+    static final int HISTORY = 3;
+    static final int CACHE = 4;
+    static final int PLAYERS = 5;
     static final int REPORT = 6;
-    private static final int SETTINGS = 7;
-    private static final int ABOUT = 8;
-    private static final int TABS = SETTINGS + 1;
+    static final int SETTINGS = 7;
+    static final int ABOUT = 8;
+    private static final int TABS = ABOUT + 1;
 
     private static final String[] TAB_NAMES = {"hotwire.screen.search", "hotwire.screen.mods", "hotwire.screen.store",
         "hotwire.screen.history_short", "hotwire.screen.switch_cache_short", "hotwire.screen.players_short",
@@ -503,6 +503,11 @@ public final class ModScreen implements JarHost {
             this.refreshHistory();
         }
         this.refreshRail();
+
+        if (this.spotlight.open() && this.root.getModal().getChildren().stream()
+                .anyMatch(panel -> panel != this.spotlight && panel.open())) {
+            this.spotlight.dismiss();
+        }
         Scroll.notePage(this.deck.getX(), this.deck.getX() + this.deck.getWidth());
         this.mods.refresh(nowNanos);
         this.updates.refresh(nowNanos, this.deck.getAt() == 5 && this.storeArea.getAt() == 1);
