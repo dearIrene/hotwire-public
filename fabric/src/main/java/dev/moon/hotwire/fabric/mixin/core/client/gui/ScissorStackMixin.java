@@ -24,6 +24,9 @@ public abstract class ScissorStackMixin {
 
     @Inject(method = "push", at = @At("RETURN"), require = 0)
     private void hotwire$keepExactEdges(ScreenRectangle pushed, CallbackInfo ci) {
+        if (ExactScissor.isIdle()) {
+            return;
+        }
         Iterator<ScreenRectangle> newest = this.stack.descendingIterator();
         if (!newest.hasNext()) {
             return;

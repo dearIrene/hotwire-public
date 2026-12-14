@@ -6,6 +6,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 /*import com.mojang.blaze3d.systems.RenderPass;
 *///?}
 //? if >=26.2 {
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.moon.hotwire.fabric.screen.ExactScissor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -15,13 +16,12 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(GuiRenderer.class)
 public abstract class GuiRendererMixin {
     @Inject(method = "enableScissor", at = @At("HEAD"), cancellable = true, require = 0)
     private void hotwire$useExactEdges(ScreenRectangle rectangle, RenderPass pass, CallbackInfo ci) {
-        float[] exact = ExactScissor.exact(rectangle);
+        float[] exact = ExactScissor.isIdle() ? null : ExactScissor.exact(rectangle);
         if (exact == null) {
             return;
         }
@@ -40,17 +40,16 @@ public abstract class GuiRendererMixin {
         ci.cancel();
     }
 
-    @Inject(method = "scissorChanged", at = @At("RETURN"), cancellable = true, require = 0)
-    private void hotwire$splitByExactEdges(ScreenRectangle previous, ScreenRectangle current,
-            CallbackInfoReturnable<Boolean> cir) {
-        if (!cir.getReturnValue() && !ExactScissor.isSame(previous, current)) {
-            cir.setReturnValue(true);
-        }
+    @ModifyReturnValue(method = "scissorChanged", at = @At("RETURN"), require = 0)
+    private boolean hotwire$splitByExactEdges(boolean changed, ScreenRectangle previous, ScreenRectangle current) {
+        return changed || !ExactScissor.isIdle() && !ExactScissor.isSame(previous, current);
     }
 
     @Inject(method = "endFrame", at = @At("TAIL"), require = 0)
     private void hotwire$forgetExactEdges(CallbackInfo ci) {
-        ExactScissor.endFrame();
+        if (!ExactScissor.isIdle()) {
+            ExactScissor.endFrame();
+        }
     }
 }
 //?} else {

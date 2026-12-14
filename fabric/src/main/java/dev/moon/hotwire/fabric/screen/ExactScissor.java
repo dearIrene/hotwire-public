@@ -47,6 +47,10 @@ public final class ExactScissor {
         }
     }
 
+    public static boolean isIdle() {
+        return pending == null && EXACT.isEmpty();
+    }
+
     public static float @Nullable [] pending() {
         return pending;
     }

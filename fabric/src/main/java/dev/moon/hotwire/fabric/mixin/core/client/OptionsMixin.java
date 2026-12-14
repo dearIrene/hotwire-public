@@ -36,7 +36,7 @@ public abstract class OptionsMixin {
     @Unique
     private @Nullable List<String> hotwire$offPacks;
 
-    @ModifyReturnValue(method = "getMenuBackgroundBlurriness", at = @At("RETURN"))
+    @ModifyReturnValue(method = "getMenuBackgroundBlurriness", at = @At("RETURN"), require = 0)
     private int hotwire$screenBlur(int blur) {
         return Spellings.openScreen() instanceof RootScreen screen ? screen.findBlur(blur) : blur;
     }

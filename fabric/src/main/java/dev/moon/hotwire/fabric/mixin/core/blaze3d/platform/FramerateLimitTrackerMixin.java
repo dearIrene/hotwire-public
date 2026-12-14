@@ -20,7 +20,7 @@ public abstract class FramerateLimitTrackerMixin {
     @Shadow
     private int framerateLimit;
 
-    @ModifyReturnValue(method = "getFramerateLimit", at = @At("RETURN"))
+    @ModifyReturnValue(method = "getFramerateLimit", at = @At("RETURN"), require = 0)
     private int hotwire$uncapScreens(int limit) {
         return limit == MENU_LIMIT && Spellings.openScreen() instanceof RootScreen ? this.framerateLimit : limit;
     }
@@ -30,7 +30,7 @@ public abstract class FramerateLimitTrackerMixin {
 public abstract class FramerateLimitTrackerMixin {
     private static final int MENU_LIMIT = 60;
 
-    @ModifyReturnValue(method = "getFramerateLimit", at = @At("RETURN"))
+    @ModifyReturnValue(method = "getFramerateLimit", at = @At("RETURN"), require = 0)
     private int hotwire$uncapScreens(int limit) {
         return limit == MENU_LIMIT && Spellings.openScreen() instanceof RootScreen
                 ? ((Minecraft) (Object) this).getWindow().getFramerateLimit() : limit;
