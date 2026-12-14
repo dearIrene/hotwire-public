@@ -78,19 +78,21 @@ public final class ModScreen implements JarHost {
     static final int MODS = 1;
 
     static final int STORE = 2;
-    static final int HISTORY = 3;
-    static final int CACHE = 4;
-    static final int PLAYERS = 5;
-    static final int REPORT = 6;
-    static final int SETTINGS = 7;
-    static final int ABOUT = 8;
+
+    static final int UPDATES = 3;
+    static final int HISTORY = 4;
+    static final int CACHE = 5;
+    static final int PLAYERS = 6;
+    static final int REPORT = 7;
+    static final int SETTINGS = 8;
+    static final int ABOUT = 9;
     private static final int TABS = ABOUT + 1;
 
     private static final String[] TAB_NAMES = {"hotwire.screen.search", "hotwire.screen.mods", "hotwire.screen.store",
-        "hotwire.screen.history_short", "hotwire.screen.switch_cache_short", "hotwire.screen.players_short",
+        "hotwire.screen.updates", "hotwire.screen.history_short", "hotwire.screen.switch_cache_short", "hotwire.screen.players_short",
         "hotwire.screen.report_short", "hotwire.screen.advanced_short", "hotwire.screen.about_short"};
-    private static final String[] TAB_ICONS = {Icons.SEARCH, Icons.MODS, Icons.STORE, Icons.HISTORY, Icons.CACHE,
-        Icons.PLAYERS, Icons.REPORT, Icons.SETTINGS, Icons.ABOUT};
+    private static final String[] TAB_ICONS = {Icons.SEARCH, Icons.MODS, Icons.STORE, Icons.UPDATES,
+        Icons.HISTORY, Icons.CACHE, Icons.PLAYERS, Icons.REPORT, Icons.SETTINGS, Icons.ABOUT};
 
     final ModScreenGame game;
     private final Root root = new Root();
@@ -309,6 +311,7 @@ public final class ModScreen implements JarHost {
             case SEARCH -> this.spotlight.present();
             case MODS -> this.turnTo(MODS, 0);
             case STORE -> this.runAfterWarning(this.game::openStore);
+            case UPDATES -> this.openUpdates();
             case HISTORY -> {
                 this.pending.set(this.game.getPendingChanges());
                 this.refreshHistory();
@@ -833,12 +836,12 @@ public final class ModScreen implements JarHost {
         List<UpdateOffer> shown = this.foundOffers.stream().filter(offer -> !queued.contains(offer.id())).toList();
         this.updates.setOffers(shown, this.offersChecked);
         this.offerCount = shown.size();
-        this.rail.setCount(STORE, shown.size());
+        this.rail.setCount(UPDATES, shown.size());
     }
 
     public void openUpdates() {
         this.storeArea.turnTo(1);
-        this.turnTo(STORE, 5);
+        this.turnTo(UPDATES, 5);
     }
 
     public void openCache() {
