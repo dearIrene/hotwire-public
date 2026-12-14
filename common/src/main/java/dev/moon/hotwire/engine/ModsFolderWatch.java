@@ -37,13 +37,20 @@ public final class ModsFolderWatch implements AutoCloseable {
         this.folder = folder;
         this.onJar = onJar;
         this.watch = FileSystems.getDefault().newWatchService();
-        folder.register(this.watch, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY);
         this.thread = Thread.ofPlatform().name("hotwire-mods-folder").daemon().unstarted(this::run);
         this.thread.start();
     }
 
     private void run() {
         Map<Path, long[]> changed = new HashMap<>();
+
+        try {
+            this.folder.register(this.watch, StandardWatchEventKinds.ENTRY_CREATE,
+                    StandardWatchEventKinds.ENTRY_MODIFY);
+        } catch (IOException | RuntimeException e) {
+            LOGGER.info("[Hotwire] the mods folder is not watched for new jars: {}", e.toString());
+            return;
+        }
         try {
             while (!this.closed) {
                 WatchKey key = changed.isEmpty() ? this.watch.take()
