@@ -398,9 +398,16 @@ public final class GameReports {
         return null;
     }
 
+    static String findNamedClass(String frameClass) {
+        int hidden = frameClass.indexOf('/');
+        String named = hidden < 0 ? frameClass : frameClass.substring(0, hidden);
+        int lambda = named.indexOf("$$Lambda");
+        return lambda < 0 ? named : named.substring(0, lambda);
+    }
+
     private static @Nullable String findModOf(String name, ClassLoader game) {
         try {
-            return Owners.findModOf(Class.forName(name, false, game));
+            return Owners.findModOf(Class.forName(findNamedClass(name), false, game));
         } catch (ClassNotFoundException | LinkageError e) {
             return null;
         }
