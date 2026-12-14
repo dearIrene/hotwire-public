@@ -583,6 +583,9 @@ final class ElementTakes {
                 } catch (RuntimeException e) {
                     if (items.size() < size || (inPlace && items.get(index) == null)) {
                         out.add(new Removal.InList(items, index, item, inPlace));
+                        LOGGER.info("[Hotwire] {} left {}, whose own listener then threw: {}",
+                                item.getClass().getName(), items.getClass().getName(), e.toString());
+                        return;
                     }
                     throw e;
                 }
