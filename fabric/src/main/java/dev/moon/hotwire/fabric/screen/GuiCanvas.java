@@ -145,8 +145,15 @@ public final class GuiCanvas implements Canvas {
 
         //? if >=26.1 {
         this.graphics.text(this.font, ordered, x, y, argb, shadow);
-        //?} else {
+        //?} else if >=1.21.6 {
         /*this.graphics.drawString(this.font, ordered, x, y, argb, shadow);
+        *///?} else {
+        /*// Before 1.21.6 the game draws shadowed words a little nearer than what they are drawn on, and a page's
+        if (shadow) {
+            this.graphics.drawString(this.font, ordered, x + 1, y + 1,
+                    (argb & 0xFF000000) | ((argb >> 2) & 0x3F3F3F), false);
+        }
+        this.graphics.drawString(this.font, ordered, x, y, argb, false);
         *///?}
     }
 
