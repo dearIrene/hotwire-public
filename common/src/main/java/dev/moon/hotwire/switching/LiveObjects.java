@@ -81,6 +81,19 @@ final class LiveObjects {
         hooked.keySet().removeIf(type -> game.isMadeByReload(type) && byReload.add(Type.getInternalName(type)));
 
         List<RebuildException> standing = new ArrayList<>();
+
+        if (InitHookRuns.isAdding()) {
+            List<String> built = new ArrayList<>();
+            hooked.forEach((type, due) -> {
+                if (!due.builtWith().isEmpty() && game.isMadeOnce(type)) {
+                    built.add(type.getSimpleName() + " " + due.builtWith());
+                }
+            });
+            if (!built.isEmpty()) {
+                standing.add(RebuildException.ofRestartOnly("the " + what + " changes how the game itself is built: "
+                        + built + ". That is built once, when the game starts, so it takes a restart"));
+            }
+        }
         List<String> entries = findRegistryEntries(hooked, game);
         if (!entries.isEmpty()) {
             standing.add(RebuildException.ofRestartOnly("the " + what

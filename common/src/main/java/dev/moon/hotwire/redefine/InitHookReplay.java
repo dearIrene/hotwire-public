@@ -59,8 +59,9 @@ public final class InitHookReplay {
 
     public record Due(Set<String> onObjects, Set<String> onClass, Map<String, String> statics, List<String> missed,
             Set<String> unset, Set<String> caughtUp, Set<String> lateOnObjects, Set<String> lateOnClass,
-            Set<String> succeeding, Set<String> earlyOnObjects) {
+            Set<String> succeeding, Set<String> earlyOnObjects, Set<String> builtWith) {
         public Due {
+            builtWith = Set.copyOf(builtWith);
             earlyOnObjects = Set.copyOf(earlyOnObjects);
             succeeding = Set.copyOf(succeeding);
             onObjects = Set.copyOf(onObjects);
@@ -75,7 +76,8 @@ public final class InitHookReplay {
 
         public Due(Set<String> onObjects, Set<String> onClass, Map<String, String> statics, List<String> missed,
                 Set<String> unset, Set<String> caughtUp) {
-            this(onObjects, onClass, statics, missed, unset, caughtUp, Set.of(), Set.of(), Set.of(), Set.of());
+            this(onObjects, onClass, statics, missed, unset, caughtUp, Set.of(), Set.of(), Set.of(), Set.of(),
+                    Set.of());
         }
     }
 
@@ -262,6 +264,8 @@ public final class InitHookReplay {
                 }
             }
         });
+
+        Set<String> builtWith = new TreeSet<>();
         Set<String> values = new LinkedHashSet<>(fresh);
         values.removeIf(InitHookReplay::isHandler);
 
@@ -275,6 +279,11 @@ public final class InitHookReplay {
             }
             MethodNode handler = ArgumentInitializers.findMethod(now, site.call().name, site.call().desc);
             Set<String> statics = handler == null ? Set.of() : findStaticWrites(handler);
+            if (handler != null && site.moment().equals("<init>")
+                    && Type.getReturnType(handler.desc).getSort() != Type.VOID
+                    && !ClassNodes.returnsArgument(handler)) {
+                builtWith.add(key);
+            }
             missed.add(name + "." + site.moment() + " ran before " + key + " was there, a wrapping hook that is not"
                     + " run again" + (statics.isEmpty() ? "" : ", which keeps " + statics));
             unset.addAll(statics);
@@ -317,7 +326,7 @@ public final class InitHookReplay {
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         now.accept(writer);
         return new Addition(writer.toByteArray(), new Due(objectKeys, classKeys, recomputed, missed, unset, caughtUp,
-                lateObjectKeys, lateClassKeys, succeeding, earlyObjectKeys));
+                lateObjectKeys, lateClassKeys, succeeding, earlyObjectKeys, builtWith));
     }
 
     static boolean isGameClass(String name) {

@@ -162,6 +162,10 @@ public final class InitHookRuns {
         asAtStart = runner;
     }
 
+    public static boolean isAdding() {
+        return saidBefore;
+    }
+
     private static int runNow(Map<Class<?>, Due> hooked) {
         if (hooked.isEmpty()) {
             return 0;
