@@ -38,6 +38,8 @@ public final class CarriedMixins {
     static final String SAVES_WHILE_OFF = " (saves its mod's data while it is off)";
     private static final String VULKAN_BACKEND = "com/mojang/renderpearl/backend/vulkan/";
 
+    private static final String OPENGL_BUFFERS = "com/mojang/renderpearl/backend/opengl/GlBuffer";
+
     private final Map<String, ModMixins> mods;
     private final SwitchApplier.Game game;
 
@@ -99,7 +101,8 @@ public final class CarriedMixins {
         ModMixins mixins = this.mods.get(id);
         if (mixins != null) {
             for (String target : mixins.targets()) {
-                if (target.startsWith(VULKAN_BACKEND) && this.game.findLoaded(target) != null) {
+                if ((target.startsWith(VULKAN_BACKEND) || target.startsWith(OPENGL_BUFFERS))
+                        && this.game.findLoaded(target) != null) {
                     return true;
                 }
             }
