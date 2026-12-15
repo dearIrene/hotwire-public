@@ -38,7 +38,7 @@ public abstract class KeyboardHandlerMixin {
     //?} else {
     /*@org.spongepowered.asm.mixin.injection.Group(name = "pressAtScreen2")
     @Inject(method = "keyPress", at = @At("HEAD"))
-    private void hotwire$pressAtScreen(long window, int action, int key, int scanCode, int modifiers,
+    private void hotwire$pressAtScreen(long window, int key, int scanCode, int action, int modifiers,
             CallbackInfo ci) {
         if (action == InputConstants.PRESS) {
             OpenKey.pressAtScreen(mapping -> mapping.matches(key, scanCode));
