@@ -82,6 +82,13 @@ final class GuardUnwrap {
         boolean held = guard.getOpcode() != Opcodes.INVOKESTATIC;
         String base = guard.name.substring(named);
         MethodNode threw = findBeside(node, base + THREW, "(Ljava/lang/Throwable;)" + answer.getDescriptor(), held);
+
+        String given = guard.desc.substring(1, guard.desc.indexOf(OPERATION.substring(2)));
+        boolean told = threw == null;
+        if (told) {
+            threw = findBeside(node, base + THREW, "(Ljava/lang/Throwable;" + given + ")" + answer.getDescriptor(),
+                    held);
+        }
         if (threw == null) {
             return null;
         }
@@ -135,6 +142,31 @@ final class GuardUnwrap {
             direct.add(go);
             direct.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, taking.length, taking));
         }
+
+        int first = method.maxLocals;
+        int[] kept = new int[told ? Type.getArgumentTypes("(" + given + ")V").length : 0];
+        List<Object> withKept = new ArrayList<>(List.of(locals));
+        BasicValue[] values = new BasicValue[kept.length];
+        for (int index = 0; index < kept.length; index++) {
+            values[index] = at.getStack(at.getStackSize() - kept.length + index);
+            if (values[index].getType() == null || Opcodes.NULL.equals(describeValue(values[index]))) {
+                return "what its call is given is not told by type";
+            }
+        }
+        for (int slots = countSlots(withKept); kept.length > 0 && slots < first; slots++) {
+            withKept.add(Opcodes.TOP);
+        }
+
+        for (int index = kept.length - 1, slot = first; index >= 0; index--) {
+            kept[index] = slot;
+            slot += values[index].getSize();
+            method.maxLocals = slot;
+            direct.add(new VarInsnNode(values[index].getType().getOpcode(Opcodes.ISTORE), kept[index]));
+            withKept.add(describeValue(values[index]));
+        }
+        for (int index = 0; index < kept.length; index++) {
+            direct.add(new VarInsnNode(values[index].getType().getOpcode(Opcodes.ILOAD), kept[index]));
+        }
         direct.add(start);
         direct.add(new MethodInsnNode(wrapped.getOpcode(), wrapped.owner, wrapped.name, wrapped.desc, wrapped.itf));
         if (afterCall != null) {
@@ -151,10 +183,14 @@ final class GuardUnwrap {
         Object[] stack = answer.getSort() == Type.VOID ? new Object[0] : new Object[] {describe(answer)};
         direct.add(new JumpInsnNode(Opcodes.GOTO, after));
         direct.add(caught);
-        direct.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, 1, new Object[] {"java/lang/Throwable"}));
+        direct.add(new FrameNode(Opcodes.F_FULL, withKept.size(), withKept.toArray(), 1,
+                new Object[] {"java/lang/Throwable"}));
         if (held) {
             direct.add(new VarInsnNode(Opcodes.ALOAD, 0));
             direct.add(new InsnNode(Opcodes.SWAP));
+        }
+        for (int index = 0; index < kept.length; index++) {
+            direct.add(new VarInsnNode(values[index].getType().getOpcode(Opcodes.ILOAD), kept[index]));
         }
         direct.add(new MethodInsnNode(held ? Opcodes.INVOKESPECIAL : Opcodes.INVOKESTATIC, node.name, threw.name,
                 threw.desc, itf));
@@ -184,7 +220,7 @@ final class GuardUnwrap {
             blocks.add(new TryCatchBlockNode(start, end, caught, block.type));
         }
         method.tryCatchBlocks.addAll(0, blocks);
-        method.maxStack = Math.max(method.maxStack, at.getStackSize() + 2);
+        method.maxStack = Math.max(method.maxStack, at.getStackSize() + 2 + 2 * kept.length);
         return "";
     }
 
@@ -407,6 +443,14 @@ final class GuardUnwrap {
             return BasicValue.UNINITIALIZED_VALUE;
         }
         return null;
+    }
+
+    private static int countSlots(List<Object> locals) {
+        int slots = 0;
+        for (Object local : locals) {
+            slots += Opcodes.LONG.equals(local) || Opcodes.DOUBLE.equals(local) ? 2 : 1;
+        }
+        return slots;
     }
 
     private static Object describeValue(BasicValue value) {

@@ -12,6 +12,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerPacketListener;
 //?}
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 //? if <1.21.10 {
 /*import net.minecraft.network.protocol.PacketUtils;
@@ -35,20 +36,25 @@ public abstract class PacketHandlingMixin {
     *///?}
     @SuppressWarnings("checkstyle:IllegalCatch")
     private static void hotwire$catchPacketThrow(Packet<?> packet, PacketListener listener, Operation<Void> original) {
-        //? if >=26.4 {
-        /*if (listener instanceof ServerboundPacketListener) {
-        *///?} else {
-        if (listener instanceof ServerPacketListener) {
-        //?}
-            original.call(packet, listener);
-            return;
-        }
         try {
             original.call(packet, listener);
         } catch (RuntimeException | Error e) {
-            if (!CrashGuard.handle(e, CrashPolicy.Site.PACKET)) {
-                throw e;
+            hotwire$catchPacketThrow$threw(e, packet, listener);
+        }
+    }
+
+    @Unique
+    private static void hotwire$catchPacketThrow$threw(Throwable e, Packet<?> packet, PacketListener listener) {
+        //? if >=26.4 {
+        /*boolean games = listener instanceof ServerboundPacketListener;
+        *///?} else {
+        boolean games = listener instanceof ServerPacketListener;
+        //?}
+        if (games || !CrashGuard.handle(e, CrashPolicy.Site.PACKET)) {
+            if (e instanceof RuntimeException unchecked) {
+                throw unchecked;
             }
+            throw (Error) e;
         }
     }
 }
