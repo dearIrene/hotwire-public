@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric.add;
 
 import dev.moon.hotwire.add.OpenOneConfig;
 import dev.moon.hotwire.add.StartFaults;
+import dev.moon.hotwire.add.RelayedStarts;
 import dev.moon.hotwire.add.YumiStarts;
 import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.fabric.AddedWords;
@@ -82,8 +83,12 @@ final class AddStart {
                 : collectEntrypoints(ids, "client", ClientModInitializer.class,
                         ClientModInitializer::onInitializeClient);
         List<Runnable> yumi = YumiStarts.collect(ids, side);
+        List<Runnable> relayedMains = RelayedStarts.collect(ids, "main");
+        List<Runnable> relayedClients = side != ModManifest.Environment.CLIENT ? List.of()
+                : RelayedStarts.collect(ids, "client");
         LOGGER.info("[Hotwire] the start of {} runs {} entrypoints", ids,
-                preLaunch.size() + mains.size() + clients.size() + yumi.size());
+                preLaunch.size() + mains.size() + clients.size() + yumi.size() + relayedMains.size()
+                        + relayedClients.size());
         CompletableFuture<Map<String, List<String>>> started = new CompletableFuture<>();
 
         GameParts.getHoldWork().runNextAtFrameEdge(() -> {
@@ -113,11 +118,13 @@ final class AddStart {
                 starts.addAll(mains);
                 starts.addAll(collectLate(ids, "main", ModInitializer.class, ModInitializer::onInitialize,
                         mains.size()));
+                starts.addAll(relayedMains);
                 starts.addAll(clients);
                 if (side == ModManifest.Environment.CLIENT) {
                     starts.addAll(collectLate(ids, "client", ClientModInitializer.class,
                             ClientModInitializer::onInitializeClient, clients.size()));
                 }
+                starts.addAll(relayedClients);
                 starts.addAll(yumi);
                 for (Runnable start : starts) {
                     PixelState.runAsAtStart(start);
