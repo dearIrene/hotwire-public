@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -7,7 +8,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.ClassReader;
 
 final class ShippedClasses {
     record Shipped(long version, int size, List<String> above) {
@@ -38,13 +38,13 @@ final class ShippedClasses {
     }
 
     private static List<String> findAbove(byte[] bytes) {
-        ClassReader reader = new ClassReader(bytes);
+        ClassHeader header = ClassHeader.of(bytes);
         List<String> above = new ArrayList<>();
-        String superName = reader.getSuperName();
+        String superName = header.superName();
         if (superName != null) {
             above.add(superName.intern());
         }
-        for (String face : reader.getInterfaces()) {
+        for (String face : header.interfaces()) {
             above.add(face.intern());
         }
         return List.copyOf(above);

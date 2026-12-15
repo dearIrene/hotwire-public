@@ -1,6 +1,7 @@
 package dev.moon.hotwire.add;
 
 import dev.moon.hotwire.classfile.ClassHeader;
+import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.jar.ContentScan;
 import java.util.Arrays;
 import java.util.Collection;
@@ -72,9 +73,9 @@ final class StartHandover {
     }
 
     static @Nullable String findStartCall(byte[] bytes, Set<String> called, Predicate<String> madeOnce) {
-        ClassNode node = new ClassNode();
+        ClassNode node;
         try {
-            new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            node = ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException unreadable) {
             return null;
         }

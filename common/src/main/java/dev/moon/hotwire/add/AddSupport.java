@@ -50,7 +50,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModOrigin;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -492,8 +491,8 @@ public final class AddSupport implements ModAdder.Engine {
             Class<?> loaded = this.classes.findLoaded(internalName);
             return loaded == null ? Opcodes.ACC_PUBLIC : findAccessOf(loaded);
         }
-        ClassReader reader = new ClassReader(original);
-        int access = reader.getAccess() | ("java/lang/Record".equals(reader.getSuperName()) ? Opcodes.ACC_RECORD : 0);
+        ClassHeader header = ClassHeader.of(original);
+        int access = header.access() | ("java/lang/Record".equals(header.superName()) ? Opcodes.ACC_RECORD : 0);
         return OpenGameClasses.isOpened(internalName) ? access & ~Opcodes.ACC_FINAL : access;
     }
 

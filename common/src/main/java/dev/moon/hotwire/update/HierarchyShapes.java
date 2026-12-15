@@ -14,7 +14,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -110,11 +109,12 @@ final class HierarchyShapes {
                     || !Collections.disjoint(diff.shape(), DUTIES))) {
                 return true;
             }
-            ClassReader reader = new ClassReader(bytes);
-            if (reader.getSuperName() != null) {
-                open.push(reader.getSuperName());
+            ClassHeader header = ClassHeader.of(bytes);
+            String superName = header.superName();
+            if (superName != null) {
+                open.push(superName);
             }
-            open.addAll(List.of(reader.getInterfaces()));
+            open.addAll(header.interfaces());
         }
         return false;
     }

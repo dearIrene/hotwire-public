@@ -39,7 +39,7 @@ public final class BuildNotes {
             return false;
         }
         try {
-            new ClassReader(bytes).accept(new ClassNode(), 0);
+            ClassNodes.read(bytes, 0);
             return true;
         } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException e) {
             return false;

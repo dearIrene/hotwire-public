@@ -1,6 +1,7 @@
 package dev.moon.hotwire.redefine;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.jvm.ClassPathIndex;
 import java.io.IOException;
 import java.io.InputStream;
@@ -191,7 +192,7 @@ public final class LoadedClassBytes {
                 return null;
             }
             byte[] bytes = in.readAllBytes();
-            ClassReader header = new ClassReader(bytes);
+            ClassHeader header = ClassHeader.of(bytes);
             Class<?> parent = type.getSuperclass();
             String superName = type.isInterface() || parent == null ? "java/lang/Object"
                     : Type.getInternalName(parent);
@@ -199,8 +200,8 @@ public final class LoadedClassBytes {
             for (Class<?> face : type.getInterfaces()) {
                 interfaces.add(Type.getInternalName(face));
             }
-            boolean same = header.getClassName().equals(name) && superName.equals(header.getSuperName())
-                    && interfaces.equals(List.of(header.getInterfaces()));
+            boolean same = header.name().equals(name) && superName.equals(header.superName())
+                    && interfaces.equals(header.interfaces());
             return same ? bytes : null;
         } catch (IOException | RuntimeException e) {
             return null;

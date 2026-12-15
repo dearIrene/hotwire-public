@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.classfile.ClassNodes;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -72,8 +73,7 @@ final class HandlerSites {
                 originalRead[0] = true;
                 byte[] bytes = HandlerGuards.originals.apply(internalName);
                 if (bytes != null) {
-                    original[0] = new ClassNode();
-                    new ClassReader(bytes).accept(original[0], ClassReader.SKIP_DEBUG);
+                    original[0] = ClassNodes.read(bytes, ClassReader.SKIP_DEBUG);
                 }
             }
             return original[0];

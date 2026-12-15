@@ -85,10 +85,10 @@ final class ConstructorUses {
             if (!entry.getKey().endsWith(".class")) {
                 continue;
             }
-            ClassReader reader = new ClassReader(entry.getValue());
-            String parent = reader.getSuperName();
+            ClassHeader header = ClassHeader.of(entry.getValue());
+            String parent = header.superName();
             boolean inJar = parent != null && incoming.containsKey(parent + ".class");
-            boolean gains = owners.contains(reader.getClassName());
+            boolean gains = owners.contains(header.name());
             if (!inJar && !gains) {
                 continue;
             }

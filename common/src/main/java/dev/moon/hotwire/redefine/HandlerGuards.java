@@ -569,8 +569,7 @@ public final class HandlerGuards {
                 if (bytes0 == null) {
                     break;
                 }
-                shipped = new ClassNode();
-                new ClassReader(bytes0).accept(shipped, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                shipped = ClassNodes.read(bytes0, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
             }
             if (OverwriteSites.isPlainOverwrite(method, shipped)) {
                 markUnflippable(internalName, mixin, "an overwrite in a rebuilt class");

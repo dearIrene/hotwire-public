@@ -1,5 +1,6 @@
 package dev.moon.hotwire.update;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
 import java.io.IOException;
 import java.util.ArrayDeque;
@@ -69,12 +70,13 @@ final class BoundNatives {
         for (Map<String, byte[]> entries : group) {
             for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
                 if (entry.getKey().endsWith(CLASS_SUFFIX)) {
-                    ClassReader reader = new ClassReader(entry.getValue());
-                    List<String> up = new ArrayList<>(List.of(reader.getInterfaces()));
-                    if (reader.getSuperName() != null) {
-                        up.add(reader.getSuperName());
+                    ClassHeader header = ClassHeader.of(entry.getValue());
+                    List<String> up = new ArrayList<>(header.interfaces());
+                    String superName = header.superName();
+                    if (superName != null) {
+                        up.add(superName);
                     }
-                    above.put(reader.getClassName(), up);
+                    above.put(header.name(), up);
                 }
             }
         }

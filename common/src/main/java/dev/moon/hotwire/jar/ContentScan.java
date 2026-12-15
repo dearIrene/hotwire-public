@@ -119,9 +119,9 @@ public final class ContentScan {
             if (known == null) {
                 known = new ArrayList<>();
                 for (Map.Entry<String, byte[]> entry : this.bytes.entrySet()) {
-                    ClassNode node = new ClassNode();
+                    ClassNode node;
                     try {
-                        new ClassReader(entry.getValue()).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG
+                        node = ClassNodes.read(entry.getValue(), ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG
                                 | ClassReader.SKIP_FRAMES);
                     } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException unreadable) {
                         continue;
@@ -185,9 +185,9 @@ public final class ContentScan {
         Map<String, String> dead = new HashMap<>();
         Set<String> mixins = new HashSet<>();
         jar.bytes().forEach((name, bytes) -> {
-            ClassNode node = new ClassNode();
+            ClassNode node;
             try {
-                new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                node = ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
             } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException unreadable) {
                 return;
             }
@@ -255,9 +255,9 @@ public final class ContentScan {
         Map<String, String> superOf = new HashMap<>();
         Map<String, ClassNode> nodes = new LinkedHashMap<>();
         for (Map.Entry<String, byte[]> entry : classes.entrySet()) {
-            ClassNode node = new ClassNode();
+            ClassNode node;
             try {
-                new ClassReader(entry.getValue()).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                node = ClassNodes.read(entry.getValue(), ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
             } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException unreadable) {
                 continue;
             }
@@ -437,9 +437,9 @@ public final class ContentScan {
         if (bytes == null) {
             return false;
         }
-        ClassNode node = new ClassNode();
+        ClassNode node;
         try {
-            new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            node = ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException unreadable) {
             return false;
         }
@@ -688,9 +688,9 @@ public final class ContentScan {
 
     private static boolean canSetStatics(Classes classes, Set<String> targets) {
         for (byte[] bytes : classes.bytes().values()) {
-            ClassNode node = new ClassNode();
+            ClassNode node;
             try {
-                new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                node = ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
             } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException unreadable) {
                 return true;
             }
