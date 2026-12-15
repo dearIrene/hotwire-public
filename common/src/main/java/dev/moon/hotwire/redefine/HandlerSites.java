@@ -93,7 +93,7 @@ final class HandlerSites {
         for (MethodNode method : node.methods) {
             for (AbstractInsnNode insn : method.instructions.toArray()) {
                 if (insn instanceof InvokeDynamicInsnNode link && link.bsm.equals(ClassSplit.METHOD)) {
-                    siteMoved(internalName, node, method, link, moved.get(link.name + link.desc),
+                    guardMoved(internalName, node, method, link, moved.get(link.name + link.desc),
                             mixinOfHandler.get(method.name + method.desc), shipped, nulls, guarded);
                     continue;
                 }
@@ -129,7 +129,7 @@ final class HandlerSites {
         return markStaged(internalName, guarded);
     }
 
-    private static void siteMoved(String internalName, ClassNode node, MethodNode method, InvokeDynamicInsnNode link,
+    private static void guardMoved(String internalName, ClassNode node, MethodNode method, InvokeDynamicInsnNode link,
             @Nullable MethodNode handler, @Nullable String outer, Supplier<@Nullable ClassNode> shipped,
             NullArguments nulls, Set<String> guarded) {
         if (handler == null || !HandlerGuards.isHandlerName(handler.name)) {
@@ -150,8 +150,9 @@ final class HandlerSites {
             HandlerGuards.markUnflippable(internalName, mixin, outcome.refusal());
         }
         InvokeDynamicInsnNode site = outcome.site();
-        if (site == null || !(site.bsm.equals(HandlerGuards.BOOTSTRAP) || site.bsm.equals(HandlerGuards.BOOTSTRAP_SAVING)
-                || site.bsm.equals(HandlerGuards.BOOTSTRAP_REDIRECT)) || !site.desc.equals(link.desc)) {
+        if (site == null || !site.desc.equals(link.desc) || !(site.bsm.equals(HandlerGuards.BOOTSTRAP)
+                || site.bsm.equals(HandlerGuards.BOOTSTRAP_SAVING)
+                || site.bsm.equals(HandlerGuards.BOOTSTRAP_REDIRECT))) {
             method.instructions.set(call, link);
             return;
         }
