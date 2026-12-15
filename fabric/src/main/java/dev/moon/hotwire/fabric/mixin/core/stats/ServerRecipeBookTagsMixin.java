@@ -85,7 +85,7 @@ public abstract class ServerRecipeBookTagsMixin {
         }
     }
 
-    @Inject(method = "copyOverData", at = @At("TAIL"), require = 0)
+    @Inject(method = "copyOverData(Lnet/minecraft/stats/ServerRecipeBook;)V", at = @At("TAIL"), require = 0)
     private void hotwire$carryOver(ServerRecipeBook from, CallbackInfo ci) {
         this.hotwire$carried = ((ServerRecipeBookTagsMixin) (Object) from).hotwire$carried;
     }
