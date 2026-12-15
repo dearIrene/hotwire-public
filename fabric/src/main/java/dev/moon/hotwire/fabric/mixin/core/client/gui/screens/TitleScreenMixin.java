@@ -1,5 +1,7 @@
 package dev.moon.hotwire.fabric.mixin.core.client.gui.screens;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import dev.moon.hotwire.engine.AntiCrashOffer;
 import dev.moon.hotwire.engine.CrashNotice;
 import dev.moon.hotwire.fabric.HotwireClient;
@@ -9,6 +11,7 @@ import dev.moon.hotwire.fabric.screen.GuiCanvas;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.report.StartWatch;
 import dev.moon.hotwire.ui.notices.Notices;
+import java.nio.channels.OverlappingFileLockException;
 import net.minecraft.client.Minecraft;
 //? if >=26.1 {
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -49,6 +52,15 @@ public abstract class TitleScreenMixin {
     *///?}
         if (!Notices.getShowing().isEmpty()) {
             NoticeHud.draw(new GuiCanvas(graphics, Minecraft.getInstance().font));
+        }
+    }
+
+    @WrapMethod(method = "checkDemoWorldPresence", require = 0)
+    private boolean hotwire$findHeldDemoWorld(Operation<Boolean> original) {
+        try {
+            return original.call();
+        } catch (OverlappingFileLockException held) {
+            return true;
         }
     }
 }
