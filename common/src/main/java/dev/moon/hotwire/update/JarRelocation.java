@@ -51,6 +51,9 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
 
 public final class JarRelocation {
     private static final String ROOT = "hotwire_live/";
@@ -708,8 +711,15 @@ public final class JarRelocation {
             public MethodVisitor visitMethod(int access, String name, String descriptor, @Nullable String signature,
                     String @Nullable [] exceptions) {
                 String asking = this.asking;
-                return new MethodVisitor(Opcodes.ASM9, super.visitMethod(access, name, descriptor, signature,
-                        exceptions)) {
+                MethodVisitor written = super.visitMethod(access, name, descriptor, signature, exceptions);
+                return new MethodVisitor(Opcodes.ASM9, !jarNames || written == null ? written
+                        : new MethodNode(Opcodes.ASM9, access, name, descriptor, signature, exceptions) {
+                            @Override
+                            public void visitEnd() {
+                                keepNamesMadeIntoCode(this);
+                                this.accept(written);
+                            }
+                        }) {
                     @Override
                     public void visitMethodInsn(int opcode, String owner, String called, String calledDescriptor,
                             boolean isInterface) {
@@ -737,6 +747,16 @@ public final class JarRelocation {
                 };
             }
         };
+    }
+
+    static void keepNamesMadeIntoCode(MethodNode method) {
+        for (AbstractInsnNode at : method.instructions.toArray()) {
+            if (at instanceof MethodInsnNode strip && strip.owner.equals(LIVE_NAMES) && strip.name.equals("findOwnName")
+                    && at.getNext() instanceof MethodInsnNode next && next.owner.equals("java/lang/constant/ClassDesc")
+                    && next.name.equals("of") && next.desc.equals("(Ljava/lang/String;)Ljava/lang/constant/ClassDesc;")) {
+                method.instructions.remove(at);
+            }
+        }
     }
 
     public static byte @Nullable [] routeNames(byte[] body) {

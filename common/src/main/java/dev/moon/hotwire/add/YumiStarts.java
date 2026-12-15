@@ -1,6 +1,7 @@
 package dev.moon.hotwire.add;
 
 import dev.moon.hotwire.jar.ModManifest;
+import dev.moon.hotwire.update.LiveNames;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +35,7 @@ public final class YumiStarts {
             ModContainer provider = loader.getModContainer(id).orElse(null);
             try {
                 if (provider != null && !isFiled(game, id)) {
-                    findContainer(game, id, provider);
+                    findContainer(name -> Class.forName(name, true, game), id, provider);
                     filed.add(id);
                 }
             } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
@@ -84,10 +85,10 @@ public final class YumiStarts {
                 continue;
             }
             starts.add(() -> {
-                ClassLoader game = YumiStarts.class.getClassLoader();
+                Lookup yumi = name -> LiveNames.findClass(name, entry.getEntrypoint().getClass());
                 try {
-                    Object container = findContainer(game, id, entry.getProvider());
-                    Class.forName(type, true, game).getMethod(method, Class.forName(YUMI_CONTAINER, true, game))
+                    Object container = findContainer(yumi, id, entry.getProvider());
+                    yumi.find(type).getMethod(method, yumi.find(YUMI_CONTAINER))
                             .invoke(entry.getEntrypoint(), container);
                     LOGGER.info("[Hotwire] {} started through Yumi's {}", id, key);
                 } catch (ReflectiveOperationException | LinkageError e) {
@@ -99,18 +100,22 @@ public final class YumiStarts {
     }
 
     @SuppressWarnings("unchecked")
-    private static Object findContainer(ClassLoader game, String id, ModContainer provider)
+    private static Object findContainer(Lookup classes, String id, ModContainer provider)
             throws ReflectiveOperationException {
-        Class<?> mods = Class.forName(MODS, true, game);
+        Class<?> mods = classes.find(MODS);
         Object yumi = mods.getField("INSTANCE").get(null);
         Map<String, Object> byId = (Map<String, Object>) read(mods, yumi, "modsMap");
         Object own = byId.get(id);
         if (own == null) {
-            own = Class.forName(CONTAINER, true, game).getConstructor(ModContainer.class).newInstance(provider);
+            own = classes.find(CONTAINER).getConstructor(ModContainer.class).newInstance(provider);
             byId.put(id, own);
             ((List<Object>) read(mods, yumi, "mods")).add(own);
         }
         return own;
+    }
+
+    private interface Lookup {
+        Class<?> find(String name) throws ClassNotFoundException;
     }
 
     private static Object read(Class<?> owner, Object on, String field) throws ReflectiveOperationException {

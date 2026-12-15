@@ -35,10 +35,14 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.ZipFile;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -441,6 +445,10 @@ public final class UpdateCopies {
             if (shut != null) {
                 return id + " patches the loaded interface " + shut;
             }
+            String held = this.findHeldInGameObjects(id);
+            if (held != null) {
+                return id + " keeps what another jar's classes make in the game's objects: " + held;
+            }
         }
         return null;
     }
@@ -570,6 +578,51 @@ public final class UpdateCopies {
         } catch (IOException e) {
             return String.valueOf(e);
         }
+    }
+
+    @Nullable String findHeldInGameObjects(String id) {
+        Path jar = this.engine.findRunningJarOf(id);
+        if (jar == null) {
+            return null;
+        }
+        try (ZipFile own = new ZipFile(jar.toFile())) {
+            for (byte[] bytes : JarRelocation.readMixinClasses(jar, this::takesCarried)) {
+                for (String target : MixinClassInfo.read(bytes).targets()) {
+                    Class<?> loaded = this.engine.getClasses().findLoaded(target);
+                    String field = loaded == null || loaded.isInterface() ? null
+                            : findSharedField(bytes, type -> own.getEntry(type + ".class") != null);
+                    if (field != null) {
+                        return target + "." + field;
+                    }
+                }
+            }
+            return null;
+        } catch (IOException | RuntimeException e) {
+            return String.valueOf(e);
+        }
+    }
+
+    static @Nullable String findSharedField(byte[] mixin, Predicate<String> isOwn) {
+        ClassNode node = ClassNodes.read(mixin,
+                ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        for (FieldNode field : node.fields) {
+            Type type = Type.getType(field.desc);
+            type = type.getSort() == Type.ARRAY ? type.getElementType() : type;
+            if ((field.access & Opcodes.ACC_STATIC) != 0 || type.getSort() != Type.OBJECT
+                    || isShadow(field.visibleAnnotations) || isShadow(field.invisibleAnnotations)) {
+                continue;
+            }
+            String name = type.getInternalName();
+            if (!name.startsWith("java/") && !name.startsWith("javax/") && !name.startsWith("it/unimi/")
+                    && !name.startsWith("com/google/") && !GameNames.isGameInternal(name) && !isOwn.test(name)) {
+                return field.name + " of " + name;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isShadow(@Nullable List<AnnotationNode> notes) {
+        return notes != null && notes.stream().anyMatch(note -> note.desc.endsWith("/Shadow;"));
     }
 
     static boolean hasDefaultMethod(byte[] mixin) {
