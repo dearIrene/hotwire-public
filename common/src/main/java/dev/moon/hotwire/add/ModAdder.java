@@ -1468,6 +1468,11 @@ public final class ModAdder {
         } catch (ModJarException notAMod) {
             return;
         }
+        if (!AddDependencies.isForThisGame(nested.manifest().getRelation(ModManifest.Relation.DEPENDS),
+                id -> FabricLoader.getInstance().getModContainer(id)
+                        .map(mod -> mod.getMetadata().getVersion().getFriendlyString()))) {
+            return;
+        }
         String id = nested.manifest().id();
         if (!this.isPresent(nested) && !into.containsKey(id)) {
             this.collect(written, into);

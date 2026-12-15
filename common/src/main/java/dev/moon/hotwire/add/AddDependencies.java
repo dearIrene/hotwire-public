@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -22,6 +23,18 @@ public final class AddDependencies {
         List<String> missing = part.patches().missing();
         return missing.isEmpty() ? Optional.empty() : Optional.of(part.manifest().name() + " lists "
                 + String.join(", ", missing) + ", which its jar does not have, so the loader would fail on it.");
+    }
+
+    public static boolean isForThisGame(Map<String, List<String>> depends,
+            Function<String, Optional<String>> versionOf) {
+        for (String id : List.of("minecraft", "fabricloader", "java")) {
+            List<String> ranges = depends.getOrDefault(id, List.of());
+            Optional<String> has = versionOf.apply(id);
+            if (!ranges.isEmpty() && has.isPresent() && !ModPolicy.satisfies(has.get(), ranges)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public static SwitchPlan planOn(SwitchPlanner planner, List<ModJar> jars, Collection<String> off) {
