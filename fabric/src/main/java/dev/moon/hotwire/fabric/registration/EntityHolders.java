@@ -42,7 +42,8 @@ public final class EntityHolders {
                 for (Field field : at.getDeclaredFields()) {
                     if (!Modifier.isStatic(field.getModifiers()) && !field.getType().isPrimitive()
                             && field.trySetAccessible()) {
-                        out.add(new Slot(field, MergedMembers.findMergedMod(field)));
+                        String merged = MergedMembers.findMergedMod(field);
+                        out.add(new Slot(field, merged != null ? merged : Owners.findModOf(at)));
                     }
                 }
             }
