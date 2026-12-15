@@ -2,14 +2,18 @@ package dev.moon.hotwire.fabric.update;
 
 import dev.moon.hotwire.jvm.PrivateField;
 import dev.moon.hotwire.redefine.ArrivingClasses;
+import dev.moon.hotwire.registration.Owners;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.fabric.impl.networking.PayloadTypeRegistryImpl;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,6 +53,32 @@ public final class OldPayloads {
         };
     }
 
+    private final Map<Object, String> sinceArrival = new ConcurrentHashMap<>();
+
+    private static String findCaller() {
+        return StackWalker.getInstance().walk(frames -> frames.map(StackWalker.StackFrame::getClassName)
+                .filter(name -> !name.startsWith("net.fabricmc.") && !name.startsWith("dev.moon.hotwire."))
+                .findFirst().orElse("unknown"));
+    }
+
+    private static String describeHolder(@Nullable Object typeAndCodec) {
+        if (typeAndCodec == null || !typeAndCodec.getClass().isRecord()) {
+            return String.valueOf(typeAndCodec == null ? null : typeAndCodec.getClass().getName());
+        }
+        try {
+            for (RecordComponent part : typeAndCodec.getClass().getRecordComponents()) {
+                if (part.getName().equals("codec")) {
+                    Object codec = part.getAccessor().invoke(typeAndCodec);
+                    return codec == null ? "no codec" : codec.getClass().getName() + " of "
+                            + Owners.findModOf(codec.getClass());
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return e.toString();
+        }
+        return typeAndCodec.getClass().getName();
+    }
+
     private static final class Types {
         static final PrivateField FIELD = PrivateField.of(PayloadTypeRegistryImpl.class, "packetTypes");
     }
@@ -67,6 +97,11 @@ public final class OldPayloads {
             return;
         }
         if (!types.containsKey(id)) {
+            if (ArrivingClasses.isStarting()) {
+                this.sinceArrival.put(id, findCaller());
+            } else if (!ArrivingClasses.isAny()) {
+                this.sinceArrival.clear();
+            }
             return;
         }
         if (ArrivingClasses.isLeftByArriving(types.get(id))) {
@@ -76,6 +111,12 @@ public final class OldPayloads {
         }
         if (!StackWalker.getInstance().walk(frames -> frames.anyMatch(
                 frame -> frame.getClassName().startsWith(COPIES)))) {
+            if (ArrivingClasses.isStarting()) {
+                LOGGER.info("[Hotwire] the packet type {} an arriving mod registers is there already, held by {}{}",
+                        id, describeHolder(types.get(id)),
+                        this.sinceArrival.containsKey(id) ? ", registered in this same add by "
+                                + this.sinceArrival.get(id) : ", from before this add");
+            }
             return;
         }
         Object old = types.remove(id);
