@@ -95,15 +95,7 @@ final class GuardUnwrap {
                 || findNext(last) != null || handler == null || bridge == null) {
             return false;
         }
-        String runner = null;
-        for (AbstractInsnNode insn : handler.instructions) {
-            if (insn instanceof MethodInsnNode call) {
-                if (runner != null || !RUNNERS.contains(call.owner) || !call.name.equals("run")) {
-                    return false;
-                }
-                runner = call.owner;
-            }
-        }
+        String runner = findRunner(handler);
         MethodInsnNode body = null;
         for (AbstractInsnNode insn : bridge.instructions) {
             if (insn instanceof MethodInsnNode call && call.owner.equals(node.name) && call.desc.equals(method.desc)
@@ -159,7 +151,7 @@ final class GuardUnwrap {
                     held);
         }
         if (threw == null) {
-            return null;
+            return passBySite(node, method, made, guard, bridged);
         }
         MethodNode before = findBeside(node, base + "$before", "()V", held);
         MethodNode beforeOrLeave = findBeside(node, base + "$before", "()Z", held);
@@ -291,6 +283,80 @@ final class GuardUnwrap {
         method.tryCatchBlocks.addAll(0, blocks);
         method.maxStack = Math.max(method.maxStack, at.getStackSize() + 2 + 2 * kept.length);
         return "";
+    }
+
+    private static @Nullable String passBySite(ClassNode node, MethodNode method, InvokeDynamicInsnNode made,
+            MethodInsnNode guard, Handle bridged) throws AnalyzerException {
+        MethodNode handler = find(node, guard.name, guard.desc);
+        MethodNode bridge = find(node, bridged.getName(), bridged.getDesc());
+        String runner = handler == null ? null : findRunner(handler);
+        if (runner == null || bridge == null) {
+            return null;
+        }
+        Type answer = Type.getReturnType(guard.desc);
+        boolean held = guard.getOpcode() != Opcodes.INVOKESTATIC;
+        MethodInsnNode wrapped = findWrapped(bridge, guard.desc);
+        if (wrapped == null || (held && answer.getSize() > 1)) {
+            return "the call it wraps is not told from its bridge";
+        }
+        Frame<BasicValue> at = walkTo(node, method, made);
+        int taken = Type.getArgumentTypes(guard.desc).length - 1 + (held ? 1 : 0);
+        if (at == null || at.getStackSize() < taken) {
+            return "the types before it are not told";
+        }
+        Object[] locals = describe(at);
+        List<Object> waiting = new ArrayList<>();
+        for (int slot = 0; slot < at.getStackSize(); slot++) {
+            Object value = describeValue(at.getStack(slot));
+            if (Opcodes.TOP.equals(value)) {
+                return "a value waiting beneath it is not told by type";
+            }
+            waiting.add(value);
+        }
+        List<Object> joined = new ArrayList<>(waiting.subList(0, waiting.size() - taken));
+        if (answer.getSort() != Type.VOID) {
+            joined.add(describe(answer));
+        }
+
+        LabelNode busy = new LabelNode();
+        LabelNode join = new LabelNode();
+        InsnList idle = new InsnList();
+        idle.add(new MethodInsnNode(Opcodes.INVOKESTATIC, runner, "isIdle", "()Z", false));
+        idle.add(new JumpInsnNode(Opcodes.IFEQ, busy));
+        idle.add(new MethodInsnNode(wrapped.getOpcode(), wrapped.owner, wrapped.name, wrapped.desc, wrapped.itf));
+        if (held) {
+            if (answer.getSort() != Type.VOID) {
+                idle.add(new InsnNode(Opcodes.SWAP));
+            }
+            idle.add(new InsnNode(Opcodes.POP));
+        }
+        idle.add(new JumpInsnNode(Opcodes.GOTO, join));
+        idle.add(busy);
+        idle.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, waiting.size(), waiting.toArray()));
+        makeNextWhole(node.name, method, guard);
+        boolean framed = findFramed(guard) != null;
+        method.instructions.insertBefore(made, idle);
+        InsnList after = new InsnList();
+        after.add(join);
+        if (!framed) {
+            after.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, joined.size(), joined.toArray()));
+        }
+        method.instructions.insert(guard, after);
+        method.maxStack = Math.max(method.maxStack, at.getStackSize() + 2);
+        return "";
+    }
+
+    private static @Nullable String findRunner(MethodNode handler) {
+        String runner = null;
+        for (AbstractInsnNode insn : handler.instructions) {
+            if (insn instanceof MethodInsnNode call) {
+                if (runner != null || !RUNNERS.contains(call.owner) || !call.name.equals("run")) {
+                    return null;
+                }
+                runner = call.owner;
+            }
+        }
+        return runner;
     }
 
     private static @Nullable MethodInsnNode findWrapped(MethodNode bridge, String guard) {
