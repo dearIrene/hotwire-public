@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -37,6 +38,7 @@ import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
@@ -354,6 +356,33 @@ public final class ContentScan {
             }
         }
         return false;
+    }
+
+    public static boolean hasEnumValuesMixin(Classes classes, Predicate<String> isLoadedEnum) {
+        for (byte[] bytes : classes.bytes().values()) {
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG
+                    | ClassReader.SKIP_FRAMES);
+            List<String> targets = findMixinTargets(node);
+            if (targets == null) {
+                continue;
+            }
+            for (String target : targets) {
+                String internal = target.replace('.', '/');
+                String values = "[L" + internal + ";";
+                if (isLoadedEnum.test(internal) && node.fields.stream().anyMatch(field ->
+                        (field.access & Opcodes.ACC_STATIC) != 0 && field.desc.equals(values)
+                                && isMarkedMutable(field))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isMarkedMutable(FieldNode field) {
+        return Stream.of(field.visibleAnnotations, field.invisibleAnnotations).filter(Objects::nonNull)
+                .flatMap(List::stream).anyMatch(note -> note.desc.equals("Lorg/spongepowered/asm/mixin/Mutable;"));
     }
 
     public static boolean hasPluginEnumMixin(Classes classes, Predicate<String> isLoadedEnum) {

@@ -604,11 +604,13 @@ public final class ModAdder {
     }
 
     private @Nullable Path findEnumMixinJar(List<Path> jarPaths) {
+        Predicate<String> isLoadedEnum = name -> {
+            Class<?> loaded = this.engine.findLoaded(name);
+            return loaded != null && loaded.isEnum();
+        };
         return jarPaths.stream().filter(jarPath -> ContentScan.hasEnumMixin(this.scanOwn(jarPath),
-                this.engine::isLoaded) || ContentScan.hasPluginEnumMixin(this.scanOwn(jarPath), name -> {
-                    Class<?> loaded = this.engine.findLoaded(name);
-                    return loaded != null && loaded.isEnum();
-                })).findFirst()
+                this.engine::isLoaded) || ContentScan.hasPluginEnumMixin(this.scanOwn(jarPath), isLoadedEnum)
+                || ContentScan.hasEnumValuesMixin(this.scanOwn(jarPath), isLoadedEnum)).findFirst()
                 .orElse(null);
     }
 

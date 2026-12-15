@@ -609,8 +609,8 @@ public final class ClassSplit {
     Handle makeNestmateHandle(Handle handle) {
         if (handle.getTag() == Opcodes.H_INVOKESPECIAL && handle.getOwner().equals(this.target)
                 && !handle.getName().equals("<init>")) {
-            return new Handle(Opcodes.H_INVOKEVIRTUAL, handle.getOwner(), handle.getName(), handle.getDesc(),
-                    handle.isInterface());
+            return new Handle(handle.isInterface() ? Opcodes.H_INVOKEINTERFACE : Opcodes.H_INVOKEVIRTUAL,
+                    handle.getOwner(), handle.getName(), handle.getDesc(), handle.isInterface());
         }
         return handle;
     }
@@ -658,7 +658,7 @@ public final class ClassSplit {
                     ? new MethodInsnNode(Opcodes.INVOKESTATIC, this.sidecar, call.name, descriptor, false)
                     : new InvokeDynamicInsnNode(call.name, descriptor, ClassSplit.METHOD));
         } else if (inSidecar && call.getOpcode() == Opcodes.INVOKESPECIAL && !call.name.equals("<init>")) {
-            call.setOpcode(Opcodes.INVOKEVIRTUAL);
+            call.setOpcode(call.itf ? Opcodes.INVOKEINTERFACE : Opcodes.INVOKEVIRTUAL);
         }
     }
 

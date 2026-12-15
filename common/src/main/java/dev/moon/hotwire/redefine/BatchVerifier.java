@@ -139,7 +139,8 @@ final class BatchVerifier {
             return null;
         } catch (VerifyError e) {
             String message = String.valueOf(e.getMessage());
-            return message.contains("'" + Type.getInternalName(type) + "+0x") ? null
+            String own = Type.getInternalName(type) + "+0x";
+            return message.contains("'" + own) || message.contains("[L" + own) ? null
                     : type.getName() + ": " + message;
         } catch (LinkageError e) {
             return type.getName() + " did not link: " + e;
