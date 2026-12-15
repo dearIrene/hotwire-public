@@ -4,6 +4,8 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -128,6 +130,13 @@ public final class SaveHooks {
     public static boolean isRunWhileOff(String internalName, String mixin) {
         ClassState state = ClassState.find(internalName);
         return state != null && state.getSavesRun().contains(mixin) && !LIST_ENTRIES.contains(internalName);
+    }
+
+    public static List<String> findMisnamed(Collection<String> real) {
+        Set<String> written = new HashSet<>(SAVED_TYPES);
+        written.addAll(COPY_POINTS.values());
+        written.addAll(LIST_ENTRIES);
+        return real.stream().filter(name -> !written.contains(name)).map(name -> name + " is not among the save hooks' names").toList();
     }
 
     private static final Set<String> LIST_ENTRIES = Set.of("net/minecraft/client/multiplayer/ServerData",

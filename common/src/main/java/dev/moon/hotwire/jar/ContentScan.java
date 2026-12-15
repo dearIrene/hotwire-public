@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -85,6 +86,12 @@ public final class ContentScan {
 
     private static final List<String> NEVER_REGISTER = List.of("java/", "javax/", "kotlin/", "com/google/",
             "com/mojang/", "net/fabricmc/fabric/api/event/Event", "net/fabricmc/fabric/api/networking/");
+
+    public static List<String> findMisnamed(Collection<String> real) {
+        Set<String> written = new HashSet<>(BASES.keySet());
+        written.addAll(BOOTSTRAP_HOSTS);
+        return real.stream().filter(name -> !written.contains(name)).map(name -> name + " is not among the content scan's names").toList();
+    }
 
     private static final ClassVisitor BODIES = new ClassVisitor(Opcodes.ASM9) {
         @Override
