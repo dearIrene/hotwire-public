@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "完了しました。ゲームをもう一度起動してください。何も削除されておらず、jar は %s に保管されています",
   "hotwire.start_revert.done_close": "今すぐゲームを閉じてください。ゲームが閉じるとすぐに取り除かれます。何も削除されず、jar は %s に保管されています",
   "hotwire.start_revert.failed": "Hotwire だけではできませんでした。%2$s から %1$s をご自身で取り除き、ゲームをもう一度起動してください。",
-  "hotwire.report.send": "そのファイルを、Hotwire を手に入れた場所に送ってください。自動では何も送られません。",
+  "hotwire.report.send": "そのファイルを、Hotwire を手に入れた場所に送ってください。このファイルが自動で送られることはありません。",
   "hotwire.report.holds": "ゲームのログと Hotwire がしたことが入っています。名前とログイン情報は取り除いてあります。",
   "hotwire.report.written": "バグ報告は %s にあります。",
   "hotwire.report.failed": "バグ報告を書けませんでした: %s",

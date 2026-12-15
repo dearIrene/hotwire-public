@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "Ferdig, start spillet igjen. Ingenting ble slettet, jar-filen ligger i %s",
   "hotwire.start_revert.done_close": "Lukk spillet nå, den blir tatt ut så snart spillet er lukket. Ingenting slettes, jar-filen ligger i %s",
   "hotwire.start_revert.failed": "Hotwire klarte ikke å gjøre det selv. Ta %1$s ut av %2$s selv og start spillet igjen.",
-  "hotwire.report.send": "Send den filen dit du fikk Hotwire fra. Ingenting sendes automatisk.",
+  "hotwire.report.send": "Send den filen dit du fikk Hotwire fra. Filen sendes aldri automatisk.",
   "hotwire.report.holds": "Den inneholder spillets logg og hva Hotwire gjorde, med navnet og innloggingen din fjernet.",
   "hotwire.report.written": "Feilrapporten din ligger i %s.",
   "hotwire.report.failed": "Feilrapporten kunne ikke skrives: %s",

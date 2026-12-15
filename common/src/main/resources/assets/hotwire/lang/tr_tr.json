@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "Tamam, oyunu yeniden başlat. Hiçbir şey silinmedi, jar %s içinde duruyor",
   "hotwire.start_revert.done_close": "Oyunu şimdi kapat, oyun kapanır kapanmaz çıkarılacak. Hiçbir şey silinmez, jar %s içinde duruyor",
   "hotwire.start_revert.failed": "Hotwire bunu kendi başına yapamadı. %1$s dosyasını %2$s içinden kendin çıkar ve oyunu yeniden başlat.",
-  "hotwire.report.send": "O dosyayı Hotwire'ı nereden aldıysan oraya gönder. Hiçbir şey otomatik olarak gönderilmez.",
+  "hotwire.report.send": "O dosyayı Hotwire'ı nereden aldıysan oraya gönder. Bu dosya asla otomatik olarak gönderilmez.",
   "hotwire.report.holds": "Oyun günlüğünü ve Hotwire'ın yaptıklarını içerir, adın ve giriş bilgilerin çıkarılmış olarak.",
   "hotwire.report.written": "Hata raporun burada: %s.",
   "hotwire.report.failed": "Hata raporu yazılamadı: %s",

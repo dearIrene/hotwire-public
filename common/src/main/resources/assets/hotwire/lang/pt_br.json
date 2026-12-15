@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "Pronto, inicie o jogo de novo. Nada foi apagado, o jar fica guardado em %s",
   "hotwire.start_revert.done_close": "Feche o jogo agora, ele sai assim que o jogo fechar. Nada é apagado, o jar fica guardado em %s",
   "hotwire.start_revert.failed": "O Hotwire não conseguiu fazer isso sozinho. Tire %1$s de %2$s você mesmo e inicie o jogo de novo.",
-  "hotwire.report.send": "Mande esse arquivo pra onde você pegou o Hotwire. Nada é enviado sozinho.",
+  "hotwire.report.send": "Mande esse arquivo pra onde você pegou o Hotwire. Esse arquivo nunca é enviado sozinho.",
   "hotwire.report.holds": "Ele tem o log do jogo e o que o Hotwire fez, sem seu nome nem seu login.",
   "hotwire.report.written": "Seu relatório de bug está em %s.",
   "hotwire.report.failed": "Não deu pra escrever o relatório de bug: %s",

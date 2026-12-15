@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "Gotowe, uruchom grę ponownie. Nic nie zostało usunięte, jar jest w %s",
   "hotwire.start_revert.done_close": "Zamknij teraz grę, zostanie wyjęty, gdy tylko gra się zamknie. Nic nie jest usuwane, jar jest w %s",
   "hotwire.start_revert.failed": "Hotwire nie dał rady zrobić tego sam. Wyjmij %1$s z %2$s sam i uruchom grę ponownie.",
-  "hotwire.report.send": "Wyślij ten plik tam, skąd masz Hotwire. Nic nie jest wysyłane automatycznie.",
+  "hotwire.report.send": "Wyślij ten plik tam, skąd masz Hotwire. Ten plik nigdy nie jest wysyłany automatycznie.",
   "hotwire.report.holds": "Zawiera log gry i to, co zrobił Hotwire, bez twojej nazwy i danych logowania.",
   "hotwire.report.written": "Twoje zgłoszenie błędu jest w %s.",
   "hotwire.report.failed": "Nie udało się zapisać zgłoszenia błędu: %s",

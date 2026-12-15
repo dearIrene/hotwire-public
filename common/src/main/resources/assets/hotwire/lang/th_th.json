@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "เสร็จแล้ว เริ่มเกมใหม่ ไม่มีอะไรถูกลบ ไฟล์ jar ถูกเก็บไว้ใน %s",
   "hotwire.start_revert.done_close": "ปิดเกมตอนนี้ มันจะถูกนำออกทันทีที่เกมปิด ไม่มีอะไรถูกลบ ไฟล์ jar ถูกเก็บไว้ใน %s",
   "hotwire.start_revert.failed": "Hotwire ทำเองไม่ได้ นำ %1$s ออกจาก %2$s ด้วยตัวเองแล้วเริ่มเกมใหม่",
-  "hotwire.report.send": "ส่งไฟล์นั้นไปที่ที่คุณได้ Hotwire มา ไม่มีอะไรถูกส่งอัตโนมัติ",
+  "hotwire.report.send": "ส่งไฟล์นั้นไปที่ที่คุณได้ Hotwire มา ไฟล์นี้จะไม่ถูกส่งอัตโนมัติ",
   "hotwire.report.holds": "มันมี log ของเกมและสิ่งที่ Hotwire ทำ โดยเอาชื่อและข้อมูลล็อกอินของคุณออกแล้ว",
   "hotwire.report.written": "รายงานบั๊กของคุณอยู่ที่ %s",
   "hotwire.report.failed": "เขียนรายงานบั๊กไม่ได้: %s",

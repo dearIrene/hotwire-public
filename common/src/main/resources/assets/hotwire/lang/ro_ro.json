@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "Gata, pornește jocul din nou. Nu s-a șters nimic, jar-ul e păstrat în %s",
   "hotwire.start_revert.done_close": "Închide jocul acum, iese imediat ce jocul se închide. Nu se șterge nimic, jar-ul e păstrat în %s",
   "hotwire.start_revert.failed": "Hotwire nu a putut face asta singur. Scoate tu %1$s din %2$s și pornește jocul din nou.",
-  "hotwire.report.send": "Trimite fișierul ăla acolo de unde ai luat Hotwire. Nu se trimite nimic automat.",
+  "hotwire.report.send": "Trimite fișierul ăla acolo de unde ai luat Hotwire. Fișierul ăsta nu se trimite niciodată automat.",
   "hotwire.report.holds": "Conține log-ul jocului și ce a făcut Hotwire, cu numele și login-ul tău scoase.",
   "hotwire.report.written": "Raportul tău de bug e la %s.",
   "hotwire.report.failed": "Raportul de bug nu a putut fi scris: %s",

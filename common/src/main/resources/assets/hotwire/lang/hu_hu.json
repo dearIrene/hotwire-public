@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "Kész, indítsd újra a játékot. Semmi sem lett törölve, a jar itt van: %s",
   "hotwire.start_revert.done_close": "Most zárd be a játékot, a játék bezárása után azonnal kikerül. Semmi sem törlődik, a jar itt van: %s",
   "hotwire.start_revert.failed": "A Hotwire nem tudta egyedül megcsinálni. Vedd ki a(z) %1$s-t innen: %2$s, és indítsd újra a játékot.",
-  "hotwire.report.send": "Küldd el ezt a fájlt oda, ahonnan a Hotwire-t szerezted. Semmi sem küldődik el automatikusan.",
+  "hotwire.report.send": "Küldd el ezt a fájlt oda, ahonnan a Hotwire-t szerezted. Ez a fájl soha nem küldődik el automatikusan.",
   "hotwire.report.holds": "A játék naplóját és azt tartalmazza, amit a Hotwire csinált, a neved és a bejelentkezésed nélkül.",
   "hotwire.report.written": "A hibajelentésed itt van: %s.",
   "hotwire.report.failed": "Nem sikerült megírni a hibajelentést: %s",

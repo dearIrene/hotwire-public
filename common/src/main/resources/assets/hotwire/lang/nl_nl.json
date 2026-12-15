@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "Klaar, start het spel opnieuw. Er is niets verwijderd, de jar staat in %s",
   "hotwire.start_revert.done_close": "Sluit het spel nu, het gaat weg zodra het spel gesloten is. Er wordt niets verwijderd, de jar staat in %s",
   "hotwire.start_revert.failed": "Hotwire kon het niet zelf doen. Haal %1$s zelf uit %2$s en start het spel opnieuw.",
-  "hotwire.report.send": "Stuur dat bestand naar de plek waar je Hotwire vandaan hebt. Er wordt niets vanzelf verstuurd.",
+  "hotwire.report.send": "Stuur dat bestand naar de plek waar je Hotwire vandaan hebt. Dat bestand wordt nooit vanzelf verstuurd.",
   "hotwire.report.holds": "Het bevat de log van het spel en wat Hotwire deed, met je naam en login eruit gehaald.",
   "hotwire.report.written": "Je bugrapport staat in %s.",
   "hotwire.report.failed": "Het bugrapport kon niet geschreven worden: %s",

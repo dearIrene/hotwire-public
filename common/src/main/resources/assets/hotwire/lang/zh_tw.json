@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "完成，請重新啟動遊戲。沒有刪除任何東西，jar 保存在 %s",
   "hotwire.start_revert.done_close": "現在關閉遊戲，遊戲一關閉就會移除。不會刪除任何東西，jar 保存在 %s",
   "hotwire.start_revert.failed": "Hotwire 無法自行完成。請自己把 %1$s 從 %2$s 中移除，然後重新啟動遊戲。",
-  "hotwire.report.send": "把那個檔案寄到你拿到 Hotwire 的地方。不會自動傳送任何東西。",
+  "hotwire.report.send": "把那個檔案寄到你拿到 Hotwire 的地方。這個檔案絕不會自動傳送。",
   "hotwire.report.holds": "裡面有遊戲記錄和 Hotwire 做了什麼，你的名稱和登入資訊都已移除。",
   "hotwire.report.written": "你的 bug 回報在 %s。",
   "hotwire.report.failed": "bug 回報無法寫入：%s",

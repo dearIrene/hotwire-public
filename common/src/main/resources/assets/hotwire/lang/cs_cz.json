@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "Hotovo, spusť hru znovu. Nic nebylo smazáno, jar je uložený v %s",
   "hotwire.start_revert.done_close": "Teď hru zavři, odebere se hned po zavření hry. Nic se nemaže, jar je uložený v %s",
   "hotwire.start_revert.failed": "Hotwire to nezvládl sám. Odeber %1$s z %2$s sám a spusť hru znovu.",
-  "hotwire.report.send": "Pošli ten soubor tam, odkud máš Hotwire. Nic se neposílá automaticky.",
+  "hotwire.report.send": "Pošli ten soubor tam, odkud máš Hotwire. Tenhle soubor se nikdy neposílá automaticky.",
   "hotwire.report.holds": "Obsahuje log hry a to, co Hotwire dělal, bez tvého jména a přihlašovacích údajů.",
   "hotwire.report.written": "Tvoje hlášení chyby je v %s.",
   "hotwire.report.failed": "Hlášení chyby se nepodařilo zapsat: %s",

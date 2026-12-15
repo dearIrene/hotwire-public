@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "Xong, hãy khởi động lại trò chơi. Không có gì bị xóa, tệp jar được giữ trong %s",
   "hotwire.start_revert.done_close": "Hãy đóng trò chơi ngay, nó sẽ được lấy ra ngay khi trò chơi đóng. Không có gì bị xóa, tệp jar được giữ trong %s",
   "hotwire.start_revert.failed": "Hotwire không tự làm được. Hãy tự lấy %1$s ra khỏi %2$s rồi khởi động lại trò chơi.",
-  "hotwire.report.send": "Gửi file đó tới nơi bạn đã lấy Hotwire. Không có gì được tự động gửi đi.",
+  "hotwire.report.send": "Gửi file đó tới nơi bạn đã lấy Hotwire. File này không bao giờ được tự động gửi đi.",
   "hotwire.report.holds": "Nó chứa log của game và những gì Hotwire đã làm, đã bỏ tên và thông tin đăng nhập của bạn.",
   "hotwire.report.written": "Báo cáo lỗi của bạn ở %s.",
   "hotwire.report.failed": "Không viết được báo cáo lỗi: %s",

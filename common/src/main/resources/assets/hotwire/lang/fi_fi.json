@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "Valmis, käynnistä peli uudelleen. Mitään ei poistettu, jar on tallessa kansiossa %s",
   "hotwire.start_revert.done_close": "Sulje peli nyt, se otetaan pois heti kun peli on suljettu. Mitään ei poisteta, jar on tallessa kansiossa %s",
   "hotwire.start_revert.failed": "Hotwire ei pystynyt tekemään sitä itse. Ota %1$s pois kansiosta %2$s itse ja käynnistä peli uudelleen.",
-  "hotwire.report.send": "Lähetä tiedosto sinne, mistä sait Hotwiren. Mitään ei lähetetä automaattisesti.",
+  "hotwire.report.send": "Lähetä tiedosto sinne, mistä sait Hotwiren. Tätä tiedostoa ei koskaan lähetetä automaattisesti.",
   "hotwire.report.holds": "Siinä on pelin loki ja se, mitä Hotwire teki, ilman nimeäsi ja kirjautumistietojasi.",
   "hotwire.report.written": "Virheraporttisi on täällä: %s.",
   "hotwire.report.failed": "Virheraporttia ei voitu kirjoittaa: %s",

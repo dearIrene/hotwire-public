@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "Erledigt, starte das Spiel neu. Nichts wurde gelöscht, die Jar liegt in %s",
   "hotwire.start_revert.done_close": "Schließ jetzt das Spiel, es wird entfernt, sobald das Spiel geschlossen ist. Nichts wird gelöscht, die Jar liegt in %s",
   "hotwire.start_revert.failed": "Hotwire konnte es nicht selbst machen. Nimm %1$s selbst aus %2$s heraus und starte das Spiel neu.",
-  "hotwire.report.send": "Schick diese Datei dahin, wo du Hotwire herhast. Nichts wird automatisch gesendet.",
+  "hotwire.report.send": "Schick diese Datei dahin, wo du Hotwire herhast. Diese Datei wird nie automatisch gesendet.",
   "hotwire.report.holds": "Sie enthält das Spiel-Log und was Hotwire gemacht hat, ohne deinen Namen und deinen Login.",
   "hotwire.report.written": "Dein Bugbericht liegt unter %s.",
   "hotwire.report.failed": "Der Bugbericht konnte nicht geschrieben werden: %s",

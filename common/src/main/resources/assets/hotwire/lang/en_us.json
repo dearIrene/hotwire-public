@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "Done, start the game again. Nothing was deleted, the jar is kept in %s",
   "hotwire.start_revert.done_close": "Close the game now, it goes back out as soon as the game is closed. Nothing is deleted, the jar is kept in %s",
   "hotwire.start_revert.failed": "Hotwire couldn't do it by itself. Take %1$s out of %2$s yourself and start the game again.",
-  "hotwire.report.send": "Send that file to wherever you got Hotwire from. Nothing is sent automatically.",
+  "hotwire.report.send": "Send that file to wherever you got Hotwire from. The file itself is never sent automatically.",
   "hotwire.report.holds": "It holds the game log and what Hotwire did, with your name and login taken out.",
   "hotwire.report.written": "Your bug report is at %s.",
   "hotwire.report.failed": "The bug report couldn't be written: %s",

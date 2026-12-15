@@ -1172,7 +1172,7 @@
   "hotwire.start_revert.done": "Klart, starta spelet igen. Inget raderades, jar-filen finns kvar i %s",
   "hotwire.start_revert.done_close": "Stäng spelet nu, den tas ut så fort spelet har stängts. Inget raderas, jar-filen finns kvar i %s",
   "hotwire.start_revert.failed": "Hotwire kunde inte göra det själv. Ta ut %1$s ur %2$s själv och starta spelet igen.",
-  "hotwire.report.send": "Skicka den filen dit du fick Hotwire ifrån. Inget skickas automatiskt.",
+  "hotwire.report.send": "Skicka den filen dit du fick Hotwire ifrån. Filen skickas aldrig automatiskt.",
   "hotwire.report.holds": "Den innehåller spelets logg och vad Hotwire gjorde, med ditt namn och din inloggning borttagna.",
   "hotwire.report.written": "Din buggrapport finns i %s.",
   "hotwire.report.failed": "Buggrapporten kunde inte skrivas: %s",
