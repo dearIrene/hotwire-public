@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -97,7 +98,39 @@ public final class ContentScan {
     private ContentScan() {
     }
 
-    public record Classes(Map<String, byte[]> bytes, Set<String> entrypoints) {
+    public record Classes(Map<String, byte[]> bytes, Set<String> entrypoints, AtomicReference<List<Mixin>> read) {
+        public Classes(Map<String, byte[]> bytes, Set<String> entrypoints) {
+            this(bytes, entrypoints, new AtomicReference<>());
+        }
+
+        byte[] bytesOf(Mixin mixin) {
+            return Objects.requireNonNull(this.bytes.get(mixin.name()));
+        }
+
+        List<Mixin> mixins() {
+            List<Mixin> known = this.read.get();
+            if (known == null) {
+                known = new ArrayList<>();
+                for (Map.Entry<String, byte[]> entry : this.bytes.entrySet()) {
+                    ClassNode node = new ClassNode();
+                    try {
+                        new ClassReader(entry.getValue()).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG
+                                | ClassReader.SKIP_FRAMES);
+                    } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException unreadable) {
+                        continue;
+                    }
+                    List<String> targets = findMixinTargets(node);
+                    if (targets != null) {
+                        known.add(new Mixin(entry.getKey(), node, targets));
+                    }
+                }
+                this.read.set(known);
+            }
+            return known;
+        }
+    }
+
+    record Mixin(String name, ClassNode node, List<String> targets) {
     }
 
     public static Set<String> findKinds(Classes jar, Function<String, @Nullable String> gameSuperOf) {
@@ -342,32 +375,15 @@ public final class ContentScan {
     }
 
     public static boolean hasEnumMixin(Classes classes, Predicate<String> isLoaded) {
-        for (byte[] bytes : classes.bytes().values()) {
-            ClassReader reader = new ClassReader(bytes);
-            if ((reader.getAccess() & Opcodes.ACC_ENUM) == 0) {
-                continue;
-            }
-            ClassNode node = new ClassNode();
-            reader.accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-            List<String> targets = findMixinTargets(node);
-            if (targets != null && (targets.isEmpty()
-                    || targets.stream().anyMatch(target -> isLoaded.test(target.replace('.', '/'))))) {
-                return true;
-            }
-        }
-        return false;
+        return classes.mixins().stream().anyMatch(mixin -> (mixin.node().access & Opcodes.ACC_ENUM) != 0
+                && (mixin.targets().isEmpty()
+                        || mixin.targets().stream().anyMatch(target -> isLoaded.test(target.replace('.', '/')))));
     }
 
     public static boolean hasEnumValuesMixin(Classes classes, Predicate<String> isLoadedEnum) {
-        for (byte[] bytes : classes.bytes().values()) {
-            ClassNode node = new ClassNode();
-            new ClassReader(bytes).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG
-                    | ClassReader.SKIP_FRAMES);
-            List<String> targets = findMixinTargets(node);
-            if (targets == null) {
-                continue;
-            }
-            for (String target : targets) {
+        for (Mixin mixin : classes.mixins()) {
+            ClassNode node = mixin.node();
+            for (String target : mixin.targets()) {
                 String internal = target.replace('.', '/');
                 String values = "[L" + internal + ";";
                 if (isLoadedEnum.test(internal) && node.fields.stream().anyMatch(field ->
@@ -395,15 +411,11 @@ public final class ContentScan {
         if (plugins.isEmpty()) {
             return false;
         }
-        for (Map.Entry<String, byte[]> entry : classes.bytes().entrySet()) {
-            ClassNode node = new ClassNode();
-            new ClassReader(entry.getValue()).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG
-                    | ClassReader.SKIP_FRAMES);
-            List<String> targets = findMixinTargets(node);
-            if (targets == null || targets.stream().noneMatch(target -> isLoadedEnum.test(target.replace('.', '/')))) {
+        for (Mixin mixin : classes.mixins()) {
+            if (mixin.targets().stream().noneMatch(target -> isLoadedEnum.test(target.replace('.', '/')))) {
                 continue;
             }
-            byte[] name = entry.getKey().replace('/', '.').getBytes(StandardCharsets.UTF_8);
+            byte[] name = mixin.name().replace('/', '.').getBytes(StandardCharsets.UTF_8);
             for (byte[] plugin : plugins) {
                 if (contains(plugin, name)) {
                     return true;
@@ -531,19 +543,7 @@ public final class ContentScan {
 
     public static Set<String> findMixinTargets(Classes classes) {
         Set<String> all = new HashSet<>();
-        for (byte[] bytes : classes.bytes().values()) {
-            ClassNode node = new ClassNode();
-            try {
-                new ClassReader(bytes).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG
-                        | ClassReader.SKIP_FRAMES);
-            } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException unreadable) {
-                continue;
-            }
-            List<String> targets = findMixinTargets(node);
-            if (targets != null) {
-                targets.forEach(target -> all.add(target.replace('.', '/')));
-            }
-        }
+        classes.mixins().forEach(mixin -> mixin.targets().forEach(target -> all.add(target.replace('.', '/'))));
         return all;
     }
 
@@ -551,15 +551,8 @@ public final class ContentScan {
             .map(name -> name.getBytes(StandardCharsets.ISO_8859_1)).toList();
 
     public static boolean hasWindowSetupHook(Classes classes) {
-        return classes.bytes().values().stream().anyMatch(bytes -> {
-            if (WINDOW_SETUP.stream().noneMatch(name -> contains(bytes, name))) {
-                return false;
-            }
-            ClassNode node = new ClassNode();
-            new ClassReader(bytes).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG
-                    | ClassReader.SKIP_FRAMES);
-            return findMixinTargets(node) != null;
-        });
+        return classes.mixins().stream().anyMatch(mixin ->
+                WINDOW_SETUP.stream().anyMatch(name -> contains(classes.bytesOf(mixin), name)));
     }
 
     private static final List<String> ATTRIBUTE_BUILDERS = List.of(
@@ -584,14 +577,10 @@ public final class ContentScan {
     }
 
     public static @Nullable String findStartOnlyMixin(Classes classes, Predicate<String> isNetworkSetUp) {
-        for (byte[] bytes : classes.bytes().values()) {
-            ClassNode node = new ClassNode();
-            new ClassReader(bytes).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG
-                    | ClassReader.SKIP_FRAMES);
-            List<String> targets = findMixinTargets(node);
-            if (targets == null) {
-                continue;
-            }
+        for (Mixin mixin : classes.mixins()) {
+            byte[] bytes = classes.bytesOf(mixin);
+            ClassNode node = mixin.node();
+            List<String> targets = mixin.targets();
 
             if (contains(bytes, DEFINE_ID_INTERMEDIARY)
                     || (contains(bytes, DEFINE_ID) && contains(bytes, SYNCHED_DATA))) {
@@ -632,14 +621,10 @@ public final class ContentScan {
 
     private static List<String> findConstructorHooks(Classes classes, Predicate<String> isLoaded, boolean any) {
         Set<String> found = new TreeSet<>();
-        for (byte[] bytes : classes.bytes().values()) {
-            ClassNode node = new ClassNode();
-            new ClassReader(bytes).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG
-                    | ClassReader.SKIP_FRAMES);
-            List<String> targets = findMixinTargets(node);
-            if (targets == null) {
-                continue;
-            }
+        for (Mixin mixin : classes.mixins()) {
+            byte[] bytes = classes.bytesOf(mixin);
+            ClassNode node = mixin.node();
+            List<String> targets = mixin.targets();
             List<String> loaded = targets.stream().map(target -> target.replace('.', '/')).filter(isLoaded).toList();
             if (loaded.isEmpty()) {
                 continue;
