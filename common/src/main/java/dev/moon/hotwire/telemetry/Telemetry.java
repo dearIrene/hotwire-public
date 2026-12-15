@@ -367,6 +367,12 @@ public final class Telemetry {
         }
     }
 
+    private static volatile Supplier<List<String>> addReloads = List::of;
+
+    public static void setAddReloads(Supplier<List<String>> reloads) {
+        addReloads = reloads;
+    }
+
     private static final List<String> STALL_WORDS = List.of("drew nothing for", "did not park", "has been held",
             "stands still");
     private static final List<String> REFUSAL_WORDS = List.of("is refused", "it goes back out",
@@ -544,6 +550,11 @@ public final class Telemetry {
         writeList(json, done);
         json.append(",\"underway\":");
         writeList(json, listUnderWay());
+        List<String> reloads = addReloads.get();
+        if (!reloads.isEmpty()) {
+            json.append(",\"add_reloads\":");
+            writeList(json, reloads);
+        }
         List<String> trail = new ArrayList<>();
         synchronized (SAID) {
             for (Object[] line : SAID) {

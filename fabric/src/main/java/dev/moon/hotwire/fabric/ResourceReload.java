@@ -13,10 +13,12 @@ import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.FreezeDump;
 import dev.moon.hotwire.ui.Lang;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.ConcurrentModificationException;
+import java.util.Deque;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -246,17 +248,39 @@ public final class ResourceReload {
         added = List.copyOf(adding);
         if (reloadedWhilePaused) {
             LOGGER.info("[Hotwire] {}: the reload that made the game's objects again brought them", why);
+            noteBroughtBy(adding, "the reload of the hold");
             return;
         }
         if (GameParts.getOngoingReload().awaitBegun(game, since)) {
             LOGGER.info("[Hotwire] {}: a reload already under way brought them", why);
+            noteBroughtBy(adding, "a reload already under way");
             return;
         }
         if (wordsAlone && WordsReload.reload(game)) {
+            noteBroughtBy(adding, "the words alone");
             return;
         }
         LOGGER.info("[Hotwire] {}; the game reloads its resources before its next frame", why);
+        noteBroughtBy(adding, "a reload of its own");
         reloadWhilePaused(game, false, false, false);
+    }
+
+    private static final int NOTED = 8;
+    private static final Deque<String> BROUGHT_BY = new ArrayDeque<>();
+
+    private static void noteBroughtBy(List<String> mods, String how) {
+        synchronized (BROUGHT_BY) {
+            BROUGHT_BY.addLast(String.join(",", mods) + ": " + how);
+            while (BROUGHT_BY.size() > NOTED) {
+                BROUGHT_BY.removeFirst();
+            }
+        }
+    }
+
+    public static List<String> listBroughtBy() {
+        synchronized (BROUGHT_BY) {
+            return List.copyOf(BROUGHT_BY);
+        }
     }
 
     public static void leaveReloadToNext(boolean leaves) {

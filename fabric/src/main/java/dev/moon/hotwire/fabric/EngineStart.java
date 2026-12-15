@@ -445,6 +445,7 @@ final class EngineStart {
         Progress progress = new Progress();
         LoggedFaults.install();
 
+        Telemetry.setAddReloads(ResourceReload::listBroughtBy);
         ProblemSender problems = new ProblemSender(settings::isSendProblemsOn, settings::isSendProblemsAsked,
                 settings::answerSendProblems, loader.isModLoaded("hotwire-harness"));
         Path dry = System.getProperty("hotwire.telemetry.dry") == null ? null
