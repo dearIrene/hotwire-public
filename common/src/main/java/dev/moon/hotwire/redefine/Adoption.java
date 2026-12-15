@@ -114,9 +114,27 @@ public final class Adoption {
         }
         MethodInsnNode superCall = findSuperCall(owner, init);
         VarInsnNode thisLoad = findThisLoad(superCall);
+
+        Set<AbstractInsnNode> early = new HashSet<>();
+        List<FieldInsnNode> earlyFields = new ArrayList<>();
+        if (!findEarlyFields(owner, init, superCall, early, earlyFields)) {
+            early.clear();
+            earlyFields.clear();
+        }
+        Map<FieldInsnNode, Integer> earlyLocals = new HashMap<>();
+        int free = init.maxLocals;
+        for (FieldInsnNode field : earlyFields) {
+            earlyLocals.put(field, free);
+            free += Type.getType(field.desc).getSize();
+        }
         boolean before = true;
         for (AbstractInsnNode insn : init.instructions) {
-            if (insn == thisLoad) {
+            if (insn == thisLoad || early.contains(insn)) {
+                continue;
+            }
+            if (insn instanceof FieldInsnNode field && earlyLocals.containsKey(field)) {
+                construct.instructions.add(new VarInsnNode(Type.getType(field.desc).getOpcode(Opcodes.ISTORE),
+                        Objects.requireNonNull(earlyLocals.get(field))));
                 continue;
             }
             if (insn == superCall) {
@@ -131,6 +149,12 @@ public final class Adoption {
                             Opcodes.H_INVOKESTATIC, Live.NAME, "adopt", BOOTSTRAP_TYPE, false)));
                 }
                 construct.instructions.add(new VarInsnNode(Opcodes.ASTORE, 0));
+                for (FieldInsnNode field : earlyFields) {
+                    construct.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                    construct.instructions.add(new VarInsnNode(Type.getType(field.desc).getOpcode(Opcodes.ILOAD),
+                            Objects.requireNonNull(earlyLocals.get(field))));
+                    construct.instructions.add(field.clone(labels));
+                }
                 before = false;
                 continue;
             }
