@@ -11,6 +11,7 @@ import dev.moon.hotwire.ui.widgets.Text;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.IntSupplier;
 import org.jspecify.annotations.Nullable;
 
 public final class NoticeBar extends Element {
@@ -26,6 +27,9 @@ public final class NoticeBar extends Element {
     private static final int EDGE = 10;
 
     private int topInset;
+    private boolean rising;
+    private int bottomInset;
+    private IntSupplier leftInset = () -> 0;
 
     private static final int DRIFT = 28;
 
@@ -177,7 +181,8 @@ public final class NoticeBar extends Element {
             Notice notice = showing.get(i);
             Card same = this.findShowing(notice.key());
             if (same == null) {
-                this.cards.add(0, new Card(notice, EDGE + this.topInset, Notices.markSeen(notice.key())));
+                this.cards.add(0, new Card(notice, this.rising ? this.getHeight() : EDGE + this.topInset,
+                        Notices.markSeen(notice.key())));
             } else if (!same.notice.equals(notice)) {
                 same.notice = notice;
             }
@@ -211,9 +216,20 @@ public final class NoticeBar extends Element {
     }
 
     private void stack() {
-        int at = EDGE + this.topInset;
+        int at = this.rising ? this.getHeight() - this.bottomInset : EDGE + this.topInset;
         for (Card card : this.cards) {
             if (card.leaving) {
+                continue;
+            }
+            if (this.rising) {
+                at -= card.getHeight();
+                if (card.placed) {
+                    card.top.snap(at);
+                    card.placed = card.height == 0;
+                } else {
+                    card.top.to(at);
+                }
+                at -= GAP;
                 continue;
             }
             if (card.placed) {
@@ -274,6 +290,12 @@ public final class NoticeBar extends Element {
         return px >= x && px < x + card.width && py >= y && py < y + card.getHeight();
     }
 
+    public void riseFromBottom(int inset, IntSupplier left) {
+        this.rising = true;
+        this.bottomInset = inset;
+        this.leftInset = left;
+    }
+
     void setTopInset(int inset) {
         this.topInset = Math.max(0, inset);
     }
@@ -283,6 +305,10 @@ public final class NoticeBar extends Element {
     }
 
     private float findSlidX(Card card) {
+        if (this.rising) {
+            return this.leftInset.getAsInt() + EDGE - card.slide.getValue() * (card.width + EDGE)
+                    - (1 - card.fade.getValue()) * DRIFT;
+        }
         return this.getWidth() - EDGE - card.width + card.slide.getValue() * (card.width + EDGE)
                 + (1 - card.fade.getValue()) * DRIFT;
     }

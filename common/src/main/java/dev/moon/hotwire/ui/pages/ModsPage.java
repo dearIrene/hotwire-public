@@ -176,8 +176,8 @@ public final class ModsPage implements ProfileMenu.Screen {
         Line title = Kit.column(name, Kit.row(Kit.dim(Lang.get("hotwire.header.credit",
                 AUTHOR)), Kit.text("❤", Palette.ACCENT)).gap(3)).gap(3).cross(Line.Cross.CENTER);
 
-        this.topButtons = Kit.row(Kit.fit(this.profiles.menu, this.profiles.naming).width(70)
-                .height(Push.HEIGHT).grow(1), this.show).gap(4);
+        this.topButtons = Kit.row(Kit.fitHugging(70, 170, this.profiles.menu, this.profiles.naming)
+                .height(Push.HEIGHT), this.show).gap(4);
 
         Line header = Kit.row(Kit.balanced(Kit.row(this.titleInset, title, Kit.space()),
                 Kit.fit(this.search).width(80).height(20).most(180),

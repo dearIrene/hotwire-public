@@ -108,6 +108,13 @@ public final class Kit {
         return new Fit(inner);
     }
 
+    public static Part fitHugging(int least, int most, Element... inner) {
+        Fit fit = new Fit(inner);
+        fit.least = least;
+        fit.most = most;
+        return fit;
+    }
+
     public static Part when(BooleanSupplier shown, Part inner) {
         return new When(shown, inner);
     }
@@ -261,6 +268,16 @@ public final class Kit {
 
     static final class Fit extends Part {
         private final Element[] inner;
+        private int least;
+        private int most;
+
+        @Override
+        public void measure(Canvas canvas, int room) {
+            if (this.most > 0 && this.inner[0] instanceof Part first) {
+                first.measure(canvas, room);
+                this.hugWidth = Math.max(this.least, Math.min(this.most, first.hugWidth));
+            }
+        }
 
         Fit(Element... inner) {
             this.inner = inner;

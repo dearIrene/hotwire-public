@@ -260,6 +260,7 @@ public final class ModScreen implements JarHost {
         this.tree = Kit.row(this.rail, this.deck).cross(Line.Cross.STRETCH);
 
         this.root.getBase().add(this.tree);
+        this.message.riseFromBottom(26, () -> this.rail.getWidth());
         this.root.getBase().add(this.message);
 
         this.panels = List.of(this.findBroken, this.addPanel, this.updatePanel, this.progress,
