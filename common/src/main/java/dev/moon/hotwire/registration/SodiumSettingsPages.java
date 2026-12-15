@@ -4,6 +4,7 @@ import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.seam.Games;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -151,8 +152,28 @@ public final class SodiumSettingsPages {
                 }
             }));
             pages.addFirst(sodium);
-            Object config = Class.forName(ROOT + "client.config.structure.Config", false, loader)
-                    .getConstructor(List.class).newInstance(pages);
+            Constructor<?> makeConfig = Class.forName(ROOT + "client.config.structure.Config", false, loader)
+                    .getConstructor(List.class);
+            Object config;
+            try {
+                config = makeConfig.newInstance(pages);
+            } catch (InvocationTargetException e) {
+                List<Object> taken = new ArrayList<>(List.of(sodium));
+                List<String> refused = new ArrayList<>();
+                for (Object page : pages.subList(1, pages.size())) {
+                    try {
+                        makeConfig.newInstance(List.of(sodium, page));
+                        taken.add(page);
+                    } catch (InvocationTargetException alone) {
+                        refused.add(configId.invoke(page) + ": " + alone.getCause());
+                    }
+                }
+                if (refused.isEmpty()) {
+                    throw e;
+                }
+                config = makeConfig.newInstance(taken);
+                LOGGER.warn("[Hotwire] Sodium's settings are built without the pages it would not take: {}", refused);
+            }
             manager.getField("CONFIG").set(null, config);
             return true;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
