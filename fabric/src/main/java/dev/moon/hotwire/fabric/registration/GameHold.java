@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -150,8 +151,23 @@ public final class GameHold {
     }
 
     private static @Nullable ThreadFrames findFramesOf(String thread) {
-        return Thread.getAllStackTraces().entrySet().stream().filter(entry -> entry.getKey().getName().equals(thread))
-                .findFirst().map(entry -> ThreadFrames.chain(List.<StackTraceElement[]>of(entry.getValue()))).orElse(null);
+        StackTraceElement[] own = null;
+        StackTraceElement[] server = null;
+        for (Map.Entry<Thread, StackTraceElement[]> entry : Thread.getAllStackTraces().entrySet()) {
+            if (entry.getKey().getName().equals(thread)) {
+                own = entry.getValue();
+            } else if (entry.getKey().getName().equals("Server thread")) {
+                server = entry.getValue();
+            }
+        }
+        if (own == null) {
+            return null;
+        }
+        boolean joins = false;
+        for (int at = 0; at < Math.min(4, own.length); at++) {
+            joins |= own[at].getClassName().equals("java.lang.Thread") && own[at].getMethodName().equals("join");
+        }
+        return ThreadFrames.chain(joins && server != null ? List.of(own, server) : List.<StackTraceElement[]>of(own));
     }
 
     private static Object getStackOf(String thread) {
