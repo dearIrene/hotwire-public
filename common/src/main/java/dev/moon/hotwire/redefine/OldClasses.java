@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -207,13 +208,13 @@ public final class OldClasses {
                 return null;
             }
             byte[] bytes = this.read(name);
-            String parent = bytes == null ? null : new ClassReader(bytes).getSuperName();
+            String parent = bytes == null ? null : ClassHeader.of(bytes).superName();
             return parent == null ? OBJECT : parent;
         }
 
         private boolean isInterface(String name) {
             byte[] bytes = this.read(name);
-            return bytes != null && (new ClassReader(bytes).getAccess() & Opcodes.ACC_INTERFACE) != 0;
+            return bytes != null && (ClassHeader.of(bytes).access() & Opcodes.ACC_INTERFACE) != 0;
         }
 
         private byte @Nullable [] read(String name) {

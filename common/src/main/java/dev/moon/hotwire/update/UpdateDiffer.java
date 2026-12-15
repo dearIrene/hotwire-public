@@ -1,5 +1,6 @@
 package dev.moon.hotwire.update;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.add.NativeLibraries;
 import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.jar.ModJarException;
@@ -174,7 +175,7 @@ public final class UpdateDiffer {
 
     static ClassDiff compareClass(byte[] running, byte[] incoming) {
         if (Arrays.equals(running, incoming)) {
-            return new ClassDiff(new ClassReader(running).getClassName(), ClassChange.IDENTICAL, Set.of());
+            return new ClassDiff(ClassHeader.of(running).name(), ClassChange.IDENTICAL, Set.of());
         }
         ClassNode was = read(running);
         ClassNode now = read(incoming);

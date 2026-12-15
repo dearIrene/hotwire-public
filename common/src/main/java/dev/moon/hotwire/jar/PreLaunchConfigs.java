@@ -1,5 +1,6 @@
 package dev.moon.hotwire.jar;
 
+import dev.moon.hotwire.classfile.ClassNodes;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -49,8 +50,7 @@ final class PreLaunchConfigs {
     }
 
     static Set<String> findRegistered(byte[] classBytes) {
-        ClassNode node = new ClassNode();
-        new ClassReader(classBytes).accept(node, ClassReader.SKIP_FRAMES);
+        ClassNode node = ClassNodes.read(classBytes, ClassReader.SKIP_FRAMES);
         Set<String> names = new LinkedHashSet<>();
         for (MethodNode method : node.methods) {
             for (AbstractInsnNode insn : method.instructions) {

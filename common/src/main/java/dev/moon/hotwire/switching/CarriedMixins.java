@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.jar.ClassNameSet;
 import dev.moon.hotwire.jar.ModClassTable;
@@ -111,7 +112,7 @@ public final class CarriedMixins {
     }
 
     private static boolean isStillImplemented(byte @Nullable [] mixed, String name) {
-        return mixed != null && Arrays.asList(new ClassReader(mixed).getInterfaces()).contains(name.replace('.', '/'));
+        return mixed != null && ClassHeader.of(mixed).interfaces().contains(name.replace('.', '/'));
     }
 
     private static boolean isGaining(String type, Map<String, Set<String>> carriedNow,

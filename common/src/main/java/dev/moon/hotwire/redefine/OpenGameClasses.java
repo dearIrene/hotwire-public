@@ -1,12 +1,12 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import java.lang.instrument.ClassFileTransformer;
 import java.security.ProtectionDomain;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 
 public final class OpenGameClasses implements ClassFileTransformer {
@@ -61,7 +61,7 @@ public final class OpenGameClasses implements ClassFileTransformer {
         int access = readShort(bytes, at);
         if ((access & Opcodes.ACC_FINAL) == 0 || (access & Opcodes.ACC_PUBLIC) == 0
                 || (access & Opcodes.ACC_ENUM) != 0
-                || "java/lang/Record".equals(new ClassReader(bytes).getSuperName())) {
+                || "java/lang/Record".equals(ClassHeader.of(bytes).superName())) {
             return null;
         }
         byte[] opened = bytes.clone();

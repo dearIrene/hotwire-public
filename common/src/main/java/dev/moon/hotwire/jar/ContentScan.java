@@ -1,5 +1,6 @@
 package dev.moon.hotwire.jar;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.classfile.GameNames;
 import java.io.ByteArrayInputStream;
@@ -9,7 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
@@ -411,7 +411,7 @@ public final class ContentScan {
     public static boolean hasPluginEnumMixin(Classes classes, Predicate<String> isLoadedEnum) {
         List<byte[]> plugins = new ArrayList<>();
         for (byte[] bytes : classes.bytes().values()) {
-            if (Arrays.asList(new ClassReader(bytes).getInterfaces()).contains(MIXIN_PLUGIN)) {
+            if (ClassHeader.of(bytes).interfaces().contains(MIXIN_PLUGIN)) {
                 plugins.add(bytes);
             }
         }
@@ -476,8 +476,7 @@ public final class ContentScan {
             if (!contains(bytes, owner)) {
                 continue;
             }
-            ClassNode node = new ClassNode();
-            new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            ClassNode node = ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
             for (MethodNode method : node.methods) {
                 for (AbstractInsnNode insn : method.instructions) {
                     if (insn instanceof FieldInsnNode field && field.getOpcode() == Opcodes.GETSTATIC
@@ -660,8 +659,7 @@ public final class ContentScan {
                 || !arguments[arguments.length - 1].getDescriptor().equals(callback)) {
             return false;
         }
-        ClassNode node = new ClassNode();
-        new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        ClassNode node = ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         MethodNode method = node.methods.stream().filter(one -> one.name.equals(bare.name)
                 && one.desc.equals(bare.desc)).findFirst().orElse(null);
         if (method == null) {

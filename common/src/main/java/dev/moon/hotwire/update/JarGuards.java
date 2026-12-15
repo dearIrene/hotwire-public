@@ -1,5 +1,6 @@
 package dev.moon.hotwire.update;
 
+import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.jar.ZipBudget;
 import java.io.IOException;
 import java.io.InputStream;
@@ -101,8 +102,7 @@ final class JarGuards {
     }
 
     private void add(byte[] bytes) {
-        ClassNode type = new ClassNode();
-        new ClassReader(bytes).accept(type, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        ClassNode type = ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
 
         if (type.superName != null) {
             this.bare.add(type.superName);

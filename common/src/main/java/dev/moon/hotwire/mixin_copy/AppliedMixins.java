@@ -1,7 +1,7 @@
 package dev.moon.hotwire.mixin_copy;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -25,7 +25,7 @@ public final class AppliedMixins {
         Set<String> mixins = new HashSet<>();
         Set<String> own = new HashSet<>();
         if (original != null) {
-            own.addAll(Arrays.asList(new ClassReader(original).getInterfaces()));
+            own.addAll(ClassHeader.of(original).interfaces());
         }
         for (String face : node.interfaces) {
             if (!own.contains(face)) {

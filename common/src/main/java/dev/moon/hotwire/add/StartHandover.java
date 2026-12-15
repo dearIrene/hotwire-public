@@ -1,5 +1,6 @@
 package dev.moon.hotwire.add;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.jar.ContentScan;
 import java.util.Arrays;
 import java.util.Collection;
@@ -55,7 +56,7 @@ final class StartHandover {
             });
 
             classes.forEach((name, bytes) -> {
-                if (!listening.isEmpty() && Arrays.stream(new ClassReader(bytes).getInterfaces())
+                if (!listening.isEmpty() && ClassHeader.of(bytes).interfaces().stream()
                         .anyMatch(listening::contains)) {
                     listening.add(name);
                 }
@@ -114,7 +115,7 @@ final class StartHandover {
     }
 
     private static boolean isInterface(byte @Nullable [] bytes) {
-        return bytes != null && (new ClassReader(bytes).getAccess() & org.objectweb.asm.Opcodes.ACC_INTERFACE) != 0;
+        return bytes != null && (ClassHeader.of(bytes).access() & org.objectweb.asm.Opcodes.ACC_INTERFACE) != 0;
     }
 
     private static void collectCalled(byte[] bytes, Set<String> owned, Map<String, Set<String>> into) {

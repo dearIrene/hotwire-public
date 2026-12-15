@@ -1,5 +1,6 @@
 package dev.moon.hotwire.update;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.update.JarDiff.ClassChange;
 import dev.moon.hotwire.update.JarDiff.ClassDiff;
 import dev.moon.hotwire.update.JarDiff.ShapeChange;
@@ -68,7 +69,7 @@ final class HierarchyShapes {
         for (Map.Entry<String, byte[]> entry : incoming.entrySet()) {
             if (entry.getKey().endsWith(".class")) {
                 try {
-                    String parent = new ClassReader(entry.getValue()).getSuperName();
+                    String parent = ClassHeader.of(entry.getValue()).superName();
                     if (parent != null) {
                         extended.add(parent);
                     }

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.GameNames;
 import java.util.ArrayDeque;
 import java.util.Collection;
@@ -8,7 +9,6 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.ClassReader;
 
 final class DuckParents {
     private DuckParents() {
@@ -27,7 +27,7 @@ final class DuckParents {
             if (bytes == null) {
                 continue;
             }
-            for (String parent : new ClassReader(bytes).getInterfaces()) {
+            for (String parent : ClassHeader.of(bytes).interfaces()) {
                 if (!had.contains(parent) && !isShared(parent) && all.add(parent)) {
                     open.add(parent);
                 }

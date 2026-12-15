@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import com.google.gson.JsonParseException;
 import dev.moon.hotwire.jar.PluginShape;
 import dev.moon.hotwire.mixin_copy.ConfigTrim;
@@ -18,7 +19,6 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.ClassReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -295,7 +295,7 @@ final class LaunchDecisions {
     private @Nullable String findSuperName(String internalName) {
         return this.superNames.computeIfAbsent(internalName, name -> {
             byte[] bytes = this.game.findConfigBytes(name + ".class");
-            String parent = bytes == null ? null : new ClassReader(bytes).getSuperName();
+            String parent = bytes == null ? null : ClassHeader.of(bytes).superName();
             return Optional.ofNullable(parent == null ? null : parent.intern());
         }).orElse(null);
     }

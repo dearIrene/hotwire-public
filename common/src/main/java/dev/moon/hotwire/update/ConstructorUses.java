@@ -1,5 +1,6 @@
 package dev.moon.hotwire.update;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.update.JarDiff.ClassChange;
 import dev.moon.hotwire.update.JarDiff.ClassDiff;
@@ -203,8 +204,8 @@ final class ConstructorUses {
         if (was == null || now == null) {
             return false;
         }
-        Set<String> gained = new HashSet<>(List.of(new ClassReader(now).getInterfaces()));
-        gained.removeAll(List.of(new ClassReader(was).getInterfaces()));
+        Set<String> gained = new HashSet<>(ClassHeader.of(now).interfaces());
+        gained.removeAll(ClassHeader.of(was).interfaces());
         return gained.stream().allMatch(name -> incoming.containsKey(name + ".class") && !inLambdas.contains(name));
     }
 

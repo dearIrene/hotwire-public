@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
@@ -48,7 +49,7 @@ public final class Relocations {
         if (this.targets.isEmpty()) {
             return classBytes;
         }
-        String className = new ClassReader(classBytes).getClassName();
+        String className = ClassHeader.of(classBytes).name();
         boolean opened = this.targets.containsValue(className)
                 || this.leftPackages.contains(getPackageOf(className));
         if (!opened && !this.namesAny(classBytes)) {

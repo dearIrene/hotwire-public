@@ -294,8 +294,8 @@ final class BatchShapes {
         mixed.forEach((name, bytes) -> {
             byte[] running = current.get(name);
             if (running != null) {
-                ducks.addAll(DuckParents.close(List.of(new ClassReader(bytes).getInterfaces()),
-                        Set.of(new ClassReader(running).getInterfaces()), classBytes));
+                ducks.addAll(DuckParents.close(ClassHeader.of(bytes).interfaces(),
+                        Set.copyOf(ClassHeader.of(running).interfaces()), classBytes));
             }
         });
         return ducks;

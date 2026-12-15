@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.redefine.AccessBridge;
 import dev.moon.hotwire.redefine.Adoption;
@@ -28,7 +29,6 @@ import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.ClassReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -160,7 +160,7 @@ final class LoadTimeBridge implements ClassFileTransformer {
     static boolean isJdkProxy(String className, byte[] bytes) {
         int simple = Math.max(className.lastIndexOf('/'), className.lastIndexOf('.')) + 1;
         return className.startsWith("$Proxy", simple)
-                && "java/lang/reflect/Proxy".equals(new ClassReader(bytes).getSuperName());
+                && "java/lang/reflect/Proxy".equals(ClassHeader.of(bytes).superName());
     }
 
     private static void dumpLoad(String className, byte[] given, byte @Nullable [] mixed, byte[] returned) {
