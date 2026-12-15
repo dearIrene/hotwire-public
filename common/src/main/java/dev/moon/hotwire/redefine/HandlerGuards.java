@@ -457,9 +457,9 @@ public final class HandlerGuards {
             return null;
         }
         ClassNode node = ClassNodes.read(bytes, 0);
-        boolean made = HandlerSites.makeSites(internalName, node, true);
 
-        made |= GuardUnwrap.apply(node);
+        boolean made = GuardUnwrap.apply(node);
+        made |= HandlerSites.makeSites(internalName, node, true);
         noteBehaving(internalName, node, false);
         notePutIn(internalName, node);
         commitStaged(internalName);

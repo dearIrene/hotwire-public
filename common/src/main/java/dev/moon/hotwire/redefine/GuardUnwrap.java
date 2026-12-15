@@ -124,28 +124,27 @@ final class GuardUnwrap {
             }
             direct.add(new InsnNode(Opcodes.POP));
         }
+
         Object[] stack = answer.getSort() == Type.VOID ? new Object[0] : new Object[] {describe(answer)};
-        LabelNode after = findFramed(guard);
-        if (after == null) {
-            after = new LabelNode();
-            direct.add(after);
+        LabelNode after = new LabelNode();
+        direct.add(new JumpInsnNode(Opcodes.GOTO, after));
+        direct.add(caught);
+        direct.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, 1, new Object[] {"java/lang/Throwable"}));
+        if (held) {
+            direct.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            direct.add(new InsnNode(Opcodes.SWAP));
+        }
+        direct.add(new MethodInsnNode(held ? Opcodes.INVOKESPECIAL : Opcodes.INVOKESTATIC, node.name, threw.name,
+                threw.desc, (node.access & Opcodes.ACC_INTERFACE) != 0));
+        direct.add(after);
+
+        makeNextWhole(node.name, method, guard);
+        if (findFramed(guard) == null) {
             direct.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, stack.length, stack));
-            makeNextWhole(node.name, method, guard);
         }
         method.instructions.insert(guard, direct);
         method.instructions.remove(made);
         method.instructions.remove(guard);
-        InsnList handled = new InsnList();
-        handled.add(caught);
-        handled.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, 1, new Object[] {"java/lang/Throwable"}));
-        if (held) {
-            handled.add(new VarInsnNode(Opcodes.ALOAD, 0));
-            handled.add(new InsnNode(Opcodes.SWAP));
-        }
-        handled.add(new MethodInsnNode(held ? Opcodes.INVOKESPECIAL : Opcodes.INVOKESTATIC, node.name, threw.name,
-                threw.desc, (node.access & Opcodes.ACC_INTERFACE) != 0));
-        handled.add(new JumpInsnNode(Opcodes.GOTO, after));
-        method.instructions.add(handled);
 
         List<TryCatchBlockNode> blocks = new ArrayList<>();
         for (TryCatchBlockNode block : handler.tryCatchBlocks) {
