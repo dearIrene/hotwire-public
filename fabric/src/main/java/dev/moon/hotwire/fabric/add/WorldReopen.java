@@ -13,6 +13,7 @@ import dev.moon.hotwire.fabric.registration.NetworkHandlers;
 import dev.moon.hotwire.fabric.mixin.core.util.thread.BlockableEventLoopAccessor;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.jvm.JarChannels;
+import dev.moon.hotwire.report.LoggedThrows;
 import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notices;
@@ -467,8 +468,16 @@ public final class WorldReopen {
     }
 
     public static void open(Minecraft client, String level) throws InterruptedException {
-        try {
-            openAndAwait(client, level);
+        try (LoggedThrows said = LoggedThrows.listen()) {
+            try {
+                openAndAwait(client, level);
+            } catch (IllegalStateException e) {
+                Throwable why = said.getLast();
+                if (why != null && e.getCause() == null) {
+                    e.initCause(why);
+                }
+                throw e;
+            }
         } finally {
             WorldLossWarning.endAllowance(level);
         }
@@ -568,7 +577,11 @@ public final class WorldReopen {
         if (e instanceof WaitsOnPlayer) {
             LOGGER.info("[Hotwire] the world {} waits on the player: {}", level, e.getMessage());
         } else {
-            LOGGER.warn("[Hotwire] the world {} did not open again: {}", level, e.getMessage());
+            if (e.getCause() != null) {
+                LOGGER.warn("[Hotwire] the world {} did not open again: {}", level, e.getMessage(), e.getCause());
+            } else {
+                LOGGER.warn("[Hotwire] the world {} did not open again: {}", level, e.getMessage());
+            }
         }
     }
 
