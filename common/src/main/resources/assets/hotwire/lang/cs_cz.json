@@ -629,6 +629,7 @@
   "hotwire.api.no_update_for": "%s už nemá novější verzi.",
   "hotwire.api.update_now": "Aktualizuje %s na %s hned.",
   "hotwire.api.update_later": "Aktualizuje %s na %s při příštím spuštění.",
+  "hotwire.api.update_waits": "%s se za běhu hry aktualizovat nedá: %s",
   "hotwire.api.update_copy": "Aktualizuje %s na %s hned, pokud nová verze může běžet vedle staré. Pokud ne, počká na příští spuštění.",
   "hotwire.api.change_done": "Všechno hotovo.",
   "hotwire.api.on_and_off": "Tohle vypne %s, a mody, které zapínáš, ho potřebují.",

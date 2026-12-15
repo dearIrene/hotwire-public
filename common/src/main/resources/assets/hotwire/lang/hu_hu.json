@@ -629,6 +629,7 @@
   "hotwire.api.no_update_for": "%s: már nincs újabb verzió.",
   "hotwire.api.update_now": "%s frissül most erre: %s.",
   "hotwire.api.update_later": "%s frissül a következő indításkor erre: %s.",
+  "hotwire.api.update_waits": "%s nem frissíthető futó játékban: %s",
   "hotwire.api.update_copy": "%s frissül most erre: %s, ha az új verzió el tud indulni a régi mellett. Ha nem, a következő indításra vár.",
   "hotwire.api.change_done": "Minden kész.",
   "hotwire.api.on_and_off": "Ez kikapcsolja ezt: %s, pedig a bekapcsolandó modjaidnak szükségük van rá.",

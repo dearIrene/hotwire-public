@@ -629,6 +629,7 @@
   "hotwire.api.no_update_for": "Modilla %s ei ole enää uudempaa versiota.",
   "hotwire.api.update_now": "Päivittää modin %s versioon %s nyt.",
   "hotwire.api.update_later": "Päivittää modin %s versioon %s seuraavalla käynnistyksellä.",
+  "hotwire.api.update_waits": "%s ei voi päivittyä pelin ollessa käynnissä: %s",
   "hotwire.api.update_copy": "Päivittää modin %s versioon %s nyt, jos uusi versio voi käynnistyä vanhan rinnalla. Jos ei voi, se odottaa seuraavaa käynnistystä.",
   "hotwire.api.change_done": "Kaikki valmista.",
   "hotwire.api.on_and_off": "Tämä kytkee pois modin %s, ja päälle kytkemäsi modit tarvitsevat sitä.",

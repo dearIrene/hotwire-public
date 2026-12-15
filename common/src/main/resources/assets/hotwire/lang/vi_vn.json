@@ -629,6 +629,7 @@
   "hotwire.api.no_update_for": "%s không còn phiên bản mới hơn nữa.",
   "hotwire.api.update_now": "Cập nhật %s lên %s ngay.",
   "hotwire.api.update_later": "Cập nhật %s lên %s ở lần mở sau.",
+  "hotwire.api.update_waits": "Không cập nhật được %s khi game đang chạy: %s",
   "hotwire.api.update_copy": "Cập nhật %s lên %s ngay nếu phiên bản mới chạy được cạnh bản cũ. Nếu không, nó sẽ chờ lần mở sau.",
   "hotwire.api.change_done": "Xong hết rồi.",
   "hotwire.api.on_and_off": "Việc này tắt %s, mà các mod bạn đang bật lại cần nó.",

@@ -629,6 +629,7 @@
   "hotwire.api.no_update_for": "%s ไม่มีเวอร์ชันใหม่กว่าแล้ว",
   "hotwire.api.update_now": "อัปเดต %s เป็น %s ตอนนี้",
   "hotwire.api.update_later": "อัปเดต %s เป็น %s ตอนเปิดเกมครั้งหน้า",
+  "hotwire.api.update_waits": "อัปเดต %s ระหว่างที่เกมเปิดอยู่ไม่ได้: %s",
   "hotwire.api.update_copy": "อัปเดต %s เป็น %s ตอนนี้ ถ้าเวอร์ชันใหม่เริ่มข้างๆ เวอร์ชันเก่าได้ ถ้าไม่ได้ มันจะรอเปิดเกมครั้งหน้า",
   "hotwire.api.change_done": "เสร็จหมดแล้ว",
   "hotwire.api.on_and_off": "อันนี้จะปิด %s แต่ม็อดที่คุณกำลังเปิดต้องใช้มัน",

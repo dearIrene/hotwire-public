@@ -629,6 +629,7 @@
   "hotwire.api.no_update_for": "%s 已經沒有新版本了。",
   "hotwire.api.update_now": "現在把 %s 更新到 %s。",
   "hotwire.api.update_later": "下次啟動時把 %s 更新到 %s。",
+  "hotwire.api.update_waits": "%s 無法在遊戲執行時更新：%s",
   "hotwire.api.update_copy": "如果新版本能和舊版本同時啟動，就現在把 %s 更新到 %s。不行的話，就等下次啟動。",
   "hotwire.api.change_done": "全部完成了。",
   "hotwire.api.on_and_off": "這會關閉 %s，但你要開啟的模組需要它。",

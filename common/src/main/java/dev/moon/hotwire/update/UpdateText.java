@@ -79,6 +79,14 @@ public final class UpdateText {
         };
     }
 
+    public static List<String> describeBlockers(UpdatePlan plan) {
+        List<String> out = new ArrayList<>();
+        for (UpdateBlocker blocker : plan.blockers()) {
+            out.add(describe(blocker, Lang::get));
+        }
+        return out;
+    }
+
     public static List<String> describeDetails(UpdatePlan plan) {
         List<String> out = new ArrayList<>();
         out.add(Lang.getEnglish(findTierKey(plan.tier())));

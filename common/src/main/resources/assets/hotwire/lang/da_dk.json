@@ -629,6 +629,7 @@
   "hotwire.api.no_update_for": "%s har ikke længere en nyere version.",
   "hotwire.api.update_now": "Opdaterer %s til %s nu.",
   "hotwire.api.update_later": "Opdaterer %s til %s ved næste start.",
+  "hotwire.api.update_waits": "%s kan ikke opdateres, mens spillet kører: %s",
   "hotwire.api.update_copy": "Opdaterer %s til %s nu, hvis den nye version kan starte ved siden af den gamle. Hvis ikke, venter den på næste start.",
   "hotwire.api.change_done": "Helt færdig.",
   "hotwire.api.on_and_off": "Det her slår %s fra, og de mods, du slår til, kræver den.",

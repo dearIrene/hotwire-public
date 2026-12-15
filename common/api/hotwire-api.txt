@@ -69,6 +69,7 @@ public abstract interface dev.moon.hotwire.api.ChangePlan
   public abstract java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.SwitchResult> dev.moon.hotwire.api.ChangePlan.accept()
   public abstract java.util.concurrent.CompletableFuture<dev.moon.hotwire.api.SwitchResult> dev.moon.hotwire.api.ChangePlan.acceptAtNextStart()
   public abstract void dev.moon.hotwire.api.ChangePlan.cancel()
+  public default java.util.List<java.lang.String> dev.moon.hotwire.api.ChangePlan.getBlockers()
 public final dev.moon.hotwire.api.ChangeRequest
   public dev.moon.hotwire.api.ChangeRequest dev.moon.hotwire.api.ChangeRequest.add(java.lang.String)
   public dev.moon.hotwire.api.ChangeRequest dev.moon.hotwire.api.ChangeRequest.add(java.lang.String,java.lang.String)

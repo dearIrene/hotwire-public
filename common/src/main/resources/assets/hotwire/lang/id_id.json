@@ -629,6 +629,7 @@
   "hotwire.api.no_update_for": "%s sudah tidak punya versi yang lebih baru.",
   "hotwire.api.update_now": "Memperbarui %s ke %s sekarang.",
   "hotwire.api.update_later": "Memperbarui %s ke %s saat mulai berikutnya.",
+  "hotwire.api.update_waits": "%s tidak bisa diperbarui saat game berjalan: %s",
   "hotwire.api.update_copy": "Memperbarui %s ke %s sekarang kalau versi baru bisa jalan di samping yang lama. Kalau tidak bisa, akan menunggu mulai berikutnya.",
   "hotwire.api.change_done": "Semua beres.",
   "hotwire.api.on_and_off": "Ini mematikan %s, dan mod yang kamu nyalakan membutuhkannya.",

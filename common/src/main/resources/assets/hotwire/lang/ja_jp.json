@@ -629,6 +629,7 @@
   "hotwire.api.no_update_for": "%s にはもう新しいバージョンがありません。",
   "hotwire.api.update_now": "%s を今 %s にアップデートします。",
   "hotwire.api.update_later": "次の起動時に %s を %s にアップデートします。",
+  "hotwire.api.update_waits": "%s はゲームの実行中にはアップデートできません: %s",
   "hotwire.api.update_copy": "新しいバージョンが古いバージョンと並んで起動できれば、%s を今 %s にアップデートします。できなければ、次の起動まで待ちます。",
   "hotwire.api.change_done": "すべて完了。",
   "hotwire.api.on_and_off": "これは %s をオフにしますが、オンにしようとしている Mod がそれを必要としています。",

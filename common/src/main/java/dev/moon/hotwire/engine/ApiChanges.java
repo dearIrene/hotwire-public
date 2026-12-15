@@ -28,6 +28,7 @@ import dev.moon.hotwire.update.PendingChange;
 import dev.moon.hotwire.update.UpdateMethod;
 import dev.moon.hotwire.update.UpdateOffer;
 import dev.moon.hotwire.update.UpdateSupport;
+import dev.moon.hotwire.update.UpdateText;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -125,6 +126,8 @@ final class ApiChanges {
         Reason reason = Reason.NONE;
         boolean can = true;
         List<String> goingOff = List.of();
+
+        List<String> blockers = new ArrayList<>();
         if (!request.off().isEmpty()) {
             SwitchPreview preview = EngineApi.preview(true, request.off(), callers);
             goingOff = preview.switched();
@@ -132,6 +135,7 @@ final class ApiChanges {
             lines.add(preview.possible() && goingOff.size() > 2 ? Lang.get("hotwire.switch.preview_off",
                     goingOff.stream().map(engine::nameOfMod).collect(Collectors.joining(", "))) : preview.message());
             if (!preview.possible()) {
+                blockers.add(preview.message());
                 can = false;
                 reason = engine.isWorldLocked() ? Reason.WORLD_LOCKED
                         : preview.reason() == Reason.NEEDS_RESTART ? Reason.NEEDS_RESTART : Reason.REFUSED;
@@ -140,7 +144,7 @@ final class ApiChanges {
 
         if (!request.on().isEmpty() && engine.isWorldLocked()) {
             if (can) {
-                lines.add(Lang.get("hotwire.switch.world_locked"));
+                block(lines, blockers, Lang.get("hotwire.switch.world_locked"));
             }
             can = false;
             reason = Reason.WORLD_LOCKED;
@@ -163,15 +167,16 @@ final class ApiChanges {
             }
             String self = CallerBlocks.findRefusal(on, request.on(), callers, engine::nameOfMod);
             if (on.isRefused()) {
-                lines.add(PlayerMessages.describe(new ModSwitcher.Result.Refused(on), engine::nameOfMod));
+                block(lines, blockers, PlayerMessages.describe(new ModSwitcher.Result.Refused(on), engine::nameOfMod));
                 can = false;
                 reason = Reason.NEEDS_MOD;
             } else if (self != null) {
-                lines.add(self);
+                block(lines, blockers, self);
                 can = false;
                 reason = Reason.REFUSED;
             } else if (!both.isEmpty()) {
-                lines.add(Lang.get("hotwire.api.on_and_off", PlayerMessages.joinNames(both, engine::nameOfMod)));
+                block(lines, blockers, Lang.get("hotwire.api.on_and_off",
+                        PlayerMessages.joinNames(both, engine::nameOfMod)));
                 can = false;
                 reason = Reason.REFUSED;
             } else if (!on.order().isEmpty()) {
@@ -192,7 +197,7 @@ final class ApiChanges {
             Path installed = manifest == null ? null : engine.findJarOf(manifest.id());
 
             if (manifest != null && installed != null && hasSameBytes(installed, jar)) {
-                lines.add(Lang.get("hotwire.update.same_version", manifest.name(), manifest.version()));
+                block(lines, blockers, Lang.get("hotwire.update.same_version", manifest.name(), manifest.version()));
                 can = false;
                 reason = Reason.INSTALLED;
                 continue;
@@ -209,7 +214,7 @@ final class ApiChanges {
                                 .map(jar -> String.valueOf(jar.getFileName())).collect(Collectors.joining(", "))));
             }
             if (fetched.jars().isEmpty()) {
-                lines.add(fetched.why());
+                block(lines, blockers, fetched.why());
                 can = false;
                 reason = Reason.REFUSED;
             }
@@ -266,19 +271,19 @@ final class ApiChanges {
             jars.clear();
             jars.addAll(every);
             for (String name : unfetched) {
-                lines.add(Lang.get("hotwire.api.pack.not_fetched", name));
+                block(lines, blockers, Lang.get("hotwire.api.pack.not_fetched", name));
                 can = false;
                 reason = Reason.FAILED;
             }
             if (jars.isEmpty() && !request.update().isEmpty()) {
-                lines.add(Lang.get("hotwire.api.no_update"));
+                block(lines, blockers, Lang.get("hotwire.api.no_update"));
                 can = false;
                 reason = Reason.REFUSED;
             }
             for (ModUpdater.SortResult sorted : results) {
                 switch (sorted) {
                     case ModUpdater.SortResult.Refused refused -> {
-                        lines.add(describe(refused.result()));
+                        block(lines, blockers, describe(refused.result()));
                         can = false;
                         reason = Reason.NEEDS_MOD;
                     }
@@ -292,7 +297,13 @@ final class ApiChanges {
                         } else if (copied) {
                             key = "hotwire.api.update_copy";
                         }
-                        lines.add(Lang.get(key, planned.manifest().name(), planned.manifest().version()));
+                        String said = Lang.get(key, planned.manifest().name(), planned.manifest().version());
+                        lines.add(said);
+                        if (!now) {
+                            List<String> why = UpdateText.describeBlockers(planned.plan());
+                            blockers.add(why.isEmpty() ? said : Lang.get("hotwire.api.update_waits",
+                                    planned.manifest().name(), String.join(" ", why)));
+                        }
 
                         planned.whole().bundled().forEach(library -> lines.add(Lang.get("hotwire.api.update_with",
                                 library.manifest().name() + " " + library.manifest().version())));
@@ -303,13 +314,13 @@ final class ApiChanges {
                     case ModUpdater.SortResult.IdChanged changed -> {
                         Collection<String> needing = engine.getGraph().getDependents(changed.replaced());
                         if (needing.isEmpty()) {
-                            lines.add(Lang.get("hotwire.api.update_later", changed.manifest().name(),
+                            block(lines, blockers, Lang.get("hotwire.api.update_later", changed.manifest().name(),
                                     changed.manifest().version()));
                             if (reason == Reason.NONE) {
                                 reason = Reason.NEEDS_RESTART;
                             }
                         } else {
-                            lines.add(Lang.get("hotwire.update.new_id_needed", changed.manifest().name(),
+                            block(lines, blockers, Lang.get("hotwire.update.new_id_needed", changed.manifest().name(),
                                     changed.manifest().id(), String.join(", ", needing)));
                             can = false;
                             reason = Reason.NEEDS_MOD;
@@ -328,7 +339,7 @@ final class ApiChanges {
                     || switcher.needsReopen(switcher.planOnAfter(request.on(), goingOff))) {
                 can = false;
                 reason = Reason.NEEDS_REOPEN;
-                lines.add(Lang.get("hotwire.api.both_ways_reopen"));
+                block(lines, blockers, Lang.get("hotwire.api.both_ways_reopen"));
             }
         }
         if (can && oneWay && request.update().isEmpty() && request.add().isEmpty() && request.jars().isEmpty()) {
@@ -343,10 +354,10 @@ final class ApiChanges {
             if (closes && Games.getNow().countOthers() > 0) {
                 can = false;
                 reason = Reason.REFUSED;
-                lines.add(Lang.get("hotwire.api.reopen_others"));
+                block(lines, blockers, Lang.get("hotwire.api.reopen_others"));
             } else if (closes) {
                 reopen = true;
-                lines.add(Lang.get(Games.getNow().hasOwnServer() ? "hotwire.api.switch_reopen"
+                block(lines, blockers, Lang.get(Games.getNow().hasOwnServer() ? "hotwire.api.switch_reopen"
                         : "hotwire.api.switch_leave"));
                 if (reason == Reason.NONE) {
                     reason = Reason.NEEDS_REOPEN;
@@ -372,13 +383,14 @@ final class ApiChanges {
             switch (preview.mode()) {
                 case REFUSED -> {
                     lines.addAll(preview.lines());
+                    blockers.addAll(preview.lines());
                     can = false;
                     ModManifest manifest = JarLookup.findManifest(jar);
                     reason = manifest != null && engine.findJarOf(manifest.id()) != null ? Reason.INSTALLED
                             : Reason.REFUSED;
                 }
                 case NEXT_START -> {
-                    lines.add(Lang.get("hotwire.api.add_later", preview.name()));
+                    block(lines, blockers, Lang.get("hotwire.api.add_later", preview.name()));
                     if (reason == Reason.NONE) {
                         reason = Reason.NEEDS_RESTART;
                     }
@@ -387,9 +399,9 @@ final class ApiChanges {
                     if (Games.getNow().countOthers() > 0) {
                         can = false;
                         reason = Reason.REFUSED;
-                        lines.add(Lang.get("hotwire.api.reopen_others"));
+                        block(lines, blockers, Lang.get("hotwire.api.reopen_others"));
                     } else {
-                        lines.add(Lang.get("hotwire.api.add_reopen", preview.name()));
+                        block(lines, blockers, Lang.get("hotwire.api.add_reopen", preview.name()));
                         reopen = true;
                         if (reason == Reason.NONE) {
                             reason = Reason.NEEDS_REOPEN;
@@ -403,8 +415,14 @@ final class ApiChanges {
                 }
             }
         }
-        return new Plan(can, reason, List.copyOf(lines), request, List.copyOf(jars), callers, List.copyOf(adding),
-                List.copyOf(addModes), reopen, Set.copyOf(judgedWith), Map.copyOf(asked), addedFirst);
+        return new Plan(can, reason, List.copyOf(lines), List.copyOf(blockers), request, List.copyOf(jars), callers,
+                List.copyOf(adding), List.copyOf(addModes), reopen, Set.copyOf(judgedWith), Map.copyOf(asked),
+                addedFirst);
+    }
+
+    private static void block(List<String> lines, List<String> blockers, String line) {
+        lines.add(line);
+        blockers.add(line);
     }
 
     private record ChangeOutcome(List<String> bad, List<String> refused, List<String> now, List<String> later,
@@ -662,9 +680,16 @@ final class ApiChanges {
         return ids;
     }
 
-    private record Plan(boolean can, Reason reason, List<String> lines, ChangeRequest request,
+    private record Plan(boolean can, Reason reason, List<String> lines, List<String> blockers, ChangeRequest request,
             List<Path> jars, CallerBlocks.Callers callers, List<Path> adding, List<AddMode> addModes,
             boolean reopen, Set<Path> judgedWith, Map<Path, String> asked, int addedFirst) implements ChangePlan {
+        Plan(boolean can, Reason reason, List<String> lines, ChangeRequest request, List<Path> jars,
+                CallerBlocks.Callers callers, List<Path> adding, List<AddMode> addModes, boolean reopen,
+                Set<Path> judgedWith, Map<Path, String> asked, int addedFirst) {
+            this(can, reason, lines, can && reason == Reason.NONE ? List.of() : lines, request, jars, callers,
+                    adding, addModes, reopen, judgedWith, asked, addedFirst);
+        }
+
         @Override
         public boolean needsReopen() {
             return this.reopen;
@@ -742,6 +767,11 @@ final class ApiChanges {
         @Override
         public List<String> getLines() {
             return this.lines;
+        }
+
+        @Override
+        public List<String> getBlockers() {
+            return this.blockers;
         }
 
         @Override

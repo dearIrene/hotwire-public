@@ -1220,6 +1220,11 @@ public class EngineApi implements HotwireApi {
         }
 
         @Override
+        public List<String> getBlockers() {
+            return this.plan.getBlockers();
+        }
+
+        @Override
         public CompletableFuture<SwitchResult> accept() {
             HotwireEngine engine = findEngine();
             if (engine == null || !this.plan.canApply()) {

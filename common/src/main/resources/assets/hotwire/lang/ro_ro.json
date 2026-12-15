@@ -629,6 +629,7 @@
   "hotwire.api.no_update_for": "%s nu mai are o versiune mai nouă.",
   "hotwire.api.update_now": "Actualizează %s la %s acum.",
   "hotwire.api.update_later": "Actualizează %s la %s la următoarea pornire.",
+  "hotwire.api.update_waits": "%s nu se poate actualiza cu jocul pornit: %s",
   "hotwire.api.update_copy": "Actualizează %s la %s acum dacă versiunea nouă poate porni lângă cea veche. Dacă nu poate, așteaptă următoarea pornire.",
   "hotwire.api.change_done": "Gata tot.",
   "hotwire.api.on_and_off": "Asta oprește %s, iar modurile pe care le pornești au nevoie de el.",

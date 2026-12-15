@@ -140,6 +140,7 @@ api.planChange(new ChangeRequest()
         .tag("my-mod")                 // optional, see below
 ).thenAccept(plan -> {
     plan.getLines();               // show every line as it is
+    plan.getBlockers();            // only the lines that keep it from changing right now, empty when nothing does
     plan.canApply();
     plan.getReason();              // why, so you can pick your buttons
     plan.needsReopen();

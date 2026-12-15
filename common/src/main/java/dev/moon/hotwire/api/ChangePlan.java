@@ -10,6 +10,10 @@ public interface ChangePlan {
 
     List<String> getLines();
 
+    default List<String> getBlockers() {
+        return canApply() && getReason() == Reason.NONE ? List.of() : getLines();
+    }
+
     CompletableFuture<SwitchResult> accept();
 
     boolean needsReopen();

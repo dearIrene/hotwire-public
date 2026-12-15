@@ -629,6 +629,7 @@
   "hotwire.api.no_update_for": "%s için artık daha yeni bir sürüm yok.",
   "hotwire.api.update_now": "%s şimdi %s sürümüne güncellenir.",
   "hotwire.api.update_later": "%s bir sonraki açılışta %s sürümüne güncellenir.",
+  "hotwire.api.update_waits": "%s oyun açıkken güncellenemez: %s",
   "hotwire.api.update_copy": "Yeni sürüm eskisinin yanında başlayabiliyorsa %s şimdi %s sürümüne güncellenir. Başlayamıyorsa bir sonraki açılışı bekler.",
   "hotwire.api.change_done": "Hepsi tamam.",
   "hotwire.api.on_and_off": "Bu, %s modunu kapatıyor ama açtığın modların ona ihtiyacı var.",

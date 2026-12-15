@@ -629,6 +629,7 @@
   "hotwire.api.no_update_for": "%s não tem mais uma versão mais nova.",
   "hotwire.api.update_now": "Atualiza %s pra %s agora.",
   "hotwire.api.update_later": "Atualiza %s pra %s na próxima abertura.",
+  "hotwire.api.update_waits": "%s não dá pra atualizar com o jogo aberto: %s",
   "hotwire.api.update_copy": "Atualiza %s pra %s agora se a versão nova conseguir iniciar ao lado da antiga. Se não, fica pra próxima abertura.",
   "hotwire.api.change_done": "Tudo pronto.",
   "hotwire.api.on_and_off": "Isso desliga %s, e os mods que você está ligando precisam dele.",
