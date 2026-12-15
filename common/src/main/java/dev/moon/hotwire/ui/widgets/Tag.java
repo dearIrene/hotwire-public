@@ -80,10 +80,12 @@ public final class Tag extends Part {
                     (signX + SIGN / 2f) / this.getWidth()), ink));
         }
         int textX = x + this.findLead();
-        if (this.letters.length == 0) {
+
+        boolean placed = this.starts.length == this.letters.length;
+        if (this.letters.length == 0 || !placed) {
             canvas.drawText(this.word, textX, y + 2, Colors.fade(this.from, ink));
         }
-        for (int i = 0; i < this.letters.length; i++) {
+        for (int i = 0; placed && i < this.letters.length; i++) {
             canvas.drawText(this.letters[i], textX + this.starts[i], y + 2, Colors.fade(this.inks[i], ink));
         }
     }

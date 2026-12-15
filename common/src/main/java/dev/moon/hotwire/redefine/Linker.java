@@ -360,7 +360,12 @@ public final class Linker {
                 }
             }
             Class<?> real = Class.forName(owner.replace('/', '.'), false, caller.lookupClass().getClassLoader());
-            MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(real, MethodHandles.lookup());
+            MethodHandles.Lookup lookup;
+            try {
+                lookup = MethodHandles.privateLookupIn(real, MethodHandles.lookup());
+            } catch (IllegalAccessException closed) {
+                lookup = MethodHandles.publicLookup();
+            }
             try {
                 return new ConstantCallSite(MethodHandles.explicitCastArguments(
                         lookup.findStatic(real, method, wanted), type));

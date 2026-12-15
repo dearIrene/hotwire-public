@@ -6,6 +6,7 @@ import dev.moon.hotwire.fabric.mixin.core.client.resources.language.LanguageMana
 import dev.moon.hotwire.fabric.version.Spellings;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.io.IOException;
 import java.nio.channels.ClosedChannelException;
 import java.nio.file.ClosedFileSystemException;
 import java.util.ArrayList;
@@ -91,7 +92,7 @@ public final class OffWords {
 
     private static boolean isMalformed(Throwable error) {
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
-            if (cause instanceof JsonParseException) {
+            if (cause instanceof JsonParseException || cause instanceof IOException) {
                 return true;
             }
         }
