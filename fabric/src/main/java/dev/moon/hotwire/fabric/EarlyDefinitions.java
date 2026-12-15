@@ -165,6 +165,9 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                     fabric.getGameDir().resolve("hotwire").resolve("agent"));
             StartTimes.add("pre-launch: reach the JVM", reach);
 
+            Set<String> fixed = EarlyMixinOwners.findFixedMods();
+            HandlerGuards.leaveHandlersEarly(fixed, EarlyMixinOwners.readOwners(fixed));
+
             HandlerGuards.readOriginalsWith(name -> {
                 URL place = game.getResource(name + ".class");
                 if (place == null) {

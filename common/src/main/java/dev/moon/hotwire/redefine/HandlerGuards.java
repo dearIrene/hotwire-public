@@ -146,11 +146,31 @@ public final class HandlerGuards {
     public static void leaveHandlersOf(Set<String> mods, Set<String> mixins) {
         neverSwitched = Set.copyOf(mods);
         neverSwitchedMixins = ClassNameSet.of(mixins);
+        earlyModOf = null;
+        EARLY_ANSWERS.clear();
         SiteInputs.writeNeverSwitched(mods, mixins);
     }
 
+    public static void leaveHandlersEarly(Set<String> mods, Function<String, @Nullable String> modOfMixin) {
+        neverSwitched = Set.copyOf(mods);
+        earlyModOf = modOfMixin;
+    }
+
+    private static volatile @Nullable Function<String, @Nullable String> earlyModOf;
+    private static final Map<String, Boolean> EARLY_ANSWERS = new ConcurrentHashMap<>();
+
     static boolean isNeverSwitched(String mixin) {
-        return neverSwitchedMixins.contains(mixin) || neverSwitchedMixins.contains(mixin.replace('.', '/'));
+        if (neverSwitchedMixins.contains(mixin) || neverSwitchedMixins.contains(mixin.replace('.', '/'))) {
+            return true;
+        }
+        Function<String, @Nullable String> early = earlyModOf;
+        if (early == null) {
+            return false;
+        }
+        return EARLY_ANSWERS.computeIfAbsent(mixin.replace('/', '.'), name -> {
+            String mod = early.apply(name);
+            return mod != null && neverSwitched.contains(mod);
+        });
     }
 
     public static void readOriginalsWith(Function<String, byte @Nullable []> reader) {
