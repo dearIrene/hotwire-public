@@ -367,6 +367,12 @@ public final class Telemetry {
         }
     }
 
+    private static final List<String> STALL_WORDS = List.of("drew nothing for", "did not park", "has been held",
+            "stands still");
+    private static final List<String> REFUSAL_WORDS = List.of("is refused", "it goes back out",
+            "failed and nothing changed", "lost patch detail", "after a restart", "the next start",
+            "would not come back on", "decides afresh");
+
     static boolean isOurs(@Nullable String pattern, Object @Nullable [] values, @Nullable Throwable thrown) {
         for (Throwable at = thrown; at != null; at = at.getCause()) {
             if (at instanceof UnsupportedClassVersionError) {
@@ -447,6 +453,22 @@ public final class Telemetry {
                 (System.nanoTime() - count.firstNanos()) / 1_000_000_000L));
     }
 
+    static String findKind(@Nullable String pattern, @Nullable Throwable thrown) {
+        String said = pattern == null ? "" : pattern;
+        if (said.contains("ended without closing") || said.contains("was told to stop")) {
+            return "ended";
+        }
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            if (at.getClass().getName().endsWith(".ThreadFrames")) {
+                return "stall";
+            }
+        }
+        if (STALL_WORDS.stream().anyMatch(said::contains)) {
+            return "stall";
+        }
+        return REFUSAL_WORDS.stream().anyMatch(said::contains) ? "refusal" : "fault";
+    }
+
     static boolean isTold(long calls) {
         long at = 1;
         while (at < calls) {
@@ -479,7 +501,8 @@ public final class Telemetry {
         StringBuilder json = new StringBuilder(1024);
         json.append("{\"event_id\":\"").append(UUID.randomUUID().toString().replace("-", ""))
                 .append("\",\"timestamp\":").append(System.currentTimeMillis() / 1000)
-                .append(",\"platform\":\"java\",\"level\":\"").append(level.equals("ERROR") ? "error" : "warning")
+                .append(",\"platform\":\"java\",\"level\":\"").append(findKind(kind, thrown).equals("refusal")
+                        ? "info" : level.equals("ERROR") ? "error" : "warning")
                 .append("\",\"logger\":");
         quote(json, logger);
         json.append(",\"release\":");
@@ -509,7 +532,8 @@ public final class Telemetry {
             quote(json, value);
             json.append(',');
         });
-        json.append("\"flood\":\"").append(calls >= 10).append("\",\"mods\":");
+        json.append("\"kind\":\"").append(findKind(kind, thrown)).append("\",\"flood\":\"")
+                .append(calls >= 10).append("\",\"mods\":");
         quote(json, String.join(",", mods));
         json.append("},\"extra\":{\"calls\":").append(calls).append(",\"seconds\":").append(seconds)
                 .append(",\"did\":");
