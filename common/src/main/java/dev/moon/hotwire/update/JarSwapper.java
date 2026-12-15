@@ -116,7 +116,8 @@ public final class JarSwapper {
             left.addAll(failed);
             queue.replace(left);
         }
-        PendingChanges.trimReplaced(queue, replaced);
+
+        PendingChanges.trimReplaced(queue, replaced, PendingChanges.OLD_VERSIONS);
         return !failed.isEmpty();
     }
 

@@ -64,6 +64,8 @@ public final class HotwireSettings {
 
     public enum UpdateChecks { ON, OFF }
 
+    public enum OldJars { CLEAN, KEEP }
+
     public enum AddPrompt { ALWAYS, WHEN_NEEDED }
 
     public enum UpdateChannel { RELEASE, BETA, ALPHA }
@@ -136,6 +138,7 @@ public final class HotwireSettings {
     static final String AUTO_FILL = "auto-fill";
     static final String DEVELOPER = "developer";
     static final String UPDATE_CHECKS = "update-checks";
+    static final String OLD_JARS = "old-jars";
     static final String ADD_PROMPT = "add-prompt";
     static final String UPDATE_CHANNEL = "update-channel";
     static final String ANTI_CRASH = "anti-crash";
@@ -191,6 +194,9 @@ public final class HotwireSettings {
             "hotwire.settings.auto_fill.on");
     private static final List<Developer> DEVELOPER_ORDER = List.of(Developer.OFF, Developer.ON);
     private static final List<UpdateChecks> UPDATE_CHECKS_ORDER = List.of(UpdateChecks.OFF, UpdateChecks.ON);
+    private static final List<OldJars> OLD_JARS_ORDER = List.of(OldJars.CLEAN, OldJars.KEEP);
+    private static final List<String> OLD_JARS_CHOICES = List.of("hotwire.settings.old_jars.clean",
+            "hotwire.settings.old_jars.keep");
     private static final List<AddPrompt> ADD_PROMPT_ORDER = List.of(AddPrompt.ALWAYS, AddPrompt.WHEN_NEEDED);
     private static final List<String> ADD_PROMPT_CHOICES = List.of("hotwire.settings.add_prompt.always",
             "hotwire.settings.add_prompt.needed");
@@ -268,6 +274,7 @@ public final class HotwireSettings {
         @Nullable AutoFill autoFill = AutoFill.ON;
         @Nullable Developer developer = Developer.OFF;
         @Nullable UpdateChecks updateChecks = UpdateChecks.ON;
+        @Nullable OldJars oldJars = OldJars.CLEAN;
         @Nullable AddPrompt addPrompt = AddPrompt.ALWAYS;
         @Nullable UpdateChannel updateChannel = UpdateChannel.RELEASE;
         @Nullable List<String> ignoredUpdates;
@@ -346,6 +353,7 @@ public final class HotwireSettings {
     private volatile AutoFill autoFill;
     private volatile Developer developer;
     private volatile UpdateChecks updateChecks;
+    private volatile OldJars oldJars;
     private volatile AddPrompt addPrompt;
     private volatile UpdateChannel updateChannel;
 
@@ -415,6 +423,7 @@ public final class HotwireSettings {
                 : checkKnown(saved.autoFill, AutoFill.ON, "autoFill");
         this.developer = checkKnown(saved.developer, Developer.OFF, "developer");
         this.updateChecks = checkKnown(saved.updateChecks, UpdateChecks.ON, "updateChecks");
+        this.oldJars = checkKnown(saved.oldJars, OldJars.CLEAN, "oldJars");
         this.addPrompt = checkKnown(saved.addPrompt, AddPrompt.ALWAYS, "addPrompt");
         this.updateChannel = checkKnown(saved.updateChannel, UpdateChannel.RELEASE, "updateChannel");
         this.modsInColumns = Boolean.TRUE.equals(saved.modsInColumns);
@@ -653,6 +662,10 @@ public final class HotwireSettings {
         return this.updateChecks == UpdateChecks.ON;
     }
 
+    public boolean isOldJarsKept() {
+        return this.oldJars == OldJars.KEEP;
+    }
+
     public boolean isPromptAccepted(String major) {
         return major.equals(this.promptAcceptedFor);
     }
@@ -869,6 +882,8 @@ public final class HotwireSettings {
                                 UPDATE_CHECKS_ORDER, this.updateChecks),
                         makeOption(UPDATE_CHANNEL, "hotwire.settings.update_channel", UPDATE_CHANNEL_CHOICES,
                                 UPDATE_CHANNEL_ORDER, this.updateChannel),
+                        makeOption(OLD_JARS, "hotwire.settings.old_jars", OLD_JARS_CHOICES, OLD_JARS_ORDER,
+                                this.oldJars),
                         makeOption(AUTO_FILL, "hotwire.settings.auto_fill", AUTO_FILL_CHOICES, AUTO_FILL_ORDER,
                                 this.autoFill))),
                 this.findDeveloperSection(dev));
@@ -943,6 +958,7 @@ public final class HotwireSettings {
         AutoFill fill = AUTO_FILL.equals(option) ? pick(AUTO_FILL_ORDER, choice, this.autoFill) : this.autoFill;
         Developer dev = DEVELOPER.equals(option) ? pick(DEVELOPER_ORDER, choice, this.developer) : this.developer;
         AddPrompt asks = ADD_PROMPT.equals(option) ? pick(ADD_PROMPT_ORDER, choice, this.addPrompt) : this.addPrompt;
+        OldJars old = OLD_JARS.equals(option) ? pick(OLD_JARS_ORDER, choice, this.oldJars) : this.oldJars;
         UpdateChecks checks = UPDATE_CHECKS.equals(option) ? pick(UPDATE_CHECKS_ORDER, choice, this.updateChecks)
                 : this.updateChecks;
         UpdateChannel channel = UPDATE_CHANNEL.equals(option) ? pick(UPDATE_CHANNEL_ORDER, choice,
@@ -972,6 +988,7 @@ public final class HotwireSettings {
                 && style == this.uiStyle && tint == this.buttonTint && shown == this.stars
                 && fill == this.autoFill && dev == this.developer
                 && asks == this.addPrompt
+                && old == this.oldJars
                 && checks == this.updateChecks && channel == this.updateChannel && crash == this.antiCrash
                 && sends == this.sendProblems
                 && reload == this.devReload
@@ -996,6 +1013,7 @@ public final class HotwireSettings {
         this.devReload = reload;
         this.reloadPopups = popups;
         this.updateChecks = checks;
+        this.oldJars = old;
         this.addPrompt = asks;
         this.developer = dev;
         this.autoFill = fill;
@@ -1092,6 +1110,7 @@ public final class HotwireSettings {
         saved.autoFill = this.autoFill;
         saved.developer = this.developer;
         saved.updateChecks = this.updateChecks;
+        saved.oldJars = this.oldJars;
         saved.addPrompt = this.addPrompt;
         saved.updateChannel = this.updateChannel;
         saved.antiCrash = this.antiCrash;

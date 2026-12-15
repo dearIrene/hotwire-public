@@ -93,7 +93,7 @@ public final class PendingChanges {
         }
     }
 
-    public void cleanAtStart(Path downloads, Path added) throws IOException {
+    public void cleanAtStart(Path downloads, Path added, boolean keepOld) throws IOException {
         Set<Path> wanted = new HashSet<>();
         for (UpdateQueue.Entry entry : this.queue.getEntries()) {
             wanted.add(Path.of(entry.stagedJar()).toAbsolutePath());
@@ -109,7 +109,7 @@ public final class PendingChanges {
         Set<Path> swapping = new HashSet<>();
         this.folders.swapperFiles().forEach(file -> swapping.add(file.toAbsolutePath()));
         clean(this.folders.swapper(), swapping);
-        trimReplaced(this.queue, this.folders.replaced());
+        trimReplaced(this.queue, this.folders.replaced(), keepOld ? OLD_VERSIONS : 0);
 
         Set<Path> recorded = new HashSet<>();
         for (UpdateQueue.ReplacedJar record : this.queue.getReplaced()) {
@@ -164,7 +164,7 @@ public final class PendingChanges {
         }
     }
 
-    static void trimReplaced(UpdateQueue queue, Path replaced) throws IOException {
+    static void trimReplaced(UpdateQueue queue, Path replaced, int kept) throws IOException {
         if (queue.isUnread()) {
             return;
         }
@@ -182,7 +182,7 @@ public final class PendingChanges {
             UpdateQueue.ReplacedJar record = records.get(at);
             Path file = replaced.resolve(record.file());
             int seen = perMod.merge(record.modId(), 1, Integer::sum);
-            if ((seen <= OLD_VERSIONS || needed.contains(record.file())) && Files.exists(file)) {
+            if ((seen <= kept || needed.contains(record.file())) && Files.exists(file)) {
                 retained.add(0, record);
             } else {
                 Files.deleteIfExists(file);
