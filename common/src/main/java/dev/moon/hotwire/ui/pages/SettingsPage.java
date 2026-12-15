@@ -100,9 +100,14 @@ public final class SettingsPage {
                 for (int choice = 0; choice < option.choices().size(); choice++) {
                     bar.setActive(choice, enabled);
                 }
-                block.with(Kit.column(Kit.text(option.label(), enabled ? Palette.TEXT : Palette.FAINT), bar,
-                        Kit.dim(option.choices().get(option.chosen()).explains()).wrap()).gap(4)
-                        .cross(Line.Cross.START).width(WIDE));
+
+                boolean named = options.size() > 1 || !option.label().equalsIgnoreCase(section.title());
+                Line row = Kit.column().gap(4).cross(Line.Cross.START);
+                if (named) {
+                    row.with(Kit.text(option.label(), enabled ? Palette.TEXT : Palette.FAINT));
+                }
+                row.with(bar).with(Kit.dim(option.choices().get(option.chosen()).explains()).wrap());
+                block.with(row.width(WIDE));
             }
             this.body.with(block);
         }
