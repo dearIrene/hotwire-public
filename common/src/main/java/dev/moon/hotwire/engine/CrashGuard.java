@@ -446,13 +446,7 @@ public final class CrashGuard {
     }
 
     private static List<StackTraceElement> findFramesAbove(Throwable thrown) {
-        StackTraceElement[] frames = thrown.getStackTrace();
-        for (int at = 0; at < frames.length; at++) {
-            if (frames[at].getMethodName().contains("hotwire$catch")) {
-                return Arrays.asList(frames).subList(0, at);
-            }
-        }
-        return Arrays.asList(frames);
+        return GuardPoints.cut(thrown);
     }
 
     private static @Nullable String findUnappliedMixinOwner(Throwable thrown) {
@@ -547,6 +541,7 @@ public final class CrashGuard {
         if (current == null) {
             return false;
         }
+        GuardPoints.note();
         try {
             boolean goesOn = current.policy().handle(thrown, site);
             if (!goesOn) {
