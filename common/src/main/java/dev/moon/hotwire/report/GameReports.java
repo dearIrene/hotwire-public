@@ -254,6 +254,14 @@ public final class GameReports {
                 && frames[0].getClassName().startsWith("sun.nio.ch.Socket");
     }
 
+    static CrashSection.Detail describeDrop(Throwable dropped, boolean changed) {
+        return new CrashSection.Detail("This crash", CrashSection.QUESTION + (changed
+                ? "MAYBE. The connection to the server dropped (" + dropped + "). A switch that held the game long"
+                        + " enough can make a server drop it; otherwise it is the server's or the network's."
+                : "NO. The connection to the server dropped (" + dropped + "), and Hotwire changed nothing this"
+                        + " session: it is the server's or the network's."));
+    }
+
     public static CrashSection.Detail describeTrace(Throwable crash) {
         Set<String> frames = new LinkedHashSet<>();
         Set<String> nearThrow = new LinkedHashSet<>();
@@ -272,9 +280,8 @@ public final class GameReports {
         Throwable innermost = Causes.findInnermost(crash);
 
         if (isConnectionDrop(innermost)) {
-            return new CrashSection.Detail("This crash", CrashSection.QUESTION + "MAYBE. The connection to the"
-                    + " server dropped (" + innermost + "). A switch that held the game long enough can make a server"
-                    + " drop it; otherwise it is the server's or the network's.");
+            ActionJournal journal = ActionJournal.get();
+            return describeDrop(innermost, journal.isChangeUnderWay() || !journal.getLastChange().isEmpty());
         }
         boolean isNull = innermost instanceof NullPointerException;
         String duck = findDuckCastOf(crash);
