@@ -80,16 +80,17 @@ final class GuardUnwrap {
         int named = guard.name.lastIndexOf('$');
         Type answer = Type.getReturnType(guard.desc);
         boolean held = guard.getOpcode() != Opcodes.INVOKESTATIC;
-        MethodNode threw = null;
-        for (MethodNode each : node.methods) {
-            if (each.name.endsWith(guard.name.substring(named) + THREW)
-                    && each.desc.equals("(Ljava/lang/Throwable;)" + answer.getDescriptor())
-                    && ((each.access & Opcodes.ACC_STATIC) == 0) == held) {
-                threw = each;
-            }
-        }
+        String base = guard.name.substring(named);
+        MethodNode threw = findBeside(node, base + THREW, "(Ljava/lang/Throwable;)" + answer.getDescriptor(), held);
         if (threw == null) {
             return null;
+        }
+        MethodNode before = findBeside(node, base + "$before", "()V", held);
+        MethodNode beforeOrLeave = findBeside(node, base + "$before", "()Z", held);
+        MethodNode afterCall = findBeside(node, base + "$after", "()V", held);
+        MethodNode atEnd = findBeside(node, base + "$end", "()V", held);
+        if ((beforeOrLeave != null || afterCall != null || atEnd != null) && answer.getSort() != Type.VOID) {
+            return "its call answers a value, and it does more than catch";
         }
         MethodNode handler = find(node, guard.name, guard.desc);
         MethodNode bridge = find(node, bridged.getName(), bridged.getDesc());
@@ -108,15 +109,37 @@ final class GuardUnwrap {
                     + (at.getStackSize() - taken) + ")";
         }
         Object[] locals = describe(at);
+        Object[] taking = new Object[at.getStackSize()];
+        for (int slot = 0; slot < taking.length; slot++) {
+            taking[slot] = describeValue(at.getStack(slot));
+        }
+        boolean itf = (node.access & Opcodes.ACC_INTERFACE) != 0;
 
         LabelNode start = new LabelNode();
         LabelNode end = new LabelNode();
         LabelNode caught = new LabelNode();
-        MethodInsnNode call = new MethodInsnNode(wrapped.getOpcode(), wrapped.owner, wrapped.name, wrapped.desc,
-                wrapped.itf);
+        LabelNode after = new LabelNode();
+        LabelNode left = new LabelNode();
         InsnList direct = new InsnList();
+        if (before != null) {
+            direct.add(makeCall(node.name, before, held, itf));
+        }
+        if (beforeOrLeave != null) {
+            LabelNode go = new LabelNode();
+            direct.add(makeCall(node.name, beforeOrLeave, held, itf));
+            direct.add(new JumpInsnNode(Opcodes.IFEQ, go));
+            for (int slot = at.getStackSize() - 1; slot >= 0; slot--) {
+                direct.add(new InsnNode(at.getStack(slot).getSize() == 2 ? Opcodes.POP2 : Opcodes.POP));
+            }
+            direct.add(new JumpInsnNode(Opcodes.GOTO, left));
+            direct.add(go);
+            direct.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, taking.length, taking));
+        }
         direct.add(start);
-        direct.add(call);
+        direct.add(new MethodInsnNode(wrapped.getOpcode(), wrapped.owner, wrapped.name, wrapped.desc, wrapped.itf));
+        if (afterCall != null) {
+            direct.add(makeCall(node.name, afterCall, held, itf));
+        }
         direct.add(end);
         if (held) {
             if (answer.getSort() != Type.VOID) {
@@ -126,7 +149,6 @@ final class GuardUnwrap {
         }
 
         Object[] stack = answer.getSort() == Type.VOID ? new Object[0] : new Object[] {describe(answer)};
-        LabelNode after = new LabelNode();
         direct.add(new JumpInsnNode(Opcodes.GOTO, after));
         direct.add(caught);
         direct.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, 1, new Object[] {"java/lang/Throwable"}));
@@ -135,12 +157,23 @@ final class GuardUnwrap {
             direct.add(new InsnNode(Opcodes.SWAP));
         }
         direct.add(new MethodInsnNode(held ? Opcodes.INVOKESPECIAL : Opcodes.INVOKESTATIC, node.name, threw.name,
-                threw.desc, (node.access & Opcodes.ACC_INTERFACE) != 0));
+                threw.desc, itf));
         direct.add(after);
 
         makeNextWhole(node.name, method, guard);
-        if (findFramed(guard) == null) {
+        boolean framed = findFramed(guard) != null;
+        boolean more = atEnd != null || beforeOrLeave != null;
+        if (more || !framed) {
             direct.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, stack.length, stack));
+        }
+        if (atEnd != null) {
+            direct.add(makeCall(node.name, atEnd, held, itf));
+        }
+        if (beforeOrLeave != null) {
+            direct.add(left);
+            if (!framed) {
+                direct.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, 0, new Object[0]));
+            }
         }
         method.instructions.insert(guard, direct);
         method.instructions.remove(made);
@@ -178,6 +211,26 @@ final class GuardUnwrap {
             }
         }
         return found;
+    }
+
+    private static @Nullable MethodNode findBeside(ClassNode node, String ending, String desc, boolean held) {
+        for (MethodNode each : node.methods) {
+            if (each.name.endsWith(ending) && each.desc.equals(desc)
+                    && ((each.access & Opcodes.ACC_STATIC) == 0) == held) {
+                return each;
+            }
+        }
+        return null;
+    }
+
+    private static InsnList makeCall(String owner, MethodNode beside, boolean held, boolean itf) {
+        InsnList call = new InsnList();
+        if (held) {
+            call.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        }
+        call.add(new MethodInsnNode(held ? Opcodes.INVOKESPECIAL : Opcodes.INVOKESTATIC, owner, beside.name,
+                beside.desc, itf));
+        return call;
     }
 
     private static @Nullable MethodNode find(ClassNode node, String name, String desc) {
@@ -356,18 +409,19 @@ final class GuardUnwrap {
         return null;
     }
 
+    private static Object describeValue(BasicValue value) {
+        if (value.getType() == null) {
+            return Opcodes.TOP;
+        }
+        return value.getType().getInternalName().equals("null") ? Opcodes.NULL : describe(value.getType());
+    }
+
     private static Object[] describe(Frame<BasicValue> frame) {
         List<Object> locals = new ArrayList<>();
         for (int slot = 0; slot < frame.getLocals(); slot++) {
             BasicValue value = frame.getLocal(slot);
-            if (value.getType() == null) {
-                locals.add(Opcodes.TOP);
-            } else if (value.getType().getInternalName().equals("null")) {
-                locals.add(Opcodes.NULL);
-            } else {
-                locals.add(describe(value.getType()));
-                slot += value.getSize() - 1;
-            }
+            locals.add(describeValue(value));
+            slot += value.getType() == null ? 0 : value.getSize() - 1;
         }
         while (!locals.isEmpty() && Opcodes.TOP.equals(locals.get(locals.size() - 1))) {
             locals.remove(locals.size() - 1);

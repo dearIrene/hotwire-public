@@ -59,9 +59,7 @@ public abstract class MinecraftServerMixin {
         try {
             original.call(server, sprinting);
         } catch (RuntimeException | Error e) {
-            if (!CrashGuard.handle(e, CrashPolicy.Site.SERVER_TICK)) {
-                throw e;
-            }
+            this.hotwire$catchTickThrow$threw(e);
         }
     }
     //?} else {
@@ -74,15 +72,12 @@ public abstract class MinecraftServerMixin {
         try {
             original.call(server, haveTime);
         } catch (RuntimeException | Error e) {
-            if (!CrashGuard.handle(e, CrashPolicy.Site.SERVER_TICK)) {
-                throw e;
-            }
+            this.hotwire$catchTickThrow$threw(e);
         }
     }
     *///?}
 
     @Unique
-    @SuppressWarnings("unused")
     private void hotwire$catchTickThrow$threw(Throwable e) {
         if (!CrashGuard.handle(e, CrashPolicy.Site.SERVER_TICK)) {
             if (e instanceof RuntimeException unchecked) {

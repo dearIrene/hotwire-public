@@ -29,6 +29,7 @@ import net.minecraft.client.main.GameConfig;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.objectweb.asm.Type;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -59,18 +60,37 @@ public abstract class MinecraftMixin {
     @WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V"))
     @SuppressWarnings("checkstyle:IllegalCatch")
     private void hotwire$catchFrameThrow(Minecraft game, boolean advance, Operation<Void> original) {
+        this.hotwire$catchFrameThrow$before();
+        try {
+            original.call(game, advance);
+        } catch (RuntimeException | Error e) {
+            this.hotwire$catchFrameThrow$threw(e);
+        }
+    }
+
+    @Unique
+    private void hotwire$catchFrameThrow$before() {
+        Minecraft game = (Minecraft) (Object) this;
         GameParts.getHoldWork().runAtFrameEdge();
         GameParts.getDisconnects().tellAtFrame(game);
         FirstMenu.check();
 
         FrameRecovery.leaveIfHalfJoined(game);
-        try {
-            original.call(game, advance);
-        } catch (RuntimeException | Error e) {
-            if (!FrameRecovery.recover(game, e)) {
-                throw e;
-            }
+    }
+
+    @Unique
+    private void hotwire$catchFrameThrow$threw(Throwable e) {
+        if (!FrameRecovery.recover((Minecraft) (Object) this, e)) {
+            hotwire$giveBack(e);
         }
+    }
+
+    @Unique
+    private static void hotwire$giveBack(Throwable e) {
+        if (e instanceof RuntimeException unchecked) {
+            throw unchecked;
+        }
+        throw (Error) e;
     }
 
     //? if >=1.21.2 {
@@ -149,17 +169,39 @@ public abstract class MinecraftMixin {
     @WrapOperation(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;tick()V"))
     @SuppressWarnings("checkstyle:IllegalCatch")
     private void hotwire$catchTickThrow(Minecraft game, Operation<Void> original) {
-        if (FrameRecovery.leaveIfHalfJoined(game)) {
+        if (this.hotwire$catchTickThrow$before()) {
             return;
         }
         try {
             original.call(game);
-            HoldFrame.onGameTick();
+            this.hotwire$catchTickThrow$after();
         } catch (RuntimeException | Error e) {
-            if (!FrameRecovery.leaveIfHalfJoined(game) && !CrashGuard.handle(e, CrashPolicy.Site.FRAME)) {
-                throw e;
-            }
+            this.hotwire$catchTickThrow$threw(e);
         }
+        this.hotwire$catchTickThrow$end();
+    }
+
+    @Unique
+    private boolean hotwire$catchTickThrow$before() {
+        return FrameRecovery.leaveIfHalfJoined((Minecraft) (Object) this);
+    }
+
+    @Unique
+    private void hotwire$catchTickThrow$after() {
+        HoldFrame.onGameTick();
+    }
+
+    @Unique
+    private void hotwire$catchTickThrow$threw(Throwable e) {
+        if (!FrameRecovery.leaveIfHalfJoined((Minecraft) (Object) this)
+                && !CrashGuard.handle(e, CrashPolicy.Site.FRAME)) {
+            hotwire$giveBack(e);
+        }
+    }
+
+    @Unique
+    private void hotwire$catchTickThrow$end() {
+        Minecraft game = (Minecraft) (Object) this;
         TickEnd.runDue();
         GameParts.getBackgroundReload().tick();
         GameParts.getOngoingReload().tick();
