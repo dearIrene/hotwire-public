@@ -25,6 +25,7 @@
     "core.world.level.levelgen.structure.StructureMixin",
     "core.world.level.levelgen.structure.StructureStartAccessor",
     "core.core.IdMapperAccessor",
+    "core.core.HolderReferenceInvoker",
     "core.core.MappedRegistryAccessor",
     "core.core.MappedRegistryMixin",
     "core.core.component.InitializerEntryMixin",

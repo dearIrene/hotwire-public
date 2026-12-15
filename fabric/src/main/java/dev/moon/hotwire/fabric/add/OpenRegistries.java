@@ -1,10 +1,9 @@
 package dev.moon.hotwire.fabric.add;
 
+import dev.moon.hotwire.fabric.mixin.core.core.HolderReferenceInvoker;
 import dev.moon.hotwire.fabric.mixin.core.core.MappedRegistryAccessor;
 import dev.moon.hotwire.fabric.registration.InternedKeys;
 import dev.moon.hotwire.fabric.version.RegistryBands;
-import dev.moon.hotwire.redefine.FieldSlots;
-import dev.moon.hotwire.registration.Fields;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -138,21 +137,21 @@ public final class OpenRegistries implements AutoCloseable {
         this.grew = List.copyOf(grew);
     }
 
+    @SuppressWarnings("unchecked")
     private static <T> void bindNoTags(MappedRegistry<T> registry) {
         for (T value : registry) {
-            if (!(registry.wrapAsHolder(value) instanceof Holder.Reference<T> holder)) {
-                continue;
+            if (registry.wrapAsHolder(value) instanceof Holder.Reference<T> holder && !hasTagsBound(holder)) {
+                ((HolderReferenceInvoker<T>) holder).hotwire$bindTags(List.of());
             }
-            for (FieldSlots.Slot field : Fields.getDeclared(Holder.Reference.class)) {
-                try {
-                    if (!field.isStatic() && field.getType() == Set.class && field.get(holder) == null) {
-                        field.set(holder, Set.of());
-                    }
-                } catch (IllegalAccessException e) {
-                    LOGGER.warn("[Hotwire] {}'s new entries have no tags bound: {}", nameOf(registry), e.toString());
-                    return;
-                }
-            }
+        }
+    }
+
+    private static boolean hasTagsBound(Holder.Reference<?> holder) {
+        try {
+            holder.tags();
+            return true;
+        } catch (IllegalStateException unbound) {
+            return false;
         }
     }
 
