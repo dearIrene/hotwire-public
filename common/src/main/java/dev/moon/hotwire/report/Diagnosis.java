@@ -43,7 +43,7 @@ public final class Diagnosis {
     }
 
     public static String write(String why, Collection<String> messages, Collection<String> frames,
-            Collection<String> mods, Collection<String> spans, String hotwireLog) {
+            Collection<String> mods, Collection<String> spans, String hotwireLog, String logOf) {
         Set<String> terms = findTerms(frames, mods);
         List<String> about = new ArrayList<>();
         List<String> leads = new ArrayList<>();
@@ -62,7 +62,7 @@ public final class Diagnosis {
             messages.forEach(message -> out.append("  ").append(message).append('\n'));
         }
         if (terms.isEmpty()) {
-            out.append("\nNo throw began this report: every line of Hotwire's this session that says something went"
+            out.append("\nNo throw began this report: every line of Hotwire's log of " + logOf + " that says something went"
                     + " another way than planned (").append(about.size()).append(")\n");
             append(out, about);
             return out.toString();

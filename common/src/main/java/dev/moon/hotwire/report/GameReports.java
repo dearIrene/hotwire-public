@@ -668,13 +668,24 @@ public final class GameReports {
 
     static final long OUTLIVED_SECONDS = 120;
 
-    private static boolean isOutlived(Path crash, Path game) {
-        Path logs = game.resolve("hotwire").resolve("logs");
+    private static Instant findLastWrite(Path logs) {
         Instant wrote = Instant.MIN;
         for (String name : List.of(HotwireLog.LAST, ActionJournal.LAST)) {
             Instant one = getWritten(logs.resolve(name));
             wrote = one.isAfter(wrote) ? one : wrote;
         }
+        return wrote;
+    }
+
+    static final long UNLOGGED_SECONDS = 6 * 3600;
+
+    static boolean isUnlogged(Instant crashWritten, Instant sessionWrote) {
+        return !crashWritten.equals(Instant.MIN) && !sessionWrote.equals(Instant.MIN)
+                && crashWritten.isAfter(sessionWrote.plusSeconds(UNLOGGED_SECONDS));
+    }
+
+    private static boolean isOutlived(Path crash, Path game) {
+        Instant wrote = findLastWrite(game.resolve("hotwire").resolve("logs"));
         boolean outlived = isOutlived(getWritten(crash), wrote);
         if (outlived) {
             LOGGER.info("[Hotwire] the last session went on after {}: no crash of its end", crash.getFileName());
@@ -740,25 +751,33 @@ public final class GameReports {
 
         boolean lastSession = froze || extra.stream().anyMatch(this::isFromLastSession);
 
+        boolean unlogged = !froze && extra.stream().anyMatch(file -> isUnlogged(getWritten(file),
+                findLastWrite(logs)));
+        if (unlogged) {
+            told += " Hotwire has no log of that session: its last log ends " + WHEN.format(findLastWrite(logs))
+                    + ", long before that crash, so that log is left out.";
+        }
         LastThrow about = lastSession ? null : this.lastThrow;
         if (about == null && !extra.isEmpty()) {
             String crash = read(extra.get(0));
             about = new LastThrow(Diagnosis.readMessages(crash), Diagnosis.readFrames(crash),
                     Diagnosis.readSuspectedMods(crash), List.of());
         }
-        Path whole = logs.resolve(lastSession ? HotwireLog.LAST : HotwireLog.FILE);
+        boolean ofLast = lastSession && !unlogged;
+        Path whole = logs.resolve(ofLast ? HotwireLog.LAST : HotwireLog.FILE);
 
         ActionJournal.get().flush();
-        Path journal = logs.resolve(lastSession ? ActionJournal.LAST : ActionJournal.FILE);
+        Path journal = logs.resolve(ofLast ? ActionJournal.LAST : ActionJournal.FILE);
 
         String decision = lastSession || this.lastDecision.isEmpty() ? ""
                 : "Whose crash\n  " + this.lastDecision + "\n\n";
         texts.put(Diagnosis.FILE, OutdatedNotice.note() + decision
-                + (Files.isRegularFile(journal) ? Diagnosis.describeJournal(read(journal), lastSession ? 0
+                + (Files.isRegularFile(journal) ? Diagnosis.describeJournal(read(journal), ofLast ? 0
                         : ManagementFactory.getRuntimeMXBean().getStartTime()) : "")
                 + Diagnosis.write(told, about == null ? List.of() : about.messages(),
                 about == null ? List.of() : about.frames(), about == null ? List.of() : about.mods(),
-                about == null ? List.of() : about.spans(), Files.isRegularFile(whole) ? read(whole) : ""));
+                about == null ? List.of() : about.spans(), Files.isRegularFile(whole) ? read(whole) : "",
+                ofLast ? "the last session" : "this session"));
 
         Path pending = game.resolve("hotwire").resolve("updates.json");
         if (Files.isRegularFile(pending)) {
@@ -789,7 +808,7 @@ public final class GameReports {
         if (FreezeDump.isRecent(logs.resolve(FreezeDump.PAUSE_FILE))) {
             texts.put("hotwire-" + FreezeDump.PAUSE_FILE, read(logs.resolve(FreezeDump.PAUSE_FILE)));
         }
-        for (String name : lastSession ? List.of(HotwireLog.FILE, HotwireLog.LAST) : List.of(HotwireLog.FILE)) {
+        for (String name : ofLast ? List.of(HotwireLog.FILE, HotwireLog.LAST) : List.of(HotwireLog.FILE)) {
             if (Files.isRegularFile(logs.resolve(name))) {
                 texts.put("hotwire-" + name, getTail(read(logs.resolve(name))));
             }
@@ -798,7 +817,7 @@ public final class GameReports {
             texts.put("hotwire-" + HotwireLog.STARTUP, read(logs.resolve(HotwireLog.STARTUP)));
         }
         ActionJournal.get().flush();
-        for (String name : lastSession ? List.of(ActionJournal.FILE, ActionJournal.LAST)
+        for (String name : ofLast ? List.of(ActionJournal.FILE, ActionJournal.LAST)
                 : List.of(ActionJournal.FILE)) {
             if (Files.isRegularFile(logs.resolve(name))) {
                 texts.put("hotwire-" + name, read(logs.resolve(name)));
