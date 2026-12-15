@@ -62,7 +62,9 @@ final class StartOnlyKeys {
                 int member = type.indexOf("::");
                 byte[] bytes = read(container, (member < 0 ? type : type.substring(0, member)).replace('.', '/')
                         + ".class");
-                if (bytes != null && readsAtStart(bytes, key)) {
+
+                if (bytes != null && (readsAtStart(bytes, key) || RelayedStarts.findRelays(bytes, Set.of(key))
+                        .stream().anyMatch(relay -> relay.code() == null))) {
                     return true;
                 }
             }
