@@ -328,7 +328,7 @@ public final class ModSwitcher {
         }
         Result result = this.turnOffWhole(rest, out);
 
-        for (int round = 0; round < NAMED_ROUNDS && rest.size() > 1 && isAnswered(result); round++) {
+        for (int round = 0; round < NAMED_ROUNDS && rest.size() > 1 && isOfSomeAsked(result); round++) {
             if (result instanceof Result.Failed failed && failed.cause().reopenFixes()
                     && !failed.cause().isRestartOnly()) {
                 return result;
@@ -431,9 +431,14 @@ public final class ModSwitcher {
                 && (failed.cause().isRestartOnly() || failed.cause().reopenFixes()));
     }
 
+    static boolean isOfSomeAsked(Result result) {
+        return isAnswered(result)
+                || (result instanceof Result.Failed failed && !failed.cause().getLosing().isEmpty());
+    }
+
     private Set<String> findRefusers(List<String> mods, boolean refused, Map<String, Result> alone) {
         Result own = refused ? null : this.dryRun(mods, true);
-        if (own != null && !isAnswered(own)) {
+        if (own != null && !isOfSomeAsked(own)) {
             return Set.of();
         }
         if (mods.size() == 1) {
