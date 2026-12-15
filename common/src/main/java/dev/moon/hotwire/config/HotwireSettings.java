@@ -350,7 +350,7 @@ public final class HotwireSettings {
     private volatile UpdateChannel updateChannel;
 
     private volatile List<String> ignoredUpdates = List.of();
-    private volatile boolean modsInColumns;
+    private volatile boolean modsInColumns = true;
     private volatile AntiCrash antiCrash;
     private volatile SendProblems sendProblems;
     private volatile int sendProblemsAsked;
@@ -417,7 +417,7 @@ public final class HotwireSettings {
         this.updateChecks = checkKnown(saved.updateChecks, UpdateChecks.ON, "updateChecks");
         this.addPrompt = checkKnown(saved.addPrompt, AddPrompt.ALWAYS, "addPrompt");
         this.updateChannel = checkKnown(saved.updateChannel, UpdateChannel.RELEASE, "updateChannel");
-        this.modsInColumns = Boolean.TRUE.equals(saved.modsInColumns);
+        this.modsInColumns = !Boolean.FALSE.equals(saved.modsInColumns);
         if (saved.ignoredUpdates != null) {
             this.ignoredUpdates = saved.ignoredUpdates.stream().filter(Objects::nonNull).toList();
         }
@@ -1127,7 +1127,7 @@ public final class HotwireSettings {
         saved.searchPins = this.searchPins.isEmpty() ? null : this.searchPins;
         saved.storeHidden = this.storeHidden.isEmpty() ? null : this.storeHidden;
         saved.ignoredUpdates = this.ignoredUpdates.isEmpty() ? null : this.ignoredUpdates;
-        saved.modsInColumns = this.modsInColumns ? Boolean.TRUE : null;
+        saved.modsInColumns = this.modsInColumns ? null : Boolean.FALSE;
         try {
             this.file.save(saved);
         } catch (IOException e) {
