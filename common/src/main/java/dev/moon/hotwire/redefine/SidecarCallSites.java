@@ -29,6 +29,11 @@ final class SidecarCallSites {
 
     static CallSite bindSuper(Class<?> target, String name, MethodType type, Class<?> owner)
             throws ReflectiveOperationException {
+        if (owner == Object.class && name.equals("clone") && type.parameterCount() == 1
+                && !Cloneable.class.isAssignableFrom(target)) {
+            return new ConstantCallSite(MethodHandles.lookup().findStatic(FieldHolders.class, "copyOf",
+                    MethodType.methodType(Object.class, Object.class)).asType(type));
+        }
         MethodHandles.Lookup host = MethodHandles.privateLookupIn(target, MethodHandles.lookup());
         try {
             MethodHandle special = host.findSpecial(owner, name, type.dropParameterTypes(0, 1), target);

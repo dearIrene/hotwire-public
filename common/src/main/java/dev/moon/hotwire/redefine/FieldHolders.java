@@ -637,6 +637,23 @@ public final class FieldHolders {
         }
     }
 
+    static Object copyOf(Object original) throws ReflectiveOperationException {
+        Class<?> type = original.getClass();
+        Object copy = Adoption.findFactory(type, Object.class.getDeclaredConstructor()).newInstance();
+        for (Class<?> at = type; at != Object.class; at = at.getSuperclass()) {
+            for (Field field : at.getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers())) {
+                    move(field, original, field, copy);
+                }
+            }
+            Holder holder = findHolder(at);
+            if (holder != null) {
+                copyFields(getHolderFor(holder, original), getHolderFor(holder, copy, true), Set.of());
+            }
+        }
+        return copy;
+    }
+
     private static void copyFields(Object from, Object to, Set<String> restarted) {
         for (Field field : to.getClass().getDeclaredFields()) {
             if (Modifier.isStatic(field.getModifiers()) || restarted.contains(field.getName())) {
