@@ -35,6 +35,8 @@ import org.slf4j.LoggerFactory;
 public final class GameHold {
     private static final Logger LOGGER = LoggerFactory.getLogger(GameHold.class);
     private static final int BEFORE_FRAME_SECONDS = 5;
+
+    private static final Duration NEVER_REACHED = Duration.ofSeconds(60);
     private static final Duration LIMIT = Duration.ofSeconds(60);
     private static final Duration REACH = Duration.ofSeconds(10);
     private static final ThreadLocal<Boolean> HOLDING = ThreadLocal.withInitial(() -> false);
@@ -173,18 +175,26 @@ public final class GameHold {
     }
 
     public static boolean onGameBeforeFrameAndWait(Runnable work, String what) {
+        CompletableFuture<Void> done = onGameBeforeNextFrame(work, Minecraft.getInstance());
         try {
-            await(onGameBeforeNextFrame(work, Minecraft.getInstance()), BEFORE_FRAME_SECONDS, "Render thread", what);
+            await(done, BEFORE_FRAME_SECONDS, "Render thread", what);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException e) {
             LOGGER.warn("[Hotwire] {} could not be done on the game thread", what, e);
         } catch (TimeoutException e) {
-            ThreadFrames at = findFramesOf("Render thread");
-            if (at != null && e.getCause() == null) {
-                e.initCause(at);
-            }
-            LOGGER.warn("[Hotwire] {} could not be done on the game thread", what, e);
+            LOGGER.info("[Hotwire] {} runs once the game thread gets to it; the wait of {} s for it ran out", what,
+                    BEFORE_FRAME_SECONDS);
+            done.orTimeout(NEVER_REACHED.toSeconds(), TimeUnit.SECONDS).exceptionally(late -> {
+                if (late instanceof TimeoutException never) {
+                    ThreadFrames at = findFramesOf("Render thread");
+                    if (at != null && never.getCause() == null) {
+                        never.initCause(at);
+                    }
+                    LOGGER.warn("[Hotwire] {} could not be done on the game thread", what, never);
+                }
+                return null;
+            });
             return false;
         }
         return true;
