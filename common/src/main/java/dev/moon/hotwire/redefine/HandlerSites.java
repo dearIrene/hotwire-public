@@ -41,6 +41,10 @@ final class HandlerSites {
     }
 
     public static boolean makeSites(String internalName, ClassNode node, boolean atLoad) {
+        return makeSites(internalName, node, atLoad, Map.of());
+    }
+
+    static boolean makeSites(String internalName, ClassNode node, boolean atLoad, Map<String, MethodNode> moved) {
         if ((node.version & 0xFFFF) < Opcodes.V1_7) {
             return false;
         }
@@ -80,7 +84,7 @@ final class HandlerSites {
             FieldSites.make(internalName, node, merged, shipped, guarded,
                     atLoad ? FieldSites.Mode.LOAD : FieldSites.Mode.REBUILD);
         }
-        if (mixinOfHandler.isEmpty()) {
+        if (mixinOfHandler.isEmpty() && moved.isEmpty()) {
             return markStaged(internalName, guarded);
         }
         NullArguments nulls = new NullArguments(internalName);
@@ -88,6 +92,11 @@ final class HandlerSites {
         Set<String> direct = new HashSet<>();
         for (MethodNode method : node.methods) {
             for (AbstractInsnNode insn : method.instructions.toArray()) {
+                if (insn instanceof InvokeDynamicInsnNode link && link.bsm.equals(ClassSplit.METHOD)) {
+                    siteMoved(internalName, node, method, link, moved.get(link.name + link.desc),
+                            mixinOfHandler.get(method.name + method.desc), shipped, nulls, guarded);
+                    continue;
+                }
                 if (!(insn instanceof MethodInsnNode call) || !call.owner.equals(internalName)) {
                     continue;
                 }
@@ -118,6 +127,37 @@ final class HandlerSites {
             }
         });
         return markStaged(internalName, guarded);
+    }
+
+    private static void siteMoved(String internalName, ClassNode node, MethodNode method, InvokeDynamicInsnNode link,
+            @Nullable MethodNode handler, @Nullable String outer, Supplier<@Nullable ClassNode> shipped,
+            NullArguments nulls, Set<String> guarded) {
+        if (handler == null || !HandlerGuards.isHandlerName(handler.name)) {
+            return;
+        }
+        String mixin = HandlerGuards.findMerged(handler);
+        if (mixin == null || mixin.equals(outer)) {
+            return;
+        }
+        MethodInsnNode call = new MethodInsnNode((handler.access & Opcodes.ACC_STATIC) != 0 ? Opcodes.INVOKESTATIC
+                : Opcodes.INVOKEVIRTUAL, internalName, handler.name, handler.desc, false);
+        method.instructions.set(link, call);
+        Outcome outcome = classify(internalName, node, method, call, mixin, shipped, nulls);
+        if (SaveHooks.isSaveMethod(method.name, method.desc)) {
+            noteSaveHook(internalName, mixin, outcome);
+        }
+        if (outcome.refusal() != null) {
+            HandlerGuards.markUnflippable(internalName, mixin, outcome.refusal());
+        }
+        InvokeDynamicInsnNode site = outcome.site();
+        if (site == null || !(site.bsm.equals(HandlerGuards.BOOTSTRAP) || site.bsm.equals(HandlerGuards.BOOTSTRAP_SAVING)
+                || site.bsm.equals(HandlerGuards.BOOTSTRAP_REDIRECT)) || !site.desc.equals(link.desc)) {
+            method.instructions.set(call, link);
+            return;
+        }
+        site.bsmArgs[1] = (Integer) site.bsmArgs[1] | HandlerGuards.MOVED;
+        method.instructions.set(call, site);
+        guarded.add(mixin);
     }
 
     private static void guardOverrides(String internalName, ClassNode node, Map<String, String> mixinOfHandler,

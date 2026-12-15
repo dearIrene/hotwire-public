@@ -50,6 +50,8 @@ public final class HandlerGuards {
     static final int OWN = 0;
     static final int STATIC = 1;
     static final int VIRTUAL = 2;
+
+    static final int MOVED = 4;
     static final Map<String, Integer> KINDS = Map.ofEntries(
             Map.entry("handler", HandlerStandIns.NOTHING),
             Map.entry("args", HandlerStandIns.NOTHING),
@@ -464,11 +466,12 @@ public final class HandlerGuards {
         return made && written ? DuckBridge.write(node, 0) : null;
     }
 
-    public static void recordSidecar(String internalName, byte[] sidecar) {
+    public static void recordSidecar(String internalName, byte[] sidecar, Set<String> switched) {
         if (sidecar.length == 0) {
             return;
         }
         ClassNode node = ClassNodes.read(sidecar, ClassReader.SKIP_FRAMES);
+        Set<String> straight = findStraight(node);
         Set<String> behaving = new HashSet<>(findBehavingAt(internalName));
         behaving.addAll(findBehaving(node));
         if (!behaving.isEmpty()) {
@@ -478,7 +481,8 @@ public final class HandlerGuards {
             String mixin = findMerged(method);
             int mark = method.name.indexOf('$');
             if (mixin != null && mark > 0 && (KINDS.containsKey(method.name.substring(0, mark))
-                    || method.name.startsWith("redirect$"))) {
+                    || method.name.startsWith("redirect$"))
+                    && !(switched.contains(method.name) && !straight.contains(method.name))) {
                 ClassState.of(internalName).addUnflippable(mixin, null);
             }
             for (AbstractInsnNode insn : method.instructions) {
@@ -489,7 +493,34 @@ public final class HandlerGuards {
         }
     }
 
-    public static void recordFrom(String internalName, byte[] bytes) {
+    private static Set<String> findStraight(ClassNode sidecar) {
+        Set<String> straight = new HashSet<>();
+        for (MethodNode method : sidecar.methods) {
+            String outer = isHandlerName(method.name) ? findMerged(method) : null;
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof MethodInsnNode call && call.owner.equals(sidecar.name)
+                        && isHandlerName(call.name)) {
+                    String inner = sidecar.methods.stream().filter(each -> each.name.equals(call.name)
+                            && each.desc.equals(call.desc)).findFirst().map(HandlerGuards::findMerged).orElse(null);
+                    if (outer == null || !outer.equals(inner)) {
+                        straight.add(call.name);
+                    }
+                } else if (insn instanceof InvokeDynamicInsnNode site) {
+                    if (isHandlerName(site.name)) {
+                        straight.add(site.name);
+                    }
+                    for (Object argument : site.bsmArgs) {
+                        if (argument instanceof Handle handle && isHandlerName(handle.getName())) {
+                            straight.add(handle.getName());
+                        }
+                    }
+                }
+            }
+        }
+        return straight;
+    }
+
+    public static Set<String> recordFrom(String internalName, byte[] bytes) {
         ClassState state = ClassState.of(internalName);
         state.rebuilt = true;
         state.clearDirectMods();
@@ -500,6 +531,8 @@ public final class HandlerGuards {
         Set<String> guarded = new HashSet<>();
         Map<String, String> handlers = new HashMap<>();
         Set<String> headGuarded = new HashSet<>();
+        Set<String> switched = new HashSet<>();
+        Set<String> linked = new HashSet<>();
         for (MethodNode method : node.methods) {
             String mixin = findMerged(method);
             if (mixin != null) {
@@ -544,8 +577,14 @@ public final class HandlerGuards {
                 if (insn instanceof InvokeDynamicInsnNode site && isSite(site.bsm) && site.bsmArgs.length > 0
                         && site.bsmArgs[0] instanceof String of) {
                     guarded.add(of);
+                    if (site.bsmArgs.length > 1 && site.bsmArgs[1] instanceof Integer how && (how & MOVED) != 0) {
+                        present.add(of);
+                        switched.add(site.name);
+                    }
                 } else if (insn instanceof InvokeDynamicInsnNode site && !isSite(site.bsm)
                         && isHandlerName(site.name)) {
+                    linked.add(site.name);
+
                     for (Map.Entry<String, String> handler : handlers.entrySet()) {
                         if (handler.getKey().startsWith(site.name + "(")) {
                             markUnflippable(internalName, handler.getValue(), "handler linked straight");
@@ -569,6 +608,8 @@ public final class HandlerGuards {
         notePutIn(internalName, node);
         state.present = Set.copyOf(present);
         state.guarded = guarded.isEmpty() ? null : Set.copyOf(guarded);
+        switched.removeAll(linked);
+        return switched;
     }
 
     public static void commitStaged(String internalName) {
@@ -610,13 +651,13 @@ public final class HandlerGuards {
     static CallSite bootstrap(MethodHandles.Lookup caller, String name, MethodType type, String mixin,
             int isStatic, int kind, int index) throws ReflectiveOperationException {
         return link(caller, name, type, mixin, isStatic,
-                () -> HandlerStandIns.make(caller, type, kind, index, isStatic == STATIC ? 0 : 1));
+                () -> HandlerStandIns.make(caller, type, kind, index, (isStatic & ~MOVED) == STATIC ? 0 : 1));
     }
 
     static CallSite bootstrapSaving(MethodHandles.Lookup caller, String name, MethodType type, String mixin,
             int isStatic, int kind, int index) throws ReflectiveOperationException {
         return link(caller, name, type, mixin, isStatic,
-                () -> HandlerStandIns.make(caller, type, kind, index, isStatic == STATIC ? 0 : 1), true);
+                () -> HandlerStandIns.make(caller, type, kind, index, (isStatic & ~MOVED) == STATIC ? 0 : 1), true);
     }
 
     static CallSite bootstrapConstructor(MethodHandles.Lookup caller, String name, MethodType type,
@@ -631,7 +672,7 @@ public final class HandlerGuards {
     static CallSite bootstrapRedirect(MethodHandles.Lookup caller, String name, MethodType type, String mixin,
             int isStatic, int opcode, String owner, String target, String desc) throws ReflectiveOperationException {
         return link(caller, name, type, mixin, isStatic, () -> RedirectStandIns.makeStandIn(caller, type,
-                isStatic == STATIC ? 0 : 1, new RedirectStandIns.Target(opcode, owner, target, desc)));
+                (isStatic & ~MOVED) == STATIC ? 0 : 1, new RedirectStandIns.Target(opcode, owner, target, desc)));
     }
 
     static CallSite bootstrapRedirectForgetting(MethodHandles.Lookup caller, String name, MethodType type,
@@ -709,7 +750,9 @@ public final class HandlerGuards {
     private static CallSite link(MethodHandles.Lookup caller, String name, MethodType type, String mixin,
             int isStatic, StandInCall standIns, boolean saving) throws ReflectiveOperationException {
         Class<?> owner = caller.lookupClass();
-        MethodHandle handler = isStatic == STATIC ? caller.findStatic(owner, name, type)
+
+        MethodHandle handler = (isStatic & MOVED) != 0 ? Linker.bootstrapMethod(caller, name, type).dynamicInvoker()
+                : isStatic == STATIC ? caller.findStatic(owner, name, type)
                 : isStatic == VIRTUAL ? caller.findVirtual(owner, name, type.dropParameterTypes(0, 1))
                         : caller.findSpecial(owner, name, type.dropParameterTypes(0, 1), owner);
         MethodHandle standIn;
