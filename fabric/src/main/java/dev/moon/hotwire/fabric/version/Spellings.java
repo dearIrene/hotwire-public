@@ -120,11 +120,13 @@ public final class Spellings {
     private Spellings() {
     }
 
+    @SuppressWarnings("ConstantConditions")
     public static @Nullable Screen openScreen() {
+        Minecraft game = Minecraft.getInstance();
         //? if >=26.2 {
-        return Minecraft.getInstance().gui.screen();
+        return game == null || game.gui == null ? null : game.gui.screen();
         //?} else {
-        /*return Minecraft.getInstance().screen;
+        /*return game == null ? null : game.screen;
         *///?}
     }
 
