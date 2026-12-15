@@ -70,6 +70,7 @@ import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -691,6 +692,7 @@ public final class ModAdder {
 
     public Optional<String> findRefusalAhead(List<Path> jarPaths, Function<String, String> nameOf,
             Set<String> leaving) {
+        jarPaths = dropInstalled(jarPaths, this::isInstalledJar);
         Map<String, Part> parts = new LinkedHashMap<>();
         Set<String> off = new HashSet<>(this.engine.getSwitcher().getOff());
         off.addAll(leaving);
@@ -771,6 +773,28 @@ public final class ModAdder {
                         true);
             }
         };
+    }
+
+    static List<Path> dropInstalled(List<Path> jarPaths, Predicate<Path> isInstalled) {
+        if (jarPaths.size() < 2) {
+            return jarPaths;
+        }
+        List<Path> kept = new ArrayList<>();
+        for (int at = 0; at < jarPaths.size(); at++) {
+            Path jar = jarPaths.get(at);
+            if (at < jarPaths.size() - 1 && isInstalled.test(jar)) {
+                LOGGER.info("[Hotwire] {} is left out of the add: the game has its mod already", jar.getFileName());
+            } else {
+                kept.add(jar);
+            }
+        }
+        return kept;
+    }
+
+    private boolean isInstalledJar(Path jar) {
+        ModManifest manifest = JarLookup.findManifest(jar);
+        return manifest != null && !ModPolicy.isHotwire(manifest.id()) && this.engine.isInstalled(manifest.id())
+                && !this.engine.isDeleted(manifest.id());
     }
 
     private AddDecision decideForAdd(List<Path> jarPaths, Map<String, Part> parts, Set<String> off,
@@ -1040,6 +1064,7 @@ public final class ModAdder {
 
     private Result addJars(List<Path> jarPaths, Function<String, String> nameOf, Set<String> leaving,
             Function<Set<String>, @Nullable String> beforeOn) {
+        jarPaths = dropInstalled(jarPaths, this::isInstalledJar);
         Map<String, Part> parts = new LinkedHashMap<>();
         Set<String> offThen = new HashSet<>(this.engine.getSwitcher().getOff());
         offThen.addAll(leaving);
