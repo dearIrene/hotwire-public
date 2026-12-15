@@ -37,6 +37,10 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -433,6 +437,19 @@ public final class ModTripwire {
         }
     }
 
+    static boolean hasNativeMethod(byte[] bytes) {
+        boolean[] found = new boolean[1];
+        new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public @Nullable MethodVisitor visitMethod(int access, String name, String descriptor,
+                    @Nullable String signature, String @Nullable [] exceptions) {
+                found[0] |= (access & Opcodes.ACC_NATIVE) != 0;
+                return null;
+            }
+        }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        return found[0];
+    }
+
     private final Set<Class<?>> siteless = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     @SuppressWarnings("ReferenceEquality")
@@ -492,6 +509,11 @@ public final class ModTripwire {
                 String name = Type.getInternalName(type);
                 byte[] bytes = current.get(name);
                 if (bytes == null) {
+                    return;
+                }
+
+                if (hasNativeMethod(bytes)) {
+                    this.siteless.add(type);
                     return;
                 }
 
