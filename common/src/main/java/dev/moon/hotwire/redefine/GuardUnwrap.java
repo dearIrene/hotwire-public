@@ -2,6 +2,7 @@ package dev.moon.hotwire.redefine;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
@@ -28,6 +29,8 @@ import org.slf4j.LoggerFactory;
 final class GuardUnwrap {
     private static final String OPERATION = "()Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;";
     private static final String THREW = "$threw";
+
+    private static final Set<String> RUNNERS = Set.of("dev/moon/hotwire/registration/OffModSaves");
     private static final Logger LOGGER = LoggerFactory.getLogger("Hotwire");
     private static final BasicValue NO_OBJECT = new BasicValue(Type.getObjectType("null"));
 
@@ -52,6 +55,7 @@ final class GuardUnwrap {
             if (method.name.equals("<init>") || method.instructions.size() == 0) {
                 continue;
             }
+            changed |= passBy(node, method);
             for (AbstractInsnNode insn : method.instructions.toArray()) {
                 if (insn instanceof InvokeDynamicInsnNode made && made.desc.equals(OPERATION)) {
                     String why;
@@ -68,6 +72,71 @@ final class GuardUnwrap {
             }
         }
         return changed;
+    }
+
+    private static boolean passBy(ClassNode node, MethodNode method) {
+        InvokeDynamicInsnNode made = null;
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof InvokeDynamicInsnNode indy && indy.desc.endsWith(OPERATION.substring(1))) {
+                made = indy;
+            } else if (made == null && insn.getOpcode() >= 0 && !(insn instanceof VarInsnNode)) {
+                return false;
+            }
+        }
+        if (made == null || !(findNext(made) instanceof MethodInsnNode guard) || !guard.owner.equals(node.name)
+                || !guard.name.contains("$hotwire$") || made.bsmArgs.length < 2
+                || !(made.bsmArgs[1] instanceof Handle bridged) || !bridged.getOwner().equals(node.name)) {
+            return false;
+        }
+        AbstractInsnNode last = findNext(guard);
+        MethodNode handler = find(node, guard.name, guard.desc);
+        MethodNode bridge = find(node, bridged.getName(), bridged.getDesc());
+        if (last == null || last.getOpcode() < Opcodes.IRETURN || last.getOpcode() > Opcodes.RETURN
+                || findNext(last) != null || handler == null || bridge == null) {
+            return false;
+        }
+        String runner = null;
+        for (AbstractInsnNode insn : handler.instructions) {
+            if (insn instanceof MethodInsnNode call) {
+                if (runner != null || !RUNNERS.contains(call.owner) || !call.name.equals("run")) {
+                    return false;
+                }
+                runner = call.owner;
+            }
+        }
+        MethodInsnNode body = null;
+        for (AbstractInsnNode insn : bridge.instructions) {
+            if (insn instanceof MethodInsnNode call && call.owner.equals(node.name) && call.desc.equals(method.desc)
+                    && call.name.startsWith(method.name + "$mixinextras$wrapped$")) {
+                if (body != null) {
+                    return false;
+                }
+                body = call;
+            }
+        }
+        if (runner == null || body == null) {
+            return false;
+        }
+        InsnList idle = new InsnList();
+        LabelNode busy = new LabelNode();
+        idle.add(new MethodInsnNode(Opcodes.INVOKESTATIC, runner, "isIdle", "()Z", false));
+        idle.add(new JumpInsnNode(Opcodes.IFEQ, busy));
+        int slot = 0;
+        if ((method.access & Opcodes.ACC_STATIC) == 0) {
+            idle.add(new VarInsnNode(Opcodes.ALOAD, slot++));
+        }
+        for (Type given : Type.getArgumentTypes(method.desc)) {
+            idle.add(new VarInsnNode(given.getOpcode(Opcodes.ILOAD), slot));
+            slot += given.getSize();
+        }
+        idle.add(new MethodInsnNode(body.getOpcode(), body.owner, body.name, body.desc, body.itf));
+        idle.add(new InsnNode(Type.getReturnType(method.desc).getOpcode(Opcodes.IRETURN)));
+        idle.add(busy);
+
+        idle.add(new FrameNode(Opcodes.F_SAME, 0, null, 0, null));
+        method.instructions.insert(idle);
+        method.maxStack = Math.max(method.maxStack, slot + 2);
+        return true;
     }
 
     private static @Nullable String unwrap(ClassNode node, MethodNode method, InvokeDynamicInsnNode made)

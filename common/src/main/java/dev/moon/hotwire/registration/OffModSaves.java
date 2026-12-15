@@ -29,6 +29,10 @@ public final class OffModSaves {
         installed = new OffModSaves(nameOf);
     }
 
+    public static boolean isIdle() {
+        return !Tripwire.isAnyWatched();
+    }
+
     public static <T> T run(Supplier<T> step) {
         if (!Tripwire.isAnyWatched()) {
             return step.get();
