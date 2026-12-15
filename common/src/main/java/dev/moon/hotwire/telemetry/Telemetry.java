@@ -603,7 +603,7 @@ public final class Telemetry {
         }
     }
 
-    private static void writeList(StringBuilder json, List<String> items) {
+    static void writeList(StringBuilder json, List<String> items) {
         json.append('[');
         for (int at = 0; at < items.size(); at++) {
             if (at > 0) {

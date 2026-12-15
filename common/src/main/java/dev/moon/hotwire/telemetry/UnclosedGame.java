@@ -31,12 +31,13 @@ public final class UnclosedGame {
         try {
             if (Files.exists(kept)) {
                 String event = Files.readString(kept, StandardCharsets.UTF_8);
-                String left = findLeftBehind(kept.toAbsolutePath().getParent().getParent(),
+                Left left = readLeftBehind(kept.toAbsolutePath().getParent().getParent(),
                         Files.getLastModifiedTime(kept).toMillis());
                 Files.delete(kept);
                 if (!event.isBlank()) {
-                    String said = ENDED.substring(0, ENDED.length() - 2) + " (" + left + "),";
-                    to.accept(left.isEmpty() ? event.strip() : event.strip().replace(ENDED, said));
+                    String said = ENDED.substring(0, ENDED.length() - 2) + " (" + left.how() + "),";
+                    to.accept(addLines(left.how().isEmpty() ? event.strip() : event.strip().replace(ENDED, said),
+                            left.lines()));
                 }
             }
         } catch (IOException | RuntimeException e) {
@@ -45,26 +46,104 @@ public final class UnclosedGame {
         Runtime.getRuntime().addShutdownHook(new Thread(UnclosedGame::close, "hotwire-unclosed-close"));
     }
 
+    record Left(String how, java.util.List<String> lines) {
+    }
+
     static String findLeftBehind(Path gameDir, long since) {
+        return readLeftBehind(gameDir, since).how();
+    }
+
+    static Left readLeftBehind(Path gameDir, long since) {
         String nativeIn = null;
-        boolean report = false;
+        java.util.List<String> lines = java.util.List.of();
         try (java.util.stream.Stream<Path> files = Files.list(gameDir)) {
             for (Path one : (Iterable<Path>) files::iterator) {
                 String name = one.getFileName().toString();
                 if (name.startsWith("hs_err_pid") && name.endsWith(".log") && isNewer(one, since)) {
-                    nativeIn = findProblematicLibrary(Files.readAllLines(one, StandardCharsets.ISO_8859_1));
+                    java.util.List<String> read = Files.readAllLines(one, StandardCharsets.ISO_8859_1);
+                    nativeIn = findProblematicLibrary(read);
+                    lines = readNativeDeath(read);
                 }
             }
         } catch (IOException | RuntimeException e) {
         }
+        if (nativeIn != null) {
+            return new Left("native crash in " + nativeIn, lines);
+        }
         try (java.util.stream.Stream<Path> files = Files.list(gameDir.resolve("crash-reports"))) {
-            report = files.anyMatch(one -> one.getFileName().toString().startsWith("crash-") && isNewer(one, since));
+            Path report = files.filter(one -> one.getFileName().toString().startsWith("crash-")
+                    && isNewer(one, since)).findFirst().orElse(null);
+            if (report != null) {
+                return new Left("with a crash report", readReportHead(Files.readAllLines(report,
+                        StandardCharsets.UTF_8)));
+            }
         } catch (IOException | RuntimeException e) {
         }
-        if (nativeIn != null) {
-            return "native crash in " + nativeIn;
+        return new Left("", java.util.List.of());
+    }
+
+    private static final int FRAMES = 14;
+    private static final int LONGEST = 200;
+
+    static java.util.List<String> readNativeDeath(java.util.List<String> file) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (int at = 0; at < file.size(); at++) {
+            String line = file.get(at);
+            if (line.startsWith("#  ") && out.isEmpty()) {
+                int pc = line.indexOf(" at pc=");
+                keep(out, pc < 0 ? line : line.substring(0, pc));
+            } else if (line.startsWith("# Problematic frame:") && at + 1 < file.size()) {
+                keep(out, file.get(at + 1));
+            } else if (line.startsWith("Current thread") || line.startsWith("VM_Operation")) {
+                keep(out, line.replaceAll("\\(0x[0-9a-fA-F]+\\)", "").replaceAll(", stack\\(.*", "]"));
+            } else if (line.startsWith("Native frames:") || line.startsWith("Java frames:")) {
+                keep(out, line.substring(0, line.indexOf(':') + 1));
+                for (int frame = at + 1; frame < file.size() && frame <= at + FRAMES
+                        && !file.get(frame).isBlank(); frame++) {
+                    keep(out, file.get(frame));
+                }
+            } else if (line.startsWith("---------------  P R O C E S S")) {
+                break;
+            }
         }
-        return report ? "with a crash report" : "";
+        return out;
+    }
+
+    static java.util.List<String> readReportHead(java.util.List<String> file) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (int at = 0; at < file.size(); at++) {
+            if (!file.get(at).startsWith("Description:")) {
+                continue;
+            }
+            keep(out, file.get(at));
+            for (int line = at + 1; line < file.size() && out.size() <= FRAMES + 1; line++) {
+                if (file.get(line).isBlank() && out.size() > 1) {
+                    break;
+                }
+                keep(out, file.get(line));
+            }
+            break;
+        }
+        return out;
+    }
+
+    private static void keep(java.util.List<String> out, String line) {
+        String plain = line.replaceAll("\\[[^\\]]*[\\\\/]([^\\\\/\\]]+)\\]", "[$1]").strip();
+        if (plain.isEmpty() || plain.contains(":\\") || plain.contains("/home/") || plain.contains("/Users/")) {
+            return;
+        }
+        out.add(plain.length() > LONGEST ? plain.substring(0, LONGEST) : plain);
+    }
+
+    static String addLines(String event, java.util.List<String> lines) {
+        String before = ",\"underway\":";
+        int at = event.indexOf(before);
+        if (lines.isEmpty() || at < 0) {
+            return event;
+        }
+        StringBuilder list = new StringBuilder(",\"left_behind\":");
+        Telemetry.writeList(list, lines);
+        return event.substring(0, at) + list + event.substring(at);
     }
 
     private static boolean isNewer(Path file, long since) {
