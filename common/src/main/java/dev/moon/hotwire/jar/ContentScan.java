@@ -533,6 +533,9 @@ public final class ContentScan {
         });
     }
 
+    private static final List<String> ATTRIBUTE_BUILDERS = List.of(
+            ")Lnet/minecraft/world/entity/ai/attributes/AttributeSupplier$Builder;",
+            ")Lnet/minecraft/class_5132$class_5133;");
     private static final byte[] DEFINE_ID = "defineId".getBytes(StandardCharsets.ISO_8859_1);
     private static final byte[] DEFINE_ID_INTERMEDIARY = "method_12791".getBytes(StandardCharsets.ISO_8859_1);
     private static final byte[] SYNCHED_DATA = "net/minecraft/network/syncher/SynchedEntityData"
@@ -569,7 +572,9 @@ public final class ContentScan {
             for (MethodNode method : node.methods) {
                 for (String aimed : findInjectorMethods(method)) {
                     String name = aimed.contains("(") ? aimed.substring(0, aimed.indexOf('(')) : aimed;
-                    if (name.startsWith("create") && name.endsWith("Attributes")) {
+
+                    if ((name.startsWith("create") && name.endsWith("Attributes"))
+                            || ATTRIBUTE_BUILDERS.stream().anyMatch(aimed::endsWith)) {
                         return "attributes";
                     }
 
