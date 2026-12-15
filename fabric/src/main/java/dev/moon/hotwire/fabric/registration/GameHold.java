@@ -165,7 +165,7 @@ public final class GameHold {
         }
         boolean joins = false;
         for (int at = 0; at < Math.min(4, own.length); at++) {
-            joins |= own[at].getClassName().equals("java.lang.Thread") && own[at].getMethodName().equals("join");
+            joins |= own[at].getClassName().equals(Thread.class.getName()) && own[at].getMethodName().equals("join");
         }
         return ThreadFrames.chain(joins && server != null ? List.of(own, server) : List.<StackTraceElement[]>of(own));
     }
