@@ -19,6 +19,7 @@ import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.world.level.WorldDataConfiguration;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -79,6 +80,17 @@ public abstract class MinecraftServerMixin {
         }
     }
     *///?}
+
+    @Unique
+    @SuppressWarnings("unused")
+    private void hotwire$catchTickThrow$threw(Throwable e) {
+        if (!CrashGuard.handle(e, CrashPolicy.Site.SERVER_TICK)) {
+            if (e instanceof RuntimeException unchecked) {
+                throw unchecked;
+            }
+            throw (Error) e;
+        }
+    }
 
     @org.spongepowered.asm.mixin.injection.Group(name = "catchStatusThrow")
     @WrapOperation(method = "runServer", at = @At(value = "INVOKE",
