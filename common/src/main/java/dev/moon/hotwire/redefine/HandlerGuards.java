@@ -495,19 +495,14 @@ public final class HandlerGuards {
 
     private static Set<String> findStraight(ClassNode sidecar) {
         Set<String> straight = new HashSet<>();
-        Map<String, String> mixinOf = new HashMap<>();
         for (MethodNode method : sidecar.methods) {
-            String mixin = isHandlerName(method.name) ? findMerged(method) : null;
-            if (mixin != null) {
-                mixinOf.put(method.name + method.desc, mixin);
-            }
-        }
-        for (MethodNode method : sidecar.methods) {
-            String outer = mixinOf.get(method.name + method.desc);
+            String outer = isHandlerName(method.name) ? findMerged(method) : null;
             for (AbstractInsnNode insn : method.instructions) {
                 if (insn instanceof MethodInsnNode call && call.owner.equals(sidecar.name)
                         && isHandlerName(call.name)) {
-                    if (outer == null || !outer.equals(mixinOf.get(call.name + call.desc))) {
+                    String inner = sidecar.methods.stream().filter(each -> each.name.equals(call.name)
+                            && each.desc.equals(call.desc)).findFirst().map(HandlerGuards::findMerged).orElse(null);
+                    if (outer == null || !outer.equals(inner)) {
                         straight.add(call.name);
                     }
                 } else if (insn instanceof InvokeDynamicInsnNode site) {
