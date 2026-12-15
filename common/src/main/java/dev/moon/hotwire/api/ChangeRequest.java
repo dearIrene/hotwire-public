@@ -6,7 +6,7 @@ import java.util.Collection;
 import java.util.List;
 
 public record ChangeRequest(List<String> off, List<String> on, List<String> update, List<Add> add, List<Path> jars,
-        String tag) {
+        String tag, boolean callerOwnsFiles) {
     public record Add(String idOrSlug, String versionId) {
     }
 
@@ -18,8 +18,13 @@ public record ChangeRequest(List<String> off, List<String> on, List<String> upda
         jars = List.copyOf(jars);
     }
 
+    public ChangeRequest(List<String> off, List<String> on, List<String> update, List<Add> add, List<Path> jars,
+            String tag) {
+        this(off, on, update, add, jars, tag, false);
+    }
+
     public ChangeRequest() {
-        this(List.of(), List.of(), List.of(), List.of(), List.of(), "");
+        this(List.of(), List.of(), List.of(), List.of(), List.of(), "", false);
     }
 
     public ChangeRequest off(String... ids) {
@@ -27,7 +32,8 @@ public record ChangeRequest(List<String> off, List<String> on, List<String> upda
     }
 
     public ChangeRequest off(Collection<String> ids) {
-        return new ChangeRequest(join(this.off, ids), this.on, this.update, this.add, this.jars, this.tag);
+        return new ChangeRequest(join(this.off, ids), this.on, this.update, this.add, this.jars, this.tag,
+                this.callerOwnsFiles);
     }
 
     public ChangeRequest on(String... ids) {
@@ -35,7 +41,8 @@ public record ChangeRequest(List<String> off, List<String> on, List<String> upda
     }
 
     public ChangeRequest on(Collection<String> ids) {
-        return new ChangeRequest(this.off, join(this.on, ids), this.update, this.add, this.jars, this.tag);
+        return new ChangeRequest(this.off, join(this.on, ids), this.update, this.add, this.jars, this.tag,
+                this.callerOwnsFiles);
     }
 
     public ChangeRequest update(String... ids) {
@@ -43,7 +50,8 @@ public record ChangeRequest(List<String> off, List<String> on, List<String> upda
     }
 
     public ChangeRequest update(Collection<String> ids) {
-        return new ChangeRequest(this.off, this.on, join(this.update, ids), this.add, this.jars, this.tag);
+        return new ChangeRequest(this.off, this.on, join(this.update, ids), this.add, this.jars, this.tag,
+                this.callerOwnsFiles);
     }
 
     public ChangeRequest add(String idOrSlug) {
@@ -52,15 +60,20 @@ public record ChangeRequest(List<String> off, List<String> on, List<String> upda
 
     public ChangeRequest add(String idOrSlug, String versionId) {
         return new ChangeRequest(this.off, this.on, this.update, join(this.add, List.of(new Add(idOrSlug,
-                versionId))), this.jars, this.tag);
+                versionId))), this.jars, this.tag, this.callerOwnsFiles);
     }
 
     public ChangeRequest jar(Path jar) {
-        return new ChangeRequest(this.off, this.on, this.update, this.add, join(this.jars, List.of(jar)), this.tag);
+        return new ChangeRequest(this.off, this.on, this.update, this.add, join(this.jars, List.of(jar)), this.tag,
+                this.callerOwnsFiles);
     }
 
     public ChangeRequest tag(String other) {
-        return new ChangeRequest(this.off, this.on, this.update, this.add, this.jars, other);
+        return new ChangeRequest(this.off, this.on, this.update, this.add, this.jars, other, this.callerOwnsFiles);
+    }
+
+    public ChangeRequest ownFiles() {
+        return new ChangeRequest(this.off, this.on, this.update, this.add, this.jars, this.tag, true);
     }
 
     private static <T> List<T> join(List<T> first, Collection<T> more) {

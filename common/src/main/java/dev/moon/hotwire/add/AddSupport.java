@@ -24,6 +24,7 @@ import dev.moon.hotwire.ui.AddMode;
 import dev.moon.hotwire.ui.AddPreview;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.widgets.IconSource;
+import dev.moon.hotwire.update.OwnedFiles;
 import dev.moon.hotwire.update.PendingChange;
 import dev.moon.hotwire.update.UpdateFolders;
 import dev.moon.hotwire.update.UpdateQueue;
@@ -217,6 +218,10 @@ public final class AddSupport implements ModAdder.Engine {
         try {
             Path target = mods.resolve(String.valueOf(jar.getFileName()));
             ModManifest manifest = ModJarReader.read(jar).manifest();
+
+            if (OwnedFiles.isOwned(manifest.id())) {
+                return "";
+            }
 
             if (Files.exists(target) && !Files.isSameFile(target, jar)) {
                 if (Files.mismatch(target, jar) == -1) {

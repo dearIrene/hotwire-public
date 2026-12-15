@@ -12,6 +12,7 @@ import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.AddPreview;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.update.ModUpdater;
+import dev.moon.hotwire.update.OwnedFiles;
 import dev.moon.hotwire.update.UpdateMethod;
 import dev.moon.hotwire.update.UpdatePlan;
 import dev.moon.hotwire.update.UpdatePreview;
@@ -140,6 +141,10 @@ public final class ModChanges {
     }
 
     public ModAdder.Result queueAddAlone(Path jar) {
+        ModManifest owned = JarLookup.findManifest(jar);
+        if (owned != null && OwnedFiles.isOwned(owned.id())) {
+            return new ModAdder.Result.Queued(owned.id(), Lang.get("hotwire.api.owned_next_start", owned.name()));
+        }
         ModAdder.Result queued = this.queueAdd(jar);
         String why = queued instanceof ModAdder.Result.Queued one ? this.checkQueue().get(one.id()) : null;
         return why == null ? queued : new ModAdder.Result.Refused(why);

@@ -11,6 +11,9 @@ import dev.moon.hotwire.api.SwitchPreview;
 import dev.moon.hotwire.api.SwitchResult;
 import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.jar.JarLookup;
+import dev.moon.hotwire.jar.ModJar;
+import dev.moon.hotwire.jar.ModJarException;
+import dev.moon.hotwire.jar.ModJarReader;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.plan.SwitchPlan;
@@ -24,6 +27,7 @@ import dev.moon.hotwire.ui.AddMode;
 import dev.moon.hotwire.ui.AddPreview;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.update.ModUpdater;
+import dev.moon.hotwire.update.OwnedFiles;
 import dev.moon.hotwire.update.PendingChange;
 import dev.moon.hotwire.update.UpdateMethod;
 import dev.moon.hotwire.update.UpdateOffer;
@@ -121,6 +125,11 @@ final class ApiChanges {
         if (notAllowed != null) {
             return new Plan(false, Reason.REFUSED, List.of(notAllowed), request, List.of(), callers, List.of(),
                     List.of(), false, Set.of(), Map.of(), 0);
+        }
+
+        if (request.callerOwnsFiles() && (!request.add().isEmpty() || !request.update().isEmpty())) {
+            return new Plan(false, Reason.REFUSED, List.of(Lang.get("hotwire.api.owned_store")), request, List.of(),
+                    callers, List.of(), List.of(), false, Set.of(), Map.of(), 0);
         }
         List<String> lines = new ArrayList<>();
         Reason reason = Reason.NONE;
@@ -667,6 +676,25 @@ final class ApiChanges {
         return UpdateSupport.describe(result);
     }
 
+    private static Set<String> findOwnedIds(HotwireEngine engine, ChangeRequest request) {
+        Set<String> ids = new HashSet<>();
+        request.off().forEach(id -> ids.add(engine.getGraph().resolve(id)));
+        request.on().forEach(id -> ids.add(engine.getGraph().resolve(id)));
+        for (Path jar : request.jars()) {
+            try {
+                addIds(ModJarReader.read(jar), ids);
+            } catch (ModJarException e) {
+                LOGGER.debug("[Hotwire] {} could not be read for its ids", jar.getFileName(), e);
+            }
+        }
+        return ids;
+    }
+
+    private static void addIds(ModJar jar, Set<String> into) {
+        into.add(jar.manifest().id());
+        jar.nested().forEach(nested -> addIds(nested, into));
+    }
+
     static Set<String> findAddedIds(ChangePlan plan) {
         Set<String> ids = new HashSet<>();
         if (plan instanceof Plan made) {
@@ -697,7 +725,7 @@ final class ApiChanges {
 
         @Override
         public boolean canWaitForNextStart() {
-            return this.request.off().isEmpty() && this.request.on().isEmpty()
+            return !this.request.callerOwnsFiles() && this.request.off().isEmpty() && this.request.on().isEmpty()
                     && !(this.jars.isEmpty() && this.adding.isEmpty());
         }
 
@@ -707,8 +735,8 @@ final class ApiChanges {
             CompletableFuture<SwitchResult> ended = new CompletableFuture<>();
             HotwireEngine engine = EngineApi.findEngine();
             if (engine == null || !this.canWaitForNextStart()) {
-                ended.complete(new SwitchResult(SwitchResult.Kind.REFUSED, List.of(),
-                        Lang.get("hotwire.api.no_wait")));
+                String why = this.request.callerOwnsFiles() ? "hotwire.api.owned_no_wait" : "hotwire.api.no_wait";
+                ended.complete(new SwitchResult(SwitchResult.Kind.REFUSED, List.of(), Lang.get(why)));
                 return EngineApi.onGame(ended);
             }
 
@@ -788,12 +816,15 @@ final class ApiChanges {
             engine.api.changing.incrementAndGet();
             engine.api.runAtStart = engine.getProgress().snapshot().run();
             Thread.ofPlatform().name("hotwire-api-change").daemon().start(() -> {
+                Runnable endOwned = this.request.callerOwnsFiles()
+                        ? OwnedFiles.begin(findOwnedIds(engine, this.request)) : () -> { };
                 try {
                     ended.complete(this.apply());
                 } catch (Throwable e) {
                     LOGGER.warn("[Hotwire] the API's change failed", e);
                     ended.complete(makeFailed(e));
                 } finally {
+                    endOwned.run();
                     engine.api.changing.decrementAndGet();
                 }
             });

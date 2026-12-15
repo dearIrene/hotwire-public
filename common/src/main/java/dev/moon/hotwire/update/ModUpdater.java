@@ -914,7 +914,9 @@ public final class ModUpdater {
             return "";
         }
         try {
-            this.queueSwap(manifest, running, incoming, plan);
+            if (!this.queueSwap(manifest, running, incoming, plan)) {
+                return "";
+            }
             this.engine.getQueue().markRanNew(manifest.id());
             return " The new jar takes the old one's place in your mods folder when you close the game; cancel that"
                     + " any time from Pending tasks.";
@@ -924,11 +926,18 @@ public final class ModUpdater {
         }
     }
 
-    private void queueSwap(ModManifest manifest, Path running, Path incoming, UpdatePlan plan) throws IOException {
-        this.queueSwap(manifest.id(), manifest.name(), running, incoming, plan);
+    private boolean queueSwap(ModManifest manifest, Path running, Path incoming, UpdatePlan plan)
+            throws IOException {
+        return this.queueSwap(manifest.id(), manifest.name(), running, incoming, plan);
     }
 
-    private void queueSwap(String id, String name, Path running, Path incoming, UpdatePlan plan) throws IOException {
+    private boolean queueSwap(String id, String name, Path running, Path incoming, UpdatePlan plan)
+            throws IOException {
+        ModManifest incomingManifest = JarLookup.findManifest(incoming);
+        if (OwnedFiles.isOwned(id) || (incomingManifest != null && OwnedFiles.isOwned(incomingManifest.id()))) {
+            LOGGER.info("[Hotwire] nothing is queued for {}, the mod that asked keeps its files", id);
+            return false;
+        }
         Path staged = UpdateQueue.putInStaging(this.engine.getStagingFolder(), incoming, true);
 
         Path folder = this.engine.findFolderJarOf(id);
@@ -937,6 +946,7 @@ public final class ModUpdater {
                 plan.incomingVersion(), String.valueOf(replaced.getFileName()), FileHashes.findSha256(replaced),
                 staged.toAbsolutePath().toString(),
                 FileHashes.findSha256(staged), "", System.currentTimeMillis()));
+        return true;
     }
 
     private static boolean hasSameBytes(Path running, Path incoming) {

@@ -7,6 +7,7 @@ import dev.moon.hotwire.report.GameLog;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.ui.Lang;
+import dev.moon.hotwire.update.OwnedFiles;
 import dev.moon.hotwire.update.PendingChange;
 import dev.moon.hotwire.update.UpdateQueue;
 import java.io.IOException;
@@ -103,7 +104,8 @@ public final class DisabledMods {
         List<String> ids = order.stream().filter(id -> {
             Path jar = this.installed.findFolderJarOf(id);
             return jar != null && this.installed.isTopLevel(id) && !this.installed.isDisabled(id)
-                    && !waiting.contains(id) && mods.equals(jar.toAbsolutePath().normalize().getParent());
+                    && !OwnedFiles.isOwned(id) && !waiting.contains(id)
+                    && mods.equals(jar.toAbsolutePath().normalize().getParent());
         }).toList();
         if (!ids.isEmpty()) {
             this.offAtStart.add(new PendingChange.OffAtStart(ids.getFirst(), who, ids));
@@ -235,7 +237,7 @@ public final class DisabledMods {
         List<String> ids = off.stream().filter(id -> {
             Path jar = this.installed.findFolderJarOf(id);
             return jar != null && this.installed.isTopLevel(id) && !this.installed.isDisabled(id)
-                    && mods.equals(jar.toAbsolutePath().normalize().getParent());
+                    && !OwnedFiles.isOwned(id) && mods.equals(jar.toAbsolutePath().normalize().getParent());
         }).toList();
         if (ids.isEmpty()) {
             return;

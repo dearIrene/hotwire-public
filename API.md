@@ -174,6 +174,26 @@ A mod that was off since an earlier launch (`offSinceStart` in `getMods()`) come
 
 If you give the request a tag then every download its plan starts carries it in `StoreDownload.tag()`, so you can pause or stop your own downloads and nobody else's.
 
+### Managing your own files
+
+Call `ownFiles()` when your mod manages its own jars and only wants Hotwire to update the running game:
+
+```java
+api.planChange(new ChangeRequest()
+        .off("oldmod")
+        .jar(newJar)
+        .ownFiles()
+).thenAccept(plan -> {
+    if (plan.canApply()) {
+        plan.accept().thenAccept(result -> updateYourFiles());
+    }
+});
+```
+
+For the mods you name and the jars you pass, Hotwire skips copying into `mods`, queuing close-time swaps, and renaming to `.disabled`. Other mods pulled in by the plan (such as dependents) are still handled normally.
+
+Accept the plan before modifying or deleting running jars, and keep jars passed to `.jar()` in place for the rest of the session. `acceptAtNextStart()`, `.add()`, and `.update()` are refused with `ownFiles()`; `atNextStart()` still lists what needs a restart.
+
 ## The store
 
 You can put the Modrinth store in your own theme, everything Hotwire's store does you can do too. Anywhere it says `idOrSlug` you can pass a project's id or its slug.
