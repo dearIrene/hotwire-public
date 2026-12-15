@@ -358,6 +358,24 @@ final class LiveObjects {
         return failed.get();
     }
 
+    static int replayBeforeStart(ClassRebuilder.PreparedRebuild prepared, Consumer<Runnable> onGameThread) {
+        Map<Class<?>, InitHookReplay.Due> hooked = findHooked(prepared, type -> !isGameEntry(type));
+        hooked.values().removeIf(due -> due.earlyOnObjects().isEmpty());
+        if (hooked.isEmpty()) {
+            return 0;
+        }
+        AtomicInteger failed = new AtomicInteger();
+        ReplacedStatics.runInOneWalk(onGameThread, () -> {
+            Runnable close = Games.getNow().openRegistries();
+            try {
+                failed.addAndGet(InitHookRuns.runBeforeStart(hooked));
+            } finally {
+                close.run();
+            }
+        });
+        return failed.get();
+    }
+
     private static Map<Class<?>, InitHookReplay.Due> findHooked(ClassRebuilder.PreparedRebuild prepared,
             Predicate<Class<?>> which) {
         Map<Class<?>, InitHookReplay.Due> hooked = new LinkedHashMap<>();

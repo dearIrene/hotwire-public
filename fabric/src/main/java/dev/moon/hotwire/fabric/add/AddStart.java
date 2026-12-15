@@ -77,13 +77,13 @@ final class AddStart {
                 }
             });
         }
-        starts.addAll(collectEntrypoints(ids, "main", ModInitializer.class, ModInitializer::onInitialize));
-        if (side == ModManifest.Environment.CLIENT) {
-            starts.addAll(collectEntrypoints(ids, "client", ClientModInitializer.class,
-                    ClientModInitializer::onInitializeClient));
-        }
-        starts.addAll(YumiStarts.collect(ids, side));
-        LOGGER.info("[Hotwire] the start of {} runs {} entrypoints", ids, preLaunch.size() + starts.size());
+        List<Runnable> mains = collectEntrypoints(ids, "main", ModInitializer.class, ModInitializer::onInitialize);
+        List<Runnable> clients = side != ModManifest.Environment.CLIENT ? List.of()
+                : collectEntrypoints(ids, "client", ClientModInitializer.class,
+                        ClientModInitializer::onInitializeClient);
+        List<Runnable> yumi = YumiStarts.collect(ids, side);
+        LOGGER.info("[Hotwire] the start of {} runs {} entrypoints", ids,
+                preLaunch.size() + mains.size() + clients.size() + yumi.size());
         CompletableFuture<Map<String, List<String>>> started = new CompletableFuture<>();
 
         GameParts.getHoldWork().runNextAtFrameEdge(() -> {
@@ -109,6 +109,16 @@ final class AddStart {
                     HoldFrame.drawIfDue();
                 }
                 int entryNotSetUp = entry.getAsInt();
+
+                starts.addAll(mains);
+                starts.addAll(collectLate(ids, "main", ModInitializer.class, ModInitializer::onInitialize,
+                        mains.size()));
+                starts.addAll(clients);
+                if (side == ModManifest.Environment.CLIENT) {
+                    starts.addAll(collectLate(ids, "client", ClientModInitializer.class,
+                            ClientModInitializer::onInitializeClient, clients.size()));
+                }
+                starts.addAll(yumi);
                 for (Runnable start : starts) {
                     PixelState.runAsAtStart(start);
                     HoldFrame.drawIfDue();
@@ -188,6 +198,21 @@ final class AddStart {
         } catch (ClassNotFoundException | LinkageError e) {
             return null;
         }
+    }
+
+    private static <T> List<Runnable> collectLate(List<String> ids, String key, Class<T> type, Consumer<T> start,
+            int had) {
+        List<Runnable> all = new ArrayList<>();
+        for (EntrypointContainer<T> entry : FabricLoader.getInstance().getEntrypointContainers(key, type)) {
+            if (ids.contains(entry.getProvider().getMetadata().getId())) {
+                all.add(() -> ArrivingClasses.runStart(() -> start.accept(entry.getEntrypoint())));
+            }
+        }
+        if (all.size() > had) {
+            LOGGER.info("[Hotwire] {} more {} entrypoints came with the mods' preLaunch; they run last",
+                    all.size() - had, key);
+        }
+        return all.size() > had ? all.subList(had, all.size()) : List.of();
     }
 
     private static <T> List<Runnable> collectEntrypoints(List<String> ids, String key, Class<T> type,

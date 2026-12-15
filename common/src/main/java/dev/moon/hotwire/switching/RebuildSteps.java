@@ -77,7 +77,7 @@ final class RebuildSteps {
             }
         } else {
             catchUpLater.accept((WaitingCatchUps.First) () -> LiveObjects.replay(prepared, onGameThread,
-                    LiveObjects::isGameEntry));
+                    LiveObjects::isGameEntry) + LiveObjects.replayBeforeStart(prepared, onGameThread));
             catchUpLater.accept(() -> {
                 int later = LiveObjects.replay(prepared, onGameThread, type -> !LiveObjects.isGameEntry(type));
                 Games.getNow().drawHoldFrame();

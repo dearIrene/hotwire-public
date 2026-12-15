@@ -194,6 +194,7 @@ public final class InitHookRuns {
                 ofType = findObjectsOf(type, heldByPlayer.get());
             }
             objects.put(type, ofType);
+            failed += runEarlyOnce(type, Objects.requireNonNull(hooked.get(type)), ofType);
             failed += run(type, Objects.requireNonNull(hooked.get(type)), ofType, true);
         }
         for (Class<?> type : order) {
@@ -388,10 +389,38 @@ public final class InitHookRuns {
         return false;
     }
 
+    private static final Map<Due, Boolean> EARLY_RAN = new MapMaker().weakKeys().makeMap();
+
+    public static int runBeforeStart(Map<Class<?>, Due> hooked) {
+        AtomicInteger failed = new AtomicInteger();
+        asAtStart.accept(() -> {
+            List<Object> made = InitHookReplay.getLongLived();
+            hooked.forEach((type, due) -> {
+                String mod = Tripwire.findOwner(type);
+
+                if (!due.earlyOnObjects().isEmpty() && (mod == null || ReplacedStatics.isOnAfterSwitch(mod))) {
+                    failed.addAndGet(runEarlyOnce(type, due, findObjectsOf(type, made)));
+                }
+            });
+        });
+        return failed.get();
+    }
+
+    private static int runEarlyOnce(Class<?> type, Due due, List<Object> objects) {
+        if (due.earlyOnObjects().isEmpty() || EARLY_RAN.put(due, Boolean.TRUE) != null) {
+            return 0;
+        }
+        return run(type, due, objects, true, true);
+    }
+
     private static int run(Class<?> type, Due due, List<Object> objects, boolean onObjects) {
+        return run(type, due, objects, onObjects, false);
+    }
+
+    private static int run(Class<?> type, Due due, List<Object> objects, boolean onObjects, boolean early) {
         String name = Type.getInternalName(type);
-        Set<String> keys = onObjects ? due.onObjects() : due.onClass();
-        if (onObjects && !due.missed().isEmpty() && !objects.isEmpty()) {
+        Set<String> keys = early ? due.earlyOnObjects() : onObjects ? due.onObjects() : due.onClass();
+        if (onObjects && !early && !due.missed().isEmpty() && !objects.isEmpty()) {
             List<Object> without = new ArrayList<>();
             for (Object one : objects) {
                 if (!isAliveAtOff(one)) {
@@ -413,7 +442,7 @@ public final class InitHookRuns {
                         + " arguments: {}", without.size(), name, due.missed());
             }
         }
-        if (onObjects && objects.isEmpty() && (!keys.isEmpty() || !due.missed().isEmpty())) {
+        if (onObjects && objects.isEmpty() && (!keys.isEmpty() || (!early && !due.missed().isEmpty()))) {
             LOGGER.info("[Hotwire] {} gained hooks for objects made before them, and none of its objects is among the"
                     + " game's long-lived ones: {}", name, keys.isEmpty() ? due.missed() : keys);
         }
@@ -427,7 +456,8 @@ public final class InitHookRuns {
         }
         try {
             if (onObjects) {
-                Consumer<Object> hooks = asConsumer(side.findStatic(side.lookupClass(), InitHookReplay.ON_OBJECTS,
+                Consumer<Object> hooks = asConsumer(side.findStatic(side.lookupClass(),
+                        early ? InitHookReplay.EARLY_ON_OBJECTS : InitHookReplay.ON_OBJECTS,
                         MethodType.methodType(void.class, type)).asType(MethodType.methodType(void.class,
                                 Object.class)));
 
