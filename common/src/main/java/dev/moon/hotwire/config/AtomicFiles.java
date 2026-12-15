@@ -1,5 +1,7 @@
 package dev.moon.hotwire.config;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
@@ -15,6 +17,8 @@ import java.nio.file.StandardOpenOption;
 import java.util.List;
 
 public final class AtomicFiles {
+    private static final Logger LOGGER = LoggerFactory.getLogger(AtomicFiles.class);
+
     private AtomicFiles() {
     }
 
@@ -97,13 +101,18 @@ public final class AtomicFiles {
                 try {
                     return move.run();
                 } catch (FileSystemException e) {
-                    if (tries == MOVE_TRIES || e instanceof NoSuchFileException
-                            || e instanceof FileAlreadyExistsException) {
+                    if (e instanceof NoSuchFileException || e instanceof FileAlreadyExistsException) {
+                        throw e;
+                    }
+                    if (tries == MOVE_TRIES) {
+                        LOGGER.warn("[Hotwire] {} was held by another program through {} tries over {} ms ({})",
+                                file.getFileName(), MOVE_TRIES, MOVE_WAIT_MILLIS * ((1 << (MOVE_TRIES - 1)) - 1),
+                                e.getClass().getSimpleName());
                         throw e;
                     }
                 }
                 try {
-                    Thread.sleep(MOVE_WAIT_MILLIS);
+                    Thread.sleep(MOVE_WAIT_MILLIS << (tries - 1));
                 } catch (InterruptedException e) {
                     interrupted = true;
                     throw new InterruptedIOException("interrupted while " + file.getFileName() + " was held");
