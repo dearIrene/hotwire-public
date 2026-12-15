@@ -86,7 +86,8 @@ public final class EntityHolders {
                 }
                 for (Object one : this.readInside(holder, off, reached)) {
                     String mod = findOwner(one.getClass(), owners);
-                    if (mod != null && off.contains(mod)) {
+
+                    if (mod != null && off.contains(mod) && !(one instanceof Entity)) {
                         Field field = slot.field();
                         found.putIfAbsent(mod, holder.getClass().getName() + " in "
                                 + field.getDeclaringClass().getName() + "." + field.getName() + ", holding "
