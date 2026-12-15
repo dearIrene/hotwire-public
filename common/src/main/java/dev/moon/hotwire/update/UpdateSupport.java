@@ -34,6 +34,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -258,6 +259,7 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
         }
         SwitchTimes.end(ready.size() + " groups of " + groups.size() + " made ready as copies");
         this.copyTriesLeft = MOST_COPY_TRIES;
+        this.copyTriesBegan = System.nanoTime();
         this.refusedAdds = 0;
         this.restartTogether(ready, places, out, waiting, given);
         return out;
@@ -267,6 +269,12 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
             List<String> waiting, Map<String, Path> given) {
         List<LiveCopies> left = new ArrayList<>(copies);
         while (!left.isEmpty()) {
+            boolean spent = System.nanoTime() - this.copyTriesBegan > COPY_TRIES_BUDGET.toNanos();
+            if (spent && this.copyTriesLeft > 0) {
+                LOGGER.info("[Hotwire] {} groups of updates wait for the close: the tries to restart them live took"
+                        + " over {} s", left.size(), COPY_TRIES_BUDGET.toSeconds());
+                this.copyTriesLeft = 0;
+            }
             if (this.copyTriesLeft <= 0) {
                 left.forEach(one -> this.tryAfterWorld(one.group(), waiting, given));
                 return;
@@ -331,6 +339,9 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
     }
 
     private static final int MOST_COPY_TRIES = 6;
+
+    private static final Duration COPY_TRIES_BUDGET = Duration.ofSeconds(10);
+    private long copyTriesBegan;
 
     private static final int MOST_REFUSED_ADDS = 2;
     private int refusedAdds;
