@@ -39,6 +39,10 @@ public final class OpenOneConfig implements AutoCloseable {
             return new OpenOneConfig(manager);
         } catch (ClassNotFoundException e) {
             return new OpenOneConfig(null);
+        } catch (LinkageError e) {
+            LOGGER.info("[Hotwire] OneConfig's config manager does not load, so a late mod's configs go without"
+                    + " it: {}", e.toString());
+            return new OpenOneConfig(null);
         } catch (ReflectiveOperationException | InaccessibleObjectException e) {
             LOGGER.warn("[Hotwire] OneConfig's config start could not be opened: a late mod's configs go"
                     + " without it", e);
