@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric.screen;
 
 //? if >=26.2 {
+import java.util.Arrays;
 import java.util.IdentityHashMap;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -81,7 +82,7 @@ public final class ExactScissor {
     }
 
     public static boolean isSame(@Nullable ScreenRectangle a, @Nullable ScreenRectangle b) {
-        return java.util.Arrays.equals(exact(a), exact(b));
+        return Arrays.equals(exact(a), exact(b));
     }
 
     public static void endFrame() {

@@ -23,9 +23,11 @@ import dev.moon.hotwire.ui.panels.ReopenPanel;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
+import java.net.URL;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -185,16 +187,16 @@ final class OffCodeNotice {
         }
         String name = method.substring(slash + 1, dot);
         try {
-            java.util.Enumeration<java.net.URL> copies = OffCodeNotice.class.getClassLoader()
+            Enumeration<URL> copies = OffCodeNotice.class.getClassLoader()
                     .getResources(name.replace('.', '/') + ".class");
-            Set<String> jars = new java.util.HashSet<>();
+            Set<String> jars = new HashSet<>();
             while (copies.hasMoreElements()) {
                 String at = copies.nextElement().toString();
                 int inside = at.lastIndexOf('!');
                 jars.add(inside < 0 ? at : at.substring(0, inside));
             }
             return jars.size() > 1 ? name : null;
-        } catch (java.io.IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException e) {
             return null;
         }
     }
@@ -330,7 +332,7 @@ final class OffCodeNotice {
                 continue;
             }
 
-            if (type.getName().equals("dev.moon.hotwire.redefine.Linker")) {
+            if (type.getName().equals(Tripwire.class.getPackageName() + ".Linker")) {
                 kept = true;
                 continue;
             }

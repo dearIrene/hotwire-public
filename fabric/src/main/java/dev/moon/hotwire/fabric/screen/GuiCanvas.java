@@ -9,8 +9,6 @@ import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.Colors;
 import dev.moon.hotwire.ui.widgets.Palette;
-import dev.moon.hotwire.ui.widgets.Shapes;
-import dev.moon.hotwire.ui.widgets.Starfield;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -40,6 +38,8 @@ import net.minecraft.client.renderer.texture.AbstractTexture;
 /*import net.minecraft.client.renderer.RenderType;
 *///?}
 //? if >=1.21.6 {
+import dev.moon.hotwire.ui.widgets.Shapes;
+import dev.moon.hotwire.ui.widgets.Starfield;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
