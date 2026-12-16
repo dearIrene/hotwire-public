@@ -123,6 +123,25 @@ public final class InitHookReplay {
         statics = writer;
     }
 
+    public static List<String> findGainedAtStart(Map<String, Due> hooked, Set<String> updating) {
+        List<String> gained = new ArrayList<>();
+        if (updating.isEmpty()) {
+            return gained;
+        }
+        hooked.forEach((name, due) -> {
+            for (Set<String> keys : List.of(due.onClass(), due.lateOnClass())) {
+                for (String key : keys) {
+                    int at = key.indexOf('$');
+                    if (at > 0 && updating.contains(key.substring(0, at))) {
+                        gained.add(name + " " + key);
+                    }
+                }
+            }
+        });
+        gained.sort(null);
+        return gained;
+    }
+
     public static void nameSucceededWith(Function<String, Set<String>> names) {
         succeeded = names;
     }

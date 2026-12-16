@@ -75,6 +75,8 @@ public final class ClassRebuilder {
 
     private volatile @Nullable LastApply lastApplied;
 
+    private volatile Set<String> updating = Set.of();
+
     private final Set<Class<?>> staticsToStart = ConcurrentHashMap.newKeySet();
 
     private final Set<Class<?>> failedSetups =
@@ -360,6 +362,14 @@ public final class ClassRebuilder {
                 newlyBuilt, replayed, current, null, Set.of(), hooked, mixed, unlinkable);
         this.ahead.store(inputs, prepared);
         return prepared;
+    }
+
+    public void startUpdating(Collection<String> ids) {
+        this.updating = Set.copyOf(ids);
+    }
+
+    public void endUpdating() {
+        this.updating = Set.of();
     }
 
     public boolean isSetupToRun(Class<?> type) {
@@ -662,6 +672,11 @@ public final class ClassRebuilder {
     }
 
     public void apply(PreparedRebuild prepared) throws RebuildException {
+        List<String> gained = InitHookReplay.findGainedAtStart(prepared.hooked(), this.updating);
+        if (!gained.isEmpty()) {
+            throw RebuildException.ofRestartOnly("the new version hooks moments of the game's start that the old one"
+                    + " did not, which only a start runs: " + gained.subList(0, Math.min(6, gained.size())));
+        }
         this.ahead.clear();
         long start = System.nanoTime();
         List<ClassDefinition> definitions = new ArrayList<>();

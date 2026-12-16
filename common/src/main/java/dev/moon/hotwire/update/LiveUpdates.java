@@ -243,6 +243,7 @@ public final class LiveUpdates implements ModUpdater.Live {
             });
 
             ConstructedFields.startUpdating(changed.keySet());
+            this.engine.getApplier().getRebuilder().startUpdating(ids);
             boolean ships = ready.stream().anyMatch(one -> ZipBytes.shipsAssets(one.planned().jar()));
             List<IntSupplier> late = ships ? InitHookRuns.beginWaitingLate() : List.of();
             Map<String, Path> paths = new LinkedHashMap<>();
@@ -274,6 +275,7 @@ public final class LiveUpdates implements ModUpdater.Live {
                 replaced = true;
             } finally {
                 ConstructedFields.endUpdating();
+                this.engine.getApplier().getRebuilder().endUpdating();
                 InitHookRuns.endWaitingLate();
             }
             SwitchTimes.mark("update: class path");
