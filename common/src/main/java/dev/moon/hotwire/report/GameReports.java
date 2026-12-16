@@ -293,9 +293,10 @@ public final class GameReports {
             return describeDrop(innermost, journal.isChangeUnderWay() || !journal.getLastChange().isEmpty());
         }
         if (isSentIn(innermost)) {
-            return new CrashSection.Detail("This crash", CrashSection.QUESTION + "NO. A bare error (" + innermost
-                    + ") came into the game's thread from outside: the code it met, " + innermost.getStackTrace()[0]
-                    + ", throws none. A mod or tool that stops a stuck thread throws such errors.");
+            return new CrashSection.Detail("This crash", CrashSection.QUESTION + "UNKNOWN. A bare error ("
+                    + innermost + ") was met at " + innermost.getStackTrace()[0] + ", which throws none, so the trace"
+                    + " does not show what made it. To tell: play the same way without Hotwire; still crashes, not"
+                    + " Hotwire's; does not, send the newest report under hotwire/reports.");
         }
         boolean isNull = innermost instanceof NullPointerException;
         String duck = findDuckCastOf(crash);

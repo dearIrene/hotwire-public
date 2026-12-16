@@ -361,16 +361,19 @@ public final class Telemetry {
             return false;
         }
         for (int at = 0; at < Math.min(frames.length, CONSTANT_FRAMES); at++) {
-            String file = frames[at].getClassName().replace('.', '/') + ".class";
-            try (InputStream in = loader.getResourceAsStream(file)) {
-                if (in != null && new String(in.readAllBytes(), StandardCharsets.ISO_8859_1).contains(wanted)) {
-                    return true;
-                }
-            } catch (IOException e) {
-                continue;
+            if (isHeldBy(loader, frames[at].getClassName().replace('.', '/') + ".class", wanted)) {
+                return true;
             }
         }
         return false;
+    }
+
+    private static boolean isHeldBy(ClassLoader loader, String file, String wanted) {
+        try (InputStream in = loader.getResourceAsStream(file)) {
+            return in != null && new String(in.readAllBytes(), StandardCharsets.ISO_8859_1).contains(wanted);
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     static boolean isGames(Throwable thrown) {
