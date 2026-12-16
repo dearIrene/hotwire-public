@@ -27,6 +27,10 @@ public record CrashSection(List<Detail> details) {
             "IllegalAccessError", "InstantiationError", "ClassCircularityError", "ExceptionInInitializerError");
     private static final Pattern OWN_MIXIN = Pattern.compile("from mod (hotwire[\\w-]*)");
 
+    private static final Pattern MOD_MIXIN =
+            Pattern.compile("org\\.spongepowered\\..*\\.json:[\\w.$]+ from mod ([\\w-]+)");
+    private static final Pattern MIXED_CLASS = Pattern.compile("Mixin transformation of ([\\w.$]+) failed");
+
     private static final Pattern REFUSED_AT = Pattern.compile("VerifyError:.*?Location:\\s+([\\w/$]+)\\.",
             Pattern.DOTALL);
 
@@ -129,6 +133,19 @@ public record CrashSection(List<Detail> details) {
             return new Detail("This crash", QUESTION + "NO. " + halfMadeRefused + " " + AT_A_START
                     + ": these versions of the mods do not fit each other.");
         }
+
+        String unapplied = own.isEmpty() && mixin == null ? findModMixin(messages, MOD_MIXIN) : null;
+        if (unapplied != null) {
+            String into = findModMixin(messages, MIXED_CLASS);
+            String what = "A mixin of " + nameOf.apply(unapplied) + " could not go into "
+                    + (into == null ? "a class" : into) + " as it loaded";
+            return new Detail("This crash", switched.contains(unapplied)
+                    ? QUESTION + "YES. " + what + ", and that mod was switched this session. To tell whose bug: start"
+                            + " the game with the mod as it is now; still crashes, the mod's; does not, Hotwire's, send"
+                            + " the newest report under hotwire/reports."
+                    : QUESTION + "NO. " + what + ". " + AT_A_START + ": this version of the mod does not fit the game"
+                            + " or its other mods.");
+        }
         Set<String> touched = new TreeSet<>();
         Set<String> callers = new TreeSet<>();
         Set<String> by = new TreeSet<>();
@@ -210,6 +227,16 @@ public record CrashSection(List<Detail> details) {
 
     private static boolean isAny(Collection<String> messages, List<String> words) {
         return messages.stream().anyMatch(one -> words.stream().anyMatch(one::contains));
+    }
+
+    private static @Nullable String findModMixin(Collection<String> messages, Pattern pattern) {
+        for (String message : messages) {
+            Matcher found = pattern.matcher(message);
+            if (found.find()) {
+                return found.group(1);
+            }
+        }
+        return null;
     }
 
     private static @Nullable String findHalfMadeRefusal(Collection<String> messages) {
