@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.tree.ClassNode;
@@ -29,30 +31,61 @@ import org.spongepowered.asm.service.ISyntheticClassInfo;
 import org.spongepowered.asm.service.MixinService;
 
 public final class MixinInternals {
+    private static final Pattern NAMED_MIXIN = Pattern.compile("([\\w.-]+\\.json):([\\w.$]+) from mod ");
+
     public static @Nullable String findUnappliedOwner(Throwable thrown) {
+        IMixinInfo mixin = findUnapplied(thrown);
+        return mixin != null && mixin.getConfig().hasDecoration(FabricUtil.KEY_MOD_ID)
+                ? mixin.getConfig().getDecoration(FabricUtil.KEY_MOD_ID) : null;
+    }
+
+    public static boolean dropUnapplied(Throwable thrown) {
+        IMixinInfo mixin = findUnapplied(thrown);
+        if (mixin == null) {
+            return false;
+        }
+        Object config = mixin.getConfig();
+        Map<?, ?> targets = PrivateField.of(config.getClass(), "mixinMapping").get(config, Map.class);
+        boolean dropped = false;
+        for (Object mixins : targets.values()) {
+            dropped |= mixins instanceof List<?> list && list.remove(mixin);
+        }
+        return dropped;
+    }
+
+    private static @Nullable IMixinInfo findUnapplied(Throwable thrown) {
         for (Throwable at : Causes.list(thrown)) {
-            IMixinInfo mixin = at instanceof InvalidMixinException invalid ? invalid.getMixin() : null;
-            if (mixin != null && mixin.getConfig().hasDecoration(FabricUtil.KEY_MOD_ID)) {
-                return mixin.getConfig().getDecoration(FabricUtil.KEY_MOD_ID);
+            if (at instanceof InvalidMixinException invalid && invalid.getMixin() != null) {
+                return invalid.getMixin();
+            }
+        }
+        for (Throwable at : Causes.list(thrown)) {
+            Matcher named = NAMED_MIXIN.matcher(String.valueOf(at.getMessage()));
+            if (at.getClass().getName().startsWith("org.spongepowered.") && named.find()) {
+                return findLiveMixin(named.group(1), named.group(2));
             }
         }
         return null;
     }
 
-    public static boolean dropUnapplied(Throwable thrown) {
-        for (Throwable at : Causes.list(thrown)) {
-            IMixinInfo mixin = at instanceof InvalidMixinException invalid ? invalid.getMixin() : null;
-            if (mixin != null) {
-                Object config = mixin.getConfig();
-                Map<?, ?> targets = PrivateField.of(config.getClass(), "mixinMapping").get(config, Map.class);
-                boolean dropped = false;
-                for (Object mixins : targets.values()) {
-                    dropped |= mixins instanceof List<?> list && list.remove(mixin);
+    private static @Nullable IMixinInfo findLiveMixin(String config, String name) {
+        for (IMixinConfig live : findLiveConfigs()) {
+            if (!live.getName().equals(config)) {
+                continue;
+            }
+            Map<?, ?> targets = PrivateField.of(live.getClass(), "mixinMapping").get(live, Map.class);
+            for (Object mixins : targets.values()) {
+                if (mixins instanceof List<?> list) {
+                    for (Object one : list) {
+                        if (one instanceof IMixinInfo info && (info.getName().equals(name)
+                                || info.getClassName().endsWith("." + name))) {
+                            return info;
+                        }
+                    }
                 }
-                return dropped;
             }
         }
-        return false;
+        return null;
     }
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MixinInternals.class);
