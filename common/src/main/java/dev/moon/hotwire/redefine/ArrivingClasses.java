@@ -1,6 +1,8 @@
 package dev.moon.hotwire.redefine;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
 import java.nio.file.Path;
 import java.util.Enumeration;
@@ -74,16 +76,30 @@ public final class ArrivingClasses {
             }
             try {
                 Object codec = component.getAccessor().invoke(typeAndCodec);
-                if (codec == null) {
-                    return false;
-                }
-                String name = codec.getClass().getName();
-                int lambda = name.indexOf("$$Lambda");
-                return isArriving(lambda < 0 ? name : name.substring(0, lambda));
+                return codec != null && (isOfArriving(codec) || holdsArriving(codec));
             } catch (ReflectiveOperationException | RuntimeException e) {
                 return false;
             }
         }
         return false;
+    }
+
+    private static boolean holdsArriving(Object codec) throws IllegalAccessException {
+        for (Field field : codec.getClass().getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive() || !field.trySetAccessible()) {
+                continue;
+            }
+            Object held = field.get(codec);
+            if (held != null && isOfArriving(held)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isOfArriving(Object value) {
+        String name = value.getClass().getName();
+        int lambda = name.indexOf("$$Lambda");
+        return isArriving(lambda < 0 ? name : name.substring(0, lambda));
     }
 }
