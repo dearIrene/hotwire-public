@@ -63,6 +63,10 @@ public final class CrashBlame {
         if (CrashSection.isProven(said)) {
             return trace;
         }
+
+        if (said.contains(CrashSection.AT_A_START)) {
+            return trace;
+        }
         if (session.proof() != null) {
             return new CrashSection.Detail(trace.name(), QUESTION + "YES. " + session.proof() + "." + SEND);
         }

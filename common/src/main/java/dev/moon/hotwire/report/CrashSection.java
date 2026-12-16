@@ -27,10 +27,17 @@ public record CrashSection(List<Detail> details) {
             "IllegalAccessError", "InstantiationError", "ClassCircularityError", "ExceptionInInitializerError");
     private static final Pattern OWN_MIXIN = Pattern.compile("from mod (hotwire[\\w-]*)");
 
+    private static final Pattern REFUSED_AT = Pattern.compile("VerifyError:.*?Location:\\s+([\\w/$]+)\\.",
+            Pattern.DOTALL);
+
+    private static volatile Function<String, @Nullable String> halfMade = type -> null;
+
     private static final Pattern MISSING = Pattern.compile(
             "Missing element ResourceKey\\[([^\\]/ ]+) / ([a-z0-9_.-]+):([^\\]]+)\\]");
 
     public static final String LEFT_OUT = "leaves it out";
+
+    public static final String AT_A_START = "A start with the same mods meets the same";
 
     public record Detail(String name, String value) {
     }
@@ -59,6 +66,10 @@ public record CrashSection(List<Detail> details) {
 
     public static final String QUESTION = "Was Hotwire involved? ";
     private static final String OLDER_QUESTION = "Hotwire involved? ";
+
+    public static void findHalfMadeWith(Function<String, @Nullable String> found) {
+        halfMade = found;
+    }
 
     public static boolean isCleared(String decision) {
         return findAnswer(decision).startsWith("NO");
@@ -111,6 +122,12 @@ public record CrashSection(List<Detail> details) {
                 mixin = found.group(1);
                 break;
             }
+        }
+
+        String halfMadeRefused = mixin == null ? findHalfMadeRefusal(messages) : null;
+        if (halfMadeRefused != null) {
+            return new Detail("This crash", QUESTION + "NO. " + halfMadeRefused + " " + AT_A_START
+                    + ": these versions of the mods do not fit each other.");
         }
         Set<String> touched = new TreeSet<>();
         Set<String> callers = new TreeSet<>();
@@ -193,6 +210,18 @@ public record CrashSection(List<Detail> details) {
 
     private static boolean isAny(Collection<String> messages, List<String> words) {
         return messages.stream().anyMatch(one -> words.stream().anyMatch(one::contains));
+    }
+
+    private static @Nullable String findHalfMadeRefusal(Collection<String> messages) {
+        for (String message : messages) {
+            Matcher refused = REFUSED_AT.matcher(message);
+            String half = refused.find() ? halfMade.apply(refused.group(1)) : null;
+            if (half != null) {
+                return "The JVM refused the code of " + refused.group(1).replace('/', '.') + " where the game first"
+                        + " used it: " + half + ", and Mixin went on without it, leaving the class half made.";
+            }
+        }
+        return null;
     }
 
     private static boolean isLinkFailure(Collection<String> messages) {

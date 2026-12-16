@@ -125,7 +125,8 @@ public interface BatchRider {
                 LOGGER.trace("[Hotwire] {} links, with {} methods", type.getName(), type.getDeclaredMethods().length);
             } catch (LinkageError | RuntimeException e) {
                 found.add(Type.getInternalName(type));
-                LOGGER.info("[Hotwire] {} cannot link, so it never runs: {}", type.getName(), e.toString());
+                LOGGER.info("[Hotwire] {} cannot link as it was made, so any use of it throws: {}", type.getName(),
+                        e.toString());
             }
         }
         return found;
