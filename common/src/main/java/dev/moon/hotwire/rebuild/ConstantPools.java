@@ -88,33 +88,23 @@ public final class ConstantPools {
             Object access = Class.forName("jdk.internal.access.SharedSecrets").getMethod("getJavaLangAccess")
                     .invoke(null);
             MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(pool, MethodHandles.lookup());
-            MethodType read = MethodType.methodType(void.class, Object.class, int.class);
             MethodType marks = MethodType.methodType(Object.class, Object.class);
             return new ConstantPools(access,
                     MethodHandles.lookup().findVirtual(accessType, "getConstantPool", MethodType.methodType(pool,
                             Class.class)).asType(MethodType.methodType(Object.class, Object.class, Class.class)),
-                    lookup.findGetter(pool, "constantPoolOop", Object.class)
-                            .asType(MethodType.methodType(Object.class, Object.class)),
-                    lookup.findVirtual(pool, "getSize0", MethodType.methodType(int.class, Object.class))
-                            .asType(MethodType.methodType(int.class, Object.class, Object.class)),
-                    lookup.findVirtual(pool, "getTagAt0", read.changeReturnType(byte.class))
-                            .asType(MethodType.methodType(byte.class, Object.class, Object.class, int.class)),
-                    lookup.findVirtual(pool, "getClassRefIndexAt0", read.changeReturnType(int.class))
-                            .asType(MethodType.methodType(int.class, Object.class, Object.class, int.class)),
-                    lookup.findVirtual(pool, "getMemberRefInfoAt0", read.changeReturnType(String[].class))
-                            .asType(MethodType.methodType(String[].class, Object.class, Object.class, int.class)),
-                    lookup.findVirtual(pool, "getUTF8At0", read.changeReturnType(String.class))
-                            .asType(MethodType.methodType(String.class, Object.class, Object.class, int.class)),
+                    findOop(lookup, pool),
+                    findRead(lookup, pool, "getSize0", int.class, false),
+                    findRead(lookup, pool, "getTagAt0", byte.class, true),
+                    findRead(lookup, pool, "getClassRefIndexAt0", int.class, true),
+                    findRead(lookup, pool, "getMemberRefInfoAt0", String[].class, true),
+                    findRead(lookup, pool, "getUTF8At0", String.class, true),
                     MethodHandles.privateLookupIn(Method.class, MethodHandles.lookup())
                             .findGetter(Method.class, "annotations", byte[].class).asType(marks),
                     MethodHandles.privateLookupIn(Field.class, MethodHandles.lookup())
                             .findGetter(Field.class, "annotations", byte[].class).asType(marks),
-                    findOrNull(lookup, pool, "getNameAndTypeRefIndexAt0", read.changeReturnType(int.class),
-                            int.class),
-                    findOrNull(lookup, pool, "getNameAndTypeRefInfoAt0", read.changeReturnType(String[].class),
-                            String[].class),
-                    findOrNull(lookup, pool, "getClassAtIfLoaded0", read.changeReturnType(Class.class),
-                            Class.class));
+                    findOrNull(lookup, pool, "getNameAndTypeRefIndexAt0", int.class),
+                    findOrNull(lookup, pool, "getNameAndTypeRefInfoAt0", String[].class),
+                    findOrNull(lookup, pool, "getClassAtIfLoaded0", Class.class));
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOGGER.error("[Hotwire] the JDK will not show classes' constant pools: {}", new Telemetry.Plain(
                     e + " (" + System.getProperty("java.vm.name") + " " + System.getProperty("java.vm.version")
@@ -124,12 +114,34 @@ public final class ConstantPools {
     }
 
     private static @Nullable MethodHandle findOrNull(MethodHandles.Lookup lookup, Class<?> pool, String name,
-            MethodType type, Class<?> answer) {
+            Class<?> answer) {
         try {
-            return lookup.findVirtual(pool, name, type).asType(MethodType.methodType(answer, Object.class,
-                    Object.class, int.class));
+            return findRead(lookup, pool, name, answer, true);
         } catch (ReflectiveOperationException | RuntimeException e) {
             return null;
+        }
+    }
+
+    private static MethodHandle findOop(MethodHandles.Lookup lookup, Class<?> pool) throws IllegalAccessException {
+        try {
+            return lookup.findGetter(pool, "constantPoolOop", Object.class)
+                    .asType(MethodType.methodType(Object.class, Object.class));
+        } catch (NoSuchFieldException none) {
+            return MethodHandles.identity(Object.class);
+        }
+    }
+
+    private static MethodHandle findRead(MethodHandles.Lookup lookup, Class<?> pool, String name, Class<?> answer,
+            boolean indexed) throws ReflectiveOperationException {
+        MethodType wanted = indexed ? MethodType.methodType(answer, Object.class, Object.class, int.class)
+                : MethodType.methodType(answer, Object.class, Object.class);
+        try {
+            return lookup.findVirtual(pool, name, indexed ? MethodType.methodType(answer, Object.class, int.class)
+                    : MethodType.methodType(answer, Object.class)).asType(wanted);
+        } catch (NoSuchMethodException older) {
+            MethodHandle now = lookup.findVirtual(pool, name, indexed ? MethodType.methodType(answer, int.class)
+                    : MethodType.methodType(answer));
+            return MethodHandles.dropArguments(now, 1, Object.class).asType(wanted);
         }
     }
 
