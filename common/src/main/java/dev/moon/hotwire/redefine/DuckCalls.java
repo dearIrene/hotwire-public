@@ -268,7 +268,7 @@ final class DuckCalls {
                 return found;
             }
 
-            if (Linker.hasOwn(at, method, type)) {
+            if (Linker.hasOwn(at, method, type) && !at.getModule().isNamed()) {
                 return MethodHandles.privateLookupIn(at, MethodHandles.lookup()).findVirtual(at, method, type);
             }
         }
