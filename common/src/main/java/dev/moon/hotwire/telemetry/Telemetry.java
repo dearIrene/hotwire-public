@@ -709,7 +709,8 @@ public final class Telemetry {
 
     static boolean isPipelineFailure(@Nullable Throwable thrown) {
         for (Throwable at = thrown; at != null; at = at.getCause()) {
-            if (String.valueOf(at.getMessage()).startsWith("Failed to load required")) {
+            String said = String.valueOf(at.getMessage());
+            if (said.startsWith("Failed to load required") || said.endsWith("font failed to load")) {
                 return true;
             }
         }

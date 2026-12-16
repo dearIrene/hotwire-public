@@ -108,7 +108,8 @@ public final class LoggedFaults extends AbstractFilter {
         try {
             String name = logger.getName();
             if (name.startsWith("net.minecraft.client.renderer.ShaderManager") || name.startsWith("com.mojang.blaze3d.")
-                    || name.startsWith("com.mojang.renderpearl.")) {
+                    || name.startsWith("com.mojang.renderpearl.")
+                    || name.startsWith("net.minecraft.client.gui.font.")) {
                 Telemetry.noteGraphicsWords(readWords(words) + (thrown == null ? "" : " (" + thrown + ")"));
             }
         } catch (RuntimeException | LinkageError e) {
