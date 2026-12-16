@@ -170,7 +170,7 @@ public final class ClassSplit {
                 addedMethods.put(method.name + method.desc, method);
             }
         }
-        Set<String> ducks = DuckParents.close(mixed.interfaces, running.interfaces, classBytes);
+        Set<String> ducks = DuckParents.close(mixed.interfaces, running.interfaces, running.superName, classBytes);
         DuckFields.reach(mixed, ducks, classBytes);
         Set<String> allDucks = new HashSet<>(Linker.getDucks());
         allDucks.addAll(ducks);
