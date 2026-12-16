@@ -790,18 +790,7 @@ public final class ModSwitcher {
         return new RebuildException(said, e).withBlamed(e.getBlamedClasses()).withNotFitting(notFitting);
     }
 
-    private RebuildException tellClash(RebuildException e, SwitchPlan plan) {
-        if (!e.getNotFitting().isEmpty()) {
-            return e;
-        }
-
-        for (Throwable at = e; at != null; at = at.getCause()) {
-            Matcher absent = NO_TARGET.matcher(String.valueOf(at.getMessage()));
-            if (absent.find()) {
-                return new RebuildException(Lang.get("hotwire.switch.no_target"), e)
-                        .withBlamed(e.getBlamedClasses());
-            }
-        }
+    private List<String> findClashing(RebuildException e, SwitchPlan plan) {
         for (Throwable at = e; at != null; at = at.getCause()) {
             Matcher refused = MIX_REFUSED.matcher(String.valueOf(at.getMessage()));
             if (refused.find()) {
@@ -815,13 +804,29 @@ public final class ModSwitcher {
                             .filter(plan.order()::contains).toList();
                     others = own.size() < 2 ? List.of() : own.stream().filter(id -> !id.equals(asked)).toList();
                 }
-                if (others.isEmpty()) {
-                    return e;
-                }
-                String said = Lang.get("hotwire.switch.clash",
-                        others.stream().map(this::nameOf).collect(Collectors.joining(", ")));
-                return new RebuildException(said, e).withBlamed(e.getBlamedClasses());
+                return others;
             }
+        }
+        return List.of();
+    }
+
+    private RebuildException tellClash(RebuildException e, SwitchPlan plan) {
+        if (!e.getNotFitting().isEmpty()) {
+            return e;
+        }
+
+        for (Throwable at = e; at != null; at = at.getCause()) {
+            Matcher absent = NO_TARGET.matcher(String.valueOf(at.getMessage()));
+            if (absent.find()) {
+                return new RebuildException(Lang.get("hotwire.switch.no_target"), e)
+                        .withBlamed(e.getBlamedClasses());
+            }
+        }
+        List<String> others = this.findClashing(e, plan);
+        if (!others.isEmpty()) {
+            String said = Lang.get("hotwire.switch.clash",
+                    others.stream().map(this::nameOf).collect(Collectors.joining(", ")));
+            return new RebuildException(said, e).withBlamed(e.getBlamedClasses());
         }
         return e;
     }
@@ -1029,6 +1034,9 @@ public final class ModSwitcher {
                 LOGGER.info("[Hotwire] Switching {} {} failed and nothing changed: a mod there needs a newer Fabric"
                         + " Loader than this game runs, whose MixinExtras cannot read its mixins ({})",
                         goingOff ? "off" : "on", plan.order(), e.getMessage());
+            } else if (!goingOff && e.getNotFitting().isEmpty() && !this.findClashing(e, plan).isEmpty()) {
+                LOGGER.info("[Hotwire] Switching on {} failed and nothing changed: it clashes with {}, as it would at"
+                        + " a start ({})", plan.order(), this.findClashing(e, plan), e.getMessage());
             } else if (CloseGuard.isBegun()) {
                 LOGGER.info("[Hotwire] Switching {} {} failed and nothing changed: the game was closing ({})",
                         goingOff ? "off" : "on", plan.order(), e.getMessage());
