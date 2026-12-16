@@ -189,6 +189,7 @@ public final class InitHookRuns {
         }));
         int failed = 0;
         for (Class<?> type : order) {
+            failed += run(type, Objects.requireNonNull(hooked.get(type)), List.of(), false, true);
             failed += ChangedStatics.run(type, Objects.requireNonNull(hooked.get(type)).statics(),
                     InitHookReplay.getStatics());
         }
@@ -437,7 +438,8 @@ public final class InitHookRuns {
 
     private static int run(Class<?> type, Due due, List<Object> objects, boolean onObjects, boolean early) {
         String name = Type.getInternalName(type);
-        Set<String> keys = early ? due.earlyOnObjects() : onObjects ? due.onObjects() : due.onClass();
+        Set<String> keys = early ? (onObjects ? due.earlyOnObjects() : due.earlyOnClass())
+                : onObjects ? due.onObjects() : due.onClass();
         if (onObjects && !early && !due.missed().isEmpty() && !objects.isEmpty()) {
             List<Object> without = new ArrayList<>();
             for (Object one : objects) {
@@ -507,7 +509,7 @@ public final class InitHookRuns {
                 return 0;
             } else {
                 MethodHandleProxies.asInterfaceInstance(Runnable.class, side.findStatic(side.lookupClass(),
-                        InitHookReplay.ON_CLASS,
+                        early ? InitHookReplay.EARLY_ON_CLASS : InitHookReplay.ON_CLASS,
                         MethodType.methodType(void.class))).run();
             }
             keys.forEach(key -> InitHookReplay.RUN.add(name + " " + key));

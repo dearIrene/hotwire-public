@@ -228,6 +228,7 @@ final class LiveObjects {
         hooked.forEach((type, due) -> due.statics().forEach((name, hook) -> {
             if (entries.contains(type.getName() + "." + name)) {
                 makers.add(hook);
+                makers.addAll(due.earlyOnClass());
                 makers.addAll(due.onClass());
             }
         }));

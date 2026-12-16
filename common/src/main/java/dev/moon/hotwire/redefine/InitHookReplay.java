@@ -49,6 +49,7 @@ public final class InitHookReplay {
 
     static final String EARLY_ON_OBJECTS = "hotwire$passedHooksBeforeStart";
     static final String LATE_ON_CLASS = "hotwire$passedStaticLoadHooks";
+    static final String EARLY_ON_CLASS = "hotwire$passedStaticHooksFirst";
     private static final String CALLBACK = "org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
 
     static final Set<String> RUN = ConcurrentHashMap.newKeySet();
@@ -61,8 +62,9 @@ public final class InitHookReplay {
 
     public record Due(Set<String> onObjects, Set<String> onClass, Map<String, String> statics, List<String> missed,
             Set<String> unset, Set<String> caughtUp, Set<String> lateOnObjects, Set<String> lateOnClass,
-            Set<String> succeeding, Set<String> earlyOnObjects, Set<String> builtWith) {
+            Set<String> succeeding, Set<String> earlyOnObjects, Set<String> builtWith, Set<String> earlyOnClass) {
         public Due {
+            earlyOnClass = Set.copyOf(earlyOnClass);
             builtWith = Set.copyOf(builtWith);
             earlyOnObjects = Set.copyOf(earlyOnObjects);
             succeeding = Set.copyOf(succeeding);
@@ -79,7 +81,7 @@ public final class InitHookReplay {
         public Due(Set<String> onObjects, Set<String> onClass, Map<String, String> statics, List<String> missed,
                 Set<String> unset, Set<String> caughtUp) {
             this(onObjects, onClass, statics, missed, unset, caughtUp, Set.of(), Set.of(), Set.of(), Set.of(),
-                    Set.of());
+                    Set.of(), Set.of());
         }
     }
 
@@ -129,7 +131,7 @@ public final class InitHookReplay {
             return gained;
         }
         hooked.forEach((name, due) -> {
-            for (Set<String> keys : List.of(due.onClass(), due.lateOnClass())) {
+            for (Set<String> keys : List.of(due.earlyOnClass(), due.onClass(), due.lateOnClass())) {
                 for (String key : keys) {
                     int at = key.indexOf('$');
                     if (at > 0 && updating.contains(key.substring(0, at))) {
@@ -209,6 +211,9 @@ public final class InitHookReplay {
         InsnList earlyOnObjects = new InsnList();
         Set<String> earlyObjectKeys = new LinkedHashSet<>();
 
+        InsnList earlyOnClass = new InsnList();
+        Set<String> earlyClassKeys = new LinkedHashSet<>();
+
         Set<String> late = new HashSet<>(Games.getNow().getLoadFinishedMethods(name));
         late.addAll(joins);
         List<String> missed = new ArrayList<>();
@@ -280,6 +285,9 @@ public final class InitHookReplay {
                 earlyOnObjects.add(invocation);
                 earlyObjectKeys.add(key);
                 caughtUp.addAll(ConstructedFields.findReliedSetBy(mixed, site.call().name, site.call().desc));
+            } else if (!onObject && isBeforeOwnStatics(now, site)) {
+                earlyOnClass.add(invocation);
+                earlyClassKeys.add(key);
             } else {
                 (onObject ? onObjects : onClass).add(invocation);
                 (onObject ? objectKeys : classKeys).add(key);
@@ -325,7 +333,8 @@ public final class InitHookReplay {
             missed.add(name + "'s constructors built them from the old " + field);
         });
         if (objectKeys.isEmpty() && classKeys.isEmpty() && lateObjectKeys.isEmpty() && lateClassKeys.isEmpty()
-                && earlyObjectKeys.isEmpty() && recomputed.isEmpty() && missed.isEmpty()) {
+                && earlyObjectKeys.isEmpty() && earlyClassKeys.isEmpty() && recomputed.isEmpty()
+                && missed.isEmpty()) {
             return new Addition(mixed, null);
         }
         classKeys.addAll(recomputed.isEmpty() ? Set.of() : values);
@@ -347,10 +356,14 @@ public final class InitHookReplay {
             now.methods.add(makeMethod(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, LATE_ON_CLASS,
                     lateOnClass));
         }
+        if (!earlyClassKeys.isEmpty()) {
+            now.methods.add(makeMethod(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC,
+                    EARLY_ON_CLASS, earlyOnClass));
+        }
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         now.accept(writer);
         return new Addition(writer.toByteArray(), new Due(objectKeys, classKeys, recomputed, missed, unset, caughtUp,
-                lateObjectKeys, lateClassKeys, succeeding, earlyObjectKeys, builtWith));
+                lateObjectKeys, lateClassKeys, succeeding, earlyObjectKeys, builtWith, earlyClassKeys));
     }
 
     static boolean isGameClass(String name) {
@@ -513,6 +526,24 @@ public final class InitHookReplay {
             }
         }
         return Integer.MAX_VALUE;
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private static boolean isBeforeOwnStatics(ClassNode node, Site site) {
+        MethodNode moment = site.moment().equals("<clinit>") ? findMethodOf(node, site.call()) : null;
+        if (moment == null) {
+            return false;
+        }
+        for (AbstractInsnNode insn : moment.instructions) {
+            if (insn == site.call()) {
+                return true;
+            }
+            if (insn instanceof FieldInsnNode put && put.getOpcode() == Opcodes.PUTSTATIC
+                    && put.owner.equals(node.name)) {
+                return false;
+            }
+        }
+        return false;
     }
 
     @SuppressWarnings("ReferenceEquality")
