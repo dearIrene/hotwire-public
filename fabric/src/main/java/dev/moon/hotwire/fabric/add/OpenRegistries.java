@@ -4,6 +4,8 @@ import dev.moon.hotwire.fabric.mixin.core.core.HolderReferenceInvoker;
 import dev.moon.hotwire.fabric.mixin.core.core.MappedRegistryAccessor;
 import dev.moon.hotwire.fabric.registration.InternedKeys;
 import dev.moon.hotwire.fabric.version.RegistryBands;
+import dev.moon.hotwire.ui.Lang;
+import dev.moon.hotwire.ui.notices.Notices;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -131,14 +133,16 @@ public final class OpenRegistries implements AutoCloseable {
     }
 
     private void freezeAgain(List<String> grew) {
+        List<String> untaken = new ArrayList<>();
         for (MappedRegistry<?> registry : this.opened) {
             MappedRegistryAccessor access = (MappedRegistryAccessor) registry;
 
             Map<Object, Object> unregistered = access.hotwire$getUnregisteredIntrusiveHolders();
             if (unregistered != null && !unregistered.isEmpty()) {
-                LOGGER.warn("[Hotwire] {} entries of {} were made and never registered: {}", unregistered.size(),
+                LOGGER.info("[Hotwire] {} entries of {} were made and never registered: {}", unregistered.size(),
                         nameOf(registry), unregistered.keySet().stream().map(made -> made.getClass().getName())
                                 .distinct().limit(8).toList());
+                untaken.add(String.valueOf(nameOf(registry)));
             }
             if (isIntrusive(registry)) {
                 access.hotwire$setUnregisteredIntrusiveHolders(null);
@@ -150,6 +154,9 @@ public final class OpenRegistries implements AutoCloseable {
                 bindNoTags(registry);
                 joinRemapCopy(registry);
             }
+        }
+        if (!untaken.isEmpty()) {
+            Notices.show("Hotwire", Lang.get("hotwire.add.heads_up", String.join(", ", untaken)));
         }
     }
 
