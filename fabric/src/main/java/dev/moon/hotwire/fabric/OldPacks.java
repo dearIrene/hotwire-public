@@ -33,13 +33,15 @@ public final class OldPacks {
         this.last = reload;
     }
 
-    public void close(Runnable close) {
+    public boolean isClosedNow(Runnable close) {
         ReloadInstance reload = this.last;
         if (reload == null || (reload.done().isDone() && !reload.done().isCompletedExceptionally())) {
-            close.run();
-            return;
+            return true;
         }
+        LOGGER.info("[Hotwire] the packs of the last reload close once its tasks have ended ({})",
+                reload.done().isDone() ? "it failed" : "it still runs");
         this.waiting.add(new Closing(reload, close));
+        return false;
     }
 
     void tick() {
@@ -60,6 +62,8 @@ public final class OldPacks {
         }
         try {
             one.close.run();
+            LOGGER.info("[Hotwire] the packs of an earlier reload closed {} ms after the next began{}",
+                    (System.nanoTime() - one.until + MOST_NANOS) / 1_000_000, settled ? "" : ", its tasks never ended");
         } catch (RuntimeException e) {
             LOGGER.warn("[Hotwire] the packs of an earlier reload did not close", e);
         }

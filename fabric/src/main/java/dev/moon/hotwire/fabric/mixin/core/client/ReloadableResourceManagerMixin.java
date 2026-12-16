@@ -1,7 +1,6 @@
 package dev.moon.hotwire.fabric.mixin.core.client;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.registration.ClassAges;
 import net.minecraft.server.packs.resources.CloseableResourceManager;
@@ -23,9 +22,9 @@ public abstract class ReloadableResourceManagerMixin {
         cir.getReturnValue().done().whenComplete((done, thrown) -> ClassAges.onReloadEnded());
     }
 
-    @WrapOperation(method = "createReload", at = @At(value = "INVOKE",
+    @WrapWithCondition(method = "createReload", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/packs/resources/CloseableResourceManager;close()V"))
-    private void hotwire$closeWhenSettled(CloseableResourceManager old, Operation<Void> close) {
-        GameParts.getOngoingReload().getOldPacks().close(() -> close.call(old));
+    private boolean hotwire$closesNow(CloseableResourceManager old) {
+        return GameParts.getOngoingReload().getOldPacks().isClosedNow(old::close);
     }
 }
