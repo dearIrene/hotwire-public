@@ -487,6 +487,9 @@ public final class Telemetry {
     static boolean isDiskFull(@Nullable Throwable thrown, Object @Nullable [] values, long room) {
         boolean written = false;
         for (Throwable at = thrown; at != null; at = at.getCause()) {
+            if (at instanceof IOException && isNoRoomSaid(String.valueOf(at.getMessage()))) {
+                return true;
+            }
             written |= at instanceof IOException;
         }
         if (!written) {
@@ -515,6 +518,11 @@ public final class Telemetry {
             }
         }
         return false;
+    }
+
+    private static boolean isNoRoomSaid(String message) {
+        return message.contains("No space left on device") || message.contains("not enough space on the disk")
+                || message.contains("Disk quota exceeded");
     }
 
     private static boolean isNothingChanged() {
