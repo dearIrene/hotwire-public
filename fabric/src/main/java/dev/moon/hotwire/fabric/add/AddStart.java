@@ -105,10 +105,11 @@ final class AddStart {
                 return;
             }
             Throwable failed = null;
-            LifecycleListeners.prepareStart(ids);
-
-            AddedWords.addFor(ids);
             try {
+                LifecycleListeners.prepareStart(ids);
+
+                AddedWords.addFor(ids);
+
                 for (Runnable start : preLaunch) {
                     PixelState.runAsAtStart(start);
                     HoldFrame.drawIfDue();
@@ -155,9 +156,13 @@ final class AddStart {
             } catch (RuntimeException | Error e) {
                 failed = e;
             } finally {
-                configs.close();
-                registries.close();
+                try {
+                    registries.close();
+                } catch (RuntimeException | Error e) {
+                    failed = failed != null ? failed : e;
+                }
                 libraries.close();
+                configs.close();
                 grew.addAll(registries.getGrown());
             }
             if (failed == null) {

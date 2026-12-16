@@ -74,13 +74,14 @@ public final class OpenRegistries implements AutoCloseable {
         for (Registry<?> registry : all) {
             if (registry instanceof MappedRegistry<?> mapped && ((MappedRegistryAccessor) mapped).hotwire$isFrozen()) {
                 MappedRegistryAccessor access = (MappedRegistryAccessor) mapped;
+
+                ((HeldRegistry) mapped).hotwire$setHeld(true);
                 access.hotwire$setFrozen(false);
                 open.sizes.put(mapped, mapped.size());
                 if (isIntrusive(mapped) && access.hotwire$getUnregisteredIntrusiveHolders() == null) {
                     access.hotwire$setUnregisteredIntrusiveHolders(new IdentityHashMap<>());
                 }
                 open.opened.add(mapped);
-                ((HeldRegistry) mapped).hotwire$setHeld(true);
             }
         }
         LOGGER.debug("[Hotwire] {} of {} registries opened", open.opened.size(), all.size());
@@ -99,6 +100,37 @@ public final class OpenRegistries implements AutoCloseable {
             last = depth == 0;
         }
         List<String> grew = new ArrayList<>();
+        try {
+            this.freezeAgain(grew);
+        } finally {
+            for (MappedRegistry<?> registry : this.opened) {
+                MappedRegistryAccessor access = (MappedRegistryAccessor) registry;
+                if (isIntrusive(registry)) {
+                    access.hotwire$setUnregisteredIntrusiveHolders(null);
+                }
+                access.hotwire$setFrozen(true);
+                ((HeldRegistry) registry).hotwire$setHeld(false);
+            }
+        }
+
+        List<Registry<?>> now = new ArrayList<>();
+        if (last) {
+            findRoots().forEach(root -> root.forEach(now::add));
+        }
+        for (Registry<?> registry : now) {
+            if (registry instanceof MappedRegistry<?> made && !this.sizes.containsKey(made)
+                    && !((MappedRegistryAccessor) made).hotwire$isFrozen()) {
+                ((MappedRegistryAccessor) made).hotwire$setFrozen(true);
+                bindNoRegistryTags(made);
+                grew.add(nameOf(made) + " (new)");
+            }
+        }
+        LOGGER.info("[Hotwire] registries closed again; a late mod's entries went into {}",
+                grew.isEmpty() ? "none" : String.join(", ", grew));
+        this.grew = List.copyOf(grew);
+    }
+
+    private void freezeAgain(List<String> grew) {
         for (MappedRegistry<?> registry : this.opened) {
             MappedRegistryAccessor access = (MappedRegistryAccessor) registry;
 
@@ -119,24 +151,6 @@ public final class OpenRegistries implements AutoCloseable {
                 joinRemapCopy(registry);
             }
         }
-
-        this.opened.forEach(registry -> ((HeldRegistry) registry).hotwire$setHeld(false));
-
-        List<Registry<?>> now = new ArrayList<>();
-        if (last) {
-            findRoots().forEach(root -> root.forEach(now::add));
-        }
-        for (Registry<?> registry : now) {
-            if (registry instanceof MappedRegistry<?> made && !this.sizes.containsKey(made)
-                    && !((MappedRegistryAccessor) made).hotwire$isFrozen()) {
-                ((MappedRegistryAccessor) made).hotwire$setFrozen(true);
-                bindNoRegistryTags(made);
-                grew.add(nameOf(made) + " (new)");
-            }
-        }
-        LOGGER.info("[Hotwire] registries closed again; a late mod's entries went into {}",
-                grew.isEmpty() ? "none" : String.join(", ", grew));
-        this.grew = List.copyOf(grew);
     }
 
     @SuppressWarnings("unchecked")
