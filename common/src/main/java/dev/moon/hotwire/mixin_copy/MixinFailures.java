@@ -14,8 +14,9 @@ public final class MixinFailures {
         for (Throwable at = failure; at != null; at = at.getCause()) {
             String target = findMissingTarget(at.getMessage());
             if (target != null) {
+                boolean game = target.startsWith("net.minecraft.") || target.startsWith("com.mojang.");
                 return "it changes " + target + ", which this game doesn't have. It was made for another version"
-                        + " of the mod that has that class";
+                        + (game ? " of the game" : " of the mod that has that class");
             }
         }
         return String.valueOf(failure.getMessage());
