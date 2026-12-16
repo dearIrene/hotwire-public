@@ -50,8 +50,10 @@ public final class RegistryCheck {
         }
         if (count > 0) {
             this.told = true;
+
             LOGGER.error("[Hotwire] after the switch of {}, {} of the registries' entries are gone, by namespace"
-                    + " {}: {}", switched, count, byNamespace, gone);
+                    + " {}: {}", switched, count, byNamespace.entrySet().stream()
+                    .map(one -> one.getKey() + " " + one.getValue()).toList(), gone);
         }
     }
 }

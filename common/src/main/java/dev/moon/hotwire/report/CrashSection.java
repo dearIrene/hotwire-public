@@ -143,8 +143,8 @@ public record CrashSection(List<Detail> details) {
                     ? QUESTION + "YES. " + what + ", and that mod was switched this session. To tell whose bug: start"
                             + " the game with the mod as it is now; still crashes, the mod's; does not, Hotwire's, send"
                             + " the newest report under hotwire/reports."
-                    : QUESTION + "NO. " + what + ". " + AT_A_START + ": this version of the mod does not fit the game"
-                            + " or its other mods.");
+                    : QUESTION + "NO. " + what + ": this version of the mod does not fit the game or its other mods,"
+                            + " and a start with them meets the same; a pack without it " + LEFT_OUT + ".");
         }
         Set<String> touched = new TreeSet<>();
         Set<String> callers = new TreeSet<>();

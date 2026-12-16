@@ -60,8 +60,11 @@ public final class MixinInternals {
             }
         }
         for (Throwable at : Causes.list(thrown)) {
+            if (!at.getClass().getName().startsWith("org.spongepowered.")) {
+                continue;
+            }
             Matcher named = NAMED_MIXIN.matcher(String.valueOf(at.getMessage()));
-            if (at.getClass().getName().startsWith("org.spongepowered.") && named.find()) {
+            if (named.find()) {
                 return findLiveMixin(named.group(1), named.group(2));
             }
         }
@@ -69,20 +72,30 @@ public final class MixinInternals {
     }
 
     private static @Nullable IMixinInfo findLiveMixin(String config, String name) {
-        for (IMixinConfig live : findLiveConfigs()) {
-            if (!live.getName().equals(config)) {
-                continue;
-            }
-            Map<?, ?> targets = PrivateField.of(live.getClass(), "mixinMapping").get(live, Map.class);
-            for (Object mixins : targets.values()) {
-                if (mixins instanceof List<?> list) {
-                    for (Object one : list) {
-                        if (one instanceof IMixinInfo info && (info.getName().equals(name)
-                                || info.getClassName().endsWith("." + name))) {
-                            return info;
-                        }
+        try {
+            for (IMixinConfig live : findLiveConfigs()) {
+                if (!live.getName().equals(config)) {
+                    continue;
+                }
+                Map<?, ?> targets = PrivateField.of(live.getClass(), "mixinMapping").get(live, Map.class);
+                for (Object mixins : targets.values()) {
+                    IMixinInfo found = mixins instanceof List<?> list ? findNamed(list, name) : null;
+                    if (found != null) {
+                        return found;
                     }
                 }
+            }
+        } catch (RuntimeException e) {
+            LOGGER.warn("[Hotwire] the mixin {} of {} could not be looked for in the game's Mixin", name, config, e);
+        }
+        return null;
+    }
+
+    private static @Nullable IMixinInfo findNamed(List<?> mixins, String name) {
+        for (Object one : mixins) {
+            if (one instanceof IMixinInfo info && (info.getName().equals(name)
+                    || info.getClassName().endsWith("." + name))) {
+                return info;
             }
         }
         return null;

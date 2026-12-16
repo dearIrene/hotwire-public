@@ -1,6 +1,5 @@
 package dev.moon.hotwire.fabric.store;
 
-import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.modrinth.Downloads;
@@ -8,6 +7,7 @@ import dev.moon.hotwire.modrinth.ModrinthClient;
 import dev.moon.hotwire.modrinth.StoreModel;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.redefine.TripwireSites;
+import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.ui.Lang;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -258,14 +258,17 @@ public final class PackFolders implements StoreModel.Packs {
 
     static @Nullable Class<?> findIris() {
         String mod = TripwireSites.findModOfClass("net/irisshaders/iris/Iris");
-        if (LoaderModList.isHidden("iris") || (mod != null && Tripwire.isWatched(mod))) {
+        if (mod != null && Tripwire.isWatched(mod)) {
             return null;
         }
+        Class<?> iris;
         try {
-            return Class.forName("net.irisshaders.iris.Iris", false, PackFolders.class.getClassLoader());
+            iris = Class.forName("net.irisshaders.iris.Iris", false, PackFolders.class.getClassLoader());
         } catch (ClassNotFoundException | LinkageError e) {
             return null;
         }
+        String added = mod == null ? Owners.findModOf(iris) : null;
+        return added != null && Tripwire.isWatched(added) ? null : iris;
     }
 
     static @Nullable Object findIrisConfig() throws ReflectiveOperationException {
