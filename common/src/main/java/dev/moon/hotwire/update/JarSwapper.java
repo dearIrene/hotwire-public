@@ -127,10 +127,17 @@ public final class JarSwapper {
             Path staged = Path.of(entry.stagedJar());
             Path running = findRunning(entry, mods);
             boolean gone = !Files.exists(staged);
+
+            boolean replaced = !gone && running == null && !entry.runningJar().isEmpty();
             boolean done = !gone && running != null && FileHashes.findSha256(running).equals(entry.stagedSha256());
-            if (gone || done) {
-                print(entry.name() + " " + entry.toVersion() + " leaves the queue: " + (gone
-                        ? "its new jar is gone (" + staged + ")" : "the mods folder has it already"));
+            if (gone || replaced || done) {
+                String why = "the mods folder has it already";
+                if (gone) {
+                    why = "its new jar is gone (" + staged + ")";
+                } else if (replaced) {
+                    why = "the jar it was to replace (" + entry.runningJar() + ") is no longer in the mods folder";
+                }
+                print(entry.name() + " " + entry.toVersion() + " leaves the queue: " + why);
             } else {
                 still.add(entry);
             }
