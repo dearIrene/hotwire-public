@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.Locale;
 
 public final class AtomicFiles {
     private static final Logger LOGGER = LoggerFactory.getLogger(AtomicFiles.class);
@@ -105,9 +106,10 @@ public final class AtomicFiles {
                         throw e;
                     }
                     if (tries == MOVE_TRIES) {
-                        LOGGER.warn("[Hotwire] {} was held by another program through {} tries over {} ms ({})",
-                                file.getFileName(), MOVE_TRIES, MOVE_WAIT_MILLIS * ((1 << (MOVE_TRIES - 1)) - 1),
-                                e.getClass().getSimpleName());
+                        LOGGER.warn("[Hotwire] {} was held by another program through {} tries over {} ms ({}): a {}"
+                                + " file", file.getFileName(), MOVE_TRIES,
+                                MOVE_WAIT_MILLIS * ((1 << (MOVE_TRIES - 1)) - 1), e.getClass().getSimpleName(),
+                                findKind(file));
                         throw e;
                     }
                 }
@@ -123,6 +125,17 @@ public final class AtomicFiles {
                 Thread.currentThread().interrupt();
             }
         }
+    }
+
+    static String findKind(Path file) {
+        String path = file.toString().replace('\\', '/').toLowerCase(Locale.ROOT);
+        if (path.endsWith(".jar") || path.contains(".jar.")) {
+            return "jar";
+        }
+        if (path.contains("/hotwire/")) {
+            return path.contains("/config/") ? "config" : "state";
+        }
+        return path.contains("/config/") || path.endsWith("options.txt") ? "config" : "game";
     }
 
     public static void writeString(Path file, String text) throws IOException {
