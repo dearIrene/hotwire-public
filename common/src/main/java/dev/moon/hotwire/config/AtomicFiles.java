@@ -68,7 +68,7 @@ public final class AtomicFiles {
     }
 
     public static Path rename(Path file, Path renamed) throws IOException {
-        return retried(file, () -> Files.move(file, renamed));
+        return retried(file, () -> Files.move(file, renamed), true);
     }
 
     public static List<String> readAllLines(Path file) throws IOException {
@@ -96,6 +96,10 @@ public final class AtomicFiles {
     }
 
     private static <T> T retried(Path file, Move<T> move) throws IOException {
+        return retried(file, move, false);
+    }
+
+    private static <T> T retried(Path file, Move<T> move, boolean answered) throws IOException {
         boolean interrupted = Thread.interrupted();
         try {
             for (int tries = 1; ; tries++) {
@@ -106,10 +110,16 @@ public final class AtomicFiles {
                         throw e;
                     }
                     if (tries == MOVE_TRIES) {
-                        LOGGER.warn("[Hotwire] {} was held by another program through {} tries over {} ms ({}): a {}"
-                                + " file", file.getFileName(), MOVE_TRIES,
+                        String said = "[Hotwire] {} was held by another program through {} tries over {} ms ({}): a {}"
+                                + " file";
+                        Object[] told = {file.getFileName(), MOVE_TRIES,
                                 MOVE_WAIT_MILLIS * ((1 << (MOVE_TRIES - 1)) - 1), e.getClass().getSimpleName(),
-                                findKind(file));
+                                findKind(file)};
+                        if (answered) {
+                            LOGGER.info(said, told);
+                        } else {
+                            LOGGER.warn(said, told);
+                        }
                         throw e;
                     }
                 }
