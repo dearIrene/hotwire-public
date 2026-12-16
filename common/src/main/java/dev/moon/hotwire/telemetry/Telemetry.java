@@ -1,11 +1,14 @@
 package dev.moon.hotwire.telemetry;
 
+import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.net.http.HttpTimeoutException;
 import java.nio.channels.UnresolvedAddressException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -412,6 +415,31 @@ public final class Telemetry {
         return false;
     }
 
+    static boolean isDiskFull(@Nullable Throwable thrown, Object @Nullable [] values, long room) {
+        boolean written = false;
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            written |= at instanceof IOException;
+        }
+        if (!written || values == null) {
+            return false;
+        }
+        for (Object value : values) {
+            if (value instanceof Path file) {
+                try {
+                    Path folder = file.toAbsolutePath();
+                    while (folder != null && !Files.exists(folder)) {
+                        folder = folder.getParent();
+                    }
+                    if (folder != null && Files.getFileStore(folder).getUsableSpace() < room) {
+                        return true;
+                    }
+                } catch (IOException | RuntimeException e) {
+                }
+            }
+        }
+        return false;
+    }
+
     private static boolean isNothingChanged() {
         synchronized (DONE) {
             return DONE.isEmpty() && UNDER_WAY.isEmpty();
@@ -424,6 +452,7 @@ public final class Telemetry {
         addReloads = reloads;
     }
 
+    private static final long FULL_DISK = 64L << 20;
     private static final List<String> STALL_WORDS = List.of("drew nothing for", "did not park", "has been held",
             "stands still");
     private static final List<String> REFUSAL_WORDS = List.of("is refused", "it goes back out",
@@ -495,7 +524,7 @@ public final class Telemetry {
             @Nullable Throwable thrown) {
         Setup now = setup;
         if (now == null || UNSENT.get() || isNetworkFault(thrown) || (isDeviceLost(thrown) && isNothingChanged())
-                || !isOurs(pattern, values, thrown)) {
+                || isDiskFull(thrown, values, FULL_DISK) || !isOurs(pattern, values, thrown)) {
             return;
         }
         String kind = pattern == null ? "a line without a pattern" : pattern;
