@@ -331,15 +331,14 @@ public final class Spellings {
         *///?}
     }
 
-    public static boolean isWritingChunks(MinecraftServer server) {
+    public static int countWritingChunks(MinecraftServer server) {
+        int writing = 0;
         //? if >=1.21.2 {
         for (ServerLevel level : server.getAllLevels()) {
-            if (((ChunkMapAccessor) level.getChunkSource().chunkMap).hotwire$getActiveChunkWrites().get() > 0) {
-                return true;
-            }
+            writing += ((ChunkMapAccessor) level.getChunkSource().chunkMap).hotwire$getActiveChunkWrites().get();
         }
         //?}
-        return false;
+        return writing;
     }
 
     public static void setRendererLevel(Minecraft game, @Nullable ClientLevel level) {

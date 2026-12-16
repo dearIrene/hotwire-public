@@ -419,10 +419,14 @@ public final class GameHold {
                 }
             }
 
-            if (this.onReached(paused, decided, "server") && !ChunkWaits.awaitWrites(server, REACH)) {
-                this.allPaused = false;
-                LOGGER.warn("[Hotwire] chunk saves were still being written after {} s; {}", REACH.toSeconds(),
-                        this.refuses ? "the change is refused" : "the change goes on");
+            if (this.onReached(paused, decided, "server")) {
+                int writing = Spellings.countWritingChunks(server);
+                if (!ChunkWaits.awaitWrites(server, REACH)) {
+                    this.allPaused = false;
+                    LOGGER.warn("[Hotwire] chunk saves were still being written after {} s, {} as the wait began"
+                            + " and {} now; {}", REACH.toSeconds(), writing, Spellings.countWritingChunks(server),
+                            this.refuses ? "the change is refused" : "the change goes on");
+                }
             }
         }
         if (!this.isRefused()) {

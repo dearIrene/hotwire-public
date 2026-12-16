@@ -55,7 +55,7 @@ final class ChunkWaits {
 
     static boolean awaitWrites(MinecraftServer server, Duration longest) {
         long until = System.nanoTime() + longest.toNanos();
-        while (Spellings.isWritingChunks(server)) {
+        while (Spellings.countWritingChunks(server) > 0) {
             if (System.nanoTime() - until > 0) {
                 return false;
             }
