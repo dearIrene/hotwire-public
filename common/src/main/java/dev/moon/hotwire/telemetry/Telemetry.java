@@ -83,6 +83,7 @@ public final class Telemetry {
     private static final Pattern RESOURCE = Pattern.compile("([a-z0-9_.-]+):[a-z0-9_./-]+(#[a-z0-9_]+)?");
 
     private static final Pattern JAR = Pattern.compile("[A-Za-z0-9_.+-]{1,96}\\.(jar|json)");
+    private static final Pattern GAME_CLASS = Pattern.compile("[A-Za-z0-9_/$]+");
 
     private static final Pattern END = Pattern.compile("[.:!?]+$");
 
@@ -542,7 +543,8 @@ public final class Telemetry {
             @Nullable Throwable thrown) {
         Setup now = setup;
         if (now == null || UNSENT.get() || isNetworkFault(thrown) || (isDeviceLost(thrown) && isNothingChanged())
-                || isDiskFull(thrown, values, FULL_DISK) || !isOurs(pattern, values, thrown)) {
+                || isDiskFull(thrown, values, FULL_DISK) || isGameClassMissing(thrown, Telemetry.class.getClassLoader())
+                || !isOurs(pattern, values, thrown)) {
             return;
         }
         String kind = pattern == null ? "a line without a pattern" : pattern;
@@ -680,6 +682,21 @@ public final class Telemetry {
             json.append("]}");
         }
         return json.append('}').toString();
+    }
+
+    static boolean isGameClassMissing(@Nullable Throwable thrown, ClassLoader game) {
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            boolean missing = at instanceof NoClassDefFoundError || at instanceof ClassNotFoundException;
+            if (missing && at.getMessage() != null) {
+                String name = at.getMessage().replace('.', '/');
+                if ((name.startsWith("net/minecraft/") || name.startsWith("com/mojang/")) && GAME_CLASS.matcher(name)
+                        .matches() && !name.contains("hotwire") && !name.contains("$Anonymous")
+                        && game.getResource(name + ".class") == null) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     static boolean isPipelineFailure(@Nullable Throwable thrown) {
