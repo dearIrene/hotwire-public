@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -231,12 +232,12 @@ public final class CachedMixes {
 
             boolean audit = Thread.currentThread().equals(this.auditor);
             if (!readBack.isEmpty() && (audit || Flags.CACHE_VERIFY)) {
-                List<String> differ = verify(readBack, this.copy.mixAll(readBack.keySet(), classes, resources,
-                        configs, stop));
+                Map<String, String> differ = verify(readBack, this.copy.mixAll(readBack.keySet(), classes,
+                        resources, configs, stop));
                 if (audit) {
                     this.audited.addAndGet(readBack.size());
                     this.auditedWrong.addAndGet(differ.size());
-                    for (String name : differ) {
+                    for (String name : differ.keySet()) {
                         CacheKey key = keys.get(name);
                         if (key != null) {
                             known.drop(key);
@@ -343,18 +344,18 @@ public final class CachedMixes {
         this.saveNanos.reset();
     }
 
-    private static List<String> verify(Map<String, byte[]> readBack, MixinCopy.MixResult fresh) {
+    private static Map<String, String> verify(Map<String, byte[]> readBack, MixinCopy.MixResult fresh) {
         List<String> numbers = new ArrayList<>();
-        List<String> differ = new ArrayList<>();
+        Map<String, String> differ = new TreeMap<>();
         fresh.classes().forEach((name, bytes) -> {
             byte[] cached = readBack.get(name);
             if (cached == null) {
-                differ.add(name);
+                differ.put(name, "not kept");
             } else if (!Arrays.equals(cached, bytes)) {
                 if (BatchShapes.describeMasked(cached).equals(BatchShapes.describeMasked(bytes))) {
                     numbers.add(name);
                 } else {
-                    differ.add(name);
+                    differ.put(name, BatchShapes.describeChange(cached, bytes));
                     String folder = Flags.CACHE_VERIFY_DUMP;
                     RebuildEvidence.dumpCopyTo(folder, name + ".cached", cached);
                     RebuildEvidence.dumpCopyTo(folder, name + ".fresh", bytes);
@@ -362,7 +363,7 @@ public final class CachedMixes {
             }
         });
         LOGGER.info("[Hotwire] cache verify: {} classes, {} in Mixin's numbers alone, {} differ {}",
-                fresh.classes().size(), numbers.size(), differ.size(), differ);
+                fresh.classes().size(), numbers.size(), differ.size(), differ.keySet());
         return differ;
     }
 }

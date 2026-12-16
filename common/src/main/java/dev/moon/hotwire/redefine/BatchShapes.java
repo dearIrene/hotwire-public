@@ -90,6 +90,32 @@ final class BatchShapes {
         return out;
     }
 
+    static String describeChange(byte[] kept, byte[] fresh) {
+        List<String> gone = new ArrayList<>(describeMasked(kept));
+        List<String> came = new ArrayList<>();
+        for (String member : describeMasked(fresh)) {
+            if (!gone.remove(member)) {
+                came.add(member);
+            }
+        }
+        String was = gone.isEmpty() ? "" : gone.getFirst();
+        String now = came.isEmpty() ? "" : came.getFirst();
+        int at = 0;
+        while (at < was.length() && at < now.length() && was.charAt(at) == now.charAt(at)) {
+            at++;
+        }
+        String first = was.isEmpty() ? now : was;
+        int head = first.indexOf(' ');
+        String member = head < 0 ? first : first.substring(0, head);
+        return gone.size() + " kept and " + came.size() + " fresh members differ, first " + member + ": kept \""
+                + cut(was, at) + "\", fresh \"" + cut(now, at) + "\"";
+    }
+
+    private static String cut(String text, int from) {
+        int start = Math.min(text.length(), Math.max(0, from - 20));
+        return text.substring(start, Math.min(text.length(), start + 100));
+    }
+
     List<String> findConstructors(byte[] bytes, byte @Nullable [] original) {
         return this.findConstructors(bytes, original, true);
     }
