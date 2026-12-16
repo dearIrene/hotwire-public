@@ -1093,6 +1093,7 @@
   "hotwire.update.needs_missing": "%s butuh %s %s, yang tidak dimiliki game. Perbarui atau tambahkan %s dulu, baru ini.",
   "hotwire.update.needs_has": "%s butuh %s %s, dan game punya %s. Perbarui atau tambahkan %s dulu, baru ini.",
   "hotwire.update.queue_failed": "%s tidak bisa dimasukkan ke antrean untuk mulai berikutnya: %s",
+  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
   "hotwire.update.breaks_other": "%s %s tidak bisa jalan dengan %s %s. Perbarui %s dulu, baru ini.",
   "hotwire.update.other_needs": "%s butuh %s %s, dan ini %s. Perbarui %s dulu, atau biarkan %s seperti adanya.",
   "hotwire.update.other_needs_still": "%s butuh %s %s, bahkan di versi barunya %s, jadi ini menunggu sampai %s bisa dipakai dengan %s.",

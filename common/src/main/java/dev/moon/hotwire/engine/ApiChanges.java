@@ -816,15 +816,22 @@ final class ApiChanges {
             engine.api.changing.incrementAndGet();
             engine.api.runAtStart = engine.getProgress().snapshot().run();
             Thread.ofPlatform().name("hotwire-api-change").daemon().start(() -> {
-                Runnable endOwned = this.request.callerOwnsFiles()
-                        ? OwnedFiles.begin(findOwnedIds(engine, this.request)) : () -> { };
+                OwnedFiles.Applying owned = null;
+                boolean wentThrough = false;
                 try {
-                    ended.complete(this.apply());
+                    if (this.request.callerOwnsFiles()) {
+                        owned = OwnedFiles.begin(findOwnedIds(engine, this.request));
+                    }
+                    SwitchResult result = this.apply();
+                    wentThrough = result.isDone();
+                    ended.complete(result);
                 } catch (Throwable e) {
                     LOGGER.warn("[Hotwire] the API's change failed", e);
                     ended.complete(makeFailed(e));
                 } finally {
-                    endOwned.run();
+                    if (owned != null) {
+                        owned.end(wentThrough);
+                    }
                     engine.api.changing.decrementAndGet();
                 }
             });

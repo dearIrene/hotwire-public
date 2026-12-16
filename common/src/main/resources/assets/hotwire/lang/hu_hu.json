@@ -1093,6 +1093,7 @@
   "hotwire.update.needs_missing": "%s igényli ezt: %s %s, ami nincs meg a játékban. Előbb ezt frissítsd vagy add hozzá: %s, aztán ezt.",
   "hotwire.update.needs_has": "%s igényli ezt: %s %s, a játékban pedig ez van: %s. Előbb ezt frissítsd vagy add hozzá: %s, aztán ezt.",
   "hotwire.update.queue_failed": "%s nem került sorba a következő indításra: %s",
+  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
   "hotwire.update.breaks_other": "%s %s nem működik ezzel: %s %s. Előbb ezt frissítsd: %s, aztán ezt.",
   "hotwire.update.other_needs": "%s igényli ezt: %s %s, ez pedig ez: %s. Előbb ezt frissítsd: %s, vagy hagyd így: %s.",
   "hotwire.update.other_needs_still": "%s igényli ezt: %s %s, még az új %s is, ezért ez vár, amíg %s működik ezzel: %s.",

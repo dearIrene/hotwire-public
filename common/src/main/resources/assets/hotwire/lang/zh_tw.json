@@ -1093,6 +1093,7 @@
   "hotwire.update.needs_missing": "%s 需要 %s %s，但遊戲裡沒有。請先更新或新增 %s，再做這個。",
   "hotwire.update.needs_has": "%s 需要 %s %s，而遊戲裡的是 %s。請先更新或新增 %s，再做這個。",
   "hotwire.update.queue_failed": "%s 無法排入下次啟動：%s",
+  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
   "hotwire.update.breaks_other": "%s %s 跟 %s %s 不相容。請先更新 %s，再做這個。",
   "hotwire.update.other_needs": "%s 需要 %s %s，而這個是 %s。請先更新 %s，或讓 %s 維持原樣。",
   "hotwire.update.other_needs_still": "%s 需要 %s %s，新的 %s 也一樣，所以這個更新要等到 %s 支援 %s 才行。",

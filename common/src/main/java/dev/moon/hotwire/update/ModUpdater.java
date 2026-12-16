@@ -902,7 +902,9 @@ public final class ModUpdater {
 
     Result queue(ModManifest manifest, Path running, Path incoming, UpdatePlan plan) {
         try {
-            this.queueSwap(manifest, running, incoming, plan);
+            if (!this.queueSwap(manifest, running, incoming, plan)) {
+                return new Result.Refused(Lang.get("hotwire.update.owned", manifest.name()));
+            }
             return new Result.Queued(manifest.id(), manifest.name(), plan);
         } catch (IOException e) {
             return new Result.Failed(Lang.get("hotwire.update.queue_failed", manifest.name(), e.getMessage()), e);

@@ -1093,6 +1093,7 @@
   "hotwire.update.needs_missing": "%s a besoin de %s %s, que le jeu n'a pas. Mets à jour ou ajoute %s d'abord, puis ça.",
   "hotwire.update.needs_has": "%s a besoin de %s %s, et le jeu a %s. Mets à jour ou ajoute %s d'abord, puis ça.",
   "hotwire.update.queue_failed": "%s n'a pas pu être mis en file d'attente pour le prochain lancement : %s",
+  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
   "hotwire.update.breaks_other": "%s %s ne marche pas avec %s %s. Mets d'abord %s à jour, puis ça.",
   "hotwire.update.other_needs": "%s a besoin de %s %s, et là c'est %s. Mets d'abord %s à jour, ou garde %s tel quel.",
   "hotwire.update.other_needs_still": "%s a besoin de %s %s, même dans sa nouvelle %s, donc celle-ci attend que %s marche avec %s.",

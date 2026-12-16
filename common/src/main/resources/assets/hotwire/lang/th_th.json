@@ -1093,6 +1093,7 @@
   "hotwire.update.needs_missing": "%s ต้องใช้ %s %s ซึ่งเกมไม่มี อัปเดตหรือเพิ่ม %s ก่อน แล้วค่อยตัวนี้",
   "hotwire.update.needs_has": "%s ต้องใช้ %s %s แต่เกมมี %s อัปเดตหรือเพิ่ม %s ก่อน แล้วค่อยตัวนี้",
   "hotwire.update.queue_failed": "เอา %s เข้าคิวสำหรับการเปิดครั้งหน้าไม่ได้: %s",
+  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
   "hotwire.update.breaks_other": "%s %s ใช้กับ %s %s ไม่ได้ อัปเดต %s ก่อน แล้วค่อยตัวนี้",
   "hotwire.update.other_needs": "%s ต้องใช้ %s %s แต่ตัวนี้เป็น %s อัปเดต %s ก่อน หรือเก็บ %s ไว้แบบเดิม",
   "hotwire.update.other_needs_still": "%s ต้องใช้ %s %s แม้ในเวอร์ชันใหม่ %s ก็ตาม อันนี้เลยรอจนกว่า %s จะใช้กับ %s ได้",

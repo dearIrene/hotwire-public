@@ -1093,6 +1093,7 @@
   "hotwire.update.needs_missing": "Το %s χρειάζεται %s %s, που το παιχνίδι δεν το έχει. Ενημέρωσε ή πρόσθεσε πρώτα το %s, και μετά αυτό.",
   "hotwire.update.needs_has": "Το %s χρειάζεται %s %s, και το παιχνίδι έχει %s. Ενημέρωσε ή πρόσθεσε πρώτα το %s, και μετά αυτό.",
   "hotwire.update.queue_failed": "Το %s δεν μπήκε στην ουρά για την επόμενη εκκίνηση: %s",
+  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
   "hotwire.update.breaks_other": "Το %s %s δεν δουλεύει με %s %s. Ενημέρωσε πρώτα το %s, και μετά αυτό.",
   "hotwire.update.other_needs": "Το %s χρειάζεται %s %s, και αυτό είναι %s. Ενημέρωσε πρώτα το %s, ή κράτα το %s όπως είναι.",
   "hotwire.update.other_needs_still": "Το %s χρειάζεται %s %s, ακόμα και στη νέα του %s, οπότε αυτό περιμένει μέχρι το %s να δουλεύει με %s.",

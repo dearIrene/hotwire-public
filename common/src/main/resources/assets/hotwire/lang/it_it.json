@@ -1093,6 +1093,7 @@
   "hotwire.update.needs_missing": "A %s serve %s %s, che il gioco non ha. Aggiorna o aggiungi prima %s, poi questa.",
   "hotwire.update.needs_has": "A %s serve %s %s, e il gioco ha %s. Aggiorna o aggiungi prima %s, poi questa.",
   "hotwire.update.queue_failed": "Non è stato possibile mettere in coda %s per il prossimo avvio: %s",
+  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
   "hotwire.update.breaks_other": "%s %s non funziona con %s %s. Aggiorna prima %s, poi questa.",
   "hotwire.update.other_needs": "A %s serve %s %s, e questa è %s. Aggiorna prima %s, o tieni %s com'è.",
   "hotwire.update.other_needs_still": "%s ha bisogno di %s %s, anche nella nuova %s, quindi questo aspetta finché %s funziona con %s.",

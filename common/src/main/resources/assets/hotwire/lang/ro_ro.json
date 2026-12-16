@@ -1093,6 +1093,7 @@
   "hotwire.update.needs_missing": "%s are nevoie de %s %s, pe care jocul nu îl are. Actualizează sau adaugă mai întâi %s, apoi asta.",
   "hotwire.update.needs_has": "%s are nevoie de %s %s, iar jocul are %s. Actualizează sau adaugă mai întâi %s, apoi asta.",
   "hotwire.update.queue_failed": "%s nu a putut fi pus în coadă pentru următoarea pornire: %s",
+  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
   "hotwire.update.breaks_other": "%s %s nu merge cu %s %s. Actualizează mai întâi %s, apoi asta.",
   "hotwire.update.other_needs": "%s are nevoie de %s %s, iar asta e %s. Actualizează mai întâi %s, sau lasă %s cum e.",
   "hotwire.update.other_needs_still": "%s are nevoie de %s %s, chiar și în noua %s, așa că asta așteaptă până când %s merge cu %s.",
