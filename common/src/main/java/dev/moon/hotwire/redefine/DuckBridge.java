@@ -24,7 +24,7 @@ public final class DuckBridge {
             "(" + BOOTSTRAP + "Ljava/lang/String;)Ljava/lang/invoke/CallSite;", false);
     private static final Handle CAST = new Handle(Opcodes.H_INVOKESTATIC, Live.NAME, "linkCast",
             "(" + BOOTSTRAP + "Ljava/lang/String;)Ljava/lang/invoke/CallSite;", false);
-    private static final Handle DUCK = new Handle(Opcodes.H_INVOKESTATIC, Live.NAME, "linkDuck",
+    static final Handle DUCK = new Handle(Opcodes.H_INVOKESTATIC, Live.NAME, "linkDuck",
             "(" + BOOTSTRAP + "Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/invoke/CallSite;",
             false);
     static final Handle MOVED = new Handle(Opcodes.H_INVOKESTATIC, Live.NAME, "linkMoved",

@@ -243,7 +243,7 @@ public final class AccessBridge {
     }
 
     private static boolean isErased(Handle bootstrap) {
-        return bootstrap.equals(OPEN) || bootstrap.equals(DuckBridge.MOVED);
+        return bootstrap.equals(OPEN) || bootstrap.equals(DuckBridge.MOVED) || bootstrap.equals(DuckBridge.DUCK);
     }
 
     private static boolean isOwn(String owner, String member, String host, @Nullable Set<String> declared) {
