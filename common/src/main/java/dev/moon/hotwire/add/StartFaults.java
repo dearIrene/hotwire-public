@@ -12,6 +12,10 @@ public final class StartFaults {
     private StartFaults() {
     }
 
+    public static boolean isFailingAtLaunchToo(Throwable thrown, ClassLoader loader) {
+        return MissingMember.isFailingAtLaunchToo(thrown, loader, type -> true);
+    }
+
     public static @Nullable String findThrower(Throwable thrown, Set<String> mods,
             Function<String, @Nullable String> modOfClass, Function<String, @Nullable String> modOfHandler) {
         Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());

@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric.registration;
 
 import com.mojang.brigadier.CommandDispatcher;
 import dev.moon.hotwire.add.HostLists;
+import dev.moon.hotwire.add.StartFaults;
 import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.SoundRestart;
@@ -15,6 +16,7 @@ import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.Registration;
 import dev.moon.hotwire.registration.RegistrationJournal;
 import dev.moon.hotwire.switching.ModSwitcher;
+import dev.moon.hotwire.telemetry.Telemetry;
 import java.lang.ref.WeakReference;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -250,8 +252,13 @@ public final class ModLifecycle {
                 call.accept(listener);
                 ran.add(registration.describe());
             } catch (RuntimeException | LinkageError e) {
-                LOGGER.warn("[Hotwire] {}'s listener {} threw while the mod was stopped or started", id,
-                        registration.describe(), e);
+                Runnable tell = () -> LOGGER.warn("[Hotwire] {}'s listener {} threw while the mod was stopped or"
+                        + " started", id, registration.describe(), e);
+                if (StartFaults.isFailingAtLaunchToo(e, ModLifecycle.class.getClassLoader())) {
+                    Telemetry.runUnsent(tell);
+                } else {
+                    tell.run();
+                }
                 threw.add(registration.describe());
             }
         }
