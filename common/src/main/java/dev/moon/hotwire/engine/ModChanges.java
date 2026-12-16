@@ -8,6 +8,7 @@ import dev.moon.hotwire.jar.ModJarException;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.report.ActionJournal;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.AddPreview;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.update.ModUpdater;
@@ -112,6 +113,8 @@ public final class ModChanges {
     public ModAdder.Result addWithReopen(Path jar, boolean byPlayer) {
         ActionJournal.Entry journal = ActionJournal.get().begin(ActionJournal.Action.REOPEN_ADD,
                 String.valueOf(jar.getFileName()));
+        ModManifest named = JarLookup.findManifest(jar);
+        Telemetry.nameMods(journal, named == null ? List.of() : List.of(named.id()));
         ModAdder.Result result;
         try {
             JvmParts ready = this.parts;
