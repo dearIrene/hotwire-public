@@ -265,7 +265,8 @@ public final class OngoingReload {
             if (run.began > time) {
                 return false;
             }
-            LOGGER.warn("[Hotwire] let go of a reload that never ended: {}", describe(run), ThreadFrames.findGameAndWorkers());
+            LOGGER.warn("[Hotwire] let go of a reload that never ended: {}", describe(run),
+                    ThreadFrames.findGameAndWorkers());
             GameParts.getBackgroundReload().forget(run.reload);
             return true;
         });
