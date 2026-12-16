@@ -238,7 +238,7 @@ public final class WorldReopen {
                     return result;
                 } catch (WorldRefusal e) {
                     LOGGER.warn("[Hotwire] the world {} would not open with {}: {}", level, added.ids(),
-                            e.getMessage());
+                            e.getMessage(), e.getCause());
                     ModAdder.Result back = takeBack.apply(added, e.getMessage());
                     openOrSay(client, level);
 
