@@ -186,6 +186,8 @@ public final class CarriedMixins {
 
     List<String> findLeftBehind(Map<String, Set<String>> carried, Set<String> on) {
         Set<String> offMixins = this.getMixinsOf(id -> !on.contains(id));
+
+        offMixins.removeAll(this.getMixinsOf(on::contains));
         List<String> found = new ArrayList<>();
         new TreeMap<>(carried).forEach((type, mixins) -> new TreeSet<>(mixins).stream().filter(offMixins::contains)
                 .forEach(mixin -> found.add(type + " <- " + mixin)));
