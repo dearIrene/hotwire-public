@@ -186,6 +186,16 @@ final class RebuildEvidence {
         return out;
     }
 
+    private static List<String> nameFields(String owner, List<String> fields) {
+        List<String> out = new ArrayList<>(fields.size());
+        for (String field : fields) {
+            String[] parts = field.split(" ", 3);
+            out.add(parts.length < 3 ? field
+                    : owner.replace('/', '.') + "#" + parts[1] + " " + parts[2] + " " + parts[0]);
+        }
+        return out;
+    }
+
     static String describeFieldDifferences(ClassRebuilder.PreparedRebuild prepared, LoadedClassBytes loadedBytes,
             Instrumentation instrumentation) {
         Map<String, Class<?>> byName = new LinkedHashMap<>();
@@ -214,6 +224,12 @@ final class RebuildEvidence {
                         + " new bytes have " + gained);
             }
             if (!listFields(jvm).equals(ours) || !listLiveFields(type).equals(ours)) {
+                List<String> onlyJvm = new ArrayList<>(listFields(jvm));
+                onlyJvm.removeAll(ours);
+                List<String> onlyNew = new ArrayList<>(ours);
+                onlyNew.removeAll(listFields(jvm));
+                differences.add(name + ": only the JVM's " + nameFields(name, onlyJvm) + ", only the new "
+                        + nameFields(name, onlyNew));
                 differences.add(name + ": read back " + listFields(jvm) + ", live "
                         + listLiveFields(type) + ", held "
                         + listFields(loadedBytes.findKnown(type)) + ", new " + ours);
