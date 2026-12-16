@@ -4,7 +4,6 @@ import dev.moon.hotwire.fabric.mixin.core.client.MinecraftAccessor;
 import dev.moon.hotwire.fabric.registration.GameHold;
 import dev.moon.hotwire.report.ThreadFrames;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -189,7 +188,7 @@ public final class OngoingReload {
             }
         } catch (TimeoutException e) {
             LOGGER.warn("[Hotwire] the wait for the reloads under way ran out: {}; they are let go",
-                    this.findBusy(game), findReloadFrames());
+                    this.findBusy(game), ThreadFrames.findGameAndWorkers());
             this.forgetBegunBefore(from);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -266,25 +265,11 @@ public final class OngoingReload {
             if (run.began > time) {
                 return false;
             }
-            LOGGER.warn("[Hotwire] let go of a reload that never ended: {}", describe(run), findReloadFrames());
+            LOGGER.warn("[Hotwire] let go of a reload that never ended: {}", describe(run), ThreadFrames.findGameAndWorkers());
             GameParts.getBackgroundReload().forget(run.reload);
             return true;
         });
         this.markChanged();
-    }
-
-    private static @Nullable ThreadFrames findReloadFrames() {
-        List<StackTraceElement[]> stacks = new ArrayList<>();
-        Thread.getAllStackTraces().forEach((thread, stack) -> {
-            if (thread.getName().equals("Render thread")) {
-                stacks.addFirst(stack);
-            } else if (thread.getName().startsWith("Worker-") && Arrays.stream(stack)
-                    .anyMatch(frame -> !frame.getClassName().startsWith("java.")
-                            && !frame.getClassName().startsWith("jdk."))) {
-                stacks.add(stack);
-            }
-        });
-        return ThreadFrames.chain(stacks);
     }
 
     private static String describe(Run run) {

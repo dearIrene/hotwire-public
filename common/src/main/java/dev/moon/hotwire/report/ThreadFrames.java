@@ -1,6 +1,8 @@
 package dev.moon.hotwire.report;
 
 import dev.moon.hotwire.telemetry.Telemetry;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -25,6 +27,20 @@ public final class ThreadFrames extends Throwable implements Telemetry.Grouped {
             return dot <= 0 ? null : new StackTraceElement(bare.substring(0, dot), bare.substring(dot + 1), null, -1);
         }).filter(frame -> frame != null).toArray(StackTraceElement[]::new);
         return new ThreadFrames(frames, null);
+    }
+
+    public static @Nullable ThreadFrames findGameAndWorkers() {
+        List<StackTraceElement[]> stacks = new ArrayList<>();
+        Thread.getAllStackTraces().forEach((thread, stack) -> {
+            if (thread.getName().equals("Render thread")) {
+                stacks.addFirst(stack);
+            } else if (thread.getName().startsWith("Worker-") && Arrays.stream(stack)
+                    .anyMatch(frame -> !frame.getClassName().startsWith("java.")
+                            && !frame.getClassName().startsWith("jdk."))) {
+                stacks.add(stack);
+            }
+        });
+        return chain(stacks);
     }
 
     public static @Nullable ThreadFrames chain(List<StackTraceElement[]> stacks) {
