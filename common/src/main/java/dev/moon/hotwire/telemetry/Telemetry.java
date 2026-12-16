@@ -1,5 +1,6 @@
 package dev.moon.hotwire.telemetry;
 
+import dev.moon.hotwire.report.ThreadFrames;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -23,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
@@ -116,6 +118,7 @@ public final class Telemetry {
 
     private static final Map<Object, Begun> UNDER_WAY = new ConcurrentHashMap<>();
 
+    private static final long STANDING = TimeUnit.SECONDS.toNanos(10);
     private record Begun(String kind, String mods, long nanos) {
     }
 
@@ -242,6 +245,10 @@ public final class Telemetry {
         Begun during = UNDER_WAY.values().stream().findFirst().orElse(null);
 
         Throwable frozen = stuck;
+
+        if (frozen == null && during != null && System.nanoTime() - during.nanos() > STANDING) {
+            frozen = ThreadFrames.findSwitchStanding();
+        }
         long ended = lastEndNanos;
         long since = ended == 0 ? -1 : (System.nanoTime() - ended) / 1_000_000_000L;
         if (during == null && frozen == null && (since < 0 || since * 1_000_000_000L >= AFTER_CHANGE)) {
@@ -249,7 +256,7 @@ public final class Telemetry {
         }
         String kind = "[Hotwire] the last game ended without closing, "
                 + (during != null ? "during " + (during.kind() + ' ' + during.mods()).strip() : "after " + what);
-        return write(now, "dev.moon.hotwire.telemetry.UnclosedGame", "ERROR", kind, kind, List.of(), stuck, 1,
+        return write(now, "dev.moon.hotwire.telemetry.UnclosedGame", "ERROR", kind, kind, List.of(), frozen, 1,
                 during != null ? 0 : Math.max(since, 0));
     }
 
