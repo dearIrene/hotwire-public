@@ -205,12 +205,14 @@ public final class InitHookRuns {
         for (Class<?> type : order) {
             failed += run(type, Objects.requireNonNull(hooked.get(type)), List.of(), false);
         }
+
+        boolean said = waitingLate == null;
         IntSupplier late = () -> {
             AtomicInteger lateFailed = new AtomicInteger();
             asAtStart.accept(() -> {
                 for (Class<?> type : order) {
                     lateFailed.addAndGet(runLate(type, Objects.requireNonNull(hooked.get(type)),
-                            objects.getOrDefault(type, List.of())));
+                            objects.getOrDefault(type, List.of()), said));
                 }
             });
             return lateFailed.get();
@@ -301,7 +303,7 @@ public final class InitHookRuns {
         return false;
     }
 
-    private static int runLate(Class<?> type, Due due, List<Object> objects) {
+    private static int runLate(Class<?> type, Due due, List<Object> objects, boolean said) {
         if (due.lateOnObjects().isEmpty() && due.lateOnClass().isEmpty()) {
             return 0;
         }
@@ -343,7 +345,9 @@ public final class InitHookRuns {
             keys.addAll(due.lateOnClass());
 
             if (isJoinsAlone(name, Set.copyOf(keys))) {
-                joinLeft = true;
+                if (said) {
+                    joinLeft = true;
+                }
                 LOGGER.info("[Hotwire] the join hooks {} of {} could not run inside this world ({}, at the root {});"
                         + " they run as a world is next joined", keys, name, e, Causes.findInnermost(e).toString());
                 return 0;
