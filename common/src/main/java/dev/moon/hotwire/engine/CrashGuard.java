@@ -87,7 +87,7 @@ public final class CrashGuard {
                             + " under way; Hotwire keeps the game going and leaves it on", name, caught.site(),
                             caught.mod(), caught.thrown());
 
-                    if (caughtThrows.contains(caught.mod() + " " + describeThrow(caught.thrown()))) {
+                    if (isThrownBefore(caughtThrows, caught.mod(), caught.thrown())) {
                         Telemetry.runUnsent(tell);
                     } else {
                         tell.run();
@@ -110,7 +110,7 @@ public final class CrashGuard {
                 said.remove(0);
             }
             said.add(caught.mod() + " at " + caught.site() + ": " + caught.thrown());
-            caughtThrows.add(caught.mod() + " " + describeThrow(caught.thrown()));
+            noteThrown(caughtThrows, caught.mod(), caught.thrown());
             ActionJournal.get().noteCaught(decision, CrashBlame.describeFirst(name, caught.site().toString(),
                     caught.thrown()));
             onCaught.accept(caught.site(), caught.thrown());
@@ -176,6 +176,14 @@ public final class CrashGuard {
             return true;
         }
         return OWN_THROWS.getOrDefault(mod, Set.of()).contains(told);
+    }
+
+    static void noteThrown(Set<String> caught, String mod, Throwable thrown) {
+        caught.add(mod + " " + describeThrow(thrown));
+    }
+
+    static boolean isThrownBefore(Set<String> caught, String mod, Throwable thrown) {
+        return caught.contains(mod + " " + describeThrow(thrown));
     }
 
     private static String describeThrow(Throwable thrown) {
