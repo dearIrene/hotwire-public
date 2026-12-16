@@ -1,5 +1,6 @@
 package dev.moon.hotwire.telemetry;
 
+import java.lang.management.ManagementFactory;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
@@ -36,6 +37,16 @@ public final class Telemetry {
     private static final int ITEMS = 24;
     private static final String BLANK = "\u2026";
     private static final Pattern LOADER_ADDRESS = Pattern.compile("' @[0-9a-f]+");
+    private static final Pattern JVM_NULL = Pattern.compile(
+            "Cannot (invoke|read|load|store|assign|throw|enter|exit) .*");
+
+    private static final Pattern QUOTED_NAME = Pattern.compile("\"[A-Za-z0-9_$.<>\\[\\](), ]{1,300}\"");
+    private static final Pattern GAPS = Pattern.compile("\\s+");
+
+    private static final Set<String> NULL_WORDS = Set.of("Cannot", "invoke", "read", "field", "assign", "load", "from",
+            "store", "to", "array", "the", "length", "throw", "exception", "enter", "exit", "synchronized", "block",
+            "because", "return", "value", "of", "is", "null", "int", "long", "short", "byte", "char", "float",
+            "double", "boolean", "object");
 
     private static final Pattern PARTS = Pattern.compile("[\\s,\\[\\]{}()=;<>|\"']+");
 
@@ -290,9 +301,33 @@ public final class Telemetry {
 
     static @Nullable Object findSendableMessage(Throwable thrown) {
         String message = thrown.getMessage();
-        boolean jvms = thrown instanceof LinkageError && thrown.getClass().getName().startsWith("java.lang.")
-                && !(thrown instanceof UnsatisfiedLinkError) && !(thrown instanceof ExceptionInInitializerError);
+        boolean jvms = (thrown instanceof LinkageError && thrown.getClass().getName().startsWith("java.lang.")
+                && !(thrown instanceof UnsatisfiedLinkError) && !(thrown instanceof ExceptionInInitializerError))
+                || (thrown instanceof NullPointerException && message != null && isJvmNull(message));
         return jvms && message != null ? new Plain(LOADER_ADDRESS.matcher(message).replaceAll("'")) : message;
+    }
+
+    static boolean isJvmNull(String message) {
+        if (message.length() > VALUE || !JVM_NULL.matcher(message).matches()) {
+            return false;
+        }
+        for (String word : GAPS.split(QUOTED_NAME.matcher(message).replaceAll(" ").strip(), -1)) {
+            if (!NULL_WORDS.contains(word)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static String describeMemory() {
+        Runtime runtime = Runtime.getRuntime();
+        String heap = "heap " + ((runtime.totalMemory() - runtime.freeMemory()) >> 20) + " of "
+                + (runtime.maxMemory() >> 20) + " MB";
+        if (ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean system) {
+            return heap + ", machine free " + (system.getFreeMemorySize() >> 20) + " of "
+                    + (system.getTotalMemorySize() >> 20) + " MB";
+        }
+        return heap;
     }
 
     public record Plain(String text) {
@@ -558,6 +593,8 @@ public final class Telemetry {
         writeList(json, done);
         json.append(",\"underway\":");
         writeList(json, listUnderWay());
+        json.append(",\"memory\":");
+        quote(json, describeMemory());
         List<String> reloads = addReloads.get();
         if (!reloads.isEmpty()) {
             json.append(",\"add_reloads\":");
