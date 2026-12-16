@@ -4,6 +4,7 @@ import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jar.ClassNameSet;
+import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.seam.Games;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.ConstantCallSite;
@@ -453,7 +454,8 @@ public final class HandlerGuards {
         try {
             return rewriteOrThrow(internalName, bytes, true);
         } catch (RuntimeException | LinkageError e) {
-            LOGGER.warn("[Hotwire] {} keeps its callbacks called direct: {}", internalName, e.toString());
+            LOGGER.warn("[Hotwire] {} keeps its callbacks called direct: {}, at the root {}", internalName, e,
+                    Causes.findInnermost(e).toString());
             return null;
         }
     }

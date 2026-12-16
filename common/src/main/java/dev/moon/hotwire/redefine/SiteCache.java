@@ -3,6 +3,7 @@ package dev.moon.hotwire.redefine;
 import dev.moon.hotwire.cache.CacheKey;
 import dev.moon.hotwire.cache.CacheStore;
 import dev.moon.hotwire.config.Flags;
+import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.report.StartTimes;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -113,7 +114,8 @@ public final class SiteCache {
         try {
             return cache.find(internalName, bytes);
         } catch (RuntimeException | LinkageError e) {
-            LOGGER.warn("[Hotwire] {} keeps its callbacks called direct: {}", internalName, e.toString());
+            LOGGER.warn("[Hotwire] {} keeps its callbacks called direct: {}, at the root {}", internalName, e,
+                    Causes.findInnermost(e).toString());
             return null;
         }
     }

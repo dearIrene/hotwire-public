@@ -2,6 +2,7 @@ package dev.moon.hotwire.redefine;
 
 import com.google.common.collect.MapMaker;
 import dev.moon.hotwire.redefine.InitHookReplay.Due;
+import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.seam.Games;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandleProxies;
@@ -503,8 +504,8 @@ public final class InitHookRuns {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             if (isJoinsAlone(name, keys)) {
                 joinLeft = true;
-                LOGGER.info("[Hotwire] the join hooks {} of {} could not run inside this world ({}); they run as a"
-                        + " world is next joined", keys, name, e.toString());
+                LOGGER.info("[Hotwire] the join hooks {} of {} could not run inside this world ({}, at the root {});"
+                        + " they run as a world is next joined", keys, name, e, Causes.findInnermost(e).toString());
                 return 0;
             }
             LOGGER.error("[Hotwire] the hooks {} of {} could not run for the moments they missed", keys, name, e);
