@@ -745,10 +745,15 @@ public final class ModAdder {
         for (Part part : parts.values()) {
             ModManifest manifest = part.jar().manifest();
             Set<String> keys = manifest.entrypoints().keySet();
+            Set<String> needed = manifest.getRelation(ModManifest.Relation.DEPENDS).keySet();
+            String served = findServingHost(part, needed, parts);
+            if (served != null) {
+                LOGGER.info("[Hotwire] {} starts through {}: it goes in at the next start", manifest.id(), served);
+                return part;
+            }
             if (keys.isEmpty() || keys.stream().anyMatch(STARTS::contains)) {
                 continue;
             }
-            Set<String> needed = manifest.getRelation(ModManifest.Relation.DEPENDS).keySet();
             boolean hostComes = parts.values().stream().anyMatch(other -> !other.equals(part)
                     && needed.contains(other.jar().manifest().id())
                     && other.jar().manifest().entrypoints().keySet().stream().anyMatch(STARTS::contains));
@@ -759,6 +764,55 @@ public final class ModAdder {
             }
         }
         return null;
+    }
+
+    private static @Nullable String findServingHost(Part part, Set<String> needed, Map<String, Part> parts) {
+        List<String> types = readServiceTypes(part.path());
+        for (String host : types.isEmpty() ? Set.<String>of() : needed) {
+            ModContainer mod = FabricLoader.getInstance().getModContainer(host).orElse(null);
+            Path jar = findJarOfRunning(host);
+            ModManifest manifest = jar == null ? null : JarLookup.findManifest(jar);
+            if (mod == null || manifest == null
+                    || parts.values().stream().anyMatch(other -> other.jar().manifest().id().equals(host))) {
+                continue;
+            }
+            for (String type : types) {
+                String internal = type.replace('.', '/');
+                if (mod.findPath(internal + ".class").isPresent() && namesType(mod, manifest, internal)) {
+                    return host + "'s list of " + type;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean namesType(ModContainer mod, ModManifest manifest, String internal) {
+        for (String key : List.of("main", "client")) {
+            for (ModManifest.Entrypoint start : manifest.entrypoints().getOrDefault(key, List.of())) {
+                String owner = start.value().split("::", 2)[0].replace('.', '/');
+                Path file = mod.findPath(owner + ".class").orElse(null);
+                try {
+                    if (file != null && new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1)
+                            .contains(internal)) {
+                        return true;
+                    }
+                } catch (IOException e) {
+                    LOGGER.debug("[Hotwire] {} could not be read: {}", file, e.toString());
+                }
+            }
+        }
+        return false;
+    }
+
+    static List<String> readServiceTypes(Path jar) {
+        String folder = "META-INF/services/";
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            return zip.stream().map(ZipEntry::getName)
+                    .filter(name -> name.startsWith(folder) && name.length() > folder.length() && !name.endsWith("/"))
+                    .map(name -> name.substring(folder.length())).toList();
+        } catch (IOException e) {
+            return List.of();
+        }
     }
 
     private @Nullable Result refuse(AddDecision decision, Map<String, Part> parts) {
