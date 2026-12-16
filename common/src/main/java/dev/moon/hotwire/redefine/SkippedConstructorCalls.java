@@ -107,6 +107,7 @@ public final class SkippedConstructorCalls {
             }
             int run = 0;
             int failed = 0;
+            Throwable first = null;
             synchronized (calls) {
                 for (Call call : calls) {
                     Object object = call.object().get();
@@ -120,16 +121,20 @@ public final class SkippedConstructorCalls {
                         call.handler().invokeWithArguments(arguments);
                         run++;
                     } catch (Throwable e) {
-                        if (failed++ == 0) {
-                            LOGGER.warn("[Hotwire] {}'s constructor handler could not run for an object made while"
-                                    + " it was off", mixin, e);
+                        failed++;
+                        if (first == null) {
+                            first = e;
                         }
                     }
                 }
             }
-            if (run + failed > 0) {
-                LOGGER.info("[Hotwire] {}'s constructor handler ran for {} objects made while it was off, {} failed",
-                        mixin, run, failed);
+
+            if (failed > 0 && run == 0) {
+                LOGGER.warn("[Hotwire] {}'s constructor handler could not run for any of {} objects made while it was"
+                        + " off", mixin, failed, first);
+            } else if (run + failed > 0) {
+                LOGGER.info("[Hotwire] {}'s constructor handler ran for {} objects made while it was off, {} failed{}",
+                        mixin, run, failed, first == null ? "" : ", the first with " + first);
             }
         }
     }
