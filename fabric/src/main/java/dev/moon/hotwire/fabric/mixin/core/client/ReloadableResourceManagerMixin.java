@@ -23,7 +23,7 @@ public abstract class ReloadableResourceManagerMixin {
     }
 
     @WrapWithCondition(method = "createReload", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/server/packs/resources/CloseableResourceManager;close()V"))
+            target = "Lnet/minecraft/server/packs/resources/CloseableResourceManager;close()V"), require = 0)
     private boolean hotwire$isClosedNow(CloseableResourceManager old) {
         return GameParts.getOngoingReload().getOldPacks().isClosedNow(old::close);
     }

@@ -19,7 +19,7 @@ public abstract class KeyMappingCategoryMixin {
     private static List<KeyMapping.Category> SORT_ORDER;
 
     @Inject(method = "register(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/KeyMapping$Category;",
-            at = @At("HEAD"), cancellable = true)
+            at = @At("HEAD"), cancellable = true, require = 0)
     private static void hotwire$keepOwnCategory(Identifier id, CallbackInfoReturnable<KeyMapping.Category> cir) {
         int at = SORT_ORDER.indexOf(new KeyMapping.Category(id));
         if (at >= 0 && OldKeyCategories.isOwn(SORT_ORDER.get(at), KeyMappingAccessor.hotwire$getAll().values())) {
