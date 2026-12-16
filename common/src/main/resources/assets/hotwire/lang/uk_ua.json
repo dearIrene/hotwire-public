@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "1 з твоїх модів має новішу версію на Modrinth. Дивись «Оновлення».",
   "hotwire.updates.found": "Твоїх модів із новішими версіями на Modrinth: %d. Дивись «Оновлення».",
   "hotwire.updates.needs_first": "%s спершу потребує новіших версій кількох модів (%d). Беремо з Modrinth...",
+  "hotwire.updates.together": "%s оновлюється разом із %s: якщо оновити лише один із них, гра не запуститься.",
   "hotwire.updates.getting": "Беремо %s %s з Modrinth",
   "hotwire.updates.getting_needed": "Беремо %s з Modrinth (потрібен для %s)",
   "hotwire.updates.all_subject": "Модів: %d",

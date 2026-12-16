@@ -4,6 +4,7 @@ import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.modrinth.Downloads;
+import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.store.ModStore;
 import dev.moon.hotwire.store.UpdateCheck;
@@ -71,6 +72,8 @@ public final class StoreJars {
     private BooleanSupplier moreComing = () -> false;
 
     private final Set<String> needsMet = new HashSet<>();
+
+    private final Set<String> together = new HashSet<>();
     private List<UpdateOffer> offers = List.of();
     private boolean checked;
     private boolean started;
@@ -201,6 +204,7 @@ public final class StoreJars {
         if (asked.isEmpty()) {
             return;
         }
+        this.together.clear();
         this.say.accept(Lang.get("hotwire.updates.getting", asked.getFirst().name(), asked.getFirst().newVersion()),
                 false);
         this.reportDownloads();
@@ -483,6 +487,9 @@ public final class StoreJars {
             return;
         }
         if (!next.update() || this.queued.isEmpty()) {
+            if (next.update() && this.startWithPartners(next.jar())) {
+                return;
+            }
             current.onJarFetched(next.jar(), next.update());
             return;
         }
@@ -510,6 +517,33 @@ public final class StoreJars {
                         this.offerNext();
                     }
                 }));
+    }
+
+    private boolean startWithPartners(Path jar) {
+        ModManifest manifest = JarLookup.findManifest(jar);
+        if (manifest == null || !this.all.getLast().isDone()
+                || !this.together.add(manifest.id() + " " + manifest.version())) {
+            return false;
+        }
+        ModGraph graph = this.installed.getGraph();
+        Set<String> partners = UpdatePartners.find(manifest, id -> graph.find(id).orElse(null),
+                graph.getIds().stream().flatMap(id -> graph.find(id).stream()).toList());
+        List<UpdateOffer> asked = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (UpdateOffer offer : this.offers) {
+            if (offer.id().equals(manifest.id())) {
+                asked.addFirst(offer);
+            } else if (partners.contains(offer.id())) {
+                asked.add(offer);
+                names.add(offer.name());
+            }
+        }
+        if (partners.isEmpty() || names.size() < partners.size() || asked.size() != partners.size() + 1) {
+            return false;
+        }
+        this.say.accept(Lang.get("hotwire.updates.together", manifest.name(), String.join(", ", names)), false);
+        this.updateAll(asked);
+        return true;
     }
 
     private Set<String> findOlderNeeds(Path jar) {

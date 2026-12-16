@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "1 mod của bạn có phiên bản mới hơn trên Modrinth. Xem ở Cập nhật.",
   "hotwire.updates.found": "%d mod của bạn có phiên bản mới hơn trên Modrinth. Xem ở Cập nhật.",
   "hotwire.updates.needs_first": "%s cần %d mod lên phiên bản mới hơn trước. Đang lấy từ Modrinth...",
+  "hotwire.updates.together": "%s được cập nhật cùng với %s: nếu chỉ cập nhật một trong hai, trò chơi sẽ không khởi động được.",
   "hotwire.updates.getting": "Đang lấy %s %s từ Modrinth",
   "hotwire.updates.getting_needed": "Đang lấy %s từ Modrinth (cần cho %s)",
   "hotwire.updates.all_subject": "%d mod",

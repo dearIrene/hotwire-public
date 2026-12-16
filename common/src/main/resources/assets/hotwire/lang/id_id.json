@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "1 mod kamu punya versi lebih baru di Modrinth. Lihat Pembaruan.",
   "hotwire.updates.found": "%d mod kamu punya versi lebih baru di Modrinth. Lihat Pembaruan.",
   "hotwire.updates.needs_first": "%s butuh %d mod di versi yang lebih baru dulu. Mengambil dari Modrinth...",
+  "hotwire.updates.together": "%s diperbarui bersama %s: jika hanya salah satunya yang diperbarui, game tidak akan bisa dimulai.",
   "hotwire.updates.getting": "Mengambil %s %s dari Modrinth",
   "hotwire.updates.getting_needed": "Mengambil %s dari Modrinth (dibutuhkan oleh %s)",
   "hotwire.updates.all_subject": "%d mod",

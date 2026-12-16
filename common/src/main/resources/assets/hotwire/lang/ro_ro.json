@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "1 dintre modurile tale are o versiune mai nouă pe Modrinth. Vezi Actualizări.",
   "hotwire.updates.found": "%d dintre modurile tale au versiuni mai noi pe Modrinth. Vezi Actualizări.",
   "hotwire.updates.needs_first": "%s are nevoie mai întâi de %d moduri la versiuni mai noi. Le iau de pe Modrinth...",
+  "hotwire.updates.together": "%s se actualizează împreună cu %s: dacă s-ar actualiza doar unul dintre ele, jocul nu ar porni.",
   "hotwire.updates.getting": "Iau %s %s de pe Modrinth",
   "hotwire.updates.getting_needed": "Iau %s de pe Modrinth (cerut de %s)",
   "hotwire.updates.all_subject": "%d moduri",

@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "1 από τα mods σου έχει νεότερη έκδοση στο Modrinth. Δες τις Ενημερώσεις.",
   "hotwire.updates.found": "Mods σου με νεότερες εκδόσεις στο Modrinth: %d. Δες τις Ενημερώσεις.",
   "hotwire.updates.needs_first": "Το %s χρειάζεται πρώτα νεότερες εκδόσεις σε κάποια mods (%d). Τα παίρνουμε από το Modrinth...",
+  "hotwire.updates.together": "Το %s ενημερώνεται μαζί με το %s: αν ενημερωνόταν μόνο το ένα, το παιχνίδι δεν θα ξεκινούσε.",
   "hotwire.updates.getting": "Παίρνουμε %s %s από το Modrinth",
   "hotwire.updates.getting_needed": "Παίρνουμε %s από το Modrinth (το χρειάζεται το %s)",
   "hotwire.updates.all_subject": "Mods: %d",

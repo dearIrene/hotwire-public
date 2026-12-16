@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "1 z tvých modů má na Modrinthu novější verzi. Podívej se do Aktualizací.",
   "hotwire.updates.found": "Tvoje mody s novější verzí na Modrinthu: %d. Podívej se do Aktualizací.",
   "hotwire.updates.needs_first": "%s nejdřív potřebuje novější verze jiných modů (%d). Stahuju z Modrinthu...",
+  "hotwire.updates.together": "%s se aktualizuje spolu s %s: aktualizace jen jednoho z nich by zabránila spuštění hry.",
   "hotwire.updates.getting": "Stahuju %s %s z Modrinthu",
   "hotwire.updates.getting_needed": "Stahuju %s z Modrinthu (vyžaduje to %s)",
   "hotwire.updates.all_subject": "Mody: %d",

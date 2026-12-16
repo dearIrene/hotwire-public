@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "1 delle tue mod ha una versione più nuova su Modrinth. Guarda in Aggiornamenti.",
   "hotwire.updates.found": "%d delle tue mod hanno versioni più nuove su Modrinth. Guarda in Aggiornamenti.",
   "hotwire.updates.needs_first": "%s ha bisogno prima di %d mod a versioni più nuove. Le prendo da Modrinth...",
+  "hotwire.updates.together": "%s viene aggiornato insieme a %s: aggiornandone solo uno, il gioco non si avvierebbe.",
   "hotwire.updates.getting": "Prendo %s %s da Modrinth",
   "hotwire.updates.getting_needed": "Prendo %s da Modrinth (richiesta da %s)",
   "hotwire.updates.all_subject": "%d mod",

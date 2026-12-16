@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "1 af dine mods har en nyere version på Modrinth. Se Opdateringer.",
   "hotwire.updates.found": "%d af dine mods har nyere versioner på Modrinth. Se Opdateringer.",
   "hotwire.updates.needs_first": "%s kræver %d mods i nyere versioner først. Henter fra Modrinth...",
+  "hotwire.updates.together": "%s opdateres sammen med %s: hvis kun den ene blev opdateret, ville spillet ikke kunne starte.",
   "hotwire.updates.getting": "Henter %s %s fra Modrinth",
   "hotwire.updates.getting_needed": "Henter %s fra Modrinth (krævet af %s)",
   "hotwire.updates.all_subject": "%d mods",

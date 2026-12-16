@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "1 mododnak van újabb verziója a Modrinthon. Nézd meg a Frissítéseknél.",
   "hotwire.updates.found": "%d mododnak van újabb verziója a Modrinthon. Nézd meg a Frissítéseknél.",
   "hotwire.updates.needs_first": "%s: előbb %d modnak kell újabb verzió. Letöltés a Modrinthról...",
+  "hotwire.updates.together": "%s együtt frissül ezzel: %s. Ha csak az egyik frissülne, a játék nem indulna el.",
   "hotwire.updates.getting": "Letöltés a Modrinthról: %s %s",
   "hotwire.updates.getting_needed": "Letöltés a Modrinthról: %s (ennek kell: %s)",
   "hotwire.updates.all_subject": "%d mod",

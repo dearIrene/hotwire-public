@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "Modlarından 1 tanesinin Modrinth'te daha yeni bir sürümü var. Güncellemeler'e bak.",
   "hotwire.updates.found": "Modlarından %d tanesinin Modrinth'te daha yeni sürümleri var. Güncellemeler'e bak.",
   "hotwire.updates.needs_first": "%s için önce %d modun daha yeni sürümleri gerekiyor. Modrinth'ten alınıyor...",
+  "hotwire.updates.together": "%s, %s ile birlikte güncellenir: yalnızca biri güncellenirse oyun başlamaz.",
   "hotwire.updates.getting": "Modrinth'ten alınıyor: %s %s",
   "hotwire.updates.getting_needed": "Modrinth'ten alınıyor: %s (gerektiren: %s)",
   "hotwire.updates.all_subject": "%d mod",

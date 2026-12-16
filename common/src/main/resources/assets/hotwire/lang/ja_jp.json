@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "Mod のうち 1 個に Modrinth で新しいバージョンがあります。アップデートを見てください。",
   "hotwire.updates.found": "Mod のうち %d 個に Modrinth で新しいバージョンがあります。アップデートを見てください。",
   "hotwire.updates.needs_first": "%s には先に %d 個の Mod を新しいバージョンにする必要があります。Modrinth から取得中...",
+  "hotwire.updates.together": "%s は %s と一緒に更新されます。片方だけを更新するとゲームが起動しなくなります。",
   "hotwire.updates.getting": "Modrinth から %s %s を取得中",
   "hotwire.updates.getting_needed": "Modrinth から %s を取得中 (%s に必要)",
   "hotwire.updates.all_subject": "%d 個の Mod",

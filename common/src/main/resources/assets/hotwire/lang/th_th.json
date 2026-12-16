@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "ม็อดของคุณ 1 ตัวมีเวอร์ชันใหม่กว่าบน Modrinth ดูได้ในอัปเดต",
   "hotwire.updates.found": "ม็อดของคุณ %d ตัวมีเวอร์ชันใหม่กว่าบน Modrinth ดูได้ในอัปเดต",
   "hotwire.updates.needs_first": "%s ต้องให้ม็อด %d ตัวเป็นเวอร์ชันใหม่กว่าก่อน กำลังดึงจาก Modrinth...",
+  "hotwire.updates.together": "%s จะอัปเดตพร้อมกับ %s: หากอัปเดตเพียงตัวเดียว เกมจะเริ่มไม่ได้",
   "hotwire.updates.getting": "กำลังดึง %s %s จาก Modrinth",
   "hotwire.updates.getting_needed": "กำลังดึง %s จาก Modrinth (%s ต้องใช้)",
   "hotwire.updates.all_subject": "%d ม็อด",

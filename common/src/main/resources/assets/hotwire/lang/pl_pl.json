@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "1 z twoich modów ma nowszą wersję na Modrinth. Zajrzyj do Aktualizacji.",
   "hotwire.updates.found": "Twoje mody z nowszą wersją na Modrinth: %d. Zajrzyj do Aktualizacji.",
   "hotwire.updates.needs_first": "%s najpierw potrzebuje nowszych wersji innych modów (%d). Pobieram z Modrinth...",
+  "hotwire.updates.together": "%s zostanie zaktualizowany razem z %s: aktualizacja tylko jednego z nich nie pozwoliłaby uruchomić gry.",
   "hotwire.updates.getting": "Pobieram %s %s z Modrinth",
   "hotwire.updates.getting_needed": "Pobieram %s z Modrinth (wymaga tego %s)",
   "hotwire.updates.all_subject": "Mody: %d",

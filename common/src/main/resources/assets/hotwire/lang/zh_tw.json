@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "你有 1 個模組在 Modrinth 上有新版本。請看更新。",
   "hotwire.updates.found": "你有 %d 個模組在 Modrinth 上有新版本。請看更新。",
   "hotwire.updates.needs_first": "%s 需要先把 %d 個模組更新到較新的版本。正在從 Modrinth 取得...",
+  "hotwire.updates.together": "%s 會與 %s 一起更新：只更新其中一個會讓遊戲無法啟動。",
   "hotwire.updates.getting": "正在從 Modrinth 取得 %s %s",
   "hotwire.updates.getting_needed": "正在從 Modrinth 取得 %s（%s 需要）",
   "hotwire.updates.all_subject": "%d 個模組",

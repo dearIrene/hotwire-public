@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "1 van je mods heeft een nieuwere versie op Modrinth. Kijk bij Updates.",
   "hotwire.updates.found": "%d van je mods hebben nieuwere versies op Modrinth. Kijk bij Updates.",
   "hotwire.updates.needs_first": "%s heeft eerst %d mods op nieuwere versies nodig. Ophalen van Modrinth...",
+  "hotwire.updates.together": "%s wordt samen met %s bijgewerkt: als er maar één werd bijgewerkt, zou het spel niet starten.",
   "hotwire.updates.getting": "%s %s ophalen van Modrinth",
   "hotwire.updates.getting_needed": "%s ophalen van Modrinth (nodig voor %s)",
   "hotwire.updates.all_subject": "%d mods",

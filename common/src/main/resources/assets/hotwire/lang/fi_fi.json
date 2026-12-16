@@ -254,6 +254,7 @@
   "hotwire.updates.found_one": "Yhdestä modistasi on uudempi versio Modrinthissa. Katso Päivitykset.",
   "hotwire.updates.found": "%d modistasi on uudempi versio Modrinthissa. Katso Päivitykset.",
   "hotwire.updates.needs_first": "%s tarvitsee ensin %d modia uudempina versioina. Haetaan Modrinthista...",
+  "hotwire.updates.together": "%s päivitetään yhdessä modin %s kanssa: jos vain toinen päivitettäisiin, peli ei käynnistyisi.",
   "hotwire.updates.getting": "Haetaan %s %s Modrinthista",
   "hotwire.updates.getting_needed": "Haetaan %s Modrinthista (tarvitsija: %s)",
   "hotwire.updates.all_subject": "%d modia",
