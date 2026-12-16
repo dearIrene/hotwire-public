@@ -18,8 +18,9 @@ import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 final class OverwriteSites {
-    static final String BODY = "$hotwire$body";
-    static final String WAS = "$hotwire$was";
+    static final String MARK = "$site$";
+    static final String BODY = MARK + "body";
+    static final String WAS = MARK + "was";
 
     static final String NOTHING = "";
     private static final int NOT_A_BODY = Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE | Opcodes.ACC_BRIDGE;

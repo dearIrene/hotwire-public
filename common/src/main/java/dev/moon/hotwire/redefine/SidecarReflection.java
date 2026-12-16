@@ -104,7 +104,7 @@ public final class SidecarReflection {
     }
 
     static boolean isHotwires(Method method) {
-        return method.getName().contains(OWN_MARK);
+        return method.getName().contains(OWN_MARK) || method.getName().contains(OverwriteSites.MARK);
     }
 
     @SuppressWarnings("checkstyle:IllegalCatch")
