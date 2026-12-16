@@ -234,12 +234,16 @@ public final class AccessBridge {
 
     private static void eraseOwnSites(MethodNode method, WidenerUses.Openings openings) {
         for (AbstractInsnNode insn : method.instructions.toArray()) {
-            if (insn instanceof InvokeDynamicInsnNode site && site.bsm.equals(OPEN) && openings.mentions(site.desc)) {
+            if (insn instanceof InvokeDynamicInsnNode site && isErased(site.bsm) && openings.mentions(site.desc)) {
                 Type returned = Type.getReturnType(site.desc);
                 site.desc = erase(site.desc, openings);
                 castBack(method.instructions, site, returned, openings);
             }
         }
+    }
+
+    private static boolean isErased(Handle bootstrap) {
+        return bootstrap.equals(OPEN) || bootstrap.equals(DuckBridge.MOVED);
     }
 
     private static boolean isOwn(String owner, String member, String host, @Nullable Set<String> declared) {
