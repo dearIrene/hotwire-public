@@ -119,6 +119,9 @@ public final class Telemetry {
     private static final Map<Object, Begun> UNDER_WAY = new ConcurrentHashMap<>();
 
     private static final long STANDING = TimeUnit.SECONDS.toNanos(10);
+    private record Standing(Begun during, @Nullable Throwable frames, long nanos) {
+    }
+    private static volatile @Nullable Standing standing;
     private record Begun(String kind, String mods, long nanos) {
     }
 
@@ -246,8 +249,14 @@ public final class Telemetry {
 
         Throwable frozen = stuck;
 
-        if (frozen == null && during != null && System.nanoTime() - during.nanos() > STANDING) {
-            frozen = ThreadFrames.findSwitchStanding();
+        long nowNanos = System.nanoTime();
+        if (frozen == null && during != null && nowNanos - during.nanos() > STANDING) {
+            Standing read = standing;
+            if (read == null || !read.during().equals(during) || nowNanos - read.nanos() > STANDING) {
+                read = new Standing(during, ThreadFrames.findSwitchStanding(), nowNanos);
+                standing = read;
+            }
+            frozen = read.frames();
         }
         long ended = lastEndNanos;
         long since = ended == 0 ? -1 : (System.nanoTime() - ended) / 1_000_000_000L;
