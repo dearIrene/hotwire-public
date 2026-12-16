@@ -94,6 +94,9 @@ public final class UnclosedGame {
                 keep(out, pc < 0 ? line : line.substring(0, pc));
             } else if (line.startsWith("# Problematic frame:") && at + 1 < file.size()) {
                 keep(out, file.get(at + 1));
+            } else if (line.startsWith("Current CompileTask:") && at + 1 < file.size()) {
+                keep(out, line);
+                keep(out, file.get(at + 1));
             } else if (line.startsWith("Current thread") || line.startsWith("VM_Operation")) {
                 keep(out, line.replaceAll("\\(0x[0-9a-fA-F]+\\)", "").replaceAll(", stack\\(.*", "]"));
             } else if (line.startsWith("Native frames:") || line.startsWith("Java frames:")) {
