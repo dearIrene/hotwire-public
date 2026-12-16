@@ -6,7 +6,6 @@ import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.registration.Fields;
-import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.RegistrationJournal;
 import dev.moon.hotwire.registration.Wrappers;
@@ -82,57 +81,95 @@ public final class GlfwCallbacks {
 
     private static final int WRAP_DEPTH = 4;
 
-    private GlfwCallbacks() {
-    }
-
     private static @Nullable String findOwner(Class<?> type) {
         String merged = Owners.findMergedLambdaMod(type);
         return merged != null ? merged : Owners.findModOrShipper(type);
     }
 
-    public static synchronized void takeOut(Collection<String> mods) {
+    private final Set<String> off = new HashSet<>();
+    private final List<RegistrationJournal.Take> outs = new ArrayList<>();
+
+    private Set<String> said = Set.of();
+    private Set<String> saying = new HashSet<>();
+
+    public synchronized void takeOut(Collection<String> mods) {
+        this.off.addAll(mods);
+        this.rebuild();
+    }
+
+    public synchronized void putBack(Collection<String> mods) {
+        if (this.off.removeAll(mods)) {
+            this.rebuild();
+        }
+    }
+
+    private void rebuild() {
+        if (SETTERS.isEmpty()) {
+            return;
+        }
         GameHold.onGameAndWait(() -> {
-            long window = findWindow();
-            Map<String, List<Object>> objectsOf = new HashMap<>();
-            for (Method setter : SETTERS) {
-                Set<String> holders = findHandlersIn(setter);
-                holders.removeAll(mods);
-                if (!holders.isEmpty()) {
-                    for (String holder : holders) {
-                        List<Object> objects = objectsOf.computeIfAbsent(holder, GlfwCallbacks::findObjectsOf);
-                        int out = takeOutOfFields(holder, setter.getParameterTypes()[1], mods, objects);
-
-                        if (out > 0) {
-                            LOGGER.info("[Hotwire] {} is set through {}'s handler: {} objects of its looked through,"
-                                    + " {} of {}'s callbacks taken out", setter.getName(), holder, objects.size(), out,
-                                    mods);
-                        } else {
-                            LOGGER.debug("[Hotwire] {} is set through {}'s handler, none of {}'s callbacks in it",
-                                    setter.getName(), holder, mods);
-                        }
-                    }
-                    continue;
-                }
-                Object current = read(setter, window);
-                String mod = current == null ? null : findOwner(current.getClass());
-                if (current == null || mod == null || !mods.contains(mod)) {
-                    LOGGER.debug("[Hotwire] {} holds {} ({})", setter.getName(), current, mod);
-                    if (current != null) {
-                        fixBelow(current, setter.getParameterTypes()[1], mods);
-                    }
-                    continue;
-                }
-                Object inner = findWrapped(current, setter.getParameterTypes()[1], mods, WRAP_DEPTH);
-
-                if (inner != null && set(setter, window, inner)) {
-                    GameRegistrations.getJournal().addTake(mod, new WrapperRemoval(setter, current, inner));
-                    LOGGER.info("[Hotwire] the window's {} is {} again instead of {}'s", setter.getName()
-                            .replace("glfwSet", "").replace("Callback", " callback"),
-                            inner.getClass().getName(), mod);
-                    fixBelow(inner, setter.getParameterTypes()[1], mods);
+            for (RegistrationJournal.Take take : this.outs.reversed()) {
+                try {
+                    take.restore();
+                } catch (RuntimeException e) {
+                    LOGGER.warn("[Hotwire] {} could not be put back", take.describe(), e);
                 }
             }
+            this.outs.clear();
+            this.saying = new HashSet<>();
+            if (!this.off.isEmpty()) {
+                this.takeOutPast(Set.copyOf(this.off));
+            }
+            this.said = this.saying;
         });
+    }
+
+    private void tell(String line) {
+        if (this.saying.add(line) && !this.said.contains(line)) {
+            LOGGER.info("{}", line);
+        }
+    }
+
+    private void takeOutPast(Collection<String> mods) {
+        long window = findWindow();
+        Map<String, List<Object>> objectsOf = new HashMap<>();
+        for (Method setter : SETTERS) {
+            Set<String> holders = findHandlersIn(setter);
+            holders.removeAll(mods);
+            if (!holders.isEmpty()) {
+                for (String holder : holders) {
+                    List<Object> objects = objectsOf.computeIfAbsent(holder, GlfwCallbacks::findObjectsOf);
+                    int out = this.takeOutOfFields(holder, setter.getParameterTypes()[1], mods, objects);
+
+                    if (out > 0) {
+                        this.tell("[Hotwire] " + setter.getName() + " is set through " + holder + "'s handler: "
+                                + objects.size() + " objects of its looked through, " + out + " of " + mods
+                                + "'s callbacks taken out");
+                    } else {
+                        LOGGER.debug("[Hotwire] {} is set through {}'s handler, none of {}'s callbacks in it",
+                                setter.getName(), holder, mods);
+                    }
+                }
+                continue;
+            }
+            Object current = read(setter, window);
+            String mod = current == null ? null : findOwner(current.getClass());
+            if (current == null || mod == null || !mods.contains(mod)) {
+                LOGGER.debug("[Hotwire] {} holds {} ({})", setter.getName(), current, mod);
+                if (current != null) {
+                    this.fixBelow(current, setter.getParameterTypes()[1], mods);
+                }
+                continue;
+            }
+            Object inner = findWrapped(current, setter.getParameterTypes()[1], mods, WRAP_DEPTH);
+
+            if (inner != null && set(setter, window, inner)) {
+                this.outs.add(new WrapperRemoval(setter, current, inner));
+                this.tell("[Hotwire] the window's " + setter.getName().replace("glfwSet", "").replace("Callback",
+                        " callback") + " is " + inner.getClass().getName() + " again instead of " + mod + "'s");
+                this.fixBelow(inner, setter.getParameterTypes()[1], mods);
+            }
+        }
     }
 
     private static Set<String> findHandlersIn(Method setter) {
@@ -182,7 +219,7 @@ public final class GlfwCallbacks {
         return objects;
     }
 
-    private static int takeOutOfFields(String holder, Class<?> type, Collection<String> mods, List<Object> objects) {
+    private int takeOutOfFields(String holder, Class<?> type, Collection<String> mods, List<Object> objects) {
         int out = 0;
         for (Object object : objects) {
             for (FieldSlots.Slot field : Fields.getReferenceFields(object.getClass(), false)) {
@@ -199,23 +236,23 @@ public final class GlfwCallbacks {
                     if (mod == null || !mods.contains(mod)) {
                         LOGGER.debug("[Hotwire] {}.{} holds {} ({}'s), not one of {}'s", object.getClass().getName(),
                                 field.getName(), java.getClass().getName(), mod, mods);
-                        out += fixBelow(java, type, mods);
+                        out += this.fixBelow(java, type, mods);
                         continue;
                     }
                     Object inner = findWrapped(java, type, mods, WRAP_DEPTH);
 
                     if (inner == null) {
-                        LOGGER.info("[Hotwire] {}.{} of {} keeps {}'s callback: what it wraps was not found, and"
-                                + " a callback is never put back as nothing", object.getClass().getName(),
-                                field.getName(), holder, mod);
+                        this.tell("[Hotwire] " + object.getClass().getName() + "." + field.getName() + " of " + holder
+                                + " keeps " + mod + "'s callback: what it wraps was not found, and a callback is"
+                                + " never put back as nothing");
                         continue;
                     }
                     field.set(object, inner);
                     out++;
-                    GameRegistrations.getJournal().addTake(mod, new FieldRemoval(field, object, value, inner));
-                    LOGGER.info("[Hotwire] {}.{} of {} holds {} again instead of {}'s", object.getClass().getName(),
-                            field.getName(), holder, inner == null ? "nothing" : inner.getClass().getName(), mod);
-                    out += fixBelow(inner, type, mods);
+                    this.outs.add(new FieldRemoval(field, object, value, inner));
+                    this.tell("[Hotwire] " + object.getClass().getName() + "." + field.getName() + " of " + holder
+                            + " holds " + inner.getClass().getName() + " again instead of " + mod + "'s");
+                    out += this.fixBelow(inner, type, mods);
                 } catch (ReflectiveOperationException | RuntimeException e) {
                 }
             }
@@ -223,13 +260,13 @@ public final class GlfwCallbacks {
         return out;
     }
 
-    private static int fixBelow(Object start, Class<?> type, Collection<String> off) {
+    private int fixBelow(Object start, Class<?> type, Collection<String> off) {
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        return fixBelow(start, type, off, WRAP_DEPTH, seen);
+        return this.fixBelow(start, type, off, WRAP_DEPTH, seen);
     }
 
     @SuppressWarnings("ReferenceEquality")
-    private static int fixBelow(Object object, Class<?> type, Collection<String> off, int depth, Set<Object> seen) {
+    private int fixBelow(Object object, Class<?> type, Collection<String> off, int depth, Set<Object> seen) {
         String own = findOwner(object.getClass());
         if (depth <= 0 || own == null || off.contains(own) || "minecraft".equals(own) || !seen.add(object)) {
             return 0;
@@ -252,13 +289,14 @@ public final class GlfwCallbacks {
                                 java.getClass().getName(), mod);
                     }
                     if (!type.isInstance(java) || mod == null || !off.contains(mod)) {
-                        out += fixBelow(java, type, off, depth - 1, seen);
+                        out += this.fixBelow(java, type, off, depth - 1, seen);
                         continue;
                     }
                     Object inner = findWrapped(java, type, off, WRAP_DEPTH);
                     if (inner == null) {
-                        LOGGER.info("[Hotwire] {}.{} keeps {}'s callback: what it wraps was not found, and a callback"
-                                + " is never put back as nothing", at.getName(), field.getName(), mod);
+                        this.tell("[Hotwire] " + at.getName() + "." + field.getName() + " keeps " + mod
+                                + "'s callback: what it wraps was not found, and a callback is never put back as"
+                                + " nothing");
                         continue;
                     }
                     FieldSlots.Slot place = field;
@@ -271,11 +309,11 @@ public final class GlfwCallbacks {
                         continue;
                     }
                     place.set(holder, inner);
-                    GameRegistrations.getJournal().addTake(mod, new FieldRemoval(place, holder, java, inner));
+                    this.outs.add(new FieldRemoval(place, holder, java, inner));
                     out++;
-                    LOGGER.info("[Hotwire] {}.{} passes on to {} again instead of {}'s", at.getName(), field.getName(),
-                            inner.getClass().getName(), mod);
-                    out += fixBelow(inner, type, off, depth - 1, seen);
+                    this.tell("[Hotwire] " + at.getName() + "." + field.getName() + " passes on to "
+                            + inner.getClass().getName() + " again instead of " + mod + "'s");
+                    out += this.fixBelow(inner, type, off, depth - 1, seen);
                 } catch (ReflectiveOperationException | RuntimeException e) {
                 }
             }
@@ -295,6 +333,54 @@ public final class GlfwCallbacks {
             }
         }
         return null;
+    }
+
+    public static List<String> describe() {
+        List<String> lines = new ArrayList<>();
+        long window = findWindow();
+        for (Method setter : SETTERS) {
+            Object at = read(setter, window);
+            StringBuilder line = new StringBuilder(setter.getName().replace("glfwSet", "").replace("Callback", ""))
+                    .append(':');
+            Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (int step = 0; at != null && seen.add(at) && step < 8; step++) {
+                String owner = findOwner(at.getClass());
+                line.append(step == 0 ? " " : " > ").append(owner != null ? owner
+                        : at.getClass().getName().replaceFirst("[$][$]Lambda.*", "").replaceFirst(".*[.]", ""));
+                at = findNext(at, setter.getParameterTypes()[1], WRAP_DEPTH, seen);
+            }
+            if (line.charAt(line.length() - 1) != ':') {
+                lines.add(line.toString());
+            }
+        }
+        return lines;
+    }
+
+    private static @Nullable Object findNext(Object callback, Class<?> type, int depth, Set<Object> seen) {
+        for (Class<?> at = callback.getClass(); at != null && at != Object.class; at = at.getSuperclass()) {
+            for (FieldSlots.Slot field : Fields.getDeclared(at)) {
+                if (field.isStatic() || field.getType().isPrimitive()) {
+                    continue;
+                }
+                try {
+                    Object value = unwrap(field.get(callback));
+                    if (value == null || seen.contains(value)) {
+                        continue;
+                    }
+                    if (type.isInstance(value)) {
+                        return value;
+                    }
+                    Object deeper = depth > 1 && findOwner(value.getClass()) != null
+                            ? findNext(value, type, depth - 1, seen) : null;
+                    if (deeper != null) {
+                        return deeper;
+                    }
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    return null;
+                }
+            }
+        }
+        return findWrappedInStatics(callback.getClass(), type, Set.of(), seen);
     }
 
     private static long findWindow() {
@@ -358,6 +444,14 @@ public final class GlfwCallbacks {
     }
 
     private static @Nullable Object findWrapped(Object wrapper, Class<?> type, Collection<String> off, int depth) {
+        return findWrapped(wrapper, type, off, depth, Collections.newSetFromMap(new IdentityHashMap<>()));
+    }
+
+    private static @Nullable Object findWrapped(Object wrapper, Class<?> type, Collection<String> off, int depth,
+            Set<Object> links) {
+        if (type.isInstance(wrapper) && !links.add(wrapper)) {
+            return null;
+        }
         for (Class<?> at = wrapper.getClass(); at != null && at != Object.class; at = at.getSuperclass()) {
             for (FieldSlots.Slot field : Fields.getDeclared(at)) {
                 if (field.isStatic() || field.getType().isPrimitive()) {
@@ -370,10 +464,16 @@ public final class GlfwCallbacks {
                         continue;
                     }
                     boolean theirs = isOff(java, off);
-                    if (type.isInstance(java) && !theirs) {
+                    boolean link = type.isInstance(java);
+                    if (link && !theirs) {
                         return java;
                     }
-                    Object deeper = theirs && depth > 1 ? findWrapped(java, type, off, depth - 1) : null;
+                    Object deeper = null;
+                    if (theirs && link) {
+                        deeper = findWrapped(java, type, off, WRAP_DEPTH, links);
+                    } else if (theirs && depth > 1) {
+                        deeper = findWrapped(java, type, off, depth - 1, links);
+                    }
                     if (deeper != null) {
                         return deeper;
                     }
@@ -382,10 +482,11 @@ public final class GlfwCallbacks {
                 }
             }
         }
-        return findWrappedInStatics(wrapper.getClass(), type, off);
+        return findWrappedInStatics(wrapper.getClass(), type, off, links);
     }
 
-    private static @Nullable Object findWrappedInStatics(Class<?> callback, Class<?> type, Collection<String> off) {
+    private static @Nullable Object findWrappedInStatics(Class<?> callback, Class<?> type, Collection<String> off,
+            Set<Object> links) {
         int lambda = callback.isHidden() ? callback.getName().indexOf("$$Lambda") : -1;
         if (lambda < 0) {
             return null;
@@ -398,8 +499,11 @@ public final class GlfwCallbacks {
                 }
                 Object value = field.get(null);
                 Object java = unwrap(value);
-                if (type.isInstance(java) && !isOff(java, off)) {
-                    return java;
+                if (type.isInstance(java)) {
+                    Object below = !isOff(java, off) ? java : findWrapped(java, type, off, WRAP_DEPTH, links);
+                    if (below != null) {
+                        return below;
+                    }
                 }
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {

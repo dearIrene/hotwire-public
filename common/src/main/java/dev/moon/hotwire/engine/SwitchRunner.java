@@ -249,6 +249,7 @@ public final class SwitchRunner {
                 step(this.fieldReferences::takeRevealedBy),
                 step(this.units::putBackTasks),
                 step(order -> this.units.putBackTakes(order, this.switcher::isOn)),
+                step(this.units::putBackGlfwCallbacks),
                 step(this.units::giveBackAttachments),
                 step(order -> this.units.chooseCursorAgainFor(this.switcher.findPatchedBy(order))),
                 step(this.logging::putBack),

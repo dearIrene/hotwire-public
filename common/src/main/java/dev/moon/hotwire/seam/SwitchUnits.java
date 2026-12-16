@@ -80,6 +80,8 @@ public interface SwitchUnits {
 
     void takeOutGlfwCallbacks(Collection<String> mods);
 
+    void putBackGlfwCallbacks(Collection<String> mods);
+
     void takeOutGameModes(Collection<String> mods);
 
     void takeOutAttachments(Collection<String> mods);

@@ -33,6 +33,7 @@ final class GameSwitchUnits implements SwitchUnits {
     private final MixinPlugins plugins;
     private final RegistryCheck registries = new RegistryCheck();
     private final WorldWrappers worldWrappers = new WorldWrappers();
+    private final GlfwCallbacks windowCallbacks = new GlfwCallbacks();
     private final LivePluginShapes shapes;
     private final EntityHolders holders = new EntityHolders();
     private final EntityRendererProviders rendererProviders = new EntityRendererProviders();
@@ -195,7 +196,12 @@ final class GameSwitchUnits implements SwitchUnits {
 
     @Override
     public void takeOutGlfwCallbacks(Collection<String> mods) {
-        GlfwCallbacks.takeOut(mods);
+        this.windowCallbacks.takeOut(mods);
+    }
+
+    @Override
+    public void putBackGlfwCallbacks(Collection<String> mods) {
+        this.windowCallbacks.putBack(mods);
     }
 
     @Override
