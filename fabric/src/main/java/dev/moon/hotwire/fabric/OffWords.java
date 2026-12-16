@@ -16,6 +16,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.ClientLanguage;
 import net.minecraft.client.resources.language.LanguageInfo;
@@ -23,6 +26,7 @@ import net.minecraft.client.resources.language.LanguageManager;
 import net.minecraft.locale.Language;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -59,8 +63,9 @@ public final class OffWords {
         }
         Language was = Language.getInstance();
         long began = System.nanoTime();
-        CompletableFuture.supplyAsync(() -> load(manager, resources)).thenAcceptAsync(made -> {
-            if (Language.getInstance() == was) {
+        int asked = GAME_LOADS.get();
+        CompletableFuture.supplyAsync(() -> load(manager, resources, asked)).thenAcceptAsync(made -> {
+            if (made != null && Language.getInstance() == was) {
                 Spellings.injectLanguage(made);
                 ((LanguageManagerAccessor) manager).hotwire$getReloadCallback().accept(made);
                 REPLACED.add(was);
@@ -99,7 +104,9 @@ public final class OffWords {
         return false;
     }
 
-    private static final Object LOADING = new Object();
+    private static final ReentrantLock LOADING = new ReentrantLock();
+
+    private static final AtomicInteger GAME_LOADS = new AtomicInteger();
 
     private static final Set<Language> REPLACED = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -124,7 +131,22 @@ public final class OffWords {
         }
     }
 
-    private static ClientLanguage load(LanguageManager manager, ResourceManager resources) {
+    public static void beforeGameLoad() {
+        boolean held = false;
+        try {
+            held = LOADING.tryLock(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        GAME_LOADS.incrementAndGet();
+        if (held) {
+            LOADING.unlock();
+        } else {
+            LOGGER.warn("[Hotwire] the game's language load did not wait longer for the switch's own");
+        }
+    }
+
+    private static @Nullable ClientLanguage load(LanguageManager manager, ResourceManager resources, int asked) {
         String chosen = manager.getSelected();
         List<String> codes = new ArrayList<>(2);
         codes.add(ENGLISH);
@@ -137,8 +159,15 @@ public final class OffWords {
             }
         }
 
-        synchronized (LOADING) {
+        LOADING.lock();
+        try {
+            if (GAME_LOADS.get() != asked) {
+                LOGGER.info("[Hotwire] the language table is left to the game's own load, begun since the switch");
+                return null;
+            }
             return ClientLanguage.loadFrom(resources, codes, bidirectional);
+        } finally {
+            LOADING.unlock();
         }
     }
 }

@@ -97,6 +97,7 @@
     "core.client.resources.language.ClientLanguageMixin",
     "core.client.resources.language.I18nAccessor",
     "core.client.resources.language.LanguageManagerAccessor",
+    "core.client.resources.language.LanguageManagerMixin",
     "core.client.ReloadableResourceManagerAccessor",
     "core.client.gui.components.toasts.ToastInstanceAccessor",
     "core.client.gui.components.toasts.ToastManagerAccessor",
