@@ -102,7 +102,7 @@ final class JarRequests {
                 if (made instanceof ModAdder.Result.Added) {
                     copiedNow.set(this.changes.copyIntoMods(jar));
 
-                    joinsNow.set(Games.getNow().getWorld() != null && this.changes.setsUpOnJoin(jar));
+                    joinsNow.set(this.changes.setsUpOnJoin(jar));
                 }
                 return made;
             } catch (RuntimeException | LinkageError e) {
