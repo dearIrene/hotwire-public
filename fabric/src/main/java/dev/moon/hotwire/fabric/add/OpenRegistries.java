@@ -80,6 +80,7 @@ public final class OpenRegistries implements AutoCloseable {
                     access.hotwire$setUnregisteredIntrusiveHolders(new IdentityHashMap<>());
                 }
                 open.opened.add(mapped);
+                ((HeldRegistry) mapped).hotwire$setHeld(true);
             }
         }
         LOGGER.debug("[Hotwire] {} of {} registries opened", open.opened.size(), all.size());
@@ -118,6 +119,8 @@ public final class OpenRegistries implements AutoCloseable {
                 joinRemapCopy(registry);
             }
         }
+
+        this.opened.forEach(registry -> ((HeldRegistry) registry).hotwire$setHeld(false));
 
         List<Registry<?>> now = new ArrayList<>();
         if (last) {
@@ -206,6 +209,10 @@ public final class OpenRegistries implements AutoCloseable {
 
     private static boolean isIntrusive(MappedRegistry<?> registry) {
         return ((IntrusiveRegistry) registry).hotwire$isIntrusive();
+    }
+
+    public interface HeldRegistry {
+        void hotwire$setHeld(boolean held);
     }
 
     public interface IntrusiveRegistry {
