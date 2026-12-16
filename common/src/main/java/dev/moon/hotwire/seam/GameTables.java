@@ -10,6 +10,9 @@ public interface GameTables {
         return null;
     }
 
+    default void releaseGameDefault(Object made) {
+    }
+
     default boolean isByPlace(Object container) {
         return false;
     }

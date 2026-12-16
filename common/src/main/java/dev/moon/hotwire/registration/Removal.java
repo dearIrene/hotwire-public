@@ -1,6 +1,7 @@
 package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.seam.Games;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -257,7 +258,11 @@ public sealed interface Removal {
 
         @Override
         public void restore() {
-            ElementTakes.changeOnItsThread(this.map, () -> this.map.replace(this.key, this.inner, this.mods));
+            ElementTakes.changeOnItsThread(this.map, () -> {
+                if (this.map.replace(this.key, this.inner, this.mods)) {
+                    Games.getNow().getTables().releaseGameDefault(this.inner);
+                }
+            });
         }
 
         @Override

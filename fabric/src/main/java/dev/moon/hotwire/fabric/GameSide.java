@@ -158,7 +158,13 @@ public final class GameSide implements Game {
     private static final GameTables TABLES = new GameTables() {
         @Override
         public @Nullable Object findGameDefault(Object container, Object place) {
-            return GameColors.findDefault(container, place);
+            Object color = GameColors.findDefault(container, place);
+            return color != null ? color : TextureDefaults.findDefault(container, place);
+        }
+
+        @Override
+        public void releaseGameDefault(Object made) {
+            TextureDefaults.release(made);
         }
 
         @Override
