@@ -60,6 +60,7 @@
     "core.client.color.block.BlockColorsAccessor",
     "core.client.color.block.BlockColorsMixin",
     "core.client.ReloadableResourceManagerMixin",
+    "core.client.SimpleReloadInstanceAccessor",
     "core.blaze3d.platform.FramerateLimitTrackerMixin",
     "core.blaze3d.systems.CommandEncoderAccessor",
     "core.blaze3d.opengl.GlCommandEncoderAccessor",

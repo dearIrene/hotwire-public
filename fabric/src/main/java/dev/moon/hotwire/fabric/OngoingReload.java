@@ -37,6 +37,7 @@ public final class OngoingReload {
     private volatile @Nullable Object pendingSeen;
 
     private volatile long wholeEndedBegun = Long.MIN_VALUE;
+    private final OldPacks oldPacks = new OldPacks();
 
     static final class Run {
         final ReloadInstance reload;
@@ -55,6 +56,7 @@ public final class OngoingReload {
 
     @SuppressWarnings("FutureReturnValueIgnored")
     public void onBegun(ReloadInstance reload) {
+        this.oldPacks.noteBegun(reload);
         Run run = this.running.computeIfAbsent(reload, Run::new);
         List<Run> here = MADE_HERE.get();
         if (here != null) {
@@ -69,6 +71,10 @@ public final class OngoingReload {
             }
         });
         this.markChanged();
+    }
+
+    public OldPacks getOldPacks() {
+        return this.oldPacks;
     }
 
     private synchronized void noteWholeEnded(long began) {
@@ -111,6 +117,7 @@ public final class OngoingReload {
 
     @SuppressWarnings("ReferenceEquality")
     public void tick() {
+        this.oldPacks.tick();
         Object pending = ((MinecraftAccessor) Minecraft.getInstance()).hotwire$getPendingReload();
         if (pending != this.pendingSeen) {
             this.pendingSeen = pending;
