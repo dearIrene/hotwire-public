@@ -1029,9 +1029,10 @@ public final class SwitchApplier {
             Map<String, String> owners = new TreeMap<>();
             missing.forEach(mixin -> owners.put(mixin, String.valueOf(this.carriedMixins.findModMaking(mixin,
                     id -> true))));
+
             LOGGER.warn("[Hotwire] lost patch detail: {} runs with {} mixins and the new mix carries {}; missing {}",
                     type, carriedNow.getOrDefault(type, Set.of()).size(), carried.getOrDefault(type, Set.of()).size(),
-                    owners);
+                    owners.toString());
         }
         LOGGER.warn("[Hotwire] lost patch detail: the mix read {} configs: {}", configs.size(), new TreeSet<>(configs));
     }

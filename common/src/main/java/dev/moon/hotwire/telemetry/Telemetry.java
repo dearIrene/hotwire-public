@@ -73,7 +73,7 @@ public final class Telemetry {
 
     private static final Pattern RESOURCE = Pattern.compile("([a-z0-9_.-]+):[a-z0-9_./-]+");
 
-    private static final Pattern JAR = Pattern.compile("[A-Za-z0-9_.+-]{1,96}\\.jar");
+    private static final Pattern JAR = Pattern.compile("[A-Za-z0-9_.+-]{1,96}\\.(jar|json)");
 
     private static final Pattern END = Pattern.compile("[.:!?]+$");
 
