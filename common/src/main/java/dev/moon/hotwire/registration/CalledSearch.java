@@ -107,7 +107,7 @@ final class CalledSearch {
                 case Object[] array -> array.length <= LookRoots.LARGEST ? Arrays.asList(array) : List.of();
                 default -> null;
             };
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             return List.of();
         }
     }

@@ -566,7 +566,7 @@ public final class Wrappers {
                 }
             }
             return values;
-        } catch (RuntimeException refused) {
+        } catch (RuntimeException | LinkageError refused) {
             return List.of();
         }
     }
@@ -585,7 +585,7 @@ public final class Wrappers {
         }
         try {
             return new ArrayList<>(map.values());
-        } catch (RuntimeException refused) {
+        } catch (RuntimeException | LinkageError refused) {
             return List.of();
         }
     }
@@ -627,7 +627,7 @@ public final class Wrappers {
         }
         try {
             map.forEach((key, value) -> into.add(value));
-        } catch (RuntimeException refused) {
+        } catch (RuntimeException | LinkageError refused) {
         }
     }
 
