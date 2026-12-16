@@ -221,7 +221,6 @@ public final class AccessBridge {
         Set<String> declared = GameNames.isGameInternal(host) ? null : findDeclared(node);
         for (MethodNode method : node.methods) {
             rewrite(method, openings, host, declared);
-            eraseOwnSites(method, openings);
         }
     }
 
@@ -232,12 +231,17 @@ public final class AccessBridge {
         return declared;
     }
 
-    private static void eraseOwnSites(MethodNode method, WidenerUses.Openings openings) {
-        for (AbstractInsnNode insn : method.instructions.toArray()) {
-            if (insn instanceof InvokeDynamicInsnNode site && isErased(site.bsm) && openings.mentions(site.desc)) {
-                Type returned = Type.getReturnType(site.desc);
-                site.desc = erase(site.desc, openings);
-                castBack(method.instructions, site, returned, openings);
+    static void eraseSites(ClassNode node, WidenerUses.Openings openings) {
+        if (openings.isEmpty()) {
+            return;
+        }
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn : method.instructions.toArray()) {
+                if (insn instanceof InvokeDynamicInsnNode site && isErased(site.bsm) && openings.mentions(site.desc)) {
+                    Type returned = Type.getReturnType(site.desc);
+                    site.desc = erase(site.desc, openings);
+                    castBack(method.instructions, site, returned, openings);
+                }
             }
         }
     }

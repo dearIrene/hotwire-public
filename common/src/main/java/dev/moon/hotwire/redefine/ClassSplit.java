@@ -363,6 +363,8 @@ public final class ClassSplit {
         AccessBridge.rewriteOpened(side, running.name, Linker.getOpenings());
         DuckBridge.rewrite(out, allDucks, allMoved);
         DuckBridge.rewrite(side, allDucks, allMoved);
+        AccessBridge.eraseSites(out, Linker.getOpenings());
+        AccessBridge.eraseSites(side, Linker.getOpenings());
         ReflectionBridge.rewrite(out);
         ReflectionBridge.rewrite(side);
 
@@ -417,6 +419,7 @@ public final class ClassSplit {
         AccessBridge.addReferenceBodies(holder, Linker.getOpenings());
         AccessBridge.rewriteOpened(holder, target, Linker.getOpenings());
         DuckBridge.rewrite(holder, ducks, moved);
+        AccessBridge.eraseSites(holder, Linker.getOpenings());
         ReflectionBridge.rewrite(holder);
         DuckBridge.eraseFields(holder, ducks);
         return OldClasses.write(holder, holder.version, null, ClassWriter.COMPUTE_MAXS, classBytes);
