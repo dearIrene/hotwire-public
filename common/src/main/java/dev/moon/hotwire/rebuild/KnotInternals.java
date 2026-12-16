@@ -390,7 +390,8 @@ public final class KnotInternals {
         try {
             return this.preMixin.apply(internal.replace('/', '.'));
         } catch (RuntimeException e) {
-            LOGGER.warn("[Hotwire] {} could not be read from its jar: {}", internal, e.toString());
+            LOGGER.warn("[Hotwire] {} could not be read from its jar: {}{}", internal.replace('/', '.'), e,
+                    e.getCause() == null ? "" : ", met as " + e.getCause());
             return null;
         }
     }
