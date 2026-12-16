@@ -680,7 +680,11 @@ public final class ModScreen implements JarHost {
     }
 
     public void showAskedReport() {
+        if (this.findBroken.open()) {
+            this.findBroken.dismiss();
+        }
         this.report.show(Lang.get("hotwire.report.title"), this.game.report(), "");
+        this.turnTo(REPORT, 2);
     }
 
     public void showSearchReport(String name) {
