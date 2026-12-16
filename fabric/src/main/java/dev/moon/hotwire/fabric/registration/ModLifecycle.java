@@ -15,6 +15,7 @@ import dev.moon.hotwire.registration.OneConfigEventRecorder;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.Registration;
 import dev.moon.hotwire.registration.RegistrationJournal;
+import dev.moon.hotwire.report.ThreadFrames;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.telemetry.Telemetry;
 import java.lang.ref.WeakReference;
@@ -371,9 +372,20 @@ public final class ModLifecycle {
             LOGGER.warn("[Hotwire] the mod's lifecycle listeners failed on the {} thread", thread, e.getCause());
         } catch (TimeoutException e) {
             this.stuck.put(thread, running);
+
             LOGGER.warn("[Hotwire] the mod's lifecycle listeners did not finish on the {} thread in {} s; the rest"
-                    + " run there without waiting until it answers", thread, WAIT.toSeconds());
+                    + " run there without waiting until it answers", thread, WAIT.toSeconds(), findFrames(thread));
         }
+    }
+
+    private static @Nullable ThreadFrames findFrames(String thread) {
+        String name = thread.equals("server") ? "Server thread" : "Render thread";
+        for (Map.Entry<Thread, StackTraceElement[]> one : Thread.getAllStackTraces().entrySet()) {
+            if (one.getKey().getName().equals(name)) {
+                return ThreadFrames.chain(List.<StackTraceElement[]>of(one.getValue()));
+            }
+        }
+        return null;
     }
 
     public ModSwitcher.Lifecycle makeLifecycle(RegistrationJournal journal,
