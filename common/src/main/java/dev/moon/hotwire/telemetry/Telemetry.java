@@ -43,6 +43,8 @@ public final class Telemetry {
     private static final Pattern QUOTED_NAME = Pattern.compile("\"[A-Za-z0-9_$.<>\\[\\](), ]{1,300}\"");
     private static final Pattern GAPS = Pattern.compile("\\s+");
 
+    private static final Pattern FOLDER = Pattern.compile("[A-Za-z]:[\\\\/]|/home/|/Users/|file:");
+
     private static final Set<String> NULL_WORDS = Set.of("Cannot", "invoke", "read", "field", "assign", "load", "from",
             "store", "to", "array", "the", "length", "throw", "exception", "enter", "exit", "synchronized", "block",
             "because", "return", "value", "of", "is", "null", "int", "long", "short", "byte", "char", "float",
@@ -303,8 +305,14 @@ public final class Telemetry {
         String message = thrown.getMessage();
         boolean jvms = (thrown instanceof LinkageError && thrown.getClass().getName().startsWith("java.lang.")
                 && !(thrown instanceof UnsatisfiedLinkError) && !(thrown instanceof ExceptionInInitializerError))
-                || (thrown instanceof NullPointerException && message != null && isJvmNull(message));
+                || (thrown instanceof NullPointerException && message != null && isJvmNull(message))
+                || (isMixins(thrown) && message != null && !FOLDER.matcher(message).find());
         return jvms && message != null ? new Plain(LOADER_ADDRESS.matcher(message).replaceAll("'")) : message;
+    }
+
+    static boolean isMixins(Throwable thrown) {
+        String type = thrown.getClass().getName();
+        return type.startsWith("org.spongepowered.asm.mixin.") && type.contains(".throwables.");
     }
 
     static boolean isJvmNull(String message) {
