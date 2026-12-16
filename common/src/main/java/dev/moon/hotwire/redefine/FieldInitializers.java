@@ -381,6 +381,14 @@ final class FieldInitializers {
                 statements.addAll(earlier);
             }
             statements.add(new AbstractInsnNode[] {from, store});
+            if (from.getOpcode() == Opcodes.NEW) {
+                List<AbstractInsnNode[]> acts = findActsOn(store, at, local, instance, added, setUp, depth, given,
+                        targets);
+                if (acts == null) {
+                    return null;
+                }
+                statements.addAll(acts);
+            }
         }
 
         IdentityHashMap<AbstractInsnNode, AbstractInsnNode[]> byStart = new IdentityHashMap<>();
@@ -394,6 +402,60 @@ final class FieldInitializers {
             }
         }
         return ordered;
+    }
+
+    private static @Nullable List<AbstractInsnNode[]> findActsOn(AbstractInsnNode store, AbstractInsnNode at,
+            int local, boolean instance, Set<String> added, @Nullable AbstractInsnNode setUp, int depth,
+            Set<Integer> given, Set<LabelNode> targets) {
+        List<AbstractInsnNode[]> acts = new ArrayList<>();
+        for (AbstractInsnNode from = store.getNext(); from != null && from != at; from = from.getNext()) {
+            AbstractInsnNode end = from instanceof VarInsnNode load && load.getOpcode() == Opcodes.ALOAD
+                    && load.var == local ? findCallOn(from, at, instance, added, targets) : null;
+            if (end == null) {
+                continue;
+            }
+            Set<Integer> more = new HashSet<>(readFirst(from, end.getNext(), instance));
+            more.remove(local);
+            more.removeAll(given);
+            if (!more.isEmpty()) {
+                List<AbstractInsnNode[]> earlier = findStoring(from, more, instance, added, setUp, depth + 1, given,
+                        targets);
+                if (earlier == null) {
+                    return null;
+                }
+                acts.addAll(earlier);
+            }
+            acts.add(new AbstractInsnNode[] {from, end});
+            from = end;
+        }
+        return acts;
+    }
+
+    private static @Nullable AbstractInsnNode findCallOn(AbstractInsnNode load, AbstractInsnNode at, boolean instance,
+            Set<String> added, Set<LabelNode> targets) {
+        int height = 0;
+        AbstractInsnNode last = null;
+        for (AbstractInsnNode insn = load; insn != null && insn != at; insn = insn.getNext()) {
+            Integer change = StackEffect.of(insn);
+            if (change == null || SliceEnds.ends(insn, instance, added, targets)) {
+                return null;
+            }
+            height += change;
+            if (height < 0) {
+                return null;
+            }
+            if (insn.getOpcode() < 0) {
+                continue;
+            }
+            if (height == 0) {
+                boolean dropped = insn.getOpcode() == Opcodes.POP || insn.getOpcode() == Opcodes.POP2;
+                AbstractInsnNode call = dropped ? last : insn;
+                return call != null && (call.getOpcode() == Opcodes.INVOKEVIRTUAL
+                        || call.getOpcode() == Opcodes.INVOKEINTERFACE) ? insn : null;
+            }
+            last = insn;
+        }
+        return null;
     }
 
     private static @Nullable AbstractInsnNode findLastStore(AbstractInsnNode at, int local,
