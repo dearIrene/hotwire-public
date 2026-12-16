@@ -109,6 +109,10 @@ public final class ClassRebuilder {
         this.toLaunch = all && !this.launchChanged;
     }
 
+    public boolean isAsLaunched(String internalName) {
+        return this.findMixedNow(internalName) == null && this.loadedWith.get(internalName) == null;
+    }
+
     public byte @Nullable [] findMixedNow(String internalName) {
         return this.mixedNow.get(internalName);
     }

@@ -20,6 +20,7 @@ import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.plan.SwitchPlanner;
 import dev.moon.hotwire.rebuild.LaunchedExtras;
 import dev.moon.hotwire.redefine.ArrivingClasses;
+import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.InitHookRuns;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.TripwireSites;
@@ -1381,9 +1382,10 @@ public final class ModAdder {
 
     private Result backOut(List<String> ids, String name, Throwable cause, List<String> grew, AddUndo undo,
             Exception failure, Collection<Part> parts) {
+        ClassRebuilder rebuilder = this.engine.getApplier().getRebuilder();
         boolean atLaunchToo = MissingMember.isFailingAtLaunchToo(cause, this.getClass().getClassLoader(),
-                type -> this.engine.getApplier().getCarriedMixins().isPatched(type) || parts.stream()
-                        .anyMatch(part -> part.jar().patches().patches().contains(type)));
+                type -> (this.engine.getApplier().getCarriedMixins().isPatched(type) && !rebuilder.isAsLaunched(type))
+                        || parts.stream().anyMatch(part -> part.jar().patches().patches().contains(type)));
         Runnable tell = () -> LOGGER.error("[Hotwire] {} failed while starting; it goes back out", ids, failure);
         if (atLaunchToo) {
             Telemetry.runUnsent(tell);
