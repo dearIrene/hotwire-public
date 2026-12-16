@@ -450,14 +450,19 @@ public final class GameReports {
     }
 
     public static void onCrashSaved(Path file, Throwable crash) {
-        CrashSection.Detail trace = describeTrace(crash);
-        boolean cleared = CrashSection.isCleared(trace.value());
-        if (countRepeat(file, cleared)) {
-            return;
-        }
-        logCrashDecision(trace, crash);
-        if (!cleared) {
-            tellCrashSaved(file);
+        try {
+            CrashSection.Detail trace = describeTrace(crash);
+            boolean cleared = CrashSection.isCleared(trace.value());
+            if (countRepeat(file, cleared)) {
+                return;
+            }
+            logCrashDecision(trace, crash);
+            if (!cleared) {
+                tellCrashSaved(file);
+            }
+        } catch (RuntimeException | Error e) {
+            LOGGER.error("[Hotwire] the report of the crash in {} is left to the next launch: {}", file.getFileName(),
+                    e.toString());
         }
     }
 
