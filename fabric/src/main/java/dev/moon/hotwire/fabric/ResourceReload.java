@@ -615,8 +615,15 @@ public final class ResourceReload {
         Set<String> off = LoaderModList.getHidden();
         List<String> dropped = chosen.stream().filter(id -> !now.contains(id) && !off.contains(id)).sorted()
                 .toList();
-        LOGGER.error("[Hotwire] the resource reload ({}) failed, and the game {}", why, dropped.isEmpty()
-                ? "kept the packs the player chose" : "dropped the packs the player chose: " + dropped);
+
+        Throwable cause = GameParts.getReloadFailures().findLastFailure();
+        if (dropped.isEmpty()) {
+            LOGGER.error("[Hotwire] the resource reload ({}) failed, and the game kept the packs the player chose", why,
+                    cause);
+        } else {
+            LOGGER.error("[Hotwire] the resource reload ({}) failed, and the game dropped the packs the player chose:"
+                    + " {}", why, dropped, cause);
+        }
     }
 
     private static Set<String> getChosenPacks() {

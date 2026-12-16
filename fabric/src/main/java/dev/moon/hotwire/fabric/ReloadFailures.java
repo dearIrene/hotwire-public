@@ -36,6 +36,12 @@ public final class ReloadFailures {
         this.lastMade = new WeakReference<>(overlay);
     }
 
+    @Nullable Throwable findLastFailure() {
+        LoadingOverlay last = this.lastMade.get();
+        ReloadInstance reload = last == null ? null : GameParts.getOngoingReload().findReloadOf(last);
+        return reload == null ? null : findFailure(reload);
+    }
+
     private @Nullable LoadingOverlay findFailedOverlay() {
         LoadingOverlay shown = ModViews.findLoadingOverlay();
         return shown != null ? shown : this.lastMade.get();
