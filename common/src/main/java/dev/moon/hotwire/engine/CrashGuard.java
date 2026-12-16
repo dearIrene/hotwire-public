@@ -477,6 +477,11 @@ public final class CrashGuard {
             try {
                 type = Class.forName(element.getClassName(), false, game);
             } catch (ClassNotFoundException | LinkageError e) {
+                String mod = element.getClassName().indexOf('/') >= 0
+                        ? MergedMembers.findMergedModByName(element.getMethodName()) : null;
+                if (Owners.isRecordedMod(mod) && (!gameInside || !isWrapper(element.getMethodName()))) {
+                    return mod;
+                }
                 continue;
             }
             if (isRunningOriginal(type, inside)) {
