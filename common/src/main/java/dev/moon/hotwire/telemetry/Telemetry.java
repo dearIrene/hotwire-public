@@ -134,6 +134,7 @@ public final class Telemetry {
     private static final Set<String> CHANGED = ConcurrentHashMap.newKeySet();
     private static final Set<String> CHANGES = Set.of("add", "off", "on");
 
+    private static final Pattern CAST = Pattern.compile("class ([\\w.$]+) cannot be cast to class ([\\w.$]+)");
     private static final Pattern OWN_CLASS = Pattern.compile("dev\\.moon\\.hotwire\\.[\\w.$]+");
     private static final List<String> OWN_WORDS = List.of("Hotwire caused this crash", "ended without closing",
             "is off, yet its code ran");
@@ -439,10 +440,38 @@ public final class Telemetry {
                 ClassLoader loader = type.getClassLoader();
                 return named.group() + " from " + findJarName(type) + " (this from " + findJarName(Telemetry.class)
                         + "), loader " + (loader == null ? "boot" : loader.getClass().getName()) + ", fields "
-                        + java.util.Arrays.stream(type.getDeclaredFields()).limit(ITEMS).map(field -> field.getName() + ":"
-                        + field.getType().getName()).toList();
+                        + java.util.Arrays.stream(type.getDeclaredFields()).limit(ITEMS)
+                        .map(field -> field.getName() + ":" + field.getType().getName()).toList();
             } catch (ClassNotFoundException | LinkageError | RuntimeException e) {
                 return named.group() + ": " + e;
+            }
+        }
+        return null;
+    }
+
+    static @Nullable String describeCast(@Nullable Throwable thrown) {
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            Matcher cast = at instanceof ClassCastException ? CAST.matcher(String.valueOf(at.getMessage())) : null;
+            if (cast == null || !cast.find()) {
+                continue;
+            }
+            try {
+                ClassLoader loader = Telemetry.class.getClassLoader();
+                Class<?> from = Class.forName(cast.group(1), false, loader);
+                Class<?> to = Class.forName(cast.group(2), false, loader);
+                List<String> alike = new ArrayList<>();
+                for (Class<?> up = from; up != null; up = up.getSuperclass()) {
+                    for (Class<?> face : up.getInterfaces()) {
+                        if (face.getName().equals(to.getName())) {
+                            alike.add(face.getName() + " from " + findJarName(face) + (face == to ? ", the same" : ""));
+                        }
+                    }
+                }
+                return from.getName() + " from " + findJarName(from) + ", " + to.getName() + " from "
+                        + findJarName(to) + ", assignable now " + to.isAssignableFrom(from)
+                        + ", interfaces of its name " + alike;
+            } catch (ClassNotFoundException | LinkageError | RuntimeException e) {
+                return cast.group(1) + " to " + cast.group(2) + ": " + e;
             }
         }
         return null;
@@ -769,6 +798,11 @@ public final class Telemetry {
         if (own != null) {
             json.append(",\"own_class\":");
             quote(json, own);
+        }
+        String cast = describeCast(thrown);
+        if (cast != null) {
+            json.append(",\"cast\":");
+            quote(json, cast);
         }
         List<String> reloads = addReloads.get();
         if (!reloads.isEmpty()) {
