@@ -1,12 +1,16 @@
 package dev.moon.hotwire.telemetry;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.management.ManagementFactory;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.net.http.HttpTimeoutException;
 import java.nio.channels.UnresolvedAddressException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -37,6 +41,8 @@ public final class Telemetry {
     private static final int DID = 30;
     private static final int TRAIL = 50;
     private static final int VALUE = 400;
+
+    private static final int CONSTANT_FRAMES = 3;
     private static final int ITEMS = 24;
     private static final String BLANK = "\u2026";
     private static final Pattern LOADER_ADDRESS = Pattern.compile("' @[0-9a-f]+");
@@ -328,8 +334,44 @@ public final class Telemetry {
         boolean jvms = (thrown instanceof LinkageError && thrown.getClass().getName().startsWith("java.lang.")
                 && !(thrown instanceof UnsatisfiedLinkError) && !(thrown instanceof ExceptionInInitializerError))
                 || (thrown instanceof NullPointerException && message != null && isJvmNull(message))
-                || (isMixins(thrown) && message != null && !FOLDER.matcher(message).find());
+                || (isMixins(thrown) && message != null && !FOLDER.matcher(message).find())
+                || (message != null && isGames(thrown) && isConstantOfFrames(message, thrown.getStackTrace()));
         return jvms && message != null ? new Plain(LOADER_ADDRESS.matcher(message).replaceAll("'")) : message;
+    }
+
+    static boolean isConstantOfFrames(String message, StackTraceElement[] frames) {
+        if (message.indexOf(' ') < 0 || message.length() > VALUE) {
+            return false;
+        }
+        ByteArrayOutputStream entry = new ByteArrayOutputStream();
+        try {
+            entry.write(1);
+            new DataOutputStream(entry).writeUTF(message);
+        } catch (IOException e) {
+            return false;
+        }
+        String wanted = entry.toString(StandardCharsets.ISO_8859_1);
+        ClassLoader loader = Telemetry.class.getClassLoader();
+        if (loader == null) {
+            return false;
+        }
+        for (int at = 0; at < Math.min(frames.length, CONSTANT_FRAMES); at++) {
+            String file = frames[at].getClassName().replace('.', '/') + ".class";
+            try (InputStream in = loader.getResourceAsStream(file)) {
+                if (in != null && new String(in.readAllBytes(), StandardCharsets.ISO_8859_1).contains(wanted)) {
+                    return true;
+                }
+            } catch (IOException e) {
+                continue;
+            }
+        }
+        return false;
+    }
+
+    static boolean isGames(Throwable thrown) {
+        StackTraceElement[] frames = thrown.getStackTrace();
+        return frames.length > 0 && (frames[0].getClassName().startsWith("net.minecraft.")
+                || frames[0].getClassName().startsWith("com.mojang."));
     }
 
     static boolean isMixins(Throwable thrown) {
