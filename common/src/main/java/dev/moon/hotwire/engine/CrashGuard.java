@@ -67,7 +67,7 @@ public final class CrashGuard {
         Set<String> switched = ConcurrentHashMap.newKeySet();
         List<String> said = new CopyOnWriteArrayList<>();
 
-        Set<String> keptThrows = ConcurrentHashMap.newKeySet();
+        Set<String> caughtThrows = ConcurrentHashMap.newKeySet();
         Set<String> duringChange = ConcurrentHashMap.newKeySet();
 
         made[0] = new CrashPolicy(CrashGuard::findModBehind, id -> canLeave(id) && (isTouched(installed, switched, id)
@@ -87,7 +87,7 @@ public final class CrashGuard {
                             + " under way; Hotwire keeps the game going and leaves it on", name, caught.site(),
                             caught.mod(), caught.thrown());
 
-                    if (keptThrows.contains(caught.mod() + " " + describeThrow(caught.thrown()))) {
+                    if (caughtThrows.contains(caught.mod() + " " + describeThrow(caught.thrown()))) {
                         Telemetry.runUnsent(tell);
                     } else {
                         tell.run();
@@ -110,7 +110,7 @@ public final class CrashGuard {
                 said.remove(0);
             }
             said.add(caught.mod() + " at " + caught.site() + ": " + caught.thrown());
-            keptThrows.add(caught.mod() + " " + describeThrow(caught.thrown()));
+            caughtThrows.add(caught.mod() + " " + describeThrow(caught.thrown()));
             ActionJournal.get().noteCaught(decision, CrashBlame.describeFirst(name, caught.site().toString(),
                     caught.thrown()));
             onCaught.accept(caught.site(), caught.thrown());
