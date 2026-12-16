@@ -66,6 +66,8 @@ public final class CrashGuard {
         CrashPolicy[] made = new CrashPolicy[1];
         Set<String> switched = ConcurrentHashMap.newKeySet();
         List<String> said = new CopyOnWriteArrayList<>();
+
+        Set<String> keptThrows = ConcurrentHashMap.newKeySet();
         Set<String> duringChange = ConcurrentHashMap.newKeySet();
 
         made[0] = new CrashPolicy(CrashGuard::findModBehind, id -> canLeave(id) && (isTouched(installed, switched, id)
@@ -81,9 +83,15 @@ public final class CrashGuard {
 
             if (ActionJournal.get().isChangeUnderWay()) {
                 if (duringChange.add(caught.mod())) {
-                    LOGGER.error("[Hotwire] {} threw at {} ({}) while a change of Hotwire's is under way; Hotwire"
-                            + " keeps the game going and leaves it on", name, caught.site(), caught.mod(),
-                            caught.thrown());
+                    Runnable tell = () -> LOGGER.error("[Hotwire] {} threw at {} ({}) while a change of Hotwire's is"
+                            + " under way; Hotwire keeps the game going and leaves it on", name, caught.site(),
+                            caught.mod(), caught.thrown());
+
+                    if (keptThrows.contains(caught.mod() + " " + describeThrow(caught.thrown()))) {
+                        Telemetry.runUnsent(tell);
+                    } else {
+                        tell.run();
+                    }
                     Notices.show(Lang.get("hotwire.crash.title"), Lang.get("hotwire.crash.during_change", name, name));
                 }
                 made[0].onOffFinished(caught.mod(), true);
@@ -102,6 +110,7 @@ public final class CrashGuard {
                 said.remove(0);
             }
             said.add(caught.mod() + " at " + caught.site() + ": " + caught.thrown());
+            keptThrows.add(caught.mod() + " " + describeThrow(caught.thrown()));
             ActionJournal.get().noteCaught(decision, CrashBlame.describeFirst(name, caught.site().toString(),
                     caught.thrown()));
             onCaught.accept(caught.site(), caught.thrown());
