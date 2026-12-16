@@ -51,6 +51,9 @@ public final class ClassRebuilder {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ClassRebuilder.class);
     private static final Pattern FROM_MOD = Pattern.compile("from mod ([\\w.-]+)");
+
+    private static final Pattern NOT_THERE = Pattern.compile("was not found|was not located in the target class"
+            + "|cannot reduce visibility");
     private static final Pattern REFUSED_MIXIN = Pattern.compile("Illegal classload request for ([\\w.$]*[\\w$])");
 
     private static final Duration SLOW_SPLIT = Duration.ofSeconds(1);
@@ -985,7 +988,8 @@ public final class ClassRebuilder {
         for (Throwable at = thrown; at != null; at = at.getCause()) {
             String type = at.getClass().getSimpleName();
             misfit |= type.equals("InjectionError") || type.equals("InvalidInjectionException")
-                    || type.equals("InvalidAccessorException");
+                    || type.equals("InvalidAccessorException") || (type.equals("InvalidMixinException")
+                    && NOT_THERE.matcher(String.valueOf(at.getMessage())).find());
             Matcher named = FROM_MOD.matcher(String.valueOf(at.getMessage()));
             while (named.find()) {
                 if (comingOn.contains(named.group(1))) {
