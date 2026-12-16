@@ -134,6 +134,7 @@ public final class Telemetry {
     private static final Set<String> CHANGED = ConcurrentHashMap.newKeySet();
     private static final Set<String> CHANGES = Set.of("add", "off", "on");
 
+    private static final Pattern OWN_CLASS = Pattern.compile("dev\\.moon\\.hotwire\\.[\\w.$]+");
     private static final List<String> OWN_WORDS = List.of("Hotwire caused this crash", "ended without closing",
             "is off, yet its code ran");
 
@@ -424,6 +425,36 @@ public final class Telemetry {
                     + (system.getTotalMemorySize() >> 20) + " MB";
         }
         return heap;
+    }
+
+    static @Nullable String describeOwnClass(@Nullable Throwable thrown) {
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            Matcher named = at instanceof IncompatibleClassChangeError ? OWN_CLASS.matcher(
+                    String.valueOf(at.getMessage())) : null;
+            if (named == null || !named.find()) {
+                continue;
+            }
+            try {
+                Class<?> type = Class.forName(named.group(), false, Telemetry.class.getClassLoader());
+                ClassLoader loader = type.getClassLoader();
+                return named.group() + " from " + findJarName(type) + " (this from " + findJarName(Telemetry.class)
+                        + "), loader " + (loader == null ? "boot" : loader.getClass().getName()) + ", fields "
+                        + java.util.Arrays.stream(type.getDeclaredFields()).limit(ITEMS).map(field -> field.getName() + ":"
+                        + field.getType().getName()).toList();
+            } catch (ClassNotFoundException | LinkageError | RuntimeException e) {
+                return named.group() + ": " + e;
+            }
+        }
+        return null;
+    }
+
+    private static String findJarName(Class<?> type) {
+        java.security.CodeSource source = type.getProtectionDomain().getCodeSource();
+        if (source == null || source.getLocation() == null) {
+            return "no code source";
+        }
+        String path = source.getLocation().getPath();
+        return path.substring(path.lastIndexOf('/', path.length() - 2) + 1);
     }
 
     public record Plain(String text) {
@@ -734,6 +765,11 @@ public final class Telemetry {
         writeList(json, listUnderWay());
         json.append(",\"memory\":");
         quote(json, describeMemory());
+        String own = describeOwnClass(thrown);
+        if (own != null) {
+            json.append(",\"own_class\":");
+            quote(json, own);
+        }
         List<String> reloads = addReloads.get();
         if (!reloads.isEmpty()) {
             json.append(",\"add_reloads\":");
