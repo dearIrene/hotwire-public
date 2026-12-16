@@ -270,7 +270,13 @@ final class DuckRebridge {
 
     private static void redefineEachIfRefused(ClassRebuilder rebuilder, Map<Class<?>, byte[]> bridged) {
         List<String> refused = new ArrayList<>();
-        redefineHalves(rebuilder, List.copyOf(bridged.entrySet()), refused, true);
+        List<String> unlinkable = new ArrayList<>();
+        redefineHalves(rebuilder, List.copyOf(bridged.entrySet()), refused, unlinkable, true);
+        if (!unlinkable.isEmpty()) {
+            LOGGER.info("[Hotwire] {} loaded classes keep their old calls: they cannot be linked, a class they need"
+                    + " being missing, so their code never runs: {}", unlinkable.size(),
+                    unlinkable.stream().limit(8).toList());
+        }
         if (!refused.isEmpty()) {
             LOGGER.error("[Hotwire] {} loaded classes could not be bridged and keep their old calls: {}",
                     refused.size(), refused.stream().limit(8).toList());
@@ -278,7 +284,7 @@ final class DuckRebridge {
     }
 
     private static void redefineHalves(ClassRebuilder rebuilder, List<Map.Entry<Class<?>, byte[]>> part,
-            List<String> refused, boolean whole) {
+            List<String> refused, List<String> unlinkable, boolean whole) {
         Map<Class<?>, byte[]> classes = new LinkedHashMap<>();
         part.forEach(entry -> classes.put(entry.getKey(), entry.getValue()));
         try {
@@ -286,19 +292,28 @@ final class DuckRebridge {
             return;
         } catch (RebuildException e) {
             if (whole) {
-                LOGGER.warn("[Hotwire] the JVM refused the bridged classes as a batch; its halves go alone: {}",
+                LOGGER.info("[Hotwire] the JVM refused the bridged classes as a batch; its halves go alone: {}",
                         e.getMessage());
             }
             if (part.size() == 1) {
                 Map.Entry<Class<?>, byte[]> one = part.getFirst();
-                refused.add(one.getKey().getName() + " (" + e.getCause() + ")");
+                (isUnlinkable(e) ? unlinkable : refused).add(one.getKey().getName() + " (" + e.getCause() + ")");
                 dumpRefused(one.getKey().getName(), one.getValue());
                 return;
             }
         }
         int half = part.size() / 2;
-        redefineHalves(rebuilder, part.subList(0, half), refused, false);
-        redefineHalves(rebuilder, part.subList(half, part.size()), refused, false);
+        redefineHalves(rebuilder, part.subList(0, half), refused, unlinkable, false);
+        redefineHalves(rebuilder, part.subList(half, part.size()), refused, unlinkable, false);
+    }
+
+    static boolean isUnlinkable(Throwable thrown) {
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            if (at instanceof InternalError && String.valueOf(at.getMessage()).endsWith("failed: invalid class")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void dumpRefused(String name, byte[] bytes) {
