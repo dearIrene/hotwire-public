@@ -47,7 +47,7 @@ final class GuardUnwrap {
     }
 
     static boolean apply(ClassNode node, List<String> kept) {
-        if ((node.version & 0xFFFF) < Opcodes.V1_7) {
+        if ((node.version & 0xFFFF) < Opcodes.V1_7 || !hasHotwireMethod(node)) {
             return false;
         }
         boolean changed = false;
@@ -77,6 +77,15 @@ final class GuardUnwrap {
             }
         }
         return changed;
+    }
+
+    private static boolean hasHotwireMethod(ClassNode node) {
+        for (MethodNode method : node.methods) {
+            if (method.name.contains("$hotwire$")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static @Nullable String unchain(ClassNode node, MethodNode method) {
