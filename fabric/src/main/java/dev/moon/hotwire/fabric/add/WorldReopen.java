@@ -349,7 +349,8 @@ public final class WorldReopen {
         if (half == null) {
             return false;
         }
-        LOGGER.warn("[Hotwire] a world was not opened: {} stays half started until the game restarts", half);
+
+        LOGGER.info("[Hotwire] a world was not opened: {} stays half started until the game restarts", half);
         onFail.run();
         Screen back = ModViews.openScreen();
         Component title = Component.literal(Lang.get("hotwire.reopen.half_started.title"));
