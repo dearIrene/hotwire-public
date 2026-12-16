@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric.registration;
 
 import dev.moon.hotwire.config.Flags;
+import dev.moon.hotwire.fabric.CrashReports;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.ModViews;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
@@ -528,9 +529,14 @@ public final class GameHold {
                 this.allPaused = false;
                 String name = thread.equals("server") ? "Server thread" : "Render thread";
 
-                LOGGER.warn("[Hotwire] the {} thread did not park in {} s; {}; it is at {}", thread,
-                        REACH.toSeconds(), this.refuses ? "the change is refused" : "the change goes on unheld",
-                        getStackOf(name), findFramesOf(name));
+                String what = this.refuses ? "the change is refused" : "the change goes on unheld";
+                if (CrashReports.isGoingDown()) {
+                    LOGGER.info("[Hotwire] the {} thread did not park in {} s as the game goes down on a crash; {}",
+                            thread, REACH.toSeconds(), what);
+                } else {
+                    LOGGER.warn("[Hotwire] the {} thread did not park in {} s; {}; it is at {}", thread,
+                            REACH.toSeconds(), what, getStackOf(name), findFramesOf(name));
+                }
                 return false;
             }
         } catch (InterruptedException e) {
