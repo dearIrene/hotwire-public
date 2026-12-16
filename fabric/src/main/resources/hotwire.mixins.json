@@ -88,6 +88,7 @@
     "core.client.renderer.entity.LivingEntityRendererAccessor",
     "core.client.renderer.entity.LivingEntityRendererMixin",
     "core.client.KeyMappingAccessor",
+    "core.client.KeyMappingCategoryMixin",
     "core.client.MultiPlayerGameModeAccessor",
     "core.client.KeyMappingMixin",
     "core.client.MinecraftMixin",
