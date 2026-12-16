@@ -3,12 +3,15 @@ package dev.moon.hotwire.add;
 import dev.moon.hotwire.classfile.ClassNodes;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Executable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.security.CodeSource;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -21,7 +24,7 @@ import org.objectweb.asm.tree.MethodNode;
 
 final class MissingMember {
     private static final Pattern FIELD = Pattern.compile("Class (\\S+) does not have member field '\\S+ (\\S+)'");
-    private static final Pattern METHOD = Pattern.compile("'\\S+ ([^\\s(]+)\\.([^.\\s(]+)\\(.*\\)'");
+    private static final Pattern METHOD = Pattern.compile("'\\S+ ([^\\s(]+)\\.([^.\\s(]+)\\((.*)\\)'");
 
     private static final Pattern GAME_MEMBER = Pattern.compile("(?:field|method|comp)_[0-9]+");
 
@@ -38,8 +41,9 @@ final class MissingMember {
             boolean field = at instanceof NoSuchFieldError;
             if ((field || at instanceof NoSuchMethodError) && at.getMessage() != null) {
                 Matcher named = (field ? FIELD : METHOD).matcher(at.getMessage());
-                return named.find() && isMissingFromAll(named.group(1), named.group(2), field, loader,
-                        GAME_MEMBER.matcher(named.group(2)).matches() ? type -> false : patched);
+                return named.find() && isMissingFromAll(named.group(1), named.group(2),
+                        field ? null : List.of(named.group(3).isEmpty() ? new String[0] : named.group(3).split(", ")),
+                        loader, GAME_MEMBER.matcher(named.group(2)).matches() ? type -> false : patched);
             }
 
             if ((at instanceof NoClassDefFoundError || at instanceof ClassNotFoundException)
@@ -111,18 +115,23 @@ final class MissingMember {
     record RunningClass(String type, String file) {
     }
 
-    private static boolean isMissingFromAll(String owner, String member, boolean field, ClassLoader loader,
-            Predicate<String> patched) {
+    private static boolean isMissingFromAll(String owner, String member, @Nullable List<String> takes,
+            ClassLoader loader, Predicate<String> patched) {
         try {
+            Class<?> first = Class.forName(owner, false, loader);
+            if ("<init>".equals(member)) {
+                return takes != null && !patched.test(first.getName().replace('.', '/'))
+                        && Arrays.stream(first.getDeclaredConstructors()).noneMatch(made -> isTaking(made, takes));
+            }
             Deque<Class<?>> left = new ArrayDeque<>();
-            left.add(Class.forName(owner, false, loader));
+            left.add(first);
             Set<Class<?>> seen = new HashSet<>();
             while (!left.isEmpty()) {
                 Class<?> type = left.poll();
                 if (!seen.add(type)) {
                     continue;
                 }
-                if (patched.test(type.getName().replace('.', '/')) || has(type, member, field)) {
+                if (patched.test(type.getName().replace('.', '/')) || has(type, member, takes)) {
                     return false;
                 }
                 if (type.getSuperclass() != null) {
@@ -136,8 +145,8 @@ final class MissingMember {
         }
     }
 
-    private static boolean has(Class<?> type, String member, boolean field) {
-        if (field) {
+    private static boolean has(Class<?> type, String member, @Nullable List<String> takes) {
+        if (takes == null) {
             for (Field declared : type.getDeclaredFields()) {
                 if (declared.getName().equals(member)) {
                     return true;
@@ -146,10 +155,23 @@ final class MissingMember {
             return false;
         }
         for (Method declared : type.getDeclaredMethods()) {
-            if (declared.getName().equals(member)) {
+            if (declared.getName().equals(member) && isTaking(declared, takes)) {
                 return true;
             }
         }
-        return "<init>".equals(member);
+        return false;
+    }
+
+    private static boolean isTaking(Executable made, List<String> takes) {
+        Class<?>[] types = made.getParameterTypes();
+        if (types.length != takes.size()) {
+            return false;
+        }
+        for (int i = 0; i < types.length; i++) {
+            if (!types[i].getTypeName().equals(takes.get(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 }
