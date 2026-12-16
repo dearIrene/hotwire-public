@@ -193,8 +193,8 @@ public final class GameHold {
 
     private static Object getStackOf(String thread) {
         return Thread.getAllStackTraces().entrySet().stream().filter(entry -> entry.getKey().getName().equals(thread))
-                .findFirst().<Object>map(entry -> Arrays.asList(entry.getValue()).subList(0,
-                        Math.min(40, entry.getValue().length))).orElse("no such thread: it has ended");
+                .findFirst().<Object>map(entry -> Arrays.stream(entry.getValue()).limit(40)
+                        .map(StackTraceElement::toString).toList()).orElse("no such thread: it has ended");
     }
 
     public static void run(RegistrationJournal.Where where, int count, Runnable work) {
