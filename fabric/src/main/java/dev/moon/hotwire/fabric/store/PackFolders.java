@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.store;
 
+import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.modrinth.Downloads;
@@ -257,7 +258,7 @@ public final class PackFolders implements StoreModel.Packs {
 
     static @Nullable Class<?> findIris() {
         String mod = TripwireSites.findModOfClass("net/irisshaders/iris/Iris");
-        if (mod != null && Tripwire.isWatched(mod)) {
+        if (LoaderModList.isHidden("iris") || (mod != null && Tripwire.isWatched(mod))) {
             return null;
         }
         try {
