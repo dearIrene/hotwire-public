@@ -561,14 +561,6 @@ public final class SwitchApplier {
             this.updatedLive.addAll(ids);
             return new ApplyResult(rebuilt, notLoaded, List.of());
         }
-        ClassRebuilder.PreparedRebuild prepared;
-        this.rebuilder.copy().startReplacing(classes);
-        try {
-            prepared = this.prepare(originals, before, classes, this.on.configs(), on,
-                    Set.copyOf(ids), "update");
-        } finally {
-            this.rebuilder.copy().endReplacing();
-        }
         Map<String, byte[]> servedBefore = new HashMap<>();
         classes.keySet().forEach(name -> {
             byte[] old = this.replaced.get(name);
@@ -576,6 +568,28 @@ public final class SwitchApplier {
                 servedBefore.put(name, old);
             }
         });
+
+        Map<String, byte[]> early = new HashMap<>();
+        classes.forEach((name, bytes) -> {
+            if (!this.replaced.containsKey(name) && this.game.findLoaded(name) == null) {
+                early.put(name, bytes);
+            }
+        });
+        this.replaced.putAll(early);
+        this.replacedChanges.incrementAndGet();
+        ClassRebuilder.PreparedRebuild prepared;
+        this.rebuilder.copy().startReplacing(classes);
+        try {
+            prepared = this.prepare(originals, before, classes, this.on.configs(), on,
+                    Set.copyOf(ids), "update");
+        } catch (RebuildException | RuntimeException e) {
+            early.keySet().removeIf(name -> this.game.findLoaded(name) != null);
+            early.keySet().forEach(this.replaced::remove);
+            this.replacedChanges.incrementAndGet();
+            throw e;
+        } finally {
+            this.rebuilder.copy().endReplacing();
+        }
         try {
             this.applyWhilePaused(prepared, served, joined, Set.of(), true);
         } catch (RebuildException e) {
