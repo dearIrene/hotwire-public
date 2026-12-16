@@ -81,6 +81,8 @@ public final class ActionJournal {
     private final AtomicInteger crashOffsOpen = new AtomicInteger();
     private final AtomicInteger changesBegun = new AtomicInteger();
     private volatile long lastChangeEnded;
+
+    private volatile long crashOffEnded;
     private volatile String lastChange = "";
     private volatile @Nullable CaughtCrash caught;
 
@@ -168,8 +170,9 @@ public final class ActionJournal {
         if (last == null || this.changesBegun.get() != last.begun()) {
             return null;
         }
+        long from = Math.max(last.at(), this.crashOffEnded);
         return this.crashOffsOpen.get() > 0
-                || this.clock.getAsLong() - last.at() <= AFTERMATH_SECONDS * 1000 * MS ? last : null;
+                || this.clock.getAsLong() - from <= AFTERMATH_SECONDS * 1000 * MS ? last : null;
     }
 
     public Entry begin(Action action, List<String> ids) {
@@ -340,6 +343,7 @@ public final class ActionJournal {
             if (this.counted) {
                 ActionJournal.this.changesOpen.decrementAndGet();
             } else if (this.action == Action.CRASH_OFF) {
+                ActionJournal.this.crashOffEnded = ActionJournal.this.clock.getAsLong();
                 ActionJournal.this.crashOffsOpen.decrementAndGet();
             }
 
