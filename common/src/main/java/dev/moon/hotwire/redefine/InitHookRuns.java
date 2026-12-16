@@ -516,7 +516,9 @@ public final class InitHookRuns {
             return 0;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             if (isJoinsAlone(name, keys)) {
-                joinLeft = true;
+                if (waitingLate == null) {
+                    joinLeft = true;
+                }
                 LOGGER.info("[Hotwire] the join hooks {} of {} could not run inside this world ({}, at the root {});"
                         + " they run as a world is next joined", keys, name, e, Causes.findInnermost(e).toString());
                 return 0;
