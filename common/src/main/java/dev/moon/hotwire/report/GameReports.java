@@ -254,6 +254,15 @@ public final class GameReports {
                 && frames[0].getClassName().startsWith("sun.nio.ch.Socket");
     }
 
+    static boolean isSentIn(Throwable thrown) {
+        StackTraceElement[] frames = thrown.getStackTrace();
+        if (thrown.getClass() != Error.class || frames.length == 0 || frames[0].isNativeMethod()) {
+            return false;
+        }
+        String top = frames[0].getClassName();
+        return top.startsWith("java.") || top.startsWith("jdk.") || top.startsWith("dev.moon.hotwire.");
+    }
+
     static CrashSection.Detail describeDrop(Throwable dropped, boolean changed) {
         return new CrashSection.Detail("This crash", CrashSection.QUESTION + (changed
                 ? "MAYBE. The connection to the server dropped (" + dropped + "). A switch that held the game long"
@@ -282,6 +291,11 @@ public final class GameReports {
         if (isConnectionDrop(innermost)) {
             ActionJournal journal = ActionJournal.get();
             return describeDrop(innermost, journal.isChangeUnderWay() || !journal.getLastChange().isEmpty());
+        }
+        if (isSentIn(innermost)) {
+            return new CrashSection.Detail("This crash", CrashSection.QUESTION + "NO. A bare error (" + innermost
+                    + ") came into the game's thread from outside: the code it met, " + innermost.getStackTrace()[0]
+                    + ", throws none. A mod or tool that stops a stuck thread throws such errors.");
         }
         boolean isNull = innermost instanceof NullPointerException;
         String duck = findDuckCastOf(crash);
