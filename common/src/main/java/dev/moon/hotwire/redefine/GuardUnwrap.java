@@ -56,6 +56,11 @@ final class GuardUnwrap {
                 continue;
             }
             changed |= passBy(node, method);
+            String chained = unchain(node, method);
+            changed |= chained != null && chained.isEmpty();
+            if (chained != null && !chained.isEmpty()) {
+                kept.add(method.name + ": " + chained);
+            }
             for (AbstractInsnNode insn : method.instructions.toArray()) {
                 if (insn instanceof InvokeDynamicInsnNode made && made.desc.equals(OPERATION)) {
                     String why;
@@ -72,6 +77,128 @@ final class GuardUnwrap {
             }
         }
         return changed;
+    }
+
+    private static @Nullable String unchain(ClassNode node, MethodNode method) {
+        if (!method.name.startsWith("mixinextras$bridge$") || !method.name.contains("$hotwire$")
+                || !method.desc.startsWith("(" + OPERATION.substring(2) + "[Ljava/lang/Object;)")) {
+            return null;
+        }
+        MethodInsnNode guard = null;
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof MethodInsnNode call && call.owner.equals(node.name)) {
+                if (guard != null) {
+                    return null;
+                }
+                guard = call;
+            } else if (insn instanceof InvokeDynamicInsnNode) {
+                return null;
+            }
+        }
+        if (guard == null || !method.name.startsWith("mixinextras$bridge$" + guard.name + "$")) {
+            return null;
+        }
+        boolean held = guard.getOpcode() != Opcodes.INVOKESTATIC;
+        if (held != ((method.access & Opcodes.ACC_STATIC) == 0)) {
+            return null;
+        }
+        String base = guard.name.substring(guard.name.lastIndexOf('$'));
+        Type answer = Type.getReturnType(guard.desc);
+        MethodNode threw = findBeside(node, base + THREW, "(Ljava/lang/Throwable;)" + answer.getDescriptor(), held);
+        MethodNode handler = find(node, guard.name, guard.desc);
+        if (threw == null) {
+            return findBeside(node, base + THREW, "(Ljava/lang/Throwable;" + guard.desc.substring(1,
+                    guard.desc.indexOf(OPERATION.substring(2))) + ")" + answer.getDescriptor(), held) == null ? null
+                    : "it is told what its call was given, and stands under another mod's wrap";
+        }
+        if (answer.getSort() != Type.VOID || handler == null || handler.tryCatchBlocks.isEmpty()) {
+            return "its call answers a value, and it stands under another mod's wrap";
+        }
+        MethodNode before = findBeside(node, base + "$before", "()V", held);
+        MethodNode beforeOrLeave = findBeside(node, base + "$before", "()Z", held);
+        MethodNode afterCall = findBeside(node, base + "$after", "()V", held);
+        MethodNode atEnd = findBeside(node, base + "$end", "()V", held);
+        boolean itf = (node.access & Opcodes.ACC_INTERFACE) != 0;
+        int first = held ? 1 : 0;
+        Object[] locals = held ? new Object[] {node.name, OPERATION.substring(3, OPERATION.length() - 1),
+            "[Ljava/lang/Object;"} : new Object[] {OPERATION.substring(3, OPERATION.length() - 1),
+                "[Ljava/lang/Object;"};
+
+        LabelNode start = new LabelNode();
+        LabelNode end = new LabelNode();
+        LabelNode caught = new LabelNode();
+        LabelNode after = new LabelNode();
+        LabelNode left = new LabelNode();
+        InsnList body = new InsnList();
+        if (before != null) {
+            body.add(makeCall(node.name, before, held, itf));
+        }
+        if (beforeOrLeave != null) {
+            body.add(makeCall(node.name, beforeOrLeave, held, itf));
+            body.add(new JumpInsnNode(Opcodes.IFNE, left));
+        }
+        body.add(start);
+        body.add(new VarInsnNode(Opcodes.ALOAD, first));
+        body.add(new VarInsnNode(Opcodes.ALOAD, first + 1));
+        body.add(new MethodInsnNode(Opcodes.INVOKEINTERFACE, OPERATION.substring(3, OPERATION.length() - 1), "call",
+                "([Ljava/lang/Object;)Ljava/lang/Object;", true));
+        body.add(new InsnNode(Opcodes.POP));
+        if (afterCall != null) {
+            body.add(makeCall(node.name, afterCall, held, itf));
+        }
+        body.add(end);
+        body.add(new JumpInsnNode(Opcodes.GOTO, after));
+        body.add(caught);
+        body.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, 1, new Object[] {"java/lang/Throwable"}));
+        if (held) {
+            body.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            body.add(new InsnNode(Opcodes.SWAP));
+        }
+        body.add(new MethodInsnNode(held ? Opcodes.INVOKESPECIAL : Opcodes.INVOKESTATIC, node.name, threw.name,
+                threw.desc, itf));
+        body.add(after);
+        body.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, 0, new Object[0]));
+        if (atEnd != null) {
+            body.add(makeCall(node.name, atEnd, held, itf));
+        }
+        if (beforeOrLeave != null) {
+            body.add(left);
+            body.add(new FrameNode(Opcodes.F_FULL, locals.length, locals, 0, new Object[0]));
+        }
+        body.add(new InsnNode(Opcodes.ACONST_NULL));
+        body.add(new InsnNode(Opcodes.ARETURN));
+        method.instructions.clear();
+        method.instructions.add(body);
+        method.tryCatchBlocks.clear();
+        for (TryCatchBlockNode block : handler.tryCatchBlocks) {
+            method.tryCatchBlocks.add(new TryCatchBlockNode(start, end, caught, block.type));
+        }
+        method.localVariables = null;
+        method.maxStack = Math.max(method.maxStack, 3);
+
+        String was = method.name;
+        String named = was.replace("$hotwire$", "$");
+        if (find(node, named, method.desc) != null) {
+            return "";
+        }
+        method.name = named;
+        for (MethodNode each : node.methods) {
+            for (AbstractInsnNode insn : each.instructions) {
+                if (insn instanceof MethodInsnNode call && call.owner.equals(node.name) && call.name.equals(was)
+                        && call.desc.equals(method.desc)) {
+                    call.name = named;
+                } else if (insn instanceof InvokeDynamicInsnNode made) {
+                    for (int at = 0; at < made.bsmArgs.length; at++) {
+                        if (made.bsmArgs[at] instanceof Handle handle && handle.getOwner().equals(node.name)
+                                && handle.getName().equals(was) && handle.getDesc().equals(method.desc)) {
+                            made.bsmArgs[at] = new Handle(handle.getTag(), handle.getOwner(), named, handle.getDesc(),
+                                    handle.isInterface());
+                        }
+                    }
+                }
+            }
+        }
+        return "";
     }
 
     private static boolean passBy(ClassNode node, MethodNode method) {
