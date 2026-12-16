@@ -1,10 +1,12 @@
 package dev.moon.hotwire.fabric.registration;
 
+import dev.moon.hotwire.fabric.version.Spellings;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
@@ -31,12 +33,15 @@ public final class RegistryCheck {
             return;
         }
         List<String> gone = new ArrayList<>();
+
+        Map<String, Integer> byNamespace = new TreeMap<>();
         int count = 0;
         for (Map.Entry<Registry<?>, List<ResourceKey<?>>> entry : this.keys.entrySet()) {
             Registry<Object> registry = (Registry<Object>) entry.getKey();
             for (ResourceKey<?> key : entry.getValue()) {
                 if (!registry.containsKey((ResourceKey<Object>) key) && !ContentRemovals.isEntryOut(key)) {
                     count++;
+                    byNamespace.merge(Spellings.getKeyId(key).getNamespace(), 1, Integer::sum);
                     if (gone.size() < 8) {
                         gone.add(key.toString());
                     }
@@ -45,8 +50,8 @@ public final class RegistryCheck {
         }
         if (count > 0) {
             this.told = true;
-            LOGGER.error("[Hotwire] after the switch of {}, {} of the registries' entries are gone: {}", switched,
-                    count, gone);
+            LOGGER.error("[Hotwire] after the switch of {}, {} of the registries' entries are gone, by namespace"
+                    + " {}: {}", switched, count, byNamespace, gone);
         }
     }
 }
