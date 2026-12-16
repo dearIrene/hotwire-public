@@ -102,7 +102,11 @@ public final class CrashPolicy {
     }
 
     public static boolean isJvmFailure(Throwable thrown) {
-        return Causes.list(thrown).stream().anyMatch(cause -> cause instanceof VirtualMachineError
-                && !(cause instanceof StackOverflowError));
+        for (Throwable cause : Causes.list(thrown)) {
+            if (cause instanceof VirtualMachineError && !(cause instanceof StackOverflowError)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
