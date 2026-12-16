@@ -33,16 +33,20 @@ public final class FrameRecovery {
         Frames.endRenderPass();
         boolean closed = closeThrowingScreen(thrown);
 
-        if (!leaveIfHalfJoined(game) && !CrashGuard.handle(thrown, CrashPolicy.Site.FRAME) && !closed) {
+        if (!isHalfJoined(game) && !CrashGuard.handle(thrown, CrashPolicy.Site.FRAME) && !closed) {
             return false;
         }
         end(game);
         return true;
     }
 
+    private static boolean isHalfJoined(Minecraft game) {
+        return game.player == null && (game.level != null || game.gameMode != null);
+    }
+
     @SuppressWarnings("ReferenceEquality")
     public static boolean leaveIfHalfJoined(Minecraft game) {
-        if (game.player != null || (game.level == null && game.gameMode == null)) {
+        if (!isHalfJoined(game)) {
             return false;
         }
         Object joined = game.level != null ? game.level : game.gameMode;

@@ -26,11 +26,17 @@ public final class Frames {
         //? if >=26.2 {
         GpuTextureView view = game.gameRenderer.mainRenderTarget().getColorTextureView();
         if (game.windowSurface().isAcquired() && view != null) {
-            game.windowSurface().blitFromTexture(RenderSystem.getDevice().createCommandEncoder(), view);
+            try {
+                game.windowSurface().blitFromTexture(RenderSystem.getDevice().createCommandEncoder(), view);
+            } catch (IllegalStateException alreadyBlitted) {
+            }
         }
-        RenderSystem.getDevice().createCommandEncoder().submit();
-        if (game.windowSurface().isAcquired()) {
-            game.windowSurface().present();
+        try {
+            RenderSystem.getDevice().createCommandEncoder().submit();
+        } finally {
+            if (game.windowSurface().isAcquired()) {
+                game.windowSurface().present();
+            }
         }
         //?}
     }
