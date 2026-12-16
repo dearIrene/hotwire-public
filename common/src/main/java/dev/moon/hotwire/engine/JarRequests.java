@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import org.slf4j.Logger;
@@ -92,6 +93,7 @@ final class JarRequests {
         this.progress.beginAdding(adding != null ? adding.name()
                 : String.valueOf(jar.getFileName()).replaceFirst("(?i)\\.jar$", ""));
         AtomicReference<String> copiedNow = new AtomicReference<>("");
+        AtomicBoolean joinsNow = new AtomicBoolean();
         this.tasks.submit("add", () -> {
             try {
                 ModAdder.Result made = mode == AddMode.SAVE_AND_REOPEN ? this.changes.addWithReopen(jar, byPlayer)
@@ -99,6 +101,8 @@ final class JarRequests {
 
                 if (made instanceof ModAdder.Result.Added) {
                     copiedNow.set(this.changes.copyIntoMods(jar));
+
+                    joinsNow.set(Games.getNow().getWorld() != null && this.changes.setsUpOnJoin(jar));
                 }
                 return made;
             } catch (RuntimeException | LinkageError e) {
@@ -132,7 +136,7 @@ final class JarRequests {
 
             String copied = copiedNow.get();
             boolean joins = result instanceof ModAdder.Result.Added && Games.getNow().getWorld() != null
-                    && this.changes.setsUpOnJoin(jar);
+                    && joinsNow.get();
             String atJoin = !joins ? "" : " " + Lang.get(Games.getNow().hasOwnServer()
                     ? "hotwire.add.finishes_at_join" : "hotwire.add.rejoin_for_all");
             then.accept(result, switch (result) {
@@ -160,7 +164,7 @@ final class JarRequests {
                 }
             } else if (result instanceof ModAdder.Result.Added added && current != null
                     && Games.getNow().getWorld() != null
-                    && (this.changes.setsUpOnJoin(jar) || (!more && this.storeJars.takeReopenWanted()))) {
+                    && (joinsNow.get() || (!more && this.storeJars.takeReopenWanted()))) {
                 boolean own = Games.getNow().hasOwnServer();
                 this.engine.showMessage(Lang.get("hotwire.add.is_in", added.name()) + copied
                         + (own ? "" : " " + Lang.get("hotwire.add.rejoin_for_all")), false);
@@ -194,9 +198,21 @@ final class JarRequests {
     void addTogether(List<Path> jars, Runnable otherwise, Runnable then) {
         AheadWork.onSwitch();
         this.progress.beginAdding(Lang.get("hotwire.add.many", jars.size()));
+
+        Set<String> copies = new LinkedHashSet<>();
+        AtomicBoolean joinsNow = new AtomicBoolean();
         this.tasks.submit("add", () -> {
             try {
-                return this.changes.addTogetherNow(jars);
+                ModAdder.Result made = this.changes.addTogetherNow(jars);
+                if (made instanceof ModAdder.Result.Added) {
+                    for (Path jar : jars) {
+                        copies.add(this.changes.copyIntoMods(jar));
+                        if (!joinsNow.get()) {
+                            joinsNow.set(this.changes.setsUpOnJoin(jar));
+                        }
+                    }
+                }
+                return made;
             } catch (RuntimeException | LinkageError e) {
                 LOGGER.warn("[Hotwire] the add of {} threw", jars, e);
                 return new ModAdder.Result.Failed(Lang.get("hotwire.add.start_failed", jars.size(), e.toString()),
@@ -211,8 +227,7 @@ final class JarRequests {
                 otherwise.run();
                 return;
             }
-            boolean joins = false;
-            Set<String> copies = new LinkedHashSet<>();
+            boolean joins = joinsNow.get();
             for (Path jar : jars) {
                 String project = this.storeJars.findProjectOf(jar);
                 ModManifest manifest = JarLookup.findManifest(jar);
@@ -221,8 +236,6 @@ final class JarRequests {
                     this.engine.shareWithOthers(SharedChange.Kind.ADD, List.of(manifest.id()),
                             project == null ? "" : project);
                 }
-                joins |= this.changes.setsUpOnJoin(jar);
-                copies.add(this.changes.copyIntoMods(jar));
             }
             boolean own = Games.getNow().hasOwnServer();
             boolean again = joins && Games.getNow().getWorld() != null && this.engine.findHost() != null;
