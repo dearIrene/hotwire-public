@@ -6,6 +6,7 @@ import dev.moon.hotwire.seam.Games;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -132,7 +133,8 @@ public final class InitHookReplay {
 
     static Addition add(String name, byte[] mixed, byte[] running, byte @Nullable [] first,
             byte @Nullable [] previous, byte @Nullable [] original) {
-        Set<String> once = Games.getNow().getStartupMethods(name);
+        Set<String> once = new HashSet<>(Games.getNow().getStartupMethods(name));
+        once.addAll(findMadeOnly(mixed, name));
         Set<String> joins = Games.getNow().getJoinMethods(name);
         Set<String> fresh = findKeys(mixed, name, once);
         if (fresh.isEmpty() && joins.isEmpty()) {
@@ -380,6 +382,55 @@ public final class InitHookReplay {
     private static Set<String> findKeys(byte[] bytes, String owner, Set<String> once) {
         return findKeys(bytes, owner, method -> method.equals("<init>") || method.equals("<clinit>")
                 || once.contains(method));
+    }
+
+    static Set<String> findMadeOnly(byte[] bytes, String owner) {
+        Set<String> privates = new HashSet<>();
+        Map<String, Boolean> onlyMade = new HashMap<>();
+        new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public MethodVisitor visitMethod(int access, String method, String descriptor,
+                    @Nullable String signature, String @Nullable [] exceptions) {
+                if ((access & (Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC)) == Opcodes.ACC_PRIVATE
+                        && method.indexOf('$') < 0) {
+                    privates.add(method + descriptor);
+                }
+                boolean making = method.equals("<init>");
+                return new MethodVisitor(Opcodes.ASM9) {
+                    @Override
+                    public void visitMethodInsn(int opcode, String callOwner, String called, String calledDescriptor,
+                            boolean isInterface) {
+                        if (callOwner.equals(owner)) {
+                            onlyMade.merge(called + calledDescriptor, making, Boolean::logicalAnd);
+                        }
+                    }
+
+                    @Override
+                    public void visitInvokeDynamicInsn(String called, String calledDescriptor, Handle bootstrap,
+                            Object... arguments) {
+                        for (Object argument : arguments) {
+                            if (argument instanceof Handle handle && handle.getOwner().equals(owner)) {
+                                onlyMade.put(handle.getName() + handle.getDesc(), false);
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void visitLdcInsn(Object value) {
+                        if (value instanceof Handle handle && handle.getOwner().equals(owner)) {
+                            onlyMade.put(handle.getName() + handle.getDesc(), false);
+                        }
+                    }
+                };
+            }
+        }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        Set<String> found = new HashSet<>();
+        onlyMade.forEach((method, made) -> {
+            if (made && privates.contains(method)) {
+                found.add(method.substring(0, method.indexOf('(')));
+            }
+        });
+        return found;
     }
 
     private static Set<String> findKeysIn(byte[] bytes, String owner, Set<String> methods) {
