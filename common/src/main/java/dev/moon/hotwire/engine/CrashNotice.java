@@ -37,7 +37,7 @@ public final class CrashNotice {
         Path note = findNote();
         try {
             if (Files.isRegularFile(note)) {
-                String text = Files.readString(note).strip();
+                String text = String.join("\n", AtomicFiles.readAllLines(note)).strip();
                 int line = text.indexOf('\n');
                 String first = line < 0 ? "" : text.substring(0, line);
 
@@ -46,7 +46,7 @@ public final class CrashNotice {
                                 ? CrashBlame.Answer.OURS : first.equals(NOT_OURS) ? CrashBlame.Answer.NOT_OURS
                                         : CrashBlame.Answer.UNTIED)
                         : new CrashWords(text, CrashBlame.Answer.OURS));
-                Files.delete(note);
+                AtomicFiles.delete(note);
             }
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] the crash notice could not be read", e);
@@ -59,7 +59,7 @@ public final class CrashNotice {
 
     public static void showNow(CrashWords words) {
         try {
-            Files.deleteIfExists(findNote());
+            AtomicFiles.deleteIfExists(findNote());
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] the crash notice could not be dropped", e);
         }

@@ -51,8 +51,8 @@ public final class AntiCrashOffer {
         Path note = findNote();
         try {
             if (Files.isRegularFile(note)) {
-                due = Optional.of(Files.readString(note).strip());
-                Files.delete(note);
+                due = Optional.of(String.join("\n", AtomicFiles.readAllLines(note)).strip());
+                AtomicFiles.delete(note);
             }
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] the Anti-Crash offer could not be read", e);

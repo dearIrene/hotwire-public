@@ -84,6 +84,10 @@ public final class AtomicFiles {
         retried(to, () -> Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING));
     }
 
+    public static boolean deleteIfExists(Path file) throws IOException {
+        return retried(file, () -> Files.deleteIfExists(file));
+    }
+
     public static void delete(Path file) throws IOException {
         retried(file, () -> {
             Files.delete(file);
