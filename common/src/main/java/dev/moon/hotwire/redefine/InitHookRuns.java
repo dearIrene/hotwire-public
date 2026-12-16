@@ -339,6 +339,15 @@ public final class InitHookRuns {
                     due.lateOnObjects(), name, e);
             return 1;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            List<String> keys = new ArrayList<>(due.lateOnObjects());
+            keys.addAll(due.lateOnClass());
+
+            if (isJoinsAlone(name, Set.copyOf(keys))) {
+                joinLeft = true;
+                LOGGER.info("[Hotwire] the join hooks {} of {} could not run inside this world ({}, at the root {});"
+                        + " they run as a world is next joined", keys, name, e, Causes.findInnermost(e).toString());
+                return 0;
+            }
             LOGGER.error("[Hotwire] the load hooks {} of {} could not run for the moments they missed",
                     due.lateOnObjects(), name, e);
             return 1;

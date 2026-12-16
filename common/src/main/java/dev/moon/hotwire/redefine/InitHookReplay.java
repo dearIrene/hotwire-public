@@ -208,7 +208,9 @@ public final class InitHookReplay {
 
         InsnList earlyOnObjects = new InsnList();
         Set<String> earlyObjectKeys = new LinkedHashSet<>();
-        Set<String> late = Games.getNow().getLoadFinishedMethods(name);
+
+        Set<String> late = new HashSet<>(Games.getNow().getLoadFinishedMethods(name));
+        late.addAll(joins);
         List<String> missed = new ArrayList<>();
         Set<String> unset = new TreeSet<>();
         Set<String> caughtUp = new TreeSet<>();
