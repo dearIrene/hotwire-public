@@ -38,6 +38,9 @@ import net.minecraft.client.model.Model;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+//? if >=1.21.4 {
+import net.minecraft.client.renderer.special.SpecialModelRenderer;
+//?}
 import net.minecraft.client.resources.language.ClientLanguage;
 import net.minecraft.client.resources.language.LanguageManager;
 import net.minecraft.client.resources.model.ModelManager;
@@ -83,15 +86,25 @@ public final class ResourceReload {
     static final Duration WAIT = Duration.ofMinutes(2);
     private static final Duration PAUSED_WAIT = Duration.ofSeconds(30);
 
+    //? if >=1.21.9 {
     private static final List<Class<?>> RENDERERS = List.of(EntityRenderer.class, BlockEntityRenderer.class,
+            EntityModel.class, SpecialModelRenderer.class);
+    //?} else {
+    /*private static final List<Class<?>> RENDERERS = List.of(EntityRenderer.class, BlockEntityRenderer.class,
             EntityModel.class);
+    *///?}
 
     private static final List<Class<?>> SHORT_LIVED = List.of(Screen.class, Particle.class, SoundInstance.class);
     private static final List<Class<?>> RESOURCES = List.of(FontSet.class, FontTexture.class, Spellings.TEXTURE_CLASS,
             ModelManager.class);
     private static final List<Class<?>> LANGUAGE = List.of(LanguageManager.class, ClientLanguage.class);
 
+    //? if >=1.21.4 && <1.21.9 {
+    /*private static final List<Class<?>> RELOADED = List.of(MultiPackResourceManager.class, WeighedSoundEvents.class,
+            SpecialModelRenderer.class);
+    *///?} else {
     private static final List<Class<?>> RELOADED = List.of(MultiPackResourceManager.class, WeighedSoundEvents.class);
+    //?}
 
     private static final List<Class<?>> FONTS = List.of(FontSet.class, FontTexture.class);
 
