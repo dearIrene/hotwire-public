@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.add;
 
+import dev.moon.hotwire.add.AddGame;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jar.PluginQuestions;
 import dev.moon.hotwire.rebuild.TransformerChain;
@@ -17,6 +18,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
+import org.spongepowered.asm.mixin.throwables.MixinError;
 
 public final class LivePlugins {
     private static final Logger LOGGER = LoggerFactory.getLogger(LivePlugins.class);
@@ -123,6 +125,9 @@ public final class LivePlugins {
                     : questions.pkg(), plugin);
             LOGGER.info("[Hotwire] {}'s plugin ran in the game as at a launch, asked about {} mixins and gave {}",
                     questions.config(), asked, more == null ? 0 : more.size());
+        } catch (MixinError e) {
+            RAN.remove(questions.config());
+            throw new AddGame.StartOnlyException(questions.config(), e);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] {}'s plugin failed as it ran in the game, so what it sets up for the mod's own code"
                     + " may be missing", questions.config(), e);

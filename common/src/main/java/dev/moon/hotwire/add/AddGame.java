@@ -34,6 +34,14 @@ public interface AddGame {
 
     void runPlugins(ModManifest manifest, Path jar);
 
+    final class StartOnlyException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        public StartOnlyException(String config, Throwable cause) {
+            super(config, cause);
+        }
+    }
+
     Hold makeHold();
 
     void openPacks(Collection<ModAdder.Part> parts);
