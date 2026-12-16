@@ -66,8 +66,9 @@ public final class ReloadFailures {
         }
         Throwable cause = findFailure(reload);
         if (!ReloadedLists.takeOutUnmade(off)) {
-            LOGGER.warn("[Hotwire] a resource reload failed with {} off, on nothing Hotwire could take out; the game"
-                    + " answers it", off, cause);
+            LOGGER.info("[Hotwire] the failed reload ran with {} off", off);
+            LOGGER.warn("[Hotwire] a resource reload failed with mods off, on nothing Hotwire could take out; the game"
+                    + " answers it", cause);
             return false;
         }
         LOGGER.warn("[Hotwire] a resource reload failed with {} off; what the resources could not make is out, and"
