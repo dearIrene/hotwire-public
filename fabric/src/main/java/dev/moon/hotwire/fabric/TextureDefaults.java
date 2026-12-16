@@ -7,6 +7,7 @@ import java.lang.reflect.Modifier;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
@@ -33,9 +34,11 @@ final class TextureDefaults {
     private static @Nullable Object make(Map<?, ?> entries, Identifier id) {
         Minecraft game = Minecraft.getInstance();
         Object mods = entries.get(id);
-        if (mods == null || !isManagers(game.getTextureManager(), entries)
-                || game.getResourceManager().getResource(id).isEmpty()) {
+        if (mods == null || !isManagers(game.getTextureManager(), entries)) {
             return null;
+        }
+        if (game.getResourceManager().getResource(id).isEmpty()) {
+            return game.getTextureManager().getTexture(MissingTextureAtlasSprite.getLocation());
         }
         Map<Object, Object> open = (Map<Object, Object>) entries;
         open.remove(id);
@@ -64,9 +67,15 @@ final class TextureDefaults {
         return false;
     }
 
+    @SuppressWarnings("ReferenceEquality")
     static void release(Object made) {
         if (Spellings.TEXTURE_CLASS.isInstance(made) && made instanceof AutoCloseable texture) {
             Minecraft.getInstance().execute(() -> {
+                Object missing = Minecraft.getInstance().getTextureManager()
+                        .getTexture(MissingTextureAtlasSprite.getLocation());
+                if (made == missing) {
+                    return;
+                }
                 try {
                     texture.close();
                 } catch (Exception e) {
