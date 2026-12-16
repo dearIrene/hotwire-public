@@ -56,8 +56,10 @@ final class JarDownload {
             }
             this.fetchFrom(url, size, part, left, onBytes);
             whole = ModrinthClient.hashOf(into).equalsIgnoreCase(sha512);
-            if (!whole && left > 0) {
-                LOGGER.info("[Hotwire] what an earlier try left of {} was wrong; starting it over", url);
+
+            if (!whole) {
+                LOGGER.info("[Hotwire] {} came out wrong{}; starting it over", url,
+                        left > 0 ? " with what an earlier try left" : "");
                 part.truncate(0);
                 this.fetchFrom(url, size, part, 0, onBytes);
                 whole = ModrinthClient.hashOf(into).equalsIgnoreCase(sha512);
@@ -119,10 +121,14 @@ final class JarDownload {
             request.header("Range", "bytes=" + from + "-");
         }
         AtomicLong heard = new AtomicLong(System.nanoTime());
-        CompletableFuture<HttpResponse<Long>> pending = this.http.sendAsync(request.build(), info ->
-                info.statusCode() == 206 || (info.statusCode() == 200 && from == 0)
-                        ? new IntoFile(part, at, size, onBytes, heard)
-                        : HttpResponse.BodySubscribers.replacing(-1L));
+        CompletableFuture<HttpResponse<Long>> pending = this.http.sendAsync(request.build(), info -> {
+            if (info.statusCode() == 200 && from > 0) {
+                at.set(0);
+            }
+            return info.statusCode() == 206 || info.statusCode() == 200
+                    ? new IntoFile(part, at, size, onBytes, heard)
+                    : HttpResponse.BodySubscribers.replacing(-1L);
+        });
         try {
             while (true) {
                 try {
