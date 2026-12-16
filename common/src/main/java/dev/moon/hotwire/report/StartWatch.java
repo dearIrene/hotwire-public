@@ -17,6 +17,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -293,8 +294,17 @@ public final class StartWatch {
         }
     }
 
+    private static @Nullable ThreadFrames findGameFrames() {
+        for (Map.Entry<Thread, StackTraceElement[]> each : Thread.getAllStackTraces().entrySet()) {
+            if (each.getKey().getName().equals("Render thread")) {
+                return ThreadFrames.chain(List.<StackTraceElement[]>of(each.getValue()));
+            }
+        }
+        return null;
+    }
+
     private static void offerBack(Path zip, String why, boolean closing) {
-        LOGGER.error("[Hotwire] {}. The report: {}", why, zip);
+        LOGGER.error("[Hotwire] {}. The report: {}", why, zip, findGameFrames());
         Path game = gameFolder;
         if (game == null) {
             return;
