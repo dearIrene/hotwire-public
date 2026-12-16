@@ -59,24 +59,27 @@ public final class Telemetry {
 
     private static final Set<String> WORDS = Set.of(
             "a", "able", "about", "access", "accessed", "after", "already", "an", "and", "any", "are", "array", "as",
-            "aside", "at", "back", "be", "because", "been", "before", "bind", "bound", "but", "by", "bytes", "call",
-            "called", "can", "cannot", "cast", "caused", "class", "classes", "close", "closed", "config", "could",
-            "critical", "cycle", "default", "defined", "did", "does", "done", "duplicate", "during", "element", "empty",
-            "encountered", "ended", "entries", "entry", "error", "exception", "exist", "exists", "expected", "failed",
-            "field", "fields", "file", "find", "for", "found", "from", "frozen", "game", "get", "gone", "got", "has",
-            "have", "id", "if", "illegal", "in", "index", "init", "initialize", "initialized", "instance",
-            "interrupted", "invalid", "invoke", "is", "it", "its", "jar", "jars", "kb", "key", "leaves", "length",
-            "load", "loaded", "loading", "lock", "mb", "method", "methods", "missing", "mixin", "moved", "moving", "ms",
-            "must", "no", "non", "not", "null", "object", "of", "off", "on", "one", "or", "out", "over", "queue",
-            "queued", "register", "registered", "registry", "required", "return", "returned", "s", "same", "set",
-            "size", "state", "static", "still", "such", "swapper", "tag", "taken", "target", "than", "that", "the",
-            "this", "thread", "ticks", "timed", "timeout", "to", "too", "transform", "tries", "type", "unable",
-            "unbound", "unexpected", "unknown", "value", "waiting", "waits", "was", "when", "while", "with", "without",
-            "wrong");
+            "aside", "at", "attempt", "back", "be", "because", "been", "before", "bind", "blit", "blitted", "block",
+            "bound", "but", "by", "bytes", "call", "called", "can", "cannot", "cast", "caused", "class", "classes",
+            "close", "closed", "compile", "config", "could", "couldn", "create", "critical", "current", "cycle",
+            "default", "defined", "device", "did", "disk", "does", "done", "duplicate", "during", "element", "empty",
+            "encountered", "ended", "enough", "entries", "entry", "error", "exception", "exist", "exists", "expected",
+            "failed", "fence", "field", "fields", "file", "find", "font", "for", "found", "fragment", "frame", "from",
+            "frozen", "game", "get", "gone", "got", "has", "have", "id", "if", "illegal", "image", "in", "index",
+            "init", "initialize", "initialized", "instance", "interrupted", "invalid", "invoke", "is", "it", "its",
+            "jar", "jars", "kb", "key", "layer", "leaves", "left", "length", "load", "loaded", "loading", "lock", "mb",
+            "method", "methods", "missing", "mixin", "model", "moved", "moving", "ms", "must", "no", "non", "not",
+            "null", "object", "of", "off", "on", "one", "or", "out", "over", "pipeline", "pipelines", "present",
+            "property", "queue", "queued", "reached", "register", "registered", "registry", "required", "return",
+            "returned", "s", "same", "set", "shader", "size", "space", "state", "static", "still", "submission",
+            "submit", "such", "surface", "swapper", "t", "tag", "taken", "target", "texture", "textures", "than",
+            "that", "the", "there", "this", "thread", "ticks", "timed", "timeout", "to", "too", "transform", "tries",
+            "type", "unable", "unbound", "unexpected", "unknown", "use", "value", "vertex", "wait", "waiting", "waits",
+            "was", "when", "while", "with", "without", "wrong", "zip");
 
     private static final Pattern VERSION = Pattern.compile("[0-9]+(\\.[0-9]+){1,2}([-+][a-z0-9.]{1,24})?");
 
-    private static final Pattern RESOURCE = Pattern.compile("([a-z0-9_.-]+):[a-z0-9_./-]+");
+    private static final Pattern RESOURCE = Pattern.compile("([a-z0-9_.-]+):[a-z0-9_./-]+(#[a-z0-9_]+)?");
 
     private static final Pattern JAR = Pattern.compile("[A-Za-z0-9_.+-]{1,96}\\.(jar|json)");
 
