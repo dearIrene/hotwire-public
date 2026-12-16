@@ -27,8 +27,9 @@ public abstract class GuiRendererMixin {
         }
         WindowRenderState window = Minecraft.getInstance().gameRenderer.gameRenderState().windowRenderState;
         int scale = window.guiScale;
-        int left = Math.round(exact[0] * scale);
-        int top = Math.round(exact[1] * scale);
+
+        int left = Math.max(0, Math.round(exact[0] * scale));
+        int top = Math.max(0, Math.round(exact[1] * scale));
         int right = Math.min(Math.round(exact[2] * scale), window.width);
         int bottom = Math.min(Math.round(exact[3] * scale), window.height);
 
