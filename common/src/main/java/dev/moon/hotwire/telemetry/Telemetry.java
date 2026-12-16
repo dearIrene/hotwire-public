@@ -439,21 +439,29 @@ public final class Telemetry {
         for (Throwable at = thrown; at != null; at = at.getCause()) {
             written |= at instanceof IOException;
         }
-        if (!written || values == null) {
+        if (!written) {
             return false;
         }
-        for (Object value : values) {
+        List<Path> files = new ArrayList<>();
+        for (Object value : values == null ? new Object[0] : values) {
             if (value instanceof Path file) {
-                try {
-                    Path folder = file.toAbsolutePath();
-                    while (folder != null && !Files.exists(folder)) {
-                        folder = folder.getParent();
-                    }
-                    if (folder != null && Files.getFileStore(folder).getUsableSpace() < room) {
-                        return true;
-                    }
-                } catch (IOException | RuntimeException e) {
+                files.add(file);
+            }
+        }
+
+        if (files.isEmpty()) {
+            files.add(Path.of(""));
+        }
+        for (Path file : files) {
+            try {
+                Path folder = file.toAbsolutePath();
+                while (folder != null && !Files.exists(folder)) {
+                    folder = folder.getParent();
                 }
+                if (folder != null && Files.getFileStore(folder).getUsableSpace() < room) {
+                    return true;
+                }
+            } catch (IOException | RuntimeException e) {
             }
         }
         return false;
