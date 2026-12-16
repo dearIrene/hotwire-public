@@ -4,7 +4,6 @@ import dev.moon.hotwire.report.Causes;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -36,9 +35,6 @@ public final class CrashPolicy {
 
     private static final int MOST_SAID = 200;
 
-    private static final long ASK_AGAIN_NANOS = TimeUnit.SECONDS.toNanos(5);
-    private final Map<String, Long> leftAloneUntil = new ConcurrentHashMap<>();
-
     public CrashPolicy(Function<Throwable, @Nullable String> ownerOf, Predicate<String> guarded,
             Consumer<Caught> turnOff, Predicate<String> inDevelopment, Consumer<Caught> onDevThrow) {
         this.ownerOf = ownerOf;
@@ -57,7 +53,7 @@ public final class CrashPolicy {
             this.onDevThrow.accept(new Caught(mod, site, thrown));
             return true;
         }
-        if (mod == null || !this.isGuarded(mod)) {
+        if (mod == null || !this.guarded.test(mod)) {
             return false;
         }
         State before = this.states.putIfAbsent(mod, State.TURNING_OFF);
@@ -78,21 +74,6 @@ public final class CrashPolicy {
             LOGGER.info("[Hotwire] {}'s throw was dropped, as its off is under way or done: {}", mod, where);
         }
         return true;
-    }
-
-    private boolean isGuarded(String mod) {
-        Long until = this.leftAloneUntil.get(mod);
-        long now = System.nanoTime();
-        if (until != null && now - until < 0) {
-            return false;
-        }
-        boolean guarded = this.guarded.test(mod);
-        if (guarded) {
-            this.leftAloneUntil.remove(mod);
-        } else {
-            this.leftAloneUntil.put(mod, now + ASK_AGAIN_NANOS);
-        }
-        return guarded;
     }
 
     private @Nullable String findOwner(Throwable thrown) {

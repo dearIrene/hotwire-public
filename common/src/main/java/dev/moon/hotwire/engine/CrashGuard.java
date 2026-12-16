@@ -70,9 +70,10 @@ public final class CrashGuard {
         Set<String> caughtThrows = ConcurrentHashMap.newKeySet();
         Set<String> duringChange = ConcurrentHashMap.newKeySet();
 
+        Map<String, Map.Entry<Boolean, Long>> contentKept = new ConcurrentHashMap<>();
         made[0] = new CrashPolicy(CrashGuard::findModBehind, id -> canLeave(id) && (isTouched(installed, switched, id)
-                || ActionJournal.get().isChangeUnderWay()
-                || DataPackFaults.isFaulted(id) || (antiCrash.getAsBoolean() && !hasWorldContent(runner, id))),
+                || ActionJournal.get().isChangeUnderWay() || DataPackFaults.isFaulted(id)
+                || (antiCrash.getAsBoolean() && !isKept(mod -> hasWorldContent(runner, mod), id, contentKept))),
                 caught -> {
             if (unapplied.dropFrom(caught.thrown())) {
                 LOGGER.info("[Hotwire] {}'s mixin that could not apply is out of the game's Mixin, so the class it"
@@ -247,6 +248,19 @@ public final class CrashGuard {
                 && !hasWorldContent(current.runner(), mod)) {
             AntiCrashOffer.noteThrow(current.installed().nameOf(mod), thrown);
         }
+    }
+
+    private static final long CONTENT_KEPT_NANOS = TimeUnit.SECONDS.toNanos(5);
+
+    static boolean isKept(Predicate<String> ask, String mod, Map<String, Map.Entry<Boolean, Long>> kept) {
+        long now = System.nanoTime();
+        Map.Entry<Boolean, Long> known = kept.get(mod);
+        if (known != null && now - known.getValue() < CONTENT_KEPT_NANOS) {
+            return known.getKey();
+        }
+        boolean has = ask.test(mod);
+        kept.put(mod, Map.entry(has, now));
+        return has;
     }
 
     private static boolean hasWorldContent(Supplier<@Nullable SwitchRunner> runner, String mod) {
