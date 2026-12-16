@@ -101,7 +101,9 @@ public final class OldClasses {
         if (own < Opcodes.V1_6 && version == Opcodes.V1_6) {
             version = usesJsr(node) ? Opcodes.V1_5 : Opcodes.V1_7;
         }
-        boolean framesAnew = own < Opcodes.V1_7 && version >= Opcodes.V1_7;
+
+        boolean framesAnew = version >= Opcodes.V1_7 && (own < Opcodes.V1_7
+                || ((flags & ClassWriter.COMPUTE_FRAMES) == 0 && hasMethodLackingFrames(node)));
         node.version = version == own ? node.version : version;
         if (version < Opcodes.V1_6) {
             node.methods.forEach(OldClasses::dropFrames);
@@ -110,6 +112,22 @@ public final class OldClasses {
                 : pool == null ? new ClassWriter(flags) : new ClassWriter(pool, flags);
         node.accept(writer);
         return writer.toByteArray();
+    }
+
+    private static boolean hasMethodLackingFrames(ClassNode node) {
+        for (MethodNode method : node.methods) {
+            boolean needs = !method.tryCatchBlocks.isEmpty();
+            boolean has = false;
+            for (AbstractInsnNode insn : method.instructions) {
+                has |= insn instanceof FrameNode;
+                needs |= insn instanceof JumpInsnNode || insn instanceof TableSwitchInsnNode
+                        || insn instanceof LookupSwitchInsnNode;
+            }
+            if (needs && !has) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean usesJsr(ClassNode node) {
