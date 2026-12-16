@@ -13,4 +13,6 @@ public interface UpdateGame {
     void reloadForUpdated(Map<String, Path> jars, Map<String, Path> running, Runnable then);
 
     void runLaunchSteps(List<String> ids, Function<String, @Nullable Class<?>> findLoaded);
+
+    boolean hasRegistryEntries(String mod);
 }

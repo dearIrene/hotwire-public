@@ -4,6 +4,8 @@ import dev.moon.hotwire.add.HostLists;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.add.AddAssets;
 import dev.moon.hotwire.fabric.add.LaunchSteps;
+import dev.moon.hotwire.fabric.registration.RegisteredContent;
+import dev.moon.hotwire.fabric.registration.RegistryEntries;
 import dev.moon.hotwire.update.UpdateGame;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -21,6 +23,19 @@ import org.slf4j.LoggerFactory;
 
 public final class UpdateGameSide implements UpdateGame {
     private static final Logger LOGGER = LoggerFactory.getLogger(UpdateGameSide.class);
+
+    private Set<String> withEntries = Set.of();
+    private long withEntriesAt = -1;
+
+    @Override
+    public synchronized boolean hasRegistryEntries(String mod) {
+        long sizes = RegisteredContent.findSizes();
+        if (sizes != this.withEntriesAt) {
+            this.withEntries = RegistryEntries.findModsWithEntries();
+            this.withEntriesAt = sizes;
+        }
+        return this.withEntries.contains(mod);
+    }
 
     @Override
     public Runnable takeOutOldPayloads(Set<String> mods) {

@@ -108,6 +108,8 @@ public final class ModUpdater {
 
         Optional<String> findWidenerRefusal(ModJar read, Path jar);
 
+        boolean hasRegistryEntries(String id);
+
         Optional<String> findAccessRefusal(List<String> lines, ModJar read, Path jar);
 
         void openAccess(List<String> lines, ModJar read);

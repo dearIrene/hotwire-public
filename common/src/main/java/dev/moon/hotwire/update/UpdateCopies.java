@@ -449,6 +449,10 @@ public final class UpdateCopies {
             if (held != null) {
                 return id + " keeps what another jar's classes make in the game's objects: " + held;
             }
+
+            if (this.engine.hasRegistryEntries(id)) {
+                return id + " has entries in the game's registries, which its copy would register again";
+            }
         }
         return null;
     }

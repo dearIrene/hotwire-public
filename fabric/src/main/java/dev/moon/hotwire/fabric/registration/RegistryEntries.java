@@ -20,6 +20,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.codec.StreamDecoder;
 import net.minecraft.network.codec.StreamEncoder;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.Entity;
@@ -67,6 +68,32 @@ public final class RegistryEntries {
             }
         }
         return out;
+    }
+
+    public static Set<String> findModsWithEntries() {
+        Set<String> found = new HashSet<>();
+        Map<Class<?>, Boolean> asked = new HashMap<>();
+
+        addModsOf(BuiltInRegistries.REGISTRY, found, asked);
+        for (Registry<?> registry : BuiltInRegistries.REGISTRY) {
+            addModsOf(registry, found, asked);
+        }
+        return found;
+    }
+
+    private static <T> void addModsOf(Registry<T> registry, Set<String> found, Map<Class<?>, Boolean> asked) {
+        for (T value : registry) {
+            Identifier id = registry.getKey(value);
+            if (id != null) {
+                found.add(id.getNamespace());
+            }
+            if (value != null && asked.putIfAbsent(value.getClass(), true) == null) {
+                String owner = Owners.findModOf(value.getClass());
+                if (owner != null) {
+                    found.add(owner);
+                }
+            }
+        }
     }
 
     private static Set<MobEffect> findWornEffects() {

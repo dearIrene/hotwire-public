@@ -110,6 +110,11 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
     }
 
     @Override
+    public boolean hasRegistryEntries(String id) {
+        return this.game.hasRegistryEntries(id);
+    }
+
+    @Override
     public Optional<String> findWidenerRefusal(ModJar read, Path jar) {
         return this.adder.findWidenerRefusalOfUpdate(read, jar);
     }
