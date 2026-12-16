@@ -76,6 +76,7 @@ public final class LoggedFaults extends AbstractFilter {
             @Nullable Throwable thrown) {
         if (message != null && level.isMoreSpecificThan(Level.WARN)) {
             note(logger, message::getFormattedMessage, thrown == null ? message.getThrowable() : thrown);
+            noteGraphics(logger, message::getFormattedMessage, thrown == null ? message.getThrowable() : thrown);
 
             Object[] values = message.getParameters();
             tell(logger, level, values == null || values.length == 0 ? null : message.getFormat(), values,
@@ -98,6 +99,17 @@ public final class LoggedFaults extends AbstractFilter {
                 String said = readWords(words);
                 SwitchFaults.note(said + " (" + thrown + ")", thrown);
                 ownThrow.accept(said, thrown);
+            }
+        } catch (RuntimeException | LinkageError e) {
+        }
+    }
+
+    private static void noteGraphics(Logger logger, Supplier<String> words, @Nullable Throwable thrown) {
+        try {
+            String name = logger.getName();
+            if (name.startsWith("net.minecraft.client.renderer.ShaderManager") || name.startsWith("com.mojang.blaze3d.")
+                    || name.startsWith("com.mojang.renderpearl.")) {
+                Telemetry.noteGraphicsWords(readWords(words) + (thrown == null ? "" : " (" + thrown + ")"));
             }
         } catch (RuntimeException | LinkageError e) {
         }

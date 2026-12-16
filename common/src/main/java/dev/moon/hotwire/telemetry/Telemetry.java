@@ -64,18 +64,19 @@ public final class Telemetry {
             "close", "closed", "compile", "config", "could", "couldn", "create", "critical", "current", "cycle",
             "default", "defined", "device", "did", "disk", "does", "done", "duplicate", "during", "element", "empty",
             "encountered", "ended", "enough", "entries", "entry", "error", "exception", "exist", "exists", "expected",
-            "failed", "fence", "field", "fields", "file", "find", "font", "for", "found", "fragment", "frame", "from",
-            "frozen", "game", "get", "gone", "got", "has", "have", "id", "if", "illegal", "image", "in", "index",
-            "init", "initialize", "initialized", "instance", "interrupted", "invalid", "invoke", "is", "it", "its",
-            "jar", "jars", "kb", "key", "layer", "leaves", "left", "length", "load", "loaded", "loading", "lock", "mb",
-            "method", "methods", "missing", "mixin", "model", "moved", "moving", "ms", "must", "no", "non", "not",
-            "null", "object", "of", "off", "on", "one", "or", "out", "over", "pipeline", "pipelines", "present",
-            "property", "queue", "queued", "reached", "register", "registered", "registry", "required", "return",
-            "returned", "s", "same", "set", "shader", "size", "space", "state", "static", "still", "submission",
-            "submit", "such", "surface", "swapper", "t", "tag", "taken", "target", "texture", "textures", "than",
-            "that", "the", "there", "this", "thread", "ticks", "timed", "timeout", "to", "too", "transform", "tries",
-            "type", "unable", "unbound", "unexpected", "unknown", "use", "value", "vertex", "wait", "waiting", "waits",
-            "was", "when", "while", "with", "without", "wrong", "zip");
+            "failed", "fence", "field", "fields", "file", "find", "font", "for", "formed", "found", "fragment",
+            "frame", "from", "frozen", "game", "get", "gone", "got", "has", "have", "id", "if", "illegal", "image",
+            "in", "index", "init", "initialize", "initialized", "instance", "interrupted", "invalid", "invoke", "is",
+            "it", "its", "jar", "jars", "kb", "key", "layer", "leaves", "left", "length", "link", "linked", "load",
+            "loaded", "loading", "lock", "malformed", "mb", "method", "methods", "missing", "mixin", "model", "moved",
+            "moving", "ms", "must", "no", "non", "not", "null", "object", "of", "off", "on", "one", "optional", "or",
+            "out", "over", "pipeline", "pipelines", "present", "program", "programs", "property", "queue", "queued",
+            "reached", "register", "registered", "registry", "required", "return", "returned", "s", "same", "set",
+            "shader", "size", "source", "space", "state", "static", "still", "stream", "submission", "submit", "such",
+            "surface", "swapper", "t", "tag", "taken", "target", "texture", "textures", "than", "that", "the", "there",
+            "this", "thread", "ticks", "timed", "timeout", "to", "too", "transform", "tries", "type", "unable",
+            "unbound", "unexpected", "unknown", "use", "value", "vertex", "wait", "waiting", "waits", "was", "well",
+            "when", "while", "with", "without", "wrong", "zip");
 
     private static final Pattern VERSION = Pattern.compile("[0-9]+(\\.[0-9]+){1,2}([-+][a-z0-9.]{1,24})?");
 
@@ -112,6 +113,8 @@ public final class Telemetry {
     }
 
     private static final Deque<Object[]> SAID = new ArrayDeque<>();
+    private static final Deque<String> GRAPHICS_SAID = new ArrayDeque<>();
+    private static final int GRAPHICS_LINES = 4;
 
     private static final Map<String, Count> COUNTS = new ConcurrentHashMap<>();
 
@@ -236,6 +239,18 @@ public final class Telemetry {
                 + (during != null ? "during " + (during.kind() + ' ' + during.mods()).strip() : "after " + what);
         return write(now, "dev.moon.hotwire.telemetry.UnclosedGame", "ERROR", kind, kind, List.of(), stuck, 1,
                 during != null ? 0 : Math.max(since, 0));
+    }
+
+    public static void noteGraphicsWords(String words) {
+        if (setup == null) {
+            return;
+        }
+        synchronized (GRAPHICS_SAID) {
+            if (GRAPHICS_SAID.size() == GRAPHICS_LINES) {
+                GRAPHICS_SAID.removeFirst();
+            }
+            GRAPHICS_SAID.addLast(words.length() > 400 ? words.substring(0, 400) : words);
+        }
     }
 
     public static void trail(String level, String pattern, Object @Nullable [] values) {
@@ -648,6 +663,14 @@ public final class Telemetry {
         }
         json.append(",\"trail\":");
         writeList(json, trail);
+        if (isPipelineFailure(thrown)) {
+            List<String> gameSaid = new ArrayList<>();
+            synchronized (GRAPHICS_SAID) {
+                GRAPHICS_SAID.forEach(line -> gameSaid.add(tidy(now, line)));
+            }
+            json.append(",\"game_said\":");
+            writeList(json, gameSaid);
+        }
         json.append(",\"modlist\":");
         writeList(json, now.allMods().get());
         json.append('}');
@@ -657,6 +680,15 @@ public final class Telemetry {
             json.append("]}");
         }
         return json.append('}').toString();
+    }
+
+    static boolean isPipelineFailure(@Nullable Throwable thrown) {
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            if (String.valueOf(at.getMessage()).startsWith("Failed to load required")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void writeThrown(StringBuilder json, Setup now, Throwable thrown) {
