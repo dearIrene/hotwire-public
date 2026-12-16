@@ -170,6 +170,27 @@ public final class GameHold {
         return ThreadFrames.chain(joins && server != null ? List.of(own, server) : List.<StackTraceElement[]>of(own));
     }
 
+    static boolean isHotwireIn(Throwable frames) {
+        for (Throwable at = frames; at != null; at = at.getCause()) {
+            for (StackTraceElement frame : at.getStackTrace()) {
+                if (frame.getClassName().startsWith("dev.moon.hotwire.")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static String findFirstOwn(Throwable frames) {
+        for (StackTraceElement frame : frames.getStackTrace()) {
+            String type = frame.getClassName();
+            if (!type.startsWith("java.") && !type.startsWith("jdk.") && !type.startsWith("sun.")) {
+                return type + "." + frame.getMethodName();
+            }
+        }
+        return "the JDK";
+    }
+
     private static Object getStackOf(String thread) {
         return Thread.getAllStackTraces().entrySet().stream().filter(entry -> entry.getKey().getName().equals(thread))
                 .findFirst().<Object>map(entry -> Arrays.asList(entry.getValue()).subList(0,
@@ -207,7 +228,13 @@ public final class GameHold {
                     if (at != null && never.getCause() == null) {
                         never.initCause(at);
                     }
-                    LOGGER.warn("[Hotwire] {} could not be done on the game thread", what, never);
+
+                    if (at != null && !isHotwireIn(at)) {
+                        LOGGER.info("[Hotwire] {} was not reached by the game thread in {} s; it stands in no code"
+                                + " of Hotwire's, at {}", what, NEVER_REACHED.toSeconds(), findFirstOwn(at));
+                    } else {
+                        LOGGER.warn("[Hotwire] {} could not be done on the game thread", what, never);
+                    }
                 }
                 return null;
             });
