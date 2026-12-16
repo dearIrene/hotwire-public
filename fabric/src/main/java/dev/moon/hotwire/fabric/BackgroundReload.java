@@ -18,6 +18,11 @@ public final class BackgroundReload {
     }
 
     private static final long LONGEST_BEFORE_CLOSE = 30_000_000_000L;
+
+    private static final long RETRY_GAP_NANOS = 500_000_000L;
+    private static final int RETRIES = 20;
+    private int retries;
+    private long retryAt;
     private volatile @Nullable ReloadRun running;
 
     private volatile @Nullable Runnable due;
@@ -46,6 +51,8 @@ public final class BackgroundReload {
     }
 
     void beginAfterHold(Runnable begin) {
+        this.retries = 0;
+        this.retryAt = 0;
         this.due = begin;
     }
 
@@ -117,15 +124,28 @@ public final class BackgroundReload {
     @SuppressWarnings("FutureReturnValueIgnored")
     public void tick() {
         Runnable begin = this.due;
-        if (begin != null && this.running == null) {
+        if (begin != null && this.running == null && System.nanoTime() >= this.retryAt) {
+            boolean again = false;
             try {
                 if (!this.begin(begin)) {
                     LOGGER.info("[Hotwire] the whole reload after the switch runs under its loading screen");
                     Minecraft game = Minecraft.getInstance();
                     GameParts.getOngoingReload().awaitIdleLater(game).thenRunAsync(this::runAfter, game);
                 }
+            } catch (RuntimeException e) {
+                if (!ResourceReload.isAwaitingAssets() || this.retries >= RETRIES) {
+                    throw e;
+                }
+                this.retries++;
+                this.retryAt = System.nanoTime() + RETRY_GAP_NANOS;
+                again = true;
+                LOGGER.info("[Hotwire] the reload after the switch threw as it began, with mods still coming; it"
+                        + " begins again in {} ms: {}", RETRY_GAP_NANOS / 1_000_000, e.toString());
             } finally {
-                this.due = null;
+                if (!again) {
+                    this.due = null;
+                    this.retries = 0;
+                }
                 GameParts.getOngoingReload().markChanged();
             }
         }
