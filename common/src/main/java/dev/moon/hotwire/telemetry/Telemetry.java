@@ -205,6 +205,11 @@ public final class Telemetry {
         UnclosedGame.begin();
     }
 
+    public static void nameMods(Object entry, List<String> mods) {
+        UNDER_WAY.computeIfPresent(entry, (any, begun) -> new Begun(begun.kind(), String.join(",", mods),
+                begun.nanos()));
+    }
+
     public static void end(Object entry) {
         UNDER_WAY.remove(entry);
         lastEndNanos = System.nanoTime();

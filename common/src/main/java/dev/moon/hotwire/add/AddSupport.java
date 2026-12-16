@@ -19,6 +19,7 @@ import dev.moon.hotwire.report.GameReports;
 import dev.moon.hotwire.report.Report;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.switching.SwitchApplier;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.AddMode;
 import dev.moon.hotwire.ui.AddPreview;
 import dev.moon.hotwire.ui.Lang;
@@ -357,6 +358,9 @@ public final class AddSupport implements ModAdder.Engine {
         long start = System.nanoTime();
         String names = jars.stream().map(jar -> String.valueOf(jar.getFileName())).collect(Collectors.joining("+"));
         ActionJournal.Entry journal = ActionJournal.get().begin(ActionJournal.Action.ADD, names);
+
+        Telemetry.nameMods(journal, jars.stream().map(JarLookup::findManifest).filter(Objects::nonNull)
+                .map(ModManifest::id).toList());
         this.reports.onBegun(Report.Operation.ADD, names);
         ModAdder.Result result;
         try {
