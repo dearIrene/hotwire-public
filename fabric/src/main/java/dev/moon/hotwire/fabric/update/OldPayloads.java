@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.fabric.impl.networking.PayloadTypeRegistryImpl;
@@ -69,14 +70,37 @@ public final class OldPayloads {
             for (RecordComponent part : typeAndCodec.getClass().getRecordComponents()) {
                 if (part.getName().equals("codec")) {
                     Object codec = part.getAccessor().invoke(typeAndCodec);
-                    return codec == null ? "no codec" : codec.getClass().getName() + " of "
-                            + Owners.findModOf(codec.getClass());
+                    return codec == null ? "no codec" : describeMaker(codec) + describeHeld(codec);
                 }
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
             return e.toString();
         }
         return typeAndCodec.getClass().getName();
+    }
+
+    private static String describeMaker(Object made) {
+        String name = made.getClass().getName();
+        int lambda = name.indexOf("$$Lambda");
+        return (lambda < 0 ? name : name.substring(0, lambda)) + " of " + Owners.findModOf(made.getClass());
+    }
+
+    private static String describeHeld(Object codec) {
+        StringJoiner held = new StringJoiner(", ", ", holding ", "").setEmptyValue("");
+        for (Field field : codec.getClass().getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive() || !field.trySetAccessible()) {
+                continue;
+            }
+            try {
+                Object value = field.get(codec);
+                if (value != null && !value.getClass().getName().startsWith("net.minecraft.")) {
+                    held.add(describeMaker(value));
+                }
+            } catch (IllegalAccessException e) {
+                held.add(field.getName() + " unread");
+            }
+        }
+        return held.toString();
     }
 
     private static final class Types {
