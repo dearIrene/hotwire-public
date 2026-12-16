@@ -422,7 +422,7 @@ public final class CrashGuard {
             GameReports.LastRebuild last = GameReports.findLastRebuild(frame.type().getName());
             if (last != null && !last.ids().isEmpty() && System.nanoTime() - last.at() < AFTER_SWITCH_NANOS) {
                 if (shouldSayBlame(last.at() + " " + frame.type().getName())) {
-                    sayBlame(() -> LOGGER.warn("[Hotwire] the game's own code threw within 30 s of {}'s switch,"
+                    tellBlame(() -> LOGGER.warn("[Hotwire] the game's own code threw within 30 s of {}'s switch,"
                             + " through {}, which that switch redefined, with no mod in the trace: taken as that"
                             + " switch's", last.ids(), frame.type().getName(), thrown));
                 }
@@ -433,7 +433,7 @@ public final class CrashGuard {
         if (!recent.isEmpty() && System.nanoTime() - lastSwitchedAt < AFTER_SWITCH_NANOS
                 && frames.stream().anyMatch(frame -> GameReports.isRebuilt(frame.type().getName()))) {
             if (shouldSayBlame(String.valueOf(lastSwitchedAt))) {
-                sayBlame(() -> LOGGER.warn("[Hotwire] the game's own code threw within 30 s of {}'s switch, through"
+                tellBlame(() -> LOGGER.warn("[Hotwire] the game's own code threw within 30 s of {}'s switch, through"
                         + " a class a switch redefined and with no mod in the trace: taken as that switch's", recent,
                         thrown));
             }
@@ -444,7 +444,7 @@ public final class CrashGuard {
 
     private static volatile String saidBlame = "";
 
-    private static void sayBlame(Runnable saying) {
+    private static void tellBlame(Runnable saying) {
         ActionJournal.CaughtCrash before = ActionJournal.get().findCaughtJustBefore();
         if (before != null && CrashSection.isCleared(before.decision())) {
             Telemetry.runUnsent(saying);
