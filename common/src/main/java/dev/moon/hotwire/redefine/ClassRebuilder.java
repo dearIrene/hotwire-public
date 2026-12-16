@@ -320,6 +320,8 @@ public final class ClassRebuilder {
         Map<String, Set<String>> replayed = new ConcurrentHashMap<>();
         Map<String, InitHookReplay.Due> hooked = new ConcurrentHashMap<>();
         mixed.putAll(this.addCatchUps(byName, originals, current, mixed, mods, replayed, hooked));
+
+        this.refuseGainedAtStart(hooked);
         mixing.end("catch-ups");
         if (mixing.getMillis() > SLOW_SPLIT.toMillis()) {
             LOGGER.info("[Hotwire] the mix of {} classes took {}", byName.size(), mixing);
@@ -671,12 +673,16 @@ public final class ClassRebuilder {
         }
     }
 
-    public void apply(PreparedRebuild prepared) throws RebuildException {
-        List<String> gained = InitHookReplay.findGainedAtStart(prepared.hooked(), this.updating);
+    private void refuseGainedAtStart(Map<String, InitHookReplay.Due> hooked) throws RebuildException {
+        List<String> gained = InitHookReplay.findGainedAtStart(hooked, this.updating);
         if (!gained.isEmpty()) {
             throw RebuildException.ofRestartOnly("the new version hooks moments of the game's start that the old one"
                     + " did not, which only a start runs: " + gained.subList(0, Math.min(6, gained.size())));
         }
+    }
+
+    public void apply(PreparedRebuild prepared) throws RebuildException {
+        this.refuseGainedAtStart(prepared.hooked());
         this.ahead.clear();
         long start = System.nanoTime();
         List<ClassDefinition> definitions = new ArrayList<>();
