@@ -35,6 +35,7 @@ public final class Telemetry {
     private static final int VALUE = 400;
     private static final int ITEMS = 24;
     private static final String BLANK = "\u2026";
+    private static final Pattern LOADER_ADDRESS = Pattern.compile("' @[0-9a-f]+");
 
     private static final Pattern PARTS = Pattern.compile("[\\s,\\[\\]{}()=;<>|\"']+");
 
@@ -285,6 +286,13 @@ public final class Telemetry {
         Matcher resource = RESOURCE.matcher(word);
         return resource.matches() && (resource.group(1).equals("minecraft") || resource.group(1).equals("c")
                 || now.versionOf().apply(resource.group(1)) != null);
+    }
+
+    static @Nullable Object findSendableMessage(Throwable thrown) {
+        String message = thrown.getMessage();
+        boolean jvms = thrown instanceof LinkageError && thrown.getClass().getName().startsWith("java.lang.")
+                && !(thrown instanceof UnsatisfiedLinkError) && !(thrown instanceof ExceptionInInitializerError);
+        return jvms && message != null ? new Plain(LOADER_ADDRESS.matcher(message).replaceAll("'")) : message;
     }
 
     public record Plain(String text) {
@@ -589,7 +597,7 @@ public final class Telemetry {
             json.append("{\"type\":");
             quote(json, chain.get(cause).getClass().getName());
             json.append(",\"value\":");
-            quote(json, tidy(now, chain.get(cause).getMessage()));
+            quote(json, tidy(now, findSendableMessage(chain.get(cause))));
             json.append(",\"stacktrace\":{\"frames\":[");
             StackTraceElement[] frames = chain.get(cause).getStackTrace();
             for (int frame = Math.min(frames.length, FRAMES) - 1; frame >= 0; frame--) {
