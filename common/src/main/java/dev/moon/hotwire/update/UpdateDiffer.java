@@ -170,7 +170,23 @@ public final class UpdateDiffer {
                 ConstructorUses.findAbstractsGained(refined, running, incoming),
                 ConstructorUses.findChains(refined, running, incoming),
                 StaticReads.findStartedElsewhere(refined, incoming), ReplacedFields.find(refined, running, incoming),
-                StaticSetups.findChanged(refined, running, incoming));
+                StaticSetups.findChanged(refined, running, incoming), findOwnParents(incoming));
+    }
+
+    static List<String> findOwnParents(Map<String, byte[]> incoming) {
+        List<String> lines = new ArrayList<>();
+        incoming.forEach((path, bytes) -> {
+            if (isClass(path)) {
+                ClassHeader header = ClassHeader.of(bytes);
+                for (String above : header.findAbove()) {
+                    if (incoming.containsKey(above + CLASS_SUFFIX)) {
+                        lines.add(header.name() + " " + above);
+                    }
+                }
+            }
+        });
+        lines.sort(null);
+        return lines;
     }
 
     static ClassDiff compareClass(byte[] running, byte[] incoming) {

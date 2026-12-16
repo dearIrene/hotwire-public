@@ -110,6 +110,9 @@ public final class UpdatePlanner {
         if (!diff.abstractsGained().isEmpty()) {
             notices.add(new UpdateNotice.AbstractsGained(diff.abstractsGained()));
         }
+        if (!diff.ownParents().isEmpty()) {
+            notices.add(new UpdateNotice.OwnParents(diff.ownParents()));
+        }
 
         List<UpdateBlocker> still = new ArrayList<>();
         for (UpdateBlocker blocker : blockers) {

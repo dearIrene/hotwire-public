@@ -94,6 +94,12 @@ final class UpdateClashes {
         planned.whole().bundled().forEach(carried -> plans.add(carried.plan()));
         for (UpdatePlan plan : plans) {
             for (UpdateNotice notice : plan.notices()) {
+                if (notice instanceof UpdateNotice.OwnParents parents) {
+                    String refused = this.findRefusingParent(parents.lines());
+                    if (refused != null) {
+                        return refused;
+                    }
+                }
                 if (notice instanceof UpdateNotice.AbstractsGained abstracts) {
                     String lacking = this.findLacking(abstracts.methods(), goingIn, findPatchedBy(planned));
                     if (lacking != null) {
@@ -103,6 +109,34 @@ final class UpdateClashes {
             }
         }
         return null;
+    }
+
+    @Nullable String findRefusingParent(List<String> lines) {
+        for (String line : lines) {
+            int at = line.indexOf(' ');
+            String below = line.substring(0, at);
+            Class<?> above = this.engine.getClasses().findLoaded(line.substring(at + 1));
+            if (above != null && this.engine.getClasses().findLoaded(below) == null && isRefusedBy(above, below)) {
+                return below.replace('/', '.') + " cannot load below the running " + above.getName()
+                        + ", which takes it only after a restart";
+            }
+        }
+        return null;
+    }
+
+    static boolean isRefusedBy(Class<?> above, String below) {
+        if (!above.isInterface() && Modifier.isFinal(above.getModifiers())) {
+            return true;
+        }
+        if (!above.isSealed()) {
+            return false;
+        }
+        for (Class<?> permitted : above.getPermittedSubclasses()) {
+            if (Type.getInternalName(permitted).equals(below)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     static Set<String> findPatchedBy(ModUpdater.SortResult.Planned planned) {

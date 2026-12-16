@@ -41,6 +41,7 @@ public final class UpdateText {
                 case UpdateNotice.AccessOpens any -> { }
                 case UpdateNotice.AbstractsGained any -> { }
                 case UpdateNotice.ConstructorChains any -> { }
+                case UpdateNotice.OwnParents any -> { }
                 default -> {
                     if (plan.tier() == UpdateTier.IN_PLACE) {
                         out.add(describe(notice, plan.tier(), Lang::get));
@@ -208,6 +209,7 @@ public final class UpdateText {
             case UpdateNotice.AccessOpens access -> "";
             case UpdateNotice.AbstractsGained abstracts -> "";
             case UpdateNotice.ConstructorChains chains -> "";
+            case UpdateNotice.OwnParents parents -> "";
         };
     }
 

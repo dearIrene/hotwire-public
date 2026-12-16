@@ -96,6 +96,12 @@ public record UpdatePlan(String modId, String runningVersion, String incomingVer
 
         record WidenerOpens() implements UpdateNotice {
         }
+
+        record OwnParents(List<String> lines) implements UpdateNotice {
+            public OwnParents {
+                lines = List.copyOf(lines);
+            }
+        }
     }
 
     public sealed interface UpdateBlocker {
