@@ -39,6 +39,7 @@ import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 public final class InitHookReplay {
+    private static final String OWN = "hotwire$";
     static final String ON_OBJECTS = "hotwire$passedHooks";
     private static final String START_ARGUMENTS = Type.getInternalName(StartArguments.class);
     static final String ON_CLASS = "hotwire$passedStaticHooks";
@@ -399,7 +400,7 @@ public final class InitHookReplay {
                     public void visitMethodInsn(int opcode, String callOwner, String called, String calledDescriptor,
                             boolean isInterface) {
                         String key = ChangedStatics.makeKey(called);
-                        if (callOwner.equals(owner) && !key.equals(called)) {
+                        if (callOwner.equals(owner) && !key.equals(called) && !key.startsWith(OWN)) {
                             keys.add(key + calledDescriptor);
                         }
                     }
@@ -408,7 +409,7 @@ public final class InitHookReplay {
                     public void visitInvokeDynamicInsn(String called, String calledDescriptor, Handle bootstrap,
                             Object... arguments) {
                         String key = ChangedStatics.makeKey(called);
-                        if (HandlerGuards.isSite(bootstrap) && !key.equals(called)) {
+                        if (HandlerGuards.isSite(bootstrap) && !key.equals(called) && !key.startsWith(OWN)) {
                             boolean isStatic = arguments.length > 1 && Integer.valueOf(1).equals(arguments[1]);
                             keys.add(key + (isStatic ? calledDescriptor
                                     : "(" + calledDescriptor.substring(calledDescriptor.indexOf(';') + 1)));
