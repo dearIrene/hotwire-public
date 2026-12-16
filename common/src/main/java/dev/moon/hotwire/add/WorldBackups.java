@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -18,6 +20,14 @@ public final class WorldBackups {
 
     private static final long LEFT_OVER = 512L * 1024 * 1024;
 
+    private static final Set<String> GAME_FOLDERS = Set.of("region", "entities", "poi", "data", "playerdata", "stats",
+            "advancements", "datapacks", "dimensions", "DIM1", "DIM-1");
+    private static final Pattern GAME_FILE = Pattern.compile("[rc]\\.-?\\d+\\.-?\\d+\\.mc[ac]"
+            + "|(?:level|session|uid|idcounts|raids|raids_end|scoreboard|random_sequences|chunks|map_\\d+)"
+            + "(?:\\.[a-z_]+)+");
+    private static final Pattern EXTENSION = Pattern.compile("\\.[a-z0-9_]{1,8}$");
+    private static final Pattern SLASH = Pattern.compile("/");
+
     private WorldBackups() {
     }
 
@@ -27,6 +37,31 @@ public final class WorldBackups {
 
     public static String takeNotReopened() {
         return NOT_REOPENED.getAndSet("");
+    }
+
+    public static String findUnread(String level, Throwable thrown) {
+        String said = String.valueOf(thrown.getMessage());
+
+        int reason = said.lastIndexOf(" (");
+        if (reason >= 0 && (said.indexOf('/', reason) >= 0 || said.indexOf('\\', reason) >= 0)) {
+            reason = -1;
+        }
+        String file = (reason < 0 ? said : said.substring(0, reason)).replace('\\', '/');
+        int inside = file.lastIndexOf("/" + level + "/");
+        if (inside < 0) {
+            return "a file";
+        }
+        String[] names = SLASH.split(file.substring(inside + level.length() + 2), -1);
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < names.length - 1; i++) {
+            String folder = GAME_FOLDERS.contains(names[i]) ? names[i] : "…";
+            if (!folder.equals("…") || !out.toString().endsWith("…/")) {
+                out.append(folder).append('/');
+            }
+        }
+        String name = names[names.length - 1];
+        Matcher extension = EXTENSION.matcher(name);
+        return out + (GAME_FILE.matcher(name).matches() ? name : "…" + (extension.find() ? extension.group() : ""));
     }
 
     public static long findRoomNeeded(long size) {

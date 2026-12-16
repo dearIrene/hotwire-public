@@ -137,15 +137,6 @@ public final class WorldReopen {
         return findNoRoom(client, level, true);
     }
 
-    static String findUnread(String level, Throwable thrown) {
-        String said = String.valueOf(thrown.getMessage());
-        int reason = said.lastIndexOf(" (");
-        String file = (reason < 0 ? said : said.substring(0, reason)).replace('\\', '/');
-        int inside = file.lastIndexOf("/" + level + "/");
-
-        return inside < 0 ? "a file" : file.substring(inside + level.length() + 2);
-    }
-
     private static void backUpIfAsked(Minecraft client, String level, boolean backup, boolean byPlayer)
             throws InterruptedException {
         if (!backup) {
@@ -180,7 +171,7 @@ public final class WorldReopen {
                             throw e;
                         }
                         LOGGER.info("[Hotwire] the backup of {} could not read {}; it is made again in a second",
-                                level, findUnread(level, e));
+                                level, WorldBackups.findUnread(level, e));
                         Thread.sleep(BACKUP_PAUSE_MILLIS);
                     }
                 }
@@ -191,7 +182,7 @@ public final class WorldReopen {
             }
         } catch (IOException | RuntimeException e) {
             Runnable tell = () -> LOGGER.warn("[Hotwire] the world {} could not be backed up at {}", level,
-                    new Telemetry.Plain(findUnread(level, e)), e);
+                    new Telemetry.Plain(WorldBackups.findUnread(level, e)), e);
             if (filled) {
                 Telemetry.runUnsent(tell);
             } else {
