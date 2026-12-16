@@ -546,11 +546,8 @@ public final class MixinCopy implements AutoCloseable {
         List<URL> path = new ArrayList<>();
         path.add(toUrl(copyJar()));
         this.mixinJars.forEach(jar -> path.add(toUrl(jar)));
-        if (namesLauncher(this.mixinJars)) {
-            return start(new LauncherAwareLoader(path.toArray(URL[]::new), MixinCopy.class.getClassLoader()));
-        }
-        URLClassLoader loader = new URLClassLoader(path.toArray(URL[]::new), ClassLoader.getPlatformClassLoader());
-        return start(loader);
+        return start(new CopyLoader(path.toArray(URL[]::new), MixinCopy.class.getClassLoader(),
+                namesLauncher(this.mixinJars)));
     }
 
     private static Copy start(URLClassLoader loader) throws MixinCopyException {
@@ -615,17 +612,19 @@ public final class MixinCopy implements AutoCloseable {
         return false;
     }
 
-    private static final class LauncherAwareLoader extends URLClassLoader {
+    static final class CopyLoader extends URLClassLoader {
         private final ClassLoader game;
+        private final boolean launcher;
 
-        LauncherAwareLoader(URL[] path, ClassLoader game) {
+        CopyLoader(URL[] path, ClassLoader game, boolean launcher) {
             super(path, ClassLoader.getPlatformClassLoader());
             this.game = game;
+            this.launcher = launcher;
         }
 
         @Override
         protected Class<?> findClass(String name) throws ClassNotFoundException {
-            if (name.startsWith("org.objectweb.asm.")) {
+            if (this.launcher && name.startsWith("org.objectweb.asm.")) {
                 try {
                     return this.game.loadClass(name);
                 } catch (ClassNotFoundException missing) {
@@ -635,7 +634,8 @@ public final class MixinCopy implements AutoCloseable {
             try {
                 return super.findClass(name);
             } catch (ClassNotFoundException missing) {
-                if (name.startsWith("net.fabricmc.loader.") || name.startsWith("net.lenni0451.classtransform.")) {
+                if (this.launcher && (name.startsWith("net.fabricmc.loader.")
+                        || name.startsWith("net.lenni0451.classtransform."))) {
                     return this.game.loadClass(name);
                 }
 
