@@ -134,6 +134,7 @@ public final class Telemetry {
     private static final Set<String> CHANGED = ConcurrentHashMap.newKeySet();
     private static final Set<String> CHANGES = Set.of("add", "off", "on");
 
+    private static final Pattern LIVE_COPY = Pattern.compile("([a-z0-9_.-]+?)_live[0-9]+");
     private static final Pattern CAST = Pattern.compile("class ([\\w.$]+) cannot be cast to class ([\\w.$]+)");
     private static final Pattern OWN_CLASS = Pattern.compile("dev\\.moon\\.hotwire\\.[\\w.$]+");
     private static final List<String> OWN_WORDS = List.of("Hotwire caused this crash", "ended without closing",
@@ -345,6 +346,11 @@ public final class Telemetry {
 
         Matcher handler = MOD_HANDLER.matcher(word);
         if (handler.matches() && now.versionOf().apply(handler.group(1)) != null) {
+            return true;
+        }
+
+        Matcher copy = LIVE_COPY.matcher(word);
+        if (copy.matches() && now.versionOf().apply(copy.group(1)) != null) {
             return true;
         }
         Matcher resource = RESOURCE.matcher(word);
