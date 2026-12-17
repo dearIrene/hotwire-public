@@ -210,6 +210,8 @@ public final class OneConfigHuds {
     private static void invalidate(Class<?> manager) {
         try {
             manager.getMethod("invalidate").invoke(null);
+        } catch (NoSuchMethodException e) {
+            LOGGER.debug("[Hotwire] this OneConfig keeps no HUD order to work out again");
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOGGER.warn("[Hotwire] OneConfig's HUD order could not be worked out again", e);
         }
