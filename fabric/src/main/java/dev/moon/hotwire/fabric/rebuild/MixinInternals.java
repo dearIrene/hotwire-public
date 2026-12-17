@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric.rebuild;
 import dev.moon.hotwire.jvm.PrivateField;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.rebuild.TransformerChain;
+import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.report.Causes;
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -264,12 +265,16 @@ public final class MixinInternals {
                     instanceof IMixinService given) || given == own) {
                 continue;
             }
+
+            boolean before = Tripwire.markHotwireWork(true);
             try {
                 ClassNode node = given.getBytecodeProvider().getClassNode(name, false);
                 ClassWriter writer = new ClassWriter(0);
                 node.accept(writer);
                 return writer.toByteArray();
             } catch (ClassNotFoundException | IOException e) {
+            } finally {
+                Tripwire.markHotwireWork(before);
             }
         }
         return null;
