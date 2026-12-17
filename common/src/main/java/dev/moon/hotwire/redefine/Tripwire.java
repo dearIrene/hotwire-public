@@ -314,10 +314,12 @@ public final class Tripwire {
             gate = findGate(mod);
         }
         if (gate == null) {
-            if (UNHELD.add(mod)) {
-                LOGGER.warn("[Hotwire] {} called {}, which an off took away, and is not held: {} is {}",
-                        caller.getName(), asked, mod, isGoingOff(mod) ? "going off and got no gate in time"
-                                : "neither off nor going off");
+            if (isGoingOff(mod) && UNHELD.add(mod)) {
+                LOGGER.warn("[Hotwire] {} called {}, which an off took away, and is not held: {} is going off and got"
+                        + " no gate in time", caller.getName(), asked, mod);
+            } else if (UNHELD.add(mod)) {
+                LOGGER.info("[Hotwire] {} called {}, which its receiver does not answer; {} is on", caller.getName(),
+                        asked, mod);
             }
             return false;
         }

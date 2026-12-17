@@ -6,6 +6,7 @@ import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.engine.WorldContentRecord;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.redefine.Linker;
+import dev.moon.hotwire.redefine.MissingMember;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.store.OutdatedNotice;
 import dev.moon.hotwire.switching.ModSwitcher;
@@ -281,7 +282,8 @@ public final class GameReports {
             if (handler != null) {
                 nearThrow.add(handler);
             }
-            readFrames(at.getStackTrace(), name -> findModOf(name, game) != null, frames, nearThrow);
+            readFrames(at instanceof MissingMember ? dropLinkFrames(at.getStackTrace()) : at.getStackTrace(),
+                    name -> findModOf(name, game) != null, frames, nearThrow);
             messages.add(at.toString());
         }
         GameReports reports = current;
@@ -350,6 +352,7 @@ public final class GameReports {
     private static final Set<String> PASSED_THROUGH = Set.of("dev.moon.hotwire.rebuild.TransformerChain$Link");
 
     private static final String REFLECTION = "dev.moon.hotwire.redefine.SidecarReflection";
+    private static final String LINK_PACKAGE = "dev.moon.hotwire.redefine.";
 
     static void readFrames(StackTraceElement[] trace, Predicate<String> isModsCode, Set<String> frames,
             Set<String> nearThrow) {
@@ -365,6 +368,15 @@ public final class GameReports {
             }
             first &= isJdk(type);
         }
+    }
+
+    static StackTraceElement[] dropLinkFrames(StackTraceElement[] trace) {
+        int at = 0;
+        while (at < trace.length && (isJdk(trace[at].getClassName())
+                || trace[at].getClassName().startsWith(LINK_PACKAGE))) {
+            at++;
+        }
+        return Arrays.copyOfRange(trace, at, trace.length);
     }
 
     private static boolean isJdk(String type) {
