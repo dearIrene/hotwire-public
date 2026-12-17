@@ -3,8 +3,14 @@ package dev.moon.hotwire.redefine;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.ServiceConfigurationError;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 final class FieldAccess {
+    private static final Logger LOGGER = LoggerFactory.getLogger(FieldAccess.class);
+
     private static final MethodHandle START_STATICS;
 
     static {
@@ -25,7 +31,17 @@ final class FieldAccess {
                     MethodType.methodType(void.class));
             FieldHolders.call(init);
         } catch (ReflectiveOperationException absent) {
+        } catch (ServiceConfigurationError e) {
+            LOGGER.info("[Hotwire] {}'s static setup found a service of another loader: its own {}, the thread's {}",
+                    type.getName(), describe(type.getClassLoader()),
+                    describe(Thread.currentThread().getContextClassLoader()));
+            throw e;
         }
+    }
+
+    private static String describe(@Nullable ClassLoader loader) {
+        return loader == null ? "the boot loader" : loader.getClass().getName() + "@"
+                + Integer.toHexString(System.identityHashCode(loader));
     }
 
     static MethodHandle findGetter(Class<?> target, String name, Class<?> type) throws ReflectiveOperationException {
