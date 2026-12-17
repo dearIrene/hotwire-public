@@ -9,6 +9,7 @@ import java.lang.management.ThreadMXBean;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -67,12 +68,13 @@ public final class CloseGuard {
                     .map(ThreadInfo::getThreadName).toList();
             if (!someOff) {
                 if (closing.isAlive() || !holding.isEmpty()) {
-                    if (isOwnHolding(closing)) {
-                        LOGGER.warn("[Hotwire] the game's close has not ended; what holds it: {}", describe(closing),
-                                findHolding(closing));
+                    Map<Thread, StackTraceElement[]> holders = findHolders(closing);
+                    if (isOwnHolding(holders)) {
+                        LOGGER.warn("[Hotwire] the game's close has not ended; what holds it: {}", describe(holders),
+                                findHolding(closing, holders));
                     } else {
                         LOGGER.info("[Hotwire] the game's close has not ended, held by other mods' threads: {}",
-                                describe(closing));
+                                describe(holders));
                     }
                 }
                 return;
@@ -85,16 +87,15 @@ public final class CloseGuard {
         });
     }
 
-    static boolean isOwnHolding(Thread closing) {
-        boolean[] own = {false};
-        Thread.getAllStackTraces().forEach((thread, frames) -> {
-            boolean holds = thread.equals(closing) || (!thread.isDaemon() && !thread.getName().equals("DestroyJavaVM")
-                    && !thread.equals(Thread.currentThread()));
-            if (holds && thread.isAlive() && hasOwnFrame(frames)) {
-                own[0] = true;
-            }
-        });
-        return own[0];
+    private static Map<Thread, StackTraceElement[]> findHolders(Thread closing) {
+        Map<Thread, StackTraceElement[]> holders = new HashMap<>(Thread.getAllStackTraces());
+        holders.keySet().removeIf(thread -> !thread.isAlive() || !(thread.equals(closing) || (!thread.isDaemon()
+                && !thread.getName().equals("DestroyJavaVM") && !thread.equals(Thread.currentThread()))));
+        return holders;
+    }
+
+    private static boolean isOwnHolding(Map<Thread, StackTraceElement[]> holders) {
+        return holders.values().stream().anyMatch(CloseGuard::hasOwnFrame);
     }
 
     static boolean hasOwnFrame(StackTraceElement[] frames) {
@@ -106,32 +107,24 @@ public final class CloseGuard {
         return false;
     }
 
-    private static String describe(Thread closing) {
+    private static String describe(Map<Thread, StackTraceElement[]> holders) {
         StringBuilder out = new StringBuilder();
-        Thread.getAllStackTraces().forEach((thread, frames) -> {
-            boolean holds = thread.equals(closing) || (!thread.isDaemon() && !thread.getName().equals("DestroyJavaVM")
-                    && !thread.equals(Thread.currentThread()));
-            if (thread.isAlive() && holds) {
-                out.append("\n  ").append(thread.getName()).append(' ').append(thread.getState());
-                for (int at = 0; at < Math.min(8, frames.length); at++) {
-                    out.append("\n      ").append(frames[at]);
-                }
+        holders.forEach((thread, frames) -> {
+            out.append("\n  ").append(thread.getName()).append(' ').append(thread.getState());
+            for (int at = 0; at < Math.min(8, frames.length); at++) {
+                out.append("\n      ").append(frames[at]);
             }
         });
         return out.toString();
     }
 
-    private static @Nullable ThreadFrames findHolding(Thread closing) {
+    private static @Nullable ThreadFrames findHolding(Thread closing, Map<Thread, StackTraceElement[]> holders) {
         Map<String, StackTraceElement[]> others = new TreeMap<>();
         List<StackTraceElement[]> stacks = new ArrayList<>();
-        Thread.getAllStackTraces().forEach((thread, frames) -> {
-            if (!thread.isAlive()) {
-                return;
-            }
+        holders.forEach((thread, frames) -> {
             if (thread.equals(closing)) {
                 stacks.add(0, frames);
-            } else if (!thread.isDaemon() && !thread.getName().equals("DestroyJavaVM")
-                    && !thread.equals(Thread.currentThread())) {
+            } else {
                 others.put(thread.getName() + "#" + thread.threadId(), frames);
             }
         });
