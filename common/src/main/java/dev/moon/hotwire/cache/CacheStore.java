@@ -7,7 +7,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
-import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -322,19 +321,15 @@ public final class CacheStore {
         synchronized (this.writing) {
             try (FileChannel lockFile = FileChannel.open(this.folder.resolve(this.kind + ".lock"),
                     StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
-                FileLock fileLock = lockFile.lock();
-                try {
-                    synchronized (this.lock) {
-                        this.mergeHead();
-                        if (trimming && sumBytes(this.places) <= this.capBytes) {
-                            return;
-                        }
-                        this.write(false);
-                        this.pending.clear();
-                        this.used = false;
+                lockFile.lock();
+                synchronized (this.lock) {
+                    this.mergeHead();
+                    if (trimming && sumBytes(this.places) <= this.capBytes) {
+                        return;
                     }
-                } finally {
-                    fileLock.release();
+                    this.write(false);
+                    this.pending.clear();
+                    this.used = false;
                 }
             } catch (IOException | RuntimeException e) {
                 LOGGER.info("[Hotwire] the {} cache was not written: {}", this.kind, e.toString());
@@ -350,17 +345,13 @@ public final class CacheStore {
         synchronized (this.writing) {
             try (FileChannel lockFile = FileChannel.open(this.folder.resolve(this.kind + ".lock"),
                     StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
-                FileLock fileLock = lockFile.lock();
-                try {
-                    synchronized (this.lock) {
-                        this.mergeHead();
-                        this.places.clear();
-                        this.pending.clear();
-                        this.write(true);
-                        this.used = false;
-                    }
-                } finally {
-                    fileLock.release();
+                lockFile.lock();
+                synchronized (this.lock) {
+                    this.mergeHead();
+                    this.places.clear();
+                    this.pending.clear();
+                    this.write(true);
+                    this.used = false;
                 }
             } catch (IOException | RuntimeException e) {
                 LOGGER.info("[Hotwire] the {} cache was not cleared: {}", this.kind, e.toString());
