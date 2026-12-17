@@ -68,6 +68,8 @@ public final class WorldReopen {
     private static final long MB = 1024 * 1024;
 
     private static final int BACKUP_TRIES = 2;
+
+    private static final int LOCKED_TRIES = 10;
     private static final long BACKUP_PAUSE_MILLIS = 1000;
 
     private record QueueAtLeave(Queue<Runnable> queue, Set<Runnable> earlier) {
@@ -167,7 +169,9 @@ public final class WorldReopen {
                         filled = WorldBackups.isFull(backups);
                         deleteFailedBackup(backups, before, level);
 
-                        if (filled || tried >= BACKUP_TRIES || !(e instanceof IOException)) {
+                        boolean locked = e instanceof OverlappingFileLockException;
+                        if (filled || tried >= (locked ? LOCKED_TRIES : BACKUP_TRIES)
+                                || !(e instanceof IOException || locked)) {
                             throw e;
                         }
                         LOGGER.info("[Hotwire] the backup of {} could not read {}; it is made again in a second",
