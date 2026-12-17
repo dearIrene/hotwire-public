@@ -282,7 +282,10 @@ public final class SiteCache {
                 if (takeUnsure()) {
                     this.early.incrementAndGet();
                 } else if (!Arrays.equals(now, given)) {
-                    this.markDistrusted(internalName, "they are not the sites made now");
+                    List<String> where = given == null || now == null ? List.of() : findDifferingMethods(given, now);
+                    this.markDistrusted(internalName, "they are not the sites made now, in " + where.stream().map(
+                            method -> internalName.replace('/', '.') + "." + method.substring(0, method.indexOf('(')))
+                            .toList());
                 } else {
                     byte[] noted = SiteNotes.capture(internalName);
                     if (stored == null) {
@@ -300,6 +303,32 @@ public final class SiteCache {
             StartTimes.add("call sites: notes beside the start", began);
         };
         this.notes.execute(task);
+    }
+
+    static List<String> findDifferingMethods(byte[] one, byte[] other) {
+        Map<String, byte[]> left = writeEachMethod(one);
+        Map<String, byte[]> right = writeEachMethod(other);
+        Set<String> names = new java.util.TreeSet<>(left.keySet());
+        names.addAll(right.keySet());
+        List<String> differing = new ArrayList<>();
+        for (String name : names) {
+            if (!Arrays.equals(left.get(name), right.get(name)) && differing.size() < 8) {
+                differing.add(name);
+            }
+        }
+        return differing;
+    }
+
+    private static Map<String, byte[]> writeEachMethod(byte[] bytes) {
+        Map<String, byte[]> written = new HashMap<>();
+        for (org.objectweb.asm.tree.MethodNode method : dev.moon.hotwire.classfile.ClassNodes.read(bytes, 0).methods) {
+            org.objectweb.asm.ClassWriter writer = new org.objectweb.asm.ClassWriter(0);
+            writer.visit(org.objectweb.asm.Opcodes.V21, org.objectweb.asm.Opcodes.ACC_PUBLIC, "M", null,
+                    "java/lang/Object", null);
+            method.accept(writer);
+            written.put(method.name + method.desc, writer.toByteArray());
+        }
+        return written;
     }
 
     private void markDistrusted(String internalName, String why) {
