@@ -66,8 +66,10 @@ public final class EarlyModsReader {
                 InstalledMods installed = readInstalledMods(loader, settings);
                 reading.complete(new EarlyRead(folder, installed));
                 registerTripwireClasses(installed, loader);
-            } catch (IOException | RuntimeException e) {
-                reading.completeExceptionally(e);
+            } catch (IOException | RuntimeException | Error e) {
+                if (!reading.completeExceptionally(e) && e instanceof Error error) {
+                    throw error;
+                }
             }
             StartTimes.add("read the installed mods ahead, own thread", began);
         }, "hotwire-mods");

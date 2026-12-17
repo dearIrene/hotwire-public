@@ -74,7 +74,7 @@ final class ApiChanges {
                                 || UpdateCheck.isOlder(queued.get(offer.id()), offer.newVersion()))
                         .map(offer -> new ModUpdate(offer.id(), offer.name(), offer.installedVersion(),
                                 offer.newVersion(), offer.projectId())).toList(), ""));
-            } catch (IOException | RuntimeException e) {
+            } catch (IOException | RuntimeException | Error e) {
                 LOGGER.warn("[Hotwire] the API's update check failed", e);
                 made.complete(new ModUpdates(List.of(), Lang.get("hotwire.api.plan_failed", e.toString())));
             }
@@ -90,7 +90,7 @@ final class ApiChanges {
             Runnable endTag = Downloads.beginTag(request.tag());
             try {
                 made.complete(work(request, callers));
-            } catch (IOException | RuntimeException e) {
+            } catch (IOException | RuntimeException | Error e) {
                 LOGGER.warn("[Hotwire] the API's plan failed", e);
                 made.complete(new Plan(false, Reason.REFUSED, List.of(Lang.get("hotwire.api.plan_failed",
                         e.toString())), request, List.of(), callers, List.of(), List.of(), false, Set.of(),
