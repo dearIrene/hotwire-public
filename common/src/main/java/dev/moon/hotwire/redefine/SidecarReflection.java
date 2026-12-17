@@ -112,7 +112,8 @@ public final class SidecarReflection {
             throws IllegalAccessException, InvocationTargetException {
         Object[] given = args == null ? new Object[0] : args;
         Class<?> owner = method.getDeclaringClass();
-        if (owner.isHidden() && Linker.standsForInstanceMethod(owner, method.getName() + getDescriptorOf(method))) {
+        if (owner.isHidden() && Linker.standsForInstanceMethod(owner, method.getName() + MethodType.methodType(
+                method.getReturnType(), method.getParameterTypes()).descriptorString())) {
             @Nullable Object[] all = new @Nullable Object[given.length + 1];
             all[0] = receiver;
             System.arraycopy(given, 0, all, 1, given.length);
@@ -427,13 +428,5 @@ public final class SidecarReflection {
     private static List<Method> findAddedMethods(Class<?> type) {
         MethodHandles.Lookup side = Linker.findCurrentLookup(type);
         return side == null ? List.of() : Arrays.asList(side.lookupClass().getDeclaredMethods());
-    }
-
-    private static String getDescriptorOf(Method method) {
-        StringBuilder out = new StringBuilder("(");
-        for (Class<?> param : method.getParameterTypes()) {
-            out.append(param.descriptorString());
-        }
-        return out.append(')').append(method.getReturnType().descriptorString()).toString();
     }
 }
