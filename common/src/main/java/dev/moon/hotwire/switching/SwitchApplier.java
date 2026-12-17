@@ -647,7 +647,13 @@ public final class SwitchApplier {
 
     byte @Nullable [] findOriginal(String internalName) {
         byte[] replaced = this.replaced.get(internalName);
-        return replaced != null ? replaced : this.game.findOriginalBytes(internalName);
+        byte[] original = replaced != null ? replaced : this.game.findOriginalBytes(internalName);
+
+        if (original != null && original.length == 0) {
+            throw new IllegalStateException(internalName + " reads as an empty class file from the game's loader"
+                    + " and from its jar");
+        }
+        return original;
     }
 
     byte @Nullable [] readOriginal(String internalName) {

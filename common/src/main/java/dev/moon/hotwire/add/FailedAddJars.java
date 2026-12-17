@@ -57,7 +57,7 @@ public final class FailedAddJars {
     }
 
     public static byte @Nullable [] removeHiddenInterfaces(byte @Nullable [] bytes) {
-        if (bytes == null || CLASSES.isEmpty()) {
+        if (bytes == null || bytes.length == 0 || CLASSES.isEmpty()) {
             return bytes;
         }
         ClassReader reader = new ClassReader(bytes);

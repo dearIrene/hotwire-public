@@ -118,7 +118,7 @@ public final class GameClasses implements SwitchApplier.Game {
         SoftReference<byte[]> retained = this.originals.get(internalName);
         byte[] bytes = retained == null ? null : retained.get();
         if (bytes == null) {
-            bytes = this.readFresh(internalName, true);
+            bytes = this.readFresh(internalName);
             if (bytes != null) {
                 this.originals.put(internalName, new SoftReference<>(bytes));
             }
@@ -126,23 +126,13 @@ public final class GameClasses implements SwitchApplier.Game {
         return FailedAddJars.removeHiddenInterfaces(bytes);
     }
 
-    private byte @Nullable [] readFresh(String internalName, boolean strict) {
+    private byte @Nullable [] readFresh(String internalName) {
         byte[] loader = this.knot.findPreMixinBytes(internalName, this.findLoaded(internalName));
         if (loader != null && loader.length > 0) {
             return loader;
         }
         byte[] jar = fallback.apply(internalName);
-        if (!strict && (jar == null || jar.length == 0)) {
-            return null;
-        }
-        if (loader != null && (jar == null || jar.length == 0)) {
-            throw new IllegalStateException(internalName + " reads as an empty class file from the game's loader"
-                    + (jar == null ? " and is in no jar" : " and from its jar"));
-        }
-        if (jar != null && jar.length == 0) {
-            throw new IllegalStateException(internalName + " reads as an empty class file from its jar");
-        }
-        return jar;
+        return jar != null && (jar.length > 0 || loader == null) ? jar : loader;
     }
 
     public boolean isReadAsFiled(String internalName) {
@@ -164,7 +154,7 @@ public final class GameClasses implements SwitchApplier.Game {
         SoftReference<byte[]> retained = this.originals.get(internalName);
         byte[] bytes = retained == null ? null : retained.get();
         if (bytes == null) {
-            bytes = this.readFresh(internalName, false);
+            bytes = this.readFresh(internalName);
         }
         return FailedAddJars.removeHiddenInterfaces(bytes);
     }
