@@ -552,6 +552,25 @@ public final class Tripwire {
         release(comingOn);
     }
 
+    private static volatile @Nullable Thread catchingUp;
+
+    public static void markCatchingUp(boolean running) {
+        catchingUp = running ? Thread.currentThread() : null;
+    }
+
+    private static void releaseIfAwaited(String mod) {
+        Thread game = catchingUp;
+        if (game == null || !comingOn.contains(mod)) {
+            return;
+        }
+        Thread.State state = game.getState();
+        if (state == Thread.State.WAITING || state == Thread.State.TIMED_WAITING || state == Thread.State.BLOCKED) {
+            LOGGER.info("[Hotwire] {}'s threads go on before its on ends: the game's thread waits in the catch-up of"
+                    + " its hooks", mod);
+            release(List.of(mod));
+        }
+    }
+
     public static void release(Collection<String> mods) {
         for (String mod : mods) {
             ModWatch watch = MODS.get(mod);
@@ -741,9 +760,12 @@ public final class Tripwire {
         try {
             while (gate.getCount() > 0 && !exiting) {
                 try {
-                    if (!gate.await(look, TimeUnit.MILLISECONDS) && isJoined(thread)) {
-                        of(mod).joined.add(thread);
-                        return false;
+                    if (!gate.await(look, TimeUnit.MILLISECONDS)) {
+                        if (isJoined(thread)) {
+                            of(mod).joined.add(thread);
+                            return false;
+                        }
+                        releaseIfAwaited(mod);
                     }
                     look = Math.min(JOIN_LOOK_MOST_MILLIS, look * 2);
                 } catch (InterruptedException e) {

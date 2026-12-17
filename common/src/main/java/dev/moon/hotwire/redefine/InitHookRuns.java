@@ -123,7 +123,13 @@ public final class InitHookRuns {
                 }
             });
         }
-        return runNow(now);
+
+        Tripwire.markCatchingUp(true);
+        try {
+            return runNow(now);
+        } finally {
+            Tripwire.markCatchingUp(false);
+        }
     }
 
     public static boolean takeJoinLeft() {
