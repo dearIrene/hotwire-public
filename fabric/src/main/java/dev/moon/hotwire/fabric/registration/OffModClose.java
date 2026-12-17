@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric.registration;
 
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.report.ActionJournal;
+import dev.moon.hotwire.report.ThreadFrames;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
 import java.util.List;
@@ -38,7 +39,8 @@ public final class OffModClose {
                     quiet = working || (game.isAlive() && game.getState() == Thread.State.RUNNABLE) ? 0 : quiet + 100;
                     Thread.sleep(100);
                 }
-                List<String> keeping = Thread.getAllStackTraces().keySet().stream()
+
+                List<String> keeping = ThreadFrames.listThreads().stream()
                         .filter(thread -> !thread.isDaemon() && thread.isAlive()
                                 && !thread.getName().equals("DestroyJavaVM"))
                         .map(Thread::getName).toList();

@@ -387,12 +387,9 @@ public final class ModLifecycle {
 
     private static @Nullable ThreadFrames findFrames(String thread) {
         String name = thread.equals("server") ? "Server thread" : "Render thread";
-        for (Map.Entry<Thread, StackTraceElement[]> one : Thread.getAllStackTraces().entrySet()) {
-            if (one.getKey().getName().equals(name)) {
-                return ThreadFrames.chain(List.<StackTraceElement[]>of(one.getValue()));
-            }
-        }
-        return null;
+
+        Thread found = ThreadFrames.findThread(name);
+        return found == null ? null : ThreadFrames.chain(List.<StackTraceElement[]>of(found.getStackTrace()));
     }
 
     public ModSwitcher.Lifecycle makeLifecycle(RegistrationJournal journal,

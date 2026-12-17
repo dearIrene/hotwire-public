@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import dev.moon.hotwire.report.ThreadFrames;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -62,11 +63,13 @@ public final class SwitchTimes {
                 }
                 prints++;
                 StringBuilder at = new StringBuilder();
-                Thread.getAllStackTraces().forEach((thread, frames) -> {
+
+                ThreadFrames.listThreads().forEach(thread -> {
                     if (!thread.equals(worker) && !thread.getName().startsWith("hotwire-")
                             && !thread.getName().equals("Render thread")) {
                         return;
                     }
+                    StackTraceElement[] frames = thread.getStackTrace();
                     at.append(System.lineSeparator()).append(thread.getName()).append(" (")
                             .append(thread.getState()).append(thread.equals(worker) ? ", the switch's" : "")
                             .append(')');

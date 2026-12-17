@@ -197,9 +197,9 @@ public final class GameHold {
     }
 
     private static Object getStackOf(String thread) {
-        return Thread.getAllStackTraces().entrySet().stream().filter(entry -> entry.getKey().getName().equals(thread))
-                .findFirst().<Object>map(entry -> Arrays.stream(entry.getValue()).limit(40)
-                        .map(StackTraceElement::toString).toList()).orElse("no such thread: it has ended");
+        Thread found = ThreadFrames.findThread(thread);
+        return found == null ? "no such thread: it has ended" : Arrays.stream(found.getStackTrace()).limit(40)
+                .map(StackTraceElement::toString).toList();
     }
 
     public static void run(RegistrationJournal.Where where, int count, Runnable work) {

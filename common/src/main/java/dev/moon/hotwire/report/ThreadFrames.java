@@ -66,11 +66,29 @@ public final class ThreadFrames extends Throwable implements Telemetry.Grouped {
 
     private static final int WAIT_DEPTH = 4;
 
+    public static List<Thread> listThreads() {
+        ThreadGroup root = Thread.currentThread().getThreadGroup();
+        while (root.getParent() != null) {
+            root = root.getParent();
+        }
+        Thread[] all;
+        int count;
+        do {
+            all = new Thread[root.activeCount() + 16];
+            count = root.enumerate(all, true);
+        } while (count == all.length);
+        return Arrays.asList(all).subList(0, count);
+    }
+
+    public static @Nullable Thread findThread(String name) {
+        return listThreads().stream().filter(thread -> thread.getName().equals(name)).findFirst().orElse(null);
+    }
+
     public static @Nullable ThreadFrames findWaitChain(String name) {
         Map<Long, Thread> byId = new HashMap<>();
         Map<Integer, Thread> byIdentity = new HashMap<>();
         Thread at = null;
-        for (Thread one : Thread.getAllStackTraces().keySet()) {
+        for (Thread one : listThreads()) {
             byId.put(one.threadId(), one);
             byIdentity.put(System.identityHashCode(one), one);
             if (one.getName().equals(name)) {
