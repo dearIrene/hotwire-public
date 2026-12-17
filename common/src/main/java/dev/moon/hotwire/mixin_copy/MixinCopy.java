@@ -13,6 +13,7 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemNotFoundException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -37,6 +38,7 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipInputStream;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
@@ -681,13 +683,9 @@ public final class MixinCopy implements AutoCloseable {
         byte[] wanted = "net/fabricmc/loader/impl".getBytes(StandardCharsets.UTF_8);
         boolean found = false;
         for (Path jar : jars) {
-            try (ZipFile zip = new ZipFile(jar.toFile())) {
-                ZipEntry info = zip.getEntry("org/spongepowered/asm/mixin/transformer/MixinInfo.class");
-                if (info != null) {
-                    try (InputStream in = zip.getInputStream(info)) {
-                        found |= contains(in.readAllBytes(), wanted);
-                    }
-                }
+            try {
+                byte[] info = readMixinInfo(jar);
+                found |= info != null && contains(info, wanted);
             } catch (IOException e) {
             }
         }
@@ -697,6 +695,29 @@ public final class MixinCopy implements AutoCloseable {
                     + " the loader's own classes in the game");
         }
         return found;
+    }
+
+    static byte @Nullable [] readMixinInfo(Path jar) throws IOException {
+        String name = "org/spongepowered/asm/mixin/transformer/MixinInfo.class";
+        if (!jar.getFileSystem().equals(FileSystems.getDefault())) {
+            try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(jar))) {
+                for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                    if (entry.getName().equals(name)) {
+                        return zip.readAllBytes();
+                    }
+                }
+            }
+            return null;
+        }
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            ZipEntry info = zip.getEntry(name);
+            if (info == null) {
+                return null;
+            }
+            try (InputStream in = zip.getInputStream(info)) {
+                return in.readAllBytes();
+            }
+        }
     }
 
     private static boolean contains(byte[] bytes, byte[] part) {
