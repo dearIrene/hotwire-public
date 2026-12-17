@@ -210,6 +210,12 @@ public final class ClassRebuilder {
         this.loaded = loaded;
     }
 
+    private volatile Function<String, @Nullable Class<?>> findLoaded = name -> null;
+
+    public void findLoadedWith(Function<String, @Nullable Class<?>> findLoaded) {
+        this.findLoaded = findLoaded;
+    }
+
     public void readClassesWith(Function<String, byte @Nullable []> bytesOf) {
         this.bytesOf = bytesOf;
         StoredArguments.readParentsWith(bytesOf);
@@ -322,6 +328,7 @@ public final class ClassRebuilder {
         mixed.putAll(this.addCatchUps(byName, originals, current, mixed, mods, replayed, hooked));
 
         this.refuseGainedAtStart(hooked);
+        this.refuseMissingCalls(current, mixed, mods);
         mixing.end("catch-ups");
         if (mixing.getMillis() > SLOW_SPLIT.toMillis()) {
             LOGGER.info("[Hotwire] the mix of {} classes took {}", byName.size(), mixing);
@@ -364,6 +371,47 @@ public final class ClassRebuilder {
                 newlyBuilt, replayed, current, null, Set.of(), hooked, mixed, unlinkable);
         this.ahead.store(inputs, prepared);
         return prepared;
+    }
+
+    private void refuseMissingCalls(Map<String, byte[]> current, Map<String, byte[]> mixed, Predicate<String> mods)
+            throws RebuildException {
+        if (!this.updating.isEmpty()) {
+            return;
+        }
+        MissingCalls.MissingUse found = MissingCalls.find(current, mixed, mods,
+                name -> this.findLoaded.apply(name) != null,
+                name -> {
+                    byte[] now = this.findMixedNow(name);
+                    if (now != null) {
+                        return now;
+                    }
+                    Class<?> type = this.findLoaded.apply(name);
+                    if (type == null) {
+                        return null;
+                    }
+
+                    byte[] known = this.loadedBytes.findKnown(type);
+                    return known != null ? known : LoadedClassBytes.findDefinedEarly(type);
+                });
+        if (found == null) {
+            return;
+        }
+        Class<?> owner = this.findLoaded.apply(found.owner());
+        String mod = null;
+        for (String part : found.in().split("\\$", -1)) {
+            if (mods.test(part)) {
+                mod = part;
+                break;
+            }
+        }
+        LOGGER.info("[Hotwire] {} calls {}.{}, which the game has nowhere; refused, as it would throw at a start too",
+                mod == null ? found.in() : mod + "'s " + found.in(), found.owner(), found.member());
+        if (owner == null || mod == null) {
+            throw new RebuildException(found.in() + " calls " + found.owner() + "." + found.member()
+                    + ", which the game has nowhere");
+        }
+        throw new RebuildException(found.in() + " calls " + found.owner() + "." + found.member()
+                + ", which the game has nowhere").withNotFitting(Map.of(owner, Set.of(mod)));
     }
 
     public void startUpdating(Collection<String> ids) {

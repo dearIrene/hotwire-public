@@ -307,6 +307,7 @@ public final class SwitchApplier {
         rebuilder.resolveRunningWith(this::findRunningBytes);
         rebuilder.readClassesWith(this::findOriginal);
         rebuilder.askLoadedWith(name -> game.findLoaded(name.replace('.', '/')) != null);
+        rebuilder.findLoadedWith(game::findLoaded);
         this.duckRide = new DuckRebridge.Ride(this.bridged, this.mods, game, rebuilder);
         rebuilder.setRider(this.duckRide);
         rebuilder.getHooks().replayHandlersWhere(type -> !game.isWorldObject(type));
