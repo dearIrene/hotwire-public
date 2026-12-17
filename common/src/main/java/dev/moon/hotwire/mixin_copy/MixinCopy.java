@@ -6,9 +6,12 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.ref.SoftReference;
 import java.net.MalformedURLException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -80,10 +83,11 @@ public final class MixinCopy implements AutoCloseable {
     private static final ThreadLocal<@Nullable Set<String>> READ_IN_MIX = new ThreadLocal<>();
     private volatile byte @Nullable [] recipe;
 
-    private final List<Path> mixinJars;
+    private volatile List<Path> mixinJars;
     private volatile List<String> extensions = List.of();
     private static final String STANDARD_EXTRAS = "com.llamalad7.mixinextras.";
 
+    private static final List<String> ADDED_EXTENSIONS = List.of("com.bawnorton.mixinsquared.MixinSquaredBootstrap");
     private static final Set<String> KNOWN_EXTENSIONS = Set.of("com.llamalad7.mixinextras.MixinExtrasBootstrap",
             "com.bawnorton.mixinsquared.MixinSquaredBootstrap", "gg.essential.lib.mixinextras.MixinExtrasBootstrap");
     private volatile String running = STANDARD_EXTRAS;
@@ -147,6 +151,48 @@ public final class MixinCopy implements AutoCloseable {
 
     public void markClassPathChanged() {
         this.paths.incrementAndGet();
+        this.takeAddedExtensions();
+    }
+
+    private void takeAddedExtensions() {
+        for (String bootstrap : ADDED_EXTENSIONS) {
+            if (this.extensions.contains(bootstrap)) {
+                continue;
+            }
+            URL found = this.live.getResource(bootstrap.replace('.', '/') + ".class");
+            Path jar = found == null ? null : findJarOf(found);
+            if (jar == null || this.mixinJars.contains(jar)) {
+                continue;
+            }
+            synchronized (BOOTING) {
+                List<Path> jars = new ArrayList<>(this.mixinJars);
+                jars.add(jar);
+                this.mixinJars = List.copyOf(jars);
+
+                if (!this.extensions.isEmpty()) {
+                    List<String> started = new ArrayList<>(this.extensions);
+                    started.add(bootstrap);
+                    this.extensions = List.copyOf(started);
+                }
+                this.recipe = null;
+                this.discard();
+            }
+            LOGGER.info("[Hotwire] Mixin's copy starts {} from {} from now on, as an add brought it", bootstrap,
+                    jar.getFileName());
+        }
+    }
+
+    static @Nullable Path findJarOf(URL found) {
+        String text = found.toString();
+        int end = text.indexOf("!/");
+        if (!text.startsWith("jar:") || end < 0) {
+            return null;
+        }
+        try {
+            return Path.of(new URI(text.substring("jar:".length(), end)));
+        } catch (URISyntaxException | IllegalArgumentException | FileSystemNotFoundException e) {
+            return null;
+        }
     }
 
     public int findClassPathChanges() {
