@@ -193,22 +193,33 @@ public final class UpdateQueue {
         this.file.save(queued);
     }
 
-    synchronized void replace(List<Entry> entries) throws IOException {
+    synchronized void replace(List<Entry> read, List<Entry> entries) throws IOException {
         QueueFile queued = this.load();
-        queued.entries = new ArrayList<>(entries);
+        queued.entries = keepQueuedSince(queued.entries, read, entries);
         this.file.save(queued);
     }
 
-    synchronized void replaceAll(List<Entry> entries, List<ReplacedJar> records, List<AppliedJar> placed)
-            throws IOException {
+    synchronized void replaceAll(List<Entry> read, List<Entry> entries, List<ReplacedJar> records,
+            List<AppliedJar> placed) throws IOException {
         QueueFile queued = this.load();
-        queued.entries = new ArrayList<>(entries);
+        queued.entries = keepQueuedSince(queued.entries, read, entries);
         queued.replaced = new ArrayList<>(records);
         for (AppliedJar one : placed) {
             queued.applied.removeIf(other -> other.modId().equals(one.modId()));
             queued.applied.add(one);
         }
         this.file.save(queued);
+    }
+
+    private static List<Entry> keepQueuedSince(List<Entry> now, List<Entry> read, List<Entry> entries) {
+        List<Entry> all = new ArrayList<>(entries);
+        for (Entry one : now) {
+            if (read.stream().noneMatch(seen -> seen.modId().equals(one.modId())
+                    && seen.stagedSha256().equals(one.stagedSha256()))) {
+                all.add(one);
+            }
+        }
+        return all;
     }
 
     public synchronized void addApplied(AppliedJar placed) throws IOException {

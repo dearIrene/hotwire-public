@@ -91,7 +91,8 @@ public final class JarSwapper {
     }
 
     static boolean swap(UpdateQueue queue, Path mods, Path replaced) throws IOException {
-        List<UpdateQueue.Entry> entries = dropUndoable(queue, mods);
+        List<UpdateQueue.Entry> read = queue.getEntries();
+        List<UpdateQueue.Entry> entries = dropUndoable(queue, read, mods);
         Map<String, String> stuck = new LinkedHashMap<>();
         for (UpdateQueue.Entry entry : entries) {
             String reason = findChange(entry, mods);
@@ -113,19 +114,21 @@ public final class JarSwapper {
                 left.add(entry.withReason(reason));
             }
         }
-        List<UpdateQueue.Entry> failed = free.isEmpty() ? List.of() : moveAll(queue, free, left, mods, replaced);
+        List<UpdateQueue.Entry> failed = free.isEmpty() ? List.of() : moveAll(queue, read, free, left, mods,
+                replaced);
         if (free.isEmpty() || !failed.isEmpty()) {
             left.addAll(failed);
-            queue.replace(left);
+            queue.replace(read, left);
         }
 
         PendingChanges.trimReplaced(queue, replaced, PendingChanges.OLD_VERSIONS);
         return !failed.isEmpty();
     }
 
-    static List<UpdateQueue.Entry> dropUndoable(UpdateQueue queue, Path mods) throws IOException {
+    static List<UpdateQueue.Entry> dropUndoable(UpdateQueue queue, List<UpdateQueue.Entry> read, Path mods)
+            throws IOException {
         List<UpdateQueue.Entry> still = new ArrayList<>();
-        for (UpdateQueue.Entry entry : queue.getEntries()) {
+        for (UpdateQueue.Entry entry : read) {
             Path staged = Path.of(entry.stagedJar());
             Path running = findRunning(entry, mods);
             boolean gone = !Files.exists(staged);
@@ -144,8 +147,8 @@ public final class JarSwapper {
                 still.add(entry);
             }
         }
-        if (still.size() != queue.getEntries().size()) {
-            queue.replace(still);
+        if (still.size() != read.size()) {
+            queue.replace(read, still);
         }
         return still;
     }
@@ -177,8 +180,8 @@ public final class JarSwapper {
         }
     }
 
-    private static List<UpdateQueue.Entry> moveAll(UpdateQueue queue, List<UpdateQueue.Entry> entries,
-            List<UpdateQueue.Entry> stuck, Path mods, Path replaced) {
+    private static List<UpdateQueue.Entry> moveAll(UpdateQueue queue, List<UpdateQueue.Entry> read,
+            List<UpdateQueue.Entry> entries, List<UpdateQueue.Entry> stuck, Path mods, Path replaced) {
         List<Move> moved = new ArrayList<>();
         List<UpdateQueue.ReplacedJar> records = new ArrayList<>(queue.getReplaced());
         List<UpdateQueue.AppliedJar> placed = new ArrayList<>();
@@ -201,7 +204,7 @@ public final class JarSwapper {
                     records.add(new UpdateQueue.ReplacedJar(entry.modId(), entry.name(), entry.fromVersion(), aside));
                 }
             }
-            queue.replaceAll(stuck, records, placed);
+            queue.replaceAll(read, stuck, records, placed);
             return List.of();
         } catch (IOException e) {
             print("moving the jars failed, each goes back: " + e);
