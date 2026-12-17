@@ -159,6 +159,11 @@ public final class ClassSplit {
                     abstractAdded.add(method.name + method.desc);
                     continue;
                 }
+
+                if ((method.access & Opcodes.ACC_ABSTRACT) != 0 && runningMethods.contains(method.name + method.desc)
+                        && !runningStatic.contains(method.name + method.desc)) {
+                    continue;
+                }
                 if ((method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0) {
                     throw new SplitException(running.name + "." + method.name + " is abstract or native and cannot be"
                             + " moved to a sidecar");
