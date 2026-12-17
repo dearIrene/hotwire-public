@@ -106,7 +106,7 @@ public class EngineApi implements HotwireApi {
         startFailed = true;
     }
 
-    private static final int REVISION = 5;
+    private static final int REVISION = 6;
 
     private static volatile boolean onboardingSkipped;
 

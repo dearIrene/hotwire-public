@@ -176,7 +176,7 @@ If you give the request a tag then every download its plan starts carries it in 
 
 ### Managing your own files
 
-Call `ownFiles()` when your mod manages its own jars and only wants Hotwire to update the running game:
+Call `ownFiles()` when your mod manages its own jars and only wants Hotwire to update the running game (ask `api.hasRevision(6)` first):
 
 ```java
 api.planChange(new ChangeRequest()
@@ -368,6 +368,6 @@ api.findCutOffSearch();        // mods a search left off when the game closed in
 api.turnCutOffBackOn();        // or leaveCutOffOff()
 ```
 
-`getRevision()` goes up when a call is added, so if you need a newer one ask `api.hasRevision(2)` first. Revision 2 added `finishOff`, `findDownloadsWarning`, `findOwnName` and `findRunningClass`. Revision 4 added everything under Hotwire's other pages, Find the broken mod among them, the history, the pending task details with `revertPendingTask` and `cleanUpEarlierVersions`, and `crashedOff` and `authors` on `ModState`.
+`getRevision()` goes up when a call is added, so if you need a newer one ask `api.hasRevision(2)` first. Revision 2 added `finishOff`, `findDownloadsWarning`, `findOwnName` and `findRunningClass`. Revision 4 added everything under Hotwire's other pages, Find the broken mod among them, the history, the pending task details with `revertPendingTask` and `cleanUpEarlierVersions`, and `crashedOff` and `authors` on `ModState`. Revision 5 added `isLiveUpdateOn` and `setLiveUpdates`. Revision 6 added `ownFiles()` on `ChangeRequest`.
 
 If something goes wrong on your side `api.writeReport("why")` writes a Hotwire report zip and gives you its path.
