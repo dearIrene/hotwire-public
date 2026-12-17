@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "Game cần nó luôn chạy, nên nó sẽ cập nhật khi bạn đóng game.",
   "hotwire.update.blocker.others": "Có người chơi khác trong thế giới của bạn và game của họ cũng dùng mod này, nên nó sẽ cập nhật khi bạn đóng game.",
   "hotwire.update.blocker.live_off": "Cập nhật trực tiếp đang tắt trong cài đặt của Hotwire, nên nó sẽ cập nhật khi bạn đóng game.",
+  "hotwire.api.live_updates_off": "%s đã tắt cập nhật trực tiếp cho bạn: mọi bản cập nhật giờ sẽ chờ đến khi bạn đóng game. Bạn có thể bật lại trong cài đặt của Hotwire.",
   "hotwire.update.blocker.shape": "%s thay đổi theo kiểu không áp dụng được cho class đang chạy: %s",
   "hotwire.update.blocker.patched": "%s bị %s thay đổi, mà mod đó vẫn bật.",
   "hotwire.update.resources_one_now": "1 texture, âm thanh hoặc file dữ liệu đã khác. Nó sẽ hiện sau lần tải lại tài nguyên tới (F3+T).",

@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "A játéknak szüksége van arra, hogy fusson, ezért akkor frissül, amikor bezárod a játékot.",
   "hotwire.update.blocker.others": "Más játékosok is vannak a világodban, és az ő játékuk is használja ezt a modot, ezért akkor frissül, amikor bezárod a játékot.",
   "hotwire.update.blocker.live_off": "Az élő frissítések ki vannak kapcsolva a Hotwire beállításaiban, így akkor frissül, amikor bezárod a játékot.",
+  "hotwire.api.live_updates_off": "%s kikapcsolta neked az élő frissítéseket: minden frissítés most megvárja, amíg bezárod a játékot. A Hotwire beállításaiban visszakapcsolhatod őket.",
   "hotwire.update.blocker.shape": "%s úgy változik, hogy az nem alkalmazható futó osztályra: %s",
   "hotwire.update.blocker.patched": "%s módosul ettől, ami bekapcsolva marad: %s.",
   "hotwire.update.resources_one_now": "1 textúra, hang vagy adatfájl eltér. A következő erőforrás-újratöltés (F3+T) után látszik.",

@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "Game butuh mod ini tetap berjalan, jadi mod ini akan diperbarui saat kamu menutup game.",
   "hotwire.update.blocker.others": "Ada pemain lain di dunia kamu dan game mereka juga memakai mod ini, jadi mod ini akan diperbarui saat kamu menutup game.",
   "hotwire.update.blocker.live_off": "Pembaruan langsung dimatikan di pengaturan Hotwire, jadi akan diperbarui saat kamu menutup game.",
+  "hotwire.api.live_updates_off": "%s mematikan pembaruan langsung untukmu: setiap pembaruan sekarang menunggu sampai kamu menutup game. Kamu bisa menyalakannya lagi di pengaturan Hotwire.",
   "hotwire.update.blocker.shape": "%s berubah dengan cara yang tidak bisa diterapkan ke class yang sedang berjalan: %s",
   "hotwire.update.blocker.patched": "%s diubah oleh %s, yang akan tetap nyala.",
   "hotwire.update.resources_one_now": "1 tekstur, suara, atau file data berbeda. Perubahannya akan terlihat setelah resource dimuat ulang berikutnya (F3+T).",

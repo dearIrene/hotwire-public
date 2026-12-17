@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "Jocul are nevoie să ruleze, așa că se va actualiza când închizi jocul.",
   "hotwire.update.blocker.others": "Sunt alți jucători în lumea ta și jocul lor folosește și el modul ăsta, așa că se va actualiza când închizi jocul.",
   "hotwire.update.blocker.live_off": "Actualizările live sunt oprite în setările Hotwire, așa că se va actualiza când închizi jocul.",
+  "hotwire.api.live_updates_off": "%s ți-a oprit actualizările live: fiecare actualizare așteaptă acum până închizi jocul. Le poți porni din nou din setările Hotwire.",
   "hotwire.update.blocker.shape": "%s se schimbă într-un fel care nu poate fi aplicat unei clase care rulează: %s",
   "hotwire.update.blocker.patched": "%s e schimbat de %s, care va rămâne pornit.",
   "hotwire.update.resources_one_now": "1 textură, sunet sau fișier de date e diferit. Se va vedea după următoarea reîncărcare a resurselor (F3+T).",

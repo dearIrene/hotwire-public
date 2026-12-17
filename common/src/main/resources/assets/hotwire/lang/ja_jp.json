@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "ゲームの実行にこれが必要なので、ゲームを閉じたときにアップデートします。",
   "hotwire.update.blocker.others": "ワールドに他のプレイヤーがいて、その人たちのゲームもこの Mod を使っているので、ゲームを閉じたときにアップデートします。",
   "hotwire.update.blocker.live_off": "Hotwire の設定でライブアップデートがオフなので、ゲームを閉じたときにアップデートします。",
+  "hotwire.api.live_updates_off": "%s があなたのライブアップデートをオフにしました。すべてのアップデートはゲームを閉じるまで待ちます。Hotwire の設定でオンに戻せます。",
   "hotwire.update.blocker.shape": "%s は、動いているクラスには反映できない形で変わります: %s",
   "hotwire.update.blocker.patched": "%s は %s に変更されていて、そちらはオンのままです。",
   "hotwire.update.resources_one_now": "テクスチャ、サウンド、データファイルのうち 1 個が違います。次のリソースの再読み込み (F3+T) の後に反映されます。",

@@ -39,6 +39,7 @@ import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.redefine.HandlerGuards;
+import dev.moon.hotwire.redefine.TripwireSites;
 import dev.moon.hotwire.registration.MergedMembers;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.seam.Games;
@@ -270,6 +271,13 @@ public class EngineApi implements HotwireApi {
             LOGGER.info("[Hotwire] live updates turned {} through the API by {}", on ? "on" : "off",
                     caller.getName());
             engine.getSettings().setLiveUpdates(on);
+
+            if (!on) {
+                String mod = TripwireSites.findModOfClass(caller.getName().replace('.', '/'));
+                String name = mod == null ? caller.getSimpleName() : FabricLoader.getInstance().getModContainer(mod)
+                        .map(found -> found.getMetadata().getName()).orElse(mod);
+                engine.showMessage(Lang.get("hotwire.api.live_updates_off", name), true);
+            }
         }
     }
 

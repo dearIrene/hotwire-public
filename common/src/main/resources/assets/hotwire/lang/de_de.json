@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "Das Spiel braucht ihn laufend, also wird er geupdatet, wenn du das Spiel schließt.",
   "hotwire.update.blocker.others": "Andere Spieler sind in deiner Welt und ihr Spiel benutzt diesen Mod auch, also wird er geupdatet, wenn du das Spiel schließt.",
   "hotwire.update.blocker.live_off": "Live-Updates sind in den Hotwire-Einstellungen aus, also wird er geupdatet, wenn du das Spiel schließt.",
+  "hotwire.api.live_updates_off": "%s hat Live-Updates für dich ausgeschaltet: Jedes Update wartet jetzt, bis du das Spiel schließt. Du kannst sie in den Hotwire-Einstellungen wieder einschalten.",
   "hotwire.update.blocker.shape": "%s ändert sich so, dass es nicht in eine laufende Klasse übernommen werden kann: %s",
   "hotwire.update.blocker.patched": "%s wird von %s geändert, das an bleibt.",
   "hotwire.update.resources_one_now": "1 Textur, Sound oder Datendatei ist anders. Sie zeigt sich nach dem nächsten Neuladen der Ressourcen (F3+T).",

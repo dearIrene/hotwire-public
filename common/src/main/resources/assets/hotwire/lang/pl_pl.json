@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "Gra wymaga, żeby działał, więc zaktualizuje się, kiedy zamkniesz grę.",
   "hotwire.update.blocker.others": "W twoim świecie są inni gracze, a ich gra też używa tego moda, więc zaktualizuje się, kiedy zamkniesz grę.",
   "hotwire.update.blocker.live_off": "Aktualizacje na żywo są wyłączone w ustawieniach Hotwire, więc zaktualizuje się, gdy zamkniesz grę.",
+  "hotwire.api.live_updates_off": "%s wyłączył ci aktualizacje na żywo: każda aktualizacja czeka teraz, aż zamkniesz grę. Możesz je znowu włączyć w ustawieniach Hotwire.",
   "hotwire.update.blocker.shape": "%s zmienia się w sposób, którego nie da się zastosować do działającej klasy: %s",
   "hotwire.update.blocker.patched": "%s jest zmieniany przez %s, który zostanie włączony.",
   "hotwire.update.resources_one_now": "1 tekstura, dźwięk albo plik danych się różni. Pokaże się po następnym przeładowaniu zasobów (F3+T).",

@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "Il gioco ha bisogno che sia in esecuzione, quindi si aggiornerà quando chiudi il gioco.",
   "hotwire.update.blocker.others": "Ci sono altri giocatori nel tuo mondo e anche il loro gioco usa questa mod, quindi si aggiornerà quando chiudi il gioco.",
   "hotwire.update.blocker.live_off": "Gli aggiornamenti dal vivo sono disattivati nelle impostazioni di Hotwire, quindi si aggiornerà quando chiudi il gioco.",
+  "hotwire.api.live_updates_off": "%s ha disattivato gli aggiornamenti dal vivo per te: ogni aggiornamento ora aspetta che chiudi il gioco. Puoi riattivarli nelle impostazioni di Hotwire.",
   "hotwire.update.blocker.shape": "%s cambia in un modo che non si può applicare a una classe in esecuzione: %s",
   "hotwire.update.blocker.patched": "%s viene modificata da %s, che resterà attiva.",
   "hotwire.update.resources_one_now": "1 texture, suono o file di dati è diverso. Si vedrà dopo il prossimo ricaricamento delle risorse (F3+T).",

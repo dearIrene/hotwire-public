@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "Spillet krever at den kjører, så den oppdateres når du lukker spillet.",
   "hotwire.update.blocker.others": "Andre spillere er i verdenen din og spillet deres bruker også denne moden, så den oppdateres når du lukker spillet.",
   "hotwire.update.blocker.live_off": "Live-oppdateringer er slått av i Hotwires innstillinger, så den oppdateres når du lukker spillet.",
+  "hotwire.api.live_updates_off": "%s slo av live-oppdateringer for deg: hver oppdatering venter nå til du lukker spillet. Du kan slå dem på igjen i Hotwires innstillinger.",
   "hotwire.update.blocker.shape": "%s endres på en måte som ikke kan brukes på en klasse som kjører: %s",
   "hotwire.update.blocker.patched": "%s endres av %s, som forblir på.",
   "hotwire.update.resources_one_now": "1 tekstur, lyd eller datafil er annerledes. Den vises etter neste ressursinnlasting (F3+T).",

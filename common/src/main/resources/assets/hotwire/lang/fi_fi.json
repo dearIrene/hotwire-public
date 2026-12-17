@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "Peli vaatii, että se on käynnissä, joten se päivittyy, kun suljet pelin.",
   "hotwire.update.blocker.others": "Maailmassasi on muita pelaajia, ja heidän pelinsä käyttää myös tätä modia, joten se päivittyy, kun suljet pelin.",
   "hotwire.update.blocker.live_off": "Live-päivitykset ovat pois päältä Hotwiren asetuksissa, joten se päivittyy, kun suljet pelin.",
+  "hotwire.api.live_updates_off": "%s laittoi live-päivitykset pois päältä puolestasi: jokainen päivitys odottaa nyt, kunnes suljet pelin. Voit laittaa ne takaisin päälle Hotwiren asetuksista.",
   "hotwire.update.blocker.shape": "%s muuttuu tavalla, jota ei voi soveltaa käynnissä olevaan luokkaan: %s",
   "hotwire.update.blocker.patched": "Modia %s muuttaa %s, joka pysyy päällä.",
   "hotwire.update.resources_one_now": "1 tekstuuri, ääni tai datatiedosto on erilainen. Se näkyy seuraavan resurssien uudelleenlatauksen jälkeen (F3+T).",

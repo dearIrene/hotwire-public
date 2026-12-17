@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "遊戲需要它保持執行，所以會在你關閉遊戲時更新。",
   "hotwire.update.blocker.others": "你的世界裡有其他玩家，他們的遊戲也在用這個模組，所以會在你關閉遊戲時更新。",
   "hotwire.update.blocker.live_off": "Hotwire 設定中的即時更新已關閉，所以它會在你關閉遊戲時更新。",
+  "hotwire.api.live_updates_off": "%s 為你關閉了即時更新：現在每個更新都會等到你關閉遊戲。你可以在 Hotwire 設定中重新開啟。",
   "hotwire.update.blocker.shape": "%s 的改法沒辦法套用到執行中的類別：%s",
   "hotwire.update.blocker.patched": "%s 被 %s 修改過，而後者會保持開啟。",
   "hotwire.update.resources_one_now": "有 1 個材質、音效或資料檔不一樣。下次重新載入資源（F3+T）後就會顯示。",

@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "Spelet kräver att den körs, så den uppdateras när du stänger spelet.",
   "hotwire.update.blocker.others": "Andra spelare är i din värld och deras spel använder också den här moden, så den uppdateras när du stänger spelet.",
   "hotwire.update.blocker.live_off": "Liveuppdateringar är avstängda i Hotwires inställningar, så den uppdateras när du stänger spelet.",
+  "hotwire.api.live_updates_off": "%s stängde av liveuppdateringar åt dig: varje uppdatering väntar nu tills du stänger spelet. Du kan slå på dem igen i Hotwires inställningar.",
   "hotwire.update.blocker.shape": "%s ändras på ett sätt som inte kan läggas på en klass som körs: %s",
   "hotwire.update.blocker.patched": "%s ändras av %s, som förblir på.",
   "hotwire.update.resources_one_now": "1 textur, ljud eller datafil är annorlunda. Den syns efter nästa omladdning av resurser (F3+T).",

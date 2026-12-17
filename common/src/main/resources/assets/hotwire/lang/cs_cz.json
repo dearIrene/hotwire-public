@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "Hra vyžaduje, aby běžel, takže se aktualizuje, až zavřeš hru.",
   "hotwire.update.blocker.others": "Ve tvém světě jsou další hráči a jejich hra tenhle mod taky používá, takže se aktualizuje, až zavřeš hru.",
   "hotwire.update.blocker.live_off": "Živé aktualizace jsou v nastavení Hotwire vypnuté, takže se aktualizuje, až hru zavřeš.",
+  "hotwire.api.live_updates_off": "%s ti vypnul živé aktualizace: každá aktualizace teď počká, až hru zavřeš. Znovu je zapneš v nastavení Hotwire.",
   "hotwire.update.blocker.shape": "%s se mění tak, že to nejde použít na běžící třídu: %s",
   "hotwire.update.blocker.patched": "%s mění %s, který zůstane zapnutý.",
   "hotwire.update.resources_one_now": "1 textura, zvuk nebo datový soubor je jiný. Ukáže se po příštím znovunačtení zdrojů (F3+T).",

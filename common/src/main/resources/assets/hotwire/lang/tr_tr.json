@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "Oyun onun çalışıyor olmasını istiyor, bu yüzden oyunu kapattığında güncellenecek.",
   "hotwire.update.blocker.others": "Dünyanda başka oyuncular var ve onların oyunu da bu modu kullanıyor, bu yüzden oyunu kapattığında güncellenecek.",
   "hotwire.update.blocker.live_off": "Canlı güncellemeler Hotwire ayarlarında kapalı, bu yüzden oyunu kapattığında güncellenecek.",
+  "hotwire.api.live_updates_off": "%s senin için canlı güncellemeleri kapattı: artık her güncelleme oyunu kapatmanı bekliyor. Hotwire ayarlarından tekrar açabilirsin.",
   "hotwire.update.blocker.shape": "%s, çalışan bir sınıfa uygulanamayacak şekilde değişiyor: %s",
   "hotwire.update.blocker.patched": "%s, açık kalacak olan %s tarafından değiştiriliyor.",
   "hotwire.update.resources_one_now": "1 doku, ses ya da veri dosyası farklı. Bir sonraki kaynak yenilemesinden (F3+T) sonra görünecek.",

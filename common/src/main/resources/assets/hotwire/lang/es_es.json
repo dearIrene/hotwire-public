@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "El juego necesita que esté en marcha, así que se actualizará cuando cierres el juego.",
   "hotwire.update.blocker.others": "Hay otros jugadores en tu mundo y su juego también usa este mod, así que se actualizará cuando cierres el juego.",
   "hotwire.update.blocker.live_off": "Las actualizaciones en vivo están desactivadas en los ajustes de Hotwire, así que se actualizará cuando cierres el juego.",
+  "hotwire.api.live_updates_off": "%s desactivó las actualizaciones en vivo por ti: cada actualización ahora espera a que cierres el juego. Puedes volver a activarlas en los ajustes de Hotwire.",
   "hotwire.update.blocker.shape": "%s cambia de una forma que no se puede aplicar a una clase en marcha: %s",
   "hotwire.update.blocker.patched": "%s lo cambia %s, que seguirá activado.",
   "hotwire.update.resources_one_now": "Hay 1 textura, sonido o archivo de datos distinto. Se verá tras la próxima recarga de recursos (F3+T).",

@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "Het spel heeft hem nodig om te draaien, dus hij updatet als je het spel sluit.",
   "hotwire.update.blocker.others": "Er zijn andere spelers in je wereld en hun spel gebruikt deze mod ook, dus hij updatet als je het spel sluit.",
   "hotwire.update.blocker.live_off": "Live-updates staan uit in de instellingen van Hotwire, dus hij wordt geüpdatet als je het spel sluit.",
+  "hotwire.api.live_updates_off": "%s heeft live-updates voor je uitgezet: elke update wacht nu tot je het spel sluit. Je kunt ze weer aanzetten in de instellingen van Hotwire.",
   "hotwire.update.blocker.shape": "%s verandert op een manier die niet op een draaiende class kan: %s",
   "hotwire.update.blocker.patched": "%s wordt veranderd door %s, die aan blijft.",
   "hotwire.update.resources_one_now": "1 texture, geluid of databestand is anders. Je ziet het na de volgende keer dat de bronnen herladen worden (F3+T).",

@@ -719,6 +719,7 @@
   "hotwire.update.blocker.never": "The game requires it to be running, so it will update when you close the game.",
   "hotwire.update.blocker.others": "Other players are in your world and their game uses this mod too, so it will update when you close the game.",
   "hotwire.update.blocker.live_off": "Live updates are off in Hotwire's settings, so it will update when you close the game.",
+  "hotwire.api.live_updates_off": "%s turned off live updates for you: every update now waits until you close the game. You can turn them back on in Hotwire's settings.",
   "hotwire.update.blocker.shape": "%s changes in a way that can't be applied to a running class: %s",
   "hotwire.update.blocker.patched": "%s is changed by %s, which will stay on.",
   "hotwire.update.resources_one_now": "1 texture, sound or data file is different. It will show after the next resource reload (F3+T).",
