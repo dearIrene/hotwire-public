@@ -9,6 +9,7 @@ import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.modrinth.Channel;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.modrinth.ModrinthClient;
+import dev.moon.hotwire.modrinth.UpdateFrom;
 import dev.moon.hotwire.modrinth.UpdateMemory;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.ui.Lang;
@@ -611,13 +612,20 @@ public final class UpdateCheck {
                 offer.newVersion(), "", offer.fileName(), offer.url(), offer.sha512(), offer.size(), List.of(),
                 List.of(), offer.changelog());
         try {
-            return this.write(version);
+            return this.write(version, findUpdateFrom(this.installed, offer));
         } catch (Downloads.DownloadStop e) {
             throw e;
         } catch (IOException e) {
             LOGGER.info("[Hotwire] {} was not at {}; asking Modrinth where it is", offer.fileName(), offer.url());
-            return this.write(this.client.findVersion(offer.versionId()));
+
+            return this.write(this.client.findVersion(offer.versionId()), null);
         }
+    }
+
+    static @Nullable UpdateFrom findUpdateFrom(InstalledMods installed, UpdateOffer offer) {
+        Path jar = installed.findJarOf(offer.id());
+        return jar == null || !Files.isRegularFile(jar) ? null
+                : new UpdateFrom(jar, offer.installedVersion(), offer.newVersion());
     }
 
     public Downloads getDownloads() {
@@ -629,9 +637,13 @@ public final class UpdateCheck {
     }
 
     private Path write(ModrinthClient.Version version) throws IOException {
+        return this.write(version, null);
+    }
+
+    private Path write(ModrinthClient.Version version, @Nullable UpdateFrom from) throws IOException {
         Path jar = version.resolveIn(this.folder);
         Files.createDirectories(jar.getParent());
-        this.client.fetchTo(version, jar, this.downloads);
+        this.client.fetchTo(version, jar, this.downloads, from);
         PrismIndex.follow(version);
         return jar;
     }

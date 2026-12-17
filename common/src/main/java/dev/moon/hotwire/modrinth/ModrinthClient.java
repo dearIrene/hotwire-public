@@ -25,6 +25,7 @@ import java.util.Collection;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -33,6 +34,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongConsumer;
 import java.util.zip.GZIPInputStream;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -117,6 +119,11 @@ public final class ModrinthClient {
                 throw new IOException("the download of " + url + " does not match Modrinth's hash");
             }
             Files.write(into, bytes);
+        }
+
+        default void fetchTo(String url, long size, String sha512, @Nullable UpdateFrom from, Path into,
+                LongConsumer onBytes) throws IOException {
+            this.fetchTo(url, size, sha512, into, onBytes);
         }
 
         default byte[] fetchPicture(String url) throws IOException {
@@ -395,27 +402,34 @@ public final class ModrinthClient {
     }
 
     public void fetchTo(Version version, Path target, LongConsumer onBytes) throws IOException {
+        this.fetchTo(version, target, onBytes, null);
+    }
+
+    public void fetchTo(Version version, Path target, LongConsumer onBytes, @Nullable UpdateFrom from)
+            throws IOException {
         if (LocalJars.isSameJar(target, version.size(), version.sha512())) {
             return;
         }
 
-        String lock = ("hotwire-fetch:" + target.toAbsolutePath().normalize()).intern();
+        String lock = ("hotwire-fetch:" + target.toAbsolutePath().normalize().toString().toLowerCase(Locale.ROOT))
+                .intern();
         synchronized (lock) {
             if (onBytes instanceof Downloads.Feed feed) {
                 feed.awaitGo();
             }
             if (!LocalJars.isSameJar(target, version.size(), version.sha512())) {
-                this.fetchAlone(version, target, onBytes);
+                this.fetchAlone(version, target, onBytes, from);
             }
         }
     }
 
-    private void fetchAlone(Version version, Path target, LongConsumer onBytes) throws IOException {
+    private void fetchAlone(Version version, Path target, LongConsumer onBytes, @Nullable UpdateFrom from)
+            throws IOException {
         Path part = target.resolveSibling(target.getFileName() + ".part");
         if (!this.local.copyTo(version.fileName(), version.size(), version.sha512(), part)) {
             long began = System.nanoTime();
             try {
-                this.transport.fetchTo(version.url(), version.size(), version.sha512(), part, onBytes);
+                this.transport.fetchTo(version.url(), version.size(), version.sha512(), from, part, onBytes);
             } catch (Downloads.DownloadStop e) {
                 Files.deleteIfExists(part);
                 throw e;
@@ -427,10 +441,14 @@ public final class ModrinthClient {
     }
 
     public void fetchTo(Version version, Path target, Downloads queue) throws IOException {
+        this.fetchTo(version, target, queue, null);
+    }
+
+    public void fetchTo(Version version, Path target, Downloads queue, @Nullable UpdateFrom from) throws IOException {
         int job = queue.begin(version.fileName(), version.size());
         queue.start(job);
         try {
-            this.fetchTo(version, target, queue.findFeed(job));
+            this.fetchTo(version, target, queue.findFeed(job), from);
             queue.end(job, true);
         } catch (IOException | RuntimeException e) {
             queue.end(job, false);
@@ -579,10 +597,13 @@ public final class ModrinthClient {
     private static final class LiveTransport implements Transport {
         private final String agent;
 
+        private final DeltaDownload deltas;
+
         private static volatile long openAgainAt;
 
         LiveTransport(String hotwireVersion) {
             this.agent = USER_AGENT_PREFIX + hotwireVersion + " (" + CONTACT + ")";
+            this.deltas = new DeltaDownload(() -> Clients.JARS, this.agent);
         }
 
         private static final class Clients {
@@ -716,6 +737,15 @@ public final class ModrinthClient {
                 throw new IOException("a download from somewhere other than Modrinth's CDN was refused: " + url);
             }
             new JarDownload(Clients.JARS, this.agent).fetch(url, size, sha512, into, onBytes);
+        }
+
+        @Override
+        public void fetchTo(String url, long size, String sha512, @Nullable UpdateFrom from, Path into,
+                LongConsumer onBytes) throws IOException {
+            if (!url.startsWith("https://cdn.modrinth.com/")) {
+                throw new IOException("a download from somewhere other than Modrinth's CDN was refused: " + url);
+            }
+            new JarDownload(Clients.JARS, this.agent, this.deltas).fetch(url, size, sha512, from, into, onBytes);
         }
 
         @Override

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.modrinth;
 
+import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.config.Flags;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -77,22 +78,27 @@ public final class LocalJars {
         long began = System.nanoTime();
         List<Path> candidates = new ArrayList<>(this.findOfSize(size));
         candidates.sort(Comparator.comparing(file -> !file.getFileName().toString().startsWith(fileName)));
-        for (Path file : candidates) {
-            try {
-                Files.copy(file, part, StandardCopyOption.REPLACE_EXISTING);
-                if (isSameJar(part, size, sha512)) {
-                    LOGGER.info("[Hotwire] {} was read from {} in place of a download ({} ms)", fileName,
-                            file.getParent(), (System.nanoTime() - began) / 1_000_000);
-                    return true;
+        Path copy = part.resolveSibling(part.getFileName() + ".local");
+        try {
+            for (Path file : candidates) {
+                try {
+                    Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
+                    if (isSameJar(copy, size, sha512)) {
+                        AtomicFiles.moveInto(copy, part);
+                        LOGGER.info("[Hotwire] {} was read from {} in place of a download ({} ms)", fileName,
+                                file.getParent(), (System.nanoTime() - began) / 1_000_000);
+                        return true;
+                    }
+                } catch (IOException | UncheckedIOException e) {
                 }
-            } catch (IOException | UncheckedIOException e) {
+            }
+            return false;
+        } finally {
+            try {
+                Files.deleteIfExists(copy);
+            } catch (IOException e) {
             }
         }
-        try {
-            Files.deleteIfExists(part);
-        } catch (IOException e) {
-        }
-        return false;
     }
 
     private List<Path> findOfSize(long size) {
