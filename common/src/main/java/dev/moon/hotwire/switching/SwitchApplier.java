@@ -611,7 +611,7 @@ public final class SwitchApplier {
         this.updatedLive.addAll(ids);
 
         try {
-            this.rebuildLoadedMeanwhile(notLoaded, on);
+            this.rebuildLoadedMeanwhile(notLoaded, on, Set.copyOf(ids));
         } catch (RebuildException | RuntimeException | LinkageError e) {
             List<List<String>> named = sortNamed(e, classes.keySet(), rebuilt, early.keySet(), servedBefore.keySet());
             LOGGER.info("[Hotwire] the classes that failure names: loaded as the update began {}, given its new"
@@ -801,9 +801,9 @@ public final class SwitchApplier {
             throw e;
         }
         try {
-            this.rebuildLoadedMeanwhile(dryRun.applied().notLoaded(), onAfter);
+            this.rebuildLoadedMeanwhile(dryRun.applied().notLoaded(), onAfter, Set.of());
 
-            this.rebuildLoadedMeanwhile(List.copyOf(this.loadedLate.apply(switched, onAfter)), onAfter);
+            this.rebuildLoadedMeanwhile(List.copyOf(this.loadedLate.apply(switched, onAfter)), onAfter, Set.of());
         } catch (RebuildException | RuntimeException | LinkageError e) {
             this.duckRide.disarm();
             ClassRebuilder.PreparedRebuild prepared = dryRun.prepared();
@@ -843,7 +843,7 @@ public final class SwitchApplier {
             return;
         }
         try {
-            this.rebuildLoadedMeanwhile(mixedOtherwise, staying.mods());
+            this.rebuildLoadedMeanwhile(mixedOtherwise, staying.mods(), Set.of());
             mixedOtherwise.forEach(name -> this.rebuilder.rememberLoadedWith(name, staying.mods()));
         } catch (RebuildException | RuntimeException | LinkageError e) {
             LOGGER.error("[Hotwire] {} loaded while a refused switch ran and keep the mix made for it", mixedOtherwise,
@@ -872,7 +872,8 @@ public final class SwitchApplier {
         return sorted;
     }
 
-    private void rebuildLoadedMeanwhile(List<String> notLoaded, Set<String> onAfter) throws RebuildException {
+    private void rebuildLoadedMeanwhile(List<String> notLoaded, Set<String> onAfter, Set<String> replacing)
+            throws RebuildException {
         Map<Class<?>, byte[]> originals = new LinkedHashMap<>();
         for (String target : notLoaded) {
             Class<?> loaded = this.game.findLoaded(target);
@@ -887,7 +888,7 @@ public final class SwitchApplier {
         LOGGER.info("[Hotwire] {} loaded while the switch ran and are rebuilt after it", originals.keySet().stream()
                 .map(Class::getName).toList());
         this.applyWhilePaused(this.prepare(originals, originals, Map.of(),
-                this.on.configs(), onAfter, Set.of(),
+                this.on.configs(), onAfter, replacing,
                 "rebuild"), () -> { }, () -> { }, Set.of(), false);
     }
 

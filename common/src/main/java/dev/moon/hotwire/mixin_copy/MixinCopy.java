@@ -60,6 +60,10 @@ public final class MixinCopy implements AutoCloseable {
 
     private static final Pattern UNREAD_CONFIG = Pattern.compile("^Mixin could not read the config (\\S+): ");
 
+    private static final Pattern SKIPPED_MIXIN = Pattern.compile(
+            "^Mixin \\S+ for mod \\S+ failed [^:\\s]+:(\\S+) from mod \\S+ -> (\\S+): ");
+    private static final Set<String> SKIPPED = ConcurrentHashMap.newKeySet();
+
     private volatile boolean coldOnly;
 
     private record Copy(URLClassLoader loader, Function<Object[], Object[]> mixer, Runnable reset) {
@@ -625,7 +629,17 @@ public final class MixinCopy implements AutoCloseable {
         if (message.startsWith(REFUSED_PREFIX)) {
             REFUSED_CONFIG.set(message.substring(REFUSED_PREFIX.length()));
         }
+        Matcher skipped = SKIPPED_MIXIN.matcher(message);
+        if (skipped.find()) {
+            SKIPPED.add(skipped.group(2).replace('.', '/') + " <- " + skipped.group(1));
+        }
         LOGGER.info("[Hotwire] Mixin's copy, {}: {}", level, message);
+    }
+
+    public static boolean isSkippedByMixin(String type, String mixin) {
+        String target = type + " <- ";
+        return SKIPPED.stream().anyMatch(one -> one.startsWith(target)
+                && mixin.endsWith("." + one.substring(target.length())));
     }
 
     private Copy open() throws MixinCopyException {

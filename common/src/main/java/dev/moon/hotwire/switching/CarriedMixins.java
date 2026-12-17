@@ -4,6 +4,7 @@ import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.jar.ClassNameSet;
 import dev.moon.hotwire.jar.ModClassTable;
+import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.redefine.SaveHooks;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -77,6 +78,9 @@ public final class CarriedMixins {
                 LOGGER.info("[Hotwire] {} drops {}, which its own plugin declined with the mods on now", type, mixin);
             } else if (!replacing.isEmpty() && this.findModMaking(mixin, on::contains) == null) {
                 LOGGER.info("[Hotwire] {} drops {}, which no mod staying on makes: the update's own", type, mixin);
+            } else if (this.isSkippedOnUpdate(type, mixin, replacing) && this.isSelfContained(mixin)) {
+                LOGGER.info("[Hotwire] {} drops {}, which Mixin would not apply to the update's new class", type,
+                        mixin);
             } else if (this.game.findLoaded(mixin.replace('.', '/')) != null) {
                 LOGGER.info("[Hotwire] {} drops {}, a loaded class and so not a mixin", type, mixin);
             } else if (this.isOfLiveBackendMod(mixin)) {
@@ -91,6 +95,11 @@ public final class CarriedMixins {
             LOGGER.debug("[Hotwire] {} mixins of mods going off are dropped", ofOffMods[0]);
         }
         return found;
+    }
+
+    private boolean isSkippedOnUpdate(String type, String mixin, Set<String> replacing) {
+        String shipping = replacing.isEmpty() ? null : this.findModShipping(type);
+        return shipping != null && replacing.contains(shipping) && MixinCopy.isSkippedByMixin(type, mixin);
     }
 
     private boolean isOfLiveBackendMod(String mixin) {
