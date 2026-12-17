@@ -2,6 +2,7 @@ package dev.moon.hotwire.add;
 
 import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.registration.SodiumSettingsPages;
+import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.update.LiveNames;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -344,10 +345,26 @@ public final class HostLists {
                             + " restart", id);
                 }
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                String missing = findMissingOwnClass(id, e);
+                if (missing != null) {
+                    LOGGER.info("[Hotwire] {} names a page for Sodium's video settings, {}, that its jar does not"
+                            + " have; Sodium cannot show it, at a launch either", id, missing);
+                    continue;
+                }
                 LOGGER.warn("[Hotwire] {}'s page could not join Sodium's video settings; it shows there after a"
                         + " restart", id, e);
             }
         }
+    }
+
+    static @Nullable String findMissingOwnClass(String id, Throwable thrown) {
+        if (!(Causes.findInnermost(thrown) instanceof ClassNotFoundException absent)) {
+            return null;
+        }
+        String name = String.valueOf(absent.getMessage()).strip();
+        boolean inJar = FabricLoader.getInstance().getModContainer(id)
+                .flatMap(container -> container.findPath(name.replace('.', '/') + ".class")).isPresent();
+        return inJar ? null : name;
     }
 
     private static List<EntrypointContainer<Object>> findEntrypoints(String key, String id) {
