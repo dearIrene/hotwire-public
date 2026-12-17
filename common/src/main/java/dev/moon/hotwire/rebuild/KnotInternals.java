@@ -166,14 +166,20 @@ public final class KnotInternals {
     private static int closeCached(MethodHandles.Lookup trusted, Path wanted) throws ReflectiveOperationException,
             IOException {
         Class<?> factory = Class.forName(JAR_CACHE);
-        return closeCached(factory, (HashMap<?, ?>) trusted.findStaticVarHandle(factory, "fileCache", HashMap.class)
-                .get(), (HashMap<?, ?>) trusted.findStaticVarHandle(factory, "urlCache", HashMap.class).get(), wanted);
+        return closeCached(findCacheLock(trusted, factory), (HashMap<?, ?>) trusted.findStaticVarHandle(factory,
+                "fileCache", HashMap.class).get(), (HashMap<?, ?>) trusted.findStaticVarHandle(factory, "urlCache",
+                HashMap.class).get(), wanted);
     }
 
-    private static int closeCached(Class<?> factory, Map<?, ?> byUrl, Map<?, ?> urlOf, Path wanted)
+    private static Object findCacheLock(MethodHandles.Lookup trusted, Class<?> factory)
+            throws ReflectiveOperationException {
+        return trusted.findStaticVarHandle(factory, "instance", factory).get();
+    }
+
+    private static int closeCached(Object lock, Map<?, ?> byUrl, Map<?, ?> urlOf, Path wanted)
             throws IOException {
         int closed = 0;
-        synchronized (factory) {
+        synchronized (lock) {
             for (Iterator<? extends Map.Entry<?, ?>> cached = byUrl.entrySet().iterator(); cached.hasNext();) {
                 Map.Entry<?, ?> entry = cached.next();
                 if (entry.getValue() instanceof JarFile open && wanted.equals(Path.of(open.getName())
@@ -246,6 +252,7 @@ public final class KnotInternals {
             Class<?> cache = Class.forName(JAR_CACHE);
             HashMap<?, ?> byUrl = (HashMap<?, ?>) trusted.findStaticVarHandle(cache, "fileCache", HashMap.class).get();
             HashMap<?, ?> urlOf = (HashMap<?, ?>) trusted.findStaticVarHandle(cache, "urlCache", HashMap.class).get();
+            Object cacheLock = findCacheLock(trusted, cache);
             URL to = renamed.toAbsolutePath().normalize().toUri().toURL();
             boolean opened;
             try {
@@ -271,7 +278,7 @@ public final class KnotInternals {
                             byName.values().remove(loaders.get(slot));
                             close.invoke(loaders.get(slot));
                         }
-                        closeCached(cache, byUrl, urlOf, wanted);
+                        closeCached(cacheLock, byUrl, urlOf, wanted);
                         AtomicFiles.rename(jar, renamed);
                         moved = true;
                         for (int at = 0; at < path.size(); at++) {
@@ -316,7 +323,8 @@ public final class KnotInternals {
                     .get();
             VarHandle fileOf = trusted.findVarHandle(keyType, "file", File.class);
             StringBuilder out = new StringBuilder();
-            synchronized (sourceType) {
+
+            synchronized (files) {
                 for (Object key : files.keySet()) {
                     File file = (File) fileOf.get(key);
                     if (file != null && wanted.equals(file.toPath().toAbsolutePath().normalize())) {
