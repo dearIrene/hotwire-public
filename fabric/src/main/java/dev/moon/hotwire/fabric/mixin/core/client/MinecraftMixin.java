@@ -56,6 +56,14 @@ public abstract class MinecraftMixin {
         }
     }
 
+    @org.spongepowered.asm.mixin.injection.Group(name = "edgeOfInnerTick")
+    @Inject(method = "runTick(Z)V", at = @At("HEAD"))
+    private void hotwire$edgeOfInnerTick(boolean advance, CallbackInfo ci) {
+        if (!advance) {
+            GameParts.getHoldWork().runAtFrameEdge();
+        }
+    }
+
     @org.spongepowered.asm.mixin.injection.Group(name = "catchFrameThrow")
     @WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V"))
     @SuppressWarnings("checkstyle:IllegalCatch")

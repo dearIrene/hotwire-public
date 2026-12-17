@@ -149,7 +149,14 @@ public final class GameHold {
                 client.execute(task);
             }
         } else {
-            client.execute(task);
+            AtomicBoolean once = new AtomicBoolean();
+            Runnable either = () -> {
+                if (once.compareAndSet(false, true)) {
+                    task.run();
+                }
+            };
+            client.execute(either);
+            GameParts.getHoldWork().runNextAtFrameEdge(either);
         }
         return done;
     }
