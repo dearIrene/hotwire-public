@@ -577,17 +577,23 @@ public final class ModrinthClient {
     }
 
     private static final class LiveTransport implements Transport {
-        private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(TIMEOUT)
-                .followRedirects(HttpClient.Redirect.NORMAL).build();
-
-        private static final HttpClient JARS = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NORMAL).build();
         private final String agent;
 
         private static volatile long openAgainAt;
 
         LiveTransport(String hotwireVersion) {
             this.agent = USER_AGENT_PREFIX + hotwireVersion + " (" + CONTACT + ")";
+        }
+
+        private static final class Clients {
+            static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(TIMEOUT)
+                    .followRedirects(HttpClient.Redirect.NORMAL).build();
+
+            static final HttpClient JARS = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+                    .connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NORMAL).build();
+
+            private Clients() {
+            }
         }
 
         @Override
@@ -653,7 +659,7 @@ public final class ModrinthClient {
             AtomicLong heard = new AtomicLong(System.nanoTime());
             HttpRequest request = HttpRequest.newBuilder(URI.create(url)).header("User-Agent", this.agent)
                     .timeout(TIMEOUT).GET().build();
-            CompletableFuture<HttpResponse<Void>> pending = JARS.sendAsync(request,
+            CompletableFuture<HttpResponse<Void>> pending = Clients.JARS.sendAsync(request,
                     HttpResponse.BodyHandlers.ofByteArrayConsumer(chunk -> chunk.ifPresent(bytes -> {
                         heard.set(System.nanoTime());
                         synchronized (out) {
@@ -701,7 +707,7 @@ public final class ModrinthClient {
             if (!url.startsWith("https://cdn.modrinth.com/")) {
                 throw new IOException("a download from somewhere other than Modrinth's CDN was refused: " + url);
             }
-            new JarDownload(JARS, this.agent, TIMEOUT).fetch(url, size, sha512, into, onBytes);
+            new JarDownload(Clients.JARS, this.agent, TIMEOUT).fetch(url, size, sha512, into, onBytes);
         }
 
         @Override
@@ -735,7 +741,7 @@ public final class ModrinthClient {
                     LOGGER.info("[Hotwire] a request to Modrinth waits {} ms for its API's window", wait / 1_000_000);
                     Thread.sleep(Math.min(wait / 1_000_000, 60_000));
                 }
-                HttpResponse<T> response = HTTP.send(built, handler);
+                HttpResponse<T> response = Clients.HTTP.send(built, handler);
                 if (API_HOST.equals(built.uri().getHost())) {
                     this.readRateLimit(response);
                 }
