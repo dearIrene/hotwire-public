@@ -68,10 +68,12 @@ public final class DisabledMods {
     public void close() {
         this.awaitRenames();
         this.renaming.shutdown();
+
+        Set<Path> done = new HashSet<>();
         for (PendingChange.OffAtStart off : this.offAtStart) {
             for (String id : off.ids()) {
                 Path jar = this.installed.findFolderJarOf(id);
-                if (jar == null || this.installed.isDisabled(id)) {
+                if (jar == null || this.installed.isDisabled(id) || !done.add(jar) || !Files.exists(jar)) {
                     continue;
                 }
                 try {
