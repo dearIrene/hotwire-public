@@ -85,7 +85,8 @@ public final class CarriedMixins {
                 LOGGER.info("[Hotwire] {} drops {}, a loaded class and so not a mixin", type, mixin);
             } else if (this.isOfLiveBackendMod(mixin)) {
                 LOGGER.info("[Hotwire] {} drops {}, of a mod that stays on through the switch", type, mixin);
-            } else if (isGaining(type, carriedNow, carried) && this.isSelfContained(mixin)) {
+            } else if (isGaining(type, carriedNow, carried)
+                    && (this.isSelfContained(mixin) || this.hasMembersOf(mixin, mixed.get(type)))) {
                 LOGGER.info("[Hotwire] {} drops {}, which a mod coming on takes the place of", type, mixin);
             } else {
                 found.add(type + " <- " + mixin);
@@ -160,6 +161,39 @@ public final class CarriedMixins {
             if (!own && !isMarked(method.visibleAnnotations, method.invisibleAnnotations, OVERWRITE)
                     && !isMarked(method.visibleAnnotations, method.invisibleAnnotations, SHADOW)
                     && !isInjector(method)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean hasMembersOf(String mixin, byte @Nullable [] mixedNow) {
+        byte[] bytes = this.game.findOriginalBytes(mixin.replace('.', '/'));
+        if (bytes == null || mixedNow == null) {
+            return false;
+        }
+        int skip = ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES;
+        ClassNode node = ClassNodes.read(bytes, skip);
+        ClassNode now = ClassNodes.read(mixedNow, skip);
+        if (!now.interfaces.containsAll(node.interfaces)) {
+            return false;
+        }
+        for (FieldNode field : node.fields) {
+            if ((field.access & Opcodes.ACC_PRIVATE) == 0
+                    && !isMarked(field.visibleAnnotations, field.invisibleAnnotations, SHADOW)
+                    && now.fields.stream().noneMatch(one -> one.name.equals(field.name)
+                            && one.desc.equals(field.desc))) {
+                return false;
+            }
+        }
+        for (MethodNode method : node.methods) {
+            boolean own = (method.access & Opcodes.ACC_PRIVATE) != 0 || method.name.equals("<init>")
+                    || method.name.equals("<clinit>");
+            if (!own && !isMarked(method.visibleAnnotations, method.invisibleAnnotations, OVERWRITE)
+                    && !isMarked(method.visibleAnnotations, method.invisibleAnnotations, SHADOW)
+                    && !isInjector(method)
+                    && now.methods.stream().noneMatch(one -> one.name.equals(method.name)
+                            && one.desc.equals(method.desc))) {
                 return false;
             }
         }
