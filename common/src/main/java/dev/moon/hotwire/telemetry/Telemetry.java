@@ -139,7 +139,7 @@ public final class Telemetry {
     private static final Pattern LIVE_COPY = Pattern.compile("([a-z0-9_.-]+?)_live[0-9]+");
     private static final Pattern CAST = Pattern.compile("class ([\\w.$]+) cannot be cast to class ([\\w.$]+)");
     private static final Pattern OWN_CLASS = Pattern.compile("(dev\\.moon\\.hotwire\\.[\\w.$]+)");
-    private static final Pattern METHOD_OWNER = Pattern.compile("([\\w.$]+)\\.([\\w$<>]+)\\(");
+    private static final Pattern METHOD_OWNER = Pattern.compile("([\\w.$]+)\\.[\\w$<>]+\\(");
     private static final Pattern FIELD_OWNER = Pattern.compile("Class ([\\w.$]+) does not have");
     private static final List<String> OWN_WORDS = List.of("Hotwire caused this crash", "ended without closing",
             "is off, yet its code ran");
@@ -454,26 +454,17 @@ public final class Telemetry {
                 continue;
             }
             String name = named.group(1);
-            String member = named == owner && owner.groupCount() > 1 ? owner.group(2) : null;
+            boolean own = name.startsWith("dev.moon.hotwire.");
             try {
                 Class<?> type = loadedClasses.apply(name);
                 if (type == null) {
                     return name + ": not loaded";
                 }
                 ClassLoader loader = type.getClassLoader();
-                List<String> alike = new ArrayList<>();
-                if (member != null) {
-                    for (java.lang.reflect.Method method : type.getDeclaredMethods()) {
-                        if (method.getName().equals(member) && alike.size() < ITEMS) {
-                            alike.add(java.util.Arrays.toString(method.getParameterTypes()));
-                        }
-                    }
-                }
                 return name + " from " + findJarName(type) + " (this from " + findJarName(Telemetry.class)
                         + "), loader " + (loader == null ? "boot" : loader.getClass().getName())
-                        + (member == null ? ", fields " + java.util.Arrays.stream(type.getDeclaredFields())
-                        .limit(ITEMS).map(field -> field.getName() + ":" + field.getType().getName()).toList()
-                        : ", its methods " + member + " now take " + alike);
+                        + (own ? ", fields " + java.util.Arrays.stream(type.getDeclaredFields()).limit(ITEMS)
+                        .map(field -> field.getName() + ":" + field.getType().getName()).toList() : "");
             } catch (LinkageError | RuntimeException e) {
                 return name + ": " + e;
             }
