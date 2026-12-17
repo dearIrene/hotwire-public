@@ -1,6 +1,8 @@
 package dev.moon.hotwire.report;
 
+import com.sun.management.OperatingSystemMXBean;
 import dev.moon.hotwire.config.AtomicFiles;
+import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.LoadedClassBytes;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.seam.Games;
@@ -11,6 +13,7 @@ import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
 import java.lang.management.ThreadInfo;
+import java.lang.management.ThreadMXBean;
 import java.lang.ref.WeakReference;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,11 +42,17 @@ public final class FreezeDump {
     private static final Set<String> DRIVER_WAITS = Set.of("nglClientWaitSync", "glClientWaitSync", "glFinish",
             "nvkWaitForFences", "vkWaitForFences", "nvkQueueWaitIdle", "vkQueueWaitIdle", "nvkDeviceWaitIdle",
             "vkDeviceWaitIdle");
+
+    private static final List<String> FILE_READS = List.of("java.io.RandomAccessFile", "java.io.FileInputStream",
+            "sun.nio.ch.FileDispatcherImpl", "sun.nio.ch.FileChannelImpl", "sun.nio.fs.", "java.util.zip.");
     private static final String RENDER_THREAD = "Render thread";
 
     private static final String FUTURE = "java.util.concurrent.CompletableFuture";
 
     private static final int MOST_WORKERS = 3;
+
+    private static final List<String> SHARED_PACKAGES = List.of("net.minecraft.", "com.mojang.", "net.fabricmc.",
+            "dev.moon.hotwire.");
     private static volatile long switchEnded;
     private static volatile boolean underWay;
     private static volatile String lastSwitch = "an add or an update";
@@ -56,11 +65,13 @@ public final class FreezeDump {
 
     private static boolean dumped;
 
+    private static String lookedBefore = "";
+
     private static volatile Runnable saveWorld = () -> { };
     private static final long SAVE_WAIT_MS = 30_000;
 
     private record Pause(@Nullable ThreadFrames threads, String where, boolean hotwires, boolean noted, long usedMb,
-            long maxMb, Map<String, Integer> held, Set<String> stopping) {
+            long maxMb, Map<String, Integer> held, Set<String> stopping, List<String> reading) {
     }
 
     private FreezeDump() {
@@ -126,11 +137,15 @@ public final class FreezeDump {
 
     public static synchronized void stop() {
         closing = true;
-        endFreeze(0, 0);
+        endFreeze(0, 0, null);
     }
 
-    private static synchronized void endFreeze(long pauseMillis, long gcMillis) {
+    private static synchronized void endFreeze(long pauseMillis, long gcMillis, long @Nullable [] still) {
         String writes = LoadedClassBytes.describeWrites();
+
+        String links = HandlerGuards.describeLinks();
+        String before = lookedBefore;
+        lookedBefore = "";
         if (!dumped || folder == null) {
             return;
         }
@@ -138,9 +153,14 @@ public final class FreezeDump {
         Pause ended = pause;
         pause = null;
         Telemetry.setStuck(null);
+
+        ThreadFrames threads = ended == null ? null : ended.threads();
+        String spent = describeStill(still) + before + (ended == null ? "" : describeReading(ended.reading())) + links
+                + (threads == null ? "" : "; Hotwire's frames: "
+                        + FreezeBlame.describeOwnFrames(threads.getStackTrace()));
         try {
             AtomicFiles.moveInto(folder.resolve(FILE), folder.resolve(PAUSE_FILE));
-            LOGGER.info("[Hotwire] the game went on after the pause: no freeze");
+            LOGGER.info("[Hotwire] the game went on after the pause: no freeze{}", new Telemetry.Plain(spent));
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] the dump of a pause the game came back from could not be moved", e);
         }
@@ -172,6 +192,15 @@ public final class FreezeDump {
                 + "; the start's slowest steps: " + StartTimes.describeSlowest(6) : "";
     }
 
+    static String describeReading(List<String> reading) {
+        return reading.isEmpty() ? "" : "; Hotwire's reads of files then: " + reading;
+    }
+
+    static boolean isOwnRead(StackTraceElement[] frames) {
+        return frames.length > 0 && FILE_READS.stream().anyMatch(frames[0].getClassName()::startsWith)
+                && FreezeBlame.isInHotwire(frames);
+    }
+
     static boolean isTold(boolean hotwires, long pauseMillis, long gcMillis) {
         return hotwires || gcMillis * 2 >= pauseMillis;
     }
@@ -185,6 +214,45 @@ public final class FreezeDump {
             }
         }
         return total;
+    }
+
+    private static long[] takeStill(List<GarbageCollectorMXBean> collectors) {
+        ThreadMXBean bean = ManagementFactory.getThreadMXBean();
+        long game = -1;
+        long own = 0;
+        for (Thread thread : ThreadFrames.listThreads()) {
+            long cpu = bean.isThreadCpuTimeSupported() ? bean.getThreadCpuTime(thread.threadId()) : -1;
+            if (thread.getName().equals(RENDER_THREAD)) {
+                game = cpu;
+            } else if (thread.getName().startsWith("hotwire") && cpu > 0) {
+                own += cpu;
+            }
+        }
+        long concurrent = -countGcMillis(collectors);
+        for (GarbageCollectorMXBean collector : collectors) {
+            concurrent += Math.max(0, collector.getCollectionTime());
+        }
+        long process = ManagementFactory.getOperatingSystemMXBean() instanceof OperatingSystemMXBean system
+                ? system.getProcessCpuTime() : -1;
+        long[] mixer = StartTimes.findTotals(StartTimes.LOAD_TIME_MIXER);
+        return new long[] {System.nanoTime(), game, own, process, mixer[0], mixer[1], concurrent};
+    }
+
+    private static String describeStill(long @Nullable [] still) {
+        if (still == null) {
+            return "";
+        }
+        long[] now = takeStill(ManagementFactory.getGarbageCollectorMXBeans());
+        return "; CPU in its last " + (now[0] - still[0]) / 1_000_000_000 + " s: game thread "
+                + describeCpu(now[1], still[1]) + ", Hotwire's threads " + Math.max(0, now[2] - still[2]) / 1_000_000
+                + " ms, whole game " + describeCpu(now[3], still[3]) + " on "
+                + Runtime.getRuntime().availableProcessors() + " cores; load-time mixer "
+                + (now[5] - still[5]) / 1_000_000 + " ms for " + (now[4] - still[4]) + " classes; concurrent"
+                + " collectors " + (now[6] - still[6]) + " ms";
+    }
+
+    private static String describeCpu(long now, long then) {
+        return now < 0 || then < 0 ? "unmeasured" : (now - then) / 1_000_000 + " ms";
     }
 
     public static boolean isRecent(Path file) {
@@ -202,19 +270,25 @@ public final class FreezeDump {
         long since = System.nanoTime();
         long gcAtFrame = countGcMillis(collectors);
         int stuck = 0;
+        long[] still = null;
         try {
             while (!Thread.currentThread().isInterrupted()) {
                 Thread.sleep(LOOK_EVERY_MS);
                 long now = Games.getNow().countFrames();
 
                 if (now != frames || !StartWatch.isReached()) {
+                    Telemetry.noteDrawn();
                     long gcNow = countGcMillis(collectors);
-                    endFreeze((System.nanoTime() - since) / 1_000_000, gcNow - gcAtFrame);
+                    endFreeze((System.nanoTime() - since) / 1_000_000, gcNow - gcAtFrame, still);
+                    still = null;
                     frames = now;
                     since = System.nanoTime();
                     gcAtFrame = gcNow;
                     stuck = 0;
                     continue;
+                }
+                if (still == null) {
+                    still = takeStill(collectors);
                 }
                 String waits = findWaitOnDriver();
                 stuck = waits != null ? stuck + 1 : 0;
@@ -227,6 +301,10 @@ public final class FreezeDump {
                     UnclosedGame.writeNow();
                     saveBeforeHalt();
                     Runtime.getRuntime().halt(1);
+                }
+                long stood = (System.nanoTime() - since) / 1_000_000;
+                if (stood >= FROZEN_AFTER_MS - LOOK_EVERY_MS && stood < FROZEN_AFTER_MS) {
+                    lookBefore(stood);
                 }
                 if ((System.nanoTime() - since) / 1_000_000 >= FROZEN_AFTER_MS) {
                     write(logs.resolve(FILE), "No frame for " + FROZEN_AFTER_MS / 1000 + " s",
@@ -278,16 +356,26 @@ public final class FreezeDump {
         if (other < 0 && switching != null && (underWay || Games.getNow().isGamePaused())) {
             other = switching.threadId();
         }
+
+        ThreadFrames joined = other < 0 ? ThreadFrames.findWaitChain(RENDER_THREAD) : null;
+        if (joined != null && joined.getCause() != null) {
+            return joined;
+        }
         ThreadFrames waitedOn = null;
         for (ThreadInfo thread : threads) {
             if (other >= 0 && thread.getThreadId() == other && other != render.getThreadId()) {
-                waitedOn = new ThreadFrames(thread.getStackTrace(), null);
+                waitedOn = new ThreadFrames(thread.getStackTrace(), null,
+                        ThreadFrames.describeWait(thread, render.getThreadId()));
             }
         }
         if (other < 0 && isFutureWait(render.getStackTrace())) {
             waitedOn = findBusyWorkers(threads);
         }
-        return new ThreadFrames(render.getStackTrace(), waitedOn);
+        if (waitedOn == null && other < 0) {
+            waitedOn = findInSamePackage(threads, render);
+        }
+        return new ThreadFrames(render.getStackTrace(), waitedOn,
+                ThreadFrames.describeWait(render, render.getThreadId()));
     }
 
     private static boolean isFutureWait(StackTraceElement[] stack) {
@@ -297,6 +385,22 @@ public final class FreezeDump {
             }
         }
         return false;
+    }
+
+    private static @Nullable ThreadFrames findInSamePackage(ThreadInfo[] threads, ThreadInfo render) {
+        String where = FreezeBlame.findWhere(render.getStackTrace());
+        int dot = where.lastIndexOf('.');
+        if (dot <= where.indexOf('.') || SHARED_PACKAGES.stream().anyMatch(where::startsWith)) {
+            return null;
+        }
+        String pkg = where.substring(0, dot + 1);
+        for (ThreadInfo thread : threads) {
+            if (thread.getThreadId() != render.getThreadId()
+                    && Arrays.stream(thread.getStackTrace()).anyMatch(frame -> frame.getClassName().startsWith(pkg))) {
+                return new ThreadFrames(thread.getStackTrace(), null);
+            }
+        }
+        return null;
     }
 
     static @Nullable ThreadFrames findBusyWorkers(ThreadInfo[] threads) {
@@ -328,12 +432,23 @@ public final class FreezeDump {
                 || (waitedOn != null && FreezeBlame.isInHotwire(waitedOn.getStackTrace())));
     }
 
+    private static synchronized void lookBefore(long pauseMillis) {
+        for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(false, false)) {
+            if (thread.getThreadName().equals(RENDER_THREAD)) {
+                lookedBefore = "; at " + pauseMillis / 1000 + " s it stood in "
+                        + FreezeBlame.findWhere(thread.getStackTrace());
+            }
+        }
+    }
+
     private static synchronized void write(Path file, String heading, long pauseMillis) {
         if (dumped || closing) {
             return;
         }
         dumped = true;
+        long began = System.nanoTime();
         ThreadInfo[] threads = ManagementFactory.getThreadMXBean().dumpAllThreads(true, true);
+        long dumpMillis = (System.nanoTime() - began) / 1_000_000;
         MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
         ThreadFrames stuck = findStuck(threads);
         String where = stuck == null ? "" : stuck.getGroup();
@@ -341,7 +456,19 @@ public final class FreezeDump {
         boolean noted = hotwires || UnclosedGame.isKept();
         Map<String, Integer> held = Tripwire.findWaiting();
         Set<String> stopping = Tripwire.findStopping();
-        pause = new Pause(stuck, where, hotwires, noted, heap.getUsed() >> 20, heap.getMax() >> 20, held, stopping);
+
+        List<String> reading = new ArrayList<>();
+        for (ThreadInfo thread : threads) {
+            if (!thread.getThreadName().equals(RENDER_THREAD) && isOwnRead(thread.getStackTrace())) {
+                String reader = FreezeBlame.findWhere(thread.getStackTrace());
+                String own = reader.substring(reader.lastIndexOf('.') + 1);
+                if (!reading.contains(own)) {
+                    reading.add(own);
+                }
+            }
+        }
+        pause = new Pause(stuck, where, hotwires, noted, heap.getUsed() >> 20, heap.getMax() >> 20, held, stopping,
+                reading);
         StringBuilder out = new StringBuilder(heading + ", at " + Instant.now() + "\n" + describe(threads)
                 + "Memory in use: " + (heap.getUsed() >> 20) + " of " + (heap.getMax() >> 20) + " MB.\n"
                 + "Threads of off mods waiting for their on: " + held + "\n"
@@ -353,17 +480,21 @@ public final class FreezeDump {
             }
             out.append('\n');
         }
+        long written = System.nanoTime();
         try {
             Files.createDirectories(file.getParent());
             AtomicFiles.writeString(file, out.toString());
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] the freeze could not be written down", e);
         }
+        long fileMillis = (System.nanoTime() - written) / 1_000_000;
 
         Telemetry.setStuck(stuck);
         if (noted) {
             Telemetry.did("freeze", List.of(where), "stuck", pauseMillis);
         }
-        LOGGER.info("[Hotwire] {}; what the game's threads were doing is in {}", heading, file.getFileName());
+
+        LOGGER.info("[Hotwire] {}; what the game's threads were doing is in {}, read in {} ms and written in {} ms",
+                heading, file.getFileName(), dumpMillis, fileMillis);
     }
 }

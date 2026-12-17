@@ -1,5 +1,6 @@
 package dev.moon.hotwire.add;
 
+import dev.moon.hotwire.telemetry.Telemetry;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -38,9 +39,12 @@ public final class NativeLibraries {
             List<String> natives = zip.stream().filter(entry -> !entry.isDirectory()).map(ZipEntry::getName)
                     .filter(name -> endings.stream().anyMatch(name.toLowerCase(Locale.ROOT)::endsWith)).toList();
             if (!natives.isEmpty()) {
+                long found = natives.stream().map(game::getResource).filter(Objects::nonNull).count();
                 LOGGER.info("[Hotwire] {} carries {} native files for this system; the game's loader finds {} of"
-                        + " them", jar.getFileName().toString(), natives.size(),
-                        natives.stream().map(game::getResource).filter(Objects::nonNull).count());
+                        + " them", jar.getFileName().toString(), natives.size(), found);
+
+                Telemetry.noteNatives(jar.getFileName() + ": " + natives.size() + " native files for this system, "
+                        + found + " found by the game's loader, on " + System.getProperty("os.arch", "?"));
             }
         } catch (IOException e) {
         }

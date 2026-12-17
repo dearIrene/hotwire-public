@@ -137,6 +137,11 @@ public final class HandlerGuards {
             "blockcolor", "quad", "mesh", "terrain", "fluidrender", "section", "blockstatemodel", "light");
     private static final Object LOCK = new Object();
 
+    private static final AtomicLong LINKS = new AtomicLong();
+    private static final AtomicLong LINK_NANOS = new AtomicLong();
+    private static final AtomicLong STAND_IN_NANOS = new AtomicLong();
+    private static final AtomicLong SLOWEST_LINK = new AtomicLong();
+
     static volatile Set<String> neverSwitched = Set.of();
 
     private static volatile Set<String> neverSwitchedMixins = Set.of();
@@ -731,11 +736,13 @@ public final class HandlerGuards {
 
     private static CallSite link(MethodHandles.Lookup caller, String name, MethodType type, String mixin,
             int isStatic, StandInCall standIns, boolean saving) throws ReflectiveOperationException {
+        long began = System.nanoTime();
         Class<?> owner = caller.lookupClass();
         MethodHandle handler = isStatic == STATIC ? caller.findStatic(owner, name, type)
                 : isStatic == VIRTUAL ? caller.findVirtual(owner, name, type.dropParameterTypes(0, 1))
                         : caller.findSpecial(owner, name, type.dropParameterTypes(0, 1), owner);
         MethodHandle standIn;
+        long making = System.nanoTime();
         try {
             standIn = standIns.make();
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -744,6 +751,7 @@ public final class HandlerGuards {
             markUnflippable(Type.getInternalName(owner), mixin, "stand-in failed to link");
             standIn = MethodHandles.empty(type);
         }
+        STAND_IN_NANOS.addAndGet(System.nanoTime() - making);
         if (saving) {
             standIn = SaveHooks.wrap(handler, standIn, mixin);
         }
@@ -751,8 +759,22 @@ public final class HandlerGuards {
             MutableCallSite site = new MutableCallSite(OFF.contains(mixin) ? standIn : handler);
             GUARDS.computeIfAbsent(mixin, m -> new WeakHashMap<>()).put(site, new Guard(handler, standIn,
                     isOfChunks(mixin, owner.getName())));
+            long took = System.nanoTime() - began;
+            LINKS.incrementAndGet();
+            LINK_NANOS.addAndGet(took);
+            SLOWEST_LINK.accumulateAndGet(took, Math::max);
             return site;
         }
+    }
+
+    public static String describeLinks() {
+        long links = LINKS.getAndSet(0);
+        long nanos = LINK_NANOS.getAndSet(0);
+        long standIns = STAND_IN_NANOS.getAndSet(0);
+        long slowest = SLOWEST_LINK.getAndSet(0);
+        return links == 0 ? "" : "; handler sites linked in the pause: " + links + ", " + nanos / 1_000_000
+                + " ms in all, " + standIns / 1_000_000 + " ms of it their stand-ins, the slowest "
+                + slowest / 1_000_000 + " ms";
     }
 
     public static int setOff(Set<String> mixins, boolean off) {

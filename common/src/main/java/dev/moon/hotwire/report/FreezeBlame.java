@@ -1,5 +1,6 @@
 package dev.moon.hotwire.report;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -19,6 +20,8 @@ public final class FreezeBlame {
             "org.objectweb.asm.", "org.spongepowered.", "net.fabricmc.loader.");
 
     private static final List<String> HOTWIRE_ON_BEHALF = List.of(".rebuild.TransformerChain", ".harness.");
+
+    private static final int OWN_FRAMES = 4;
 
     private FreezeBlame() {
     }
@@ -65,6 +68,23 @@ public final class FreezeBlame {
 
     public static boolean isInHotwire(StackTraceElement[] stack) {
         return findWhere(stack).startsWith(HOTWIRE);
+    }
+
+    static String describeOwnFrames(StackTraceElement[] stack) {
+        List<String> own = new ArrayList<>();
+        for (StackTraceElement frame : stack) {
+            String name = frame.getClassName();
+            if (!name.startsWith(HOTWIRE)) {
+                continue;
+            }
+            int hidden = name.indexOf("/0x");
+            String where = name.substring(HOTWIRE.length(), hidden < 0 ? name.length() : hidden) + "."
+                    + frame.getMethodName();
+            if (!own.contains(where) && own.size() < OWN_FRAMES) {
+                own.add(where);
+            }
+        }
+        return own.isEmpty() ? "none" : String.join(" < ", own);
     }
 
     static boolean isSwitchUnderWay(String journal) {

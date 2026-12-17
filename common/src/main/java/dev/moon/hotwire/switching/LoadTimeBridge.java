@@ -90,7 +90,7 @@ final class LoadTimeBridge implements ClassFileTransformer {
             return null;
         } finally {
             MIXING.get().remove(className);
-            StartTimes.add("load-time mixer, per class", began);
+            StartTimes.add(StartTimes.LOAD_TIME_MIXER, began);
         }
     }
 

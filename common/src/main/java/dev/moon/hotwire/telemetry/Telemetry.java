@@ -1,5 +1,6 @@
 package dev.moon.hotwire.telemetry;
 
+import dev.moon.hotwire.report.GameReports;
 import dev.moon.hotwire.report.ThreadFrames;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -18,6 +19,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,6 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
@@ -40,12 +43,17 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AnnotationNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodNode;
 
 public final class Telemetry {
     static final int SESSION_CAP = 20;
     private static final int FRAMES = 30;
 
     private static final int OUTERMOST = 10;
+
+    private static final int CYCLE = 16;
     private static final int CAUSES = 4;
     private static final int MODS = 8;
     private static final int DID = 30;
@@ -145,6 +153,9 @@ public final class Telemetry {
     private static final Deque<String> GRAPHICS_SAID = new ArrayDeque<>();
     private static final int GRAPHICS_LINES = 4;
 
+    private static final Deque<String> NATIVES = new ArrayDeque<>();
+    private static final int NATIVE_LINES = 4;
+
     private static final Map<String, Count> COUNTS = new ConcurrentHashMap<>();
 
     private static final Set<String> CHANGED = ConcurrentHashMap.newKeySet();
@@ -159,11 +170,17 @@ public final class Telemetry {
     private static final Pattern OWN_CLASS = Pattern.compile("(dev\\.moon\\.hotwire\\.[\\w.$]+)");
     private static final Pattern METHOD_OWNER = Pattern.compile("([\\w.$]+)\\.([\\w$<>]+)\\(");
     private static final Pattern FIELD_OWNER = Pattern.compile("Class ([\\w.$]+) does not have");
+    private static final String MIXIN_MERGED = "Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;";
     private static final List<String> OWN_WORDS = List.of("Hotwire caused this crash", "ended without closing",
             "is off, yet its code ran");
 
     private static volatile long lastEndNanos;
     private static final long AFTER_CHANGE = 60_000_000_000L;
+
+    private record Caught(String what, long nanos, LongSupplier framesSince) {
+    }
+
+    private static volatile @Nullable Caught caught;
 
     private static final int DUMP_TOP = 15;
 
@@ -175,6 +192,8 @@ public final class Telemetry {
             "^(?:handler|wrapOperation|wrapWithCondition|wrapMethod|modify\\w*|redirect|localvar)\\$[a-z0-9]+\\$hotwire\\$");
 
     private static volatile @Nullable Throwable stuck;
+
+    private static volatile long drawnNanos;
     private static final AtomicInteger MADE = new AtomicInteger();
     private static volatile @Nullable Setup setup;
 
@@ -196,6 +215,10 @@ public final class Telemetry {
     public static void setStuck(@Nullable Throwable threads) {
         stuck = threads;
         UnclosedGame.touch();
+    }
+
+    public static void noteDrawn() {
+        drawnNanos = System.nanoTime();
     }
 
     public static void setLoadedClasses(Function<String, @Nullable Class<?>> lookup) {
@@ -303,6 +326,17 @@ public final class Telemetry {
                 during != null ? 0 : Math.max(since, 0));
     }
 
+    public static void noteCaught(String mod, Object site, Throwable thrown, LongSupplier framesSince) {
+        Throwable root = thrown;
+        for (int deep = 0; deep < 16 && root.getCause() != null; deep++) {
+            root = root.getCause();
+        }
+        StackTraceElement[] frames = root.getStackTrace();
+        String from = frames.length == 0 ? "" : " in " + frames[0].getClassName() + "." + frames[0].getMethodName();
+        caught = new Caught(mod + " at " + site + ": " + root.getClass().getName() + from, System.nanoTime(),
+                framesSince);
+    }
+
     public static void noteGraphicsWords(String words) {
         if (setup == null) {
             return;
@@ -312,6 +346,18 @@ public final class Telemetry {
                 GRAPHICS_SAID.removeFirst();
             }
             GRAPHICS_SAID.addLast(words.length() > 400 ? words.substring(0, 400) : words);
+        }
+    }
+
+    public static void noteNatives(String said) {
+        if (setup == null) {
+            return;
+        }
+        synchronized (NATIVES) {
+            if (NATIVES.size() == NATIVE_LINES) {
+                NATIVES.removeFirst();
+            }
+            NATIVES.addLast(said);
         }
     }
 
@@ -395,7 +441,8 @@ public final class Telemetry {
                 && !(thrown instanceof UnsatisfiedLinkError) && !(thrown instanceof ExceptionInInitializerError))
                 || (thrown instanceof NullPointerException && message != null && isJvmNull(message))
                 || (isMixins(thrown) && message != null && !FOLDER.matcher(message).find())
-                || (message != null && isGames(thrown) && isConstantOfFrames(message, thrown.getStackTrace()));
+                || (message != null && isGames(thrown) && isConstantOfFrames(message, thrown.getStackTrace()))
+                || thrown instanceof ThreadFrames;
         return jvms && message != null ? new Plain(LOADER_ADDRESS.matcher(message).replaceAll("'")) : message;
     }
 
@@ -518,6 +565,24 @@ public final class Telemetry {
         return changed + ", declares " + member + " " + declared;
     }
 
+    static @Nullable String describeChangedFrames(@Nullable Throwable thrown) {
+        if (!(thrown instanceof ThreadFrames)) {
+            return null;
+        }
+        Set<String> found = new LinkedHashSet<>();
+        for (Throwable at = thrown; at != null && found.size() < ITEMS; at = at.getCause()) {
+            for (StackTraceElement frame : at.getStackTrace()) {
+                String type = frame.getClassName();
+
+                if (GameReports.isRebuilt(type) || !asLaunched.test(type.replace('.', '/'))) {
+                    GameReports.LastRebuild last = GameReports.findLastRebuild(type);
+                    found.add(last == null ? type : type + " " + last.ids());
+                }
+            }
+        }
+        return found.isEmpty() ? "none" : String.join(", ", found);
+    }
+
     static @Nullable String describeCast(@Nullable Throwable thrown) {
         for (Throwable at = thrown; at != null; at = at.getCause()) {
             Matcher cast = at instanceof ClassCastException ? CAST.matcher(String.valueOf(at.getMessage())) : null;
@@ -557,10 +622,36 @@ public final class Telemetry {
             String type = frame.getClassName();
             if (!type.startsWith("java.") && !type.startsWith("jdk.") && !type.startsWith("sun.")) {
                 Class<?> caller = loadedClasses.apply(type);
-                return ", called from " + type + (caller == null ? "" : " in " + findJarName(caller));
+                return ", called from " + type + (caller == null ? "" : " in " + findJarName(caller) + ", "
+                        + (asLaunched.test(type.replace('.', '/')) ? "as launched" : "changed by Hotwire")
+                        + findMergedFrom(caller, frame.getMethodName()));
             }
         }
         return "";
+    }
+
+    private static String findMergedFrom(Class<?> type, String method) {
+        byte[] bytes = runningBytes.apply(type);
+        if (bytes == null) {
+            return "";
+        }
+        ClassNode node = new ClassNode();
+        new ClassReader(bytes).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        List<String> mixins = new ArrayList<>();
+        for (MethodNode one : node.methods) {
+            if (!one.name.equals(method) || one.visibleAnnotations == null) {
+                continue;
+            }
+            for (AnnotationNode mark : one.visibleAnnotations) {
+                List<Object> values = mark.desc.equals(MIXIN_MERGED) && mark.values != null ? mark.values : List.of();
+                for (int at = 0; at + 1 < values.size(); at += 2) {
+                    if ("mixin".equals(values.get(at))) {
+                        mixins.add(String.valueOf(values.get(at + 1)));
+                    }
+                }
+            }
+        }
+        return mixins.isEmpty() ? "" : ", its " + method + " merged from " + mixins;
     }
 
     private static String findJarName(Class<?> type) {
@@ -882,12 +973,33 @@ public final class Telemetry {
         json.append(",\"memory\":");
         quote(json, describeMemory());
 
+        Caught caughtNow = caught;
+        long caughtAgo = caughtNow == null ? AFTER_CHANGE : System.nanoTime() - caughtNow.nanos();
+        if (caughtNow != null && caughtAgo < AFTER_CHANGE) {
+            String drawn;
+            try {
+                drawn = caughtNow.framesSince().getAsLong() + " frames drawn since";
+            } catch (RuntimeException | LinkageError e) {
+                drawn = "the frames since unread";
+            }
+            json.append(",\"caught\":");
+            quote(json, caughtNow.what() + ", " + caughtAgo / 1_000_000 + " ms ago, " + drawn);
+        }
+
         json.append(",\"place\":\"").append(dev.moon.hotwire.report.ActionJournal.get().findPlace().name())
                 .append('"');
+
+        long drewAt = drawnNanos;
+        json.append(",\"drawn\":").append(drewAt == 0 ? -1 : (System.nanoTime() - drewAt) / 1_000_000_000L);
         String own = describeOwnClass(thrown);
         if (own != null) {
             json.append(",\"link_class\":");
             quote(json, own);
+        }
+        String changed = describeChangedFrames(thrown);
+        if (changed != null) {
+            json.append(",\"changed_frames\":");
+            quote(json, changed);
         }
         String cast = describeCast(thrown);
         if (cast != null) {
@@ -898,6 +1010,14 @@ public final class Telemetry {
         if (!reloads.isEmpty()) {
             json.append(",\"add_reloads\":");
             writeList(json, reloads);
+        }
+        List<String> natives;
+        synchronized (NATIVES) {
+            natives = new ArrayList<>(NATIVES);
+        }
+        if (!natives.isEmpty()) {
+            json.append(",\"add_natives\":");
+            writeList(json, natives);
         }
         List<String> trail = new ArrayList<>();
         synchronized (SAID) {
@@ -970,6 +1090,10 @@ public final class Telemetry {
             json.append(",\"stacktrace\":{\"frames\":[");
             StackTraceElement[] frames = chain.get(cause).getStackTrace();
 
+            if (chain.get(cause) instanceof ThreadFrames) {
+                frames = dropRepeats(frames);
+            }
+
             int kept = Math.min(frames.length, FRAMES);
             int top = frames.length > FRAMES ? FRAMES - OUTERMOST : kept;
             for (int at = kept - 1; at >= 0; at--) {
@@ -982,6 +1106,36 @@ public final class Telemetry {
             }
             json.append(cause == 0 ? "]}}" : "]}},");
         }
+    }
+
+    static StackTraceElement[] dropRepeats(StackTraceElement[] frames) {
+        List<StackTraceElement> kept = new ArrayList<>();
+        int at = 0;
+        while (at < frames.length) {
+            int run = findRepeat(frames, at);
+            if (run > 0) {
+                at += run;
+            } else {
+                kept.add(frames[at++]);
+            }
+        }
+        return kept.toArray(StackTraceElement[]::new);
+    }
+
+    private static int findRepeat(StackTraceElement[] frames, int at) {
+        for (int length = 1; length <= Math.min(CYCLE, at) && at + length <= frames.length; length++) {
+            boolean same = true;
+            for (int one = 0; one < length && same; one++) {
+                StackTraceElement now = frames[at + one];
+                StackTraceElement above = frames[at - length + one];
+                same = now.getClassName().equals(above.getClassName())
+                        && now.getMethodName().equals(above.getMethodName());
+            }
+            if (same) {
+                return length;
+            }
+        }
+        return 0;
     }
 
     static void writeList(StringBuilder json, List<String> items) {
@@ -1025,6 +1179,7 @@ public final class Telemetry {
         CHANGED.clear();
         lastEndNanos = 0;
         stuck = null;
+        caught = null;
         setup = null;
     }
 }

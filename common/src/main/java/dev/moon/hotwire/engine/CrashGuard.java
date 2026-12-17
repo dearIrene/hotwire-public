@@ -2,6 +2,8 @@ package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.dev.DevSession;
+import dev.moon.hotwire.redefine.AccessBridge;
+import dev.moon.hotwire.redefine.Linker;
 import dev.moon.hotwire.registration.CallerOwner;
 import dev.moon.hotwire.registration.MergedMembers;
 import dev.moon.hotwire.registration.Owners;
@@ -76,6 +78,12 @@ public final class CrashGuard {
                 || ActionJournal.get().isChangeUnderWay() || DataPackFaults.isFaulted(id)
                 || (antiCrash.getAsBoolean() && !isKept(mod -> hasWorldContent(runner, mod), id, contentKept))),
                 caught -> {
+            if (caught.thrown() instanceof IllegalAccessError denied
+                    && !(ActionJournal.get().isChangeUnderWay() && duringChange.contains(caught.mod()))) {
+                LOGGER.info("[Hotwire] what the access bridge holds of what {} could not reach: {}", caught.mod(),
+                        new Telemetry.Plain(AccessBridge.describeHeld(denied.getMessage(), Linker.getOpenings())));
+            }
+
             if (unapplied.dropFrom(caught.thrown())) {
                 LOGGER.info("[Hotwire] {}'s mixin that could not apply is out of the game's Mixin, so the class it"
                         + " broke loads without it", caught.mod());
@@ -123,6 +131,12 @@ public final class CrashGuard {
             }
             String why = name + " threw at " + caught.site() + ": " + caught.thrown();
             lastCaughtAt = System.nanoTime();
+
+            if (Games.isStarted()) {
+                long framesAt = Games.getNow().countFrames();
+                Telemetry.noteCaught(caught.mod(), caught.site(), caught.thrown(),
+                        () -> Games.getNow().countFrames() - framesAt);
+            }
             if (!switching.isOn(caught.mod())) {
                 tasks.submit("report of " + caught.mod() + "'s crash", () -> writeReport.apply(
                         Lang.get("hotwire.report.file.mod_crash", name), why), where -> {

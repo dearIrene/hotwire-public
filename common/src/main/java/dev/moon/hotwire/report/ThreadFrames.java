@@ -22,9 +22,19 @@ public final class ThreadFrames extends Throwable implements Telemetry.Grouped {
     private final String group;
 
     ThreadFrames(StackTraceElement[] frames, @Nullable ThreadFrames waitedOn) {
-        super(null, waitedOn, false, true);
+        this(frames, waitedOn, null);
+    }
+
+    ThreadFrames(StackTraceElement[] frames, @Nullable ThreadFrames waitedOn, @Nullable String state) {
+        super(state, waitedOn, false, true);
         this.setStackTrace(frames);
         this.group = FreezeBlame.findWhere(frames);
+    }
+
+    static String describeWait(ThreadInfo thread, long gameThread) {
+        LockInfo lock = thread.getLockInfo();
+        return thread.getThreadState() + (lock == null ? "" : " on " + lock.getClassName()
+                + (thread.getLockOwnerId() == gameThread ? " held by the game's thread" : ""));
     }
 
     public static ThreadFrames fromLines(List<String> lines) {

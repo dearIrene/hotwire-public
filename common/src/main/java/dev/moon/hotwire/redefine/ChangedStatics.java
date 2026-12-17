@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -38,6 +39,7 @@ import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TypeInsnNode;
+import org.objectweb.asm.tree.VarInsnNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,6 +50,9 @@ final class ChangedStatics {
     private static final String FRESH_PREFIX = "hotwire$freshStatic$";
 
     private static final String INNER_PREFIX = "hotwire$innerStatic$";
+
+    private static final Map<String, String> SLICES = new ConcurrentHashMap<>();
+    private static final int SLICE_SAID = 300;
 
     private static final Pattern MERGED = Pattern.compile("^[A-Za-z]+\\$(?!lambda\\$)[a-z]{3}[0-9a-f]{3}\\$");
 
@@ -88,6 +93,7 @@ final class ChangedStatics {
             if (!(store instanceof FieldInsnNode put) || put.getOpcode() != Opcodes.PUTSTATIC) {
                 return;
             }
+            SLICES.put(now.name + "." + put.name, describeSlice("init", now, null, slice));
             addInner(now, put, slice);
             slice.set(store, new InsnNode(Type.getType(put.desc).getOpcode(Opcodes.IRETURN)));
             MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC,
@@ -175,6 +181,8 @@ final class ChangedStatics {
             if (!(store instanceof FieldInsnNode put) || put.getOpcode() != Opcodes.PUTSTATIC) {
                 return;
             }
+            SLICES.put(now.name + "." + put.name, describeSlice(dropped ? "off" : "on", now, dropped ? has : lacks,
+                    slice));
             addInner(now, put, slice);
             slice.set(store, new InsnNode(Type.getType(put.desc).getOpcode(Opcodes.IRETURN)));
             MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC,
@@ -407,12 +415,39 @@ final class ChangedStatics {
                         entry.getKey(), Modifier.isFinal(field.getModifiers()) ? " (a final)" : "");
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 failed++;
+
+                LOGGER.info("[Hotwire] {}.{} was sliced as (made at, MixinExtras bridges in the mix and as it ran, then"
+                        + " each instruction's opcode, a local's number or a call's argument count after a dot, a"
+                        + " call's name or mod): {}", type.getName(), entry.getKey(),
+                        SLICES.get(Type.getInternalName(type) + "." + entry.getKey()));
                 LOGGER.error("[Hotwire] {}.{} could not be made again by its new setup", type.getName(),
                         entry.getKey(), e);
             }
         }
         ReplacedStatics.swap(replaced);
         return failed;
+    }
+
+    private static String describeSlice(String at, ClassNode now, @Nullable ClassNode ran, InsnList slice) {
+        StringBuilder out = new StringBuilder();
+        for (AbstractInsnNode insn : slice) {
+            int opcode = insn.getOpcode();
+            if (insn instanceof VarInsnNode local) {
+                out.append(' ').append(opcode).append('.').append(local.var);
+            } else if (insn instanceof MethodInsnNode call) {
+                String mod = HandlerGuards.findModInHandlerName(call.name);
+                out.append(' ').append(opcode).append('.').append(Type.getArgumentTypes(call.desc).length).append(' ')
+                        .append(mod != null ? mod : call.name);
+            } else if (opcode >= 0) {
+                out.append(' ').append(opcode);
+            }
+        }
+        String ops = out.length() <= SLICE_SAID ? out.toString() : " …" + out.substring(out.length() - SLICE_SAID);
+        return at + ' ' + countBridges(now) + ' ' + (ran == null ? -1 : countBridges(ran)) + ops;
+    }
+
+    private static long countBridges(ClassNode node) {
+        return node.methods.stream().filter(method -> method.name.startsWith("mixinextras$bridge$")).count();
     }
 
     static @Nullable Field findField(Class<?> type, String name) {

@@ -204,6 +204,7 @@ public final class SidecarReflection {
         Class<?> holder = FieldHolders.findHolderClassOf(type);
         if (holder != null) {
             all.addAll(Arrays.asList(holder.getDeclaredFields()));
+            tellMovedFieldsRead(type, holder);
         }
         return all.toArray(Field[]::new);
     }
@@ -214,9 +215,17 @@ public final class SidecarReflection {
             Class<?> holder = FieldHolders.findHolderClassOf(at);
             if (holder != null) {
                 all.addAll(Arrays.asList(holder.getDeclaredFields()));
+                tellMovedFieldsRead(at, holder);
             }
         }
         return all.toArray(Field[]::new);
+    }
+
+    private static void tellMovedFieldsRead(Class<?> type, Class<?> holder) {
+        if (TOLD.add(type.getName())) {
+            LOGGER.info("[Hotwire] {} was read for its fields, {} of them moved out by a switch", type.getName(),
+                    holder.getDeclaredFields().length);
+        }
     }
 
     public static @Nullable Object get(Field field, @Nullable Object receiver) throws IllegalAccessException {

@@ -28,6 +28,8 @@ public final class StartTimes {
     private static final List<String> ORDER = new CopyOnWriteArrayList<>();
     private static final long MS = 1_000_000;
 
+    public static final String LOAD_TIME_MIXER = "load-time mixer, per class";
+
     private StartTimes() {
     }
 
@@ -75,6 +77,11 @@ public final class StartTimes {
                 .limit(count).map(entry -> entry.getKey() + " " + entry.getValue().nanos().sum() / MS + " ms, "
                         + entry.getValue().runs().sum() + " runs")
                 .collect(java.util.stream.Collectors.joining("; "));
+    }
+
+    public static long[] findTotals(String step) {
+        Step made = STEPS.get(step);
+        return made == null ? new long[2] : new long[] {made.runs().sum(), made.nanos().sum()};
     }
 
     public static boolean hasMark(String moment) {

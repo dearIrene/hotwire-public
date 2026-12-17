@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -96,6 +97,23 @@ public final class AccessBridge {
 
     public static boolean isAccessor(String internalName) {
         return internalName.endsWith(ACCESSOR);
+    }
+
+    private static final java.util.regex.Pattern WORDS = java.util.regex.Pattern.compile("[\\s(),']+");
+
+    public static String describeHeld(@Nullable String message, WidenerUses.Openings openings) {
+        Map<String, String> held = new LinkedHashMap<>();
+        for (String word : WORDS.split(String.valueOf(message), -1)) {
+            if (word.indexOf('.') > 0 && word.matches("[\\w$.]+")) {
+                String name = word.replace('.', '/');
+                String member = name.replaceFirst("/([^/]*)$", ".$1");
+                held.putIfAbsent(word, openings.classes().contains(name) ? "opened"
+                        : ownsMember(openings, name) ? "a member opened"
+                        : openings.members().stream().anyMatch(one -> one.startsWith(member)) ? "opened as a member"
+                        : "shut");
+            }
+        }
+        return openings.classes().size() + " classes and " + openings.members().size() + " members opened; " + held;
     }
 
     static byte[] buildAccessor(String opened) {
