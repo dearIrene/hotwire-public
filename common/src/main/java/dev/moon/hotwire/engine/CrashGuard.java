@@ -36,6 +36,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -153,11 +154,11 @@ public final class CrashGuard {
                                     }),
                                     reopened -> finish(made[0], caught.mod(), name, reopened.result(), why,
                                             caught.thrown(), installed, say, writeReport, byAntiCrash,
-                                            decision)));
+                                            decision, tasks)));
                             return;
                         }
                         finish(made[0], caught.mod(), name, reported.result(), why, caught.thrown(), installed,
-                                say, writeReport, byAntiCrash, decision);
+                                say, writeReport, byAntiCrash, decision, tasks);
                     }));
         }, inDevelopment, caught -> {
             Place place = findPlace(caught.thrown(), caught.mod());
@@ -276,35 +277,44 @@ public final class CrashGuard {
         return result instanceof ModSwitcher.Result.Failed failed && failed.cause().isWorldBuilt();
     }
 
+    @SuppressWarnings("FutureReturnValueIgnored")
     private static void finish(CrashPolicy policy, String mod, String name, ModSwitcher.Result result, String why,
             Throwable thrown, InstalledMods installed, BiConsumer<String, Boolean> say,
-            BiFunction<String, String, String> writeReport, boolean byAntiCrash, String decision) {
+            BiFunction<String, String, String> writeReport, boolean byAntiCrash, String decision, Tasks tasks) {
         boolean off = !PlayerMessages.isBad(result);
         policy.onOffFinished(mod, off);
 
         if (off) {
             EngineApi.tellSwitched(EngineApi.toResult(result, why, List.of()));
         }
-        String where = writeReport.apply(Lang.get("hotwire.report.file.mod_crash", name), why);
-        String title = Lang.get(byAntiCrash ? "hotwire.anti_crash.title" : "hotwire.crash.title");
-        String line;
-        if (off) {
-            line = byAntiCrash ? Lang.get("hotwire.anti_crash.caught", name)
-                    : Lang.get("hotwire.crash.turned_off", name, where);
+        Supplier<String> written = () -> writeReport.apply(Lang.get("hotwire.report.file.mod_crash", name), why);
+        Consumer<String> told = where -> {
+            String title = Lang.get(byAntiCrash ? "hotwire.anti_crash.title" : "hotwire.crash.title");
+            String line;
+            if (off) {
+                line = byAntiCrash ? Lang.get("hotwire.anti_crash.caught", name)
+                        : Lang.get("hotwire.crash.turned_off", name, where);
+            } else {
+                line = byAntiCrash ? Lang.get("hotwire.anti_crash.not_turned_off", name,
+                        PlayerMessages.describe(result, installed::nameOf))
+                        : Lang.get("hotwire.crash.not_turned_off", name, PlayerMessages.describe(result,
+                                installed::nameOf), where);
+            }
+            LOGGER.info("[Hotwire] the crash net caught {}'s crash; {}", name, off ? "it is off for this session"
+                    : "it could not go off");
+            say.accept(line, true);
+            Notices.show(title, OutdatedNotice.addTo(line));
+            HotwireEngine engine = EngineApi.findEngine();
+            if (engine != null) {
+                engine.getScreens().offerCaughtCrash(new CrashPanel.Caught(mod, name, title,
+                        OutdatedNotice.addTo(line), describeProof(decision, thrown, mod, name), where));
+            }
+        };
+
+        if (CloseGuard.isBegun()) {
+            told.accept(written.get());
         } else {
-            line = byAntiCrash ? Lang.get("hotwire.anti_crash.not_turned_off", name,
-                    PlayerMessages.describe(result, installed::nameOf))
-                    : Lang.get("hotwire.crash.not_turned_off", name, PlayerMessages.describe(result,
-                            installed::nameOf), where);
-        }
-        LOGGER.info("[Hotwire] the crash net caught {}'s crash; {}", name, off ? "it is off for this session"
-                : "it could not go off");
-        say.accept(line, true);
-        Notices.show(title, OutdatedNotice.addTo(line));
-        HotwireEngine engine = EngineApi.findEngine();
-        if (engine != null) {
-            engine.getScreens().offerCaughtCrash(new CrashPanel.Caught(mod, name, title,
-                    OutdatedNotice.addTo(line), describeProof(decision, thrown, mod, name), where));
+            tasks.submit("report of " + mod + "'s crash", written, told);
         }
     }
 
