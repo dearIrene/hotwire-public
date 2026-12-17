@@ -836,12 +836,22 @@ public final class ClassRebuilder {
                                         : "malformed too");
                     }
                 }
+            } else if (e instanceof NoClassDefFoundError && why != null) {
+                notFitting = this.findMissingAtStart(prepared, why);
+                if (notFitting.isEmpty()) {
+                    LOGGER.info("[Hotwire] no class's own mix fails for want of {}: the split's sidecar did", why);
+                }
             }
             if (e instanceof InternalError && why != null && why.contains("invalid class")) {
                 named = this.findFailedSetups(definitions);
                 why = named.isEmpty() ? why : "the JVM changes no class whose own setup failed: " + named;
             }
-            LOGGER.warn("[Hotwire] Redefining {} failed and nothing changed", prepared.splits().keySet(), e);
+            if (notFitting.isEmpty()) {
+                LOGGER.warn("[Hotwire] Redefining {} failed and nothing changed", prepared.splits().keySet(), e);
+            } else {
+                LOGGER.info("[Hotwire] Redefining {} failed and nothing changed: {} does not fit, as at a start",
+                        prepared.splits().keySet(), notFitting, e);
+            }
             throw new RebuildException("could not redefine " + prepared.splits().keySet() + ": " + why, e)
                     .withBlamed(named).withNotFitting(notFitting);
         }
@@ -1049,6 +1059,30 @@ public final class ClassRebuilder {
             }
         }
         return false;
+    }
+
+    private Map<Class<?>, Set<String>> findMissingAtStart(PreparedRebuild prepared, String missing) {
+        Map<Class<?>, Set<String>> found = new LinkedHashMap<>();
+        for (Class<?> type : prepared.splits().keySet()) {
+            String internal = Type.getInternalName(type);
+            byte[] plain = prepared.mixed().get(internal);
+            byte[] now = prepared.before().get(internal);
+            if (plain == null || now == null || !BatchVerifier.isMissingAtLink(type, plain, missing)) {
+                continue;
+            }
+            Set<String> had = this.getAppliedMixins(type, now, null);
+            Set<String> mods = new TreeSet<>();
+            for (String mixin : prepared.carried().getOrDefault(internal, Set.of())) {
+                String mod = had.contains(mixin) ? null : Linker.findMixinOwner(mixin.replace('.', '/'));
+                if (mod != null) {
+                    mods.add(mod);
+                }
+            }
+            if (!mods.isEmpty()) {
+                found.put(type, mods);
+            }
+        }
+        return found;
     }
 
     public static @Nullable String findOwnMixinMisfit(@Nullable Throwable thrown, Set<String> comingOn) {

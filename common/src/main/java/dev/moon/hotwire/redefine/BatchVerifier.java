@@ -133,6 +133,11 @@ final class BatchVerifier {
         return handler != null && handler.find() ? handler.group(1) : null;
     }
 
+    static boolean isMissingAtLink(Class<?> type, byte[] bytes, String missing) {
+        String refused = ClassBytes.mentions(bytes, missing) ? findJvmProblem(type, bytes) : null;
+        return refused != null && refused.endsWith(" did not link: java.lang.NoClassDefFoundError: " + missing);
+    }
+
     static @Nullable String findJvmProblem(Class<?> type, byte[] bytes) {
         try {
             MethodHandles.privateLookupIn(type, MethodHandles.lookup()).defineHiddenClass(bytes, false);
