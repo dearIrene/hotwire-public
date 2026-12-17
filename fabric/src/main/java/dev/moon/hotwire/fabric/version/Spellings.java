@@ -72,6 +72,8 @@ import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 *///?}
 //? if >=1.21.2 {
 import dev.moon.hotwire.fabric.mixin.core.server.level.ChunkMapAccessor;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.server.level.ServerChunkCache;
 //?}
 //? if <1.21.9 {
 /*import dev.moon.hotwire.fabric.mixin.core.fabric.client.keybinding.KeyBindingRegistryImplAccessor;
@@ -335,7 +337,10 @@ public final class Spellings {
         int writing = 0;
         //? if >=1.21.2 {
         for (ServerLevel level : server.getAllLevels()) {
-            writing += ((ChunkMapAccessor) level.getChunkSource().chunkMap).hotwire$getActiveChunkWrites().get();
+            ServerChunkCache chunks = level.getChunkSource();
+            AtomicInteger counted = chunks == null || chunks.chunkMap == null ? null
+                    : ((ChunkMapAccessor) chunks.chunkMap).hotwire$getActiveChunkWrites();
+            writing += counted == null ? 0 : counted.get();
         }
         //?}
         return writing;
