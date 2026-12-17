@@ -676,6 +676,9 @@ public final class ModAdder {
         }
         boolean loaded = false;
         for (String owned : nested.patches().owns()) {
+            if (FailedAddJars.isHiding(owned)) {
+                return false;
+            }
             loaded |= this.engine.isLoaded(owned);
         }
         if (!loaded) {
