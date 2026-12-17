@@ -194,6 +194,18 @@ public final class MixinCopy implements AutoCloseable {
         }
     }
 
+    public static Path toJarFile(URI source) {
+        String text = source.toString();
+        if (text.startsWith("jar:")) {
+            int end = text.indexOf("!/");
+            String outer = text.substring("jar:".length(), end < 0 ? text.length() : end);
+            if (outer.startsWith("file:")) {
+                return Path.of(URI.create(outer));
+            }
+        }
+        return Path.of(source);
+    }
+
     static @Nullable Path findJarOf(URL found) {
         String text = found.toString();
         int end = text.indexOf("!/");

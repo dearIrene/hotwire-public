@@ -107,7 +107,7 @@ public final class GameMixinCopy {
             throw new IllegalStateException("[Hotwire] cannot tell which jar " + type.getName() + " came from");
         }
         try {
-            return Path.of(source.getLocation().toURI());
+            return MixinCopy.toJarFile(source.getLocation().toURI());
         } catch (URISyntaxException e) {
             throw new IllegalStateException("[Hotwire] " + type.getName() + " came from " + source.getLocation(), e);
         }
