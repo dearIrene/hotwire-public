@@ -2,6 +2,8 @@ package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.config.HotwireSettings;
+import dev.moon.hotwire.jar.JarLookup;
+import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.report.GameLog;
 import dev.moon.hotwire.seam.Games;
@@ -294,21 +296,27 @@ public final class DisabledMods {
         }
     }
 
-    public boolean enableAtNextStart(Path jar) {
+    public void enableAtNextStart(Path jar) {
         Path disabled = jar.resolveSibling(jar.getFileName() + DisabledJars.SUFFIX);
         if (Files.exists(jar) || !Files.isRegularFile(disabled)) {
-            return false;
+            return;
         }
         this.awaitRenames();
         try {
             DisabledJars.rename(disabled);
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] {} could not get its name back for the next start", disabled.getFileName(), e);
-            return false;
+            return;
         }
         this.dropOffAtClose(jar);
+
+        ModManifest manifest = JarLookup.findManifest(jar);
+        if (manifest != null) {
+            this.installed.onRestored(manifest.id(), jar);
+            this.cancelOffAtNextStart(manifest.id());
+        }
+        LastingMods.syncSoon();
         LOGGER.info("[Hotwire] {} is named on again and loads at the next start", jar.getFileName());
-        return true;
     }
 
     private void dropOffAtClose(Path jar) {

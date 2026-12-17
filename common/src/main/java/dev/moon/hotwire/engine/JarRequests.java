@@ -61,7 +61,7 @@ final class JarRequests {
     void add(Path jar, AddMode mode, boolean byPlayer, boolean quiet, BiConsumer<ModAdder.Result, String> then) {
         AheadWork.onSwitch();
         if (mode == AddMode.NEXT_START && this.engine.isInModsFolder(jar)) {
-            boolean namedOn = this.engine.getDisabled().enableAtNextStart(jar);
+            this.engine.getDisabled().enableAtNextStart(jar);
             String name = String.valueOf(jar.getFileName());
             if (!Files.isRegularFile(jar)) {
                 ModAdder.Result missing = new ModAdder.Result.Refused(Lang.get("hotwire.switch.not_installed", name));
@@ -71,9 +71,6 @@ final class JarRequests {
             }
 
             ModManifest inFolder = JarLookup.findManifest(jar);
-            if (namedOn && inFolder != null) {
-                this.engine.getDisabled().cancelOffAtNextStart(inFolder.id());
-            }
             ModAdder.Result queued = new ModAdder.Result.Queued(inFolder == null ? name : inFolder.id(),
                     Lang.get("hotwire.folder.next_start", name));
             this.engine.showMessage(ModAdder.describe(queued), false);
