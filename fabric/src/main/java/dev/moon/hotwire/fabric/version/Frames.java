@@ -33,6 +33,10 @@ public final class Frames {
         }
         try {
             RenderSystem.getDevice().createCommandEncoder().submit();
+        } catch (IllegalStateException closed) {
+            if (!String.valueOf(closed.getMessage()).contains("closed Submission")) {
+                throw closed;
+            }
         } finally {
             if (game.windowSurface().isAcquired()) {
                 game.windowSurface().present();
