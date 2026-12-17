@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.ui.Lang;
 import java.util.ArrayList;
@@ -32,7 +33,7 @@ public final class CallerBlocks {
             if (askers.contains(next)) {
                 continue;
             }
-            if (!uses.test(next, askers.getFirst())) {
+            if (next.equals(GameNames.MINECRAFT) || !uses.test(next, askers.getFirst())) {
                 break;
             }
             askers.addFirst(next);

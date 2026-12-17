@@ -30,6 +30,7 @@ import dev.moon.hotwire.api.SwitchPreview;
 import dev.moon.hotwire.api.SwitchProgress;
 import dev.moon.hotwire.api.SwitchResult;
 import dev.moon.hotwire.api.UrgentHotwire;
+import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.concurrent.AheadWork;
 import dev.moon.hotwire.config.ProfileStore;
 import dev.moon.hotwire.config.SettingsSection;
@@ -698,6 +699,8 @@ public class EngineApi implements HotwireApi {
                 hotwire = true;
             } else if (mod != null && Owners.isRecordedMod(mod)) {
                 mods.add(mod);
+            } else if (!mods.isEmpty() && GameNames.isGame(frame.getClassName())) {
+                mods.add(GameNames.MINECRAFT);
             }
         }
         HotwireEngine engine = findEngine();
