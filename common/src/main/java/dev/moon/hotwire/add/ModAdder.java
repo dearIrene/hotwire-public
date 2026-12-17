@@ -1273,6 +1273,11 @@ public final class ModAdder {
                 if (PlayerMessages.isBad(switched)) {
                     Function<String, String> named = id -> parts.containsKey(id)
                             ? parts.get(id).jar().manifest().name() : nameOf.apply(id);
+
+                    if (switched instanceof ModSwitcher.Result.Failed failed
+                            && !failed.cause().getNotFitting().isEmpty()) {
+                        return new Result.Refused(PlayerMessages.describe(switched, named) + undo.run(), false);
+                    }
                     return new Result.Failed(PlayerMessages.describe(switched, named) + undo.run(),
                             switched instanceof ModSwitcher.Result.Failed failed ? failed.cause()
                                     : new IllegalStateException("refused"));
