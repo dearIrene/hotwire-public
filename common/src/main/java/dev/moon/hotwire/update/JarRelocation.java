@@ -570,6 +570,26 @@ public final class JarRelocation {
         this.pinned.put(internalName, made, runs);
     }
 
+    private void refuseIfOldKept(String internalName) throws IOException {
+        byte[] runs = GameNames.isGameInternal(internalName) ? this.running.apply(internalName) : null;
+        if (runs != null && this.namesRenamed(runs)) {
+            throw new IOException(internalName + " keeps its name in the copy, and what runs of it names the old"
+                    + " version's classes");
+        }
+    }
+
+    private boolean namesRenamed(byte[] bytes) {
+        boolean[] found = new boolean[1];
+        new ClassReader(bytes).accept(new ClassRemapper(new ClassWriter(0), new Remapper() {
+            @Override
+            public String map(String internalName) {
+                found[0] |= JarRelocation.this.classes.contains(internalName);
+                return internalName;
+            }
+        }), 0);
+        return found[0];
+    }
+
     private Map<String, byte[]> makeTwins(Map<String, byte[]> entries, JsonObject manifest,
             Map<String, String> renamed) {
         Map<String, byte[]> files = new LinkedHashMap<>();
@@ -630,6 +650,7 @@ public final class JarRelocation {
             if (this.pinned.has(internal)) {
                 this.notePinned(internal, writer.toByteArray());
             } else {
+                this.refuseIfOldKept(internal);
                 put(into, this.remapper.map(internal) + CLASS_SUFFIX, writer.toByteArray());
             }
         } else if (renamed.containsKey(name)) {
