@@ -151,6 +151,10 @@ public final class ModAdder {
 
         ModSwitcher.Result takeOut(List<String> ids);
 
+        default ModSwitcher.Result takeBackFailedStart(List<String> ids) {
+            return this.takeOut(ids);
+        }
+
         boolean isLoaded(String internalName);
 
         @Nullable Class<?> findLoaded(String internalName);
@@ -1397,7 +1401,7 @@ public final class ModAdder {
         } else {
             tell.run();
         }
-        ModSwitcher.Result back = this.engine.takeOut(ids);
+        ModSwitcher.Result back = this.engine.takeBackFailedStart(ids);
         MissingMember.RunningClass running = MissingMember.findRunning(cause, this.getClass().getClassLoader());
         String failed = Lang.get("hotwire.add.start_failed", name, cause) + (running == null ? ""
                 : " " + Lang.get("hotwire.add.start_failed_running", running.type(), running.file()));

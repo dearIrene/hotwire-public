@@ -444,6 +444,15 @@ public final class SwitchRunner {
         return this.runSwitch(ids, true);
     }
 
+    public CheckedResult takeBackFailedStart(List<String> ids) {
+        ENTRIES_STAY.set(true);
+        try {
+            return this.turnOff(ids);
+        } finally {
+            ENTRIES_STAY.remove();
+        }
+    }
+
     public boolean isOn(String mod) {
         return this.switcher.isOn(mod);
     }
@@ -542,7 +551,15 @@ public final class SwitchRunner {
 
         this.units.markCommandsGoingOff(id -> wired.contains(id) || !this.switcher.isOn(id));
 
-        Map<String, List<String>> registered = this.units.findWorldContent(wired);
+        Map<String, List<String>> found = this.units.findWorldContent(wired);
+
+        boolean stays = ENTRIES_STAY.get() && !found.isEmpty()
+                && !(this.units.canContentLeave(found) && Games.getNow().getWorld() == null);
+        if (stays) {
+            LOGGER.info("[Hotwire] the entries a failed start put in the game's registries stay until a restart: {}",
+                    found);
+        }
+        Map<String, List<String>> registered = stays ? Map.of() : found;
 
         boolean leaves = !registered.isEmpty() && this.units.canContentLeave(registered);
         if (leaves && Games.getNow().getWorld() != null) {
@@ -664,6 +681,8 @@ public final class SwitchRunner {
     }
 
     private static final ThreadLocal<Boolean> QUIET = ThreadLocal.withInitial(() -> false);
+
+    private static final ThreadLocal<Boolean> ENTRIES_STAY = ThreadLocal.withInitial(() -> false);
 
     private static final ThreadLocal<Boolean> UNTOLD = ThreadLocal.withInitial(() -> false);
 

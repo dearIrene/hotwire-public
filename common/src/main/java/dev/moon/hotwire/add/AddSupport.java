@@ -70,6 +70,7 @@ public final class AddSupport implements ModAdder.Engine {
     private final AddGame game;
     private final IconSource icons;
     private final Function<List<String>, ModSwitcher.Result> takeOut;
+    private final Function<List<String>, ModSwitcher.Result> takeBack;
     private final Map<String, PendingChange.Copied> copied = new ConcurrentHashMap<>();
     private volatile Consumer<List<String>> beforeOn = order -> { };
 
@@ -81,10 +82,12 @@ public final class AddSupport implements ModAdder.Engine {
 
     public AddSupport(InstalledMods installed, SwitchApplier applier, ModSwitcher switcher,
             SwitchApplier.Game classes, GameReports reports, Path gameDir, UpdateFolders folders, UpdateQueue queue,
-            IconSource icons, AddGame game, Function<List<String>, ModSwitcher.Result> takeOut, Runnable afterAdd) {
+            IconSource icons, AddGame game, Function<List<String>, ModSwitcher.Result> takeOut,
+            Function<List<String>, ModSwitcher.Result> takeBack, Runnable afterAdd) {
         this.afterAdd = afterAdd;
         this.installed = installed;
         this.takeOut = takeOut;
+        this.takeBack = takeBack;
         this.icons = icons;
         this.applier = applier;
         this.switcher = switcher;
@@ -465,6 +468,11 @@ public final class AddSupport implements ModAdder.Engine {
     @Override
     public ModSwitcher.Result takeOut(List<String> ids) {
         return this.takeOut.apply(ids);
+    }
+
+    @Override
+    public ModSwitcher.Result takeBackFailedStart(List<String> ids) {
+        return this.takeBack.apply(ids);
     }
 
     public ModAdder getAdder() {
