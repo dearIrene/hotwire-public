@@ -4,16 +4,23 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 public final class StartFaults {
     private static final String NOT_STARTED = "Could not initialize class ";
 
+    private static volatile Predicate<String> changed = type -> true;
+
     private StartFaults() {
     }
 
     public static boolean isFailingAtLaunchToo(Throwable thrown, ClassLoader loader) {
-        return MissingMember.isFailingAtLaunchToo(thrown, loader, type -> true);
+        return MissingMember.isFailingAtLaunchToo(thrown, loader, changed);
+    }
+
+    public static void readChangedWith(Predicate<String> isChanged) {
+        changed = isChanged;
     }
 
     public static @Nullable String findThrower(Throwable thrown, Set<String> mods,

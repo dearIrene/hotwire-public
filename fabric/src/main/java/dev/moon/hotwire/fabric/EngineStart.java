@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.add.AddSupport;
+import dev.moon.hotwire.add.StartFaults;
 import dev.moon.hotwire.cache.CacheBudget;
 import dev.moon.hotwire.cache.CacheStore;
 import dev.moon.hotwire.concurrent.AheadWork;
@@ -223,6 +224,8 @@ final class EngineStart {
         GameParts.getPacks().readContainersWith(id -> installed.getGraph().getContainers(id));
         Linker.setMixinOwners(applier.getCarriedMixins()::findModShipping);
         Lambdas.readPatchedWith(applier.getCarriedMixins()::isPatched);
+        StartFaults.readChangedWith(type -> applier.getCarriedMixins().isPatched(type)
+                && !applier.getRebuilder().isAsLaunched(type));
         laps.endLap("load-time mixer, hooks");
         TransformerChain chain = TransformerChain.bind(ForeignPatches.makeOwnerFinder(installed.getGraphJars()));
         ForeignPatches foreign = findForeignPatches(instrumentation, installed, applier, chain);
