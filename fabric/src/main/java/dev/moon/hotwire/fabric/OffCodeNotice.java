@@ -315,6 +315,8 @@ final class OffCodeNotice {
         @Nullable Class<?> entered = null;
         String enteredMethod = "";
         boolean kept = false;
+
+        boolean reflected = false;
         for (String frame : frames) {
             int paren = frame.indexOf('(');
             String method = paren < 0 ? frame : frame.substring(0, paren);
@@ -331,6 +333,7 @@ final class OffCodeNotice {
             }
 
             if (CALL_PLUMBING.contains(type.getPackageName()) || type == SidecarReflection.class) {
+                reflected = entered != null;
                 continue;
             }
 
@@ -349,6 +352,7 @@ final class OffCodeNotice {
             if (mod.equals(owner)) {
                 entered = type;
                 enteredMethod = method.substring(dot + 1);
+                reflected = false;
                 continue;
             }
 
@@ -363,6 +367,8 @@ final class OffCodeNotice {
                 why = "a library of it";
             } else if (entered != null && isDeclaredOutside(entered, enteredMethod, mod)) {
                 why = "the method is another type's";
+            } else if (reflected) {
+                return owner;
             } else if (isCallingOthersOnly(type, frame, mod)) {
                 why = "its line calls others only";
             } else {
