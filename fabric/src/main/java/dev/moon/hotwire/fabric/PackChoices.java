@@ -1,6 +1,9 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.report.ActionJournal;
+import dev.moon.hotwire.report.GameReports;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notices;
 import java.util.Collection;
@@ -30,8 +33,14 @@ public final class PackChoices {
             chosen = null;
             return;
         }
-        LOGGER.warn("[Hotwire] a resource reload failed after a mod change; the game turns the packs off for this"
-                + " session", cause);
+        Runnable tell = () -> LOGGER.warn("[Hotwire] a resource reload failed after a mod change; the game turns the"
+                + " packs off for this session", cause);
+
+        if (CrashGuard.isUnsent(GameReports.describeTrace(cause).value(), cause)) {
+            Telemetry.runUnsent(tell);
+        } else {
+            tell.run();
+        }
         chosen = List.copyOf(options.resourcePacks);
         incompatible = List.copyOf(options.incompatibleResourcePacks);
     }

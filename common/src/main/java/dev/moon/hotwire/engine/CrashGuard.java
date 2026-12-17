@@ -197,7 +197,7 @@ public final class CrashGuard {
         return told.toString();
     }
 
-    static boolean isUnsent(String decision, Throwable thrown) {
+    public static boolean isUnsent(String decision, Throwable thrown) {
         if (CrashBlame.answerOf(decision) != CrashBlame.Answer.NOT_OURS) {
             return false;
         }
