@@ -1,5 +1,6 @@
 package dev.moon.hotwire.rebuild;
 
+import dev.moon.hotwire.jar.ZipBytes;
 import dev.moon.hotwire.jvm.ClassPathIndex;
 import dev.moon.hotwire.redefine.ClassBytes;
 import java.io.IOException;
@@ -189,11 +190,13 @@ public final class PreMixinReads {
     }
 
     private static byte[] readThroughLoader(String internal, Class<?> loaded) throws IOException {
-        InputStream in = loaded.getClassLoader().getResourceAsStream(internal + ".class");
-        if (in == null) {
-            throw new IOException(internal + " has no class file");
+        try (InputStream in = loaded.getClassLoader().getResourceAsStream(internal + ".class")) {
+            if (in == null) {
+                throw new IOException(internal + " has no class file");
+            }
+
+            return ZipBytes.readEntry(in, in.available());
         }
-        return ClassFileBytes.readWhole(in, in.available());
     }
 
     private static @Nullable URL findFile(Class<?> loaded) {
