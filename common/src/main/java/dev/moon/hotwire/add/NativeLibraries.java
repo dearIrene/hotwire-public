@@ -4,9 +4,15 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class NativeLibraries {
+    private static final Logger LOGGER = LoggerFactory.getLogger(NativeLibraries.class);
+
     private NativeLibraries() {
     }
 
@@ -23,6 +29,20 @@ public final class NativeLibraries {
             });
         } catch (IOException e) {
             return false;
+        }
+    }
+
+    static void tellFound(Path jar, ClassLoader game) {
+        List<String> endings = findEndings(System.getProperty("os.name", ""));
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            List<String> natives = zip.stream().filter(entry -> !entry.isDirectory()).map(ZipEntry::getName)
+                    .filter(name -> endings.stream().anyMatch(name.toLowerCase(Locale.ROOT)::endsWith)).toList();
+            if (!natives.isEmpty()) {
+                LOGGER.info("[Hotwire] {} carries {} native files for this system; the game's loader finds {} of"
+                        + " them", jar.getFileName().toString(), natives.size(),
+                        natives.stream().map(game::getResource).filter(Objects::nonNull).count());
+            }
+        } catch (IOException e) {
         }
     }
 

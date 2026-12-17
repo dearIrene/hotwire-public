@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.lang.management.ManagementFactory;
 import java.lang.ref.SoftReference;
 import java.net.MalformedURLException;
 import java.net.URI;
@@ -31,7 +32,10 @@ import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
@@ -53,6 +57,8 @@ public final class MixinCopy implements AutoCloseable {
 
     private static final String REFUSED_PREFIX = "Failed to select mixin config: ";
     private static final ThreadLocal<@Nullable String> REFUSED_CONFIG = new ThreadLocal<>();
+
+    private static final Pattern UNREAD_CONFIG = Pattern.compile("^Mixin could not read the config (\\S+): ");
 
     private volatile boolean coldOnly;
 
@@ -538,10 +544,44 @@ public final class MixinCopy implements AutoCloseable {
                     this.extensions, this.running});
         } catch (IllegalStateException e) {
             this.discard(copy);
+            this.tellUnreadJar(e);
             throw new MixinCopyException(MixinFailures.describe(e), e);
         } catch (RuntimeException | LinkageError | ServiceConfigurationError e) {
             this.discard(copy);
             throw new MixinCopyException("Mixin's copy failed: " + e, e);
+        }
+    }
+
+    private void tellUnreadJar(IllegalStateException failure) {
+        Throwable zip = failure;
+        while (zip != null && !(zip instanceof ZipException)) {
+            zip = zip.getCause();
+        }
+        Matcher named = UNREAD_CONFIG.matcher(String.valueOf(failure.getMessage()));
+        URL found = zip == null || !named.find() ? null : this.live.getResource(named.group(1));
+        if (found == null || !found.getProtocol().equals("jar")) {
+            return;
+        }
+        String config = named.group(1);
+        try {
+            String file = found.getPath();
+            Path jar = Path.of(URI.create(file.substring(0, file.indexOf("!/"))));
+            long written = (Files.getLastModifiedTime(jar).toMillis()
+                    - ManagementFactory.getRuntimeMXBean().getStartTime()) / 1000;
+            long fresh = -1;
+            try (ZipFile read = new ZipFile(jar.toFile())) {
+                ZipEntry entry = read.getEntry(config);
+                if (entry != null) {
+                    try (InputStream in = read.getInputStream(entry)) {
+                        fresh = in.readAllBytes().length;
+                    }
+                }
+            } catch (IOException e) {
+            }
+            LOGGER.info("[Hotwire] the mixin config {} could not be read from {}, written {} s after the game"
+                    + " started; read afresh it gives {} bytes", config, jar.getFileName(), written, fresh);
+        } catch (IOException | RuntimeException e) {
+            LOGGER.info("[Hotwire] the jar of the mixin config {} could not be looked at: {}", config, e.toString());
         }
     }
 

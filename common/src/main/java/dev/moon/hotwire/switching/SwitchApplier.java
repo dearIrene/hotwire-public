@@ -613,6 +613,11 @@ public final class SwitchApplier {
         try {
             this.rebuildLoadedMeanwhile(notLoaded, on);
         } catch (RebuildException | RuntimeException | LinkageError e) {
+            List<List<String>> named = sortNamed(e, classes.keySet(), rebuilt, early.keySet(), servedBefore.keySet());
+            LOGGER.info("[Hotwire] the classes that failure names: loaded as the update began {}, given its new"
+                    + " bytes early {}, an earlier update's {}, none of those {}", named.get(0), named.get(1),
+                    named.get(2), named.get(3));
+
             LOGGER.error("[Hotwire] classes that loaded during the update could not follow it; loaded before it with no"
                     + " bytes from before Mixin: {}", unread, e);
         }
@@ -844,6 +849,27 @@ public final class SwitchApplier {
             LOGGER.error("[Hotwire] {} loaded while a refused switch ran and keep the mix made for it", mixedOtherwise,
                     e);
         }
+    }
+
+    static List<List<String>> sortNamed(Throwable thrown, Set<String> classes, Collection<String> loaded,
+            Set<String> early, Set<String> before) {
+        List<List<String>> sorted = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(),
+                new ArrayList<>());
+        Throwable at = thrown;
+        for (int deep = 0; deep < 16 && at != null; deep++) {
+            String said = at instanceof LinkageError ? at.getMessage() : null;
+            if (said != null) {
+                for (String name : classes) {
+                    String binary = name.replace('/', '.');
+                    if (said.contains(binary)) {
+                        sorted.get(loaded.contains(name) ? 0 : early.contains(name) ? 1
+                                : before.contains(name) ? 2 : 3).add(binary);
+                    }
+                }
+            }
+            at = at.getCause();
+        }
+        return sorted;
     }
 
     private void rebuildLoadedMeanwhile(List<String> notLoaded, Set<String> onAfter) throws RebuildException {

@@ -22,6 +22,8 @@ public final class LostHooks implements IMixinErrorHandler {
 
     private static volatile String halfMade = "";
 
+    private static volatile String failed = "";
+
     public LostHooks() {
     }
 
@@ -53,7 +55,7 @@ public final class LostHooks implements IMixinErrorHandler {
     public @Nullable ErrorAction onApplyError(String targetClassName, Throwable failure, IMixinInfo mixin,
             ErrorAction action) {
         note(mixin, failure);
-        if (action != ErrorAction.ERROR && !mixin.getClassName().startsWith(OWN)) {
+        if (!mixin.getClassName().startsWith(OWN)) {
             String said = String.valueOf(failure.getMessage());
             int end = said.indexOf('\n');
             said = end < 0 ? said : said.substring(0, end);
@@ -63,7 +65,11 @@ public final class LostHooks implements IMixinErrorHandler {
                     + " could not be put in (" + (said.length() > MOST_SAID ? said.substring(0, MOST_SAID) : said)
                     + ")";
             synchronized (LostHooks.class) {
-                halfMade = halfMade + line + "\n";
+                if (action == ErrorAction.ERROR) {
+                    failed = line;
+                } else {
+                    halfMade = halfMade + line + "\n";
+                }
             }
         }
         return null;
@@ -77,6 +83,10 @@ public final class LostHooks implements IMixinErrorHandler {
             }
         }
         return null;
+    }
+
+    static String findFailed() {
+        return failed;
     }
 
     private static void note(IMixinInfo mixin, Throwable failure) {

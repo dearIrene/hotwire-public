@@ -85,6 +85,12 @@ public final class LoadedClassBytes {
         DEFINED.close();
     }
 
+    public static String describeWrites() {
+        long[] taken = DEFINED.takeWrites();
+        return taken[0] == 0 ? "" : "; the classes' file in the pause: " + taken[0] + " writes, "
+                + taken[1] / 1_000_000 + " ms in all, the slowest " + taken[2] / 1_000_000 + " ms";
+    }
+
     @CanIgnoreReturnValue
     public static boolean recordDefinedInGame(String internal, byte[] bytes, ClassLoader loader) {
         boolean written = DEFINED.put(internal, bytes);

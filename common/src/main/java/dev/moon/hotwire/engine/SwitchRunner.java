@@ -113,6 +113,8 @@ public final class SwitchRunner {
 
     private final Map<String, List<String>> calledDuring = new ConcurrentHashMap<>();
 
+    private final Map<String, String> searched = new ConcurrentHashMap<>();
+
     @SuppressWarnings("ThreadPriorityCheck")
     private final ExecutorService looking = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().name("hotwire-look").daemon().priority(Thread.MIN_PRIORITY).factory());
@@ -323,18 +325,26 @@ public final class SwitchRunner {
             }
             if (this.switcher.isBusy()) {
                 this.calledDuring.put(mod, first);
+                this.searched.put(mod, "waiting for the switch to end");
                 return;
             }
             try {
                 SeenUses seen = ModPolicy.getSeenUses();
-                if (this.fieldReferences.takeStillCalled(mod, first, this.switcher::isOn, stale,
-                        seen == null ? Set.of() : seen.findUsersOf(mod)) > 0) {
+                int taken = this.fieldReferences.takeStillCalled(mod, first, this.switcher::isOn, stale,
+                        seen == null ? Set.of() : seen.findUsersOf(mod));
+                this.searched.put(mod, taken + " taken out");
+                if (taken > 0) {
                     Tripwire.listenAgain(mod);
                 }
             } catch (RuntimeException | LinkageError e) {
+                this.searched.put(mod, "failed");
                 LOGGER.warn("[Hotwire] what still holds {}'s {} could not be taken out", mod, first.getFirst(), e);
             }
         });
+    }
+
+    public String findSearched(String mod) {
+        return this.searched.getOrDefault(mod, "none");
     }
 
     private void takeLate() {

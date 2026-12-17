@@ -72,7 +72,8 @@ public final class StartTimes {
         return STEPS.entrySet().stream()
                 .sorted(java.util.Map.Entry.comparingByValue(java.util.Comparator.comparingLong(
                         (Step step) -> step.nanos().sum()).reversed()))
-                .limit(count).map(entry -> entry.getKey() + " " + entry.getValue().nanos().sum() / MS + " ms")
+                .limit(count).map(entry -> entry.getKey() + " " + entry.getValue().nanos().sum() / MS + " ms, "
+                        + entry.getValue().runs().sum() + " runs")
                 .collect(java.util.stream.Collectors.joining("; "));
     }
 

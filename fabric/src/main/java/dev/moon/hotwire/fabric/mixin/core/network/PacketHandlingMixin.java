@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric.mixin.core.network;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.moon.hotwire.engine.CrashGuard;
+import dev.moon.hotwire.fabric.OpenMenus;
 import dev.moon.hotwire.switching.CrashPolicy;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
@@ -51,6 +52,9 @@ public abstract class PacketHandlingMixin {
         boolean games = listener instanceof ServerPacketListener;
         //?}
         if (games || !CrashGuard.handle(e, CrashPolicy.Site.PACKET)) {
+            if (!games && e instanceof IndexOutOfBoundsException) {
+                OpenMenus.log();
+            }
             if (e instanceof RuntimeException unchecked) {
                 throw unchecked;
             }

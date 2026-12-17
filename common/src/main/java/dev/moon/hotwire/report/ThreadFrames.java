@@ -85,6 +85,10 @@ public final class ThreadFrames extends Throwable implements Telemetry.Grouped {
     }
 
     public static @Nullable ThreadFrames findWaitChain(String name) {
+        return chain(findWaitStacks(name));
+    }
+
+    public static List<StackTraceElement[]> findWaitStacks(String name) {
         Map<Long, Thread> byId = new HashMap<>();
         Map<Integer, Thread> byIdentity = new HashMap<>();
         Thread at = null;
@@ -114,7 +118,7 @@ public final class ThreadFrames extends Throwable implements Telemetry.Grouped {
                 at = null;
             }
         }
-        return chain(stacks);
+        return stacks;
     }
 
     public static @Nullable ThreadFrames chain(List<StackTraceElement[]> stacks) {

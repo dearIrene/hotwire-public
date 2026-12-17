@@ -234,6 +234,16 @@ public final class FieldHolders {
         return describeStaticsOf(target);
     }
 
+    public static int countHolders(Class<?> target, boolean started) {
+        int count = 0;
+        for (Holder at = findHolder(target); at != null; at = at.previous().get()) {
+            if (!started || at.started().get()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     public static @Nullable Object findCarried(@Nullable Object running, Class<?> type, @Nullable Object fresh) {
         return type.isInstance(running) ? running : fresh;
     }

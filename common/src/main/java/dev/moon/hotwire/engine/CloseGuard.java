@@ -123,7 +123,8 @@ public final class CloseGuard {
         List<StackTraceElement[]> stacks = new ArrayList<>();
         holders.forEach((thread, frames) -> {
             if (thread.equals(closing)) {
-                stacks.add(0, frames);
+                List<StackTraceElement[]> waited = ThreadFrames.findWaitStacks(thread.getName());
+                stacks.addAll(0, waited.isEmpty() ? List.<StackTraceElement[]>of(frames) : waited);
             } else {
                 others.put(thread.getName() + "#" + thread.threadId(), frames);
             }

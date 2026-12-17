@@ -142,8 +142,8 @@ final class LoadTimeMixer {
         asOn.addAll(includedOff);
         List<String> configs = this.applier.findPatching(includedOff.isEmpty() ? on.configs()
                 : this.applier.getConfigsOf(asOn), Set.of(className));
+        Set<String> launch = AppliedMixins.of(loaded, original);
         try {
-            Set<String> launch = AppliedMixins.of(loaded, original);
             rebuilder.rememberLaunch(className, launch);
             Map<String, byte[]> decided = this.applier.decideAsLaunched(configs, className, launch, asOn::contains);
             byte[] prepared = rebuilder.prepareForLoad(className, rebuilder.mixForLoad(className, original, decided,
@@ -156,6 +156,9 @@ final class LoadTimeMixer {
                         e.getMessage());
                 return this.mixLoading(className, loaded, false);
             }
+
+            LOGGER.info("[Hotwire] the game's own mix of {} carries {}; the copy mixed it with {}", className, launch,
+                    configs);
             LOGGER.error("[Hotwire] {} loaded with the game's own mix, which may still hold a switched mod's patches",
                     className, e);
             return null;

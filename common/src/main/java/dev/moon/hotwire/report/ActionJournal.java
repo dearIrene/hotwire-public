@@ -97,6 +97,10 @@ public final class ActionJournal {
         return current;
     }
 
+    public Place findPlace() {
+        return this.place.get();
+    }
+
     public static synchronized void open(Path folder, Supplier<Place> place) {
         if (current.out != null) {
             return;

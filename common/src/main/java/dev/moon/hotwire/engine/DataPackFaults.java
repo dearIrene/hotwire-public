@@ -9,9 +9,15 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class DataPackFaults {
+    private static final Logger LOGGER = LoggerFactory.getLogger(DataPackFaults.class);
+
+    private static final int SAID = 4;
     private static final Pattern FROM_PACK = Pattern.compile("from pack (\\S+)");
 
     private static final long THROW_NANOS = TimeUnit.SECONDS.toNanos(5);
@@ -38,6 +44,15 @@ public final class DataPackFaults {
         }
         packs = List.copyOf(found);
         notedAt = System.nanoTime();
+
+        LOGGER.info("[Hotwire] {} entries of the game's registries failed to load: {}", errors.size(),
+                describe(errors));
+    }
+
+    static List<String> describe(Collection<? extends Throwable> errors) {
+        return errors.stream().limit(SAID).map(error -> Causes.list(error).stream()
+                .map(at -> at.getClass().getSimpleName() + ": " + at.getMessage())
+                .collect(Collectors.joining(" < "))).toList();
     }
 
     static @Nullable String findModOf(Predicate<String> canLeave) {

@@ -29,16 +29,23 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.net.ssl.SSLException;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
 
 public final class Telemetry {
     static final int SESSION_CAP = 20;
     private static final int FRAMES = 30;
+
+    private static final int OUTERMOST = 10;
     private static final int CAUSES = 4;
     private static final int MODS = 8;
     private static final int DID = 30;
@@ -144,10 +151,13 @@ public final class Telemetry {
     private static final Set<String> CHANGES = Set.of("add", "off", "on");
 
     private static volatile Function<String, @Nullable Class<?>> loadedClasses = name -> null;
+
+    private static volatile Function<Class<?>, byte @Nullable []> runningBytes = type -> null;
+    private static volatile Predicate<String> asLaunched = name -> true;
     private static final Pattern LIVE_COPY = Pattern.compile("([a-z0-9_.-]+?)_live[0-9]+");
     private static final Pattern CAST = Pattern.compile("class ([\\w.$]+) cannot be cast to class ([\\w.$]+)");
     private static final Pattern OWN_CLASS = Pattern.compile("(dev\\.moon\\.hotwire\\.[\\w.$]+)");
-    private static final Pattern METHOD_OWNER = Pattern.compile("([\\w.$]+)\\.[\\w$<>]+\\(");
+    private static final Pattern METHOD_OWNER = Pattern.compile("([\\w.$]+)\\.([\\w$<>]+)\\(");
     private static final Pattern FIELD_OWNER = Pattern.compile("Class ([\\w.$]+) does not have");
     private static final List<String> OWN_WORDS = List.of("Hotwire caused this crash", "ended without closing",
             "is off, yet its code ran");
@@ -190,6 +200,11 @@ public final class Telemetry {
 
     public static void setLoadedClasses(Function<String, @Nullable Class<?>> lookup) {
         loadedClasses = lookup;
+    }
+
+    public static void setRunningClasses(Function<Class<?>, byte @Nullable []> bytes, Predicate<String> launched) {
+        runningBytes = bytes;
+        asLaunched = launched;
     }
 
     public static void install(Map<String, String> tags, UnaryOperator<@Nullable String> versionOf,
@@ -463,6 +478,8 @@ public final class Telemetry {
             }
             String name = named.group(1);
             boolean own = name.startsWith("dev.moon.hotwire.");
+
+            String member = at instanceof NoSuchMethodError && named == owner ? named.group(2) : null;
             try {
                 Class<?> type = loadedClasses.apply(name);
                 if (type == null) {
@@ -472,12 +489,33 @@ public final class Telemetry {
                 return name + " from " + findJarName(type) + " (this from " + findJarName(Telemetry.class)
                         + "), loader " + (loader == null ? "boot" : loader.getClass().getName()) + describeCaller(at)
                         + (own ? ", fields " + java.util.Arrays.stream(type.getDeclaredFields()).limit(ITEMS)
-                        .map(field -> field.getName() + ":" + field.getType().getName()).toList() : "");
+                        .map(field -> field.getName() + ":" + field.getType().getName()).toList() : "")
+                        + (member == null ? "" : ", " + describeDeclared(type, member));
             } catch (LinkageError | RuntimeException e) {
                 return name + ": " + e;
             }
         }
         return null;
+    }
+
+    private static String describeDeclared(Class<?> type, String member) {
+        String changed = asLaunched.test(type.getName().replace('.', '/')) ? "as launched" : "changed by Hotwire";
+        byte[] bytes = runningBytes.apply(type);
+        if (bytes == null) {
+            return changed + ", its bytes not held";
+        }
+        List<String> declared = new ArrayList<>();
+        new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public @Nullable MethodVisitor visitMethod(int access, String name, String descriptor,
+                    @Nullable String signature, String @Nullable [] exceptions) {
+                if (name.equals(member) && declared.size() < ITEMS) {
+                    declared.add(descriptor);
+                }
+                return null;
+            }
+        }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        return changed + ", declares " + member + " " + declared;
     }
 
     static @Nullable String describeCast(@Nullable Throwable thrown) {
@@ -486,11 +524,15 @@ public final class Telemetry {
             if (cast == null || !cast.find()) {
                 continue;
             }
+
+            StackTraceElement[] frames = at.getStackTrace();
+            String where = frames.length == 0 ? "" : ", at " + frames[0].getClassName() + "."
+                    + frames[0].getMethodName() + " line " + frames[0].getLineNumber();
             try {
                 Class<?> from = loadedClasses.apply(cast.group(1));
                 Class<?> to = loadedClasses.apply(cast.group(2));
                 if (from == null || to == null) {
-                    return cast.group(1) + " to " + cast.group(2) + ": not both loaded";
+                    return cast.group(1) + " to " + cast.group(2) + ": not both loaded" + where;
                 }
                 List<String> alike = new ArrayList<>();
                 for (Class<?> up = from; up != null; up = up.getSuperclass()) {
@@ -502,7 +544,7 @@ public final class Telemetry {
                 }
                 return from.getName() + " from " + findJarName(from) + ", " + to.getName() + " from "
                         + findJarName(to) + ", assignable now " + to.isAssignableFrom(from)
-                        + ", interfaces of its name " + alike;
+                        + ", interfaces of its name " + alike + where;
             } catch (LinkageError | RuntimeException e) {
                 return cast.group(1) + " to " + cast.group(2) + ": " + e;
             }
@@ -839,6 +881,9 @@ public final class Telemetry {
         writeList(json, listUnderWay());
         json.append(",\"memory\":");
         quote(json, describeMemory());
+
+        json.append(",\"place\":\"").append(dev.moon.hotwire.report.ActionJournal.get().findPlace().name())
+                .append('"');
         String own = describeOwnClass(thrown);
         if (own != null) {
             json.append(",\"link_class\":");
@@ -924,12 +969,16 @@ public final class Telemetry {
             quote(json, tidy(now, findSendableMessage(chain.get(cause))));
             json.append(",\"stacktrace\":{\"frames\":[");
             StackTraceElement[] frames = chain.get(cause).getStackTrace();
-            for (int frame = Math.min(frames.length, FRAMES) - 1; frame >= 0; frame--) {
+
+            int kept = Math.min(frames.length, FRAMES);
+            int top = frames.length > FRAMES ? FRAMES - OUTERMOST : kept;
+            for (int at = kept - 1; at >= 0; at--) {
+                StackTraceElement frame = frames[at < top ? at : frames.length - (kept - at)];
                 json.append("{\"module\":");
-                quote(json, frames[frame].getClassName());
+                quote(json, frame.getClassName());
                 json.append(",\"function\":");
-                quote(json, frames[frame].getMethodName());
-                json.append(frame == 0 ? "}" : "},");
+                quote(json, frame.getMethodName());
+                json.append(at == 0 ? "}" : "},");
             }
             json.append(cause == 0 ? "]}}" : "]}},");
         }

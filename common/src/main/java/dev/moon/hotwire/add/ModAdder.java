@@ -1169,6 +1169,9 @@ public final class ModAdder {
                 this.engine.getApplier().getRebuilder().copy().forgetReads();
             });
         }
+
+        ClassLoader game = FabricLauncherBase.getLauncher().getTargetClassLoader();
+        parts.values().forEach(part -> NativeLibraries.tellFound(part.path(), game));
         Result noAdapters = leaving.isEmpty() ? this.putAdapters(parts.values(), name, undo) : null;
         if (noAdapters != null) {
             return noAdapters;

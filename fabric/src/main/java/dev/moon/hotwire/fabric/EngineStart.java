@@ -205,6 +205,11 @@ final class EngineStart {
                 classes, mixins, mixins.keySet(), MixinConfigs.findUnowned(mixin.getConfigs(), mixins),
                 mixin.getConfigs());
         HandlerGuards.readOverwritersWith(applier.getCarriedMixins()::findOverwriters);
+        LoadedClassBytes running = applier.getRebuilder().getLoadedBytes();
+        Telemetry.setRunningClasses(type -> {
+            byte[] known = running.findKnown(type);
+            return known != null ? known : running.findDefinedInGame(type);
+        }, applier.getRebuilder()::isAsLaunched);
         laps.endLap("applier and Mixin copy");
         long limit = (long) CacheLimit.read(CacheLimit.findCacheFolder()) << 20;
         LivePluginShapes shapes = new LivePluginShapes();
@@ -473,6 +478,8 @@ final class EngineStart {
                 findVersion(loader, "fabricloader"), "java", Runtime.version().toString(), "os",
                 System.getProperty("os.name", ""), "heap_mb",
                 Long.toString(Runtime.getRuntime().maxMemory() >> 20),
+
+                "cpus", Integer.toString(Runtime.getRuntime().availableProcessors()),
 
                 "session", UUID.randomUUID().toString()),
                 id -> id == null ? null : loader.getModContainer(id)

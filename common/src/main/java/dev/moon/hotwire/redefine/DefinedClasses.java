@@ -76,6 +76,10 @@ final class DefinedClasses {
     private static final ThreadLocal<Boolean> ASKING = new ThreadLocal<>();
     private long end;
 
+    private long writes;
+    private long writeNanos;
+    private long slowestWrite;
+
     @CanIgnoreReturnValue
     boolean put(String name, byte[] bytes) {
         if (this.closed || bytes.length > LENGTH_MASK || ASKING.get() != null) {
@@ -238,9 +242,22 @@ final class DefinedClasses {
         }
         RandomAccessFile into = this.open();
         into.seek(this.blockAt);
+        long began = System.nanoTime();
         into.write(flip(this.findBlock(), this.blockLength), 0, this.blockLength);
+        long took = System.nanoTime() - began;
+        this.writes++;
+        this.writeNanos += took;
+        this.slowestWrite = Math.max(this.slowestWrite, took);
         this.blockAt += this.blockLength;
         this.blockLength = 0;
+    }
+
+    synchronized long[] takeWrites() {
+        long[] taken = {this.writes, this.writeNanos, this.slowestWrite};
+        this.writes = 0;
+        this.writeNanos = 0;
+        this.slowestWrite = 0;
+        return taken;
     }
 
     private static byte[] flip(byte[] bytes, int length) {

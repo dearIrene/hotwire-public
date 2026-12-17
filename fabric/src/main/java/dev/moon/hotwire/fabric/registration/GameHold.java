@@ -10,6 +10,7 @@ import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.RegistrationJournal;
 import dev.moon.hotwire.report.ThreadFrames;
+import dev.moon.hotwire.telemetry.Telemetry;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -180,6 +181,17 @@ public final class GameHold {
 
     private static @Nullable ThreadFrames findFramesOf(String thread) {
         return ThreadFrames.findWaitChain(thread);
+    }
+
+    private static @Nullable ThreadFrames findHoldFrames(String holding) {
+        List<StackTraceElement[]> stacks = new ArrayList<>();
+        List.of(holding, "Render thread", "Server thread").stream().distinct().forEach(name -> {
+            Thread found = ThreadFrames.findThread(name);
+            if (found != null && !found.equals(Thread.currentThread())) {
+                stacks.add(found.getStackTrace());
+            }
+        });
+        return ThreadFrames.chain(stacks);
     }
 
     static boolean isHotwireIn(Throwable frames) {
@@ -395,8 +407,14 @@ public final class GameHold {
             if (TURN.tryAcquire(REACH.toMillis(), TimeUnit.MILLISECONDS)) {
                 this.turn.set(true);
             } else {
+                Thread holding = ThreadFrames.findThread(other);
+                List<StackTraceElement[]> stacks = new ArrayList<>();
+                stacks.add(Thread.currentThread().getStackTrace());
+                if (holding != null) {
+                    stacks.add(holding.getStackTrace());
+                }
                 LOGGER.warn("[Hotwire] {}'s hold still ran after {} s; this one goes on beside it", other,
-                        REACH.toSeconds());
+                        REACH.toSeconds(), ThreadFrames.chain(stacks));
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -603,6 +621,12 @@ public final class GameHold {
                     LOGGER.info("[Hotwire] the {} thread did not park in {} s as the game goes down on a crash; {}",
                             thread, REACH.toSeconds(), what);
                 } else {
+                    Thread found = ThreadFrames.findThread(name);
+                    StackTraceElement[] first = found == null ? new StackTraceElement[0] : found.getStackTrace();
+                    pauseQuietly(EDGE);
+                    LOGGER.info("[Hotwire] the {} thread a moment later: {}", thread, new Telemetry.Plain(
+                            "the same frames " + (found != null && Arrays.equals(first, found.getStackTrace()))
+                            + ", running " + (found != null && found.getState() == Thread.State.RUNNABLE)));
                     LOGGER.warn("[Hotwire] the {} thread did not park in {} s; {}; it is at {}", thread,
                             REACH.toSeconds(), what, getStackOf(name), findFramesOf(name));
                 }
@@ -612,6 +636,14 @@ public final class GameHold {
             Thread.currentThread().interrupt();
         }
         return true;
+    }
+
+    private static void pauseQuietly(Duration time) {
+        try {
+            Thread.sleep(time.toMillis());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static void unblock() {
@@ -658,8 +690,10 @@ public final class GameHold {
                 }
                 if (System.nanoTime() - said > LIMIT.toNanos()) {
                     said = System.nanoTime();
+                    String holding = holder;
                     LOGGER.warn("[Hotwire] the {} thread has been held for over {} s; the hold's own thread, {}, is"
-                            + " at {}", thread, LIMIT.toSeconds(), holder, getStackOf(holder));
+                            + " at {}", thread, LIMIT.toSeconds(), holding, getStackOf(holding),
+                            findHoldFrames(holding));
                 }
             }
         } catch (InterruptedException e) {

@@ -673,10 +673,14 @@ public final class ClassRebuilder {
     public Set<String> startStatics() {
         Set<String> failed = new TreeSet<>();
         for (Class<?> type : this.staticsToStart) {
+            int holders = FieldHolders.countHolders(type, false);
+            int started = FieldHolders.countHolders(type, true);
             try {
                 FieldHolders.startStatics(type);
             } catch (RuntimeException | LinkageError e) {
                 failed.add(Type.getInternalName(type));
+                LOGGER.info("[Hotwire] {} had {} holders of added fields, {} of them started", type.getName(),
+                        holders, started);
                 LOGGER.warn("[Hotwire] The static fields a mod added to {} could not be set up", type.getName(), e);
             }
         }

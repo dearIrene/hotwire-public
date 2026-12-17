@@ -38,10 +38,14 @@ import net.minecraft.server.level.DistanceManager;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 public final class GameClasses implements SwitchApplier.Game {
+    private static final Logger LOGGER = LoggerFactory.getLogger(GameClasses.class);
+
     private final Map<String, byte[]> updatedConfigs = new ConcurrentHashMap<>();
     private final KnotInternals knot;
     private final ClassLoader game;
@@ -250,6 +254,7 @@ public final class GameClasses implements SwitchApplier.Game {
         try (InputStream in = this.game.getResourceAsStream(name)) {
             return in == null ? null : in.readAllBytes();
         } catch (IOException e) {
+            LOGGER.info("[Hotwire] {} could not be read from the game's jars: {}", name, e.toString());
             return null;
         }
     }

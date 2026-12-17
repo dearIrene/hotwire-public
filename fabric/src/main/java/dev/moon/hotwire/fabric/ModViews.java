@@ -9,6 +9,7 @@ import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.Owners;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.notices.Notices;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -122,8 +123,9 @@ public final class ModViews {
         try {
             Spellings.resize(screen);
         } catch (RuntimeException | LinkageError e) {
-            LOGGER.warn("[Hotwire] the open screen {} threw as it was built again and is closed",
-                    screen.getClass().getName(), e);
+            LOGGER.warn("[Hotwire] the open screen {} threw as it was built again and is closed; the last mixin to"
+                    + " stop a class's load: {}", screen.getClass().getName(),
+                    new Telemetry.Plain(LostHooks.findFailed()), e);
             try {
                 show(Minecraft.getInstance().level == null ? new TitleScreen() : null);
             } catch (RuntimeException | LinkageError closing) {

@@ -802,4 +802,20 @@ public final class HandlerGuards {
             return OFF.contains(mixin);
         }
     }
+
+    static List<String> findOffOfSameMod(String mixin) {
+        String mod = Linker.findMixinOwner(mixin.replace('.', '/'));
+        List<String> off;
+        synchronized (LOCK) {
+            off = new ArrayList<>(OFF);
+        }
+        List<String> same = new ArrayList<>();
+        for (String other : off) {
+            if (mod != null && mod.equals(Linker.findMixinOwner(other.replace('.', '/')))) {
+                same.add(other);
+            }
+        }
+        same.sort(null);
+        return same;
+    }
 }

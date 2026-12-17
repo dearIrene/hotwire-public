@@ -13,12 +13,18 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class SidecarReflection {
     private static final String OWN_MARK = "hotwire$";
     private static final StackWalker FRAMES = StackWalker.getInstance();
+    private static final Logger LOGGER = LoggerFactory.getLogger(SidecarReflection.class);
+
+    private static final Set<Object> TOLD = ConcurrentHashMap.newKeySet();
 
     private SidecarReflection() {
     }
@@ -136,6 +142,10 @@ public final class SidecarReflection {
             }
             return method.invoke(null, all);
         }
+        if (receiver == null && !Modifier.isStatic(method.getModifiers()) && TOLD.add(method)) {
+            LOGGER.info("[Hotwire] {} of {} is no static method, and was called with no object", method.getName(),
+                    method.getDeclaringClass().getName());
+        }
         try {
             return method.invoke(receiver, given);
         } catch (IllegalAccessException refused) {
@@ -162,7 +172,11 @@ public final class SidecarReflection {
         } catch (NoSuchFieldException absent) {
             Field added = findAddedField(type, name);
             if (added == null) {
-                throw absent;
+                NoSuchFieldException named = new NoSuchFieldException(type.getName() + "#" + name
+                        + (FieldHolders.findHolderClassOf(type) == null ? " with no added fields"
+                                : " nor in its added fields"));
+                named.setStackTrace(absent.getStackTrace());
+                throw named;
             }
             return added;
         }

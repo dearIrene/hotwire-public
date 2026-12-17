@@ -538,6 +538,8 @@ final class FieldSites {
                 init.setUp().invoke(object);
             } catch (Throwable e) {
                 if (failed++ == 0) {
+                    LOGGER.info("[Hotwire] {}'s mod still had these mixins off: {}", mixin,
+                            HandlerGuards.findOffOfSameMod(mixin));
                     LOGGER.warn("[Hotwire] {}'s setup could not be given an object made while {} was off",
                             init.className(), mixin, e);
                 }

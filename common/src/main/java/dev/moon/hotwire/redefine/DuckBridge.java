@@ -1,6 +1,7 @@
 package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import org.objectweb.asm.ClassReader;
@@ -310,6 +311,20 @@ public final class DuckBridge {
         ClassWriter writer = new ClassWriter(flags);
         node.accept(writer);
         return writer.toByteArray();
+    }
+
+    public static Set<String> findDroppedFields(byte[] current, byte[] jar) {
+        Set<String> dropped = fieldsOf(jar);
+        dropped.removeAll(fieldsOf(current));
+        return dropped;
+    }
+
+    private static Set<String> fieldsOf(byte[] bytes) {
+        Set<String> fields = new HashSet<>();
+        for (FieldNode field : ClassNodes.read(bytes, ClassReader.SKIP_CODE).fields) {
+            fields.add(field.name + " " + field.desc);
+        }
+        return fields;
     }
 
     static void eraseFields(ClassNode holder, Set<String> ducks) {

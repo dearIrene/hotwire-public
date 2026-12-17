@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -65,7 +64,7 @@ final class DuckRebridge {
     @SuppressWarnings("ReferenceEquality")
     private static @Nullable Map<Class<?>, byte[]> bridge(Set<String> fresh, Set<String> moved,
             Map<String, ModMixins> mods, SwitchApplier.Game game, ClassRebuilder rebuilder, Set<Class<?>> leftOut) {
-        Set<Class<?>> found = new LinkedHashSet<>();
+        Map<Class<?>, byte @Nullable []> found = new LinkedHashMap<>();
         int[] read = new int[1];
         Map<String, Set<String>> owners = moved.isEmpty() ? Map.of()
                 : findOwners(moved, rebuilder.getLoadedClasses());
@@ -85,11 +84,11 @@ final class DuckRebridge {
                 read[0] += jar == null ? 0 : 1;
                 if (loaded != null && (jar == null || DuckBridge.names(jar, declares ? fresh : Set.of(),
                         calls ? moved : Set.of()))) {
-                    found.add(loaded);
+                    found.put(loaded, jar);
                 }
             }
         });
-        List<Class<?>> candidates = new ArrayList<>(found);
+        List<Class<?>> candidates = new ArrayList<>(found.keySet());
         if (candidates.stream().anyMatch(leftOut::contains)) {
             return null;
         }
@@ -119,6 +118,7 @@ final class DuckRebridge {
             }
             byte[] rewritten = bytes == null ? null : DuckBridge.bridgeInstructions(bytes, ducks);
             if (rewritten != null && rewritten != bytes) {
+                noteDropped(type, rewritten, found.get(type));
                 bridged.put(type, rewritten);
             }
         }
@@ -132,6 +132,14 @@ final class DuckRebridge {
     private static void logBridged(Map<Class<?>, byte[]> bridged, Set<String> fresh, Set<String> moved) {
         LOGGER.info("[Hotwire] {} loaded classes cast to the new ducks {} or call the moved {} and are bridged: {}",
                 bridged.size(), fresh, moved, bridged.keySet().stream().map(Class::getName).limit(8).toList());
+    }
+
+    private static void noteDropped(Class<?> type, byte[] current, byte @Nullable [] jar) {
+        Set<String> dropped = jar == null ? Set.of() : DuckBridge.findDroppedFields(current, jar);
+        if (!dropped.isEmpty()) {
+            LOGGER.info("[Hotwire] {} as the JVM has it lacks fields its jar declares: {}", type.getName(),
+                    dropped.stream().map(field -> type.getName() + "#" + field).toList());
+        }
     }
 
     static final class Ride implements BatchRider {

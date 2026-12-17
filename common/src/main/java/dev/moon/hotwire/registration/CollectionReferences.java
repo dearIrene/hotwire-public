@@ -192,6 +192,7 @@ final class CollectionReferences implements FixedLists.Walk {
     }
 
     private void endRemoval(List<String> mods) {
+        this.walkBegan = 0;
         this.multimaps.fix(this.mine.values().stream().flatMap(List::stream).map(Removal::container)
                 .filter(Objects::nonNull).toList());
         this.mine.forEach((mod, out) -> {
@@ -520,6 +521,10 @@ final class CollectionReferences implements FixedLists.Walk {
             HandedSearch handed) {
         long began = System.nanoTime();
         this.begin(mods);
+
+        this.walkBegan = ElementLook.isLooking() ? 0 : began;
+        this.walkSaid = began;
+        this.steps = 0;
         this.report = new WalkReport();
 
         CollectionNotes notes = ElementLook.isLooking() ? this.look.getNotes() : null;
@@ -1308,8 +1313,13 @@ final class CollectionReferences implements FixedLists.Walk {
 
     private int depth;
 
+    private long walkBegan;
+    private long walkSaid;
+    private long steps;
+
     private void collect(Object value) {
         ElementLook.stopIfAsked();
+        this.step();
 
         if (CollectionParts.holdsPrimitivesOnly(value) || CollectionParts.holdsNoTake(value)
                 || (!ElementLook.isLooking() && this.owners.findOwnerAmong(value) != null)
@@ -1323,6 +1333,23 @@ final class CollectionReferences implements FixedLists.Walk {
         } finally {
             this.checkReport.leave();
             this.depth--;
+        }
+    }
+
+    private void step() {
+        if ((++this.steps & 1023) != 0 || this.walkBegan == 0) {
+            return;
+        }
+        long now = System.nanoTime();
+        if (now - this.walkSaid > 10_000_000_000L) {
+            this.walkSaid = now;
+            Object in = this.collecting;
+            String below = this.readingStaticsOf == null ? "the game's objects or classes"
+                    : this.readingStaticsOf + "'s statics";
+            LOGGER.info("[Hotwire] the walk for {} has run {} s and {} steps; it reads a {}, below {}",
+                    this.mods.size() > 4 ? this.mods.size() + " mods" : this.mods,
+                    (now - this.walkBegan) / 1_000_000_000L, this.steps,
+                    in == null ? "nothing" : in.getClass().getName() + " of " + describeSize(in), below);
         }
     }
 
@@ -1368,6 +1395,7 @@ final class CollectionReferences implements FixedLists.Walk {
                     List<Object> items = (List<Object>) list;
                     boolean fixed = CollectionParts.isFixedSize(items);
                     for (int index = items.size() - 1; index >= 0; index--) {
+                        this.step();
                         Object item = items.get(index);
                         String kept = item == null ? null : this.findOwnPlainOwner(item);
                         if (item != null && kept != null && !this.isRecordOfAnother(item, kept)) {
@@ -1399,6 +1427,7 @@ final class CollectionReferences implements FixedLists.Walk {
                 case Collection<?> collection when sizeOf(collection) <= LookRoots.LARGEST -> {
                     Collection<Object> items = (Collection<Object>) collection;
                     for (Object item : Wrappers.readItems(items)) {
+                        this.step();
                         String kept = item == null ? null : this.findOwnPlainOwner(item);
                         if (item != null && kept != null && !this.isRecordOfAnother(item, kept)) {
                             this.trace(item, "is left as its class's own", null);
@@ -1458,6 +1487,7 @@ final class CollectionReferences implements FixedLists.Walk {
                     Map<Object, Object> entries = (Map<Object, Object>) map;
                     Map<String, List<String>> filed = null;
                     for (Map.Entry<Object, Object> entry : Wrappers.copyEntries(entries)) {
+                        this.step();
                         Object key = entry.getKey();
                         Object element = entry.getValue();
                         String kept = element != null && (key == null || ValueOwners.isPlain(key))

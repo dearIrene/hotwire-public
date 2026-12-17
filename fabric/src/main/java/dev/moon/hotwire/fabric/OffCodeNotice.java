@@ -17,6 +17,7 @@ import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.ActionJournal;
 import dev.moon.hotwire.report.ThreadFrames;
 import dev.moon.hotwire.switching.OffChecker;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.ModScreen;
 import dev.moon.hotwire.ui.panels.ReopenPanel;
@@ -141,6 +142,9 @@ final class OffCodeNotice {
             LOGGER.info("[Hotwire] {} is off and the world still holds what it made, so its code ran: {}", mod,
                     String.join(" < ", first));
         } else if (ran) {
+            LOGGER.info("[Hotwire] the search for what holds {}'s code came to: {}", mod,
+                    new Telemetry.Plain(parts == null ? "none" : parts.runner().findSearched(mod)));
+
             LOGGER.warn("[Hotwire] {} is off, yet its code ran: {}", mod, String.join(" < ", first),
                     ThreadFrames.fromLines(first));
             if (this.reported.add(mod)) {

@@ -1,6 +1,7 @@
 package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.report.ThreadFrames;
+import dev.moon.hotwire.telemetry.Telemetry;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -139,6 +140,8 @@ public final class SwitchTimes {
             stops.end(what);
             stops = null;
         }
-        LOGGER.info("[Hotwire] {} took {} ms: {}", what, (last - began) / 1_000_000, String.join(", ", PARTS));
+
+        LOGGER.info("[Hotwire] {} took {} ms: {}", what, (last - began) / 1_000_000,
+                new Telemetry.Plain(String.join(", ", PARTS)));
     }
 }

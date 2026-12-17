@@ -118,8 +118,8 @@ final class LaunchDecisions {
             }
             byte[] bytes = this.findBytes(config);
             if (bytes == null) {
-                LOGGER.warn("[Hotwire] the config {} could not be read from the game, so its plugin decides afresh",
-                        config);
+                LOGGER.warn("[Hotwire] the config {} of {} (on at launch: {}) could not be read from the game, so its"
+                        + " plugin decides afresh", config, owner, owner != null && this.onAtLaunch.contains(owner));
                 continue;
             }
             readable.put(config, bytes);
@@ -203,6 +203,9 @@ final class LaunchDecisions {
     private void passOver(String config, Map<String, byte[]> into) {
         byte[] bytes = this.findBytes(config);
         if (bytes == null) {
+            String owner = this.ownerOfConfig.get(config);
+            LOGGER.info("[Hotwire] the config {} of {} (on at launch: {}) could not be read from the game", config,
+                    owner, owner != null && this.onAtLaunch.contains(owner));
             return;
         }
 

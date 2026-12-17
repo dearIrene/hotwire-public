@@ -20,6 +20,9 @@ public final class UnclosedGame {
     private static volatile long windowMillis = 10 * 60 * 1000;
     private static volatile long lastDone;
     private static final AtomicBoolean WAITING = new AtomicBoolean();
+
+    private static volatile long tickMillis = 10_000;
+    private static final AtomicBoolean TICKING = new AtomicBoolean();
     private static volatile @Nullable Path file;
     private static volatile boolean begun;
     private static volatile @Nullable ScheduledExecutorService writer;
@@ -216,6 +219,11 @@ public final class UnclosedGame {
         windowMillis = millis;
     }
 
+    static void setTickForTest(long millis) {
+        tickMillis = millis;
+        TICKING.set(false);
+    }
+
     static void touch() {
         if (!begun || file == null || !WAITING.compareAndSet(false, true)) {
             return;
@@ -263,7 +271,18 @@ public final class UnclosedGame {
             }
 
             AtomicFiles.writeUnforced(kept, event);
+            tick();
         } catch (IOException | RuntimeException e) {
+        }
+    }
+
+    private static void tick() {
+        ScheduledExecutorService now = writer;
+        if (now != null && TICKING.compareAndSet(false, true)) {
+            ScheduledFuture<?> unused = now.schedule(() -> {
+                TICKING.set(false);
+                write();
+            }, tickMillis, TimeUnit.MILLISECONDS);
         }
     }
 

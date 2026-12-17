@@ -324,7 +324,8 @@ public final class ModLifecycle {
                     listener.onClientStopping(client);
                     ran.add(registration.describe());
                 } catch (RuntimeException | LinkageError e) {
-                    LOGGER.warn("[Hotwire] {}'s listener {} threw as the game closed", id, registration.describe(), e);
+                    LOGGER.warn("[Hotwire] {}'s listener {} threw as the game closed", new Telemetry.Plain(id),
+                            registration.describe(), e);
                 }
             }
         }
