@@ -502,11 +502,9 @@ public final class Adoption {
         try {
             Class<?> factoryType = Class.forName("sun.reflect.ReflectionFactory");
             Object reflection = factoryType.getMethod("getReflectionFactory").invoke(null);
-            Constructor<?> factory = (Constructor<?>) factoryType.getMethod("newConstructorForSerialization",
+            return (Constructor<?>) factoryType.getMethod("newConstructorForSerialization",
                     Class.class,
                     Constructor.class).invoke(reflection, type, theirs);
-            factory.setAccessible(true);
-            return factory;
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("no way to make a " + type.getName(), e);
         }
