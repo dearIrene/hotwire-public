@@ -53,7 +53,7 @@ public final class FreezeDump {
     private static final long SAVE_WAIT_MS = 30_000;
 
     private record Pause(@Nullable ThreadFrames threads, String where, boolean hotwires, boolean noted, long usedMb,
-            long maxMb, Map<String, Integer> held) {
+            long maxMb, Map<String, Integer> held, Set<String> stopping) {
     }
 
     private FreezeDump() {
@@ -147,9 +147,10 @@ public final class FreezeDump {
             return;
         }
         LOGGER.warn("[Hotwire] the game drew nothing for {} s, {} s of it collecting garbage, with {} of {} MB of"
-                + " memory in use and threads of off mods waiting for their on: {}; the game's thread stood in {}{}",
-                pauseMillis / 1000, gcMillis / 1000, ended.usedMb(), ended.maxMb(), ended.held(), ended.where(),
-                new Telemetry.Plain(describeStart(pauseMillis)), ended.threads());
+                + " memory in use, threads of off mods waiting for their on: {}, and the own stop of {} running; the"
+                + " game's thread stood in {}{}", pauseMillis / 1000, gcMillis / 1000, ended.usedMb(), ended.maxMb(),
+                ended.held(), ended.stopping(), ended.where(), new Telemetry.Plain(describeStart(pauseMillis)),
+                ended.threads());
     }
 
     static String describeStart(long pauseMillis) {
@@ -296,10 +297,12 @@ public final class FreezeDump {
         boolean hotwires = isHotwires(stuck);
         boolean noted = hotwires || UnclosedGame.isKept();
         Map<String, Integer> held = Tripwire.findWaiting();
-        pause = new Pause(stuck, where, hotwires, noted, heap.getUsed() >> 20, heap.getMax() >> 20, held);
+        Set<String> stopping = Tripwire.findStopping();
+        pause = new Pause(stuck, where, hotwires, noted, heap.getUsed() >> 20, heap.getMax() >> 20, held, stopping);
         StringBuilder out = new StringBuilder(heading + ", at " + Instant.now() + "\n" + describe(threads)
                 + "Memory in use: " + (heap.getUsed() >> 20) + " of " + (heap.getMax() >> 20) + " MB.\n"
-                + "Threads of off mods waiting for their on: " + held + "\n\n");
+                + "Threads of off mods waiting for their on: " + held + "\n"
+                + "Mods whose own stop runs: " + stopping + "\n\n");
         for (ThreadInfo thread : threads) {
             out.append('"').append(thread.getThreadName()).append("\" ").append(thread.getThreadState()).append('\n');
             for (StackTraceElement frame : thread.getStackTrace()) {
