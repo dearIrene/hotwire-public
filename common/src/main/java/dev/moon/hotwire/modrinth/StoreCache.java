@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -190,13 +191,16 @@ public final class StoreCache {
             if (total <= this.limitBytes) {
                 return;
             }
-            files.sort(Comparator.comparing(file -> {
+
+            Map<Path, FileTime> times = new HashMap<>();
+            for (Path file : files) {
                 try {
-                    return Files.getLastModifiedTime(file);
+                    times.put(file, Files.getLastModifiedTime(file));
                 } catch (IOException e) {
-                    return FileTime.fromMillis(0);
+                    times.put(file, FileTime.fromMillis(0));
                 }
-            }));
+            }
+            files.sort(Comparator.comparing(times::get));
             for (Path file : files) {
                 if (total <= this.limitBytes) {
                     break;
