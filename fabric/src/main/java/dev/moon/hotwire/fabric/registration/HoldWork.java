@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.registration;
 
+import java.util.Iterator;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
@@ -8,35 +9,58 @@ import org.slf4j.LoggerFactory;
 
 public final class HoldWork {
     private static final Logger LOGGER = LoggerFactory.getLogger(HoldWork.class);
-    private final Queue<Runnable> atNextHold = new ConcurrentLinkedQueue<>();
+
+    private final Queue<Handed> atNextHold = new ConcurrentLinkedQueue<>();
 
     private final Queue<Runnable> atFrameEdge = new ConcurrentLinkedQueue<>();
     private final AtomicLong frameEdges = new AtomicLong();
 
+    private int depth;
+
     public void runAtNextHold(Runnable work) {
-        this.atNextHold.add(work);
+        this.atNextHold.add(new Handed(Thread.currentThread(), work));
     }
 
+    @SuppressWarnings("ReferenceEquality")
     public void dropNextHold() {
-        this.atNextHold.clear();
+        Thread mine = Thread.currentThread();
+        this.atNextHold.removeIf(handed -> handed.by() == mine);
     }
 
+    @SuppressWarnings("ReferenceEquality")
     void runNextHoldWork() {
-        for (Runnable work = this.atNextHold.poll(); work != null; work = this.atNextHold.poll()) {
-            work.run();
+        Thread mine = Thread.currentThread();
+
+        for (Iterator<Handed> walk = this.atNextHold.iterator(); walk.hasNext();) {
+            Handed handed = walk.next();
+            if (handed.by() == mine && this.atNextHold.remove(handed)) {
+                handed.work().run();
+            }
         }
+    }
+
+    private record Handed(Thread by, Runnable work) {
     }
 
     @SuppressWarnings("checkstyle:IllegalCatch")
     public void runAtFrameEdge() {
         this.frameEdges.incrementAndGet();
-        for (Runnable hold = this.atFrameEdge.poll(); hold != null; hold = this.atFrameEdge.poll()) {
-            try {
-                hold.run();
-            } catch (RuntimeException e) {
-                LOGGER.error("[Hotwire] the game thread's hold threw", e);
+        this.depth++;
+        try {
+            for (Runnable hold = this.atFrameEdge.poll(); hold != null; hold = this.atFrameEdge.poll()) {
+                try {
+                    hold.run();
+                } catch (RuntimeException e) {
+                    LOGGER.error("[Hotwire] the game thread's hold threw", e);
+                }
             }
+        } finally {
+            this.depth--;
         }
+    }
+
+    boolean isInsideEdgeWork() {
+        return this.depth > 1;
     }
 
     public void runNextAtFrameEdge(Runnable work) {

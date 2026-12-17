@@ -456,6 +456,11 @@ public final class GameHold {
             AtomicBoolean decided = new AtomicBoolean();
             this.game = latch;
             GameParts.getHoldWork().runNextAtFrameEdge(() -> {
+                if (GameParts.getHoldWork().isInsideEdgeWork()) {
+                    LOGGER.info("[Hotwire] the game thread met the hold's park inside other work of its edge; not"
+                            + " parked there");
+                    return;
+                }
                 if (decided.compareAndSet(false, true)) {
                     gamePaused = true;
                     try {
