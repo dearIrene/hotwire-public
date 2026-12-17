@@ -99,7 +99,7 @@ final class FinalReaders {
             synchronized (ClassRebuilder.REDEFINING) {
                 instrumentation.retransformClasses(readers.toArray(Class<?>[]::new));
             }
-        } catch (UnmodifiableClassException | RuntimeException | LinkageError e) {
+        } catch (UnmodifiableClassException | RuntimeException | LinkageError | InternalError e) {
             if (readers.size() > 1) {
                 int half = readers.size() / 2;
                 readBack(instrumentation, readers.subList(0, half), refused);
