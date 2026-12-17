@@ -154,7 +154,7 @@ public final class AccessBridge {
 
         Set<String> declared = findDeclared(node);
         for (MethodNode method : node.methods) {
-            rewrite(method, openings, node.name, declared);
+            rewrite(method, openings, node.name, node.name, declared);
         }
         ClassWriter writer = new ClassWriter(0);
         node.accept(writer);
@@ -220,7 +220,7 @@ public final class AccessBridge {
         }
         Set<String> declared = GameNames.isGameInternal(host) ? null : findDeclared(node);
         for (MethodNode method : node.methods) {
-            rewrite(method, openings, host, declared);
+            rewrite(method, openings, node.name, host, declared);
         }
     }
 
@@ -250,8 +250,9 @@ public final class AccessBridge {
         return bootstrap.equals(OPEN) || bootstrap.equals(DuckBridge.MOVED) || bootstrap.equals(DuckBridge.DUCK);
     }
 
-    private static boolean isOwn(String owner, String member, String host, @Nullable Set<String> declared) {
-        return owner.equals(host) && (declared == null || declared.contains(member));
+    private static boolean isOwn(String owner, String member, String self, String host,
+            @Nullable Set<String> declared) {
+        return (owner.equals(host) || owner.equals(self)) && (declared == null || declared.contains(member));
     }
 
     private static @Nullable TypeInsnNode findLastNewOf(List<TypeInsnNode> pending, String owner) {
@@ -283,13 +284,13 @@ public final class AccessBridge {
         }
     }
 
-    private static void rewrite(MethodNode method, WidenerUses.Openings openings, String host,
+    private static void rewrite(MethodNode method, WidenerUses.Openings openings, String self, String host,
             @Nullable Set<String> declared) {
         boolean modCode = declared != null;
         List<TypeInsnNode> pendingNews = new ArrayList<>();
         for (AbstractInsnNode insn : method.instructions.toArray()) {
             switch (insn) {
-                case MethodInsnNode call when !isOwn(call.owner, call.name + call.desc, host, declared) -> {
+                case MethodInsnNode call when !isOwn(call.owner, call.name + call.desc, self, host, declared) -> {
                     TypeInsnNode made = call.name.equals("<init>") ? findLastNewOf(pendingNews, call.owner) : null;
                     boolean opened = openings.classes().contains(call.owner)
                             || openings.opens(call.owner, call.name, call.desc);
@@ -311,8 +312,8 @@ public final class AccessBridge {
                                 call.desc));
                     }
                 }
-                case FieldInsnNode field when !isOwn(field.owner, field.name + field.desc, host, declared) && (modCode
-                        ? openings.opensThrough(field.owner, field.name, field.desc)
+                case FieldInsnNode field when !isOwn(field.owner, field.name + field.desc, self, host, declared)
+                        && (modCode ? openings.opensThrough(field.owner, field.name, field.desc)
                         : openings.opens(field.owner, field.name, field.desc)) -> {
                     String desc = switch (field.getOpcode()) {
                         case Opcodes.GETFIELD -> "(" + OBJECT + ")" + field.desc;
