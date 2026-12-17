@@ -20,14 +20,16 @@ final class SliceEnds {
     private SliceEnds() {
     }
 
-    static boolean ends(AbstractInsnNode insn, boolean instance, Set<String> added, Set<LabelNode> targets) {
+    static boolean ends(AbstractInsnNode insn, boolean instance, String owner, Set<String> added,
+            Set<LabelNode> targets) {
         return insn instanceof FrameNode || insn instanceof JumpInsnNode || insn instanceof TableSwitchInsnNode
                 || (insn instanceof LabelNode label && targets.contains(label))
                 || insn instanceof LookupSwitchInsnNode || isReturn(insn) || insn.getOpcode() == Opcodes.RET
                 || (insn instanceof FieldInsnNode other && (other.getOpcode() == Opcodes.PUTFIELD
                         || other.getOpcode() == Opcodes.PUTSTATIC))
                 || (insn instanceof FieldInsnNode read && (read.getOpcode() == Opcodes.GETFIELD
-                        || read.getOpcode() == Opcodes.GETSTATIC) && added.contains(read.name + read.desc))
+                        || read.getOpcode() == Opcodes.GETSTATIC) && read.owner.equals(owner)
+                        && added.contains(read.name + read.desc))
                 || (instance && insn instanceof VarInsnNode write && write.var == 0
                         && write.getOpcode() >= Opcodes.ISTORE)
                 || (instance && insn instanceof IincInsnNode bump && bump.var == 0);

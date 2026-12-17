@@ -260,7 +260,8 @@ final class FieldInitializers {
         AbstractInsnNode start = store;
         for (int depth = 0; depth <= 200; depth++) {
             AbstractInsnNode previous = start.getPrevious();
-            if (previous == null || previous == setUp || SliceEnds.ends(previous, instance, added, targets)) {
+            if (previous == null || previous == setUp || SliceEnds.ends(previous, instance, store.owner, added,
+                    targets)) {
                 return null;
             }
             start = previous;
@@ -271,7 +272,7 @@ final class FieldInitializers {
             if (startsRight && isStackBalanced(start, store, operands)) {
                 Set<Integer> needed = readFirst(start, store.getNext(), instance);
                 List<AbstractInsnNode[]> statements = needed.isEmpty() ? List.of()
-                        : findStoring(start, needed, instance, added, setUp, 0, Set.of(), targets);
+                        : findStoring(start, needed, instance, store.owner, added, setUp, 0, Set.of(), targets);
                 if (statements == null) {
                     return null;
                 }
@@ -295,8 +296,8 @@ final class FieldInitializers {
             Set<Integer> locals, Set<Integer> given) {
         boolean constructor = method.name.equals("<init>");
         AbstractInsnNode setUp = constructor ? RetainedInitializers.findSuperCall(method, owner) : null;
-        List<AbstractInsnNode[]> statements = findStoring(at, locals, constructor, Set.of(), setUp, 0, given,
-                SliceEnds.findJumpTargets(method));
+        List<AbstractInsnNode[]> statements = findStoring(at, locals, constructor, owner.name, Set.of(), setUp, 0,
+                given, SliceEnds.findJumpTargets(method));
         if (statements == null) {
             return null;
         }
@@ -319,7 +320,7 @@ final class FieldInitializers {
         AbstractInsnNode start = store;
         for (int depth = 0; depth <= 200; depth++) {
             AbstractInsnNode previous = start.getPrevious();
-            if (previous == null || SliceEnds.ends(previous, true, added, Set.of())) {
+            if (previous == null || SliceEnds.ends(previous, true, store.owner, added, Set.of())) {
                 return null;
             }
             start = previous;
@@ -355,8 +356,8 @@ final class FieldInitializers {
     }
 
     private static @Nullable List<AbstractInsnNode[]> findStoring(AbstractInsnNode at, Set<Integer> needed,
-            boolean instance, Set<String> added, @Nullable AbstractInsnNode setUp, int depth, Set<Integer> given,
-            Set<LabelNode> targets) {
+            boolean instance, String owner, Set<String> added, @Nullable AbstractInsnNode setUp, int depth,
+            Set<Integer> given, Set<LabelNode> targets) {
         if (depth > 8) {
             return null;
         }
@@ -366,15 +367,15 @@ final class FieldInitializers {
             if (store == null) {
                 return null;
             }
-            AbstractInsnNode from = findStatementOf(store, instance, added, setUp, targets);
+            AbstractInsnNode from = findStatementOf(store, instance, owner, added, setUp, targets);
             if (from == null) {
                 return null;
             }
             Set<Integer> more = new HashSet<>(readFirst(from, store.getNext(), instance));
             more.removeAll(given);
             if (!more.isEmpty()) {
-                List<AbstractInsnNode[]> earlier = findStoring(from, more, instance, added, setUp, depth + 1, given,
-                        targets);
+                List<AbstractInsnNode[]> earlier = findStoring(from, more, instance, owner, added, setUp, depth + 1,
+                        given, targets);
                 if (earlier == null) {
                     return null;
                 }
@@ -382,8 +383,8 @@ final class FieldInitializers {
             }
             statements.add(new AbstractInsnNode[] {from, store});
             if (from.getOpcode() == Opcodes.NEW) {
-                List<AbstractInsnNode[]> acts = findActsOn(store, at, local, instance, added, setUp, depth, given,
-                        targets);
+                List<AbstractInsnNode[]> acts = findActsOn(store, at, local, instance, owner, added, setUp, depth,
+                        given, targets);
                 if (acts == null) {
                     return null;
                 }
@@ -405,12 +406,12 @@ final class FieldInitializers {
     }
 
     private static @Nullable List<AbstractInsnNode[]> findActsOn(AbstractInsnNode store, AbstractInsnNode at,
-            int local, boolean instance, Set<String> added, @Nullable AbstractInsnNode setUp, int depth,
+            int local, boolean instance, String owner, Set<String> added, @Nullable AbstractInsnNode setUp, int depth,
             Set<Integer> given, Set<LabelNode> targets) {
         List<AbstractInsnNode[]> acts = new ArrayList<>();
         for (AbstractInsnNode from = store.getNext(); from != null && from != at; from = from.getNext()) {
             AbstractInsnNode end = from instanceof VarInsnNode load && load.getOpcode() == Opcodes.ALOAD
-                    && load.var == local ? findCallOn(from, at, instance, added, targets) : null;
+                    && load.var == local ? findCallOn(from, at, instance, owner, added, targets) : null;
             if (end == null) {
                 continue;
             }
@@ -418,8 +419,8 @@ final class FieldInitializers {
             more.remove(local);
             more.removeAll(given);
             if (!more.isEmpty()) {
-                List<AbstractInsnNode[]> earlier = findStoring(from, more, instance, added, setUp, depth + 1, given,
-                        targets);
+                List<AbstractInsnNode[]> earlier = findStoring(from, more, instance, owner, added, setUp, depth + 1,
+                        given, targets);
                 if (earlier == null) {
                     return null;
                 }
@@ -432,12 +433,12 @@ final class FieldInitializers {
     }
 
     private static @Nullable AbstractInsnNode findCallOn(AbstractInsnNode load, AbstractInsnNode at, boolean instance,
-            Set<String> added, Set<LabelNode> targets) {
+            String owner, Set<String> added, Set<LabelNode> targets) {
         int height = 0;
         AbstractInsnNode last = null;
         for (AbstractInsnNode insn = load; insn != null && insn != at; insn = insn.getNext()) {
             Integer change = StackEffect.of(insn);
-            if (change == null || SliceEnds.ends(insn, instance, added, targets)) {
+            if (change == null || SliceEnds.ends(insn, instance, owner, added, targets)) {
                 return null;
             }
             height += change;
@@ -477,11 +478,11 @@ final class FieldInitializers {
     }
 
     private static @Nullable AbstractInsnNode findStatementOf(AbstractInsnNode store, boolean instance,
-            Set<String> added, @Nullable AbstractInsnNode setUp, Set<LabelNode> targets) {
+            String owner, Set<String> added, @Nullable AbstractInsnNode setUp, Set<LabelNode> targets) {
         AbstractInsnNode from = store;
         for (int depth = 0; depth <= 200; depth++) {
             AbstractInsnNode previous = from.getPrevious();
-            if (previous == null || previous == setUp || SliceEnds.ends(previous, instance, added, targets)) {
+            if (previous == null || previous == setUp || SliceEnds.ends(previous, instance, owner, added, targets)) {
                 return null;
             }
             from = previous;
