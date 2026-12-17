@@ -28,7 +28,24 @@ public final class Notices {
     }
 
     public static void show(String title, String line) {
-        show(title.equals("Hotwire") ? Notice.ofDone(line, "") : Notice.ofBad(title, line));
+        show(title.equals("Hotwire") ? ofLine(line) : Notice.ofBad(title, line));
+    }
+
+    static Notice ofLine(String line) {
+        int end = findSentenceEnd(line);
+        return end < 0 ? Notice.ofDone(line, "")
+                : Notice.ofDone(line.substring(0, end + 1).strip(), line.substring(end + 1).strip());
+    }
+
+    private static int findSentenceEnd(String line) {
+        for (int i = 0; i < line.length() - 1; i++) {
+            char c = line.charAt(i);
+
+            if (((c == '.' || c == '!' || c == '?') && line.charAt(i + 1) == ' ') || c == '\u3002' || c == '\uff01') {
+                return i;
+            }
+        }
+        return -1;
     }
 
     public static synchronized void show(Notice notice) {

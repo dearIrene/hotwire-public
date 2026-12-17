@@ -197,7 +197,7 @@ public final class ModViews {
         Minecraft minecraft = Minecraft.getInstance();
         minecraft.execute(() -> {
             if (minecraft.player == null) {
-                Notices.show("Hotwire", line);
+                Notices.show("Hotwire", hint.isEmpty() ? line : line + " " + hint);
                 return;
             }
             MutableComponent text = Component.literal("[Hotwire] " + line)
