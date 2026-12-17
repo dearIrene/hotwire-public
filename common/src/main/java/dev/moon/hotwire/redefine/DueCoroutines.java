@@ -69,7 +69,7 @@ public final class DueCoroutines {
         Due due = new Due(continuation, result);
         List<Due> list = DEFERRED.computeIfAbsent(mod, any -> Collections.synchronizedList(new ArrayList<>()));
         list.add(due);
-        if (DEFERRED.get(mod) != list && list.remove(due)) {
+        if ((DEFERRED.get(mod) != list || !TripwireSites.isOffNow(mod)) && list.remove(due)) {
             resumeAll(mod, List.of(due));
         }
         return suspended;

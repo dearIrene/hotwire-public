@@ -816,6 +816,10 @@ public final class TripwireSites {
         return writer.toByteArray();
     }
 
+    static boolean isOffNow(String mod) {
+        return OFF_NOW.contains(mod);
+    }
+
     public static void setOff(String mod, boolean off) {
         Watch watch = findWatch(mod);
         synchronized (watch) {
