@@ -6,6 +6,7 @@ import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.DueCoroutines;
 import dev.moon.hotwire.redefine.HotwireLoaders;
 import dev.moon.hotwire.redefine.LambdaSites;
+import dev.moon.hotwire.redefine.LoadedClassBytes;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.redefine.TripwireSites;
@@ -559,10 +560,7 @@ public final class ModTripwire {
 
         List<String> unusable = new ArrayList<>();
         wiredAll.keySet().forEach(type -> {
-            ArmedClass one = arming.get(type);
-            byte[] before = one != null ? one.getBefore() : this.rebuilder.getLoadedBytes().findKnown(type);
-            if (!took.contains(type) && before != null
-                    && this.redefineEach(Map.of(type, LambdaSites.rewrite(before)), new ArrayList<>()).isEmpty()) {
+            if (!took.contains(type) && this.isRefusedInEveryForm(type, arming.get(type))) {
                 unusable.add(type.getName());
             }
         });
@@ -580,6 +578,19 @@ public final class ModTripwire {
                     ids, refused);
         }
         return took.size();
+    }
+
+    private boolean isRefusedInEveryForm(Class<?> type, @Nullable ArmedClass one) {
+        byte[] before = one != null ? one.getBefore() : this.rebuilder.getLoadedBytes().findKnown(type);
+        if (before == null) {
+            try {
+                before = this.rebuilder.getLoadedBytes().readCurrent(List.of(type)).get(Type.getInternalName(type));
+            } catch (RebuildException e) {
+                return String.valueOf(e.getMessage()).contains(LoadedClassBytes.ERROR_STATE);
+            }
+        }
+        return before != null && this.redefineEach(Map.of(type, LambdaSites.rewrite(before)), new ArrayList<>())
+                .isEmpty();
     }
 
     public void armLater(Collection<String> ids, Predicate<String> stillOff, Consumer<List<String>> whenArmed) {

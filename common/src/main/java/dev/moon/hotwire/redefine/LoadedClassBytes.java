@@ -150,6 +150,8 @@ public final class LoadedClassBytes {
         });
     }
 
+    public static final String ERROR_STATE = "invalid class";
+
     public byte @Nullable [] findKnown(Class<?> type) {
         return this.knownBytes.find(Type.getInternalName(type));
     }
