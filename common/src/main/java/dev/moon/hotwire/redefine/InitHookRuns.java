@@ -217,8 +217,12 @@ public final class InitHookRuns {
         boolean said = waitingLate == null;
         IntSupplier late = () -> {
             AtomicInteger lateFailed = new AtomicInteger();
-            List<Class<?>> joins = order.stream().filter(type -> isJoinsAlone(type, Objects.requireNonNull(hooked.get(type))))
-                    .toList();
+            List<Class<?>> joins = new ArrayList<>();
+            for (Class<?> type : order) {
+                if (isJoinsAlone(type, Objects.requireNonNull(hooked.get(type)))) {
+                    joins.add(type);
+                }
+            }
             asAtStart.accept(() -> {
                 for (Class<?> type : order) {
                     if (!joins.contains(type)) {
