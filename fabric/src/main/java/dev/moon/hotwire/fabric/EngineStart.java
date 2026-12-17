@@ -165,6 +165,7 @@ final class EngineStart {
         LOGGER.info("[Hotwire] {} open jars read on through an interrupt", JarChannels.makeUninterruptible());
         laps.endLap("reach the JVM, open jars");
         KnotInternals knot = KnotInternals.bind();
+        Telemetry.setLoadedClasses(knot::findLoadedNamed);
         MixinInternals mixin = MixinInternals.bind();
         LocalRefs.prepare();
         laps.endLap("reach Knot and Mixin");
