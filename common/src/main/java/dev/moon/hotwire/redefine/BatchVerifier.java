@@ -3,6 +3,7 @@ package dev.moon.hotwire.redefine;
 import dev.moon.hotwire.classfile.ClassNodes;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -139,6 +140,10 @@ final class BatchVerifier {
     }
 
     static @Nullable String findJvmProblem(Class<?> type, byte[] bytes) {
+        Class<?> above = type.getSuperclass();
+        if ((above != null && above.isSealed()) || Arrays.stream(type.getInterfaces()).anyMatch(Class::isSealed)) {
+            return null;
+        }
         try {
             MethodHandles.privateLookupIn(type, MethodHandles.lookup()).defineHiddenClass(bytes, false);
             return null;
