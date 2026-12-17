@@ -531,6 +531,11 @@ public final class InitHookRuns {
                         + " they run as a world is next joined", keys, name, e, Causes.findInnermost(e).toString());
                 return 0;
             }
+
+            String cast = Causes.findInnermost(e) instanceof ClassCastException failed ? failed.getMessage() : null;
+            if (cast != null && cast.indexOf('(') > 0) {
+                LOGGER.info("[Hotwire] the hooks' cast failed with the classes {}", cast.substring(cast.indexOf('(')));
+            }
             LOGGER.error("[Hotwire] the hooks {} of {} could not run for the moments they missed", keys, name, e);
             return 1;
         }
