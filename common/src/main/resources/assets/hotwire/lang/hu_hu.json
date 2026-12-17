@@ -998,6 +998,7 @@
   "hotwire.add.later.mixinextras": "%s újabb MixinExtrast igényel, mint amivel a játék elindult, ezért akkor kerül be, amikor újraindítod a játékot.",
   "hotwire.add.later.asked": "%1$s együttműködik ezzel: %2$s, ami csak a játék indulásakor keresi, ezért akkor kerül be, amikor újraindítod a játékot.",
   "hotwire.add.later.taken_back": "%s az előbb nem tudott elindulni, és ki lett véve, ezért akkor kerül be, amikor újraindítod a játékot, ahol tisztán indul.",
+  "hotwire.add.later.unread": "A Hotwire nem tudta elolvasni a(z) %s teljes kódját, ezért a játék újraindításakor kerül be.",
   "hotwire.add.later.adapter": "%s már a játék indulása előtt beállítja magát, ezért akkor kerül be, amikor újraindítod a játékot.",
   "hotwire.add.later.natives": "A(z) %s natív kódot hoz, ami csak a játék indulásakor tölthető be, ezért a játék újraindításakor kerül be.",
   "hotwire.add.later.made_once": "A(z) %s azt módosítja, hogyan épül fel maga a játék, ami csak induláskor történik, ezért a játék újraindításakor kerül be.",

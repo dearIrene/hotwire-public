@@ -998,6 +998,7 @@
   "hotwire.add.later.mixinextras": "%s cần MixinExtras mới hơn bản game dùng lúc khởi động, nên nó sẽ vào khi bạn khởi động lại game.",
   "hotwire.add.later.asked": "%1$s chạy cùng %2$s, mà %2$s chỉ tìm nó lúc game khởi động, nên nó sẽ vào khi bạn khởi động lại game.",
   "hotwire.add.later.taken_back": "%s vừa khởi động thất bại và đã bị lấy ra lại, nên nó sẽ vào khi bạn khởi động lại trò chơi, khi đó nó khởi động sạch.",
+  "hotwire.add.later.unread": "Hotwire không đọc được toàn bộ mã của %s, nên mod sẽ được thêm khi bạn khởi động lại trò chơi.",
   "hotwire.add.later.adapter": "%s tự thiết lập trước cả khi game khởi động, nên nó sẽ vào khi bạn khởi động lại game.",
   "hotwire.add.later.natives": "%s có mã native chỉ có thể tải khi game khởi động, nên nó sẽ được thêm khi bạn khởi động lại game.",
   "hotwire.add.later.made_once": "%s thay đổi cách chính game được dựng lên, việc này chỉ xảy ra khi game khởi động, nên nó sẽ được thêm khi bạn khởi động lại game.",

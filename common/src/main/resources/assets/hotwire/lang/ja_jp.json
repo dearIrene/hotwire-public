@@ -998,6 +998,7 @@
   "hotwire.add.later.mixinextras": "%s はゲームの起動時より新しい MixinExtras が必要なので、ゲームを再起動したときに入ります。",
   "hotwire.add.later.asked": "%1$s は %2$s と連携しますが、%2$s はゲームの起動時にしかそれを探さないので、ゲームを再起動したときに入ります。",
   "hotwire.add.later.taken_back": "%s は先ほど起動に失敗して取り除かれたため、ゲームを再起動したときに入り、そこで正常に起動します。",
+  "hotwire.add.later.unread": "Hotwire は %s のコードをすべて読み取れなかったため、ゲームを再起動したときに追加されます。",
   "hotwire.add.later.adapter": "%s はゲームが起動するより前に自分を準備するので、ゲームを再起動したときに入ります。",
   "hotwire.add.later.natives": "%s はゲーム起動時にしか読み込めないネイティブコードを含むため、ゲームの再起動時に追加されます。",
   "hotwire.add.later.made_once": "%s はゲーム本体の組み立て方を変えますが、これは起動時にしか行われないため、ゲームの再起動時に追加されます。",

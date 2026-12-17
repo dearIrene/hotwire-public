@@ -998,6 +998,7 @@
   "hotwire.add.later.mixinextras": "%s, oyunun başlarken kullandığından daha yeni bir MixinExtras istiyor, bu yüzden oyunu yeniden başlattığında girer.",
   "hotwire.add.later.asked": "%1$s, %2$s ile birlikte çalışıyor ve o yalnızca oyun başlarken onu arıyor, bu yüzden oyunu yeniden başlattığında girer.",
   "hotwire.add.later.taken_back": "%s az önce başlayamadı ve geri çıkarıldı, bu yüzden oyunu yeniden başlattığında eklenir ve orada temiz başlar.",
+  "hotwire.add.later.unread": "Hotwire %s modunun tüm kodunu okuyamadı, bu yüzden oyunu yeniden başlattığında eklenecek.",
   "hotwire.add.later.adapter": "%s daha oyun başlamadan kendini kuruyor, bu yüzden oyunu yeniden başlattığında girer.",
   "hotwire.add.later.natives": "%s yerel kod içeriyor; bu kod yalnızca oyun başlarken yüklenebildiği için oyunu yeniden başlattığında eklenecek.",
   "hotwire.add.later.made_once": "%s oyunun kendisinin nasıl kurulduğunu değiştiriyor; bu yalnızca oyun başlarken olduğu için oyunu yeniden başlattığında eklenecek.",

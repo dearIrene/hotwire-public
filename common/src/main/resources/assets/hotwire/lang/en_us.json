@@ -998,6 +998,7 @@
   "hotwire.add.later.mixinextras": "%s needs a newer MixinExtras than this game started with, so it goes in when you restart the game.",
   "hotwire.add.later.asked": "%1$s works with %2$s, which only looks for it as the game starts, so it goes in when you restart the game.",
   "hotwire.add.later.taken_back": "%s failed to start a moment ago and was taken back out, so it can go in when you restart the game, where it may start fine. If the game doesn't start then, Hotwire offers to take it back out.",
+  "hotwire.add.later.unread": "Hotwire could not read all of %s's code, so it goes in when you restart the game.",
   "hotwire.add.later.adapter": "%s sets itself up before the game even starts, so it goes in when you restart the game.",
   "hotwire.add.later.natives": "%s brings native code that needs the game's window made its way, which happens as the game starts, so it goes in when you restart the game.",
   "hotwire.add.later.made_once": "%s changes how the game itself is built, which only happens as it starts, so it goes in when you restart the game.",

@@ -188,6 +188,8 @@ public final class ModAdder {
     private final Map<Path, ContentScan.Classes> scans = new ConcurrentHashMap<>();
     private final Map<Path, ContentScan.Classes> ownScans = new ConcurrentHashMap<>();
 
+    private final Set<Path> unread = ConcurrentHashMap.newKeySet();
+
     private final Map<Path, Set<String>> contents = new ConcurrentHashMap<>();
 
     private final Set<String> outAfterFailure = ConcurrentHashMap.newKeySet();
@@ -442,11 +444,18 @@ public final class ModAdder {
         return null;
     }
 
+    private boolean isUnread(Path jarPath) {
+        this.scan(jarPath);
+        this.scanOwn(jarPath);
+        return this.unread.contains(jarPath);
+    }
+
     private ContentScan.Classes scan(Path jarPath) {
         return this.scans.computeIfAbsent(jarPath, path -> {
             try {
                 return ContentScan.readClasses(path, new ZipBudget());
             } catch (IOException e) {
+                this.unread.add(path);
                 LOGGER.warn("[Hotwire] the classes of {} could not be read for what they hook and make", path, e);
                 return new ContentScan.Classes(Map.of(), Set.of());
             }
@@ -458,6 +467,7 @@ public final class ModAdder {
             try {
                 return ContentScan.readOwnClasses(path, new ZipBudget());
             } catch (IOException e) {
+                this.unread.add(path);
                 LOGGER.warn("[Hotwire] the classes of {} could not be read for what they hook", path, e);
                 return new ContentScan.Classes(Map.of(), Set.of());
             }
@@ -929,6 +939,11 @@ public final class ModAdder {
         }
         if (parts.keySet().stream().anyMatch(this.outAfterFailure::contains)) {
             return new AddDecision.Later(Lang.get("hotwire.add.later.taken_back", name));
+        }
+
+        if (jarPaths.stream().anyMatch(jarPath -> this.isUnread(jarPath))
+                || parts.values().stream().anyMatch(part -> this.isUnread(part.path()))) {
+            return new AddDecision.Later(Lang.get("hotwire.add.later.unread", name));
         }
         List<ModJar> jars = parts.values().stream().map(Part::jar).toList();
 
@@ -1463,6 +1478,7 @@ public final class ModAdder {
     private void forgetScans() {
         this.scans.clear();
         this.ownScans.clear();
+        this.unread.clear();
         this.contents.clear();
     }
 
