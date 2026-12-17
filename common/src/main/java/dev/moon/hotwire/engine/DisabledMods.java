@@ -184,7 +184,7 @@ public final class DisabledMods {
                 this.installed.onRestored(id, jar);
                 this.dropOffAtClose(jar);
             } else {
-                this.renameBackOrAtClose(jar, result);
+                this.renameBackOrAtClose(id, jar, result);
             }
             ended.complete(result);
         });
@@ -211,7 +211,7 @@ public final class DisabledMods {
             this.dropOffAtClose(jar);
             LOGGER.info("[Hotwire] {} is back from its kept-off jar, added with the world closed", id);
         } else {
-            this.renameBackOrAtClose(jar, result);
+            this.renameBackOrAtClose(id, jar, result);
         }
         return result;
     }
@@ -288,7 +288,11 @@ public final class DisabledMods {
         }
     }
 
-    private void renameBackOrAtClose(Path jar, ModAdder.Result result) {
+    private void renameBackOrAtClose(String id, Path jar, ModAdder.Result result) {
+        if (!this.installed.isDisabled(id)) {
+            LOGGER.info("[Hotwire] {} did not go in again: it is in already", jar.getFileName());
+            return;
+        }
         if (result instanceof ModAdder.Result.Failed failed && failed.leftBehind()
                 && this.isLeftToTheClose(jar, false)) {
             LOGGER.info("[Hotwire] {} did not go in but stays in the game until it closes; it gets its off mark then",
