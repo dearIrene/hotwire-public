@@ -349,14 +349,17 @@ public final class GameReports {
 
     private static final Set<String> PASSED_THROUGH = Set.of("dev.moon.hotwire.rebuild.TransformerChain$Link");
 
+    private static final String REFLECTION = "dev.moon.hotwire.redefine.SidecarReflection";
+
     static void readFrames(StackTraceElement[] trace, Predicate<String> isModsCode, Set<String> frames,
             Set<String> nearThrow) {
         boolean near = true;
         boolean first = true;
-        for (StackTraceElement frame : trace) {
-            String type = frame.getClassName();
+        for (int at = 0; at < trace.length; at++) {
+            String type = trace[at].getClassName();
             frames.add(type);
-            if (near && (first || !PASSED_THROUGH.contains(type))) {
+            boolean askedForTheMod = type.equals(REFLECTION) && first && at > 0;
+            if (near && !askedForTheMod && (first || !PASSED_THROUGH.contains(type))) {
                 nearThrow.add(type);
                 near = !isModsCode.test(type);
             }
