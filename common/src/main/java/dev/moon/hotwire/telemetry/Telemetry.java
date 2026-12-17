@@ -85,7 +85,13 @@ public final class Telemetry {
             "surface", "swapper", "t", "tag", "taken", "target", "texture", "textures", "than", "that", "the", "there",
             "this", "thread", "ticks", "timed", "timeout", "to", "too", "transform", "tries", "type", "unable",
             "unbound", "unexpected", "unknown", "use", "value", "vertex", "wait", "waiting", "waits", "was", "well",
-            "when", "while", "with", "without", "wrong", "zip");
+            "when", "while", "with", "without", "wrong", "zip",
+
+            "another", "available", "being", "busy", "cloud", "denied", "directory", "drive", "filename", "folder",
+            "incorrect", "locked", "longer", "media", "name", "network", "only", "operation", "parameter", "path",
+            "permission", "permitted", "point", "portion", "process", "protected", "provider", "read", "ready",
+            "reparse", "request", "root", "running", "sharing", "specified", "supported", "sync", "syntax", "system",
+            "used", "valid", "violation", "volume", "write");
 
     private static final Pattern VERSION = Pattern.compile("[0-9]+(\\.[0-9]+){1,2}([-+][a-z0-9.]{1,24})?");
 
