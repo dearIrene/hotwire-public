@@ -3,6 +3,7 @@ package dev.moon.hotwire.redefine;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.invoke.WrongMethodTypeException;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -129,7 +130,10 @@ public final class SkippedConstructorCalls {
                 }
             }
 
-            if (failed > 0 && run == 0) {
+            if (failed > 0 && run == 0 && !isCallBroken(first)) {
+                LOGGER.info("[Hotwire] {}'s constructor handler threw for each of {} objects made while it was off, the"
+                        + " first with {}: they were used up since", mixin, failed, first);
+            } else if (failed > 0 && run == 0) {
                 LOGGER.warn("[Hotwire] {}'s constructor handler could not run for any of {} objects made while it was"
                         + " off", mixin, failed, first);
             } else if (run + failed > 0) {
@@ -137,5 +141,10 @@ public final class SkippedConstructorCalls {
                         mixin, run, failed, first == null ? "" : ", the first with " + first);
             }
         }
+    }
+
+    static boolean isCallBroken(@Nullable Throwable thrown) {
+        return thrown instanceof LinkageError || thrown instanceof WrongMethodTypeException
+                || thrown instanceof ClassCastException;
     }
 }
