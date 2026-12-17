@@ -244,12 +244,21 @@ final class ConfigScreens implements SettingsScreens {
     }
 
     private boolean refuse(String id, Throwable cause) {
-        LOGGER.warn("[Hotwire] {}'s settings screen threw as it was made", id, cause);
         String name = this.names.apply(id);
         String message = cause.getMessage();
         if (cause instanceof NoClassDefFoundError && message != null) {
-            this.sayBad.accept(Lang.get("hotwire.mod_settings.missing", name, message.replace('/', '.')));
+            String missing = message.replace('/', '.');
+
+            boolean absent = missing.indexOf(' ') < 0
+                    && ConfigScreens.class.getClassLoader().getResource(message.replace('.', '/') + ".class") == null;
+            if (absent) {
+                LOGGER.info("[Hotwire] {}'s settings screen needs {}, which no jar of the game holds", id, missing, cause);
+            } else {
+                LOGGER.warn("[Hotwire] {}'s settings screen threw as it was made", id, cause);
+            }
+            this.sayBad.accept(Lang.get("hotwire.mod_settings.missing", name, missing));
         } else {
+            LOGGER.warn("[Hotwire] {}'s settings screen threw as it was made", id, cause);
             this.sayBad.accept(Lang.get("hotwire.mod_settings.failed", name, message == null
                     ? cause.getClass().getSimpleName() : message));
         }
