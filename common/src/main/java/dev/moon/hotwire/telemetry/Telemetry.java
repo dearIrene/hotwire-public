@@ -91,7 +91,9 @@ public final class Telemetry {
             "incorrect", "locked", "longer", "media", "name", "network", "only", "operation", "parameter", "path",
             "permission", "permitted", "point", "portion", "process", "protected", "provider", "read", "ready",
             "reparse", "request", "root", "running", "sharing", "specified", "supported", "sync", "syntax", "system",
-            "used", "valid", "violation", "volume", "write");
+            "used", "valid", "violation", "volume", "write",
+
+            "abstract", "final", "implementing", "inherit", "interface", "subclass", "superclass");
 
     private static final Pattern VERSION = Pattern.compile("[0-9]+(\\.[0-9]+){1,2}([-+][a-z0-9.]{1,24})?");
 
