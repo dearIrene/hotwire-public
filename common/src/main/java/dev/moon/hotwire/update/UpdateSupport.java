@@ -229,7 +229,8 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
             }
         }
         ModAdder adds = this.adder;
-        if (waiting.isEmpty()) {
+
+        if (waiting.isEmpty() || !this.updater.isLiveUpdateOn()) {
             return out;
         }
 

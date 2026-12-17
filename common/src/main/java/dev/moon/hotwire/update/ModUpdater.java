@@ -148,6 +148,10 @@ public final class ModUpdater {
         this.liveUpdates = on;
     }
 
+    public boolean isLiveUpdateOn() {
+        return this.liveUpdates.getAsBoolean();
+    }
+
     public ModUpdater(Engine engine, Function<Stay, Live> live) {
         this.engine = engine;
         this.updateClashes = new UpdateClashes(engine);
