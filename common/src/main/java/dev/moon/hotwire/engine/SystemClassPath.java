@@ -3,6 +3,7 @@ package dev.moon.hotwire.engine;
 import dev.moon.hotwire.jvm.ClassPathListing;
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -74,8 +75,9 @@ final class SystemClassPath {
                     : manifest.getMainAttributes().getValue(Attributes.Name.CLASS_PATH);
             if (classPath != null) {
                 for (String next : classPath.trim().split("\\s+", -1)) {
-                    if (!next.isEmpty()) {
-                        more.add(jar.resolveSibling(next).toAbsolutePath().normalize());
+                    URI to = next.isEmpty() ? null : jar.toUri().resolve(next);
+                    if (to != null && "file".equalsIgnoreCase(to.getScheme())) {
+                        more.add(Path.of(to).toAbsolutePath().normalize());
                     }
                 }
             }
