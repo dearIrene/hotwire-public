@@ -544,8 +544,9 @@ final class ElementTakes {
             return;
         }
 
-        for (ListIterator<Object> walk = items.listIterator(items.size()); walk.hasPrevious();) {
-            int index = walk.previousIndex();
+        int index = items.size();
+        for (ListIterator<Object> walk = items.listIterator(index); walk.hasPrevious();) {
+            index--;
             if (walk.previous() == item) {
                 walk.set(inner);
                 out.add(new Removal.InListPlace(items, index, item, inner));
@@ -557,8 +558,9 @@ final class ElementTakes {
 
     @SuppressWarnings("ReferenceEquality")
     static void takeFromList(List<Object> items, Object item, List<Removal> out) {
-        for (ListIterator<Object> walk = items.listIterator(items.size()); walk.hasPrevious();) {
-            int index = walk.previousIndex();
+        int index = items.size();
+        for (ListIterator<Object> walk = items.listIterator(index); walk.hasPrevious();) {
+            index--;
             if (walk.previous() == item) {
                 boolean inPlace = hasEmptyPlace(items, index);
                 Object game = Games.getNow().getTables().findGameDefault(items, index);
