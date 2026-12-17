@@ -26,7 +26,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
-import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -95,17 +94,14 @@ public final class UpdateDiffer {
         if (nested == null) {
             return;
         }
-        byte[] buffer = new byte[1 << 16];
         try (ZipInputStream in = new ZipInputStream(jar.getInputStream(nested))) {
             for (ZipEntry entry = in.getNextEntry(); entry != null; entry = in.getNextEntry()) {
                 if (entry.isDirectory() || !NativeLibraries.isForThisSystem(entry.getName())) {
                     continue;
                 }
-                CRC32 sum = new CRC32();
-                for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
-                    sum.update(buffer, 0, read);
-                }
-                into.put(entry.getName(), sum.getValue());
+
+                in.closeEntry();
+                into.put(entry.getName(), entry.getCrc());
                 where.put(entry.getName(), path);
             }
         }
