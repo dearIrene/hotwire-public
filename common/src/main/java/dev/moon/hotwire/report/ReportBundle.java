@@ -162,7 +162,7 @@ public final class ReportBundle {
                 PLAIN_VARIABLES.contains(variable.group(2)) ? variable.group() : variable.group(1) + "[removed]"));
         for (String word : personal) {
             if (word.length() >= 3) {
-                out = Pattern.compile("(?i)\\b" + Pattern.quote(word) + "\\b").matcher(out)
+                out = Pattern.compile("(?iU)\\b" + Pattern.quote(word) + "\\b").matcher(out)
                         .replaceAll(Matcher.quoteReplacement("[player]"));
             }
         }
