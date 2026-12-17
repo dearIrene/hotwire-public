@@ -46,7 +46,7 @@ public final class RecorderSupport {
     public static boolean record(Object key, Registration registration) {
         CallerOwner.Owner owner = findOwner();
         if (owner == null) {
-            String mod = Owners.findModOf(key.getClass());
+            String mod = findModOfObject(key);
             if (mod != null && Owners.isRecordedMod(mod)) {
                 recordAs(mod, key, registration);
                 return true;
@@ -55,10 +55,20 @@ public final class RecorderSupport {
             return false;
         }
 
-        String own = Owners.findModOf(key.getClass());
+        String own = findModOfObject(key);
         String mod = own != null && !own.equals(owner.mod()) && Owners.isRecordedMod(own) ? own : owner.mod();
         noteSequence(key, GameRegistrations.getJournal().record(mod, registration));
         return true;
+    }
+
+    private static @Nullable String findModOfObject(Object key) {
+        String own = Owners.findModOf(key.getClass());
+        if (own == null || !Owners.getCallers().isLibrary(own)) {
+            return own;
+        }
+        String forwarded = Owners.findForwardedTo(key);
+        return forwarded != null && !forwarded.equals(own) && Owners.isRecordedMod(forwarded)
+                && !Owners.getCallers().isLibrary(forwarded) ? forwarded : own;
     }
 
     private static void noteSequence(Object key, long sequence) {
