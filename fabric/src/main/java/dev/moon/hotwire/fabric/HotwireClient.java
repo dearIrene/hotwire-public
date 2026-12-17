@@ -62,6 +62,7 @@ public final class HotwireClient implements ClientModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger(HotwireClient.class);
 
     private static final String START_FAILED = "Hotwire did not start; hotwire/logs/start-failure.txt says why";
+    private static final String CLOSING = "the game is closing; Hotwire does not start";
     private static @Nullable HotwireEngine engine;
 
     private static final PlayerLists PLAYERS = new PlayerLists(HotwireClient::findOwnMods, heard -> {
@@ -373,8 +374,23 @@ public final class HotwireClient implements ClientModInitializer {
         try {
             return getEngine();
         } catch (IllegalStateException | LinkageError e) {
-            LOGGER.warn("[Hotwire] {}", e.toString());
+            if (CLOSING.equals(e.getMessage())) {
+                LOGGER.info("[Hotwire] {}", CLOSING);
+            } else {
+                LOGGER.warn("[Hotwire] {}", e.toString());
+            }
             return null;
+        }
+    }
+
+    private static boolean isJvmClosing() {
+        Thread probe = new Thread(() -> { }, "hotwire-closing-probe");
+        try {
+            Runtime.getRuntime().addShutdownHook(probe);
+            Runtime.getRuntime().removeShutdownHook(probe);
+            return false;
+        } catch (IllegalStateException e) {
+            return true;
         }
     }
 
@@ -384,6 +400,9 @@ public final class HotwireClient implements ClientModInitializer {
             throw new IllegalStateException(START_FAILED);
         }
         if (started == null) {
+            if (isJvmClosing()) {
+                throw new IllegalStateException(CLOSING);
+            }
             StartTimes.mark("Hotwire's engine start begins");
             long began = System.nanoTime();
             try {
