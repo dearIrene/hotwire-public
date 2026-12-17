@@ -599,11 +599,19 @@ public final class SwitchRunner {
         if (!wired.isEmpty()) {
             this.tripwire.wireCoroutines(wired);
         }
+
+        boolean closing = CloseGuard.isBegun();
         AtomicReference<@Nullable String> stuck = new AtomicReference<>();
-        Tripwire.runAsHotwire(() -> stuck.set(LifecycleListeners.prepareOff(wired)));
-        String refusal = stuck.get();
+        if (!closing) {
+            Tripwire.runAsHotwire(() -> stuck.set(LifecycleListeners.prepareOff(wired)));
+        }
+        String refusal = closing ? "the game is closing" : stuck.get();
         if (refusal != null) {
-            LOGGER.warn("[Hotwire] the off of {} is refused: {}", ids, refusal);
+            if (closing) {
+                LOGGER.info("[Hotwire] the off of {} is not done: the game is closing", ids);
+            } else {
+                LOGGER.warn("[Hotwire] the off of {} is refused: {}", ids, refusal);
+            }
             if (leaves) {
                 this.units.restoreContent(wired);
             }
