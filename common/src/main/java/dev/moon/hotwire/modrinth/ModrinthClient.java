@@ -637,10 +637,10 @@ public final class ModrinthClient {
                 throw new IOException("a download from somewhere other than Modrinth's CDN was refused: " + url);
             }
             try {
-                return this.fetchDownload(url, onBytes);
+                return this.fetchDownload(url, onBytes, MOST_BYTES_IN_MEMORY);
             } catch (StalledException e) {
                 LOGGER.info("[Hotwire] {}; asking once more", e.getMessage());
-                return this.fetchDownload(url, onBytes);
+                return this.fetchDownload(url, onBytes, MOST_BYTES_IN_MEMORY);
             }
         }
 
@@ -654,35 +654,43 @@ public final class ModrinthClient {
             }
         }
 
-        private byte[] fetchDownload(String url, LongConsumer onBytes) throws IOException {
+        private byte[] fetchDownload(String url, LongConsumer onBytes, int most) throws IOException {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             AtomicLong heard = new AtomicLong(System.nanoTime());
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url)).header("User-Agent", this.agent)
-                    .timeout(TIMEOUT).GET().build();
+
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url)).header("User-Agent", this.agent).GET()
+                    .build();
             CompletableFuture<HttpResponse<Void>> pending = Clients.JARS.sendAsync(request,
                     HttpResponse.BodyHandlers.ofByteArrayConsumer(chunk -> chunk.ifPresent(bytes -> {
                         heard.set(System.nanoTime());
                         synchronized (out) {
-                            out.write(bytes, 0, bytes.length);
-                            onBytes.accept(out.size());
+                            if (out.size() <= most) {
+                                out.write(bytes, 0, Math.min(bytes.length, most + 1 - out.size()));
+                                onBytes.accept(out.size());
+                            }
                         }
                     })));
             try {
                 while (true) {
                     try {
                         HttpResponse<Void> response = pending.get(1, TimeUnit.SECONDS);
-                        this.readRateLimit(response);
+
+                        if (API_HOST.equals(request.uri().getHost())) {
+                            this.readRateLimit(response);
+                        }
                         if (response.statusCode() / 100 != 2) {
                             throw new IOException("Modrinth answered " + response.statusCode());
                         }
                         synchronized (out) {
+                            if (out.size() > most) {
+                                throw new IOException(url + " is larger than " + most / (1024 * 1024) + " MB");
+                            }
                             return out.toByteArray();
                         }
                     } catch (TimeoutException e) {
-                        if (out.size() > MOST_BYTES_IN_MEMORY) {
+                        if (out.size() > most) {
                             pending.cancel(true);
-                            throw new IOException(url + " went on past " + MOST_BYTES_IN_MEMORY / (1024 * 1024)
-                                    + " MB");
+                            throw new IOException(url + " went on past " + most / (1024 * 1024) + " MB");
                         }
                         if (System.nanoTime() - heard.get() > STALL.toNanos()) {
                             pending.cancel(true);
@@ -707,7 +715,7 @@ public final class ModrinthClient {
             if (!url.startsWith("https://cdn.modrinth.com/")) {
                 throw new IOException("a download from somewhere other than Modrinth's CDN was refused: " + url);
             }
-            new JarDownload(Clients.JARS, this.agent, TIMEOUT).fetch(url, size, sha512, into, onBytes);
+            new JarDownload(Clients.JARS, this.agent).fetch(url, size, sha512, into, onBytes);
         }
 
         @Override
@@ -715,16 +723,8 @@ public final class ModrinthClient {
             if (!url.startsWith("https://")) {
                 throw new IOException("a picture not served by HTTPS was refused: " + url);
             }
-            return this.send(HttpRequest.newBuilder(URI.create(url)).GET(), HttpResponse.BodyHandlers.ofInputStream(),
-                    response -> {
-                        try (InputStream in = response.body()) {
-                            byte[] bytes = in.readNBytes(MOST_PICTURE_BYTES + 1);
-                            if (bytes.length > MOST_PICTURE_BYTES) {
-                                throw new IOException("the picture is larger than 8 MB: " + url);
-                            }
-                            return bytes;
-                        }
-                    });
+
+            return this.fetchDownload(url, done -> { }, MOST_PICTURE_BYTES);
         }
 
         private interface Reader<T, R> {
@@ -741,7 +741,19 @@ public final class ModrinthClient {
                     LOGGER.info("[Hotwire] a request to Modrinth waits {} ms for its API's window", wait / 1_000_000);
                     Thread.sleep(Math.min(wait / 1_000_000, 60_000));
                 }
-                HttpResponse<T> response = Clients.HTTP.send(built, handler);
+
+                CompletableFuture<HttpResponse<T>> pending = Clients.HTTP.sendAsync(built, handler);
+                HttpResponse<T> response;
+                try {
+                    response = pending.get(TIMEOUT.plus(STALL).toSeconds(), TimeUnit.SECONDS);
+                } catch (TimeoutException e) {
+                    throw new java.net.http.HttpTimeoutException(built.uri().getHost() + " sent nothing more in "
+                            + TIMEOUT.plus(STALL).toSeconds() + " s");
+                } catch (ExecutionException e) {
+                    throw e.getCause() instanceof IOException io ? io : new IOException(e.getCause());
+                } finally {
+                    pending.cancel(true);
+                }
                 if (API_HOST.equals(built.uri().getHost())) {
                     this.readRateLimit(response);
                 }

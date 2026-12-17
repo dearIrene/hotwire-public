@@ -38,12 +38,10 @@ final class JarDownload {
 
     private final HttpClient http;
     private final String agent;
-    private final Duration timeout;
 
-    JarDownload(HttpClient http, String agent, Duration timeout) {
+    JarDownload(HttpClient http, String agent) {
         this.http = http;
         this.agent = agent;
-        this.timeout = timeout;
     }
 
     void fetch(String url, long size, String sha512, Path into, LongConsumer onBytes) throws IOException {
@@ -116,7 +114,7 @@ final class JarDownload {
             throws IOException {
         long from = at.get();
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url)).header("User-Agent", this.agent)
-                .timeout(this.timeout).GET();
+                .GET();
         if (from > 0) {
             request.header("Range", "bytes=" + from + "-");
         }
