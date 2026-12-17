@@ -536,7 +536,8 @@ public final class ModIcons implements AutoCloseable, IconSource {
 
     @Override
     public void close() {
-        this.reader.shutdownNow();
+        this.reader.getQueue().clear();
+        this.reader.shutdown();
         this.icons.values().forEach(icon -> icon.getNow(Optional.empty()).ifPresent(Icon::release));
         this.icons.clear();
     }
