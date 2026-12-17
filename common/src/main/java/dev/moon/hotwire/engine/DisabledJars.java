@@ -58,7 +58,11 @@ public final class DisabledJars {
 
     public static Path renameBack(Path jar) throws IOException {
         KnotInternals.dropFromClassPath(jar);
-        return AtomicFiles.rename(jar, jar.resolveSibling(jar.getFileName() + SUFFIX));
+        Path disabled = jar.resolveSibling(jar.getFileName() + SUFFIX);
+        if (Files.notExists(jar) && Files.isRegularFile(disabled)) {
+            return disabled;
+        }
+        return AtomicFiles.rename(jar, disabled);
     }
 
     public static Path restore(Path disabled, boolean runs, Runnable classPathChanged) throws IOException {
