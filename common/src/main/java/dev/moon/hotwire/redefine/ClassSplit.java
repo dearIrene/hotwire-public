@@ -146,6 +146,11 @@ public final class ClassSplit {
                 holderFields.add(field);
             }
         }
+        String lookedUp = LookedUpFields.find(running, mixed, holderFields, classBytes);
+        if (lookedUp != null) {
+            throw new SplitException("a mod looks up " + lookedUp + ", which it adds to " + running.name
+                    + ", through a method handle, which finds the class's own fields alone", true);
+        }
         Map<String, MethodNode> addedConstructors = new LinkedHashMap<>();
         Map<String, MethodNode> mixedMethods = new LinkedHashMap<>();
         Map<String, MethodNode> addedMethods = new LinkedHashMap<>();
