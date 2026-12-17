@@ -151,6 +151,11 @@ final class LoadTimeMixer {
             rebuilder.rememberLoadedWith(className, asOn);
             return prepared;
         } catch (RebuildException e) {
+            if (!includedOff.isEmpty()) {
+                LOGGER.info("[Hotwire] {} is mixed again without {}, off since launch: {}", className, includedOff,
+                        e.getMessage());
+                return this.mixLoading(className, loaded, false);
+            }
             LOGGER.error("[Hotwire] {} loaded with the game's own mix, which may still hold a switched mod's patches",
                     className, e);
             return null;
