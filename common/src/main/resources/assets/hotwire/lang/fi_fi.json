@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s on sisällä.",
   "hotwire.add.rejoin_for_all": "Sen asennus viimeistellään, kun liityt maailmaan: liity palvelimelle uudelleen saadaksesi kaiken.",
   "hotwire.add.other_loader": "%s on %s-modi! Hotwire tukee vain Fabric-modeja, joten hae Fabric-versio.",
+  "hotwire.add.newer_java": "%1$s tarvitsee Javan %2$s, mutta tämä peli käyttää Javaa %3$s, joten sitä ei voi lisätä nyt eikä uudelleenkäynnistyksen jälkeen. Hae versio, joka on tehty tämän pelin Javalle.",
   "hotwire.add.other_minecraft": "%s on tehty Minecraftin versiolle %s, mutta pelaat versiota %s! Hae Minecraft-versiollesi tehty versio.",
   "hotwire.add.other_names": "%s sanoo toimivansa Minecraftissasi, mutta se on tehty Minecraftille %s, joten se ei voi käynnistyä täällä eikä sitä lisätty. Hae versio, joka on tehty Minecraft-versiollesi.",
   "hotwire.add.ask_setting": "Älä kysy joka kerta",

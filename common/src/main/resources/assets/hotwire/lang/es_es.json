@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s ya está dentro.",
   "hotwire.add.rejoin_for_all": "Termina de prepararse al entrar en un mundo: vuelve a entrar en el servidor para tenerlo entero.",
   "hotwire.add.other_loader": "¡%s es un mod de %s! Hotwire solo es compatible con mods de Fabric, así que bájate la versión de Fabric.",
+  "hotwire.add.newer_java": "%1$s necesita Java %2$s y este juego usa Java %3$s, así que no puede entrar ni ahora ni tras reiniciar. Consigue una versión hecha para el Java de este juego.",
   "hotwire.add.other_minecraft": "¡%s está hecho para Minecraft %s, pero tú juegas a la %s! Bájate la versión hecha para tu versión de Minecraft.",
   "hotwire.add.other_names": "%s dice que funciona en tu Minecraft, pero está hecho para Minecraft %s, así que no puede arrancar aquí y no se añadió. Consigue una versión hecha para tu versión de Minecraft.",
   "hotwire.add.ask_setting": "No preguntar cada vez",

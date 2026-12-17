@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s bekerült.",
   "hotwire.add.rejoin_for_all": "A beállítása akkor fejeződik be, amikor csatlakozol egy világhoz: csatlakozz újra a szerverhez, hogy minden meglegyen.",
   "hotwire.add.other_loader": "%s egy %s mod! A Hotwire csak Fabric modokat támogat, úgyhogy kérlek, szerezd be a Fabric verziót.",
+  "hotwire.add.newer_java": "A(z) %1$s Java %2$s-t igényel, de ez a játék Java %3$s-on fut, így se most, se újraindítás után nem kerülhet be. Szerezz egy, a játék Javájához készült verziót.",
   "hotwire.add.other_minecraft": "%s ehhez készült: Minecraft %s, de te ezt játszod: %s! Kérlek, a te Minecraft verziódhoz készültet szerezd be.",
   "hotwire.add.other_names": "%s azt mondja, hogy fut a Minecraftodon, de Minecraft %s verzióhoz készült, így itt nem tud elindulni, és nem lett hozzáadva. Szerezz be egy a Minecraft-verziódhoz készült változatot.",
   "hotwire.add.ask_setting": "Ne kérdezze minden alkalommal",

@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s 已加入。",
   "hotwire.add.rejoin_for_all": "它会在你进入世界时完成设置：重新加入服务器以获得完整功能。",
   "hotwire.add.other_loader": "%s 是 %s 模组！Hotwire 只支持 Fabric 模组，请下载 Fabric 版本。",
+  "hotwire.add.newer_java": "%1$s 需要 Java %2$s，而这个游戏运行在 Java %3$s 上，所以现在和重启后都无法加入。请获取为这个游戏的 Java 制作的版本。",
   "hotwire.add.other_minecraft": "%s 是为 Minecraft %s 做的，但你在玩 %s！请下载适合你 Minecraft 版本的那个。",
   "hotwire.add.other_names": "%s 说它能在你的 Minecraft 上运行，但它是为 Minecraft %s 做的，所以无法在这里启动，也没有被添加。请下载适用于你的 Minecraft 版本的版本。",
   "hotwire.add.ask_setting": "不要每次都问",

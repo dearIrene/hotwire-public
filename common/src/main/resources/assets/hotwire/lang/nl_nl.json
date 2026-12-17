@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s is erin.",
   "hotwire.add.rejoin_for_all": "Hij maakt het instellen af als je een wereld joint: join de server opnieuw om alles te hebben.",
   "hotwire.add.other_loader": "%s is een %s-mod! Hotwire ondersteunt alleen Fabric-mods, dus haal de Fabric-versie.",
+  "hotwire.add.newer_java": "%1$s heeft Java %2$s nodig en dit spel draait op Java %3$s, dus het kan er nu en na een herstart niet in. Neem een versie die voor de Java van dit spel is gemaakt.",
   "hotwire.add.other_minecraft": "%s is gemaakt voor Minecraft %s, maar jij speelt %s! Haal de versie die gemaakt is voor jouw Minecraft-versie.",
   "hotwire.add.other_names": "%s zegt dat het op jouw Minecraft werkt, maar het is gemaakt voor Minecraft %s, dus het kan hier niet starten en is niet toegevoegd. Haal een versie die voor jouw Minecraft-versie is gemaakt.",
   "hotwire.add.ask_setting": "Niet elke keer vragen",

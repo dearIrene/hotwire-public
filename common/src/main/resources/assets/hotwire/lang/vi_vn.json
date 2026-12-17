@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s đã vào.",
   "hotwire.add.rejoin_for_all": "Nó cài đặt xong khi bạn vào thế giới: vào lại máy chủ để có đầy đủ.",
   "hotwire.add.other_loader": "%s là mod %s! Hotwire chỉ hỗ trợ mod Fabric, nên hãy lấy bản Fabric nhé.",
+  "hotwire.add.newer_java": "%1$s cần Java %2$s, còn trò chơi này chạy trên Java %3$s, nên không thể thêm vào bây giờ hay sau khi khởi động lại. Hãy lấy bản làm cho Java của trò chơi này.",
   "hotwire.add.other_minecraft": "%s được làm cho Minecraft %s, nhưng bạn đang chơi %s! Hãy lấy bản làm cho phiên bản Minecraft của bạn.",
   "hotwire.add.other_names": "%s nói nó chạy được trên Minecraft của bạn, nhưng nó được làm cho Minecraft %s, nên nó không thể khởi động ở đây và không được thêm. Hãy lấy bản làm cho phiên bản Minecraft của bạn.",
   "hotwire.add.ask_setting": "Đừng hỏi mỗi lần",

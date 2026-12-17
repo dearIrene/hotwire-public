@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s sudah masuk.",
   "hotwire.add.rejoin_for_all": "Penyiapannya selesai saat kamu masuk ke dunia: masuk lagi ke server supaya semuanya aktif.",
   "hotwire.add.other_loader": "%s adalah mod %s! Hotwire hanya mendukung mod Fabric, jadi tolong ambil versi Fabric-nya.",
+  "hotwire.add.newer_java": "%1$s butuh Java %2$s, sedangkan game ini berjalan di Java %3$s, jadi tidak bisa masuk sekarang maupun setelah restart. Ambil versi yang dibuat untuk Java game ini.",
   "hotwire.add.other_minecraft": "%s dibuat untuk Minecraft %s, tapi kamu main %s! Tolong ambil versi yang dibuat untuk versi Minecraft kamu.",
   "hotwire.add.other_names": "%s bilang bisa jalan di Minecraft kamu, tapi dibuat untuk Minecraft %s, jadi tidak bisa mulai di sini dan tidak ditambahkan. Ambil versi yang dibuat untuk versi Minecraft kamu.",
   "hotwire.add.ask_setting": "Jangan tanya setiap kali",

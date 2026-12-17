@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s が入りました。",
   "hotwire.add.rejoin_for_all": "ワールドに参加するときに設定が終わります: 全部を使うにはサーバーに再参加してください。",
   "hotwire.add.other_loader": "%s は %s の Mod です！ Hotwire は Fabric の Mod にしか対応していないので、Fabric 版を入手してください。",
+  "hotwire.add.newer_java": "%1$s には Java %2$s が必要ですが、このゲームは Java %3$s で動いているため、今もリスタート後も追加できません。このゲームの Java 向けのバージョンを入手してください。",
   "hotwire.add.other_minecraft": "%s は Minecraft %s 向けですが、あなたは %s で遊んでいます！あなたの Minecraft のバージョン向けのものを入手してください。",
   "hotwire.add.other_names": "%s はお使いの Minecraft で動くとしていますが、Minecraft %s 用に作られているため、ここでは起動できず追加されませんでした。お使いの Minecraft のバージョン用のものを入手してください。",
   "hotwire.add.ask_setting": "毎回確認しない",

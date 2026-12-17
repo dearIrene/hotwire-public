@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s je ve hře.",
   "hotwire.add.rejoin_for_all": "Nastavení dokončí, až se připojíš do světa: připoj se znovu na server, abys ho měl celý.",
   "hotwire.add.other_loader": "%s je mod pro %s! Hotwire podporuje jen Fabric mody, tak si prosím stáhni verzi pro Fabric.",
+  "hotwire.add.newer_java": "%1$s potřebuje Javu %2$s, ale tahle hra běží na Javě %3$s, takže ji nepřidáš teď ani po restartu. Stáhni verzi pro Javu této hry.",
   "hotwire.add.other_minecraft": "%s je udělaný pro Minecraft %s, ale ty hraješ %s! Stáhni si prosím verzi pro tvoji verzi Minecraftu.",
   "hotwire.add.other_names": "%s tvrdí, že funguje na tvém Minecraftu, ale je udělaný pro Minecraft %s, takže se tu nemůže spustit a nebyl přidán. Stáhni si verzi pro svou verzi Minecraftu.",
   "hotwire.add.ask_setting": "Neptat se pokaždé",

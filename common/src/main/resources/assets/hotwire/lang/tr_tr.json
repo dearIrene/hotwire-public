@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s içeride.",
   "hotwire.add.rejoin_for_all": "Bir dünyaya katıldıkça kurulumu tamamlanır: hepsinin gelmesi için sunucuya yeniden katıl.",
   "hotwire.add.other_loader": "%s bir %s modu! Hotwire yalnızca Fabric modlarını destekler, lütfen Fabric sürümünü al.",
+  "hotwire.add.newer_java": "%1$s Java %2$s istiyor, bu oyun ise Java %3$s ile çalışıyor; bu yüzden ne şimdi ne de yeniden başlattıktan sonra eklenebilir. Bu oyunun Java'sı için yapılmış bir sürüm al.",
   "hotwire.add.other_minecraft": "%s, Minecraft %s için yapılmış ama sen %s oynuyorsun! Lütfen kendi Minecraft sürümün için yapılmış olanı al.",
   "hotwire.add.other_names": "%s, Minecraft'ında çalıştığını söylüyor ama Minecraft %s için yapılmış, bu yüzden burada başlayamaz ve eklenmedi. Lütfen Minecraft sürümün için yapılmış bir sürüm edin.",
   "hotwire.add.ask_setting": "Her seferinde sorma",

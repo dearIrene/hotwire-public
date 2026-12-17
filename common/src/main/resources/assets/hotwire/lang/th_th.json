@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s เข้ามาแล้ว",
   "hotwire.add.rejoin_for_all": "มันจะตั้งค่าเสร็จตอนที่คุณเข้าโลก: เข้าเซิร์ฟเวอร์ใหม่เพื่อให้ได้ครบทั้งหมด",
   "hotwire.add.other_loader": "%s เป็นม็อด %s! Hotwire รองรับแค่ม็อด Fabric ไปเอาเวอร์ชัน Fabric มานะ",
+  "hotwire.add.newer_java": "%1$s ต้องใช้ Java %2$s แต่เกมนี้รันบน Java %3$s จึงใส่ไม่ได้ทั้งตอนนี้และหลังรีสตาร์ท ให้ใช้เวอร์ชันที่ทำมาสำหรับ Java ของเกมนี้",
   "hotwire.add.other_minecraft": "%s ทำมาสำหรับ Minecraft %s แต่คุณเล่น %s อยู่! ไปเอาเวอร์ชันที่ทำมาสำหรับ Minecraft เวอร์ชันของคุณนะ",
   "hotwire.add.other_names": "%s บอกว่าใช้ได้กับ Minecraft ของคุณ แต่ทำมาสำหรับ Minecraft %s จึงเริ่มที่นี่ไม่ได้และไม่ได้ถูกเพิ่ม โปรดหาเวอร์ชันที่ทำมาสำหรับเวอร์ชัน Minecraft ของคุณ",
   "hotwire.add.ask_setting": "ไม่ต้องถามทุกครั้ง",

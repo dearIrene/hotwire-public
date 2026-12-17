@@ -1067,8 +1067,8 @@ public final class ModSwitcher {
                         + " game, as it would not at a start ({})", plan.order(),
                         ClassRebuilder.findOwnMixinMisfit(e, Set.copyOf(plan.order())), e.getMessage());
             } else if (!goingOff && !e.getNotFitting().isEmpty()) {
-                LOGGER.info("[Hotwire] Switching on {} failed and nothing changed: a patch does not fit this game, as it"
-                        + " would not at a start ({})", plan.order(), e.getMessage());
+                LOGGER.info("[Hotwire] Switching on {} failed and nothing changed: a patch does not fit this game,"
+                        + " as it would not at a start ({})", plan.order(), e.getMessage());
             } else if (ClassRebuilder.isOlderExtrasRefusing(e)) {
                 LOGGER.info("[Hotwire] Switching {} {} failed and nothing changed: a mod there needs a newer Fabric"
                         + " Loader than this game runs, whose MixinExtras cannot read its mixins ({})",

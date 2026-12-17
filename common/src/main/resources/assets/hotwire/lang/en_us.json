@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s is in.",
   "hotwire.add.rejoin_for_all": "It finishes setting up as you join a world: rejoin the server to have all of it.",
   "hotwire.add.other_loader": "%s is a %s mod! Hotwire only supports Fabric mods, so please get the Fabric version.",
+  "hotwire.add.newer_java": "%1$s needs Java %2$s, and this game runs on Java %3$s, so it can't go in now or after a restart. Get a version made for this game's Java.",
   "hotwire.add.other_minecraft": "%s is made for Minecraft %s, but you're playing %s! Please get the version made for your Minecraft version.",
   "hotwire.add.other_names": "%s says it works on your Minecraft, but it is built for Minecraft %s, so it can't start here and wasn't added. Please get a version made for your Minecraft version.",
   "hotwire.add.ask_setting": "Don't ask every time",

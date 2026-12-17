@@ -61,7 +61,13 @@ public final class AddFirstLook {
             return Optional.empty();
         }
         Optional<String> refused = findForThisGame(manifest);
-        return refused.isPresent() ? refused : findOtherNames(file, manifest);
+        if (refused.isEmpty()) {
+            refused = findOtherNames(file, manifest);
+        }
+        int running = Runtime.version().feature();
+        int needed = refused.isPresent() ? 0 : NewerJava.find(file, manifest, running);
+        return needed > 0 ? Optional.of(Lang.get("hotwire.add.newer_java", manifest.name(), needed, running))
+                : refused;
     }
 
     static Optional<String> findOtherNames(Path file, ModManifest manifest) {

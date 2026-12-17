@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s додано.",
   "hotwire.add.rejoin_for_all": "Він доналаштовується, коли ти заходиш у світ: перезайди на сервер, щоб отримати все.",
   "hotwire.add.other_loader": "%s це мод для %s! Hotwire підтримує лише моди Fabric, тож, будь ласка, візьми версію для Fabric.",
+  "hotwire.add.newer_java": "%1$s потрібна Java %2$s, а ця гра працює на Java %3$s, тож мод не додати ні зараз, ні після перезапуску. Завантаж версію для Java цієї гри.",
   "hotwire.add.other_minecraft": "%s зроблено для Minecraft %s, а ти граєш у %s! Будь ласка, візьми версію для своєї версії Minecraft.",
   "hotwire.add.other_names": "%s пише, що працює на твоєму Minecraft, але зроблений для Minecraft %s, тому не може запуститися тут і не був доданий. Завантаж версію для своєї версії Minecraft.",
   "hotwire.add.ask_setting": "Не питати щоразу",

@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s a intrat.",
   "hotwire.add.rejoin_for_all": "Termină de configurat când intri într-o lume: reintră pe server ca să-l ai complet.",
   "hotwire.add.other_loader": "%s e un mod %s! Hotwire suportă doar moduri Fabric, așa că te rog ia versiunea Fabric.",
+  "hotwire.add.newer_java": "%1$s are nevoie de Java %2$s, iar acest joc rulează pe Java %3$s, deci nu poate intra nici acum, nici după o repornire. Ia o versiune făcută pentru Java-ul acestui joc.",
   "hotwire.add.other_minecraft": "%s e făcut pentru Minecraft %s, dar tu joci %s! Te rog ia versiunea făcută pentru versiunea ta de Minecraft.",
   "hotwire.add.other_names": "%s spune că merge pe Minecraft-ul tău, dar e făcut pentru Minecraft %s, așa că nu poate porni aici și nu a fost adăugat. Ia o versiune făcută pentru versiunea ta de Minecraft.",
   "hotwire.add.ask_setting": "Nu mai întreba de fiecare dată",

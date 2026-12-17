@@ -961,6 +961,7 @@
   "hotwire.add.is_in": "%s er inne.",
   "hotwire.add.rejoin_for_all": "Den gjør ferdig oppsettet når du blir med i en verden: bli med på serveren igjen for å få alt.",
   "hotwire.add.other_loader": "%s er en %s-mod! Hotwire støtter bare Fabric-modder, så skaff deg Fabric-versjonen.",
+  "hotwire.add.newer_java": "%1$s trenger Java %2$s, og dette spillet kjører Java %3$s, så det kan ikke legges inn nå eller etter en omstart. Hent en versjon laget for dette spillets Java.",
   "hotwire.add.other_minecraft": "%s er laget for Minecraft %s, men du spiller %s! Skaff deg versjonen som er laget for din Minecraft-versjon.",
   "hotwire.add.other_names": "%s sier den virker på din Minecraft, men den er laget for Minecraft %s, så den kan ikke starte her og ble ikke lagt til. Hent en versjon laget for din Minecraft-versjon.",
   "hotwire.add.ask_setting": "Ikke spør hver gang",
