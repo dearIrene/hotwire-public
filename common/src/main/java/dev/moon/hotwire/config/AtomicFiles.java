@@ -51,7 +51,7 @@ public final class AtomicFiles {
         }
     }
 
-    private static final int MOVE_TRIES = 5;
+    private static final int MOVE_TRIES = 7;
     private static final long MOVE_WAIT_MILLIS = 25;
 
     public static void moveInto(Path whole, Path file) throws IOException {
