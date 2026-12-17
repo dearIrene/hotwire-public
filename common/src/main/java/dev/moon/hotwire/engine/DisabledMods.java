@@ -46,6 +46,8 @@ public final class DisabledMods {
             Thread.ofPlatform().name("hotwire-renames").daemon().factory());
     private volatile CompletableFuture<Void> renames = CompletableFuture.completedFuture(null);
 
+    private boolean closing;
+
     private final List<PendingChange.OffAtStart> offAtStart;
     private final UpdateQueue queue;
 
@@ -66,6 +68,9 @@ public final class DisabledMods {
     }
 
     public void close() {
+        synchronized (this) {
+            this.closing = true;
+        }
         this.awaitRenames();
         this.renaming.shutdown();
 
@@ -235,7 +240,14 @@ public final class DisabledMods {
         if (ids.isEmpty()) {
             return;
         }
-        this.renames = this.renames.thenRunAsync(() -> this.renameJars(ids), this.renaming);
+        synchronized (this) {
+            if (!this.closing) {
+                this.renames = this.renames.thenRunAsync(() -> this.renameJars(ids), this.renaming);
+                return;
+            }
+        }
+
+        this.renameJars(ids);
     }
 
     private void renameJars(List<String> ids) {
