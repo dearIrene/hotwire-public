@@ -383,12 +383,13 @@ public final class ClassSplit {
                 LambdaSites.rewrite(OldClasses.write(side, side.version, null, ClassWriter.COMPUTE_MAXS, classBytes)),
                 List.copyOf(moved), List.copyOf(stubbed), Set.copyOf(ducks),
                 holderFields.isEmpty() ? null : split.buildFieldHolder(mixed.version, holderFields, mixed, allDucks,
-                        allMoved, classBytes),
+                        allMoved, gainedConstructors, classBytes),
                 Set.copyOf(movedInstance), rehashes);
     }
 
     private byte[] buildFieldHolder(int version, List<FieldNode> fields, ClassNode mixed, Set<String> ducks,
-            Set<String> moved, Function<String, byte @Nullable []> classBytes) throws SplitException {
+            Set<String> moved, Set<String> gained, Function<String, byte @Nullable []> classBytes)
+            throws SplitException {
         String target = this.target;
         String name = target + "$hotwire$fields";
         ClassNode holder = new ClassNode();
@@ -416,6 +417,8 @@ public final class ClassSplit {
         FieldInitializers.carryRetyped(this.target, this.runningFields, fields, name, instance, statics);
         holder.methods.add(instance);
         holder.methods.add(statics);
+
+        Adoption.rewriteAddedNews(holder, gained);
         AccessBridge.addReferenceBodies(holder, Linker.getOpenings());
         AccessBridge.rewriteOpened(holder, target, Linker.getOpenings());
         DuckBridge.rewrite(holder, ducks, moved);

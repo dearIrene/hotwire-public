@@ -470,7 +470,7 @@ public final class Telemetry {
                 }
                 ClassLoader loader = type.getClassLoader();
                 return name + " from " + findJarName(type) + " (this from " + findJarName(Telemetry.class)
-                        + "), loader " + (loader == null ? "boot" : loader.getClass().getName())
+                        + "), loader " + (loader == null ? "boot" : loader.getClass().getName()) + describeCaller(at)
                         + (own ? ", fields " + java.util.Arrays.stream(type.getDeclaredFields()).limit(ITEMS)
                         .map(field -> field.getName() + ":" + field.getType().getName()).toList() : "");
             } catch (LinkageError | RuntimeException e) {
@@ -508,6 +508,17 @@ public final class Telemetry {
             }
         }
         return null;
+    }
+
+    private static String describeCaller(Throwable thrown) {
+        for (StackTraceElement frame : thrown.getStackTrace()) {
+            String type = frame.getClassName();
+            if (!type.startsWith("java.") && !type.startsWith("jdk.") && !type.startsWith("sun.")) {
+                Class<?> caller = loadedClasses.apply(type);
+                return ", called from " + type + (caller == null ? "" : " in " + findJarName(caller));
+            }
+        }
+        return "";
     }
 
     private static String findJarName(Class<?> type) {
