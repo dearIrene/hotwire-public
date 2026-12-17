@@ -64,6 +64,16 @@ public abstract class MinecraftMixin {
         }
     }
 
+    //? if >=26.1 {
+    @org.spongepowered.asm.mixin.injection.Group(name = "edgeOfInnerFrame")
+    @Inject(method = "renderFrame(Z)V", at = @At("HEAD"))
+    private void hotwire$edgeOfInnerFrame(boolean advance, CallbackInfo ci) {
+        if (!advance) {
+            GameParts.getHoldWork().runAtFrameEdge();
+        }
+    }
+    //?}
+
     @org.spongepowered.asm.mixin.injection.Group(name = "catchFrameThrow")
     @WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V"))
     @SuppressWarnings("checkstyle:IllegalCatch")
