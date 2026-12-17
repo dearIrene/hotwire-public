@@ -25,9 +25,11 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
@@ -58,6 +60,8 @@ public final class ModLifecycle {
 
     private final Map<String, CompletableFuture<?>> stuck = new ConcurrentHashMap<>();
 
+    private final Queue<CompletableFuture<?>> stops = new ConcurrentLinkedQueue<>();
+
     private record LastStop(@Nullable WeakReference<MinecraftServer> server, boolean ofServer, boolean ofPlayers,
             boolean ofClient, @Nullable Set<String> serverParts) {
         @SuppressWarnings("ReferenceEquality")
@@ -87,7 +91,7 @@ public final class ModLifecycle {
                     callEach(id, journal, ClientPlayConnectionEvents.DISCONNECT, ofClient, listener ->
                             ((ClientPlayConnectionEvents.Disconnect) listener).onPlayDisconnect(connection, client));
                 }
-            }, "client");
+            }, "client", true);
         }
     }
 
@@ -128,7 +132,7 @@ public final class ModLifecycle {
                 callEach(id, journal, ServerLifecycleEvents.SERVER_STOPPED, ofServer, listener ->
                         ((ServerLifecycleEvents.ServerStopped) listener).onServerStopped(server), noted);
                 callArchitectury(id, journal, "SERVER_STOPPED", ofServer, new ArrayList<>(), server);
-            }, "server");
+            }, "server", true);
         }
         this.lastStops.put(id, new LastStop(server == null ? null : new WeakReference<>(server), !ofServer.isEmpty(),
                 !ofPlayers.isEmpty(), !ofClient.isEmpty(), Set.copyOf(serverParts)));
@@ -175,7 +179,7 @@ public final class ModLifecycle {
                             ((ServerPlayConnectionEvents.Join) listener).onPlayReady(player.connection,
                                     ServerPlayNetworking.getSender(player), server), listener -> true);
                 }
-            }, "server");
+            }, "server", false);
         }
 
         if (!last.ofClient() || !listensTo(id, journal, ClientPlayConnectionEvents.JOIN,
@@ -200,7 +204,7 @@ public final class ModLifecycle {
             callEach(id, journal, ClientPlayConnectionEvents.JOIN, ran, threw, listener ->
                     ((ClientPlayConnectionEvents.Join) listener).onPlayReady(connection,
                             ClientPlayNetworking.getSender(), client), listener -> true);
-        }, "client");
+        }, "client", false);
         return ran;
     }
 
@@ -334,7 +338,7 @@ public final class ModLifecycle {
                     ((ClientLifecycleEvents.ClientStarted) listener).onClientStarted(client));
             callArchitectury(id, journal, "SETUP", ran, new ArrayList<>());
             callOneConfigInitialization(id, journal, ran);
-        }, "client");
+        }, "client", false);
         return ran;
     }
 
@@ -353,11 +357,14 @@ public final class ModLifecycle {
         }
     }
 
-    private void onThread(Function<Runnable, CompletableFuture<?>> submit, Runnable work,
-            String thread) {
+    private void onThread(Function<Runnable, CompletableFuture<?>> submit, Runnable work, String thread,
+            boolean stop) {
         boolean paused = thread.equals("server") && GameHold.isServerPaused();
 
-        CompletableFuture<?> running = paused ? GameHold.runOnPausedServer(work) : submit.apply(work);
+        CompletableFuture<?> running = paused ? GameHold.runModsOwnOnPausedServer(work) : submit.apply(work);
+        if (stop) {
+            this.stops.add(running);
+        }
         CompletableFuture<?> waiting = this.stuck.get(thread);
         if (waiting != null && !waiting.isDone()) {
             return;
@@ -373,7 +380,7 @@ public final class ModLifecycle {
         } catch (TimeoutException e) {
             this.stuck.put(thread, running);
 
-            LOGGER.warn("[Hotwire] the mod's lifecycle listeners did not finish on the {} thread in {} s; the rest"
+            LOGGER.info("[Hotwire] the mod's lifecycle listeners did not finish on the {} thread in {} s; the rest"
                     + " run there without waiting until it answers", thread, WAIT.toSeconds(), findFrames(thread));
         }
     }
@@ -410,6 +417,16 @@ public final class ModLifecycle {
                 if (!ran.isEmpty()) {
                     LOGGER.info("[Hotwire] {} started through its own listeners: {}", id, ran);
                 }
+            }
+
+            @Override
+            public CompletableFuture<?> whenStopped() {
+                List<CompletableFuture<?>> ran = new ArrayList<>();
+                for (CompletableFuture<?> one = ModLifecycle.this.stops.poll(); one != null;
+                        one = ModLifecycle.this.stops.poll()) {
+                    ran.add(one);
+                }
+                return CompletableFuture.allOf(ran.toArray(CompletableFuture[]::new));
             }
 
             @Override

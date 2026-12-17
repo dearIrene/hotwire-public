@@ -25,9 +25,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -130,6 +134,10 @@ public final class ModSwitcher {
         void onStarted(String id);
 
         default void prepareSwitch(SwitchPlan plan) {
+        }
+
+        default CompletableFuture<?> whenStopped() {
+            return CompletableFuture.completedFuture(null);
         }
 
         default void tellBackOn(List<String> order) {
@@ -908,7 +916,8 @@ public final class ModSwitcher {
     }
 
     private void stopServers(SwitchPlan plan, AtomicReference<@Nullable Runnable> ahead,
-            AtomicReference<@Nullable RebuildException> refused, Supplier<Runnable> ownHold) {
+            AtomicReference<@Nullable RebuildException> refused, Supplier<Runnable> ownHold,
+            AtomicReference<CompletableFuture<?>> stops) {
         try {
             ahead.set(this.applier.holdGameOrRefuse());
         } catch (RebuildException e) {
@@ -920,7 +929,31 @@ public final class ModSwitcher {
             return begun != null ? begun : ownHold.get();
         });
         plan.order().forEach(this.lifecycle::onServerStopping);
+        stops.set(this.lifecycle.whenStopped());
+        awaitStops(stops.get(), plan.order());
         SwitchTimes.mark("server stop listeners");
+    }
+
+    @SuppressWarnings("FutureReturnValueIgnored")
+    private void endStoppingOnceStopped(CompletableFuture<?> stops, List<String> order) {
+        CompletableFuture.allOf(stops, this.lifecycle.whenStopped())
+                .completeOnTimeout(null, STOP_MOST_SECONDS * 2, TimeUnit.SECONDS)
+                .whenComplete((done, thrown) -> Tripwire.endStopping(order));
+    }
+
+    private static final long STOP_MOST_SECONDS = 120;
+
+    private static void awaitStops(CompletableFuture<?> stops, List<String> order) {
+        try {
+            stops.get(STOP_MOST_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException e) {
+            LOGGER.debug("[Hotwire] a stop listener of {} threw: {}", order, String.valueOf(e.getCause()));
+        } catch (TimeoutException e) {
+            LOGGER.warn("[Hotwire] the stop listeners of {} still ran after {} s; the switch goes on beside them",
+                    order, STOP_MOST_SECONDS);
+        }
     }
 
     private Result runAlone(SwitchPlan plan, Consumer<List<String>> theirs, boolean isWorldBound) {
@@ -946,6 +979,9 @@ public final class ModSwitcher {
 
             AtomicReference<@Nullable Runnable> ahead = new AtomicReference<>();
             AtomicReference<@Nullable RebuildException> refused = new AtomicReference<>();
+
+            AtomicReference<CompletableFuture<?>> stops =
+                    new AtomicReference<>(CompletableFuture.completedFuture(null));
             Supplier<Runnable> ownHold = this.applier.getRedefinitionHold();
             Runnable beforeHold = !goingOff ? () -> { } : () -> {
                 stopped.set(true);
@@ -955,9 +991,9 @@ public final class ModSwitcher {
                     SwitchTimes.mark("stop listeners");
                     this.afterStopListeners.run();
                     SwitchTimes.mark("stop listeners' reloads");
-                    this.stopServers(plan, ahead, refused, ownHold);
+                    this.stopServers(plan, ahead, refused, ownHold, stops);
                 } finally {
-                    Tripwire.endStopping(plan.order());
+                    this.endStoppingOnceStopped(stops.get(), plan.order());
                 }
                 this.tickEach(plan.order(), this.registrations::remove);
                 SwitchTimes.mark("registrations out");

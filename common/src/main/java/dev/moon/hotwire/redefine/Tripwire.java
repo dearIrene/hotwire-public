@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ForkJoinPool;
@@ -81,7 +82,7 @@ public final class Tripwire {
 
         volatile boolean goingOff;
 
-        volatile boolean stopping;
+        final AtomicInteger stopping = new AtomicInteger();
         final Map<String, WeakReference<Thread>> loaders = new ConcurrentHashMap<>();
         final Set<Thread> waiting = ConcurrentHashMap.newKeySet();
 
@@ -242,7 +243,7 @@ public final class Tripwire {
 
     private static boolean hitOnce(String mod, boolean runs) {
         ModWatch watch = MODS.get(mod);
-        if (watch == null || isAsked(mod, watch) || watch.stopping) {
+        if (watch == null || isAsked(mod, watch) || watch.stopping.get() > 0) {
             return false;
         }
         CountDownLatch gate = watch.gate;
@@ -476,16 +477,26 @@ public final class Tripwire {
     }
 
     public static void beginStopping(Collection<String> mods) {
-        mods.forEach(mod -> of(mod).stopping = true);
+        mods.forEach(mod -> of(mod).stopping.incrementAndGet());
     }
 
     public static void endStopping(Collection<String> mods) {
-        mods.forEach(mod -> of(mod).stopping = false);
+        mods.forEach(mod -> of(mod).stopping.updateAndGet(running -> Math.max(0, running - 1)));
+    }
+
+    public static Set<String> findStopping() {
+        Set<String> stopping = new TreeSet<>();
+        MODS.forEach((mod, watch) -> {
+            if (watch.stopping.get() > 0) {
+                stopping.add(mod);
+            }
+        });
+        return stopping;
     }
 
     private static boolean isStopping(String mod) {
         ModWatch watch = MODS.get(mod);
-        return watch != null && watch.stopping;
+        return watch != null && watch.stopping.get() > 0;
     }
 
     public static void beginOff(Collection<String> mods) {
@@ -552,6 +563,8 @@ public final class Tripwire {
             }
             watch.libraries = null;
             watch.joined.clear();
+
+            watch.stopping.set(0);
             if (gate != null) {
                 if (countWaiting(mod) > 0) {
                     LOGGER.info("[Hotwire] {} of {}'s threads go on", countWaiting(mod), mod);

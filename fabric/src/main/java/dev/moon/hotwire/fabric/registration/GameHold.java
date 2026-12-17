@@ -25,6 +25,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
@@ -46,6 +47,8 @@ public final class GameHold {
     private static volatile String holder = "";
 
     private static volatile long pausedSince;
+
+    private static final AtomicLong MODS_OWN_NANOS = new AtomicLong();
 
     private static final Duration BUDGET = Duration.ofMillis(Flags.HOLD_BUDGET_MILLIS);
 
@@ -104,6 +107,17 @@ public final class GameHold {
         CompletableFuture<Void> done = new CompletableFuture<>();
         PAUSED_WORK.add(complete(work, done));
         return done;
+    }
+
+    static CompletableFuture<Void> runModsOwnOnPausedServer(Runnable work) {
+        return runOnPausedServer(() -> {
+            long began = System.nanoTime();
+            try {
+                work.run();
+            } finally {
+                MODS_OWN_NANOS.addAndGet(System.nanoTime() - began);
+            }
+        });
     }
 
     private static Runnable complete(Runnable work, CompletableFuture<Void> done) {
@@ -314,7 +328,8 @@ public final class GameHold {
 
     public static boolean isOverBudget() {
         long since = pausedSince;
-        return HOLDING.get() && !UNBUDGETED.get() && since != 0 && System.nanoTime() - since > BUDGET.toNanos();
+        return HOLDING.get() && !UNBUDGETED.get() && since != 0
+                && System.nanoTime() - since - MODS_OWN_NANOS.get() > BUDGET.toNanos();
     }
 
     private static final ThreadLocal<Boolean> UNBUDGETED = ThreadLocal.withInitial(() -> false);
@@ -361,6 +376,7 @@ public final class GameHold {
             }
             LiveConnections.drain();
             hold.reading = LiveConnections.stopReading();
+            MODS_OWN_NANOS.set(0);
             pausedSince = System.nanoTime();
             GameParts.getHoldWork().runNextHoldWork();
             begun = true;
