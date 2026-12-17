@@ -140,7 +140,7 @@ final class MissingMember {
                 left.addAll(Set.of(type.getInterfaces()));
             }
             return true;
-        } catch (ClassNotFoundException | LinkageError e) {
+        } catch (ClassNotFoundException | LinkageError | RuntimeException e) {
             return false;
         }
     }

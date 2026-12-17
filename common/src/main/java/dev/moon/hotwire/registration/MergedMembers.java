@@ -184,7 +184,7 @@ public final class MergedMembers {
         Method[] methods;
         try {
             methods = type.getDeclaredMethods();
-        } catch (LinkageError e) {
+        } catch (LinkageError | RuntimeException e) {
             return null;
         }
         for (Method declared : methods) {
