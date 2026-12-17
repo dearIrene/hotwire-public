@@ -2,6 +2,7 @@ package dev.moon.hotwire.store;
 
 import dev.moon.hotwire.engine.CacheLimit;
 import dev.moon.hotwire.engine.InstalledMods;
+import dev.moon.hotwire.engine.JarProcessors;
 import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.ModJar;
@@ -194,9 +195,10 @@ public final class ModStore {
                     new HashSet<>(Set.of(wanted.projectId())),
                     (needed, named) -> this.findNewestNeeded(asking, needed, named)));
             all.add(wanted);
-            List<Path> jars = new ArrayList<>(this.fetchAll(all));
+            List<Path> fetched = new ArrayList<>(this.fetchAll(all));
             List<String> projects = new ArrayList<>(all.stream().map(ModrinthClient.Version::projectId).toList());
-            this.fetchUnlisted(jars, projects, asking);
+            this.fetchUnlisted(fetched, projects, asking);
+            List<Path> jars = fetched.stream().map(JarProcessors::process).toList();
             client.runOnGame(() -> onJars.accept(jars, projects));
         } catch (Downloads.DownloadStop e) {
             LOGGER.info("[Hotwire] the download of {} was stopped", title);
