@@ -44,7 +44,7 @@ final class StoreApi {
     private static final Logger LOGGER = LoggerFactory.getLogger(StoreApi.class);
     private static final int PAGE = 20;
 
-    private static final Executor ASK = run -> Thread.ofVirtual().name("hotwire-api-store").start(run);
+    private static final Executor ASK = run -> Thread.ofPlatform().name("hotwire-api-store").daemon().start(run);
 
     private static final Downloads SAVES = new Downloads();
 

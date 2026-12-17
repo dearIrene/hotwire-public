@@ -349,7 +349,9 @@ public final class ModStore {
 
     private static <T> List<T> runAtOnce(List<Callable<T>> tasks) throws IOException {
         List<Future<T>> futures = new ArrayList<>();
-        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+
+        try (ExecutorService pool = Executors.newThreadPerTaskExecutor(Thread.ofPlatform().name("hotwire-fetch-", 0)
+                .daemon().factory())) {
             Downloads.Marks marks = Downloads.findMarks();
             tasks.forEach(task -> futures.add(pool.submit(marks.carry(task))));
         }
