@@ -18,9 +18,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 final class MovedSites {
     private static final int REMEMBERED = 4;
+    private static final Logger LOGGER = LoggerFactory.getLogger(MovedSites.class);
     private static final Set<Site> SITES = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
     private static final Set<SuperSite> SUPER_SITES = Collections.synchronizedSet(Collections.newSetFromMap(
             new WeakHashMap<>()));
@@ -50,6 +53,7 @@ final class MovedSites {
         private final Map<Class<?>, MethodHandle> met = new ConcurrentHashMap<>();
         private int remembered;
         private int resets;
+        private volatile boolean told;
 
         Site(MethodType type, String method, String descriptor, @Nullable MethodHandle plain) {
             super(type);
@@ -66,7 +70,11 @@ final class MovedSites {
             Class<?> receiver = all[0].getClass();
             MethodHandle known = this.met.get(receiver);
             if (known != null) {
-                return (Object) known.invokeExact(all);
+                try {
+                    return (Object) known.invokeExact(all);
+                } catch (Throwable thrown) {
+                    throw this.tell(receiver, thrown);
+                }
             }
             int before;
             synchronized (this) {
@@ -95,7 +103,20 @@ final class MovedSites {
                     }
                 }
             }
-            return (Object) spread.invokeExact(all);
+            try {
+                return (Object) spread.invokeExact(all);
+            } catch (Throwable thrown) {
+                throw this.tell(receiver, thrown);
+            }
+        }
+
+        private Throwable tell(Class<?> receiver, Throwable thrown) {
+            if (!this.told) {
+                this.told = true;
+                LOGGER.info("[Hotwire] {}.{}{}, run from its sidecar, threw {}", receiver.getName(), this.method,
+                        this.descriptor, thrown.toString());
+            }
+            return thrown;
         }
 
         private static boolean hasAnywhere(Class<?> type, String method, String descriptor) {
