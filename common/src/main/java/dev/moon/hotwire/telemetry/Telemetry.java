@@ -159,7 +159,7 @@ public final class Telemetry {
 
     private static final Set<String> PASSED_THROUGH = Set.of("dev.moon.hotwire.engine.CrashGuard",
             "dev.moon.hotwire.redefine.SidecarReflection");
-    private static final Pattern CATCHER = Pattern.compile("\\$catch[A-Za-z]*Throw$");
+    private static final Pattern CATCHER = Pattern.compile("\\$catch[A-Za-z]*Throw$|\\$runWhatIsLeft$");
 
     private static final Pattern OWN_HANDLER = Pattern.compile(
             "^(?:handler|wrapOperation|wrapWithCondition|wrapMethod|modify\\w*|redirect|localvar)\\$[a-z0-9]+\\$hotwire\\$");
@@ -699,7 +699,8 @@ public final class Telemetry {
     static boolean isOwnFrame(String className, String method) {
         if (className.startsWith("dev.moon.hotwire.")) {
             return !PASSED_THROUGH.contains(className) && !className.startsWith("dev.moon.hotwire.report.")
-                    && !(className.equals("dev.moon.hotwire.redefine.Linker") && method.equals("onReached"));
+                    && !(className.equals("dev.moon.hotwire.redefine.Linker") && method.equals("onReached"))
+                    && !(className.equals("dev.moon.hotwire.concurrent.Tasks") && method.equals("runLeft"));
         }
 
         return OWN_HANDLER.matcher(method).find() && !CATCHER.matcher(method).find();
