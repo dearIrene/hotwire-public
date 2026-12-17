@@ -1093,7 +1093,7 @@
   "hotwire.update.needs_missing": "%s потребує %s %s, а в грі цього немає. Спершу онови або додай %s, потім це.",
   "hotwire.update.needs_has": "%s потребує %s %s, а в грі є %s. Спершу онови або додай %s, потім це.",
   "hotwire.update.queue_failed": "%s не вдалося поставити в чергу на наступний запуск: %s",
-  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
+  "hotwire.update.owned": "%s оновлює інший мод, який приносить свої файли сам. Оновлюй його там.",
   "hotwire.update.breaks_other": "%s %s не працює з %s %s. Спершу онови %s, потім це.",
   "hotwire.update.other_needs": "%s потребує %s %s, а тут %s. Спершу онови %s або залиш %s як є.",
   "hotwire.update.other_needs_still": "Для %s потрібен %s %s, навіть у новій версії %s, тож це оновлення почекає, поки %s не запрацює з %s.",

@@ -1093,7 +1093,7 @@
   "hotwire.update.needs_missing": "%s kræver %s %s, som spillet ikke har. Opdater eller tilføj %s først, og så den her.",
   "hotwire.update.needs_has": "%s kræver %s %s, og spillet har %s. Opdater eller tilføj %s først, og så den her.",
   "hotwire.update.queue_failed": "%s kunne ikke sættes i kø til næste start: %s",
-  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
+  "hotwire.update.owned": "%s holdes opdateret af et andet mod, som bringer sine egne filer. Opdater det der.",
   "hotwire.update.breaks_other": "%s %s virker ikke med %s %s. Opdater %s først, og så den her.",
   "hotwire.update.other_needs": "%s kræver %s %s, og den her er %s. Opdater %s først, eller behold %s, som den er.",
   "hotwire.update.other_needs_still": "%s kræver %s %s, også i sin nye %s, så denne venter, til %s virker med %s.",

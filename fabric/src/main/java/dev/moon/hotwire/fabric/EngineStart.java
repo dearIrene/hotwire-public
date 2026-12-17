@@ -2,7 +2,6 @@ package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.add.AddSupport;
 import dev.moon.hotwire.add.StartFaults;
-import dev.moon.hotwire.cache.CacheBudget;
 import dev.moon.hotwire.cache.CacheStore;
 import dev.moon.hotwire.concurrent.AheadWork;
 import dev.moon.hotwire.config.Flags;
@@ -60,6 +59,7 @@ import dev.moon.hotwire.rebuild.GeneratedClasses;
 import dev.moon.hotwire.rebuild.KnotInternals;
 import dev.moon.hotwire.rebuild.LocalRefs;
 import dev.moon.hotwire.rebuild.TransformerChain;
+import dev.moon.hotwire.redefine.CachedMixes;
 import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.FieldFacts;
@@ -213,10 +213,12 @@ final class EngineStart {
         laps.endLap("applier and Mixin copy");
         long limit = (long) CacheLimit.read(CacheLimit.findCacheFolder()) << 20;
         LivePluginShapes shapes = new LivePluginShapes();
-        applier.getRebuilder().getCache().cacheIn(
-                CacheStore.open(CacheLimit.findCacheFolder().resolve("mixed"), "mixed",
-                        CacheBudget.findOwnCap(CacheLimit.findCacheFolder(), limit)), shapes::ask);
-        CacheLimit.fitLater(CacheLimit.findCacheFolder(), limit);
+        CachedMixes mixes = applier.getRebuilder().getCache();
+        mixes.cacheIn(CacheStore.open(CacheLimit.findCacheFolder().resolve("mixed"), "mixed", limit), shapes::ask);
+        CacheLimit.fitLater(CacheLimit.findCacheFolder(), limit, cap -> {
+            mixes.setLimitBytes(cap);
+            mixes.trim();
+        });
         FileHashes.storeIn(CacheLimit.findCacheFolder().resolve("jar-hashes.txt"));
         laps.endLap("open the switch cache");
         applier.getRebuilder().getHooks()

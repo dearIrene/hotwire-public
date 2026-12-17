@@ -10,6 +10,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongConsumer;
 import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -30,12 +31,14 @@ public final class CacheLimit {
     }
 
     @SuppressWarnings("ThreadPriorityCheck")
-    public static void fitLater(Path versionFolder, long limitBytes) {
+    public static void fitLater(Path versionFolder, long limitBytes, LongConsumer ownCap) {
         Path root = versionFolder.toAbsolutePath().getParent();
-        if (root != null) {
-            Thread.ofPlatform().name("hotwire-cache-budget").daemon().priority(Thread.MIN_PRIORITY).start(
-                    () -> CacheBudget.fit(root, String.valueOf(versionFolder.getFileName()), limitBytes));
-        }
+        Thread.ofPlatform().name("hotwire-cache-budget").daemon().priority(Thread.MIN_PRIORITY).start(() -> {
+            ownCap.accept(CacheBudget.findOwnCap(versionFolder, limitBytes));
+            if (root != null) {
+                CacheBudget.fit(root, String.valueOf(versionFolder.getFileName()), limitBytes);
+            }
+        });
     }
 
     public static int read(Path versionFolder) {

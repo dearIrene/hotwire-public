@@ -1093,7 +1093,7 @@
   "hotwire.update.needs_missing": "%s heeft %s %s nodig, en die heeft het spel niet. Update of voeg eerst %s toe, dan dit.",
   "hotwire.update.needs_has": "%s heeft %s %s nodig, en het spel heeft %s. Update of voeg eerst %s toe, dan dit.",
   "hotwire.update.queue_failed": "%s kon niet in de wachtrij voor de volgende start: %s",
-  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
+  "hotwire.update.owned": "%s wordt bijgehouden door een andere mod, die zijn eigen bestanden meebrengt. Werk hem daar bij.",
   "hotwire.update.breaks_other": "%s %s werkt niet met %s %s. Update eerst %s, dan dit.",
   "hotwire.update.other_needs": "%s heeft %s %s nodig, en dit is %s. Update eerst %s, of laat %s zoals hij is.",
   "hotwire.update.other_needs_still": "%s heeft %s %s nodig, ook in de nieuwe %s, dus deze wacht tot %s werkt met %s.",

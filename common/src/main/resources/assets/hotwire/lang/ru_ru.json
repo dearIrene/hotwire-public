@@ -1093,7 +1093,7 @@
   "hotwire.update.needs_missing": "%s нужен %s %s, а в игре его нет. Сначала обнови или добавь %s, потом это.",
   "hotwire.update.needs_has": "%s нужен %s %s, а в игре %s. Сначала обнови или добавь %s, потом это.",
   "hotwire.update.queue_failed": "Не удалось поставить %s в очередь на следующий запуск: %s",
-  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
+  "hotwire.update.owned": "%s обновляет другой мод, который приносит свои файлы сам. Обновляй его там.",
   "hotwire.update.breaks_other": "%s %s не работает с %s %s. Сначала обнови %s, потом это.",
   "hotwire.update.other_needs": "%s нужен %s %s, а это %s. Сначала обнови %s или оставь %s как есть.",
   "hotwire.update.other_needs_still": "Для %s нужен %s %s, даже в новой версии %s, так что это обновление подождёт, пока %s не заработает с %s.",

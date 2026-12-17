@@ -1093,7 +1093,7 @@
   "hotwire.update.needs_missing": "%s 需要 %s %s，而游戏里没有。请先更新或添加 %s，再更新这个。",
   "hotwire.update.needs_has": "%s 需要 %s %s，而游戏里是 %s。请先更新或添加 %s，再更新这个。",
   "hotwire.update.queue_failed": "%s 无法排队等下次启动：%s",
-  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
+  "hotwire.update.owned": "%s 由另一个自带文件的模组保持更新。请在那里更新它。",
   "hotwire.update.breaks_other": "%s %s 和 %s %s 不兼容。请先更新 %s，再更新这个。",
   "hotwire.update.other_needs": "%s 需要 %s %s，而这个是 %s。请先更新 %s，或保持 %s 不变。",
   "hotwire.update.other_needs_still": "%s 需要 %s %s，新的 %s 也是一样，所以这个更新要等到 %s 支持 %s 才行。",

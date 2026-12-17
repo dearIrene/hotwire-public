@@ -1093,7 +1093,7 @@
   "hotwire.update.needs_missing": "%s potřebuje %s %s, který hra nemá. Nejdřív aktualizuj nebo přidej %s, pak tohle.",
   "hotwire.update.needs_has": "%s potřebuje %s %s a hra má %s. Nejdřív aktualizuj nebo přidej %s, pak tohle.",
   "hotwire.update.queue_failed": "%s nešel zařadit do fronty na příští spuštění: %s",
-  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
+  "hotwire.update.owned": "%s udržuje aktuální jiný mod, který si nosí vlastní soubory. Aktualizuj ho tam.",
   "hotwire.update.breaks_other": "%s %s nefunguje s %s %s. Nejdřív aktualizuj %s, pak tohle.",
   "hotwire.update.other_needs": "%s potřebuje %s %s a tohle je %s. Nejdřív aktualizuj %s, nebo nech %s, jak je.",
   "hotwire.update.other_needs_still": "%s potřebuje %s %s i ve své nové verzi %s, takže tohle počká, až %s bude fungovat s %s.",

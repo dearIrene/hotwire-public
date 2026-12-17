@@ -1093,7 +1093,7 @@
   "hotwire.update.needs_missing": "%s には %s %s が必要ですが、ゲームにありません。先に %s をアップデートか追加して、それからこれをやってください。",
   "hotwire.update.needs_has": "%s には %s %s が必要ですが、ゲームにあるのは %s です。先に %s をアップデートか追加して、それからこれをやってください。",
   "hotwire.update.queue_failed": "%s を次の起動用に予約できませんでした: %s",
-  "hotwire.update.owned": "%s is kept up to date by another mod, which brings its own files in. Update it there.",
+  "hotwire.update.owned": "%s は別の Mod が自分のファイルで最新に保っています。そちらでアップデートしてください。",
   "hotwire.update.breaks_other": "%s %s は %s %s と一緒に動きません。先に %s をアップデートして、それからこれをやってください。",
   "hotwire.update.other_needs": "%s には %s %s が必要ですが、これは %s です。先に %s をアップデートするか、%s をそのままにしてください。",
   "hotwire.update.other_needs_still": "%s は %s %s が必要です（新しい %s でも同じ）。%s が %s に対応するまで、これは待ちます。",
