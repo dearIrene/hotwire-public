@@ -150,7 +150,12 @@ public final class StoreIconLoader implements StoreIcons {
                 String name = "store-" + Integer.toHexString(url.hashCode());
                 future.complete(bytes.flatMap(got -> this.decoder.decodeIcon(name, url, got)));
             } catch (IOException | RuntimeException e) {
-                LOGGER.info("[Hotwire] the store could not get an icon: {}", e.toString());
+                Throwable root = e;
+                while (root.getCause() != null) {
+                    root = root.getCause();
+                }
+                LOGGER.info("[Hotwire] the store could not get an icon: {}{}", e.toString(),
+                        e.getCause() == null ? "" : " (" + root + ")");
                 future.complete(Optional.empty());
             }
         });

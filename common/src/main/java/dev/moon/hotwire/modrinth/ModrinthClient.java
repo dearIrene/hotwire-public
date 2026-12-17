@@ -34,6 +34,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongConsumer;
 import java.util.zip.GZIPInputStream;
+import javax.net.ssl.SSLContext;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -607,11 +608,13 @@ public final class ModrinthClient {
         }
 
         private static final class Clients {
-            static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(TIMEOUT)
+            private static final SSLContext TRUST = SystemTrust.makeContext();
+
+            static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(TIMEOUT).sslContext(TRUST)
                     .followRedirects(HttpClient.Redirect.NORMAL).build();
 
             static final HttpClient JARS = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
-                    .connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NORMAL).build();
+                    .connectTimeout(TIMEOUT).sslContext(TRUST).followRedirects(HttpClient.Redirect.NORMAL).build();
 
             private Clients() {
             }
