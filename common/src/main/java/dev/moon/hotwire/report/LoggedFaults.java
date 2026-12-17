@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 
 public final class LoggedFaults extends AbstractFilter {
     private static final String OWN = "dev.moon.hotwire.";
+    static final String FOREIGN_LINE = "another logger's line, with what Hotwire's code threw";
 
     private static final String HARNESS = "dev.moon.hotwire.fabric.harness.";
 
@@ -128,12 +129,22 @@ public final class LoggedFaults extends AbstractFilter {
         }
     }
 
+    static @Nullable String findSentPattern(String logger, @Nullable String pattern) {
+        return logger.startsWith(OWN) ? pattern : FOREIGN_LINE;
+    }
+
+    static boolean isTold(String logger, @Nullable Throwable thrown) {
+        return !logger.startsWith(HARNESS)
+                && (logger.startsWith(OWN) || (thrown != null && findOwnFrame(thrown) != null));
+    }
+
     private static void tell(Logger logger, Level level, @Nullable String pattern, Object @Nullable [] values,
             @Nullable Throwable thrown) {
         try {
             String name = logger.getName();
-            if (name.startsWith(OWN) && !name.startsWith(HARNESS)) {
-                Telemetry.note(name, level.name(), pattern, values, thrown);
+            if (isTold(name, thrown)) {
+                boolean own = name.startsWith(OWN);
+                Telemetry.note(name, level.name(), findSentPattern(name, pattern), own ? values : null, thrown);
             }
         } catch (RuntimeException | LinkageError e) {
         }
