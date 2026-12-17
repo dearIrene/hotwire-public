@@ -17,8 +17,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -27,6 +29,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -53,6 +56,8 @@ public final class DisabledMods {
 
     private final List<PendingChange.OffAtStart> offAtStart;
     private final UpdateQueue queue;
+
+    private final Map<String, Path> onAtNextStart = new ConcurrentHashMap<>();
 
     public DisabledMods(InstalledMods installed, HotwireSettings settings, Path modsFolder,
             BiConsumer<String, Boolean> say, Adder adder, Runnable classPathChanged, UpdateQueue queue) {
@@ -173,6 +178,11 @@ public final class DisabledMods {
     public CompletableFuture<ModAdder.Result> enableByAdd(String id) {
         this.awaitRenames();
         CompletableFuture<ModAdder.Result> ended = new CompletableFuture<>();
+        ModAdder.Result waiting = this.findOnAtNextStart(id);
+        if (waiting != null) {
+            ended.complete(waiting);
+            return ended;
+        }
         Path disabledJar = this.installed.findJarOf(id);
         if (disabledJar == null) {
             ended.complete(new ModAdder.Result.Refused(Lang.get("hotwire.switch.not_installed", id)));
@@ -202,6 +212,10 @@ public final class DisabledMods {
 
     public ModAdder.Result enableNow(String id, Function<Path, ModAdder.Result> add) {
         this.awaitRenames();
+        ModAdder.Result waiting = this.findOnAtNextStart(id);
+        if (waiting != null) {
+            return waiting;
+        }
         Path disabledJar = this.installed.findJarOf(id);
         if (disabledJar == null) {
             return new ModAdder.Result.Refused(Lang.get("hotwire.switch.not_installed", id));
@@ -312,11 +326,38 @@ public final class DisabledMods {
 
         ModManifest manifest = JarLookup.findManifest(jar);
         if (manifest != null) {
-            this.installed.onRestored(manifest.id(), jar);
+            this.onAtNextStart.put(manifest.id(), jar);
             this.cancelOffAtNextStart(manifest.id());
         }
         LastingMods.syncSoon();
         LOGGER.info("[Hotwire] {} is named on again and loads at the next start", jar.getFileName());
+    }
+
+    private ModAdder.@Nullable Result findOnAtNextStart(String id) {
+        Path jar = this.onAtNextStart.get(id);
+        if (jar == null) {
+            return null;
+        }
+        String name = String.valueOf(jar.getFileName());
+        ModAdder.Result queued = new ModAdder.Result.Queued(id, Lang.get("hotwire.folder.next_start", name));
+        this.say.accept(ModAdder.describe(queued), false);
+        return queued;
+    }
+
+    public void turnOffForNextStart(List<String> ids) {
+        for (String id : ids) {
+            Path jar = this.onAtNextStart.remove(id);
+            if (jar == null) {
+                continue;
+            }
+            try {
+                DisabledJars.renameBack(jar);
+                LOGGER.info("[Hotwire] {} is named off again and stays off at the next start", jar.getFileName());
+            } catch (IOException e) {
+                LOGGER.warn("[Hotwire] {} could not be named off again for the next start", jar.getFileName(), e);
+            }
+        }
+        LastingMods.syncSoon();
     }
 
     private void dropOffAtClose(Path jar) {
