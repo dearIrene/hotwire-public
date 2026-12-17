@@ -395,6 +395,9 @@ public final class KnotInternals {
     }
 
     public byte @Nullable [] findPreMixinBytes(String internal) {
+        if (isMadeAtRuntime(internal)) {
+            return null;
+        }
         try {
             return this.preMixin.apply(internal.replace('/', '.'));
         } catch (RuntimeException e) {
@@ -402,6 +405,12 @@ public final class KnotInternals {
                     e.getCause() == null ? "" : ", met as " + e.getCause());
             return null;
         }
+    }
+
+    static boolean isMadeAtRuntime(String internal) {
+        int simple = internal.lastIndexOf('/') + 1;
+        return internal.startsWith("jdk/proxy") || internal.startsWith("$Proxy", simple)
+                || internal.contains("$$Lambda");
     }
 
     public boolean isReadAsFiled(String internal) {
