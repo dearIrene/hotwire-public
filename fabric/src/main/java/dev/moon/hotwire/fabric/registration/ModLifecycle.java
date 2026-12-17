@@ -361,7 +361,8 @@ public final class ModLifecycle {
             boolean stop) {
         boolean paused = thread.equals("server") && GameHold.isServerPaused();
 
-        CompletableFuture<?> running = paused ? GameHold.runModsOwnOnPausedServer(work) : submit.apply(work);
+        CompletableFuture<?> handed = paused ? GameHold.runModsOwnOnPausedServer(work) : null;
+        CompletableFuture<?> running = handed != null ? handed : submit.apply(work);
         if (stop) {
             this.stops.add(running);
         }

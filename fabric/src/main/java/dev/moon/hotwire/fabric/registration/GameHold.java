@@ -102,13 +102,17 @@ public final class GameHold {
         return isServerPaused;
     }
 
-    static CompletableFuture<Void> runOnPausedServer(Runnable work) {
+    static @Nullable CompletableFuture<Void> runOnPausedServer(Runnable work) {
         CompletableFuture<Void> done = new CompletableFuture<>();
-        PAUSED_WORK.add(complete(work, done));
+        Runnable task = complete(work, done);
+        PAUSED_WORK.add(task);
+        if (!isServerPaused && PAUSED_WORK.remove(task)) {
+            return null;
+        }
         return done;
     }
 
-    static CompletableFuture<Void> runModsOwnOnPausedServer(Runnable work) {
+    static @Nullable CompletableFuture<Void> runModsOwnOnPausedServer(Runnable work) {
         return runOnPausedServer(() -> {
             long began = System.nanoTime();
             try {
@@ -259,16 +263,16 @@ public final class GameHold {
     }
 
     static void onServerAndWait(MinecraftServer server, Runnable work) {
-        CompletableFuture<Void> done;
-        if (isServerPaused) {
-            done = runOnPausedServer(work);
-        } else if (server.isSameThread()) {
-            work.run();
-            return;
-        } else if (server.isStopped() || !server.getRunningThread().isAlive()) {
-            LOGGER.warn("[Hotwire] the server has stopped; work meant for its thread is skipped");
-            return;
-        } else {
+        CompletableFuture<Void> done = isServerPaused ? runOnPausedServer(work) : null;
+        if (done == null) {
+            if (server.isSameThread()) {
+                work.run();
+                return;
+            }
+            if (server.isStopped() || !server.getRunningThread().isAlive()) {
+                LOGGER.warn("[Hotwire] the server has stopped; work meant for its thread is skipped");
+                return;
+            }
             done = onServer(server, work);
         }
         try {
