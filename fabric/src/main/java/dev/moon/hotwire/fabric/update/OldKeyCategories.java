@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric.update;
 
 import dev.moon.hotwire.redefine.ArrivingClasses;
+import dev.moon.hotwire.redefine.FieldHolders;
 import java.util.Collection;
 import net.minecraft.client.KeyMapping;
 import org.slf4j.Logger;
@@ -11,18 +12,21 @@ public final class OldKeyCategories {
 
     private static final String COPIES = "hotwire_live.";
 
+    private static final String SET_UP_AGAIN = FieldHolders.class.getName();
+
     private OldKeyCategories() {
     }
 
     public static boolean isOwn(Object category, Collection<KeyMapping> running) {
-        boolean copy = StackWalker.getInstance().walk(frames -> frames.anyMatch(
-                frame -> frame.getClassName().startsWith(COPIES)));
-        if (!copy && (!ArrivingClasses.isStarting()
+        String again = StackWalker.getInstance().walk(frames -> frames.map(StackWalker.StackFrame::getClassName)
+                .filter(name -> name.startsWith(COPIES) || name.equals(SET_UP_AGAIN)).findFirst().orElse(null));
+        if (again == null && (!ArrivingClasses.isStarting()
                 || running.stream().anyMatch(key -> category.equals(key.getCategory())))) {
             return false;
         }
         LOGGER.info("[Hotwire] the key category {} the game has already is the arriving mod's own, {}", category,
-                copy ? "its old version's" : "left by an earlier add");
+                again == null ? "left by an earlier add" : again.startsWith(COPIES) ? "its old version's"
+                        : "set up again by its class's rebuild");
         return true;
     }
 }
