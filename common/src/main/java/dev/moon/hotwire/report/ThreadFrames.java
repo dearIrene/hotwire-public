@@ -1,9 +1,17 @@
 package dev.moon.hotwire.report;
 
 import dev.moon.hotwire.telemetry.Telemetry;
+import java.lang.management.LockInfo;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
+import java.lang.management.ThreadMXBean;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
@@ -53,6 +61,41 @@ public final class ThreadFrames extends Throwable implements Telemetry.Grouped {
                 stacks.add(stack);
             }
         });
+        return chain(stacks);
+    }
+
+    private static final int WAIT_DEPTH = 4;
+
+    public static @Nullable ThreadFrames findWaitChain(String name) {
+        Map<Long, Thread> byId = new HashMap<>();
+        Map<Integer, Thread> byIdentity = new HashMap<>();
+        Thread at = null;
+        for (Thread one : Thread.getAllStackTraces().keySet()) {
+            byId.put(one.threadId(), one);
+            byIdentity.put(System.identityHashCode(one), one);
+            if (one.getName().equals(name)) {
+                at = one;
+            }
+        }
+        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+        List<StackTraceElement[]> stacks = new ArrayList<>();
+        Set<Thread> seen = new HashSet<>();
+        for (int depth = 0; at != null && depth < WAIT_DEPTH && seen.add(at); depth++) {
+            ThreadInfo info = threads.getThreadInfo(at.threadId(), Integer.MAX_VALUE);
+            if (info == null) {
+                break;
+            }
+            stacks.add(info.getStackTrace());
+            LockInfo lock = info.getLockInfo();
+            if (info.getLockOwnerId() >= 0) {
+                at = byId.get(info.getLockOwnerId());
+            } else if (lock != null) {
+                Thread joined = byIdentity.get(lock.getIdentityHashCode());
+                at = joined != null && lock.getClassName().equals(joined.getClass().getName()) ? joined : null;
+            } else {
+                at = null;
+            }
+        }
         return chain(stacks);
     }
 

@@ -14,7 +14,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -166,23 +165,7 @@ public final class GameHold {
     }
 
     private static @Nullable ThreadFrames findFramesOf(String thread) {
-        StackTraceElement[] own = null;
-        StackTraceElement[] server = null;
-        for (Map.Entry<Thread, StackTraceElement[]> entry : Thread.getAllStackTraces().entrySet()) {
-            if (entry.getKey().getName().equals(thread)) {
-                own = entry.getValue();
-            } else if (entry.getKey().getName().equals("Server thread")) {
-                server = entry.getValue();
-            }
-        }
-        if (own == null) {
-            return null;
-        }
-        boolean joins = false;
-        for (int at = 0; at < Math.min(4, own.length); at++) {
-            joins |= own[at].getClassName().equals(Thread.class.getName()) && own[at].getMethodName().equals("join");
-        }
-        return ThreadFrames.chain(joins && server != null ? List.of(own, server) : List.<StackTraceElement[]>of(own));
+        return ThreadFrames.findWaitChain(thread);
     }
 
     static boolean isHotwireIn(Throwable frames) {
