@@ -239,7 +239,15 @@ public final class GameClasses implements SwitchApplier.Game {
         if (updated != null) {
             return updated;
         }
-        try (InputStream in = this.game.getResourceAsStream(config)) {
+        try {
+            return readResource(config);
+        } catch (IllegalStateException closed) {
+            return readResource(config);
+        }
+    }
+
+    private byte @Nullable [] readResource(String name) {
+        try (InputStream in = this.game.getResourceAsStream(name)) {
             return in == null ? null : in.readAllBytes();
         } catch (IOException e) {
             return null;
