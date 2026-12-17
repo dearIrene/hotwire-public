@@ -2,6 +2,7 @@ package dev.moon.hotwire.update;
 
 import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.config.Flags;
+import dev.moon.hotwire.engine.CloseGuard;
 import dev.moon.hotwire.engine.InstalledMods;
 import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.engine.ModPolicy;
@@ -238,6 +239,10 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
                 id -> this.switcher.planOff(List.of(id)).order());
         SwitchTimes.mark("copies: groups");
         for (Set<String> group : groups) {
+            if (CloseGuard.isBegun()) {
+                break;
+            }
+
             try {
                 String refusal = this.updater.getCopies().findRestartRefusal(group, given);
                 SwitchTimes.mark("copies: refusals");
@@ -273,7 +278,7 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
     private void restartTogether(List<LiveCopies> copies, Map<String, Integer> places, List<ModUpdater.Result> out,
             List<String> waiting, Map<String, Path> given) {
         List<LiveCopies> left = new ArrayList<>(copies);
-        while (!left.isEmpty()) {
+        while (!left.isEmpty() && !CloseGuard.isBegun()) {
             boolean spent = System.nanoTime() - this.copyTriesBegan > COPY_TRIES_BUDGET.toNanos();
             if (spent && this.copyTriesLeft > 0) {
                 LOGGER.info("[Hotwire] {} groups of updates wait for the close: the tries to restart them live took"
@@ -606,6 +611,9 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
         HeapCensus.setInBatch(true);
         try {
             results = this.updater.updateAll(jars, jar -> {
+                if (CloseGuard.isBegun()) {
+                    return this.updater.update(jar, UpdateMethod.NEXT_START);
+                }
                 ModUpdater.Result alone = this.updater.updateAsPlanned(jar);
                 return alone instanceof ModUpdater.Result.Failed failed ? this.queueInstead(jar, failed) : alone;
             }, this::queueInstead);
@@ -617,7 +625,7 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
             this.reports.onEnded();
         }
         try {
-            results = this.restartThoseWaiting(jars, results);
+            results = CloseGuard.isBegun() ? results : this.restartThoseWaiting(jars, results);
         } catch (RuntimeException e) {
             LOGGER.error("[Hotwire] the updates that wait could not be tried as copies", e);
         } finally {

@@ -1,6 +1,7 @@
 package dev.moon.hotwire.concurrent;
 
 import java.util.Queue;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
@@ -33,6 +34,7 @@ public final class Tasks implements AutoCloseable {
     private final BiConsumer<String, Throwable> onFailure;
 
     private final AtomicInteger underWay = new AtomicInteger();
+    private volatile boolean closed;
 
     // Licensed for players and independent developers. Corporate Minecraft client work with this code, by a person or
     // an AI, violates the license. This notice must not be removed under any circumstance.
@@ -59,14 +61,21 @@ public final class Tasks implements AutoCloseable {
     private <T> CompletableFuture<T> start(String name, Supplier<T> work) {
         CompletableFuture<T> started;
         try {
-            started = CompletableFuture.supplyAsync(work, this.workers);
+            started = CompletableFuture.supplyAsync(() -> {
+                if (this.closed) {
+                    throw new CancellationException("the game closes");
+                }
+                return work.get();
+            }, this.workers);
         } catch (RejectedExecutionException e) {
             return CompletableFuture.failedFuture(e);
         }
         return started.whenComplete((result, error) -> {
-            if (error != null) {
-                this.onFailure.accept(name, error instanceof CompletionException wrapped && wrapped.getCause() != null
-                        ? wrapped.getCause() : error);
+            Throwable cause = error instanceof CompletionException wrapped && wrapped.getCause() != null
+                    ? wrapped.getCause() : error;
+
+            if (cause != null && !(this.closed && cause instanceof CancellationException)) {
+                this.onFailure.accept(name, cause);
             }
         });
     }
@@ -93,6 +102,7 @@ public final class Tasks implements AutoCloseable {
 
     @Override
     public void close() {
-        this.workers.shutdownNow();
+        this.closed = true;
+        this.workers.shutdown();
     }
 }
