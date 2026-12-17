@@ -2,11 +2,11 @@ package dev.moon.hotwire.update;
 
 import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.jar.JarLookup;
+import dev.moon.hotwire.jar.JarWalk;
 import dev.moon.hotwire.jar.ModManifest;
+import dev.moon.hotwire.jar.ZipBudget;
 import dev.moon.hotwire.ui.Lang;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -15,15 +15,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 import org.jspecify.annotations.Nullable;
 
 public final class StartChanges {
     public static final String HOTWIRE = "hotwire";
 
     private static final Pattern FRAME = Pattern.compile("\\bat (?:[\\w.]+//)?([\\w.$]+)\\.[\\w$<>]+\\(");
-    private static final int MOST_NESTED_BYTES = 64 << 20;
 
     private static final Pattern NAMED_MOD = Pattern.compile("provided by '([\\w.-]+)'"
             + "|(?:[Ff]ail|Exception|Error)[^\\n]*from mod ([\\w.-]+)|from mod ([\\w.-]+)[^\\n]*[Ff]ail");
@@ -92,28 +89,14 @@ public final class StartChanges {
         if (frames.isEmpty()) {
             return false;
         }
-        try (InputStream in = Files.newInputStream(jar)) {
-            return hasClassIn(new ZipInputStream(in), frames, true);
+
+        try {
+            return JarWalk.walk(jar, (name, depth) -> depth == 0 && name.startsWith("META-INF/jars/")
+                    && name.endsWith(".jar"), new ZipBudget(), (name, depth, bytes) -> name.endsWith(".class")
+                    && frames.contains(name.substring(0, name.length() - ".class".length()).replace('/', '.')));
         } catch (IOException | RuntimeException e) {
             return false;
         }
-    }
-
-    private static boolean hasClassIn(ZipInputStream zip, Set<String> frames, boolean outer) throws IOException {
-        for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
-            String name = entry.getName();
-            if (name.endsWith(".class")) {
-                if (frames.contains(name.substring(0, name.length() - ".class".length()).replace('/', '.'))) {
-                    return true;
-                }
-            } else if (outer && name.startsWith("META-INF/jars/") && name.endsWith(".jar")) {
-                byte[] nested = zip.readNBytes(MOST_NESTED_BYTES);
-                if (hasClassIn(new ZipInputStream(new ByteArrayInputStream(nested)), frames, false)) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     private static List<UpdateQueue.AppliedJar> withNeeding(List<UpdateQueue.AppliedJar> suspected,

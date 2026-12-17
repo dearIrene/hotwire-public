@@ -1,16 +1,12 @@
 package dev.moon.hotwire.add;
 
+import dev.moon.hotwire.jar.JarWalk;
 import dev.moon.hotwire.jar.ZipBudget;
 import dev.moon.hotwire.redefine.ClassBytes;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
@@ -29,28 +25,13 @@ public final class JoinHooks {
     }
 
     public static boolean isIn(Path jar) {
-        try (InputStream in = Files.newInputStream(jar)) {
-            return isIn(in, DEPTH, new ZipBudget());
+        try {
+            return JarWalk.walk(jar, (name, depth) -> depth < DEPTH && name.endsWith(".jar"), new ZipBudget(),
+                    (name, depth, bytes) -> name.endsWith(".class") && ClassBytes.mentions(bytes.read(), MIXIN)
+                            && targetsJoin(bytes.read()));
         } catch (IOException e) {
             return false;
         }
-    }
-
-    private static boolean isIn(InputStream jar, int depth, ZipBudget budget) throws IOException {
-        ZipInputStream zip = new ZipInputStream(jar);
-        for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
-            String name = entry.getName();
-            if (name.endsWith(".class")) {
-                byte[] bytes = budget.read(zip);
-                if (ClassBytes.mentions(bytes, MIXIN) && targetsJoin(bytes)) {
-                    return true;
-                }
-            } else if (depth > 0 && name.endsWith(".jar")
-                    && isIn(new ByteArrayInputStream(budget.read(zip)), depth - 1, budget)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     static boolean targetsJoin(byte[] bytes) {

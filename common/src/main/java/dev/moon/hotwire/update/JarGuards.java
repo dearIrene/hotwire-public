@@ -1,10 +1,7 @@
 package dev.moon.hotwire.update;
 
 import dev.moon.hotwire.classfile.ClassNodes;
-import dev.moon.hotwire.jar.ZipBudget;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
@@ -79,9 +76,7 @@ final class JarGuards {
 
     static JarGuards read(Path jar) throws IOException {
         JarGuards guards = new JarGuards();
-        try (InputStream in = Files.newInputStream(jar)) {
-            JarLinks.visitClasses(in, guards::add, 0, new ZipBudget());
-        }
+        JarLinks.visitClasses(jar, guards::add);
         return guards;
     }
 

@@ -7,14 +7,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-import java.util.zip.ZipInputStream;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 
@@ -97,36 +93,23 @@ public final class JarNames {
         Set<String> own = new HashSet<>();
         Set<String> namedNested = new HashSet<>();
         Set<String> ownNested = new HashSet<>();
-        ZipBudget budget = new ZipBudget();
-        try (InputStream in = Files.newInputStream(jar)) {
-            ZipInputStream zip = new ZipInputStream(in);
-            for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
-                collect(entry.getName(), zip, named, own, namedNested, ownNested, 0, budget);
+
+        JarWalk.walk(jar, (name, depth) -> name.endsWith(JAR_SUFFIX), new ZipBudget(), (name, depth, bytes) -> {
+            if (name.endsWith(CLASS_SUFFIX)) {
+                (depth == 0 ? own : ownNested).add(name.substring(0, name.length() - CLASS_SUFFIX.length()));
+                try {
+                    (depth == 0 ? named : namedNested).addAll(readClassesNamed(bytes.read()));
+                } catch (RuntimeException unreadable) {
+                }
             }
-        }
+            return false;
+        });
         Set<String> withNested = new HashSet<>(named);
         withNested.addAll(namedNested);
         withNested.removeAll(own);
         withNested.removeAll(ownNested);
         named.removeAll(own);
         return new Names(Set.copyOf(named), Set.copyOf(withNested));
-    }
-
-    private static void collect(String name, ZipInputStream zip, Set<String> named, Set<String> own,
-            Set<String> namedNested, Set<String> ownNested, int depth, ZipBudget budget) throws IOException {
-        if (name.endsWith(CLASS_SUFFIX)) {
-            own.add(name.substring(0, name.length() - CLASS_SUFFIX.length()));
-            try {
-                named.addAll(readClassesNamed(budget.read(zip)));
-            } catch (RuntimeException unreadable) {
-            }
-        } else if (name.endsWith(JAR_SUFFIX)) {
-            ZipBudget.checkDepth(depth + 1);
-            ZipInputStream inner = new ZipInputStream(new ByteArrayInputStream(budget.read(zip)));
-            for (ZipEntry entry = inner.getNextEntry(); entry != null; entry = inner.getNextEntry()) {
-                collect(entry.getName(), inner, namedNested, ownNested, namedNested, ownNested, depth + 1, budget);
-            }
-        }
     }
 
     public static Set<String> readClassesNamed(byte[] bytes) {

@@ -1,6 +1,7 @@
 package dev.moon.hotwire.update;
 
 import dev.moon.hotwire.classfile.ClassHeader;
+import dev.moon.hotwire.jar.JarWalk;
 import dev.moon.hotwire.jar.ZipBudget;
 import dev.moon.hotwire.jar.ZipBytes;
 import java.io.ByteArrayInputStream;
@@ -8,7 +9,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -42,17 +42,13 @@ public final class JarLinks {
     private JarLinks() {
     }
 
-    static void visitClasses(InputStream jar, Consumer<byte[]> each, int depth, ZipBudget budget)
-            throws IOException {
-        ZipBudget.checkDepth(depth);
-        ZipInputStream zip = new ZipInputStream(jar);
-        for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
-            if (entry.getName().endsWith(CLASS_SUFFIX)) {
-                each.accept(budget.read(zip));
-            } else if (entry.getName().endsWith(JAR_SUFFIX)) {
-                visitClasses(new ByteArrayInputStream(budget.read(zip)), each, depth + 1, budget);
+    static void visitClasses(Path jar, Consumer<byte[]> each) throws IOException {
+        JarWalk.walk(jar, (name, depth) -> name.endsWith(JAR_SUFFIX), new ZipBudget(), (name, depth, bytes) -> {
+            if (name.endsWith(CLASS_SUFFIX)) {
+                each.accept(bytes.read());
             }
-        }
+            return false;
+        });
     }
 
     public static Set<String> readClassNames(Path jar) throws IOException {
@@ -156,16 +152,14 @@ public final class JarLinks {
         Set<String> own = readClassNames(jar);
         Map<String, Map<String, Set<String>>> byClass = new HashMap<>();
         Map<String, Set<String>> namedBy = new HashMap<>();
-        try (InputStream in = Files.newInputStream(jar)) {
-            visitClasses(in, bytes -> {
-                ClassReader reader = new ClassReader(bytes);
-                String self = reader.getClassName();
-                collectNamed(reader, own, mayDiffer, byClass.computeIfAbsent(self, any -> new HashMap<>()));
-                if (!notLoaded.isEmpty()) {
-                    collectOwn(reader, self, own, namedBy);
-                }
-            }, 0, new ZipBudget());
-        }
+        visitClasses(jar, bytes -> {
+            ClassReader reader = new ClassReader(bytes);
+            String self = reader.getClassName();
+            collectNamed(reader, own, mayDiffer, byClass.computeIfAbsent(self, any -> new HashMap<>()));
+            if (!notLoaded.isEmpty()) {
+                collectOwn(reader, self, own, namedBy);
+            }
+        });
         Set<String> out = new HashSet<>(notLoaded);
         boolean grew = !notLoaded.isEmpty();
         while (grew) {
