@@ -74,6 +74,8 @@ public final class ModSwitcher {
     private volatile List<String> stayedOn = List.of();
     private final Map<String, String> restartOnly = new ConcurrentHashMap<>();
 
+    private final Set<String> ranOnAfterOff = ConcurrentHashMap.newKeySet();
+
     private static final int NAMED_ROUNDS = 4;
     private final BiConsumer<String, @Nullable String> restartLearned;
 
@@ -334,6 +336,14 @@ public final class ModSwitcher {
         } else {
             staying.clear();
         }
+
+        List<String> ranOn = rest.stream().filter(id -> this.ranOnAfterOff.contains(this.graph.resolve(id))).toList();
+        if (!ranOn.isEmpty() && ranOn.size() == rest.size()) {
+            String why = this.restartOnly.getOrDefault(this.graph.resolve(ranOn.getFirst()), "its code ran on");
+            return new Result.Failed(this.planner.planOff(rest, this.getOff()), RebuildException.ofRestartOnly(why));
+        }
+        rest.removeAll(ranOn);
+        staying.addAll(ranOn);
         Result result = this.turnOffWhole(rest, out);
 
         for (int round = 0; round < NAMED_ROUNDS && rest.size() > 1 && isOfSomeAsked(result); round++) {
@@ -381,6 +391,7 @@ public final class ModSwitcher {
     public void learnRestartOnly(String id, String why) {
         String known = this.graph.resolve(id);
         this.restartOnly.put(known, why);
+        this.ranOnAfterOff.add(known);
         this.restartLearned.accept(known, why);
     }
 
