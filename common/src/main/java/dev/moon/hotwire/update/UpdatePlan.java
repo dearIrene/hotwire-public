@@ -125,6 +125,7 @@ public record UpdatePlan(String modId, String runningVersion, String incomingVer
                 case UpdatedEarlierThisSession w -> UpdateTier.NEXT_START;
                 case NeverSwitched n -> UpdateTier.NEXT_START;
                 case UsedByOthers p -> UpdateTier.NEXT_START;
+                case LiveUpdatesOff l -> UpdateTier.NEXT_START;
             };
         }
 
@@ -153,6 +154,9 @@ public record UpdatePlan(String modId, String runningVersion, String incomingVer
         }
 
         record AccessWidenerChanged() implements UpdateBlocker {
+        }
+
+        record LiveUpdatesOff() implements UpdateBlocker {
         }
 
         record NativeLibraryChanged(String path) implements UpdateBlocker {

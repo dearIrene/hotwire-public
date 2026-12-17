@@ -529,6 +529,7 @@ final class EngineStart {
             laps.endLap("bind, in all");
             engine = new HotwireEngine(installed, progress, reports, folders, queue, settings, icons,
                     new HotwireEngine.Bound.Ready(parts), new EngineGameSide(early));
+            parts.updates().getUpdater().setLiveUpdates(settings::isLiveUpdateOn);
             laps.endLap("make the engine");
             HotwireEngine made = engine;
             ElementLook.useMods(made::findSwitchable);

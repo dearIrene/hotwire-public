@@ -184,6 +184,7 @@ public final class UpdateText {
                     new Object[0]);
             case UpdateBlocker.NeverSwitched never -> say.apply("hotwire.update.blocker.never", new Object[0]);
             case UpdateBlocker.UsedByOthers others -> say.apply("hotwire.update.blocker.others", new Object[0]);
+            case UpdateBlocker.LiveUpdatesOff live -> say.apply("hotwire.update.blocker.live_off", new Object[0]);
         };
     }
 

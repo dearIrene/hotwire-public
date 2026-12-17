@@ -105,7 +105,7 @@ public class EngineApi implements HotwireApi {
         startFailed = true;
     }
 
-    private static final int REVISION = 4;
+    private static final int REVISION = 5;
 
     private static volatile boolean onboardingSkipped;
 
@@ -254,6 +254,23 @@ public class EngineApi implements HotwireApi {
     public boolean isUpdateCheckOn() {
         HotwireEngine engine = findEngine();
         return engine == null || engine.getSettings().isUpdateCheckOn();
+    }
+
+    @Override
+    public boolean isLiveUpdateOn() {
+        HotwireEngine engine = findEngine();
+        return engine == null || engine.getSettings().isLiveUpdateOn();
+    }
+
+    @Override
+    public void setLiveUpdates(boolean on) {
+        HotwireEngine engine = findEngine();
+        if (engine != null && engine.getSettings().isLiveUpdateOn() != on) {
+            Class<?> caller = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).getCallerClass();
+            LOGGER.info("[Hotwire] live updates turned {} through the API by {}", on ? "on" : "off",
+                    caller.getName());
+            engine.getSettings().setLiveUpdates(on);
+        }
     }
 
     @Override

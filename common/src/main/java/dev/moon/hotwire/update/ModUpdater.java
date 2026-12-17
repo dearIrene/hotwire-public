@@ -39,6 +39,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -139,6 +140,12 @@ public final class ModUpdater {
 
     public interface Live {
         List<Result> apply(List<SortResult.Planned> updates);
+    }
+
+    private volatile BooleanSupplier liveUpdates = () -> true;
+
+    public void setLiveUpdates(BooleanSupplier on) {
+        this.liveUpdates = on;
     }
 
     public ModUpdater(Engine engine, Function<Stay, Live> live) {
@@ -1165,6 +1172,10 @@ public final class ModUpdater {
         });
         if (Games.getNow().isUsedByOthers(id)) {
             waits.add(new UpdatePlan.UpdateBlocker.UsedByOthers());
+        }
+
+        if (!this.liveUpdates.getAsBoolean() && !DevSession.isDevMod(id)) {
+            waits.add(new UpdatePlan.UpdateBlocker.LiveUpdatesOff());
         }
         UpdateContext context = new UpdateContext(this.engine.getStateOf(id), loaded,
                 this.engine.getApplier().getPatchersOf(names, this.engine.on(), id),

@@ -64,6 +64,8 @@ public final class HotwireSettings {
 
     public enum UpdateChecks { ON, OFF }
 
+    public enum LiveUpdates { ON, OFF }
+
     public enum OldJars { CLEAN, KEEP }
 
     public enum AddPrompt { ALWAYS, WHEN_NEEDED }
@@ -138,6 +140,7 @@ public final class HotwireSettings {
     static final String AUTO_FILL = "auto-fill";
     static final String DEVELOPER = "developer";
     static final String UPDATE_CHECKS = "update-checks";
+    static final String LIVE_UPDATES = "live-updates";
     static final String OLD_JARS = "old-jars";
     static final String ADD_PROMPT = "add-prompt";
     static final String UPDATE_CHANNEL = "update-channel";
@@ -194,6 +197,9 @@ public final class HotwireSettings {
             "hotwire.settings.auto_fill.on");
     private static final List<Developer> DEVELOPER_ORDER = List.of(Developer.OFF, Developer.ON);
     private static final List<UpdateChecks> UPDATE_CHECKS_ORDER = List.of(UpdateChecks.OFF, UpdateChecks.ON);
+    private static final List<LiveUpdates> LIVE_UPDATES_ORDER = List.of(LiveUpdates.OFF, LiveUpdates.ON);
+    private static final List<String> LIVE_UPDATES_CHOICES = List.of("hotwire.settings.live_updates.off",
+            "hotwire.settings.live_updates.on");
     private static final List<OldJars> OLD_JARS_ORDER = List.of(OldJars.CLEAN, OldJars.KEEP);
     private static final List<String> OLD_JARS_CHOICES = List.of("hotwire.settings.old_jars.clean",
             "hotwire.settings.old_jars.keep");
@@ -274,6 +280,7 @@ public final class HotwireSettings {
         @Nullable AutoFill autoFill = AutoFill.ON;
         @Nullable Developer developer = Developer.OFF;
         @Nullable UpdateChecks updateChecks = UpdateChecks.ON;
+        @Nullable LiveUpdates liveUpdates = LiveUpdates.ON;
         @Nullable OldJars oldJars = OldJars.CLEAN;
         @Nullable AddPrompt addPrompt = AddPrompt.ALWAYS;
         @Nullable UpdateChannel updateChannel = UpdateChannel.RELEASE;
@@ -353,6 +360,7 @@ public final class HotwireSettings {
     private volatile AutoFill autoFill;
     private volatile Developer developer;
     private volatile UpdateChecks updateChecks;
+    private volatile LiveUpdates liveUpdates;
     private volatile OldJars oldJars;
     private volatile AddPrompt addPrompt;
     private volatile UpdateChannel updateChannel;
@@ -423,6 +431,7 @@ public final class HotwireSettings {
                 : checkKnown(saved.autoFill, AutoFill.ON, "autoFill");
         this.developer = checkKnown(saved.developer, Developer.OFF, "developer");
         this.updateChecks = checkKnown(saved.updateChecks, UpdateChecks.ON, "updateChecks");
+        this.liveUpdates = checkKnown(saved.liveUpdates, LiveUpdates.ON, "liveUpdates");
         this.oldJars = checkKnown(saved.oldJars, OldJars.CLEAN, "oldJars");
         this.addPrompt = checkKnown(saved.addPrompt, AddPrompt.ALWAYS, "addPrompt");
         this.updateChannel = checkKnown(saved.updateChannel, UpdateChannel.RELEASE, "updateChannel");
@@ -662,6 +671,18 @@ public final class HotwireSettings {
         return this.updateChecks == UpdateChecks.ON;
     }
 
+    public boolean isLiveUpdateOn() {
+        return this.liveUpdates == LiveUpdates.ON;
+    }
+
+    public void setLiveUpdates(boolean on) {
+        LiveUpdates live = on ? LiveUpdates.ON : LiveUpdates.OFF;
+        if (live != this.liveUpdates) {
+            this.liveUpdates = live;
+            this.save();
+        }
+    }
+
     public boolean isOldJarsKept() {
         return this.oldJars == OldJars.KEEP;
     }
@@ -880,6 +901,8 @@ public final class HotwireSettings {
                 new SettingsSection(Lang.get("hotwire.settings.section.updates"), List.of(
                         makeOption(UPDATE_CHECKS, "hotwire.settings.update_checks", UPDATE_CHECKS_CHOICES,
                                 UPDATE_CHECKS_ORDER, this.updateChecks),
+                        makeOption(LIVE_UPDATES, "hotwire.settings.live_updates", LIVE_UPDATES_CHOICES,
+                                LIVE_UPDATES_ORDER, this.liveUpdates),
                         makeOption(UPDATE_CHANNEL, "hotwire.settings.update_channel", UPDATE_CHANNEL_CHOICES,
                                 UPDATE_CHANNEL_ORDER, this.updateChannel),
                         makeOption(OLD_JARS, "hotwire.settings.old_jars", OLD_JARS_CHOICES, OLD_JARS_ORDER,
@@ -961,6 +984,8 @@ public final class HotwireSettings {
         OldJars old = OLD_JARS.equals(option) ? pick(OLD_JARS_ORDER, choice, this.oldJars) : this.oldJars;
         UpdateChecks checks = UPDATE_CHECKS.equals(option) ? pick(UPDATE_CHECKS_ORDER, choice, this.updateChecks)
                 : this.updateChecks;
+        LiveUpdates live = LIVE_UPDATES.equals(option) ? pick(LIVE_UPDATES_ORDER, choice, this.liveUpdates)
+                : this.liveUpdates;
         UpdateChannel channel = UPDATE_CHANNEL.equals(option) ? pick(UPDATE_CHANNEL_ORDER, choice,
                 this.updateChannel) : this.updateChannel;
         AntiCrash crash = ANTI_CRASH.equals(option) ? pick(ANTI_CRASH_ORDER, choice, this.antiCrash) : this.antiCrash;
@@ -989,7 +1014,8 @@ public final class HotwireSettings {
                 && fill == this.autoFill && dev == this.developer
                 && asks == this.addPrompt
                 && old == this.oldJars
-                && checks == this.updateChecks && channel == this.updateChannel && crash == this.antiCrash
+                && checks == this.updateChecks && live == this.liveUpdates && channel == this.updateChannel
+                && crash == this.antiCrash
                 && sends == this.sendProblems
                 && reload == this.devReload
                 && popups == this.reloadPopups && caught == this.devCatch && leaks == this.devLeaks
@@ -1013,6 +1039,7 @@ public final class HotwireSettings {
         this.devReload = reload;
         this.reloadPopups = popups;
         this.updateChecks = checks;
+        this.liveUpdates = live;
         this.oldJars = old;
         this.addPrompt = asks;
         this.developer = dev;
@@ -1110,6 +1137,7 @@ public final class HotwireSettings {
         saved.autoFill = this.autoFill;
         saved.developer = this.developer;
         saved.updateChecks = this.updateChecks;
+        saved.liveUpdates = this.liveUpdates;
         saved.oldJars = this.oldJars;
         saved.addPrompt = this.addPrompt;
         saved.updateChannel = this.updateChannel;

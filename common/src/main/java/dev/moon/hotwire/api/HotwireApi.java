@@ -40,6 +40,10 @@ public interface HotwireApi {
 
     boolean isUpdateCheckOn();
 
+    boolean isLiveUpdateOn();
+
+    void setLiveUpdates(boolean on);
+
     CompletableFuture<ChangePlan> planChange(ChangeRequest request);
 
     CompletableFuture<Void> awaitIdle();
