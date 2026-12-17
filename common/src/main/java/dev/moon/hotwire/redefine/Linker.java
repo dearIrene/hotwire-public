@@ -435,7 +435,7 @@ public final class Linker {
         try {
             return DuckCalls.loosen(resolveMoved(method, descriptor, receiver, plain));
         } catch (NoSuchMethodException e) {
-            if (Tripwire.holdCaller()) {
+            if (Tripwire.holdCaller(receiver.getName() + "." + method + descriptor)) {
                 return findMoved(method, descriptor, receiver, plain);
             }
             throw e;
@@ -533,7 +533,7 @@ public final class Linker {
     }
 
     static @Nullable Object castTo(String duck, @Nullable Object object) {
-        if (object == null || carries(duck, object) || (Tripwire.holdCaster() && carries(duck, object))) {
+        if (object == null || carries(duck, object) || (Tripwire.holdCaster(duck) && carries(duck, object))) {
             return object;
         }
         throw new ClassCastException(object.getClass().getName() + " cannot be cast to " + duck.replace('/', '.'));

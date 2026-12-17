@@ -198,7 +198,7 @@ final class DuckCalls {
             try {
                 target = makeSpread(resolve(duck, method, descriptor, receiver.getClass(), true), args.length);
             } catch (NoSuchMethodException e) {
-                if (Tripwire.holdCaller()) {
+                if (Tripwire.holdCaller(duck + "." + method + descriptor)) {
                     return invoke(call, duck, method, descriptor, receiver, args);
                 }
                 throw e;

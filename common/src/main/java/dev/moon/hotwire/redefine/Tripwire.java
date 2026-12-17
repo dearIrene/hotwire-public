@@ -295,13 +295,13 @@ public final class Tripwire {
                 && WALKER.walk(frames -> TripwireSites.isUnderGatedFrame(mod, frames));
     }
 
-    static boolean holdCaller() {
+    static boolean holdCaller(String asked) {
         Class<?> caller = findCaller();
         String mod = caller == null ? null : owner.apply(caller);
         if (caller == null || mod == null || onGameThread.getAsBoolean()) {
             if (caller != null && mod == null && UNHELD.add(caller.getName())) {
-                LOGGER.warn("[Hotwire] {} called a method an off took away and is not held: no mod owns the class",
-                        caller.getName());
+                LOGGER.warn("[Hotwire] {} called {}, which an off took away, and is not held: no mod owns the class",
+                        caller.getName(), asked);
             }
             return false;
         }
@@ -315,8 +315,8 @@ public final class Tripwire {
         }
         if (gate == null) {
             if (UNHELD.add(mod)) {
-                LOGGER.warn("[Hotwire] {} called a method an off took away and is not held: {} is {}",
-                        caller.getName(), mod, isGoingOff(mod) ? "going off and got no gate in time"
+                LOGGER.warn("[Hotwire] {} called {}, which an off took away, and is not held: {} is {}",
+                        caller.getName(), asked, mod, isGoingOff(mod) ? "going off and got no gate in time"
                                 : "neither off nor going off");
             }
             return false;
@@ -325,10 +325,10 @@ public final class Tripwire {
         return gate.getCount() == 0;
     }
 
-    static boolean holdCaster() {
+    static boolean holdCaster(String duck) {
         Class<?> caller = findCaller();
         String mod = caller == null ? null : owner.apply(caller);
-        return mod != null && (findGate(mod) != null || isGoingOff(mod)) && holdCaller();
+        return mod != null && (findGate(mod) != null || isGoingOff(mod)) && holdCaller("a cast to " + duck);
     }
 
     private static @Nullable Class<?> findCaller() {
