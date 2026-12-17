@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.add.TickEnd;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.dev.DevSession;
 import dev.moon.hotwire.engine.DataPackFaults;
@@ -190,6 +191,7 @@ public final class HotwireClient implements ClientModInitializer {
         });
 
         InitHookRuns.catchUpLaterWhile(() -> Minecraft.getInstance().level == null);
+        InitHookRuns.runJoinsWith(TickEnd::run);
         InitHookRuns.findHeldByPlayerWith(GameClasses::findHeldByPlayer);
         DataPackFaults.onStopped(WorldReopen::showStopped);
 

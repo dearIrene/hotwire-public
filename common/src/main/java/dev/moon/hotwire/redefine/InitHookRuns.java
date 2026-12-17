@@ -35,6 +35,7 @@ import org.slf4j.LoggerFactory;
 public final class InitHookRuns {
     private static final Logger LOGGER = LoggerFactory.getLogger(InitHookRuns.class);
     private static volatile BooleanSupplier isLaterAllowed = () -> false;
+    private static volatile Consumer<Runnable> joinsLater = Runnable::run;
     private static volatile Supplier<List<Object>> heldByPlayer = List::of;
 
     private static volatile @Nullable List<IntSupplier> waitingLate;
@@ -216,12 +217,21 @@ public final class InitHookRuns {
         boolean said = waitingLate == null;
         IntSupplier late = () -> {
             AtomicInteger lateFailed = new AtomicInteger();
+            List<Class<?>> joins = order.stream().filter(type -> isJoinsAlone(type, Objects.requireNonNull(hooked.get(type))))
+                    .toList();
             asAtStart.accept(() -> {
                 for (Class<?> type : order) {
-                    lateFailed.addAndGet(runLate(type, Objects.requireNonNull(hooked.get(type)),
-                            objects.getOrDefault(type, List.of()), said));
+                    if (!joins.contains(type)) {
+                        lateFailed.addAndGet(runLate(type, Objects.requireNonNull(hooked.get(type)),
+                                objects.getOrDefault(type, List.of()), said));
+                    }
                 }
             });
+
+            if (!joins.isEmpty()) {
+                joinsLater.accept(() -> asAtStart.accept(() -> joins.forEach(type -> runLate(type,
+                        Objects.requireNonNull(hooked.get(type)), objects.getOrDefault(type, List.of()), said))));
+            }
             return lateFailed.get();
         };
         List<IntSupplier> waiting = waitingLate;
@@ -279,6 +289,15 @@ public final class InitHookRuns {
             }
         }
         return ofType;
+    }
+
+    private static boolean isJoinsAlone(Class<?> type, Due due) {
+        if (due.lateOnObjects().isEmpty() && due.lateOnClass().isEmpty()) {
+            return false;
+        }
+        Set<String> keys = new HashSet<>(due.lateOnObjects());
+        keys.addAll(due.lateOnClass());
+        return isJoinsAlone(Type.getInternalName(type), keys);
     }
 
     private static boolean isJoinsAlone(String name, Set<String> keys) {
@@ -363,6 +382,10 @@ public final class InitHookRuns {
                     due.lateOnObjects(), name, e);
             return 1;
         }
+    }
+
+    public static void runJoinsWith(Consumer<Runnable> later) {
+        joinsLater = later;
     }
 
     public static void catchUpLaterWhile(BooleanSupplier noWorld) {
