@@ -32,7 +32,7 @@ public final class Parallel {
                 for (T item = left.poll(); item != null && failed.isEmpty(); item = left.poll()) {
                     try {
                         work.accept(item);
-                    } catch (RuntimeException | LinkageError e) {
+                    } catch (RuntimeException | Error e) {
                         failed.add(e);
                     }
                 }
