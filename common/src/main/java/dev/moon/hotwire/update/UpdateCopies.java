@@ -213,7 +213,13 @@ public final class UpdateCopies {
         try {
             this.engine.getApplier().replace(List.of(), bodies, this.engine.on(), Set.of(), () -> { });
         } catch (RebuildException | RuntimeException | LinkageError e) {
-            LOGGER.error("[Hotwire] {} could not ask for classes by the names that run now", bodies.keySet(), e);
+            if (e instanceof RebuildException refused && refused.isGameBusy()) {
+                LOGGER.info("[Hotwire] {} classes ask for classes by the old names a while longer: {}", bodies.size(),
+                        e.getMessage());
+            } else {
+                LOGGER.error("[Hotwire] {} could not ask for classes by the names that run now", bodies.keySet(),
+                        e);
+            }
             return "the classes of " + staying + " that ask for names could not be changed: " + e;
         }
         this.routed.addAll(bodies.keySet());

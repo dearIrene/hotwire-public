@@ -216,7 +216,7 @@ public final class SwitchApplier {
         ElementLook.giveWay();
         Runnable release = Games.getNow().holdOrRefuse();
         if (release == null) {
-            throw new RebuildException(Lang.get("hotwire.switch.game_busy"));
+            throw new RebuildException(Lang.get("hotwire.switch.game_busy")).asGameBusy();
         }
         return release;
     }

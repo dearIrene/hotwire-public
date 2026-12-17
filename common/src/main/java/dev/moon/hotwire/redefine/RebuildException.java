@@ -25,6 +25,8 @@ public final class RebuildException extends Exception {
 
     private transient Map<Class<?>, Set<String>> notFitting = Map.of();
 
+    private transient boolean gameBusy;
+
     public RebuildException(String message) {
         this(message, null, false);
     }
@@ -136,6 +138,15 @@ public final class RebuildException extends Exception {
 
     public Map<Class<?>, Set<String>> getNotFitting() {
         return this.notFitting;
+    }
+
+    public RebuildException asGameBusy() {
+        this.gameBusy = true;
+        return this;
+    }
+
+    public boolean isGameBusy() {
+        return this.gameBusy;
     }
 
     public static boolean isNotFitting(@Nullable Throwable thrown) {
