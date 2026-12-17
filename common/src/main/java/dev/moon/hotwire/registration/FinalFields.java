@@ -32,7 +32,7 @@ final class FinalFields {
                     + kind.getName().substring(1)) + "Volatile";
             type.getMethod(put, Object.class, long.class, kind).invoke(unsafe, base, offset, value);
             return made;
-        } catch (ReflectiveOperationException e) {
+        } catch (ReflectiveOperationException | LinkageError e) {
             throw new IllegalAccessException(field + " could not be written: " + e);
         }
     }

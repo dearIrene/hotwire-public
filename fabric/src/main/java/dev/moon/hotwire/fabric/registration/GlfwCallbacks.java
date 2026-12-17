@@ -389,13 +389,16 @@ public final class GlfwCallbacks {
 
     private static List<Method> findSetters() {
         List<Method> setters = new ArrayList<>();
-        Class<?> glfw;
+        Method[] methods;
         try {
-            glfw = Class.forName("org.lwjgl.glfw.GLFW", false, GlfwCallbacks.class.getClassLoader());
-        } catch (ClassNotFoundException | LinkageError e) {
+            methods = Class.forName("org.lwjgl.glfw.GLFW", false, GlfwCallbacks.class.getClassLoader()).getMethods();
+        } catch (ClassNotFoundException e) {
+            return List.of();
+        } catch (LinkageError e) {
+            LOGGER.info("[Hotwire] the window's callbacks are left as the mods set them: {}", e.toString());
             return List.of();
         }
-        for (Method method : glfw.getMethods()) {
+        for (Method method : methods) {
             Class<?>[] parameters = method.getParameterTypes();
             if (Modifier.isStatic(method.getModifiers()) && method.getName().startsWith("glfwSet")
                     && method.getName().endsWith("Callback") && parameters.length == 2
