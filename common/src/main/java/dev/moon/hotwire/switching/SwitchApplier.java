@@ -535,33 +535,6 @@ public final class SwitchApplier {
         this.changes.incrementAndGet();
         TransformerChain.linkBeforeMixin();
         this.decisions.forget();
-        Map<Class<?>, byte[]> originals = new LinkedHashMap<>();
-        Map<Class<?>, byte[]> before = new LinkedHashMap<>();
-        List<String> rebuilt = new ArrayList<>();
-        List<String> notLoaded = new ArrayList<>();
-        for (Map.Entry<String, byte[]> entry : MixinLists.findToRebuild(this.mods, ids, classes, targets,
-                this::findOriginal).entrySet()) {
-            Class<?> loaded = this.game.findLoaded(entry.getKey());
-            byte[] old = loaded == null ? null : this.findOriginal(entry.getKey());
-            if (loaded == null || old == null) {
-                notLoaded.add(entry.getKey());
-                continue;
-            }
-            originals.put(loaded, entry.getValue());
-            before.put(loaded, old);
-            rebuilt.add(entry.getKey());
-        }
-        Runnable served = () -> {
-            this.replaced.putAll(classes);
-            this.replacedChanges.incrementAndGet();
-            this.rebuilder.copy().replace(classes);
-        };
-        if (originals.isEmpty()) {
-            served.run();
-            joined.run();
-            this.updatedLive.addAll(ids);
-            return new ApplyResult(rebuilt, notLoaded, List.of());
-        }
         Map<String, byte[]> servedBefore = new HashMap<>();
         classes.keySet().forEach(name -> {
             byte[] old = this.replaced.get(name);
@@ -578,15 +551,50 @@ public final class SwitchApplier {
         });
         this.replaced.putAll(early);
         this.replacedChanges.incrementAndGet();
+        Map<Class<?>, byte[]> originals = new LinkedHashMap<>();
+        Map<Class<?>, byte[]> before = new LinkedHashMap<>();
+        List<String> rebuilt = new ArrayList<>();
+        List<String> notLoaded = new ArrayList<>();
+
+        List<String> unread = new ArrayList<>();
+        try {
+            for (Map.Entry<String, byte[]> entry : MixinLists.findToRebuild(this.mods, ids, classes, targets,
+                    this::findOriginal).entrySet()) {
+                Class<?> loaded = this.game.findLoaded(entry.getKey());
+                byte[] old = loaded == null ? null : this.findOriginal(entry.getKey());
+                if (loaded == null || old == null) {
+                    notLoaded.add(entry.getKey());
+                    if (loaded != null) {
+                        unread.add(entry.getKey());
+                    }
+                    continue;
+                }
+                originals.put(loaded, entry.getValue());
+                before.put(loaded, old);
+                rebuilt.add(entry.getKey());
+            }
+        } catch (RuntimeException e) {
+            this.takeBackEarly(early);
+            throw e;
+        }
+        Runnable served = () -> {
+            this.replaced.putAll(classes);
+            this.replacedChanges.incrementAndGet();
+            this.rebuilder.copy().replace(classes);
+        };
+        if (originals.isEmpty()) {
+            served.run();
+            joined.run();
+            this.updatedLive.addAll(ids);
+            return new ApplyResult(rebuilt, notLoaded, List.of());
+        }
         ClassRebuilder.PreparedRebuild prepared;
         this.rebuilder.copy().startReplacing(classes);
         try {
             prepared = this.prepare(originals, before, classes, this.on.configs(), on,
                     Set.copyOf(ids), "update");
         } catch (RebuildException | RuntimeException e) {
-            early.keySet().removeIf(name -> this.game.findLoaded(name) != null);
-            early.keySet().forEach(this.replaced::remove);
-            this.replacedChanges.incrementAndGet();
+            this.takeBackEarly(early);
             throw e;
         } finally {
             this.rebuilder.copy().endReplacing();
@@ -605,9 +613,16 @@ public final class SwitchApplier {
         try {
             this.rebuildLoadedMeanwhile(notLoaded, on);
         } catch (RebuildException | RuntimeException | LinkageError e) {
-            LOGGER.error("[Hotwire] classes that loaded during the update could not follow it", e);
+            LOGGER.error("[Hotwire] classes that loaded during the update could not follow it; loaded before it with no"
+                    + " bytes from before Mixin: {}", unread, e);
         }
         return new ApplyResult(rebuilt, notLoaded, List.of());
+    }
+
+    private void takeBackEarly(Map<String, byte[]> early) {
+        early.keySet().removeIf(name -> this.game.findLoaded(name) != null);
+        early.keySet().forEach(this.replaced::remove);
+        this.replacedChanges.incrementAndGet();
     }
 
     public synchronized ApplyResult findShareOf(ApplyResult all, Collection<String> ids, Map<String, byte[]> classes,
