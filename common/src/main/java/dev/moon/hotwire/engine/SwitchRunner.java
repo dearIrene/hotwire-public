@@ -109,6 +109,8 @@ public final class SwitchRunner {
 
     private final Set<String> lateFor = ConcurrentHashMap.newKeySet();
 
+    private final Set<String> takeDue = ConcurrentHashMap.newKeySet();
+
     private final Map<String, List<String>> calledDuring = new ConcurrentHashMap<>();
 
     @SuppressWarnings("ThreadPriorityCheck")
@@ -338,6 +340,7 @@ public final class SwitchRunner {
     private void takeLate() {
         List<String> stillOff = this.lateFor.stream().filter(id -> !this.switcher.isOn(id)).toList();
         this.lateFor.retainAll(stillOff);
+        this.takeDue.retainAll(stillOff);
         if (stillOff.isEmpty() || this.switcher.isBusy()) {
             return;
         }
@@ -352,18 +355,26 @@ public final class SwitchRunner {
                 Integer had = before.get(noted.getKey());
                 added += had == null ? noted.getValue() : Math.max(0, noted.getValue() - had);
             }
-            this.lateFor.removeAll(stillOff);
             LOGGER.info("[Hotwire] the look after the off of {} took {} ms and noted {} takes the notes lacked at"
                     + " it", stillOff, (System.nanoTime() - start) / 1_000_000, added);
 
-            if (added > 0 && this.switching.tryLock()) {
+            boolean due = added > 0 || stillOff.stream().anyMatch(this.takeDue::contains);
+            boolean taken = !due;
+            if (due && this.switching.tryLock()) {
                 try {
                     if (!this.switcher.isBusy()) {
                         this.fieldReferences.takeOutElementsAgain(stillOff, this.switcher::isOn);
+                        taken = true;
                     }
                 } finally {
                     this.switching.unlock();
                 }
+            }
+            if (taken) {
+                this.lateFor.removeAll(stillOff);
+                this.takeDue.removeAll(stillOff);
+            } else {
+                this.takeDue.addAll(stillOff);
             }
         } catch (RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] what the look came to late of {} could not be taken out", stillOff, e);
