@@ -312,15 +312,19 @@ public final class DisabledMods {
 
     public void enableAtNextStart(Path jar) {
         Path disabled = jar.resolveSibling(jar.getFileName() + DisabledJars.SUFFIX);
-        if (Files.exists(jar) || !Files.isRegularFile(disabled)) {
-            return;
-        }
-        this.awaitRenames();
-        try {
-            DisabledJars.rename(disabled);
-        } catch (IOException e) {
-            LOGGER.warn("[Hotwire] {} could not get its name back for the next start", disabled.getFileName(), e);
-            return;
+        if (Files.isRegularFile(disabled) && !Files.exists(jar)) {
+            this.awaitRenames();
+            try {
+                DisabledJars.rename(disabled);
+            } catch (IOException e) {
+                LOGGER.warn("[Hotwire] {} could not get its name back for the next start", disabled.getFileName(), e);
+                return;
+            }
+        } else {
+            ModManifest left = Files.isRegularFile(jar) ? JarLookup.findManifest(jar) : null;
+            if (left == null || !this.installed.isDisabledSinceStart(left.id())) {
+                return;
+            }
         }
         this.dropOffAtClose(jar);
 
@@ -342,22 +346,6 @@ public final class DisabledMods {
         ModAdder.Result queued = new ModAdder.Result.Queued(id, Lang.get("hotwire.folder.next_start", name));
         this.say.accept(ModAdder.describe(queued), false);
         return queued;
-    }
-
-    public void turnOffForNextStart(List<String> ids) {
-        for (String id : ids) {
-            Path jar = this.onAtNextStart.remove(id);
-            if (jar == null) {
-                continue;
-            }
-            try {
-                DisabledJars.renameBack(jar);
-                LOGGER.info("[Hotwire] {} is named off again and stays off at the next start", jar.getFileName());
-            } catch (IOException e) {
-                LOGGER.warn("[Hotwire] {} could not be named off again for the next start", jar.getFileName(), e);
-            }
-        }
-        LastingMods.syncSoon();
     }
 
     private void dropOffAtClose(Path jar) {
