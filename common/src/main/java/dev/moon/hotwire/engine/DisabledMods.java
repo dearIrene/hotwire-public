@@ -294,6 +294,23 @@ public final class DisabledMods {
         }
     }
 
+    public boolean enableAtNextStart(Path jar) {
+        Path disabled = jar.resolveSibling(jar.getFileName() + DisabledJars.SUFFIX);
+        if (Files.exists(jar) || !Files.isRegularFile(disabled)) {
+            return false;
+        }
+        this.awaitRenames();
+        try {
+            DisabledJars.rename(disabled);
+        } catch (IOException e) {
+            LOGGER.warn("[Hotwire] {} could not get its name back for the next start", disabled.getFileName(), e);
+            return false;
+        }
+        this.dropOffAtClose(jar);
+        LOGGER.info("[Hotwire] {} is named on again and loads at the next start", jar.getFileName());
+        return true;
+    }
+
     private void dropOffAtClose(Path jar) {
         try {
             this.queue.dropInUse(jar.getFileName().toString());
