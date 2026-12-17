@@ -227,13 +227,19 @@ public final class FieldReferences {
         }
         long start = System.nanoTime();
 
-        CalledSearch.Holders near = CalledSearch.find(called, List.of(), CalledSearch.findCallers(frames, called, mod));
+        List<Class<?>> callers = CalledSearch.findCallers(frames, called, mod);
+        Predicate<Class<?>> isCalled = CalledSearch.findMatcher(called, frames.getFirst().contains(".<init>"),
+                callers);
+        CalledSearch.Holders near = CalledSearch.find(isCalled, List.of(), callers);
         CalledSearch.Holders found = near.holders().isEmpty() && near.statics().isEmpty()
-                ? CalledSearch.find(called, roots.holders(), roots.statics()) : near;
+                ? CalledSearch.find(isCalled, roots.holders(), roots.statics()) : near;
+
         LOGGER.info("[Hotwire] {}'s {} was still called: {} objects and {} classes hold one, of {} looked at"
-                + " ({} of them mods' own) in {} ms",
+                + " ({} of them mods' own) in {} ms: {} {}",
                 mod, calledName, found.holders().size(), found.statics().size(), found.looked(), found.near(),
-                (System.nanoTime() - start) / 1_000_000);
+                (System.nanoTime() - start) / 1_000_000,
+                found.holders().stream().map(one -> one.getClass().getName()).distinct().limit(4).toList(),
+                found.statics().stream().map(Class::getName).limit(4).toList());
         if (found.holders().isEmpty() && found.statics().isEmpty()) {
             return 0;
         }

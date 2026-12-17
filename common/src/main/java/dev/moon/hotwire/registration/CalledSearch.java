@@ -14,6 +14,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 final class CalledSearch {
@@ -31,6 +32,19 @@ final class CalledSearch {
     }
 
     static Holders find(Class<?> called, Collection<Object> roots, Collection<Class<?>> statics) {
+        return find(type -> isOfCalled(type, called), roots, statics);
+    }
+
+    static Predicate<Class<?>> findMatcher(Class<?> called, boolean made, List<Class<?>> callers) {
+        String mod = Owners.findModOf(called);
+        if (mod == null || (!made && (callers.isEmpty() || Owners.findModOf(callers.getFirst()) == null))) {
+            return type -> isOfCalled(type, called);
+        }
+        return type -> isOfCalled(type, called)
+                || (type.isHidden() && mod.equals(Owners.findModOf(type.getNestHost())));
+    }
+
+    static Holders find(Predicate<Class<?>> isCalled, Collection<Object> roots, Collection<Class<?>> statics) {
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<Object> holders = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<Class<?>> classes = new LinkedHashSet<>();
@@ -45,7 +59,7 @@ final class CalledSearch {
         for (Class<?> type : statics) {
             boolean near = Owners.findModOf(type) != null;
             for (FieldSlots.Slot field : Fields.getReferenceFields(type, true)) {
-                offer(CollectionParts.read(field, null), type, near, called, seen, first, queue, holders, classes);
+                offer(CollectionParts.read(field, null), type, near, isCalled, seen, first, queue, holders, classes);
             }
         }
         int looked = 0;
@@ -59,24 +73,24 @@ final class CalledSearch {
             Collection<?> items = readItems(value);
             if (items != null) {
                 for (Object item : items) {
-                    offer(item, step.holder(), step.near(), called, seen, first, queue, holders, classes);
+                    offer(item, step.holder(), step.near(), isCalled, seen, first, queue, holders, classes);
                 }
                 continue;
             }
             for (FieldSlots.Slot field : Fields.getReferenceFields(value.getClass(), false)) {
-                offer(CollectionParts.read(field, value), value, step.near(), called, seen, first, queue, holders,
+                offer(CollectionParts.read(field, value), value, step.near(), isCalled, seen, first, queue, holders,
                         classes);
             }
         }
         return new Holders(List.copyOf(holders), classes, looked, near);
     }
 
-    private static void offer(@Nullable Object value, Object holder, boolean fromNear, Class<?> called,
+    private static void offer(@Nullable Object value, Object holder, boolean fromNear, Predicate<Class<?>> isCalled,
             Set<Object> seen, Deque<Step> first, Deque<Step> queue, Set<Object> holders, Set<Class<?>> classes) {
         if (value == null) {
             return;
         }
-        if (isOfCalled(value.getClass(), called) || isProxyOf(value, called)) {
+        if (isCalled.test(value.getClass()) || isProxyOf(value, isCalled)) {
             if (holder instanceof Class<?> type) {
                 classes.add(type);
             } else {
@@ -122,9 +136,8 @@ final class CalledSearch {
         return called.isAssignableFrom(type) || (type.isHidden() && type.getNestHost() == called.getNestHost());
     }
 
-    static boolean isProxyOf(Object value, Class<?> called) {
-        return Proxy.isProxyClass(value.getClass())
-                && isOfCalled(Proxy.getInvocationHandler(value).getClass(), called);
+    static boolean isProxyOf(Object value, Predicate<Class<?>> isCalled) {
+        return Proxy.isProxyClass(value.getClass()) && isCalled.test(Proxy.getInvocationHandler(value).getClass());
     }
 
     static List<Class<?>> findCallers(List<String> frames, Class<?> called, String mod) {
