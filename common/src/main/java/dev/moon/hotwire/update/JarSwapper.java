@@ -8,6 +8,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -392,7 +394,15 @@ public final class JarSwapper {
         if (linked) {
             Files.delete(from);
         } else {
-            Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.move(from, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException otherDisk) {
+                Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
+                if (Files.exists(from)) {
+                    Files.deleteIfExists(to);
+                    throw new FileSystemException(from.toString(), to.toString(), "it stayed after its move");
+                }
+            }
         }
         moved.add(new Move(from, to, linked));
     }
