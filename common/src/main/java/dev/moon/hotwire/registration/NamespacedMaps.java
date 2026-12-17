@@ -18,7 +18,7 @@ final class NamespacedMaps {
     static void removeFrom(FixedLists.Walk walk, Map<?, ?> map) {
         Map<Object, Object> entries = (Map<Object, Object>) map;
         try {
-            if (!hasNamespacedKey(walk, entries)) {
+            if (CollectionParts.takesNoPut(entries) || !hasNamespacedKey(walk, entries)) {
                 return;
             }
             if (ElementLook.isLooking()) {

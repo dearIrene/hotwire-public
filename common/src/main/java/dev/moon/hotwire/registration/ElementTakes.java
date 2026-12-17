@@ -656,6 +656,9 @@ final class ElementTakes {
     @SuppressWarnings("NullAway")
     static void takeFromMap(Map<Object, Object> entries, @Nullable Object key, @Nullable Object value,
             List<Removal> out) {
+        if (CollectionParts.takesNoPut(entries)) {
+            return;
+        }
         changeOnItsThread(entries, () -> {
             Object game = isGameEntry(key, value) ? null : Games.getNow().getTables().findGameDefault(entries, key);
             if (game != null && entries.replace(key, value, game)) {

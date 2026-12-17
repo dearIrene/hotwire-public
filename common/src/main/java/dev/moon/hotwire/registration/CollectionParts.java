@@ -8,6 +8,7 @@ import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.seam.Game;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
+import java.util.AbstractMap;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -58,6 +59,21 @@ public final class CollectionParts {
 
     static boolean holdsPrimitivesOnly(Object container) {
         return PRIMITIVE_ONLY.get(container.getClass());
+    }
+
+    private static final ClassMemo<Boolean> REFUSES_PUT = new ClassMemo<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                return type.getMethod("put", Object.class, Object.class).getDeclaringClass() == AbstractMap.class;
+            } catch (NoSuchMethodException e) {
+                return true;
+            }
+        }
+    };
+
+    static boolean takesNoPut(Map<?, ?> map) {
+        return REFUSES_PUT.get(map.getClass());
     }
 
     private static final ClassMemo<Boolean> HOLDS_NO_TAKE = new ClassMemo<>() {
