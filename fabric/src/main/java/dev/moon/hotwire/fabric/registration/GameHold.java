@@ -25,11 +25,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
+import net.minecraft.server.level.ServerChunkCache;
+import net.minecraft.server.level.ServerLevel;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -476,12 +479,63 @@ public final class GameHold {
                 }
             });
 
+            CountDownLatch served = new CountDownLatch(0);
             if (!awaitEdge(paused)) {
                 client.execute(GameParts.getHoldWork()::runAtFrameEdge);
+                served = this.serveChunks(client, decided);
             }
-            return this.onReached(paused, decided, "game");
+            boolean reached = this.onReached(paused, decided, "game");
+            awaitServed(served);
+            return reached;
         }
         return true;
+    }
+
+    private CountDownLatch serveChunks(Minecraft client, AtomicBoolean decided) {
+        CountDownLatch served = new CountDownLatch(1);
+        MinecraftServer server = GameClasses.findServer(client);
+        Thread game = ThreadFrames.findThread("Render thread");
+        if (this.server == null || server == null || !isServerPaused || game == null
+                || !isInChunkWait(game.getStackTrace())) {
+            served.countDown();
+            return served;
+        }
+        PAUSED_WORK.add(() -> {
+            try {
+                while (!decided.get()) {
+                    boolean ran = false;
+                    for (ServerLevel level : server.getAllLevels()) {
+                        ran |= level.getChunkSource().pollTask();
+                    }
+                    if (!ran) {
+                        LockSupport.parkNanos(1_000_000L);
+                    }
+                }
+            } finally {
+                served.countDown();
+            }
+        });
+        return served;
+    }
+
+    private static boolean isInChunkWait(StackTraceElement[] stack) {
+        for (StackTraceElement frame : stack) {
+            if (frame.getClassName().equals(ServerChunkCache.class.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void awaitServed(CountDownLatch served) {
+        try {
+            if (!served.await(REACH.toSeconds(), TimeUnit.SECONDS)) {
+                LOGGER.warn("[Hotwire] the server still ran its chunk tasks for the game thread after {} s",
+                        REACH.toSeconds());
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     public void buildScreenAfterStart() {
