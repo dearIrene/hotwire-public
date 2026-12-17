@@ -14,6 +14,7 @@ import dev.moon.hotwire.redefine.ReplacedStatics;
 import dev.moon.hotwire.redefine.StopPoint;
 import dev.moon.hotwire.registration.ElementLook;
 import dev.moon.hotwire.seam.Games;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
 import java.lang.instrument.ClassFileTransformer;
 import java.util.ArrayList;
@@ -1095,9 +1096,11 @@ public final class SwitchApplier {
 
             LOGGER.warn("[Hotwire] lost patch detail: {} runs with {} mixins and the new mix carries {}; missing {}",
                     type, carriedNow.getOrDefault(type, Set.of()).size(), carried.getOrDefault(type, Set.of()).size(),
-                    owners.toString());
+                    new Telemetry.Plain(owners.toString()));
         }
-        LOGGER.warn("[Hotwire] lost patch detail: the mix read {} configs: {}", configs.size(), new TreeSet<>(configs));
+
+        LOGGER.warn("[Hotwire] lost patch detail: the mix read {} configs: {}", configs.size(),
+                new Telemetry.Plain(new TreeSet<>(configs).toString()));
     }
 
     private Set<String> findDifferingFromLaunch(Set<String> on) {
