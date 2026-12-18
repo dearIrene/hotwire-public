@@ -1,6 +1,8 @@
 package dev.moon.hotwire.fabric.mixin.core.client;
 
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.SimpleReloadInstance;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
@@ -20,4 +22,7 @@ public interface SimpleReloadInstanceAccessor {
     /*@Accessor("doneTaskCounter")
     *///?}
     AtomicInteger hotwire$getFinishedTasks();
+
+    @Accessor("preparingListeners")
+    Set<PreparableReloadListener> hotwire$getPreparingListeners();
 }

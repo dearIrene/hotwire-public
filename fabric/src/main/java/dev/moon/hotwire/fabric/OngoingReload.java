@@ -1,9 +1,11 @@
 package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.fabric.mixin.core.client.MinecraftAccessor;
+import dev.moon.hotwire.fabric.mixin.core.client.SimpleReloadInstanceAccessor;
 import dev.moon.hotwire.fabric.registration.GameHold;
 import dev.moon.hotwire.report.ThreadFrames;
 import java.util.ArrayList;
+import java.util.ConcurrentModificationException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -289,6 +291,21 @@ public final class OngoingReload {
         }
         return "begun " + (System.nanoTime() - run.began) / 1_000_000 + " ms ago, at "
                 + run.reload.getActualProgress() + (run.reload.isDone() ? ", done, its end not handed on yet" : "")
-                + shown + (run.partial ? ", for the renderers alone" : "");
+                + shown + (run.partial ? ", for the renderers alone" : "") + describeTasks(run.reload);
+    }
+
+    private static String describeTasks(ReloadInstance reload) {
+        if (!(reload instanceof SimpleReloadInstanceAccessor tasks)) {
+            return "";
+        }
+        List<String> preparing;
+        try {
+            preparing = tasks.hotwire$getPreparingListeners().stream()
+                    .map(listener -> listener.getClass().getName()).toList();
+        } catch (ConcurrentModificationException e) {
+            preparing = List.of();
+        }
+        return ", tasks " + tasks.hotwire$getFinishedTasks().get() + " of " + tasks.hotwire$getStartedTasks().get()
+                + " ended" + (preparing.isEmpty() ? "" : ", before the barrier: " + String.join(" ", preparing));
     }
 }
