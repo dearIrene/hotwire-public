@@ -146,20 +146,24 @@ public final class CrashedStarts {
     }
 
     static State findNext(State before, boolean left, boolean crashed, String version, String mods) {
-        if (before.mode() != Mode.STANDING && !mods.equals(before.mods())) {
-            return new State(Mode.NORMAL, 0, false, before.retried(), "", mods);
-        }
+        boolean same = mods.equals(before.mods());
         return switch (before.mode()) {
             case STANDING -> version.equals(before.version()) ? before
                     : new State(Mode.NORMAL, 0, false, false, "", mods);
 
-            case TRYING -> left && crashed ? new State(Mode.NORMAL, 0, true, before.retried(), "", mods) : before;
+            case TRYING -> {
+                if (left && crashed) {
+                    yield new State(Mode.NORMAL, 0, true, before.retried(), "", mods);
+                }
+                yield same ? before : new State(Mode.NORMAL, before.crashed(), false, before.retried(), "", mods);
+            }
             case NORMAL -> {
                 if (!left || !crashed || before.cleared()) {
-                    yield before;
+                    yield new State(Mode.NORMAL, before.crashed(), before.cleared(), before.retried(),
+                            before.version(), mods);
                 }
                 int count = before.crashed() + 1;
-                yield count >= CRASHES ? new State(Mode.TRYING, count, false, before.retried(), version, mods)
+                yield count >= CRASHES && same ? new State(Mode.TRYING, count, false, before.retried(), version, mods)
                         : new State(Mode.NORMAL, count, false, before.retried(), before.version(), mods);
             }
         };
