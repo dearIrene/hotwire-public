@@ -65,9 +65,11 @@ public final class DisabledJars {
         return AtomicFiles.rename(jar, disabled);
     }
 
-    public static Path restore(Path disabled, boolean runs, Runnable classPathChanged) throws IOException {
-        String name = String.valueOf(disabled.getFileName());
-        Path jar = disabled.resolveSibling(name.substring(0, name.length() - SUFFIX.length()));
+    public static Path restore(Path given, boolean runs, Runnable classPathChanged) throws IOException {
+        String name = String.valueOf(given.getFileName());
+        boolean isOff = name.endsWith(SUFFIX);
+        Path jar = isOff ? given.resolveSibling(name.substring(0, name.length() - SUFFIX.length())) : given;
+        Path disabled = isOff ? given : given.resolveSibling(name + SUFFIX);
         if (!runs) {
             if (Files.notExists(disabled) && Files.isRegularFile(jar)) {
                 return jar;

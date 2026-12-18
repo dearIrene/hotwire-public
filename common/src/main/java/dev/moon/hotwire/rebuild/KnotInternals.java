@@ -279,7 +279,10 @@ public final class KnotInternals {
                             close.invoke(loaders.get(slot));
                         }
                         closeCached(cacheLock, byUrl, urlOf, wanted);
-                        AtomicFiles.rename(jar, renamed);
+
+                        if (Files.exists(jar) || !Files.isRegularFile(renamed)) {
+                            AtomicFiles.rename(jar, renamed);
+                        }
                         moved = true;
                         for (int at = 0; at < path.size(); at++) {
                             if (isAt(path.get(at), wanted)) {
