@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.add.TickEnd;
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.dev.DevSession;
 import dev.moon.hotwire.engine.DataPackFaults;
 import dev.moon.hotwire.engine.DevSetups;
@@ -96,7 +97,12 @@ public final class HotwireClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         StartLoadCheck.made = true;
-        if (CrashedStartsPlugin.decideNow()) {
+        boolean off = CrashedStartsPlugin.decideNow();
+
+        if (Flags.CRASH_AT_START.equals("always") || (Flags.CRASH_AT_START.equals("hotwire") && !off)) {
+            throw new IllegalStateException("a start crashed on purpose for a test (" + Flags.CRASH_AT_START + ")");
+        }
+        if (off) {
             CrashedStartsNotice.begin();
             return;
         }
