@@ -265,8 +265,7 @@ public final class PackFolders implements StoreModel.Packs {
                 String fresh = this.fetchInto(folder, version);
                 game.execute(() -> {
                     this.downloading.remove(key);
-                    this.swap(kind, folder, name, fresh);
-                    done.run();
+                    this.swap(kind, folder, name, fresh, done);
                 });
             } catch (Downloads.DownloadStop e) {
                 this.downloading.remove(key);
@@ -280,7 +279,7 @@ public final class PackFolders implements StoreModel.Packs {
         });
     }
 
-    private void swap(ModrinthClient.Kind kind, Path folder, String old, String fresh) {
+    private void swap(ModrinthClient.Kind kind, Path folder, String old, String fresh, Runnable done) {
         Path was = folder.resolve(old);
         try {
             if (isOn(kind, old)) {
@@ -293,6 +292,7 @@ public final class PackFolders implements StoreModel.Packs {
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOGGER.info("[Hotwire] {} could not take {}'s place: {}", fresh, old, e.toString());
             this.say.accept(Lang.get("hotwire.store.pack.failed", fresh, String.valueOf(e.getMessage())), true);
+            done.run();
             return;
         }
         Thread.ofPlatform().name("hotwire-store-bin").daemon().start(() -> {
@@ -306,6 +306,7 @@ public final class PackFolders implements StoreModel.Packs {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
+            Minecraft.getInstance().execute(done);
         });
         this.say.accept(Lang.get("hotwire.store.pack.updated", fresh), false);
     }
