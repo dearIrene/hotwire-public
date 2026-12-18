@@ -167,8 +167,13 @@ public final class OffWords {
             }
         }
 
+        long waitFrom = System.nanoTime();
         LOADING.lock();
         try {
+            long waited = (System.nanoTime() - waitFrom) / 1_000_000;
+            if (waited >= 100) {
+                LOGGER.info("[Hotwire] the language load waited {} ms for another to end", waited);
+            }
             if (GAME_LOADS.get() != asked) {
                 LOGGER.info("[Hotwire] the language table is left to the game's own load, begun since the switch");
                 return null;
