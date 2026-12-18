@@ -57,7 +57,7 @@ public final class CrashedStarts {
             boolean crashed = crash != null;
             evidence = crash;
             State before = read(hotwire.resolve(STATE));
-            State now = findNext(before, left, crashed, version, findMods(mods));
+            State now = findNext(before, left, crashed, version, findSetup(mods));
             if (now.mode() == Mode.TRYING && before.mode() != Mode.TRYING) {
                 try {
                     deleteTree(cache.get());
@@ -153,17 +153,17 @@ public final class CrashedStarts {
         };
     }
 
-    static String findMods(Path mods) throws IOException {
-        if (!Files.isDirectory(mods)) {
-            return "none";
-        }
+    static String findSetup(Path mods) throws IOException {
         List<String> jars = new ArrayList<>();
-        try (DirectoryStream<Path> all = Files.newDirectoryStream(mods, "*.jar")) {
-            for (Path jar : all) {
-                jars.add(jar.getFileName() + ":" + Files.size(jar));
+        if (Files.isDirectory(mods)) {
+            try (DirectoryStream<Path> all = Files.newDirectoryStream(mods, "*.jar")) {
+                for (Path jar : all) {
+                    jars.add(jar.getFileName() + ":" + Files.size(jar));
+                }
             }
         }
         Collections.sort(jars);
+        jars.add(System.getProperty("java.version") + ":" + Runtime.getRuntime().maxMemory());
         return Integer.toHexString(String.join("/", jars).hashCode());
     }
 
