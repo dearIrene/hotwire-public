@@ -170,7 +170,7 @@ public final class CrashedStarts {
         if (Files.isDirectory(mods)) {
             try (DirectoryStream<Path> all = Files.newDirectoryStream(mods, "*.jar")) {
                 for (Path jar : all) {
-                    jars.add(jar.getFileName() + ":" + findSize(jar));
+                    jars.add(jar.getFileName() + ":" + describeSize(jar));
                 }
             } catch (IOException | RuntimeException e) {
                 jars.add("the folder could not be read: " + e.getClass().getName());
@@ -181,11 +181,11 @@ public final class CrashedStarts {
         return Integer.toHexString(String.join("/", jars).hashCode());
     }
 
-    private static long findSize(Path jar) {
+    private static String describeSize(Path jar) {
         try {
-            return Files.size(jar);
+            return String.valueOf(Files.size(jar));
         } catch (IOException | RuntimeException e) {
-            return -1;
+            return "unreadable";
         }
     }
 
