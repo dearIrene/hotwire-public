@@ -1,6 +1,7 @@
 package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.report.Causes;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -105,9 +106,15 @@ public final class CrashPolicy {
     }
 
     public static boolean isMachineFailure(Throwable thrown) {
-        for (Throwable cause : Causes.list(thrown)) {
-            if ((cause instanceof VirtualMachineError && !(cause instanceof StackOverflowError))
-                    || "GpuDeviceLossException".equals(cause.getClass().getSimpleName())) {
+        List<Throwable> causes = Causes.list(thrown);
+        for (Throwable cause : causes) {
+            if (cause instanceof VirtualMachineError && !(cause instanceof StackOverflowError)) {
+                return true;
+            }
+        }
+
+        for (Throwable cause : causes) {
+            if ("GpuDeviceLossException".equals(cause.getClass().getSimpleName())) {
                 return true;
             }
         }

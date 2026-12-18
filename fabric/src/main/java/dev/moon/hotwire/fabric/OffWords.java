@@ -131,7 +131,7 @@ public final class OffWords {
         }
     }
 
-    public static void beforeGameLoad() {
+    public static boolean beforeGameLoad() {
         boolean held = false;
         try {
             held = LOADING.tryLock(10, TimeUnit.SECONDS);
@@ -139,10 +139,15 @@ public final class OffWords {
             Thread.currentThread().interrupt();
         }
         GAME_LOADS.incrementAndGet();
+        if (!held) {
+            LOGGER.warn("[Hotwire] the game's language load did not wait longer for the switch's own");
+        }
+        return held;
+    }
+
+    public static void afterGameLoad(boolean held) {
         if (held) {
             LOADING.unlock();
-        } else {
-            LOGGER.warn("[Hotwire] the game's language load did not wait longer for the switch's own");
         }
     }
 

@@ -1,18 +1,21 @@
 package dev.moon.hotwire.fabric.mixin.core.client.resources.language;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import dev.moon.hotwire.fabric.OffWords;
 import net.minecraft.client.resources.language.LanguageManager;
+import net.minecraft.server.packs.resources.ResourceManager;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Group;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LanguageManager.class)
 public abstract class LanguageManagerMixin {
-    @Group(name = "waitForOwnWords")
-    @Inject(method = "onResourceManagerReload", at = @At("HEAD"))
-    private void hotwire$waitForOwnWords(CallbackInfo ci) {
-        OffWords.beforeGameLoad();
+    @WrapMethod(method = "onResourceManagerReload", require = 0)
+    private void hotwire$loadAlone(ResourceManager resources, Operation<Void> original) {
+        boolean held = OffWords.beforeGameLoad();
+        try {
+            original.call(resources);
+        } finally {
+            OffWords.afterGameLoad(held);
+        }
     }
 }
