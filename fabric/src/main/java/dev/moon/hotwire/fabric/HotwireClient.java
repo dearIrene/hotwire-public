@@ -103,6 +103,7 @@ public final class HotwireClient implements ClientModInitializer {
             throw new IllegalStateException("a start crashed on purpose for a test (" + Flags.CRASH_AT_START + ")");
         }
         if (off) {
+            EngineApi.markStartFailed();
             CrashedStartsNotice.begin();
             return;
         }

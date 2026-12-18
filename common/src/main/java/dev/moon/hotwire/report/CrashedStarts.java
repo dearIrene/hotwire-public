@@ -23,7 +23,7 @@ public final class CrashedStarts {
     private static final Logger LOGGER = LoggerFactory.getLogger(CrashedStarts.class);
     static final int CRASHES = 2;
     private static final String MARK = "starting";
-    private static final String STATE = "stand-back.txt";
+    private static final String STATE = "stand-back";
     private static final long START_CRASH_WITHIN = TimeUnit.MINUTES.toMillis(30);
 
     enum Mode { NORMAL, TRYING, STANDING }
@@ -34,7 +34,9 @@ public final class CrashedStarts {
 
     public enum Told { NOTHING, FOUND, STILL }
 
-    private static @Nullable Path folder;
+    private static @Nullable Path markFile;
+    private static @Nullable Path stateFile;
+    private static boolean menuSeen;
     private static State state = State.FRESH;
     private static boolean decided;
     private static volatile boolean off;
@@ -51,12 +53,14 @@ public final class CrashedStarts {
         }
         decided = true;
         try {
-            Path mark = hotwire.resolve(MARK);
+            String own = findOwnName(game, mods);
+            Path mark = hotwire.resolve(MARK + own);
+            Path stateAt = hotwire.resolve(STATE + own + ".txt");
             boolean left = Files.exists(mark);
             Path crash = left ? findCrashAfter(game, Files.getLastModifiedTime(mark)) : null;
             boolean crashed = crash != null;
             evidence = crash;
-            State before = read(hotwire.resolve(STATE));
+            State before = read(stateAt);
             State now = findNext(before, left, crashed, version, findSetup(mods));
             if (now.mode() == Mode.TRYING && before.mode() != Mode.TRYING) {
                 try {
@@ -66,9 +70,11 @@ public final class CrashedStarts {
                 }
             }
             Files.createDirectories(hotwire);
-            write(hotwire.resolve(STATE), now);
+
             Files.writeString(mark, version, StandardCharsets.UTF_8);
-            folder = hotwire;
+            write(stateAt, now);
+            markFile = mark;
+            stateFile = stateAt;
             state = now;
             off = now.mode() != Mode.NORMAL;
             if (now.mode() != before.mode() || now.crashed() != before.crashed()) {
@@ -77,7 +83,8 @@ public final class CrashedStarts {
             }
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("[Hotwire] could not read or keep how the last starts went; this one starts as ever", e);
-            folder = null;
+            markFile = null;
+            stateFile = null;
             off = false;
         }
         return off;
@@ -92,11 +99,12 @@ public final class CrashedStarts {
     }
 
     public static synchronized Told reachMenu() {
-        Path at = folder;
-        if (at == null) {
+        Path mark = markFile;
+        Path at = stateFile;
+        if (mark == null || at == null || menuSeen) {
             return Told.NOTHING;
         }
-        folder = null;
+        menuSeen = true;
         State before = state;
         State now = switch (before.mode()) {
             case TRYING -> new State(Mode.STANDING, 0, false, before.retried(), before.version(), before.mods());
@@ -104,8 +112,8 @@ public final class CrashedStarts {
             case NORMAL -> new State(Mode.NORMAL, 0, false, before.retried(), before.version(), before.mods());
         };
         try {
-            write(at.resolve(STATE), now);
-            Files.deleteIfExists(at.resolve(MARK));
+            write(at, now);
+            Files.deleteIfExists(mark);
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("[Hotwire] could not note that the start reached the menu", e);
         }
@@ -123,10 +131,14 @@ public final class CrashedStarts {
         return told;
     }
 
-    public static synchronized void turnBackOn(Path hotwire) {
+    public static synchronized void turnBackOn() {
         State now = new State(Mode.NORMAL, 0, false, true, "", "");
+        Path at = stateFile;
+        if (at == null) {
+            return;
+        }
         try {
-            write(hotwire.resolve(STATE), now);
+            write(at, now);
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] could not turn Hotwire back on for the next start", e);
         }
@@ -153,18 +165,34 @@ public final class CrashedStarts {
         };
     }
 
-    static String findSetup(Path mods) throws IOException {
+    static String findSetup(Path mods) {
         List<String> jars = new ArrayList<>();
         if (Files.isDirectory(mods)) {
             try (DirectoryStream<Path> all = Files.newDirectoryStream(mods, "*.jar")) {
                 for (Path jar : all) {
-                    jars.add(jar.getFileName() + ":" + Files.size(jar));
+                    jars.add(jar.getFileName() + ":" + findSize(jar));
                 }
+            } catch (IOException | RuntimeException e) {
+                return "unread";
             }
         }
         Collections.sort(jars);
         jars.add(System.getProperty("java.version") + ":" + Runtime.getRuntime().maxMemory());
         return Integer.toHexString(String.join("/", jars).hashCode());
+    }
+
+    private static long findSize(Path jar) {
+        try {
+            return Files.size(jar);
+        } catch (IOException | RuntimeException e) {
+            return -1;
+        }
+    }
+
+    static String findOwnName(Path game, Path mods) {
+        Path own = mods.toAbsolutePath().normalize();
+        return own.equals(game.resolve("mods").toAbsolutePath().normalize()) ? ""
+                : "-" + Integer.toHexString(own.toString().hashCode());
     }
 
     static @Nullable Path findCrashAfter(Path game, FileTime mark) throws IOException {
@@ -253,7 +281,9 @@ public final class CrashedStarts {
     }
 
     static synchronized void resetForTest() {
-        folder = null;
+        markFile = null;
+        stateFile = null;
+        menuSeen = false;
         state = State.FRESH;
         decided = false;
         off = false;

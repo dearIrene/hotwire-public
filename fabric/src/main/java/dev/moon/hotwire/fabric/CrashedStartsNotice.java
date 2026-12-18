@@ -27,6 +27,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
@@ -84,7 +85,7 @@ final class CrashedStartsNotice {
 
     private static void showWhenReady() {
         Screen under = ModViews.openScreen();
-        if (told || ModViews.openOverlay() != null || under == null) {
+        if (told || ModViews.openOverlay() != null || under == null || !isAtMenu(under)) {
             return;
         }
         told = true;
@@ -100,6 +101,12 @@ final class CrashedStartsNotice {
                 Component.literal(Lang.get("hotwire.stand_back.body") + findReport()),
                 Component.literal(Lang.get("hotwire.lost_hooks.join")),
                 Component.literal(Lang.get("hotwire.lost_hooks.close"))));
+    }
+
+    private static boolean isAtMenu(Screen under) {
+        Minecraft game = Minecraft.getInstance();
+        return game.level == null && game.getConnection() == null && game.getSingleplayerServer() == null
+                && !(under instanceof ConnectScreen);
     }
 
     private static void offerAWayBack(Screen under) {
@@ -124,7 +131,7 @@ final class CrashedStartsNotice {
     private static void offerToTurnBackOn(Screen under) {
         Spellings.show(new ConfirmScreen(on -> {
             if (on) {
-                CrashedStarts.turnBackOn(FabricLoader.getInstance().getGameDir().resolve("hotwire"));
+                CrashedStarts.turnBackOn();
             }
             Spellings.show(under);
         }, Component.literal(Lang.get("hotwire.stand_back.on_title")),
