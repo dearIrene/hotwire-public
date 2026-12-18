@@ -277,7 +277,7 @@ public final class FreezeDump {
                 Thread.sleep(LOOK_EVERY_MS);
                 long now = Games.getNow().countFrames();
 
-                if (now != frames || !StartWatch.isReached() || isResting()) {
+                if (now != frames || !StartWatch.isReached() || isGameResting()) {
                     Telemetry.noteDrawn();
                     long gcNow = countGcMillis(collectors);
                     endFreeze((System.nanoTime() - since) / 1_000_000, gcNow - gcAtFrame, still);
@@ -322,7 +322,7 @@ public final class FreezeDump {
         }
     }
 
-    private static boolean isResting() {
+    public static boolean isGameResting() {
         for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(false, false)) {
             if (thread.getThreadName().equals(RENDER_THREAD)) {
                 return Arrays.stream(thread.getStackTrace())

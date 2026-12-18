@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.fabric.mixin.core.client.MinecraftAccessor;
 import dev.moon.hotwire.fabric.registration.GameHold;
+import dev.moon.hotwire.report.FreezeDump;
 import dev.moon.hotwire.report.ThreadFrames;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -191,7 +192,14 @@ public final class OngoingReload {
             for (CompletableFuture<Void> next = this.changed.get(); this.findBusy(game) != null;
                     next = this.changed.get()) {
                 seen.addAll(this.running.values());
-                next.get(until - System.nanoTime(), TimeUnit.NANOSECONDS);
+                try {
+                    next.get(until - System.nanoTime(), TimeUnit.NANOSECONDS);
+                } catch (TimeoutException e) {
+                    if (!FreezeDump.isGameResting()) {
+                        throw e;
+                    }
+                    until = System.nanoTime() + ResourceReload.WAIT.toNanos();
+                }
             }
         } catch (TimeoutException e) {
             LOGGER.warn("[Hotwire] the wait for the reloads under way ran out: {}; they are let go",
