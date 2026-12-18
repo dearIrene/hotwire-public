@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric.store;
 import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.engine.JarBin;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
+import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.modrinth.ModrinthClient;
@@ -24,7 +25,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.stream.Stream;
@@ -44,6 +44,9 @@ public final class PackFolders implements StoreModel.Packs {
     private static final Logger LOGGER = LoggerFactory.getLogger(PackFolders.class);
 
     private static final String PART = ".part";
+
+    private static final int BIN_WAITS = 600;
+    private static final long BIN_WAIT_MILLIS = 100;
 
     private final ModrinthClient client;
     private final Downloads downloads;
@@ -277,14 +280,12 @@ public final class PackFolders implements StoreModel.Packs {
         });
     }
 
-    @SuppressWarnings("FutureReturnValueIgnored")
     private void swap(ModrinthClient.Kind kind, Path folder, String old, String fresh) {
         Path was = folder.resolve(old);
-        CompletableFuture<?> letGo = CompletableFuture.completedFuture(null);
         try {
             if (isOn(kind, old)) {
                 if (kind == ModrinthClient.Kind.RESOURCE_PACK) {
-                    letGo = replaceResourcePack(old, fresh);
+                    replaceResourcePack(old, fresh);
                 } else if (kind == ModrinthClient.Kind.SHADER) {
                     toggleShader(fresh, true);
                 }
@@ -294,17 +295,22 @@ public final class PackFolders implements StoreModel.Packs {
             this.say.accept(Lang.get("hotwire.store.pack.failed", fresh, String.valueOf(e.getMessage())), true);
             return;
         }
-        letGo.whenComplete((ignored, failure) -> {
+        Thread.ofPlatform().name("hotwire-store-bin").daemon().start(() -> {
             try {
+                for (int waited = 0; waited < BIN_WAITS && Spellings.openOverlay() != null; waited++) {
+                    Thread.sleep(BIN_WAIT_MILLIS);
+                }
                 LOGGER.info("[Hotwire] {} went to {} for {}", old, JarBin.throwAway(was), fresh);
             } catch (IOException e) {
                 LOGGER.info("[Hotwire] {} stays beside {}: {}", old, fresh, e.toString());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
         });
         this.say.accept(Lang.get("hotwire.store.pack.updated", fresh), false);
     }
 
-    private static CompletableFuture<Void> replaceResourcePack(String old, String fresh) {
+    private static void replaceResourcePack(String old, String fresh) {
         Minecraft game = Minecraft.getInstance();
         PackRepository packs = game.getResourcePackRepository();
         packs.reload();
@@ -312,7 +318,6 @@ public final class PackFolders implements StoreModel.Packs {
         chosen.replaceAll(id -> id.equals("file/" + old) ? "file/" + fresh : id);
         packs.setSelected(chosen);
         game.options.updateResourcePacks(packs);
-        return game.reloadResourcePacks();
     }
 
     @Override
