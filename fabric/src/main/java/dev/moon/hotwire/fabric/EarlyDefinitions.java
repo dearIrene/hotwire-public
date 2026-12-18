@@ -76,6 +76,9 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             StartWatch.begin(FabricLoader.getInstance().getGameDir(), StartLoadCheck::isLoaded);
             return;
         }
+        if (Flags.CRASH_AT_START.equals("prelaunch")) {
+            throw new IllegalStateException("a pre-launch crashed on purpose for a test");
+        }
         try {
             FabricLoader fabric = FabricLoader.getInstance();
             Path game = fabric.getGameDir();
