@@ -72,6 +72,9 @@ public final class OffWords {
                 REPLACED.forEach(old -> handOver(old, made));
                 LOGGER.info("[Hotwire] the language table was made again in {} ms, the game drawing",
                         (System.nanoTime() - began) / 1_000_000);
+            } else if (made != null) {
+                LOGGER.info("[Hotwire] the game made its own language table meanwhile, which stays ({} ms)",
+                        (System.nanoTime() - began) / 1_000_000);
             }
         }, game).exceptionally(error -> {
             if (isClosedPack(error)) {
