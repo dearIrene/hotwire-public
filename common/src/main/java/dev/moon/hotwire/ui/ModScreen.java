@@ -328,7 +328,7 @@ public final class ModScreen implements JarHost {
     private List<SpotlightPanel.Hit> findEverything() {
         List<SpotlightPanel.Hit> all = new ArrayList<>();
         String page = Lang.get("hotwire.spotlight.page");
-        boolean noPlayers = this.game.findPlayers().isEmpty() && this.deck.getAt() != 6;
+        boolean noPlayers = this.game.findPlayers().isEmpty() && !this.game.isHostingShared() && this.deck.getAt() != 6;
         for (int tab = MODS; tab < TAB_NAMES.length; tab++) {
             int at = tab;
             if (tab != PLAYERS || !noPlayers) {
@@ -518,7 +518,7 @@ public final class ModScreen implements JarHost {
         int others = this.game.findPlayers().size();
         this.rail.setBadge(PLAYERS, others > 0 ? String.valueOf(others) : "", Palette.ON);
 
-        this.rail.setHidden(PLAYERS, others == 0 && this.deck.getAt() != 6);
+        this.rail.setHidden(PLAYERS, others == 0 && !this.game.isHostingShared() && this.deck.getAt() != 6);
         StorePage shop = this.findShownStore();
         if (shop != null) {
             shop.setEndless(this.game.isStoreEndless());

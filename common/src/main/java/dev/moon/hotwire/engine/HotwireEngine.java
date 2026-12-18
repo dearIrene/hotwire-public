@@ -831,6 +831,11 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     }
 
     @Override
+    public boolean isHostingShared() {
+        return Games.getNow().isWorldShared();
+    }
+
+    @Override
     public List<SharedMod> findOwnMods() {
         Map<String, String> projectOf = new HashMap<>(this.storeJars.getCheck().findProjectById());
         this.storeJars.getCheck().getIdByProject().forEach((project, id) -> projectOf.putIfAbsent(id, project));

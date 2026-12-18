@@ -169,6 +169,10 @@ public interface ModScreenGame {
         return List.of();
     }
 
+    default boolean isHostingShared() {
+        return false;
+    }
+
     default List<SharedMod> findOwnMods() {
         return List.of();
     }
