@@ -6,6 +6,7 @@ import dev.moon.hotwire.modrinth.StoreModel;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.Root;
 import dev.moon.hotwire.ui.widgets.Canvas;
+import dev.moon.hotwire.ui.widgets.Clicks;
 import dev.moon.hotwire.ui.widgets.DoubleClick;
 import dev.moon.hotwire.ui.widgets.Drawer;
 import dev.moon.hotwire.ui.widgets.EasedValue;
@@ -301,12 +302,32 @@ public final class StorePage {
     private Part makeTag(String tag) {
         boolean chosen = splitTags(this.model.getCategory()).contains(tag);
         boolean hidden = this.model.getHiddenCategories().contains(tag);
-        Runnable next = () -> this.flipTag(tag);
+        Part.Press step = (button, modifiers) -> {
+            if (button == 1) {
+                Clicks.play();
+                this.flipTagBack(tag);
+            } else {
+                this.flipTag(tag);
+            }
+        };
         int ink = chosen ? Palette.ON : Palette.TEXT;
-        return Kit.row(Kit.check(() -> splitTags(this.model.getCategory()).contains(tag), next),
+        return Kit.row(Kit.check(() -> splitTags(this.model.getCategory()).contains(tag), () -> { }).press(step),
                 Kit.text(nameTag(tag) + (hidden ? "  ✕" : ""), hidden ? Palette.BAD : ink))
                 .gap(5).cross(Line.Cross.CENTER).pad(0, 2)
-                .press((button, modifiers) -> next.run());
+                .press(step);
+    }
+
+    private void flipTagBack(String tag) {
+        List<String> chosen = new ArrayList<>(splitTags(this.model.getCategory()));
+        if (this.model.getHiddenCategories().contains(tag)) {
+            this.model.toggleHidden(tag);
+            chosen.add(tag);
+            this.model.setCategory(String.join(",", chosen));
+        } else if (chosen.remove(tag)) {
+            this.model.setCategory(String.join(",", chosen));
+        } else {
+            this.model.toggleHidden(tag);
+        }
     }
 
     private void flipTag(String tag) {

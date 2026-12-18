@@ -10,7 +10,7 @@ public final class Clicks {
         sound = click;
     }
 
-    static void play() {
+    public static void play() {
         sound.run();
     }
 }
