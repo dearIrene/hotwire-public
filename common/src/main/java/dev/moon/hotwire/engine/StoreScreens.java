@@ -57,6 +57,7 @@ final class StoreScreens {
             made = new ModStore(this.installed, this.jars.getCheck(), this.icons::of, this.icons);
             HotwireSettings settings = this.engine.getSettings();
             made.getModel().useHiddenCategories(settings.getStoreHidden(), settings::setStoreHidden);
+            made.getModel().useLocal(settings.isStoreLocal(), settings::setStoreLocal, settings::isUpdateCheckOn);
             made.setUpdateChecks(settings::isUpdateCheckOn);
             made.checkInstalled();
             StoreModel.Packs packs = this.engine.units.makePacks(made.getModel().getClient(),

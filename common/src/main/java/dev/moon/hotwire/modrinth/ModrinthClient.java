@@ -363,12 +363,22 @@ public final class ModrinthClient {
     }
 
     public Map<String, Version> findNewest(Map<String, String> sha512ByName, List<String> types) throws IOException {
+        return this.findNewest(sha512ByName, types, List.of(this.loader));
+    }
+
+    public Map<String, Version> findNewest(Map<String, String> sha512ByName, List<String> types, Kind kind)
+            throws IOException {
+        return this.findNewest(sha512ByName, types, this.findLoaders(kind));
+    }
+
+    private Map<String, Version> findNewest(Map<String, String> sha512ByName, List<String> types, List<String> made)
+            throws IOException {
         JsonObject body = makeHashesBody(sha512ByName);
         JsonArray kinds = new JsonArray();
         types.forEach(kinds::add);
         body.add("version_types", kinds);
         JsonArray loaders = new JsonArray();
-        loaders.add(this.loader);
+        made.forEach(loaders::add);
         body.add("loaders", loaders);
         JsonArray versions = new JsonArray();
         versions.add(this.gameVersion);

@@ -91,6 +91,9 @@ public final class StorePage {
 
     private final Line pages = Kit.row().gap(2);
     private final Line top;
+
+    private final Push localPush;
+    private String localLabel = "";
     private @Nullable String versionsOf;
     private String versionsTitle = "";
 
@@ -176,8 +179,10 @@ public final class StorePage {
                 SIDEBAR);
         this.side.open(false);
 
+        this.localPush = Kit.push(Lang.get("hotwire.store.local"), () -> model.setLocal(!model.isLocal()));
         this.top = Kit.row(Kit.balanced(Kit.row(Kit.text(Lang.get("hotwire.screen.store")).big().spare(),
-                        Kit.push(Lang.get("hotwire.store.filters"), this::flipSidebar), Kit.space()).gap(8),
+                        Kit.push(Lang.get("hotwire.store.filters"), this::flipSidebar), this.localPush,
+                        Kit.space()).gap(8),
                 Kit.fit(this.search).width(80).height(20).most(160),
                 Kit.row(Kit.space(), tools, this.order).gap(4), 4).grow(1), new Part().width(Scroll.GUTTER));
         this.rows.glowTo(() -> this.top.getY() + this.top.getHeight());
@@ -495,9 +500,18 @@ public final class StorePage {
             cards.forEach(card -> ids.add(card.hit().projectId()));
             this.columnCards.keySet().retainAll(ids);
         }
+        boolean local = this.model.isLocal();
+        this.localPush.show(this.model.canShowLocal());
+        String label = Lang.get(local ? "hotwire.store.local_back" : "hotwire.store.local");
+        if (!label.equals(this.localLabel)) {
+            this.localLabel = label;
+            this.localPush.label(label);
+        }
         String failure = this.model.getFailure();
         String words = "";
-        if (cards.isEmpty() && failure != null) {
+        if (local && cards.isEmpty() && !this.model.isLoading()) {
+            words = Lang.get("hotwire.store.local.empty");
+        } else if (cards.isEmpty() && failure != null) {
             words = Lang.get("hotwire.store.failed", failure);
         } else if (this.model.isLoading() && cards.isEmpty()) {
             words = Lang.get("hotwire.store.loading");
@@ -627,6 +641,10 @@ public final class StorePage {
         ModrinthClient.Hit hit = card.hit();
         String id = hit.projectId();
         this.swept = null;
+
+        if (id.startsWith(StoreModel.FILE)) {
+            return;
+        }
         if (button == 1 || !this.canPick(card)) {
             if (this.detail.isShowing(id)) {
                 this.detail.dismiss();
@@ -809,6 +827,10 @@ public final class StorePage {
     }
 
     static Part makeDownloadCount(long downloads) {
+        if (downloads < 0) {
+            return new Part();
+        }
+
         return Kit.text("↓ " + describeDownloads(downloads),
                 downloads < FewDownloadsSheet.FEW ? Palette.WARN : Palette.DIM);
     }
@@ -923,6 +945,7 @@ public final class StorePage {
     }
 
     private final class Action extends Part {
+        private static final String UPDATE_AND = "update ";
         private final StoreModel.Card card;
         private String state = "";
         private @Nullable Part shown;
@@ -936,7 +959,10 @@ public final class StorePage {
             StoreModel model = StorePage.this.model;
             String id = this.card.hit().projectId();
             if (model.isShowingPacks()) {
-                return model.findPackState(id).name();
+                StoreModel.PackState pack = model.findPackState(id);
+                boolean newer = id.startsWith(StoreModel.FILE) && this.card.update() != null
+                        && pack != StoreModel.PackState.DOWNLOADING;
+                return (newer ? UPDATE_AND : "") + pack.name();
             }
             if (!model.canAdd()) {
                 return "";
@@ -950,6 +976,13 @@ public final class StorePage {
         private Part make(String state) {
             StoreModel model = StorePage.this.model;
             ModrinthClient.Hit hit = this.card.hit();
+
+            ModrinthClient.Version newer = this.card.update();
+            if (state.startsWith(UPDATE_AND) && newer != null) {
+                return Kit.row(Kit.lead(Lang.get("hotwire.store.update"),
+                        () -> model.updatePack(hit.projectId(), newer)),
+                        this.make(state.substring(UPDATE_AND.length()))).gap(6).cross(Line.Cross.CENTER);
+            }
             Runnable add = () -> StorePage.this.few.run(hit, () -> StorePage.this.game.addFromStore(
                     hit.projectId(), StorePage.this.findUpdateOf(this.card), hit.title()));
             return switch (state) {

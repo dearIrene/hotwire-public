@@ -142,6 +142,10 @@ public interface ModScreenGame {
 
     void addMod();
 
+    default boolean addPackFile(Path file) {
+        return false;
+    }
+
     boolean canAdd();
 
     void updateMod();

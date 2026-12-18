@@ -13,6 +13,7 @@ import dev.moon.hotwire.config.SettingsSection;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.modrinth.Channel;
 import dev.moon.hotwire.modrinth.Downloads;
+import dev.moon.hotwire.modrinth.StoreModel;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.redefine.LoadedClassBytes;
 import dev.moon.hotwire.redefine.Tripwire;
@@ -1148,6 +1149,12 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     @Override
     public void addMod() {
         this.jars.pick(Lang.get("hotwire.add.pick"), false);
+    }
+
+    @Override
+    public boolean addPackFile(Path file) {
+        StoreModel model = this.stores.findStore().getModel();
+        return model.getPacks().addFile(file, model::relist);
     }
 
     @Nullable JarHost findHost() {

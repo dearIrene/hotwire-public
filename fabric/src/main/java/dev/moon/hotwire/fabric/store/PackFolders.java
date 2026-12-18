@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.store;
 
+import dev.moon.hotwire.engine.JarBin;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.modrinth.Downloads;
@@ -12,16 +13,23 @@ import dev.moon.hotwire.ui.Lang;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.repository.PackRepository;
@@ -34,6 +42,8 @@ import org.slf4j.LoggerFactory;
 
 public final class PackFolders implements StoreModel.Packs {
     private static final Logger LOGGER = LoggerFactory.getLogger(PackFolders.class);
+
+    private static final String PART = ".part";
 
     private final ModrinthClient client;
     private final Downloads downloads;
@@ -62,6 +72,13 @@ public final class PackFolders implements StoreModel.Packs {
         Path folder = findFolder(kind);
         if (folder == null) {
             return StoreModel.PackState.NEEDS_WORLD;
+        }
+        if (projectId.startsWith(StoreModel.FILE)) {
+            String name = projectId.substring(StoreModel.FILE.length());
+            if (!Files.exists(folder.resolve(name))) {
+                return StoreModel.PackState.MISSING;
+            }
+            return isOn(kind, name) ? StoreModel.PackState.ON : StoreModel.PackState.OFF;
         }
         this.readOnce(kind, folder);
         String name = this.findFiles(kind).get(projectId);
@@ -135,18 +152,7 @@ public final class PackFolders implements StoreModel.Packs {
                 ModrinthClient.Version version = this.client.findVersions(kind, projectId).stream()
                         .filter(one -> versionId.isEmpty() || one.id().equals(versionId)).findFirst()
                         .orElseThrow(() -> new IOException(Lang.get("hotwire.store.no_version", title)));
-                String name = version.fileName().replaceAll("[^A-Za-z0-9._+ ()-]", "_");
-                Files.createDirectories(folder);
-
-                Path into = folder.resolve(name);
-                for (int copy = 2; Files.exists(into)
-                        && !FileHashes.findSha512(into).equals(version.sha512()); copy++) {
-                    int dot = name.lastIndexOf('.');
-                    into = folder.resolve(dot < 0 ? name + " (" + copy + ")"
-                            : name.substring(0, dot) + " (" + copy + ")" + name.substring(dot));
-                }
-                name = String.valueOf(into.getFileName());
-                this.client.fetchTo(version, into, this.downloads);
+                String name = this.fetchInto(folder, version);
                 if (kind == ModrinthClient.Kind.DATA_PACK) {
                     markOff(name);
                 }
@@ -164,9 +170,242 @@ public final class PackFolders implements StoreModel.Packs {
         });
     }
 
+    private String fetchInto(Path folder, ModrinthClient.Version version) throws IOException {
+        String name = version.fileName().replaceAll("[^A-Za-z0-9._+ ()-]", "_");
+        Files.createDirectories(folder);
+        Path into = folder.resolve(name);
+        for (int copy = 2; Files.exists(into) && !FileHashes.findSha512(into).equals(version.sha512()); copy++) {
+            into = folder.resolve(number(name, copy));
+        }
+        this.client.fetchTo(version, into, this.downloads);
+        return String.valueOf(into.getFileName());
+    }
+
+    private static String number(String name, int copy) {
+        int dot = name.lastIndexOf('.');
+        return dot <= 0 ? name + " (" + copy + ")" : name.substring(0, dot) + " (" + copy + ")" + name.substring(dot);
+    }
+
+    @Override
+    public List<StoreModel.Card> listLocal(ModrinthClient.Kind kind, boolean updates) {
+        Path folder = findFolder(kind);
+        if (folder == null || !Files.isDirectory(folder)) {
+            return List.of();
+        }
+        List<Path> found;
+        try (Stream<Path> listed = Files.list(folder)) {
+            found = listed.filter(PackFolders::isPackFile)
+                    .sorted(Comparator.comparing(path -> String.valueOf(path.getFileName()).toLowerCase(Locale.ROOT)))
+                    .toList();
+        } catch (IOException e) {
+            LOGGER.info("[Hotwire] the store could not list {}: {}", folder, e.toString());
+            return List.of();
+        }
+        Map<String, Path> zips = new LinkedHashMap<>();
+        found.stream().filter(Files::isRegularFile).forEach(zip -> zips.put(String.valueOf(zip.getFileName()), zip));
+        Map<String, ModrinthClient.Version> newer = updates && !zips.isEmpty() ? this.findNewer(kind, zips) : Map.of();
+        List<StoreModel.Card> cards = new ArrayList<>();
+        for (Path file : found) {
+            String name = String.valueOf(file.getFileName());
+            String title = name.toLowerCase(Locale.ROOT).endsWith(".zip") ? name.substring(0, name.length() - 4) : name;
+            cards.add(new StoreModel.Card(new ModrinthClient.Hit(StoreModel.FILE + name, "", title, "", "", -1, "",
+                    List.of(), ""), false, newer.get(name)));
+        }
+        return cards;
+    }
+
+    private static boolean isPackFile(Path file) {
+        String name = String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT);
+        if (name.startsWith(".") || name.endsWith(PART)) {
+            return false;
+        }
+        return Files.isDirectory(file) || name.endsWith(".zip");
+    }
+
+    private Map<String, ModrinthClient.Version> findNewer(ModrinthClient.Kind kind, Map<String, Path> zips) {
+        try {
+            Map<String, String> hashes = FileHashes.findSha512ByName(zips);
+            Map<String, ModrinthClient.Version> known = this.client.findByHashes(hashes);
+            Map<String, String> released = new LinkedHashMap<>();
+            Map<String, String> testing = new LinkedHashMap<>();
+            known.forEach((name, version) -> (version.type().equals("release") ? released : testing)
+                    .put(name, hashes.get(name)));
+            Map<String, ModrinthClient.Version> out = new LinkedHashMap<>();
+            if (!released.isEmpty()) {
+                out.putAll(this.client.findNewest(released, List.of("release"), kind));
+            }
+            if (!testing.isEmpty()) {
+                out.putAll(this.client.findNewest(testing, List.of("release", "beta", "alpha"), kind));
+            }
+            out.entrySet().removeIf(entry -> {
+                ModrinthClient.Version was = known.get(entry.getKey());
+                return was == null || was.id().equals(entry.getValue().id())
+                        || entry.getValue().published().compareTo(was.published()) <= 0;
+            });
+            return out;
+        } catch (IOException | RuntimeException e) {
+            LOGGER.info("[Hotwire] the store could not ask for newer {}: {}", kind, e.toString());
+            return Map.of();
+        }
+    }
+
+    @Override
+    public void update(ModrinthClient.Kind kind, String name, ModrinthClient.Version version, Runnable done) {
+        Path folder = findFolder(kind);
+        String key = kind + StoreModel.FILE + name;
+        if (folder == null || !this.downloading.add(key)) {
+            return;
+        }
+        Minecraft game = Minecraft.getInstance();
+        Thread.ofPlatform().name("hotwire-store-update").daemon().start(() -> {
+            try {
+                String fresh = this.fetchInto(folder, version);
+                game.execute(() -> {
+                    this.downloading.remove(key);
+                    this.swap(kind, folder, name, fresh);
+                    done.run();
+                });
+            } catch (Downloads.DownloadStop e) {
+                this.downloading.remove(key);
+                LOGGER.info("[Hotwire] the update of {} was stopped", name);
+            } catch (IOException | RuntimeException e) {
+                this.downloading.remove(key);
+                LOGGER.info("[Hotwire] the store could not update {}: {}", name, e.toString());
+                game.execute(() -> this.say.accept(Lang.get("hotwire.store.download_failed", name,
+                        String.valueOf(e.getMessage())), true));
+            }
+        });
+    }
+
+    @SuppressWarnings("FutureReturnValueIgnored")
+    private void swap(ModrinthClient.Kind kind, Path folder, String old, String fresh) {
+        Path was = folder.resolve(old);
+        CompletableFuture<?> letGo = CompletableFuture.completedFuture(null);
+        try {
+            if (isOn(kind, old)) {
+                if (kind == ModrinthClient.Kind.RESOURCE_PACK) {
+                    letGo = replaceResourcePack(old, fresh);
+                } else if (kind == ModrinthClient.Kind.SHADER) {
+                    toggleShader(fresh, true);
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOGGER.info("[Hotwire] {} could not take {}'s place: {}", fresh, old, e.toString());
+            this.say.accept(Lang.get("hotwire.store.pack.failed", fresh, String.valueOf(e.getMessage())), true);
+            return;
+        }
+        letGo.whenComplete((ignored, failure) -> {
+            try {
+                LOGGER.info("[Hotwire] {} went to {} for {}", old, JarBin.throwAway(was), fresh);
+            } catch (IOException e) {
+                LOGGER.info("[Hotwire] {} stays beside {}: {}", old, fresh, e.toString());
+            }
+        });
+        this.say.accept(Lang.get("hotwire.store.pack.updated", fresh), false);
+    }
+
+    private static CompletableFuture<Void> replaceResourcePack(String old, String fresh) {
+        Minecraft game = Minecraft.getInstance();
+        PackRepository packs = game.getResourcePackRepository();
+        packs.reload();
+        List<String> chosen = new ArrayList<>(packs.getSelectedIds());
+        chosen.replaceAll(id -> id.equals("file/" + old) ? "file/" + fresh : id);
+        packs.setSelected(chosen);
+        game.options.updateResourcePacks(packs);
+        return game.reloadResourcePacks();
+    }
+
+    @Override
+    public boolean addFile(Path file, Runnable done) {
+        ModrinthClient.Kind kind = findKindOf(file);
+        Path folder = kind == null ? null : findFolder(kind);
+        if (folder == null) {
+            return false;
+        }
+        Minecraft game = Minecraft.getInstance();
+        String shown = String.valueOf(file.getFileName());
+        Thread.ofPlatform().name("hotwire-store-add").daemon().start(() -> {
+            try {
+                boolean copied = copyIn(file, folder);
+                game.execute(() -> {
+                    this.say.accept(Lang.get(copied ? "hotwire.store.pack.added" : "hotwire.store.pack.already",
+                            shown), false);
+                    done.run();
+                });
+            } catch (IOException | RuntimeException e) {
+                LOGGER.info("[Hotwire] {} could not be copied into {}: {}", file, folder, e.toString());
+                game.execute(() -> this.say.accept(Lang.get("hotwire.store.pack.add_failed", shown,
+                        String.valueOf(e.getMessage())), true));
+            }
+        });
+        return true;
+    }
+
+    static ModrinthClient.@Nullable Kind findKindOf(Path file) {
+        if (Files.isDirectory(file)) {
+            if (Files.isDirectory(file.resolve("shaders"))) {
+                return ModrinthClient.Kind.SHADER;
+            }
+            return Files.isRegularFile(file.resolve("pack.mcmeta")) && Files.isDirectory(file.resolve("assets"))
+                    ? ModrinthClient.Kind.RESOURCE_PACK : null;
+        }
+        if (!String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT).endsWith(".zip")) {
+            return null;
+        }
+        boolean shaders = false;
+        boolean mcmeta = false;
+        boolean assets = false;
+        try (ZipFile zip = new ZipFile(file.toFile())) {
+            for (Enumeration<? extends ZipEntry> entries = zip.entries(); entries.hasMoreElements();) {
+                String entry = entries.nextElement().getName();
+                shaders |= entry.startsWith("shaders/");
+                mcmeta |= entry.equals("pack.mcmeta");
+                assets |= entry.startsWith("assets/");
+            }
+        } catch (IOException e) {
+            return null;
+        }
+        if (shaders) {
+            return ModrinthClient.Kind.SHADER;
+        }
+        return mcmeta && assets ? ModrinthClient.Kind.RESOURCE_PACK : null;
+    }
+
+    private static boolean copyIn(Path file, Path folder) throws IOException {
+        Files.createDirectories(folder);
+        String name = String.valueOf(file.getFileName());
+        boolean tree = Files.isDirectory(file);
+        Path into = folder.resolve(name);
+        for (int copy = 2; Files.exists(into); copy++) {
+            if (Files.isSameFile(into, file) || (!tree && Files.isRegularFile(into)
+                    && FileHashes.findSha512(into).equals(FileHashes.findSha512(file)))) {
+                return false;
+            }
+            into = folder.resolve(number(name, copy));
+        }
+        Path part = folder.resolve(into.getFileName() + PART);
+        if (tree) {
+            try (Stream<Path> walked = Files.walk(file)) {
+                for (Path from : (Iterable<Path>) walked::iterator) {
+                    Path to = part.resolve(file.relativize(from).toString());
+                    if (Files.isDirectory(from)) {
+                        Files.createDirectories(to);
+                    } else {
+                        Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
+            }
+        } else {
+            Files.copy(file, part, StandardCopyOption.REPLACE_EXISTING);
+        }
+        Files.move(part, into, StandardCopyOption.ATOMIC_MOVE);
+        return true;
+    }
+
     @Override
     public void toggle(ModrinthClient.Kind kind, String projectId) {
-        String name = this.findFiles(kind).get(projectId);
+        String name = projectId.startsWith(StoreModel.FILE) ? projectId.substring(StoreModel.FILE.length())
+                : this.findFiles(kind).get(projectId);
         if (name == null) {
             return;
         }

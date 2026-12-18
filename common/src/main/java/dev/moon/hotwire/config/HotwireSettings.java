@@ -286,6 +286,7 @@ public final class HotwireSettings {
         @Nullable UpdateChannel updateChannel = UpdateChannel.RELEASE;
         @Nullable List<String> ignoredUpdates;
         @Nullable Boolean modsInColumns;
+        @Nullable Boolean storeLocal;
         @Nullable AntiCrash antiCrash = AntiCrash.OFF;
         @Nullable SendProblems sendProblems = SendProblems.OFF;
         int sendProblemsAsked;
@@ -367,6 +368,8 @@ public final class HotwireSettings {
 
     private volatile List<String> ignoredUpdates = List.of();
     private volatile boolean modsInColumns;
+
+    private volatile boolean storeLocal;
     private volatile AntiCrash antiCrash;
     private volatile SendProblems sendProblems;
     private volatile int sendProblemsAsked;
@@ -436,6 +439,7 @@ public final class HotwireSettings {
         this.addPrompt = checkKnown(saved.addPrompt, AddPrompt.ALWAYS, "addPrompt");
         this.updateChannel = checkKnown(saved.updateChannel, UpdateChannel.RELEASE, "updateChannel");
         this.modsInColumns = Boolean.TRUE.equals(saved.modsInColumns);
+        this.storeLocal = Boolean.TRUE.equals(saved.storeLocal);
         if (saved.ignoredUpdates != null) {
             this.ignoredUpdates = saved.ignoredUpdates.stream().filter(Objects::nonNull).toList();
         }
@@ -716,6 +720,17 @@ public final class HotwireSettings {
     public void setIgnoredUpdates(List<String> ignored) {
         if (!ignored.equals(this.ignoredUpdates)) {
             this.ignoredUpdates = List.copyOf(ignored);
+            this.save();
+        }
+    }
+
+    public boolean isStoreLocal() {
+        return this.storeLocal;
+    }
+
+    public void setStoreLocal(boolean local) {
+        if (local != this.storeLocal) {
+            this.storeLocal = local;
             this.save();
         }
     }
@@ -1175,6 +1190,7 @@ public final class HotwireSettings {
         saved.storeHidden = this.storeHidden.isEmpty() ? null : this.storeHidden;
         saved.ignoredUpdates = this.ignoredUpdates.isEmpty() ? null : this.ignoredUpdates;
         saved.modsInColumns = this.modsInColumns ? Boolean.TRUE : null;
+        saved.storeLocal = this.storeLocal ? Boolean.TRUE : null;
         try {
             this.file.save(saved);
         } catch (IOException e) {

@@ -1,6 +1,7 @@
 package dev.moon.hotwire.modrinth;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -14,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -55,7 +57,20 @@ public final class StoreModel implements AutoCloseable {
         void fetch(ModrinthClient.Kind kind, String projectId, String versionId, String title);
 
         void toggle(ModrinthClient.Kind kind, String projectId);
+
+        default List<Card> listLocal(ModrinthClient.Kind kind, boolean updates) {
+            return List.of();
+        }
+
+        default void update(ModrinthClient.Kind kind, String name, ModrinthClient.Version version, Runnable done) {
+        }
+
+        default boolean addFile(Path file, Runnable done) {
+            return false;
+        }
     }
+
+    public static final String FILE = "file:";
 
     private record Answer(List<Card> cards, int total) {
     }
@@ -81,6 +96,10 @@ public final class StoreModel implements AutoCloseable {
     private boolean shownHiding;
     private volatile ModrinthClient.Kind kind = ModrinthClient.Kind.MOD;
     private volatile Packs packs = Packs.NONE;
+
+    private volatile boolean local;
+    private volatile Consumer<Boolean> saveLocal = local -> { };
+    private volatile BooleanSupplier updateChecks = () -> true;
     private volatile List<Card> cards = List.of();
     private volatile int total;
     private volatile boolean loading;
@@ -178,6 +197,64 @@ public final class StoreModel implements AutoCloseable {
         return this.kind != ModrinthClient.Kind.MOD;
     }
 
+    public void useLocal(boolean local, Consumer<Boolean> save, BooleanSupplier updates) {
+        this.local = local;
+        this.saveLocal = save;
+        this.updateChecks = updates;
+    }
+
+    public boolean canShowLocal() {
+        return this.kind == ModrinthClient.Kind.RESOURCE_PACK || this.kind == ModrinthClient.Kind.SHADER;
+    }
+
+    public boolean isLocal() {
+        return this.local && this.canShowLocal();
+    }
+
+    public void setLocal(boolean local) {
+        this.local = local;
+        this.saveLocal.accept(local);
+        this.searchFresh();
+    }
+
+    public void relist() {
+        if (this.isLocal()) {
+            this.searchFresh();
+        }
+    }
+
+    public void updatePack(String projectId, ModrinthClient.Version version) {
+        if (projectId.startsWith(FILE)) {
+            this.packs.update(this.kind, projectId.substring(FILE.length()), version, this::relist);
+        }
+    }
+
+    private void listLocal() {
+        int ticket = this.asked.incrementAndGet();
+        ModrinthClient.Kind kind = this.kind;
+        String words = this.words.strip().toLowerCase(Locale.ROOT);
+        boolean updates = this.updateChecks.getAsBoolean();
+        this.cards = List.of();
+        this.total = 0;
+        this.loading = true;
+        this.worker.execute(() -> {
+            List<Card> found;
+            try {
+                found = this.packs.listLocal(kind, updates).stream()
+                        .filter(card -> card.hit().title().toLowerCase(Locale.ROOT).contains(words)).toList();
+            } catch (RuntimeException e) {
+                LOGGER.info("[Hotwire] the store could not list the {} folder: {}", kind, e.toString());
+                found = List.of();
+            }
+            if (ticket == this.asked.get()) {
+                this.cards = found;
+                this.total = found.size();
+                this.loading = false;
+                this.onChanged.run();
+            }
+        });
+    }
+
     public PackState findPackState(String projectId) {
         return this.packs.find(this.kind, projectId);
     }
@@ -245,7 +322,7 @@ public final class StoreModel implements AutoCloseable {
     }
 
     public void showMore() {
-        if (this.loading || this.failure != null || this.page + 1 >= this.countPages()) {
+        if (this.isLocal() || this.loading || this.failure != null || this.page + 1 >= this.countPages()) {
             return;
         }
 
@@ -262,6 +339,10 @@ public final class StoreModel implements AutoCloseable {
     private void searchFresh() {
         this.failure = null;
         this.page = 0;
+        if (this.isLocal()) {
+            this.listLocal();
+            return;
+        }
         Answer answered;
         synchronized (this.answers) {
             answered = this.answers.get(this.findKey(this.kind, this.words, this.category));

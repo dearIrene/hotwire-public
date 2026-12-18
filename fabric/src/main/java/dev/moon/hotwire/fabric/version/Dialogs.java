@@ -99,7 +99,7 @@ public final class Dialogs {
             window.setFullscreen(false);
         }
         ByteBuffer name = MemoryUtil.memUTF8(Lang.get("hotwire.picker.filter"));
-        ByteBuffer pattern = MemoryUtil.memUTF8("jar");
+        ByteBuffer pattern = MemoryUtil.memUTF8("jar;zip");
         SDL_DialogFileFilter.Buffer filters = SDL_DialogFileFilter.calloc(1);
         filters.get(0).name(name).pattern(pattern);
         SDL_DialogFileCallback[] callback = new SDL_DialogFileCallback[1];
@@ -130,8 +130,8 @@ public final class Dialogs {
                         return;
                     }
                     try (MemoryStack stack = MemoryStack.stackPush()) {
-                        PointerBuffer patterns = stack.mallocPointer(1);
-                        patterns.put(stack.UTF8("*.jar")).flip();
+                        PointerBuffer patterns = stack.mallocPointer(2);
+                        patterns.put(stack.UTF8("*.jar")).put(stack.UTF8("*.zip")).flip();
                         path = TinyFileDialogs.tinyfd_openFileDialog(Lang.get("hotwire.picker.title"), start,
                                 patterns, Lang.get("hotwire.picker.filter"), false);
                     }

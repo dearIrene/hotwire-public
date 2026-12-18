@@ -736,7 +736,9 @@ public final class ModScreen implements JarHost {
 
     @Override
     public void onJarPicked(Path jar, boolean update) {
-        if (update) {
+        if (!update && !isJar(jar)) {
+            this.onFilesDropped(List.of(jar));
+        } else if (update) {
             this.onJarToUpdate(jar);
         } else {
             this.onJarToAdd(jar);
@@ -749,12 +751,23 @@ public final class ModScreen implements JarHost {
             return;
         }
         for (Path file : files) {
-            if (file.toString().toLowerCase(Locale.ROOT).endsWith(".jar")) {
+            if (isJar(file)) {
                 this.onJarToAdd(file);
                 return;
             }
         }
-        this.showMessage(Lang.get("hotwire.screen.drop_jar_only"), true);
+
+        boolean any = false;
+        for (Path file : files) {
+            any |= this.game.addPackFile(file);
+        }
+        if (!any) {
+            this.showMessage(Lang.get("hotwire.screen.drop_jar_only"), true);
+        }
+    }
+
+    private static boolean isJar(Path file) {
+        return file.toString().toLowerCase(Locale.ROOT).endsWith(".jar");
     }
 
     private void skipOffered() {
