@@ -131,22 +131,22 @@ public final class OffWords {
         }
     }
 
-    public static boolean beforeGameLoad() {
-        boolean held = false;
+    public static boolean lockForGameLoad() {
+        boolean locked = false;
         try {
-            held = LOADING.tryLock(10, TimeUnit.SECONDS);
+            locked = LOADING.tryLock(10, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
         GAME_LOADS.incrementAndGet();
-        if (!held) {
+        if (!locked) {
             LOGGER.warn("[Hotwire] the game's language load did not wait longer for the switch's own");
         }
-        return held;
+        return locked;
     }
 
-    public static void afterGameLoad(boolean held) {
-        if (held) {
+    public static void unlockAfterGameLoad(boolean locked) {
+        if (locked) {
             LOADING.unlock();
         }
     }

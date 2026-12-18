@@ -11,11 +11,11 @@ import org.spongepowered.asm.mixin.Mixin;
 public abstract class LanguageManagerMixin {
     @WrapMethod(method = "onResourceManagerReload", require = 0)
     private void hotwire$loadAlone(ResourceManager resources, Operation<Void> original) {
-        boolean held = OffWords.beforeGameLoad();
+        boolean locked = OffWords.lockForGameLoad();
         try {
             original.call(resources);
         } finally {
-            OffWords.afterGameLoad(held);
+            OffWords.unlockAfterGameLoad(locked);
         }
     }
 }
