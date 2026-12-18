@@ -270,6 +270,7 @@ public final class FreezeDump {
         long since = System.nanoTime();
         long gcAtFrame = countGcMillis(collectors);
         int stuck = 0;
+        StackTraceElement[] waitedAt = null;
         long[] still = null;
         try {
             while (!Thread.currentThread().isInterrupted()) {
@@ -285,15 +286,20 @@ public final class FreezeDump {
                     since = System.nanoTime();
                     gcAtFrame = gcNow;
                     stuck = 0;
+                    waitedAt = null;
                     continue;
                 }
                 if (still == null) {
                     still = takeStill(collectors);
                 }
-                String waits = findWaitOnDriver();
-                stuck = waits != null ? stuck + 1 : 0;
-                if (waits != null && stuck >= STUCK_LOOKS) {
-                    long frozen = (System.nanoTime() - since) / 1_000_000;
+
+                StackTraceElement[] waiting = findWaitOnDriver();
+                stuck = waiting != null && (waitedAt == null || Arrays.equals(waiting, waitedAt)) ? stuck + 1 : 0;
+                waitedAt = waiting;
+                long frozen = (System.nanoTime() - since) / 1_000_000;
+                String waits = waiting == null ? null : findDriverWait(waiting);
+                if (waiting != null && waits != null && stuck >= STUCK_LOOKS && frozen >= FROZEN_AFTER_MS
+                        && isStillWaiting(waiting, now)) {
                     write(logs.resolve(FILE), "The graphics driver stopped answering after a switch, and Hotwire"
                             + " ended the game to give the desktop back", frozen);
 
@@ -326,7 +332,18 @@ public final class FreezeDump {
         return false;
     }
 
-    private static @Nullable String findWaitOnDriver() {
+    private static boolean isStillWaiting(StackTraceElement[] waiting, long frames) {
+        try {
+            Thread.sleep(LOOK_EVERY_MS / 5);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+        StackTraceElement[] now = findWaitOnDriver();
+        return Games.getNow().countFrames() == frames && now != null && Arrays.equals(now, waiting);
+    }
+
+    private static StackTraceElement @Nullable [] findWaitOnDriver() {
         long ended = switchEnded;
         boolean shortlyAfter = ended != 0 && (System.nanoTime() - ended) / 1_000_000 <= AFTER_SWITCH_MS;
         if (closing || Games.getNow().isGamePaused() || !(underWay || shortlyAfter)) {
@@ -334,7 +351,8 @@ public final class FreezeDump {
         }
         for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(false, false)) {
             if (thread.getThreadName().equals(RENDER_THREAD)) {
-                return findDriverWait(thread.getStackTrace());
+                StackTraceElement[] stack = thread.getStackTrace();
+                return findDriverWait(stack) != null ? stack : null;
             }
         }
         return null;
