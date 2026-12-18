@@ -407,6 +407,22 @@ final class ElementTakes {
     private static volatile Set<String> leaving = Set.of();
 
     static Set<Object> applyPrepared(Answers prepared, Collection<String> mods, Function<Object, String> reachedFrom) {
+        return runInOneSwitch(() -> applyPreparedNow(prepared, mods, reachedFrom));
+    }
+
+    private static final ThreadLocal<@Nullable IdentityHashMap<List<?>, Boolean>> EMPTY_PLACES = new ThreadLocal<>();
+
+    static <T> T runInOneSwitch(Supplier<T> work) {
+        EMPTY_PLACES.set(new IdentityHashMap<>());
+        try {
+            return work.get();
+        } finally {
+            EMPTY_PLACES.remove();
+        }
+    }
+
+    private static Set<Object> applyPreparedNow(Answers prepared, Collection<String> mods,
+            Function<Object, String> reachedFrom) {
         leaving = Set.copyOf(mods);
         IdentityHashMap<Object, Boolean> changed = new IdentityHashMap<>();
         prepared.movedSinceLook().forEach(container -> changed.put(container, true));
@@ -562,7 +578,7 @@ final class ElementTakes {
         for (ListIterator<Object> walk = items.listIterator(index); walk.hasPrevious();) {
             index--;
             if (walk.previous() == item) {
-                boolean inPlace = hasEmptyPlace(items, index);
+                boolean inPlace = hasEmptyPlace(items);
                 Object game = Games.getNow().getTables().findGameDefault(items, index);
                 if (game != null) {
                     items.set(index, game);
@@ -598,16 +614,22 @@ final class ElementTakes {
     }
 
     private static boolean isByPlace(List<Object> items) {
-        return Games.getNow().getTables().isByPlace(items) || hasEmptyPlace(items, -1);
+        return Games.getNow().getTables().isByPlace(items) || hasEmptyPlace(items);
     }
 
-    private static boolean hasEmptyPlace(List<Object> items, int but) {
-        int index = 0;
+    private static boolean hasEmptyPlace(List<Object> items) {
+        IdentityHashMap<List<?>, Boolean> known = EMPTY_PLACES.get();
+        if (known == null) {
+            return findEmptyPlace(items);
+        }
+        return known.computeIfAbsent(items, list -> findEmptyPlace(items));
+    }
+
+    private static boolean findEmptyPlace(List<Object> items) {
         for (Object one : items) {
-            if (index != but && one == null) {
+            if (one == null) {
                 return true;
             }
-            index++;
         }
         return false;
     }
