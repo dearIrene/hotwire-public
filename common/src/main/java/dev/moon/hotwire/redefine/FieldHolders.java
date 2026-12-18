@@ -284,11 +284,34 @@ public final class FieldHolders {
         if (ADDED_BY_NAME.isEmpty()) {
             return bytes;
         }
+        Set<String> fields = new HashSet<>();
+        ADDED_BY_NAME.values().forEach(fields::addAll);
+        if (!namesAnyField(bytes, fields)) {
+            return bytes;
+        }
         Map<String, Set<String>> asked = new HashMap<>();
         Function<String, byte @Nullable []> read = classBytes;
         return ForeignFields.rewrite(bytes, owner -> asked.computeIfAbsent(owner,
                 name -> findAddedThrough(name, FieldHolders::findAddedFields, read)));
     }
+
+    static boolean namesAnyField(byte[] bytes, Set<String> fields) {
+        ClassReader reader = new ClassReader(bytes);
+        char[] text = new char[reader.getMaxStringLength()];
+        for (int item = 1; item < reader.getItemCount(); item++) {
+            int at = reader.getItem(item);
+            if (at == 0 || reader.readByte(at - 1) != FIELD_REF) {
+                continue;
+            }
+            int named = reader.getItem(reader.readUnsignedShort(at + 2));
+            if (fields.contains(reader.readUTF8(named, text) + reader.readUTF8(named + 2, text))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final int FIELD_REF = 9;
 
     private static volatile Function<String, byte @Nullable []> classBytes = name -> null;
 
