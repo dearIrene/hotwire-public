@@ -2,7 +2,7 @@
   "required": false,
   "minVersion": "0.8",
   "package": "dev.moon.hotwire.fabric.mixin",
-  "plugin": "dev.moon.hotwire.fabric.StandBackPlugin",
+  "plugin": "dev.moon.hotwire.fabric.CrashedStartsPlugin",
   "compatibilityLevel": "JAVA_21",
   "overwrites": {
     "requireAnnotations": true

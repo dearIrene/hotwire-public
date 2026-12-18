@@ -8,7 +8,7 @@ import dev.moon.hotwire.fabric.screen.WebLinks;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.modrinth.ModrinthClient;
-import dev.moon.hotwire.report.StandBack;
+import dev.moon.hotwire.report.CrashedStarts;
 import dev.moon.hotwire.store.SelfUpdate;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.pages.SettingsPage;
@@ -28,8 +28,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-final class StandBackStart {
-    private static final Logger LOGGER = LoggerFactory.getLogger(StandBackStart.class);
+final class CrashedStartsNotice {
+    private static final Logger LOGGER = LoggerFactory.getLogger(CrashedStartsNotice.class);
     private static final long ASK_EVERY_MS = 200;
 
     private static final long WAIT_AT_MOST_MS = TimeUnit.MINUTES.toMillis(15);
@@ -37,21 +37,21 @@ final class StandBackStart {
     private static volatile ModrinthClient.@Nullable Version newer;
     private static final SelfUpdate CHECK = new SelfUpdate();
 
-    private StandBackStart() {
+    private CrashedStartsNotice() {
     }
 
     static void begin() {
         LOGGER.warn("[Hotwire] Hotwire stays off in this start: the game crashed while starting with it");
         Thread.ofPlatform().name("hotwire-stand-back-update").daemon().start(() -> newer = CHECK.findNow());
-        ClientLifecycleEvents.CLIENT_STARTED.register(StandBackStart::waitForMenu);
+        ClientLifecycleEvents.CLIENT_STARTED.register(CrashedStartsNotice::waitForMenu);
     }
 
     private static void waitForMenu(Minecraft started) {
         Thread.ofPlatform().name("hotwire-stand-back").daemon().start(() -> {
             long until = System.currentTimeMillis() + WAIT_AT_MOST_MS;
             while (!told && System.currentTimeMillis() < until) {
-                if (StandBack.getTold() != StandBack.Told.NOTHING) {
-                    started.execute(StandBackStart::showWhenReady);
+                if (CrashedStarts.getTold() != CrashedStarts.Told.NOTHING) {
+                    started.execute(CrashedStartsNotice::showWhenReady);
                 }
                 try {
                     Thread.sleep(ASK_EVERY_MS);
@@ -69,7 +69,7 @@ final class StandBackStart {
             return;
         }
         told = true;
-        if (StandBack.getTold() == StandBack.Told.FOUND) {
+        if (CrashedStarts.getTold() == CrashedStarts.Told.FOUND) {
             sendOnce();
         }
         Spellings.show(new ConfirmScreen(join -> {
@@ -99,7 +99,7 @@ final class StandBackStart {
         }
         Spellings.show(new ConfirmScreen(on -> {
             if (on) {
-                StandBack.turnBackOn(FabricLoader.getInstance().getGameDir().resolve("hotwire"));
+                CrashedStarts.turnBackOn(FabricLoader.getInstance().getGameDir().resolve("hotwire"));
             }
             Spellings.show(under);
         }, Component.literal(Lang.get("hotwire.stand_back.on_title")),
@@ -140,7 +140,7 @@ final class StandBackStart {
             HotwireSettings settings = EarlyDefinitions.readSettings(loader);
             EngineStart.installTelemetry(loader, loader.getGameDir(), settings);
             LOGGER.error("[Hotwire] Hotwire stood back: the game crashed twice starting with it and started without"
-                    + " it{}", StandBack.wasRetried() ? ", after the player turned it back on once" : "");
+                    + " it{}", CrashedStarts.isRetried() ? ", after the player turned it back on once" : "");
         } catch (RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] could not tell that Hotwire stood back: {}", e.toString());
         }

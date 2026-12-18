@@ -22,10 +22,10 @@ import dev.moon.hotwire.redefine.SkippedConstructorCalls;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.report.ActionJournal;
+import dev.moon.hotwire.report.CrashedStarts;
 import dev.moon.hotwire.report.FreezeDump;
 import dev.moon.hotwire.report.GameLog;
 import dev.moon.hotwire.report.HotwireLog;
-import dev.moon.hotwire.report.StandBack;
 import dev.moon.hotwire.report.StartTimes;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.seam.SharedMod;
@@ -97,8 +97,8 @@ public final class HotwireClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         StartLoadCheck.made = true;
-        if (StandBack.isInert()) {
-            StandBackStart.begin();
+        if (CrashedStarts.isOff()) {
+            CrashedStartsNotice.begin();
             return;
         }
         if (!LaunchSupport.isFabricOwn()) {

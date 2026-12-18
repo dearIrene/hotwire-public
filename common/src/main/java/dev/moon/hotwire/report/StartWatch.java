@@ -139,7 +139,7 @@ public final class StartWatch {
 
     public static void reachMenu() {
         if (!reached) {
-            StandBack.reachMenu();
+            CrashedStarts.reachMenu();
             Runnable told = onReached;
             onReached = () -> { };
             Thread tell = new Thread(told, "hotwire-start-reached");

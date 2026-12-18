@@ -14,8 +14,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public final class StandBack {
-    private static final Logger LOGGER = LoggerFactory.getLogger(StandBack.class);
+public final class CrashedStarts {
+    private static final Logger LOGGER = LoggerFactory.getLogger(CrashedStarts.class);
     static final int CRASHES = 2;
     private static final String MARK = "starting";
     private static final String STATE = "stand-back.txt";
@@ -31,15 +31,15 @@ public final class StandBack {
     private static @Nullable Path folder;
     private static State state = State.FRESH;
     private static boolean decided;
-    private static volatile boolean inert;
+    private static volatile boolean off;
     private static volatile Told told = Told.NOTHING;
 
-    private StandBack() {
+    private CrashedStarts() {
     }
 
     public static synchronized boolean decide(Path game, Path hotwire, String version) {
         if (decided) {
-            return inert;
+            return off;
         }
         decided = true;
         try {
@@ -47,7 +47,7 @@ public final class StandBack {
             boolean left = Files.exists(mark);
             boolean crashed = left && isCrashAfter(game, Files.getLastModifiedTime(mark));
             State before = read(hotwire.resolve(STATE));
-            State now = next(before, left, crashed, version);
+            State now = findNext(before, left, crashed, version);
             if (now.mode() == Mode.TRYING && before.mode() != Mode.TRYING) {
                 deleteTree(hotwire.resolve("cache"));
             }
@@ -56,7 +56,7 @@ public final class StandBack {
             Files.writeString(mark, version, StandardCharsets.UTF_8);
             folder = hotwire;
             state = now;
-            inert = now.mode() != Mode.NORMAL;
+            off = now.mode() != Mode.NORMAL;
             if (now.mode() != before.mode() || now.crashed() != before.crashed()) {
                 LOGGER.warn("[Hotwire] the last start {}; {}", crashed ? "crashed before the menu" : "ended before"
                         + " the menu without a crash", describe(now));
@@ -64,16 +64,16 @@ public final class StandBack {
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("[Hotwire] could not read or keep how the last starts went; this one starts as ever", e);
             folder = null;
-            inert = false;
+            off = false;
         }
-        return inert;
+        return off;
     }
 
-    public static boolean isInert() {
-        return inert;
+    public static boolean isOff() {
+        return off;
     }
 
-    public static synchronized boolean wasRetried() {
+    public static synchronized boolean isRetried() {
         return state.retried();
     }
 
@@ -96,8 +96,11 @@ public final class StandBack {
             LOGGER.warn("[Hotwire] could not note that the start reached the menu", e);
         }
         state = now;
-        Told said = before.mode() == Mode.TRYING ? Told.FOUND : before.mode() == Mode.STANDING ? Told.STILL
-                : Told.NOTHING;
+        Told said = switch (before.mode()) {
+            case TRYING -> Told.FOUND;
+            case STANDING -> Told.STILL;
+            case NORMAL -> Told.NOTHING;
+        };
         told = said;
         return said;
     }
@@ -116,12 +119,12 @@ public final class StandBack {
         state = now;
     }
 
-    static State next(State before, boolean left, boolean crashed, String version) {
+    static State findNext(State before, boolean left, boolean crashed, String version) {
         return switch (before.mode()) {
             case STANDING -> version.equals(before.version()) ? before
                     : new State(Mode.NORMAL, 0, false, false, "");
 
-            case TRYING -> !left ? before : crashed ? new State(Mode.NORMAL, 0, true, before.retried(), "") : before;
+            case TRYING -> left && crashed ? new State(Mode.NORMAL, 0, true, before.retried(), "") : before;
             case NORMAL -> {
                 if (!left || !crashed || before.cleared()) {
                     yield before;
@@ -195,7 +198,7 @@ public final class StandBack {
         folder = null;
         state = State.FRESH;
         decided = false;
-        inert = false;
+        off = false;
         told = Told.NOTHING;
     }
 }
