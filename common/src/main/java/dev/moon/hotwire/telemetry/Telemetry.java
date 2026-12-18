@@ -1108,6 +1108,10 @@ public final class Telemetry {
                 quote(json, frame.getClassName());
                 json.append(",\"function\":");
                 quote(json, frame.getMethodName());
+
+                if (frame.getLineNumber() > 0) {
+                    json.append(",\"lineno\":").append(frame.getLineNumber());
+                }
                 json.append(at == 0 ? "}" : "},");
             }
             json.append(cause == 0 ? "]}}" : "]}},");
