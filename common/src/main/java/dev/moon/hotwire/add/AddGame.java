@@ -56,6 +56,10 @@ public interface AddGame {
 
     void refuseWorldsFor(String name);
 
+    default List<String> findWorldContent(List<String> ids) {
+        return List.of();
+    }
+
     ModAdder.Result addAroundReopen(Supplier<ModAdder.Result> add, boolean byPlayer,
             BiFunction<ModAdder.Result.Added, String, ModAdder.Result> takeBack);
 

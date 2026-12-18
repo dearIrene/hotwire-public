@@ -1389,8 +1389,10 @@ public final class ModAdder {
     }
 
     public Result takeBackFromWorld(Result.Added added, String why) {
+        List<String> staying = this.game.findWorldContent(added.ids());
         ModSwitcher.Result back = this.engine.takeBackFailedStart(added.ids());
-        String said = Lang.get("hotwire.reopen.add_broke_world", added.name());
+        String said = Lang.get("hotwire.reopen.add_broke_world", added.name()) + (staying.isEmpty() ? ""
+                : " " + Lang.get("hotwire.add.start_failed_entries", String.join(", ", staying)));
         IllegalStateException cause = new IllegalStateException(why);
         if (PlayerMessages.isBad(back)) {
             LOGGER.error("[Hotwire] {} could not be taken back out: {}", added.ids(),
