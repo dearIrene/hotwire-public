@@ -408,7 +408,8 @@ public final class HotwireClient implements ClientModInitializer {
 
     public static synchronized HotwireEngine getEngine() {
         HotwireEngine started = engine;
-        if (startFailed) {
+
+        if (startFailed || CrashedStartsPlugin.decideNow()) {
             throw new IllegalStateException(START_FAILED);
         }
         if (started == null) {
