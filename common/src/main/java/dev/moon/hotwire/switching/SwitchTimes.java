@@ -38,6 +38,10 @@ public final class SwitchTimes {
         }
     }
 
+    public static synchronized @Nullable Thread findRunning() {
+        return depth == 0 ? null : owner;
+    }
+
     private static final long STALL_NANOS = 10_000_000_000L;
     private static final int STALL_PRINTS = 6;
     private static final int STALL_FRAMES = 30;

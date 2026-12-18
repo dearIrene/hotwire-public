@@ -1,5 +1,6 @@
 package dev.moon.hotwire.report;
 
+import dev.moon.hotwire.switching.SwitchTimes;
 import dev.moon.hotwire.telemetry.Telemetry;
 import java.lang.management.LockInfo;
 import java.lang.management.ManagementFactory;
@@ -63,10 +64,13 @@ public final class ThreadFrames extends Throwable implements Telemetry.Grouped {
 
     public static @Nullable ThreadFrames findSwitchStanding() {
         List<StackTraceElement[]> stacks = new ArrayList<>();
+
+        Thread running = SwitchTimes.findRunning();
         Thread.getAllStackTraces().forEach((thread, stack) -> {
             if (thread.getName().equals("Render thread")) {
                 stacks.addFirst(stack);
-            } else if (thread.getName().equals("Server thread") || (thread.getName().startsWith("hotwire-")
+            } else if (thread.equals(running) || thread.getName().equals("Server thread")
+                    || (thread.getName().startsWith("hotwire-")
                     && Arrays.stream(stack).anyMatch(frame -> frame.getClassName().endsWith(".SwitchRunner")))) {
                 stacks.add(stack);
             }
