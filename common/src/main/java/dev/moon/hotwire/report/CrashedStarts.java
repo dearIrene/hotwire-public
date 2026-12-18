@@ -173,7 +173,7 @@ public final class CrashedStarts {
                     jars.add(jar.getFileName() + ":" + findSize(jar));
                 }
             } catch (IOException | RuntimeException e) {
-                return "unread";
+                jars.add("the folder could not be read: " + e.getClass().getName());
             }
         }
         Collections.sort(jars);
