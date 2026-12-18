@@ -92,10 +92,26 @@ public final class WidenerUses {
         }
     }
 
-    public record Openings(Set<String> classes, Set<String> members) {
+    public record Openings(Set<String> classes, Set<String> members, Set<String> tails) {
         public Openings {
             classes = Set.copyOf(classes);
             members = Set.copyOf(members);
+            tails = Set.copyOf(tails);
+        }
+
+        public Openings(Set<String> classes, Set<String> members) {
+            this(classes, members, findTails(members));
+        }
+
+        private static Set<String> findTails(Set<String> members) {
+            Set<String> tails = new HashSet<>();
+            for (String member : members) {
+                int dot = member.lastIndexOf('.');
+                if (dot >= 0) {
+                    tails.add(member.substring(dot));
+                }
+            }
+            return tails;
         }
 
         public static final Openings NONE = new Openings(Set.of(), Set.of());
@@ -113,8 +129,7 @@ public final class WidenerUses {
                 return true;
             }
             String inherited = "." + name + desc;
-            return !name.equals("<init>") && !isPlatform(owner)
-                    && this.members.stream().anyMatch(member -> member.endsWith(inherited));
+            return !name.equals("<init>") && !isPlatform(owner) && this.tails.contains(inherited);
         }
 
         private static boolean isPlatform(String owner) {
