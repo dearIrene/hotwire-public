@@ -33,6 +33,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
@@ -376,7 +377,8 @@ final class LoadedCheckAnswers {
 
         Stream<Class<?>> loaded = Arrays.stream(among);
 
-        List<PoolNames> read = LookWorkers.call(() -> (ElementLook.isLooking() ? loaded : loaded.parallel())
+        boolean looking = ElementLook.isLooking();
+        Supplier<List<PoolNames>> reading = () -> (looking ? loaded : loaded.parallel())
                 .peek(type -> ElementLook.stopIfAsked())
                 .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden() && !type.isArray()
                         && others.test(type))
@@ -385,7 +387,8 @@ final class LoadedCheckAnswers {
                         || !GameNames.HOTWIRE.equals(Owners.findModOf(type)))
                 .map(type -> this.readPoolNames(type, pools))
                 .filter(named -> named.asks() || named.looks() || named.listAsks() || named.listsMods())
-                .toList());
+                .toList();
+        List<PoolNames> read = looking ? reading.get() : LookWorkers.call(reading);
         Set<String> listing = new HashSet<>();
         for (PoolNames one : read) {
             String mod = one.listsMods() ? Owners.findModOf(one.type()) : null;
