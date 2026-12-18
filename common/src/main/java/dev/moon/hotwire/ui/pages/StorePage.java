@@ -305,16 +305,22 @@ public final class StorePage {
         Part.Press step = (button, modifiers) -> {
             if (button == 1) {
                 Clicks.play();
-                this.flipTagBack(tag);
-            } else {
-                this.flipTag(tag);
             }
+            this.stepTag(tag, button == 1);
         };
         int ink = chosen ? Palette.ON : Palette.TEXT;
         return Kit.row(Kit.check(() -> splitTags(this.model.getCategory()).contains(tag), () -> { }).press(step),
                 Kit.text(nameTag(tag) + (hidden ? "  ✕" : ""), hidden ? Palette.BAD : ink))
                 .gap(5).cross(Line.Cross.CENTER).pad(0, 2)
                 .press(step);
+    }
+
+    public void stepTag(String tag, boolean back) {
+        if (back) {
+            this.flipTagBack(tag);
+        } else {
+            this.flipTag(tag);
+        }
     }
 
     private void flipTagBack(String tag) {
