@@ -19,6 +19,7 @@ import java.io.UncheckedIOException;
 import java.lang.management.ManagementFactory;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
+import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,6 +28,7 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -641,8 +643,8 @@ public final class GameReports {
         Path marker = game.resolve("hotwire").resolve("last-session.txt");
         Optional<Path> crash = Optional.empty();
         try {
-            if (Files.isRegularFile(marker)) {
-                Instant last = Instant.parse(Files.readString(marker).strip());
+            Instant last = Files.isRegularFile(marker) ? readStart(marker) : null;
+            if (last != null) {
                 this.lastSessionStart = last;
                 Set<String> reported = readReported(game);
                 List<Path> found = new ArrayList<>(listWrittenAfter(game.resolve("crash-reports"), ".txt", last));
@@ -679,6 +681,15 @@ public final class GameReports {
             LOGGER.warn("[Hotwire] the last session's start could not be read or kept", e);
         }
         return crash;
+    }
+
+    static @Nullable Instant readStart(Path marker) throws IOException {
+        try {
+            return Instant.parse(Files.readString(marker).strip());
+        } catch (DateTimeParseException | MalformedInputException e) {
+            LOGGER.info("[Hotwire] the last session's start could not be read, so it is left out: {}", e.toString());
+            return null;
+        }
     }
 
     Optional<Path> findLastSessionCrashFile() {
