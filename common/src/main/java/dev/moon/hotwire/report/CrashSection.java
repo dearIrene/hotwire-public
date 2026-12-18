@@ -14,6 +14,7 @@ public record CrashSection(List<Detail> details) {
     public static final String TITLE = "Hotwire";
     private static final String OWN_PACKAGE = "dev.moon.hotwire.";
     private static final String OUT_OF_MEMORY = OutOfMemoryError.class.getName();
+    private static final String STACK_SPACE = "Out of stack space.";
 
     private static final List<String> LOAD_FAILURES = List.of("ClassFormatError", "VerifyError",
             "BootstrapMethodError");
@@ -181,7 +182,8 @@ public record CrashSection(List<Detail> details) {
                     + " without the mod, or with another version of it, " + LEFT_OUT + ".");
         }
 
-        if (own.isEmpty() && mixin == null && messages.stream().anyMatch(one -> one.startsWith(OUT_OF_MEMORY))) {
+        if (own.isEmpty() && mixin == null && messages.stream().anyMatch(one -> one.startsWith(OUT_OF_MEMORY)
+                && !one.endsWith(STACK_SPACE))) {
             return new Detail("This crash", QUESTION + "UNKNOWN. The game ran out of memory, and the trace"
                     + " shows only where, not what filled it. To tell: play the same way without switching; still"
                     + " runs out, not Hotwire's; does not, send the newest report under hotwire/reports.");
