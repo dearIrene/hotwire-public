@@ -237,22 +237,34 @@ public final class StoreModel implements AutoCloseable {
         this.cards = List.of();
         this.total = 0;
         this.loading = true;
+
         this.worker.execute(() -> {
-            List<Card> found;
-            try {
-                found = this.packs.listLocal(kind, updates).stream()
-                        .filter(card -> card.hit().title().toLowerCase(Locale.ROOT).contains(words)).toList();
-            } catch (RuntimeException e) {
-                LOGGER.info("[Hotwire] the store could not list the {} folder: {}", kind, e.toString());
-                found = List.of();
-            }
-            if (ticket == this.asked.get()) {
-                this.cards = found;
-                this.total = found.size();
-                this.loading = false;
-                this.onChanged.run();
+            this.showLocal(ticket, kind, words, false);
+            if (updates) {
+                this.showLocal(ticket, kind, words, true);
             }
         });
+    }
+
+    private void showLocal(int ticket, ModrinthClient.Kind kind, String words, boolean updates) {
+        List<Card> found;
+        try {
+            found = this.packs.listLocal(kind, updates).stream()
+                    .filter(card -> card.hit().title().toLowerCase(Locale.ROOT).contains(words)).toList();
+        } catch (RuntimeException e) {
+            LOGGER.info("[Hotwire] the store could not list the {} folder: {}", kind, e.toString());
+
+            if (updates) {
+                return;
+            }
+            found = List.of();
+        }
+        if (ticket == this.asked.get()) {
+            this.cards = found;
+            this.total = found.size();
+            this.loading = false;
+            this.onChanged.run();
+        }
     }
 
     public PackState findPackState(String projectId) {

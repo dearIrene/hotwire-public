@@ -93,6 +93,7 @@ public final class StorePage {
     private final Line top;
 
     private final Push localPush;
+    private final Push filtersPush;
     private String localLabel = "";
     private @Nullable String versionsOf;
     private String versionsTitle = "";
@@ -180,8 +181,9 @@ public final class StorePage {
         this.side.open(false);
 
         this.localPush = Kit.push(Lang.get("hotwire.store.local"), () -> model.setLocal(!model.isLocal()));
+        this.filtersPush = Kit.push(Lang.get("hotwire.store.filters"), this::flipSidebar);
         this.top = Kit.row(Kit.balanced(Kit.row(Kit.text(Lang.get("hotwire.screen.store")).big().spare(),
-                        Kit.push(Lang.get("hotwire.store.filters"), this::flipSidebar), this.localPush,
+                        this.filtersPush, this.localPush,
                         Kit.space()).gap(8),
                 Kit.fit(this.search).width(80).height(20).most(160),
                 Kit.row(Kit.space(), tools, this.order).gap(4), 4).grow(1), new Part().width(Scroll.GUTTER));
@@ -502,6 +504,9 @@ public final class StorePage {
         }
         boolean local = this.model.isLocal();
         this.localPush.show(this.model.canShowLocal());
+
+        this.filtersPush.show(!local);
+        this.order.show(!local);
         String label = Lang.get(local ? "hotwire.store.local_back" : "hotwire.store.local");
         if (!label.equals(this.localLabel)) {
             this.localLabel = label;

@@ -58,6 +58,8 @@ public final class PackFolders implements StoreModel.Packs {
     private final Set<Path> read = ConcurrentHashMap.newKeySet();
     private final Set<String> downloading = ConcurrentHashMap.newKeySet();
 
+    private final Map<String, Optional<ModrinthClient.Version>> newerByStamp = new ConcurrentHashMap<>();
+
     public PackFolders(ModrinthClient client, Downloads downloads, BiConsumer<String, Boolean> say) {
         this.client = client;
         this.downloads = downloads;
@@ -226,6 +228,37 @@ public final class PackFolders implements StoreModel.Packs {
     }
 
     private Map<String, ModrinthClient.Version> findNewer(ModrinthClient.Kind kind, Map<String, Path> zips) {
+        Map<String, String> stamps = new LinkedHashMap<>();
+        Map<String, Path> unasked = new LinkedHashMap<>();
+        zips.forEach((name, zip) -> {
+            String stamp = findStamp(name, zip);
+            stamps.put(name, stamp);
+            if (!this.newerByStamp.containsKey(stamp)) {
+                unasked.put(name, zip);
+            }
+        });
+        if (!unasked.isEmpty()) {
+            Map<String, ModrinthClient.Version> found = this.askNewer(kind, unasked);
+            if (found != null) {
+                unasked.keySet().forEach(name -> this.newerByStamp.put(stamps.get(name),
+                        Optional.ofNullable(found.get(name))));
+            }
+        }
+        Map<String, ModrinthClient.Version> out = new LinkedHashMap<>();
+        stamps.forEach((name, stamp) -> this.newerByStamp.getOrDefault(stamp, Optional.empty())
+                .ifPresent(version -> out.put(name, version)));
+        return out;
+    }
+
+    private static String findStamp(String name, Path zip) {
+        try {
+            return name + "|" + Files.size(zip) + "|" + Files.getLastModifiedTime(zip).toMillis();
+        } catch (IOException e) {
+            return name;
+        }
+    }
+
+    private @Nullable Map<String, ModrinthClient.Version> askNewer(ModrinthClient.Kind kind, Map<String, Path> zips) {
         try {
             Map<String, String> hashes = FileHashes.findSha512ByName(zips);
             Map<String, ModrinthClient.Version> known = this.client.findByHashes(hashes);
@@ -248,7 +281,7 @@ public final class PackFolders implements StoreModel.Packs {
             return out;
         } catch (IOException | RuntimeException e) {
             LOGGER.info("[Hotwire] the store could not ask for newer {}: {}", kind, e.toString());
-            return Map.of();
+            return null;
         }
     }
 
