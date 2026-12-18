@@ -15,7 +15,7 @@ import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.fabric.registration.EntityAttachments;
 import dev.moon.hotwire.fabric.registration.EventShape;
 import dev.moon.hotwire.fabric.registration.OffModClose;
-import dev.moon.hotwire.fabric.report.GuiCensus;
+import dev.moon.hotwire.fabric.screen.GuiCensus;
 import dev.moon.hotwire.fabric.screen.ScreenPreloader;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.redefine.FieldHolders;
