@@ -36,12 +36,14 @@ public final class WorldCloseNotice {
         HotwireEngine engine = HotwireClient.findEngine();
 
         long since = ActionJournal.get().countSecondsSinceChange();
-        if (UnclosedGame.isKept() && (ActionJournal.get().isChangeUnderWay() || (since >= 0 && since < 120))) {
+        boolean isNearChange = ActionJournal.get().isChangeUnderWay() || (since >= 0 && since < 120);
+        if (UnclosedGame.isKept() && isNearChange) {
             LOGGER.warn("[Hotwire] the world closed with an error: {}", reason);
         } else {
             LOGGER.info("[Hotwire] the world closed with an error: {}", reason);
         }
-        if (engine == null) {
+
+        if (engine == null || !isNearChange) {
             return;
         }
         engine.getTasks().submit("report of a world that closed with an error",
