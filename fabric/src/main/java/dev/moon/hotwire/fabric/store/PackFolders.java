@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.store;
 
+import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.engine.JarBin;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.jar.FileHashes;
@@ -13,7 +14,6 @@ import dev.moon.hotwire.ui.Lang;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -391,14 +391,14 @@ public final class PackFolders implements StoreModel.Packs {
                     if (Files.isDirectory(from)) {
                         Files.createDirectories(to);
                     } else {
-                        Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING);
+                        AtomicFiles.copy(from, to);
                     }
                 }
             }
         } else {
-            Files.copy(file, part, StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.copy(file, part);
         }
-        Files.move(part, into, StandardCopyOption.ATOMIC_MOVE);
+        AtomicFiles.rename(part, into);
         return true;
     }
 
