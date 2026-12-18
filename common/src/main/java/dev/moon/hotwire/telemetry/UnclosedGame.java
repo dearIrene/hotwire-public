@@ -38,7 +38,7 @@ public final class UnclosedGame {
                 Left left = readLeftBehind(kept.toAbsolutePath().getParent().getParent(),
                         Files.getLastModifiedTime(kept).toMillis());
                 Files.delete(kept);
-                if (!event.isBlank()) {
+                if (!event.isBlank() && !isAskedCrash(left)) {
                     String said = ENDED.substring(0, ENDED.length() - 2) + " (" + left.how() + "),";
                     to.accept(addLines(left.how().isEmpty() ? event.strip() : event.strip().replace(ENDED, said),
                             left.lines()));
@@ -51,6 +51,10 @@ public final class UnclosedGame {
     }
 
     record Left(String how, java.util.List<String> lines) {
+    }
+
+    static boolean isAskedCrash(Left left) {
+        return !left.lines().isEmpty() && left.lines().get(0).contains("Manually triggered debug crash");
     }
 
     static String findLeftBehind(Path gameDir, long since) {
