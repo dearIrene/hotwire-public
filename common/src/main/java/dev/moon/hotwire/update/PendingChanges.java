@@ -113,26 +113,37 @@ public final class PendingChanges {
         this.folders.swapperFiles().forEach(file -> swapping.add(file.toAbsolutePath()));
         unwanted.addAll(findUnwanted(this.folders.swapper(), swapping));
 
-        CompletableFuture<Void> deleted = CompletableFuture.runAsync(() -> unwanted.forEach(file -> {
+        unwanted.addAll(findTrimmed(this.queue, this.folders.replaced(), keepOld ? OLD_VERSIONS : 0));
+
+        unwanted.addAll(findUnwanted(this.folders.replaced(), this.findNamed()));
+
+        return CompletableFuture.runAsync(() -> unwanted.forEach(file -> {
             try {
-                if (Files.isDirectory(file) || Files.getLastModifiedTime(file).toMillis() <= listed) {
+                Path whole = file.toAbsolutePath();
+                if (Files.isDirectory(file) ? this.findNamed().stream().noneMatch(named -> named.startsWith(whole))
+                        : Files.getLastModifiedTime(file).toMillis() <= listed
+                        && !this.findNamed().contains(whole)) {
                     tryDelete(file);
                 }
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
             }
         }), work -> {
             Thread deleting = new Thread(work, "hotwire-clean-updates");
             deleting.setDaemon(true);
             deleting.start();
         });
-        trimReplaced(this.queue, this.folders.replaced(), keepOld ? OLD_VERSIONS : 0);
+    }
 
-        Set<Path> recorded = new HashSet<>();
-        for (UpdateQueue.ReplacedJar record : this.queue.getReplaced()) {
-            recorded.add(this.folders.replaced().resolve(record.file()).toAbsolutePath());
+    private Set<Path> findNamed() {
+        Set<Path> named = new HashSet<>();
+        for (UpdateQueue.Entry entry : this.queue.getEntries()) {
+            named.add(Path.of(entry.stagedJar()).toAbsolutePath());
         }
-        clean(this.folders.replaced(), recorded);
-        return deleted;
+        for (UpdateQueue.ReplacedJar record : this.queue.getReplaced()) {
+            named.add(this.folders.replaced().resolve(record.file()).toAbsolutePath());
+        }
+        this.folders.swapperFiles().forEach(file -> named.add(file.toAbsolutePath()));
+        return named;
     }
 
     public long measureReplaced() {
@@ -181,8 +192,15 @@ public final class PendingChanges {
     }
 
     static void trimReplaced(UpdateQueue queue, Path replaced, int kept) throws IOException {
+        for (Path file : findTrimmed(queue, replaced, kept)) {
+            Files.deleteIfExists(file);
+        }
+    }
+
+    static List<Path> findTrimmed(UpdateQueue queue, Path replaced, int kept) throws IOException {
+        List<Path> gone = new ArrayList<>();
         if (queue.isUnread()) {
-            return;
+            return gone;
         }
         List<UpdateQueue.ReplacedJar> records = queue.getReplaced();
 
@@ -201,7 +219,7 @@ public final class PendingChanges {
             if ((seen <= kept || needed.contains(record.file())) && Files.exists(file)) {
                 retained.add(0, record);
             } else {
-                Files.deleteIfExists(file);
+                gone.add(file);
             }
         }
         long total = 0;
@@ -215,9 +233,10 @@ public final class PendingChanges {
             retained.remove(oldest);
             Path file = replaced.resolve(oldest.file());
             total -= file.toFile().length();
-            Files.deleteIfExists(file);
+            gone.add(file);
         }
         queue.replaceReplaced(retained);
+        return gone;
     }
 
     private Map<String, UpdateQueue.ReplacedJar> findNewestReplaced() {
