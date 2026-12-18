@@ -276,7 +276,7 @@ public final class FreezeDump {
                 Thread.sleep(LOOK_EVERY_MS);
                 long now = Games.getNow().countFrames();
 
-                if (now != frames || !StartWatch.isReached()) {
+                if (now != frames || !StartWatch.isReached() || isResting()) {
                     Telemetry.noteDrawn();
                     long gcNow = countGcMillis(collectors);
                     endFreeze((System.nanoTime() - since) / 1_000_000, gcNow - gcAtFrame, still);
@@ -314,6 +314,16 @@ public final class FreezeDump {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    private static boolean isResting() {
+        for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(false, false)) {
+            if (thread.getThreadName().equals(RENDER_THREAD)) {
+                return Arrays.stream(thread.getStackTrace())
+                        .anyMatch(frame -> frame.getMethodName().equals("limitDisplayFPS"));
+            }
+        }
+        return false;
     }
 
     private static @Nullable String findWaitOnDriver() {
