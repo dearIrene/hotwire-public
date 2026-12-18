@@ -7,6 +7,8 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -26,8 +28,8 @@ public final class CrashedStarts {
 
     enum Mode { NORMAL, TRYING, STANDING }
 
-    record State(Mode mode, int crashed, boolean cleared, boolean retried, String version) {
-        static final State FRESH = new State(Mode.NORMAL, 0, false, false, "");
+    record State(Mode mode, int crashed, boolean cleared, boolean retried, String version, String mods) {
+        static final State FRESH = new State(Mode.NORMAL, 0, false, false, "", "");
     }
 
     public enum Told { NOTHING, FOUND, STILL }
@@ -42,7 +44,8 @@ public final class CrashedStarts {
     private CrashedStarts() {
     }
 
-    public static synchronized boolean decide(Path game, Path hotwire, String version, Supplier<Path> cache) {
+    public static synchronized boolean decide(Path game, Path hotwire, Path mods, String version,
+            Supplier<Path> cache) {
         if (decided) {
             return off;
         }
@@ -54,7 +57,7 @@ public final class CrashedStarts {
             boolean crashed = crash != null;
             evidence = crash;
             State before = read(hotwire.resolve(STATE));
-            State now = findNext(before, left, crashed, version);
+            State now = findNext(before, left, crashed, version, findMods(mods));
             if (now.mode() == Mode.TRYING && before.mode() != Mode.TRYING) {
                 try {
                     deleteTree(cache.get());
@@ -96,9 +99,9 @@ public final class CrashedStarts {
         folder = null;
         State before = state;
         State now = switch (before.mode()) {
-            case TRYING -> new State(Mode.STANDING, 0, false, before.retried(), before.version());
+            case TRYING -> new State(Mode.STANDING, 0, false, before.retried(), before.version(), before.mods());
             case STANDING -> before;
-            case NORMAL -> new State(Mode.NORMAL, 0, false, before.retried(), before.version());
+            case NORMAL -> new State(Mode.NORMAL, 0, false, before.retried(), before.version(), before.mods());
         };
         try {
             write(at.resolve(STATE), now);
@@ -121,7 +124,7 @@ public final class CrashedStarts {
     }
 
     public static synchronized void turnBackOn(Path hotwire) {
-        State now = new State(Mode.NORMAL, 0, false, true, "");
+        State now = new State(Mode.NORMAL, 0, false, true, "", "");
         try {
             write(hotwire.resolve(STATE), now);
         } catch (IOException e) {
@@ -130,21 +133,38 @@ public final class CrashedStarts {
         state = now;
     }
 
-    static State findNext(State before, boolean left, boolean crashed, String version) {
+    static State findNext(State before, boolean left, boolean crashed, String version, String mods) {
+        if (before.mode() != Mode.STANDING && !mods.equals(before.mods())) {
+            return new State(Mode.NORMAL, 0, false, before.retried(), "", mods);
+        }
         return switch (before.mode()) {
             case STANDING -> version.equals(before.version()) ? before
-                    : new State(Mode.NORMAL, 0, false, false, "");
+                    : new State(Mode.NORMAL, 0, false, false, "", mods);
 
-            case TRYING -> left && crashed ? new State(Mode.NORMAL, 0, true, before.retried(), "") : before;
+            case TRYING -> left && crashed ? new State(Mode.NORMAL, 0, true, before.retried(), "", mods) : before;
             case NORMAL -> {
                 if (!left || !crashed || before.cleared()) {
                     yield before;
                 }
                 int count = before.crashed() + 1;
-                yield count >= CRASHES ? new State(Mode.TRYING, count, false, before.retried(), version)
-                        : new State(Mode.NORMAL, count, false, before.retried(), before.version());
+                yield count >= CRASHES ? new State(Mode.TRYING, count, false, before.retried(), version, mods)
+                        : new State(Mode.NORMAL, count, false, before.retried(), before.version(), mods);
             }
         };
+    }
+
+    static String findMods(Path mods) throws IOException {
+        if (!Files.isDirectory(mods)) {
+            return "none";
+        }
+        List<String> jars = new ArrayList<>();
+        try (DirectoryStream<Path> all = Files.newDirectoryStream(mods, "*.jar")) {
+            for (Path jar : all) {
+                jars.add(jar.getFileName() + ":" + Files.size(jar));
+            }
+        }
+        Collections.sort(jars);
+        return Integer.toHexString(String.join("/", jars).hashCode());
     }
 
     static @Nullable Path findCrashAfter(Path game, FileTime mark) throws IOException {
@@ -195,17 +215,19 @@ public final class CrashedStarts {
             if (!Files.exists(file)) {
                 return State.FRESH;
             }
-            String[] parts = Files.readString(file, StandardCharsets.UTF_8).strip().split(" ", 5);
+            String[] parts = Files.readString(file, StandardCharsets.UTF_8).strip().split(" ", 6);
             return new State(Mode.valueOf(parts[0].toUpperCase(Locale.ROOT)), Integer.parseInt(parts[1]),
-                    Boolean.parseBoolean(parts[2]), Boolean.parseBoolean(parts[3]), parts.length > 4 ? parts[4] : "");
+                    Boolean.parseBoolean(parts[2]), Boolean.parseBoolean(parts[3]), parts.length > 5 ? parts[5] : "",
+                    parts.length > 4 ? parts[4] : "");
         } catch (IOException | RuntimeException e) {
             return State.FRESH;
         }
     }
 
     private static void write(Path file, State now) throws IOException {
-        Files.writeString(file, now.mode().name().toLowerCase(Locale.ROOT) + " " + now.crashed() + " "
-                + now.cleared() + " " + now.retried() + " " + now.version(), StandardCharsets.UTF_8);
+        Files.writeString(file, String.join(" ", now.mode().name().toLowerCase(Locale.ROOT),
+                String.valueOf(now.crashed()), String.valueOf(now.cleared()), String.valueOf(now.retried()), now.mods(),
+                now.version()), StandardCharsets.UTF_8);
     }
 
     private static String describe(State now) {

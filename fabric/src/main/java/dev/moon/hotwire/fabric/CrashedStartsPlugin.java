@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.engine.CacheLimit;
+import dev.moon.hotwire.engine.ModsFolder;
 import dev.moon.hotwire.report.CrashedStarts;
 import java.nio.file.Path;
 import java.util.List;
@@ -29,7 +30,8 @@ public final class CrashedStartsPlugin implements IMixinConfigPlugin {
             Path game = loader.getGameDir();
             String version = loader.getModContainer("hotwire")
                     .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
-            return CrashedStarts.decide(game, game.resolve("hotwire"), version, CacheLimit::findCacheFolder);
+            return CrashedStarts.decide(game, game.resolve("hotwire"), ModsFolder.find(loader), version,
+                    CacheLimit::findCacheFolder);
         } catch (RuntimeException | LinkageError e) {
             return false;
         }
