@@ -161,6 +161,8 @@ public final class Telemetry {
     private static final Set<String> CHANGED = ConcurrentHashMap.newKeySet();
     private static final Set<String> CHANGES = Set.of("add", "off", "on");
 
+    private static final Set<String> WATCHED = Set.of("freeze", "halt");
+
     private static volatile Function<String, @Nullable Class<?>> loadedClasses = name -> null;
 
     private static volatile Function<Class<?>, byte @Nullable []> runningBytes = type -> null;
@@ -247,7 +249,11 @@ public final class Telemetry {
             }
             DONE.addLast(line);
         }
-        UnclosedGame.begin();
+        if (WATCHED.contains(kind)) {
+            UnclosedGame.touch();
+        } else {
+            UnclosedGame.begin();
+        }
     }
 
     private static final ThreadLocal<Boolean> UNSENT = ThreadLocal.withInitial(() -> false);
