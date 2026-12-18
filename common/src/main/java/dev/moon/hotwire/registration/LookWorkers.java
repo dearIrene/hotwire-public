@@ -6,6 +6,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.ForkJoinWorkerThread;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
@@ -32,6 +33,11 @@ public final class LookWorkers {
             return;
         }
         pool.submit(() -> IntStream.range(0, count).parallel().forEach(body)).join();
+    }
+
+    public static <T> T call(Supplier<T> work) {
+        ForkJoinPool pool = POOL;
+        return pool == null ? work.get() : pool.submit(work::get).join();
     }
 
     public static boolean isPlain(Class<?> type) {

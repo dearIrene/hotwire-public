@@ -376,7 +376,7 @@ final class LoadedCheckAnswers {
 
         Stream<Class<?>> loaded = Arrays.stream(among);
 
-        List<PoolNames> read = (ElementLook.isLooking() ? loaded : loaded.parallel())
+        List<PoolNames> read = LookWorkers.call(() -> (ElementLook.isLooking() ? loaded : loaded.parallel())
                 .peek(type -> ElementLook.stopIfAsked())
                 .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden() && !type.isArray()
                         && others.test(type))
@@ -385,7 +385,7 @@ final class LoadedCheckAnswers {
                         || !GameNames.HOTWIRE.equals(Owners.findModOf(type)))
                 .map(type -> this.readPoolNames(type, pools))
                 .filter(named -> named.asks() || named.looks() || named.listAsks() || named.listsMods())
-                .toList();
+                .toList());
         Set<String> listing = new HashSet<>();
         for (PoolNames one : read) {
             String mod = one.listsMods() ? Owners.findModOf(one.type()) : null;
