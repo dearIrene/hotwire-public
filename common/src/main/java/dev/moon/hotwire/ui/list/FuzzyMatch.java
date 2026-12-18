@@ -44,6 +44,10 @@ final class FuzzyMatch {
         if (name.contains(query)) {
             return 100;
         }
+
+        if (query.length() > 2 * name.length()) {
+            return 0;
+        }
         if (query.length() > name.length()) {
             return ratio(query, name);
         }
