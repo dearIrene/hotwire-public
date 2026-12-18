@@ -64,6 +64,7 @@
     "core.client.SimpleReloadInstanceAccessor",
     "core.blaze3d.platform.FramerateLimitTrackerMixin",
     "core.blaze3d.systems.CommandEncoderAccessor",
+    "core.blaze3d.systems.GpuSurfaceAccessor",
     "core.blaze3d.opengl.GlCommandEncoderAccessor",
     "core.blaze3d.opengl.GlBufferMixin",
     "core.blaze3d.opengl.BufferStorageMixin",
