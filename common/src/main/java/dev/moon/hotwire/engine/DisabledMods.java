@@ -8,6 +8,7 @@ import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.report.GameLog;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.switching.ModSwitcher;
+import dev.moon.hotwire.switching.ServerRules;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.update.OwnedFiles;
 import dev.moon.hotwire.update.PendingChange;
@@ -240,9 +241,13 @@ public final class DisabledMods {
     }
 
     public void disableAfter(ModSwitcher.Result result) {
-        if (result instanceof ModSwitcher.Result.Done done) {
+        if (result instanceof ModSwitcher.Result.Done done && !isServers(done.plan().order())) {
             this.keepOff(done.plan().order());
         }
+    }
+
+    static boolean isServers(List<String> off) {
+        return off.stream().anyMatch(ServerRules::isHeld);
     }
 
     public void keepOff(List<String> off) {
