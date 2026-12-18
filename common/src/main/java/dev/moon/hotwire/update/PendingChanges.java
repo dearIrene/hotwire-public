@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,7 +94,7 @@ public final class PendingChanges {
         }
     }
 
-    public void cleanAtStart(Path downloads, Path added, boolean keepOld) throws IOException {
+    public CompletableFuture<Void> cleanAtStart(Path downloads, Path added, boolean keepOld) throws IOException {
         Set<Path> wanted = new HashSet<>();
         for (UpdateQueue.Entry entry : this.queue.getEntries()) {
             wanted.add(Path.of(entry.stagedJar()).toAbsolutePath());
@@ -101,14 +102,29 @@ public final class PendingChanges {
 
         if (this.queue.isUnread()) {
             LOGGER.warn("[Hotwire] updates.json could not be read; nothing is cleaned at this start");
-            return;
+            return CompletableFuture.completedFuture(null);
         }
-        clean(this.folders.staging(), wanted);
-        clean(downloads, wanted);
-        clean(added, wanted);
+
+        long listed = System.currentTimeMillis();
+        List<Path> unwanted = new ArrayList<>(findUnwanted(this.folders.staging(), wanted));
+        unwanted.addAll(findUnwanted(downloads, wanted));
+        unwanted.addAll(findUnwanted(added, wanted));
         Set<Path> swapping = new HashSet<>();
         this.folders.swapperFiles().forEach(file -> swapping.add(file.toAbsolutePath()));
-        clean(this.folders.swapper(), swapping);
+        unwanted.addAll(findUnwanted(this.folders.swapper(), swapping));
+
+        CompletableFuture<Void> deleted = CompletableFuture.runAsync(() -> unwanted.forEach(file -> {
+            try {
+                if (Files.isDirectory(file) || Files.getLastModifiedTime(file).toMillis() <= listed) {
+                    tryDelete(file);
+                }
+            } catch (IOException e) {
+            }
+        }), work -> {
+            Thread deleting = new Thread(work, "hotwire-clean-updates");
+            deleting.setDaemon(true);
+            deleting.start();
+        });
         trimReplaced(this.queue, this.folders.replaced(), keepOld ? OLD_VERSIONS : 0);
 
         Set<Path> recorded = new HashSet<>();
@@ -116,6 +132,7 @@ public final class PendingChanges {
             recorded.add(this.folders.replaced().resolve(record.file()).toAbsolutePath());
         }
         clean(this.folders.replaced(), recorded);
+        return deleted;
     }
 
     public long measureReplaced() {
@@ -136,21 +153,20 @@ public final class PendingChanges {
     }
 
     static void clean(Path folder, Set<Path> wanted) {
+        findUnwanted(folder, wanted).forEach(PendingChanges::tryDelete);
+    }
+
+    static List<Path> findUnwanted(Path folder, Set<Path> wanted) {
         if (!Files.isDirectory(folder)) {
-            return;
+            return List.of();
         }
-        List<Path> inside;
         try (Stream<Path> walked = Files.walk(folder)) {
-            inside = walked.filter(file -> !file.equals(folder)).sorted(Comparator.reverseOrder()).toList();
+            return walked.filter(file -> !file.equals(folder)).sorted(Comparator.reverseOrder())
+                    .filter(file -> wanted.stream().noneMatch(jar -> jar.startsWith(file.toAbsolutePath())))
+                    .toList();
         } catch (IOException | UncheckedIOException e) {
             LOGGER.warn("[Hotwire] {} could not be listed, so nothing in it was deleted: {}", folder, e.toString());
-            return;
-        }
-        for (Path file : inside) {
-            Path whole = file.toAbsolutePath();
-            if (wanted.stream().noneMatch(jar -> jar.startsWith(whole))) {
-                tryDelete(file);
-            }
+            return List.of();
         }
     }
 

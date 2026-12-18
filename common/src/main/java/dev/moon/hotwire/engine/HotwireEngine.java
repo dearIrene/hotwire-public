@@ -254,6 +254,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         Notices.show(Notice.ofBad(Lang.get("hotwire.swap.failed_title"), what));
     }
 
+    @SuppressWarnings("FutureReturnValueIgnored")
     public void cleanUpdateFolders() {
         try {
             Path hotwire = FabricLoader.getInstance().getGameDir().resolve("hotwire");
