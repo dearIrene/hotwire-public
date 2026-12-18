@@ -1,6 +1,7 @@
 package dev.moon.hotwire.telemetry;
 
 import dev.moon.hotwire.config.AtomicFiles;
+import dev.moon.hotwire.report.NativeCrash;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -65,7 +66,8 @@ public final class UnclosedGame {
                 if (name.startsWith("hs_err_pid") && name.endsWith(".log") && isNewer(one, since)) {
                     java.util.List<String> read = Files.readAllLines(one, StandardCharsets.ISO_8859_1);
                     nativeIn = findProblematicLibrary(read);
-                    lines = readNativeDeath(read);
+                    lines = new java.util.ArrayList<>(readNativeDeath(read));
+                    lines.add(describeChange(NativeCrash.read(String.join("\n", read))));
                 }
             }
         } catch (IOException | RuntimeException e) {
@@ -83,6 +85,13 @@ public final class UnclosedGame {
         } catch (IOException | RuntimeException e) {
         }
         return new Left("", java.util.List.of());
+    }
+
+    static String describeChange(NativeCrash crash) {
+        return "redefining " + crash.redefining() + ", " + (crash.sinceChange().isPresent()
+                ? String.format(java.util.Locale.ROOT, "%.1f s after the last redefined class",
+                        crash.sinceChange().getAsDouble())
+                : "no redefined class among the JVM's last records");
     }
 
     private static final int FRAMES = 14;
@@ -108,6 +117,8 @@ public final class UnclosedGame {
                         && !file.get(frame).isBlank(); frame++) {
                     keep(out, file.get(frame));
                 }
+            } else if (line.startsWith("Time:") && line.contains("elapsed time:")) {
+                keep(out, line.substring(line.indexOf("elapsed time:")).replaceAll(" \\(.*", ""));
             } else if (line.startsWith("---------------  P R O C E S S")) {
                 break;
             }
