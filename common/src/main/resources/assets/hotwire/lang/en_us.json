@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "The game crashed twice while starting, then started fine without Hotwire, so Hotwire stays off. Please tell us as fast as you can.",
   "hotwire.stand_back.newer_title": "Hotwire %s is out",
   "hotwire.stand_back.newer_body": "It may fix this. It goes in as the game closes, and Hotwire comes back on with it.",
+  "hotwire.stand_back.update_failed": "Hotwire's update could not be fetched (%s).",
   "hotwire.stand_back.update": "Update Hotwire",
   "hotwire.stand_back.on_title": "Turn Hotwire back on?",
   "hotwire.stand_back.on_body": "It stays off until a newer Hotwire is out. Turned back on, it starts with the game next time.",

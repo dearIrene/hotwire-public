@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "A játék kétszer összeomlott indításkor, Hotwire nélkül viszont rendben elindult, ezért a Hotwire kikapcsolva marad. Kérjük, szólj nekünk minél hamarabb.",
   "hotwire.stand_back.newer_title": "Megjelent a Hotwire %s",
   "hotwire.stand_back.newer_body": "Lehet, hogy ez megoldja. A játék bezárásakor kerül be, és vele a Hotwire újra bekapcsol.",
+  "hotwire.stand_back.update_failed": "A Hotwire frissítését nem sikerült letölteni (%s).",
   "hotwire.stand_back.update": "Hotwire frissítése",
   "hotwire.stand_back.on_title": "Bekapcsolod újra a Hotwire-t?",
   "hotwire.stand_back.on_body": "Kikapcsolva marad, amíg nem jelenik meg újabb Hotwire. Ha újra bekapcsolod, legközelebb a játékkal együtt indul.",

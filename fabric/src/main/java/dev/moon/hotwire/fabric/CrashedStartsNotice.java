@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.add.AddSupport;
+import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.config.HotwireSettings;
 import dev.moon.hotwire.engine.InstanceFolder;
 import dev.moon.hotwire.engine.ModsFolder;
@@ -20,8 +21,13 @@ import dev.moon.hotwire.update.UpdateQueue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Deque;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -44,6 +50,9 @@ final class CrashedStartsNotice {
     private static final long BEGAN = System.nanoTime();
     private static volatile ModrinthClient.@Nullable Version newer;
     private static final SelfUpdate CHECK = new SelfUpdate();
+
+    private static final Deque<String> ANSWERS = new ArrayDeque<>(Arrays.stream(Flags.STAND_BACK_ANSWERS.split(","))
+            .filter(word -> !word.isBlank()).toList());
 
     private CrashedStartsNotice() {
     }
@@ -92,15 +101,24 @@ final class CrashedStartsNotice {
         if (CrashedStarts.getTold() == CrashedStarts.Told.FOUND) {
             sendOnce();
         }
-        Spellings.show(new ConfirmScreen(join -> {
+        ask(join -> {
             if (join) {
                 WebLinks.open(SettingsPage.DISCORD);
             }
             offerAWayBack(under);
-        }, Component.literal(Lang.get("hotwire.stand_back.title")),
-                Component.literal(Lang.get("hotwire.stand_back.body") + findReport()),
-                Component.literal(Lang.get("hotwire.lost_hooks.join")),
-                Component.literal(Lang.get("hotwire.lost_hooks.close"))));
+        }, Lang.get("hotwire.stand_back.title"), Lang.get("hotwire.stand_back.body") + findReport(),
+                Lang.get("hotwire.lost_hooks.join"), Lang.get("hotwire.lost_hooks.close"));
+    }
+
+    private static void ask(Consumer<Boolean> answered, String title, String body, String yes, String no) {
+        String next = ANSWERS.poll();
+        if (next != null) {
+            LOGGER.info("[Hotwire] stand-back test answers {} to: {}", next, title);
+            answered.accept(next.equals("yes"));
+            return;
+        }
+        Spellings.show(new ConfirmScreen(answered::accept, Component.literal(title), Component.literal(body),
+                Component.literal(yes), Component.literal(no)));
     }
 
     private static boolean isAtMenu(Screen under) {
@@ -111,47 +129,54 @@ final class CrashedStartsNotice {
 
     private static void offerAWayBack(Screen under) {
         ModrinthClient.Version found = newer;
-        if (found != null) {
-            Spellings.show(new ConfirmScreen(update -> {
+        Path testJar = Flags.STAND_BACK_UPDATE_JAR.isEmpty() ? null : Path.of(Flags.STAND_BACK_UPDATE_JAR);
+        if (found != null || testJar != null) {
+            String number = found != null ? found.number() : "test";
+            ask(update -> {
                 if (update) {
-                    queueUpdate(found);
+                    queueUpdate(found, testJar, number, under);
                     Spellings.show(under);
                 } else {
-                    offerToTurnBackOn(under);
+                    offerToTurnBackOn(under, "");
                 }
-            }, Component.literal(Lang.get("hotwire.stand_back.newer_title", found.number())),
-                    Component.literal(Lang.get("hotwire.stand_back.newer_body")),
-                    Component.literal(Lang.get("hotwire.stand_back.update")),
-                    Component.literal(Lang.get("hotwire.lost_hooks.close"))));
+            }, Lang.get("hotwire.stand_back.newer_title", number), Lang.get("hotwire.stand_back.newer_body"),
+                    Lang.get("hotwire.stand_back.update"), Lang.get("hotwire.lost_hooks.close"));
             return;
         }
-        offerToTurnBackOn(under);
+        offerToTurnBackOn(under, "");
     }
 
-    private static void offerToTurnBackOn(Screen under) {
-        Spellings.show(new ConfirmScreen(on -> {
+    private static void offerToTurnBackOn(Screen under, String failed) {
+        ask(on -> {
             if (on) {
                 CrashedStarts.turnBackOn();
             }
             Spellings.show(under);
-        }, Component.literal(Lang.get("hotwire.stand_back.on_title")),
-                Component.literal(Lang.get("hotwire.stand_back.on_body")),
-                Component.literal(Lang.get("hotwire.stand_back.on")),
-                Component.literal(Lang.get("hotwire.stand_back.keep_off"))));
+            closeIfTestAsks();
+        }, Lang.get("hotwire.stand_back.on_title"), failed + Lang.get("hotwire.stand_back.on_body"),
+                Lang.get("hotwire.stand_back.on"), Lang.get("hotwire.stand_back.keep_off"));
     }
 
-    private static void queueUpdate(ModrinthClient.Version version) {
+    private static void closeIfTestAsks() {
+        if ("close".equals(ANSWERS.peek())) {
+            ANSWERS.poll();
+            Minecraft.getInstance().execute(() -> Minecraft.getInstance().stop());
+        }
+    }
+
+    private static void queueUpdate(ModrinthClient.@Nullable Version version, @Nullable Path testJar, String number,
+            Screen under) {
         Thread.ofPlatform().name("hotwire-stand-back-update").daemon().start(() -> {
             try {
                 FabricLoader loader = FabricLoader.getInstance();
                 UpdateFolders folders = InstanceFolder.findUpdateFolders(ModsFolder.find(loader));
                 UpdateQueue queue = new UpdateQueue(folders.queueFile());
-                Path jar = CHECK.fetch(version);
+                Path jar = version != null ? CHECK.fetch(version) : Objects.requireNonNull(testJar);
                 Path running = AddSupport.findFolderJar(folders.mods(), "hotwire");
                 Path staged = UpdateQueue.putInStaging(folders.staging(), jar, false);
                 String from = loader.getModContainer("hotwire")
                         .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
-                queue.add(new UpdateQueue.Entry("hotwire", "Hotwire", from, version.number(),
+                queue.add(new UpdateQueue.Entry("hotwire", "Hotwire", from, number,
                         running == null ? "" : String.valueOf(running.getFileName()),
                         running == null ? "" : FileHashes.findSha256(running), staged.toAbsolutePath().toString(),
                         FileHashes.findSha256(staged), "", System.currentTimeMillis()));
@@ -159,9 +184,13 @@ final class CrashedStartsNotice {
                 if (swapper != null) {
                     new SwapAtClose(queue, folders, swapper).arm();
                 }
-                LOGGER.info("[Hotwire] Hotwire {} goes in as the game closes", version.number());
+                LOGGER.info("[Hotwire] Hotwire {} goes in as the game closes", number);
+                closeIfTestAsks();
             } catch (IOException | RuntimeException e) {
-                LOGGER.warn("[Hotwire] could not fetch Hotwire {} to update to: {}", version.number(), e.toString());
+                LOGGER.warn("[Hotwire] could not fetch Hotwire {} to update to: {}", number, e.toString());
+                String why = e.getMessage() == null ? e.toString() : e.getMessage();
+                Minecraft.getInstance().execute(() -> offerToTurnBackOn(under,
+                        Lang.get("hotwire.stand_back.update_failed", why) + "\n\n"));
             }
         });
     }

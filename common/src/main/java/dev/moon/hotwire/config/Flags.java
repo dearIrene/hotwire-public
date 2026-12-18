@@ -80,6 +80,9 @@ public final class Flags {
 
     public static final String CRASH_AT_START = System.getProperty("hotwire.harness.crashAtStart", "");
 
+    public static final String STAND_BACK_UPDATE_JAR = System.getProperty("hotwire.harness.standbackJar", "");
+    public static final String STAND_BACK_ANSWERS = System.getProperty("hotwire.harness.standbackAnswers", "");
+
     public static final boolean PLAYER_LOG = Boolean.parseBoolean(System.getProperty("hotwire.playerlog"));
 
     public static final boolean NO_LOCAL_JARS = System.getProperty("hotwire.noLocalJars") != null;

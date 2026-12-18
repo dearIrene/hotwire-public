@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "Das Spiel ist beim Start zweimal abgestürzt und ohne Hotwire normal gestartet, deshalb bleibt Hotwire aus. Bitte sag uns so schnell wie möglich Bescheid.",
   "hotwire.stand_back.newer_title": "Hotwire %s ist da",
   "hotwire.stand_back.newer_body": "Das könnte es beheben. Es wird beim Schließen des Spiels eingesetzt, und Hotwire ist damit wieder an.",
+  "hotwire.stand_back.update_failed": "Das Hotwire-Update konnte nicht geladen werden (%s).",
   "hotwire.stand_back.update": "Hotwire aktualisieren",
   "hotwire.stand_back.on_title": "Hotwire wieder einschalten?",
   "hotwire.stand_back.on_body": "Es bleibt aus, bis ein neueres Hotwire erscheint. Wieder eingeschaltet startet es beim nächsten Mal mit dem Spiel.",

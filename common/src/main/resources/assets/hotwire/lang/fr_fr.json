@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "Le jeu a planté deux fois au démarrage, puis a démarré normalement sans Hotwire, donc Hotwire reste désactivé. Prévenez-nous le plus vite possible.",
   "hotwire.stand_back.newer_title": "Hotwire %s est sorti",
   "hotwire.stand_back.newer_body": "Il corrige peut-être ce souci. Il s'installe à la fermeture du jeu, et Hotwire se réactive avec lui.",
+  "hotwire.stand_back.update_failed": "La mise à jour de Hotwire n'a pas pu être téléchargée (%s).",
   "hotwire.stand_back.update": "Mettre à jour Hotwire",
   "hotwire.stand_back.on_title": "Réactiver Hotwire ?",
   "hotwire.stand_back.on_body": "Il reste désactivé jusqu'à la sortie d'un Hotwire plus récent. Réactivé, il démarrera avec le jeu la prochaine fois.",

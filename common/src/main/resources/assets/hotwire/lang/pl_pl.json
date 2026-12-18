@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "Gra dwa razy zawiesiła się przy uruchamianiu, a bez Hotwire uruchomiła się poprawnie, więc Hotwire pozostaje wyłączony. Daj nam znać jak najszybciej.",
   "hotwire.stand_back.newer_title": "Wyszedł Hotwire %s",
   "hotwire.stand_back.newer_body": "Może to naprawić. Zostanie wgrany przy zamknięciu gry, a Hotwire włączy się z nim ponownie.",
+  "hotwire.stand_back.update_failed": "Nie udało się pobrać aktualizacji Hotwire (%s).",
   "hotwire.stand_back.update": "Zaktualizuj Hotwire",
   "hotwire.stand_back.on_title": "Włączyć ponownie Hotwire?",
   "hotwire.stand_back.on_body": "Pozostanie wyłączony, dopóki nie wyjdzie nowszy Hotwire. Włączony ponownie uruchomi się z grą następnym razem.",

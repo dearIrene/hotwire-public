@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "Trò chơi bị lỗi hai lần khi khởi động và khởi động bình thường khi không có Hotwire, nên Hotwire sẽ tắt. Hãy báo cho chúng tôi sớm nhất có thể.",
   "hotwire.stand_back.newer_title": "Đã có Hotwire %s",
   "hotwire.stand_back.newer_body": "Bản này có thể sửa lỗi. Bản này được cài khi trò chơi đóng, và Hotwire sẽ bật lại cùng nó.",
+  "hotwire.stand_back.update_failed": "Không thể tải bản cập nhật Hotwire (%s).",
   "hotwire.stand_back.update": "Cập nhật Hotwire",
   "hotwire.stand_back.on_title": "Bật lại Hotwire?",
   "hotwire.stand_back.on_body": "Hotwire sẽ tắt cho đến khi có bản mới hơn. Nếu bật lại, Hotwire sẽ khởi động cùng trò chơi vào lần sau.",

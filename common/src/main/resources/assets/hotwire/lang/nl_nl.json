@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "Het spel crashte twee keer tijdens het starten en startte zonder Hotwire wel goed, dus Hotwire blijft uit. Laat het ons zo snel mogelijk weten.",
   "hotwire.stand_back.newer_title": "Hotwire %s is uit",
   "hotwire.stand_back.newer_body": "Dit lost het misschien op. Het gaat erin als het spel sluit, en Hotwire gaat daarmee weer aan.",
+  "hotwire.stand_back.update_failed": "De update van Hotwire kon niet worden opgehaald (%s).",
   "hotwire.stand_back.update": "Hotwire bijwerken",
   "hotwire.stand_back.on_title": "Hotwire weer aanzetten?",
   "hotwire.stand_back.on_body": "Het blijft uit tot er een nieuwere Hotwire uit is. Weer aangezet start het de volgende keer met het spel mee.",

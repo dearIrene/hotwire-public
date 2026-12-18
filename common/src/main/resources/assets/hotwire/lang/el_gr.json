@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "Το παιχνίδι κράσαρε δύο φορές κατά την εκκίνηση και ξεκίνησε κανονικά χωρίς το Hotwire, οπότε το Hotwire μένει ανενεργό. Πες μας όσο πιο γρήγορα μπορείς.",
   "hotwire.stand_back.newer_title": "Βγήκε το Hotwire %s",
   "hotwire.stand_back.newer_body": "Μπορεί να το διορθώνει. Μπαίνει όταν κλείσει το παιχνίδι, και το Hotwire ενεργοποιείται ξανά μαζί του.",
+  "hotwire.stand_back.update_failed": "Η ενημέρωση του Hotwire δεν ήταν δυνατό να ληφθεί (%s).",
   "hotwire.stand_back.update": "Ενημέρωση Hotwire",
   "hotwire.stand_back.on_title": "Να ενεργοποιηθεί ξανά το Hotwire;",
   "hotwire.stand_back.on_body": "Μένει ανενεργό μέχρι να βγει νεότερο Hotwire. Αν το ενεργοποιήσεις, θα ξεκινήσει με το παιχνίδι την επόμενη φορά.",

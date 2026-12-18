@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "Jocul s-a blocat de două ori la pornire și a pornit bine fără Hotwire, așa că Hotwire rămâne oprit. Te rugăm să ne spui cât mai repede.",
   "hotwire.stand_back.newer_title": "A apărut Hotwire %s",
   "hotwire.stand_back.newer_body": "S-ar putea să rezolve problema. Se instalează când închizi jocul, iar Hotwire pornește din nou odată cu el.",
+  "hotwire.stand_back.update_failed": "Actualizarea Hotwire nu a putut fi descărcată (%s).",
   "hotwire.stand_back.update": "Actualizează Hotwire",
   "hotwire.stand_back.on_title": "Pornești din nou Hotwire?",
   "hotwire.stand_back.on_body": "Rămâne oprit până apare un Hotwire mai nou. Pornit din nou, va porni cu jocul data viitoare.",

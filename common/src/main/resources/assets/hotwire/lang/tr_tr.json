@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "Oyun başlarken iki kez çöktü ve Hotwire olmadan sorunsuz açıldı, bu yüzden Hotwire kapalı kalıyor. Lütfen bize olabildiğince çabuk haber ver.",
   "hotwire.stand_back.newer_title": "Hotwire %s çıktı",
   "hotwire.stand_back.newer_body": "Bu sorunu çözebilir. Oyun kapanırken yüklenir ve Hotwire onunla yeniden açılır.",
+  "hotwire.stand_back.update_failed": "Hotwire güncellemesi indirilemedi (%s).",
   "hotwire.stand_back.update": "Hotwire'ı güncelle",
   "hotwire.stand_back.on_title": "Hotwire yeniden açılsın mı?",
   "hotwire.stand_back.on_body": "Daha yeni bir Hotwire çıkana kadar kapalı kalır. Yeniden açarsan bir dahaki sefere oyunla birlikte başlar.",

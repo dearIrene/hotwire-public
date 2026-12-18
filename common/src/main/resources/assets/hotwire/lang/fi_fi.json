@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "Peli kaatui kahdesti käynnistyessä ja käynnistyi kunnolla ilman Hotwirea, joten Hotwire pysyy pois päältä. Kerro meille niin pian kuin pystyt.",
   "hotwire.stand_back.newer_title": "Hotwire %s on julkaistu",
   "hotwire.stand_back.newer_body": "Se voi korjata tämän. Se asennetaan, kun peli suljetaan, ja Hotwire palaa päälle sen mukana.",
+  "hotwire.stand_back.update_failed": "Hotwiren päivitystä ei voitu ladata (%s).",
   "hotwire.stand_back.update": "Päivitä Hotwire",
   "hotwire.stand_back.on_title": "Kytketäänkö Hotwire takaisin päälle?",
   "hotwire.stand_back.on_body": "Se pysyy pois päältä, kunnes uudempi Hotwire julkaistaan. Takaisin päälle kytkettynä se käynnistyy pelin mukana ensi kerralla.",

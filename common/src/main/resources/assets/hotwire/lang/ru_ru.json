@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "Игра дважды вылетела при запуске, а без Hotwire запустилась нормально, поэтому Hotwire остаётся выключенным. Пожалуйста, сообщи нам как можно скорее.",
   "hotwire.stand_back.newer_title": "Вышел Hotwire %s",
   "hotwire.stand_back.newer_body": "Возможно, он это исправит. Он установится при закрытии игры, и Hotwire снова включится вместе с ним.",
+  "hotwire.stand_back.update_failed": "Не удалось загрузить обновление Hotwire (%s).",
   "hotwire.stand_back.update": "Обновить Hotwire",
   "hotwire.stand_back.on_title": "Снова включить Hotwire?",
   "hotwire.stand_back.on_body": "Он останется выключенным, пока не выйдет более новый Hotwire. Если включить его снова, он запустится с игрой в следующий раз.",

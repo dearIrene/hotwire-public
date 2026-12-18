@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "ゲームが起動中に 2 回クラッシュし、Hotwire なしでは正常に起動したため、Hotwire はオフのままです。できるだけ早くお知らせください。",
   "hotwire.stand_back.newer_title": "Hotwire %s が出ています",
   "hotwire.stand_back.newer_body": "これで直るかもしれません。ゲームを閉じるときに入り、Hotwire も一緒にオンに戻ります。",
+  "hotwire.stand_back.update_failed": "Hotwire の更新を取得できませんでした (%s)。",
   "hotwire.stand_back.update": "Hotwire を更新",
   "hotwire.stand_back.on_title": "Hotwire をオンに戻しますか？",
   "hotwire.stand_back.on_body": "新しい Hotwire が出るまでオフのままです。オンに戻すと、次回からゲームと一緒に起動します。",

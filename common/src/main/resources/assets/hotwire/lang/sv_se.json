@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "Spelet kraschade två gånger vid start och startade fint utan Hotwire, så Hotwire förblir avstängt. Säg till oss så snabbt du kan.",
   "hotwire.stand_back.newer_title": "Hotwire %s är ute",
   "hotwire.stand_back.newer_body": "Den kan lösa det här. Den läggs in när spelet stängs, och Hotwire slås på igen med den.",
+  "hotwire.stand_back.update_failed": "Hotwires uppdatering kunde inte hämtas (%s).",
   "hotwire.stand_back.update": "Uppdatera Hotwire",
   "hotwire.stand_back.on_title": "Slå på Hotwire igen?",
   "hotwire.stand_back.on_body": "Det förblir avstängt tills ett nyare Hotwire är ute. Påslaget igen startar det med spelet nästa gång.",

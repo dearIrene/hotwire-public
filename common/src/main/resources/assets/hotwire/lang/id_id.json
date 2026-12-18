@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "Game crash dua kali saat dimulai, lalu berjalan normal tanpa Hotwire, jadi Hotwire tetap mati. Tolong kabari kami secepatnya.",
   "hotwire.stand_back.newer_title": "Hotwire %s sudah rilis",
   "hotwire.stand_back.newer_body": "Mungkin ini memperbaikinya. Dipasang saat game ditutup, dan Hotwire menyala lagi bersamanya.",
+  "hotwire.stand_back.update_failed": "Pembaruan Hotwire tidak bisa diunduh (%s).",
   "hotwire.stand_back.update": "Perbarui Hotwire",
   "hotwire.stand_back.on_title": "Nyalakan Hotwire lagi?",
   "hotwire.stand_back.on_body": "Hotwire tetap mati sampai versi yang lebih baru rilis. Jika dinyalakan lagi, Hotwire berjalan bersama game di lain waktu.",

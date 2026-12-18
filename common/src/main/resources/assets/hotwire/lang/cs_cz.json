@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "Hra dvakrát spadla při spouštění a bez Hotwire se spustila v pořádku, takže Hotwire zůstává vypnutý. Dej nám prosím vědět co nejdřív.",
   "hotwire.stand_back.newer_title": "Vyšel Hotwire %s",
   "hotwire.stand_back.newer_body": "Možná to opraví. Nainstaluje se při zavření hry a Hotwire se s ním znovu zapne.",
+  "hotwire.stand_back.update_failed": "Aktualizaci Hotwire se nepodařilo stáhnout (%s).",
   "hotwire.stand_back.update": "Aktualizovat Hotwire",
   "hotwire.stand_back.on_title": "Znovu zapnout Hotwire?",
   "hotwire.stand_back.on_body": "Zůstane vypnutý, dokud nevyjde novější Hotwire. Když ho znovu zapneš, spustí se s hrou příště.",

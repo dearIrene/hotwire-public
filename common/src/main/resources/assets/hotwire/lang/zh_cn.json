@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "游戏在启动时崩溃了两次，而不带 Hotwire 时正常启动，所以 Hotwire 保持关闭。请尽快告诉我们。",
   "hotwire.stand_back.newer_title": "Hotwire %s 已发布",
   "hotwire.stand_back.newer_body": "它可能修复了这个问题。它会在游戏关闭时装入，Hotwire 也随之重新开启。",
+  "hotwire.stand_back.update_failed": "无法获取 Hotwire 的更新（%s）。",
   "hotwire.stand_back.update": "更新 Hotwire",
   "hotwire.stand_back.on_title": "重新开启 Hotwire？",
   "hotwire.stand_back.on_body": "在更新的 Hotwire 发布前它会保持关闭。重新开启后，下次会随游戏一起启动。",

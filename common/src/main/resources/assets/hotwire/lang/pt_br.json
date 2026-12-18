@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "O jogo travou duas vezes ao iniciar e iniciou normalmente sem o Hotwire, então o Hotwire continua desligado. Avise a gente o mais rápido possível.",
   "hotwire.stand_back.newer_title": "Saiu o Hotwire %s",
   "hotwire.stand_back.newer_body": "Ele pode corrigir isso. Ele entra quando o jogo fechar, e o Hotwire volta a ligar com ele.",
+  "hotwire.stand_back.update_failed": "Não foi possível baixar a atualização do Hotwire (%s).",
   "hotwire.stand_back.update": "Atualizar o Hotwire",
   "hotwire.stand_back.on_title": "Ligar o Hotwire de novo?",
   "hotwire.stand_back.on_body": "Ele fica desligado até sair um Hotwire mais novo. Ligado de novo, ele inicia com o jogo na próxima vez.",

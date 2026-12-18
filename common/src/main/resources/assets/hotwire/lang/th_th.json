@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "เกมแครชสองครั้งระหว่างเริ่ม แต่เริ่มได้ปกติเมื่อไม่มี Hotwire จึงปิด Hotwire ไว้ก่อน โปรดบอกเราให้เร็วที่สุด",
   "hotwire.stand_back.newer_title": "Hotwire %s ออกแล้ว",
   "hotwire.stand_back.newer_body": "อาจแก้ปัญหานี้ได้ จะติดตั้งตอนปิดเกม และ Hotwire จะกลับมาเปิดพร้อมกัน",
+  "hotwire.stand_back.update_failed": "ดาวน์โหลดอัปเดตของ Hotwire ไม่สำเร็จ (%s)",
   "hotwire.stand_back.update": "อัปเดต Hotwire",
   "hotwire.stand_back.on_title": "เปิด Hotwire อีกครั้งไหม",
   "hotwire.stand_back.on_body": "จะปิดไว้จนกว่า Hotwire เวอร์ชันใหม่จะออก ถ้าเปิดอีกครั้ง จะเริ่มพร้อมเกมในครั้งถัดไป",

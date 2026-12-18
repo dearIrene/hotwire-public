@@ -378,6 +378,7 @@
   "hotwire.stand_back.body": "El juego se cerró dos veces al arrancar y arrancó bien sin Hotwire, así que Hotwire sigue apagado. Avísanos lo antes posible.",
   "hotwire.stand_back.newer_title": "Ya salió Hotwire %s",
   "hotwire.stand_back.newer_body": "Puede que lo arregle. Se instala al cerrar el juego y Hotwire vuelve a encenderse con él.",
+  "hotwire.stand_back.update_failed": "No se pudo descargar la actualización de Hotwire (%s).",
   "hotwire.stand_back.update": "Actualizar Hotwire",
   "hotwire.stand_back.on_title": "¿Volver a encender Hotwire?",
   "hotwire.stand_back.on_body": "Sigue apagado hasta que salga un Hotwire más nuevo. Si lo vuelves a encender, arrancará con el juego la próxima vez.",
