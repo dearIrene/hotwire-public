@@ -1,6 +1,7 @@
 package dev.moon.hotwire.report;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -9,6 +10,8 @@ import java.nio.file.attribute.FileTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -19,6 +22,7 @@ public final class CrashedStarts {
     static final int CRASHES = 2;
     private static final String MARK = "starting";
     private static final String STATE = "stand-back.txt";
+    private static final long START_CRASH_WITHIN = TimeUnit.MINUTES.toMillis(30);
 
     enum Mode { NORMAL, TRYING, STANDING }
 
@@ -32,12 +36,13 @@ public final class CrashedStarts {
     private static State state = State.FRESH;
     private static boolean decided;
     private static volatile boolean off;
+    private static @Nullable Path evidence;
     private static volatile Told told = Told.NOTHING;
 
     private CrashedStarts() {
     }
 
-    public static synchronized boolean decide(Path game, Path hotwire, String version) {
+    public static synchronized boolean decide(Path game, Path hotwire, String version, Supplier<Path> cache) {
         if (decided) {
             return off;
         }
@@ -45,11 +50,17 @@ public final class CrashedStarts {
         try {
             Path mark = hotwire.resolve(MARK);
             boolean left = Files.exists(mark);
-            boolean crashed = left && isCrashAfter(game, Files.getLastModifiedTime(mark));
+            Path crash = left ? findCrashAfter(game, Files.getLastModifiedTime(mark)) : null;
+            boolean crashed = crash != null;
+            evidence = crash;
             State before = read(hotwire.resolve(STATE));
             State now = findNext(before, left, crashed, version);
             if (now.mode() == Mode.TRYING && before.mode() != Mode.TRYING) {
-                deleteTree(hotwire.resolve("cache"));
+                try {
+                    deleteTree(cache.get());
+                } catch (IOException | RuntimeException | LinkageError e) {
+                    LOGGER.warn("[Hotwire] could not empty the cache: {}", e.toString());
+                }
             }
             Files.createDirectories(hotwire);
             write(hotwire.resolve(STATE), now);
@@ -136,22 +147,47 @@ public final class CrashedStarts {
         };
     }
 
-    static boolean isCrashAfter(Path game, FileTime mark) throws IOException {
-        return isAnyAfter(game.resolve("crash-reports"), "crash-", mark) || isAnyAfter(game, "hs_err", mark);
+    static @Nullable Path findCrashAfter(Path game, FileTime mark) throws IOException {
+        Path report = findAnyAfter(game.resolve("crash-reports"), "crash-", mark);
+        return report != null ? report : findAnyAfter(game, "hs_err", mark);
     }
 
-    private static boolean isAnyAfter(Path in, String prefix, FileTime mark) throws IOException {
+    private static @Nullable Path findAnyAfter(Path in, String prefix, FileTime mark) throws IOException {
         if (!Files.isDirectory(in)) {
-            return false;
+            return null;
         }
+        long from = mark.toMillis();
         try (DirectoryStream<Path> files = Files.newDirectoryStream(in, prefix + "*")) {
             for (Path file : files) {
-                if (Files.isRegularFile(file) && Files.getLastModifiedTime(file).compareTo(mark) > 0) {
-                    return true;
+                long at = Files.isRegularFile(file) ? Files.getLastModifiedTime(file).toMillis() : 0;
+                if (at > from && at - from < START_CRASH_WITHIN) {
+                    return file;
                 }
             }
         }
-        return false;
+        return null;
+    }
+
+    public static synchronized String describeCrash() {
+        Path crash = evidence;
+        if (crash == null) {
+            return "";
+        }
+        StringBuilder said = new StringBuilder(String.valueOf(crash.getFileName()));
+        try (Stream<String> lines = Files.lines(crash, StandardCharsets.ISO_8859_1)) {
+            List<String> all = lines.limit(400).toList();
+            for (int at = 0; at < all.size(); at++) {
+                String line = all.get(at);
+                if (line.startsWith("Description:") || line.startsWith("# Problematic frame:")) {
+                    all.subList(at, Math.min(all.size(), at + 8)).stream().filter(one -> !one.isBlank())
+                            .forEach(one -> said.append('\n').append(one.strip()));
+                    break;
+                }
+            }
+        } catch (IOException | UncheckedIOException e) {
+            said.append(" (unreadable)");
+        }
+        return said.toString();
     }
 
     static State read(Path file) {
@@ -199,6 +235,7 @@ public final class CrashedStarts {
         state = State.FRESH;
         decided = false;
         off = false;
+        evidence = null;
         told = Told.NOTHING;
     }
 }

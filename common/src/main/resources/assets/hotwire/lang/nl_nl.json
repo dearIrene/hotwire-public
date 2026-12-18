@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "Het blijft uit tot er een nieuwere Hotwire uit is. Weer aangezet start het de volgende keer met het spel mee.",
   "hotwire.stand_back.on": "Weer aanzetten",
   "hotwire.stand_back.keep_off": "Uit laten",
+  "hotwire.stand_back.report": "Stuur ons dit bestand uit de map hotwire/reports: %s",
   "hotwire.switch.kilt_hint": "Kilt is geïnstalleerd en verandert hoe mods laden, misschien komt het daardoor.",
   "hotwire.switch.not_fitting": "%s werkt niet met de versie van %s die je hebt, en na een herstart ook niet.",
   "hotwire.find.card": "Ronde %s van %s: is het probleem er nog?",

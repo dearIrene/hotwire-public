@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "Hotwire tetap mati sampai versi yang lebih baru rilis. Jika dinyalakan lagi, Hotwire berjalan bersama game di lain waktu.",
   "hotwire.stand_back.on": "Nyalakan lagi",
   "hotwire.stand_back.keep_off": "Biarkan mati",
+  "hotwire.stand_back.report": "Tolong kirim file ini dari folder hotwire/reports: %s",
   "hotwire.switch.kilt_hint": "Kilt terpasang dan mengubah cara mod dimuat, mungkin itu penyebabnya.",
   "hotwire.switch.not_fitting": "%s tidak bisa jalan dengan versi %s yang kamu punya, dan setelah mulai ulang juga tidak.",
   "hotwire.find.card": "Putaran %s dari %s: masalahnya masih ada?",

@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "Det förblir avstängt tills ett nyare Hotwire är ute. Påslaget igen startar det med spelet nästa gång.",
   "hotwire.stand_back.on": "Slå på igen",
   "hotwire.stand_back.keep_off": "Låt det vara av",
+  "hotwire.stand_back.report": "Skicka den här filen från mappen hotwire/reports till oss: %s",
   "hotwire.switch.kilt_hint": "Kilt är installerat och ändrar hur moddar laddas, vilket kan vara orsaken.",
   "hotwire.switch.not_fitting": "%s fungerar inte med versionen av %s du har, och skulle inte göra det efter en omstart heller.",
   "hotwire.find.card": "Runda %s av %s: finns problemet kvar?",

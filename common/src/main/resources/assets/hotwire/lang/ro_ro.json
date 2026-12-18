@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "Rămâne oprit până apare un Hotwire mai nou. Pornit din nou, va porni cu jocul data viitoare.",
   "hotwire.stand_back.on": "Pornește din nou",
   "hotwire.stand_back.keep_off": "Lasă-l oprit",
+  "hotwire.stand_back.report": "Trimite-ne acest fișier din folderul hotwire/reports: %s",
   "hotwire.switch.kilt_hint": "Kilt e instalat și schimbă felul în care se încarcă modurile, și asta poate fi cauza.",
   "hotwire.switch.not_fitting": "%s nu merge cu versiunea de %s pe care o ai, și n-ar merge nici după o repornire.",
   "hotwire.find.card": "Runda %s din %s: problema mai e acolo?",

@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "Він залишиться вимкненим, доки не вийде новіший Hotwire. Якщо ввімкнути його знову, він запуститься з грою наступного разу.",
   "hotwire.stand_back.on": "Увімкнути знову",
   "hotwire.stand_back.keep_off": "Залишити вимкненим",
+  "hotwire.stand_back.report": "Будь ласка, надішли нам цей файл із папки hotwire/reports: %s",
   "hotwire.switch.kilt_hint": "Встановлено Kilt, а він змінює те, як завантажуються моди, і причина може бути в цьому.",
   "hotwire.switch.not_fitting": "%s не працює з твоєю версією %s і не працюватиме навіть після перезапуску.",
   "hotwire.find.card": "Раунд %s з %s: проблема досі є?",

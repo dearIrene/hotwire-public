@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "Hotwire sẽ tắt cho đến khi có bản mới hơn. Nếu bật lại, Hotwire sẽ khởi động cùng trò chơi vào lần sau.",
   "hotwire.stand_back.on": "Bật lại",
   "hotwire.stand_back.keep_off": "Để tắt",
+  "hotwire.stand_back.report": "Hãy gửi cho chúng tôi tệp này trong thư mục hotwire/reports: %s",
   "hotwire.switch.kilt_hint": "Kilt đang được cài và thay đổi cách mod được tải, đó có thể là lý do.",
   "hotwire.switch.not_fitting": "%s không chạy được với phiên bản %s bạn đang có, và khởi động lại cũng vậy.",
   "hotwire.find.card": "Vòng %s trên %s: vấn đề vẫn còn chứ?",

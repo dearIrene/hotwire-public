@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "Il reste désactivé jusqu'à la sortie d'un Hotwire plus récent. Réactivé, il démarrera avec le jeu la prochaine fois.",
   "hotwire.stand_back.on": "Réactiver",
   "hotwire.stand_back.keep_off": "Le laisser désactivé",
+  "hotwire.stand_back.report": "Envoyez-nous ce fichier du dossier hotwire/reports : %s",
   "hotwire.switch.kilt_hint": "Kilt est installé et change la façon dont les mods se chargent, ça peut venir de là.",
   "hotwire.switch.not_fitting": "%s ne marche pas avec ta version de %s, et ne marcherait pas non plus après un redémarrage.",
   "hotwire.find.card": "Tour %s sur %s : le problème est toujours là ?",

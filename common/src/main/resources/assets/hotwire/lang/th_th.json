@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "จะปิดไว้จนกว่า Hotwire เวอร์ชันใหม่จะออก ถ้าเปิดอีกครั้ง จะเริ่มพร้อมเกมในครั้งถัดไป",
   "hotwire.stand_back.on": "เปิดอีกครั้ง",
   "hotwire.stand_back.keep_off": "ปิดไว้ต่อ",
+  "hotwire.stand_back.report": "โปรดส่งไฟล์นี้จากโฟลเดอร์ hotwire/reports ให้เรา: %s",
   "hotwire.switch.kilt_hint": "มี Kilt ติดตั้งอยู่และมันเปลี่ยนวิธีโหลดม็อด นั่นอาจเป็นสาเหตุ",
   "hotwire.switch.not_fitting": "%s ใช้กับ %s เวอร์ชันที่คุณมีไม่ได้ และถึงรีสตาร์ทก็ไม่ได้เหมือนกัน",
   "hotwire.find.card": "รอบที่ %s จาก %s: ปัญหายังอยู่ไหม?",

@@ -27,7 +27,6 @@ import dev.moon.hotwire.redefine.SiteCode;
 import dev.moon.hotwire.redefine.TripwireSites;
 import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.Owners;
-import dev.moon.hotwire.report.CrashedStarts;
 import dev.moon.hotwire.report.HotwireLog;
 import dev.moon.hotwire.report.StartTimes;
 import dev.moon.hotwire.report.StartWatch;
@@ -73,7 +72,7 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             return;
         }
 
-        if (CrashedStarts.isOff()) {
+        if (CrashedStartsPlugin.decideNow()) {
             StartWatch.begin(FabricLoader.getInstance().getGameDir(), StartLoadCheck::isLoaded);
             return;
         }

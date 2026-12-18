@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "Zůstane vypnutý, dokud nevyjde novější Hotwire. Když ho znovu zapneš, spustí se s hrou příště.",
   "hotwire.stand_back.on": "Znovu zapnout",
   "hotwire.stand_back.keep_off": "Nechat vypnutý",
+  "hotwire.stand_back.report": "Pošli nám prosím tento soubor ze složky hotwire/reports: %s",
   "hotwire.switch.kilt_hint": "Máš nainstalovaný Kilt, který mění, jak se mody načítají, a to může být důvod.",
   "hotwire.switch.not_fitting": "%s nefunguje s verzí %s, kterou máš, a po restartu by nefungoval taky.",
   "hotwire.find.card": "Kolo %s z %s: je problém pořád tam?",

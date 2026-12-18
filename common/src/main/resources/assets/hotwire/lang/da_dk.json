@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "Den forbliver slået fra, indtil en nyere Hotwire er ude. Slået til igen starter den med spillet næste gang.",
   "hotwire.stand_back.on": "Slå til igen",
   "hotwire.stand_back.keep_off": "Lad den være slået fra",
+  "hotwire.stand_back.report": "Send os denne fil fra mappen hotwire/reports: %s",
   "hotwire.switch.kilt_hint": "Kilt er installeret og ændrer, hvordan mods indlæses, hvilket kan være grunden.",
   "hotwire.switch.not_fitting": "%s virker ikke med den version af %s, du har, og ville heller ikke gøre det efter en genstart.",
   "hotwire.find.card": "Runde %s af %s: er problemet der stadig?",

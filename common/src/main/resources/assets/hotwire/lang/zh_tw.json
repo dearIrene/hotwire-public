@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "在更新的 Hotwire 發布前它會保持關閉。重新開啟後，下次會隨遊戲一起啟動。",
   "hotwire.stand_back.on": "重新開啟",
   "hotwire.stand_back.keep_off": "保持關閉",
+  "hotwire.stand_back.report": "請把 hotwire/reports 資料夾中的這個檔案傳給我們：%s",
   "hotwire.switch.kilt_hint": "你裝了 Kilt，它會改變模組的載入方式，可能就是這個原因。",
   "hotwire.switch.not_fitting": "%s 跟你現有的 %s 版本不相容，重新啟動之後也一樣。",
   "hotwire.find.card": "第 %s 輪，共 %s 輪：問題還在嗎？",

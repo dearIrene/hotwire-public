@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "新しい Hotwire が出るまでオフのままです。オンに戻すと、次回からゲームと一緒に起動します。",
   "hotwire.stand_back.on": "オンに戻す",
   "hotwire.stand_back.keep_off": "オフのままにする",
+  "hotwire.stand_back.report": "hotwire/reports フォルダーのこのファイルを送ってください: %s",
   "hotwire.switch.kilt_hint": "Kilt が入っていて Mod の読み込み方を変えているので、それが原因かもしれません。",
   "hotwire.switch.not_fitting": "%s は今の %s のバージョンでは動きません。再起動しても同じです。",
   "hotwire.find.card": "ラウンド %s / %s: 問題はまだありますか？",

@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "Kikapcsolva marad, amíg nem jelenik meg újabb Hotwire. Ha újra bekapcsolod, legközelebb a játékkal együtt indul.",
   "hotwire.stand_back.on": "Újra bekapcsolás",
   "hotwire.stand_back.keep_off": "Maradjon kikapcsolva",
+  "hotwire.stand_back.report": "Kérjük, küldd el nekünk ezt a fájlt a hotwire/reports mappából: %s",
   "hotwire.switch.kilt_hint": "A Kilt telepítve van, és megváltoztatja, hogyan töltődnek be a modok, lehet, hogy ez az oka.",
   "hotwire.switch.not_fitting": "%s nem működik a nálad lévő verzióval ebből: %s, és újraindítás után sem működne.",
   "hotwire.find.card": "Kör: %s / %s. Még mindig megvan a gond?",

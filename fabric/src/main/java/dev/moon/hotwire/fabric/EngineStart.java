@@ -446,8 +446,11 @@ final class EngineStart {
                 .orElse("unknown");
     }
 
-    static Consumer<String> installTelemetry(FabricLoader loader, Path gameDir, HotwireSettings settings) {
-        LoggedFaults.install();
+    static Consumer<String> installTelemetry(FabricLoader loader, Path gameDir, HotwireSettings settings,
+            boolean hearLog) {
+        if (hearLog) {
+            LoggedFaults.install();
+        }
 
         ProblemSender problems = new ProblemSender(settings::isSendProblemsOn, settings::isSendProblemsAsked,
                 settings::answerSendProblems, loader.isModLoaded("hotwire-harness"));
@@ -493,7 +496,7 @@ final class EngineStart {
         laps.endLap("read the installed mods");
         Progress progress = new Progress();
         Telemetry.setAddReloads(ResourceReload::listBroughtBy);
-        Consumer<String> told = installTelemetry(loader, gameDir, settings);
+        Consumer<String> told = installTelemetry(loader, gameDir, settings, true);
         UnclosedGame.start(gameDir.resolve("hotwire/unclosed.json"), told);
         GameReports reports = new GameReports(installed::nameOf, new MachineDetails());
         UpdateFolders folders = InstanceFolder.findUpdateFolders(ModsFolder.find(loader));

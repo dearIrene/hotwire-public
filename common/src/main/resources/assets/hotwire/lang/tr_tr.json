@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "Daha yeni bir Hotwire çıkana kadar kapalı kalır. Yeniden açarsan bir dahaki sefere oyunla birlikte başlar.",
   "hotwire.stand_back.on": "Yeniden aç",
   "hotwire.stand_back.keep_off": "Kapalı kalsın",
+  "hotwire.stand_back.report": "Lütfen hotwire/reports klasöründeki bu dosyayı bize gönder: %s",
   "hotwire.switch.kilt_hint": "Kilt kurulu ve modların yüklenme şeklini değiştiriyor, sebep bu olabilir.",
   "hotwire.switch.not_fitting": "%s, sendeki %s sürümüyle çalışmıyor, yeniden başlattıktan sonra da çalışmaz.",
   "hotwire.find.card": "Tur %s / %s: sorun hâlâ var mı?",

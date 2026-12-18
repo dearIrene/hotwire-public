@@ -383,6 +383,7 @@
   "hotwire.stand_back.on_body": "Pozostanie wyłączony, dopóki nie wyjdzie nowszy Hotwire. Włączony ponownie uruchomi się z grą następnym razem.",
   "hotwire.stand_back.on": "Włącz ponownie",
   "hotwire.stand_back.keep_off": "Zostaw wyłączony",
+  "hotwire.stand_back.report": "Wyślij nam ten plik z folderu hotwire/reports: %s",
   "hotwire.switch.kilt_hint": "Masz zainstalowany Kilt, który zmienia sposób ładowania modów, i to może być przyczyna.",
   "hotwire.switch.not_fitting": "%s nie działa z twoją wersją %s i po restarcie też by nie działał.",
   "hotwire.find.card": "Runda %s z %s: czy problem dalej jest?",

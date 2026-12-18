@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.config.Flags;
+import dev.moon.hotwire.engine.CacheLimit;
 import dev.moon.hotwire.report.CrashedStarts;
 import java.nio.file.Path;
 import java.util.List;
@@ -12,23 +13,25 @@ import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 public final class CrashedStartsPlugin implements IMixinConfigPlugin {
-    private static volatile boolean off;
-
     @Override
     public void onLoad(String mixinPackage) {
+        decideNow();
+    }
+
+    static boolean decideNow() {
         try {
             FabricLoader loader = FabricLoader.getInstance();
 
             if (!LaunchSupport.isFabricOwn()
                     || (loader.isModLoaded("hotwire-harness") && !Flags.CRASHED_STARTS_TEST)) {
-                return;
+                return false;
             }
             Path game = loader.getGameDir();
             String version = loader.getModContainer("hotwire")
                     .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
-            off = CrashedStarts.decide(game, game.resolve("hotwire"), version);
+            return CrashedStarts.decide(game, game.resolve("hotwire"), version, CacheLimit::findCacheFolder);
         } catch (RuntimeException | LinkageError e) {
-            off = false;
+            return false;
         }
     }
 
@@ -39,7 +42,7 @@ public final class CrashedStartsPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        return !off;
+        return !decideNow();
     }
 
     @Override
