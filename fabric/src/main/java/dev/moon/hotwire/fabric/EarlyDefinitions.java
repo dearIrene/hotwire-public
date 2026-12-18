@@ -29,6 +29,7 @@ import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.HotwireLog;
 import dev.moon.hotwire.report.StartTimes;
+import dev.moon.hotwire.report.StandBack;
 import dev.moon.hotwire.report.StartWatch;
 import dev.moon.hotwire.update.CopyNamesInConfigs;
 import dev.moon.hotwire.update.UpdateFolders;
@@ -72,6 +73,10 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             return;
         }
 
+        if (StandBack.isInert()) {
+            StartWatch.begin(FabricLoader.getInstance().getGameDir(), StartLoadCheck::isLoaded);
+            return;
+        }
         try {
             FabricLoader fabric = FabricLoader.getInstance();
             Path game = fabric.getGameDir();
@@ -91,6 +96,12 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             LOGGER.error("[Hotwire] the pre-launch failed", e);
             failure = String.valueOf(e);
         }
+    }
+
+    static HotwireSettings readSettings(FabricLoader loader) {
+        Path answers = loader.isModLoaded("hotwire-harness") || Flags.CACHE_FOLDER != null ? null
+                : CacheLimit.findCacheFolder().resolveSibling("answers.json");
+        return new HotwireSettings(loader.getConfigDir().resolve("hotwire/settings.json"), answers);
     }
 
     private static volatile @Nullable String failure;
@@ -131,10 +142,7 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             DevSession.takeEarlySources(DevSetups.getBuildFolder());
         }
 
-        Path answers = loader.isModLoaded("hotwire-harness") || Flags.CACHE_FOLDER != null ? null
-                : CacheLimit.findCacheFolder().resolveSibling("answers.json");
-        HotwireSettings settings = new HotwireSettings(loader.getConfigDir().resolve("hotwire/settings.json"),
-                answers);
+        HotwireSettings settings = readSettings(loader);
         if (Flags.LITE && settings.getSessionsUnused() >= EngineStart.SESSIONS_UNUSED) {
             TripwireSites.skipArmAtLoad();
             LOGGER.info("[Hotwire] not used in the last {} sessions: mods' classes load as they are, and a mod's"

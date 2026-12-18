@@ -1,0 +1,201 @@
+package dev.moon.hotwire.report;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public final class StandBack {
+    private static final Logger LOGGER = LoggerFactory.getLogger(StandBack.class);
+    static final int CRASHES = 2;
+    private static final String MARK = "starting";
+    private static final String STATE = "stand-back.txt";
+
+    enum Mode { NORMAL, TRYING, STANDING }
+
+    record State(Mode mode, int crashed, boolean cleared, boolean retried, String version) {
+        static final State FRESH = new State(Mode.NORMAL, 0, false, false, "");
+    }
+
+    public enum Told { NOTHING, FOUND, STILL }
+
+    private static @Nullable Path folder;
+    private static State state = State.FRESH;
+    private static boolean decided;
+    private static volatile boolean inert;
+    private static volatile Told told = Told.NOTHING;
+
+    private StandBack() {
+    }
+
+    public static synchronized boolean decide(Path game, Path hotwire, String version) {
+        if (decided) {
+            return inert;
+        }
+        decided = true;
+        try {
+            Path mark = hotwire.resolve(MARK);
+            boolean left = Files.exists(mark);
+            boolean crashed = left && isCrashAfter(game, Files.getLastModifiedTime(mark));
+            State before = read(hotwire.resolve(STATE));
+            State now = next(before, left, crashed, version);
+            if (now.mode() == Mode.TRYING && before.mode() != Mode.TRYING) {
+                deleteTree(hotwire.resolve("cache"));
+            }
+            Files.createDirectories(hotwire);
+            write(hotwire.resolve(STATE), now);
+            Files.writeString(mark, version, StandardCharsets.UTF_8);
+            folder = hotwire;
+            state = now;
+            inert = now.mode() != Mode.NORMAL;
+            if (now.mode() != before.mode() || now.crashed() != before.crashed()) {
+                LOGGER.warn("[Hotwire] the last start {}; {}", crashed ? "crashed before the menu" : "ended before"
+                        + " the menu without a crash", describe(now));
+            }
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("[Hotwire] could not read or keep how the last starts went; this one starts as ever", e);
+            folder = null;
+            inert = false;
+        }
+        return inert;
+    }
+
+    public static boolean isInert() {
+        return inert;
+    }
+
+    public static synchronized boolean wasRetried() {
+        return state.retried();
+    }
+
+    public static synchronized Told reachMenu() {
+        Path at = folder;
+        if (at == null) {
+            return Told.NOTHING;
+        }
+        folder = null;
+        State before = state;
+        State now = switch (before.mode()) {
+            case TRYING -> new State(Mode.STANDING, 0, false, before.retried(), before.version());
+            case STANDING -> before;
+            case NORMAL -> new State(Mode.NORMAL, 0, false, before.retried(), before.version());
+        };
+        try {
+            write(at.resolve(STATE), now);
+            Files.deleteIfExists(at.resolve(MARK));
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("[Hotwire] could not note that the start reached the menu", e);
+        }
+        state = now;
+        Told said = before.mode() == Mode.TRYING ? Told.FOUND : before.mode() == Mode.STANDING ? Told.STILL
+                : Told.NOTHING;
+        told = said;
+        return said;
+    }
+
+    public static Told getTold() {
+        return told;
+    }
+
+    public static synchronized void turnBackOn(Path hotwire) {
+        State now = new State(Mode.NORMAL, 0, false, true, "");
+        try {
+            write(hotwire.resolve(STATE), now);
+        } catch (IOException e) {
+            LOGGER.warn("[Hotwire] could not turn Hotwire back on for the next start", e);
+        }
+        state = now;
+    }
+
+    static State next(State before, boolean left, boolean crashed, String version) {
+        return switch (before.mode()) {
+            case STANDING -> version.equals(before.version()) ? before
+                    : new State(Mode.NORMAL, 0, false, false, "");
+
+            case TRYING -> !left ? before : crashed ? new State(Mode.NORMAL, 0, true, before.retried(), "") : before;
+            case NORMAL -> {
+                if (!left || !crashed || before.cleared()) {
+                    yield before;
+                }
+                int count = before.crashed() + 1;
+                yield count >= CRASHES ? new State(Mode.TRYING, count, false, before.retried(), version)
+                        : new State(Mode.NORMAL, count, false, before.retried(), before.version());
+            }
+        };
+    }
+
+    static boolean isCrashAfter(Path game, FileTime mark) throws IOException {
+        return isAnyAfter(game.resolve("crash-reports"), "crash-", mark) || isAnyAfter(game, "hs_err", mark);
+    }
+
+    private static boolean isAnyAfter(Path in, String prefix, FileTime mark) throws IOException {
+        if (!Files.isDirectory(in)) {
+            return false;
+        }
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(in, prefix + "*")) {
+            for (Path file : files) {
+                if (Files.isRegularFile(file) && Files.getLastModifiedTime(file).compareTo(mark) > 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    static State read(Path file) {
+        try {
+            if (!Files.exists(file)) {
+                return State.FRESH;
+            }
+            String[] parts = Files.readString(file, StandardCharsets.UTF_8).strip().split(" ", 5);
+            return new State(Mode.valueOf(parts[0].toUpperCase(Locale.ROOT)), Integer.parseInt(parts[1]),
+                    Boolean.parseBoolean(parts[2]), Boolean.parseBoolean(parts[3]), parts.length > 4 ? parts[4] : "");
+        } catch (IOException | RuntimeException e) {
+            return State.FRESH;
+        }
+    }
+
+    private static void write(Path file, State now) throws IOException {
+        Files.writeString(file, now.mode().name().toLowerCase(Locale.ROOT) + " " + now.crashed() + " "
+                + now.cleared() + " " + now.retried() + " " + now.version(), StandardCharsets.UTF_8);
+    }
+
+    private static String describe(State now) {
+        return switch (now.mode()) {
+            case TRYING -> "after " + now.crashed() + " such starts, this one runs with Hotwire off to see if it is"
+                    + " the cause";
+            case STANDING -> "Hotwire stays off";
+            case NORMAL -> now.cleared() ? "the start with Hotwire off crashed as well, so Hotwire is not the cause"
+                    : now.crashed() + " in a row";
+        };
+    }
+
+    private static void deleteTree(Path root) throws IOException {
+        if (!Files.isDirectory(root)) {
+            return;
+        }
+        try (Stream<Path> all = Files.walk(root)) {
+            List<Path> deepestFirst = all.sorted(Comparator.reverseOrder()).toList();
+            for (Path one : deepestFirst) {
+                Files.deleteIfExists(one);
+            }
+        }
+    }
+
+    static synchronized void resetForTest() {
+        folder = null;
+        state = State.FRESH;
+        decided = false;
+        inert = false;
+        told = Told.NOTHING;
+    }
+}

@@ -446,18 +446,9 @@ final class EngineStart {
                 .orElse("unknown");
     }
 
-    @SuppressWarnings("ThreadPriorityCheck")
-    static HotwireEngine start(Early early) throws IOException {
-        FabricLoader loader = FabricLoader.getInstance();
-        Path gameDir = loader.getGameDir();
-        StartTimes.Laps laps = StartTimes.startLaps("engine start: ");
-        HotwireSettings settings = early.settings();
-        InstalledMods installed = early.mods().take(loader, settings);
-        laps.endLap("read the installed mods");
-        Progress progress = new Progress();
+    static Consumer<String> installTelemetry(FabricLoader loader, Path gameDir, HotwireSettings settings) {
         LoggedFaults.install();
 
-        Telemetry.setAddReloads(ResourceReload::listBroughtBy);
         ProblemSender problems = new ProblemSender(settings::isSendProblemsOn, settings::isSendProblemsAsked,
                 settings::answerSendProblems, loader.isModLoaded("hotwire-harness"));
         Path dry = System.getProperty("hotwire.telemetry.dry") == null ? null
@@ -489,6 +480,20 @@ final class EngineStart {
                 () -> loader.getAllMods().stream().map(mod -> mod.getMetadata().getId() + "@"
                         + mod.getMetadata().getVersion().getFriendlyString()).sorted().toList(),
                 told);
+        return told;
+    }
+
+    @SuppressWarnings("ThreadPriorityCheck")
+    static HotwireEngine start(Early early) throws IOException {
+        FabricLoader loader = FabricLoader.getInstance();
+        Path gameDir = loader.getGameDir();
+        StartTimes.Laps laps = StartTimes.startLaps("engine start: ");
+        HotwireSettings settings = early.settings();
+        InstalledMods installed = early.mods().take(loader, settings);
+        laps.endLap("read the installed mods");
+        Progress progress = new Progress();
+        Telemetry.setAddReloads(ResourceReload::listBroughtBy);
+        Consumer<String> told = installTelemetry(loader, gameDir, settings);
         UnclosedGame.start(gameDir.resolve("hotwire/unclosed.json"), told);
         GameReports reports = new GameReports(installed::nameOf, new MachineDetails());
         UpdateFolders folders = InstanceFolder.findUpdateFolders(ModsFolder.find(loader));
@@ -651,7 +656,10 @@ final class EngineStart {
         engine.getTasks().run("Prism's notes", PrismIndex::putBackUnused);
         laps.endLap("crash guards and notices");
         HotwireEngine made = engine;
-        problems.setOutdated(() -> !made.findNewerHotwire().isEmpty());
+        ProblemSender problems = ProblemSender.get();
+        if (problems != null) {
+            problems.setOutdated(() -> !made.findNewerHotwire().isEmpty());
+        }
         return engine;
     }
 
