@@ -21,10 +21,7 @@ import dev.moon.hotwire.update.UpdateQueue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
-import java.util.Arrays;
 import java.util.Comparator;
-import java.util.Deque;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -51,8 +48,7 @@ final class CrashedStartsNotice {
     private static volatile ModrinthClient.@Nullable Version newer;
     private static final SelfUpdate CHECK = new SelfUpdate();
 
-    private static final Deque<String> ANSWERS = new ArrayDeque<>(Arrays.stream(Flags.STAND_BACK_ANSWERS.split(","))
-            .filter(word -> !word.isBlank()).toList());
+    private static volatile String answers = Flags.STAND_BACK_ANSWERS;
 
     private CrashedStartsNotice() {
     }
@@ -111,8 +107,8 @@ final class CrashedStartsNotice {
     }
 
     private static void ask(Consumer<Boolean> answered, String title, String body, String yes, String no) {
-        String next = ANSWERS.poll();
-        if (next != null) {
+        String next = takeAnswer();
+        if (!next.isEmpty()) {
             LOGGER.info("[Hotwire] stand-back test answers {} to: {}", next, title);
             answered.accept(next.equals("yes"));
             return;
@@ -157,9 +153,16 @@ final class CrashedStartsNotice {
                 Lang.get("hotwire.stand_back.on"), Lang.get("hotwire.stand_back.keep_off"));
     }
 
+    private static String takeAnswer() {
+        int comma = answers.indexOf(',');
+        String next = comma < 0 ? answers : answers.substring(0, comma);
+        answers = comma < 0 ? "" : answers.substring(comma + 1);
+        return next.strip();
+    }
+
     private static void closeIfTestAsks() {
-        if ("close".equals(ANSWERS.peek())) {
-            ANSWERS.poll();
+        if (answers.startsWith("close")) {
+            takeAnswer();
             Minecraft.getInstance().execute(() -> Minecraft.getInstance().stop());
         }
     }
