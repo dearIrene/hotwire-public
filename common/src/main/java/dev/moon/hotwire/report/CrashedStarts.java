@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -24,6 +25,8 @@ public final class CrashedStarts {
     static final int CRASHES = 2;
     private static final String MARK = "starting";
     private static final String STATE = "stand-back";
+
+    private static final String EARLY_END = "start-crash";
     private static final long START_CRASH_WITHIN = TimeUnit.MINUTES.toMillis(30);
 
     enum Mode { NORMAL, TRYING, STANDING }
@@ -37,6 +40,8 @@ public final class CrashedStarts {
     private static @Nullable Path markFile;
     private static @Nullable Path stateFile;
     private static boolean menuSeen;
+    private static @Nullable Path earlyEndFile;
+    private static boolean watching;
     private static State state = State.FRESH;
     private static boolean decided;
     private static volatile boolean off;
@@ -57,7 +62,8 @@ public final class CrashedStarts {
             Path mark = hotwire.resolve(MARK + own);
             Path stateAt = hotwire.resolve(STATE + own + ".txt");
             boolean left = Files.exists(mark);
-            Path crash = left ? findCrashAfter(game, Files.getLastModifiedTime(mark)) : null;
+            Path earlyEnd = hotwire.resolve(EARLY_END + own + ".txt");
+            Path crash = left ? findCrashAfter(game, earlyEnd, Files.getLastModifiedTime(mark)) : null;
             boolean crashed = crash != null;
             evidence = crash;
             State before = read(stateAt);
@@ -75,6 +81,7 @@ public final class CrashedStarts {
             write(stateAt, now);
             markFile = mark;
             stateFile = stateAt;
+            earlyEndFile = earlyEnd;
             state = now;
             off = now.mode() != Mode.NORMAL;
             if (now.mode() != before.mode() || now.crashed() != before.crashed()) {
@@ -199,9 +206,46 @@ public final class CrashedStarts {
                 : "-" + Integer.toHexString(own.toString().hashCode());
     }
 
-    static @Nullable Path findCrashAfter(Path game, FileTime mark) throws IOException {
+    static @Nullable Path findCrashAfter(Path game, Path earlyEnd, FileTime mark) throws IOException {
         Path report = findAnyAfter(game.resolve("crash-reports"), "crash-", mark);
-        return report != null ? report : findAnyAfter(game, "hs_err", mark);
+        if (report == null) {
+            report = findAnyAfter(game, "hs_err", mark);
+        }
+        if (report == null && earlyEnd.getParent() != null) {
+            report = findAnyAfter(earlyEnd.getParent(), String.valueOf(earlyEnd.getFileName()), mark);
+        }
+        return report;
+    }
+
+    public static synchronized void watchEarlyEnd(Predicate<StackTraceElement> errorPath) {
+        Path note = earlyEndFile;
+        if (note == null || watching) {
+            return;
+        }
+        watching = true;
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> writeEarlyEnd(note, errorPath),
+                "Hotwire start end watch"));
+    }
+
+    private static void writeEarlyEnd(Path note, Predicate<StackTraceElement> errorPath) {
+        synchronized (CrashedStarts.class) {
+            if (menuSeen || markFile == null) {
+                return;
+            }
+        }
+        try {
+            for (StackTraceElement[] frames : Thread.getAllStackTraces().values()) {
+                for (StackTraceElement frame : frames) {
+                    if (errorPath.test(frame)) {
+                        Files.writeString(note, "Description: the loader ended the start on an error before the"
+                                + " game's window (" + frame.getMethodName() + "); its log says which mod\n",
+                                StandardCharsets.UTF_8);
+                        return;
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+        }
     }
 
     private static @Nullable Path findAnyAfter(Path in, String prefix, FileTime mark) throws IOException {
@@ -293,5 +337,7 @@ public final class CrashedStarts {
         off = false;
         evidence = null;
         told = Told.NOTHING;
+        earlyEndFile = null;
+        watching = false;
     }
 }

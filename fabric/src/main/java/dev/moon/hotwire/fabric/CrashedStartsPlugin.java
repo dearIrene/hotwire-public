@@ -30,8 +30,13 @@ public final class CrashedStartsPlugin implements IMixinConfigPlugin {
             Path game = loader.getGameDir();
             String version = loader.getModContainer("hotwire")
                     .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
-            return CrashedStarts.decide(game, game.resolve("hotwire"), ModsFolder.find(loader), version,
+            boolean off = CrashedStarts.decide(game, game.resolve("hotwire"), ModsFolder.find(loader), version,
                     CacheLimit::findCacheFolder);
+
+                CrashedStarts.watchEarlyEnd(frame -> frame.getClassName().startsWith("net.fabricmc.loader.impl.")
+                        && (frame.getMethodName().equals("handleFormattedException")
+                    || frame.getMethodName().equals("displayError")));
+            return off;
         } catch (RuntimeException | LinkageError e) {
             return false;
         }
