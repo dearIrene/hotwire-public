@@ -197,12 +197,8 @@ public final class AddSupport implements ModAdder.Engine {
     }
 
     public boolean isInstalledJar(Path jar) {
-        try {
-            String id = ModJarReader.read(jar).manifest().id();
-            return !ModPolicy.isHotwire(id) && this.isInstalled(id);
-        } catch (ModJarException e) {
-            return false;
-        }
+        ModManifest manifest = JarLookup.findManifest(jar);
+        return manifest != null && !ModPolicy.isHotwire(manifest.id()) && this.isInstalled(manifest.id());
     }
 
     @Override
