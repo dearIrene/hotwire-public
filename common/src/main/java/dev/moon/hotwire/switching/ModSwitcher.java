@@ -71,6 +71,8 @@ public final class ModSwitcher {
     private final Progress progress;
     private final RegistrationJournal registrations;
     private final Set<String> off = ConcurrentHashMap.newKeySet();
+
+    private volatile Set<String> leaving = Set.of();
     private volatile List<String> stayedOn = List.of();
     private final Map<String, String> restartOnly = new ConcurrentHashMap<>();
 
@@ -315,6 +317,10 @@ public final class ModSwitcher {
 
     public boolean isOn(String id) {
         return !this.off.contains(this.graph.resolve(id));
+    }
+
+    public boolean isLeaving(String id) {
+        return this.leaving.contains(this.graph.resolve(id));
     }
 
     public Set<String> getOff() {
@@ -972,6 +978,7 @@ public final class ModSwitcher {
             return new Result.Refused(plan);
         }
         boolean goingOff = plan.direction() == SwitchPlan.Direction.OFF;
+        this.leaving = goingOff ? Set.copyOf(plan.order()) : Set.of();
         long start = System.nanoTime();
         if (!this.progress.isBusy()) {
             this.progress.begin(goingOff, this.makeQueue(plan));
@@ -1056,6 +1063,7 @@ public final class ModSwitcher {
 
             this.off.addAll(offAfter);
             this.off.retainAll(offAfter);
+            this.leaving = Set.of();
             this.remember(plan, goingOff);
 
             if (goingOff && plan.order().stream().anyMatch(id -> !this.registrations.getLive(id).isEmpty())) {

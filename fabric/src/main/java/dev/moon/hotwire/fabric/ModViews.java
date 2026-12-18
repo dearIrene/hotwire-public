@@ -116,7 +116,7 @@ public final class ModViews {
 
         String owner = Owners.findModOf(screen.getClass());
         HotwireEngine engine = HotwireClient.findEngine();
-        if (owner != null && engine != null && !engine.isOn(owner)) {
+        if (owner != null && engine != null && !engine.isOnAndStaying(owner)) {
             return;
         }
 

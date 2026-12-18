@@ -378,6 +378,11 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         return !this.installed.isDisabled(id) && (parts == null || parts.runner().getSwitcher().isOn(id));
     }
 
+    public boolean isOnAndStaying(String id) {
+        JvmParts parts = this.findParts();
+        return this.isOn(id) && (parts == null || !parts.runner().getSwitcher().isLeaving(id));
+    }
+
     boolean isWorldLocked() {
         return this.settings.getInWorld() == HotwireSettings.InWorld.OFF && Games.getNow().getWorld() != null;
     }
