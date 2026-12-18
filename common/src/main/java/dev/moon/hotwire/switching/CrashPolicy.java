@@ -45,7 +45,7 @@ public final class CrashPolicy {
     }
 
     public boolean handle(Throwable thrown, Site site) {
-        if (isJvmFailure(thrown)) {
+        if (isMachineFailure(thrown)) {
             return false;
         }
         String mod = this.findOwner(thrown);
@@ -104,9 +104,10 @@ public final class CrashPolicy {
         }
     }
 
-    public static boolean isJvmFailure(Throwable thrown) {
+    public static boolean isMachineFailure(Throwable thrown) {
         for (Throwable cause : Causes.list(thrown)) {
-            if (cause instanceof VirtualMachineError && !(cause instanceof StackOverflowError)) {
+            if ((cause instanceof VirtualMachineError && !(cause instanceof StackOverflowError))
+                    || "GpuDeviceLossException".equals(cause.getClass().getSimpleName())) {
                 return true;
             }
         }

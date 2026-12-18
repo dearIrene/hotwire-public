@@ -254,7 +254,7 @@ public final class CrashGuard {
     }
 
     private static void noteOffer(Guard current, Throwable thrown) {
-        if (!current.offerWanted().getAsBoolean() || CrashPolicy.isJvmFailure(thrown) || CrashBlame.answerOf(
+        if (!current.offerWanted().getAsBoolean() || CrashPolicy.isMachineFailure(thrown) || CrashBlame.answerOf(
                 GameReports.describeTrace(thrown).value()) != CrashBlame.Answer.NOT_OURS) {
             return;
         }
