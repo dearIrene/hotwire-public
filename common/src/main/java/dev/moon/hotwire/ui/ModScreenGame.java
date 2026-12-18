@@ -349,6 +349,10 @@ public interface ModScreenGame {
     default void markDownloadsWarned() {
     }
 
+    default String findQueuedHotwire() {
+        return "";
+    }
+
     default String findNewerHotwire() {
         return "";
     }

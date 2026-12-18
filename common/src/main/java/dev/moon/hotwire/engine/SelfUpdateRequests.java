@@ -34,10 +34,11 @@ final class SelfUpdateRequests {
 
     private @Nullable Supplier<List<PendingChange>> waiting;
 
-    private String queued = "";
+    private final Supplier<String> queued;
 
     SelfUpdateRequests(StoreJars jars, Supplier<@Nullable ModScreen> screen, BiConsumer<String, Boolean> say,
-            EngineGame units, Tasks tasks) {
+            EngineGame units, Tasks tasks, Supplier<String> queued) {
+        this.queued = queued;
         this.tasks = tasks;
         this.units = units;
         this.jars = jars;
@@ -69,8 +70,10 @@ final class SelfUpdateRequests {
         UrgentUpdate urgent = EngineApi.isUrgentSilenced() ? null : this.units.findUrgent();
         String newer = this.findNewer();
         boolean toldLately = this.toldInChatAt != 0 && System.nanoTime() - this.toldInChatAt < TELL_AGAIN_AFTER;
-        if (!this.queued.isEmpty()) {
-            if (!toldLately && this.units.showUpdateReadyInChat(this.queued)) {
+        String ready = this.queued.get();
+
+        if (!ready.isEmpty() && (urgent == null || urgent.version().equals(ready))) {
+            if (!toldLately && this.units.showUpdateReadyInChat(ready)) {
                 this.toldInChatAt = System.nanoTime();
             }
             return;
@@ -122,11 +125,8 @@ final class SelfUpdateRequests {
                     ModAdder.Result queued = this.jars.tellQueued(List.of(jar), List.of(newer.projectId()), staged,
                             pending).getFirst();
                     ModScreen current = this.screen.get();
-                    if (queued instanceof ModAdder.Result.Queued) {
-                        this.queued = newer.number();
-                        if (current != null) {
-                            current.showHotwireUpdateReady(newer.number());
-                        }
+                    if (current != null && queued instanceof ModAdder.Result.Queued) {
+                        current.showHotwireUpdateReady(newer.number());
                     }
                     if (done != null) {
                         done.complete(queued instanceof ModAdder.Result.Queued

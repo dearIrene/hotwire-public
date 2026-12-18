@@ -170,7 +170,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         this.stores = new StoreScreens(this, installed, this.storeJars, icons);
         this.storeJars.setDrained(this.stores::addNextOfMany, this.stores::hasMany);
         this.selfUpdate = new SelfUpdateRequests(this.storeJars, () -> this.screen, this::showMessage, units,
-                this.tasks);
+                this.tasks, this::findQueuedHotwire);
 
         Channel.setAllowed(() -> switch (settings.getUpdateChannel()) {
             case RELEASE -> List.of("release");
@@ -669,6 +669,12 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     @Override
     public String findNewerHotwire() {
         return this.selfUpdate.findNewer();
+    }
+
+    @Override
+    public String findQueuedHotwire() {
+        return this.updateQueue.getEntries().stream().filter(entry -> entry.modId().equals(GameNames.HOTWIRE))
+                .map(UpdateQueue.Entry::toVersion).findFirst().orElse("");
     }
 
     @Override

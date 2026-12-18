@@ -630,8 +630,11 @@ public final class ModScreen implements JarHost {
     public void showNewerHotwire() {
         this.selfUpdate.setChanges(this.game.findHotwireChanges());
         UrgentUpdate urgent = this.game.findUrgentHotwire();
-        if (urgent != null) {
+        String queued = this.game.findQueuedHotwire();
+        if (urgent != null && !urgent.version().equals(queued)) {
             this.selfUpdate.presentUrgent(urgent.version(), urgent.message());
+        } else if (!queued.isEmpty()) {
+            this.selfUpdate.showReady(queued);
         } else if (this.game.isFirstOpenAccepted()) {
             this.selfUpdate.presentOnce(this.game.findNewerHotwire());
         }
