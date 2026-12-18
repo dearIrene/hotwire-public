@@ -33,6 +33,10 @@ public final class CloseGuard {
         return begun;
     }
 
+    public static void begin() {
+        begun = true;
+    }
+
     public static void watch(Thread closing, boolean someOff) {
         begun = true;
 

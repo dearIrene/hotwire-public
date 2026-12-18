@@ -4,6 +4,7 @@ import dev.moon.hotwire.add.TickEnd;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.dev.DevSession;
+import dev.moon.hotwire.engine.CloseGuard;
 import dev.moon.hotwire.engine.DataPackFaults;
 import dev.moon.hotwire.engine.DevSetups;
 import dev.moon.hotwire.engine.EngineApi;
@@ -241,6 +242,7 @@ public final class HotwireClient implements ClientModInitializer {
             });
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            CloseGuard.begin();
             FreezeDump.stop();
             ActionJournal.get().flush();
             OffModClose.exitWhenStuck(client);
