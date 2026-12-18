@@ -23,9 +23,12 @@ public final class WorldCloseNotice {
     private WorldCloseNotice() {
     }
 
+    private static final List<String> NETWORK_WORDS = List.of("socketexception", "connection reset", "timed out",
+            "timeoutexception", "broken pipe", "connection refused", "connection abort");
+
     static boolean isError(String reason) {
         String lower = reason.toLowerCase(Locale.ROOT);
-        return ERROR_WORDS.stream().anyMatch(lower::contains);
+        return ERROR_WORDS.stream().anyMatch(lower::contains) && NETWORK_WORDS.stream().noneMatch(lower::contains);
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
@@ -36,14 +39,12 @@ public final class WorldCloseNotice {
         HotwireEngine engine = HotwireClient.findEngine();
 
         long since = ActionJournal.get().countSecondsSinceChange();
-        boolean isNearChange = ActionJournal.get().isChangeUnderWay() || (since >= 0 && since < 120);
-        if (UnclosedGame.isKept() && isNearChange) {
+        if (UnclosedGame.isKept() && (ActionJournal.get().isChangeUnderWay() || (since >= 0 && since < 120))) {
             LOGGER.warn("[Hotwire] the world closed with an error: {}", reason);
         } else {
             LOGGER.info("[Hotwire] the world closed with an error: {}", reason);
         }
-
-        if (engine == null || !isNearChange) {
+        if (engine == null) {
             return;
         }
         engine.getTasks().submit("report of a world that closed with an error",
