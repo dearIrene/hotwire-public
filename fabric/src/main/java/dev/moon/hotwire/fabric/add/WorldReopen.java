@@ -162,14 +162,17 @@ public final class WorldReopen {
             Set<Path> before = WorldBackups.list(backups);
             try {
                 for (int tried = 1; ; tried++) {
+                    boolean opening = true;
                     try (LevelStorageSource.LevelStorageAccess access = client.getLevelSource().createAccess(level)) {
+                        opening = false;
                         size = access.makeWorldBackup();
                         break;
                     } catch (IOException | RuntimeException e) {
                         filled = WorldBackups.isFull(backups);
                         deleteFailedBackup(backups, before, level);
 
-                        boolean locked = e instanceof OverlappingFileLockException;
+                        boolean locked = e instanceof OverlappingFileLockException
+                                || (opening && e instanceof IOException);
                         if (filled || tried >= (locked ? LOCKED_TRIES : BACKUP_TRIES)
                                 || !(e instanceof IOException || locked)) {
                             throw e;
