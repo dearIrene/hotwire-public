@@ -130,7 +130,7 @@ final class CrashedStartsNotice {
             String number = found != null ? found.number() : "test";
             ask(update -> {
                 if (update) {
-                    queueUpdate(found, testJar, number, under);
+                    queueUpdate(found, testJar, number);
                     Spellings.show(under);
                 } else {
                     offerToTurnBackOn(under, "");
@@ -167,8 +167,7 @@ final class CrashedStartsNotice {
         }
     }
 
-    private static void queueUpdate(ModrinthClient.@Nullable Version version, @Nullable Path testJar, String number,
-            Screen under) {
+    private static void queueUpdate(ModrinthClient.@Nullable Version version, @Nullable Path testJar, String number) {
         Thread.ofPlatform().name("hotwire-stand-back-update").daemon().start(() -> {
             try {
                 FabricLoader loader = FabricLoader.getInstance();
@@ -192,8 +191,13 @@ final class CrashedStartsNotice {
             } catch (IOException | RuntimeException e) {
                 LOGGER.warn("[Hotwire] could not fetch Hotwire {} to update to: {}", number, e.toString());
                 String why = e.getMessage() == null ? e.toString() : e.getMessage();
-                Minecraft.getInstance().execute(() -> offerToTurnBackOn(under,
-                        Lang.get("hotwire.stand_back.update_failed", why) + "\n\n"));
+
+                Minecraft.getInstance().execute(() -> {
+                    Screen now = Spellings.openScreen();
+                    if (now != null && isAtMenu(now)) {
+                        offerToTurnBackOn(now, Lang.get("hotwire.stand_back.update_failed", why) + "\n\n");
+                    }
+                });
             }
         });
     }
