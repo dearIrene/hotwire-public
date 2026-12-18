@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "Nanti",
   "hotwire.self_update.changes": "Apa yang baru",
   "hotwire.self_update.chat": "Hotwire %s sudah keluar, kamu masih di %s! Tekan di sini untuk memperbarui!",
+  "hotwire.self_update.ready_chat": "Hotwire %s sudah siap, terpasang saat kamu menutup game (kamu pakai %s).",
   "hotwire.self_update.urgent_title": "Hotwire butuh pembaruan mendesak",
   "hotwire.self_update.urgent_next_start": "Perbarui akan menaruh Hotwire %s di folder mods saat game ditutup.",
   "hotwire.self_update.urgent_button": "Perbarui",

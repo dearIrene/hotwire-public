@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "Később",
   "hotwire.self_update.changes": "Újdonságok",
   "hotwire.self_update.chat": "Megjelent a Hotwire %s, neked ez van: %s! Nyomj ide a frissítéshez!",
+  "hotwire.self_update.ready_chat": "A Hotwire %s kész, a játék bezárásakor kerül be (most: %s).",
   "hotwire.self_update.urgent_title": "A Hotwire-nek sürgős frissítés kell",
   "hotwire.self_update.urgent_next_start": "A Frissítés a játék bezárásakor beteszi a mods mappádba ezt: Hotwire %s.",
   "hotwire.self_update.urgent_button": "Frissítés",

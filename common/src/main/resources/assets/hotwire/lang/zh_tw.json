@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "稍後",
   "hotwire.self_update.changes": "更新內容",
   "hotwire.self_update.chat": "Hotwire %s 推出了，你現在是 %s！點這裡更新！",
+  "hotwire.self_update.ready_chat": "Hotwire %s 已準備好，關閉遊戲時就會裝上（你現在是 %s）。",
   "hotwire.self_update.urgent_title": "Hotwire 需要緊急更新",
   "hotwire.self_update.urgent_next_start": "「更新」會在遊戲關閉時把 Hotwire %s 放進你的 mods 資料夾。",
   "hotwire.self_update.urgent_button": "更新",

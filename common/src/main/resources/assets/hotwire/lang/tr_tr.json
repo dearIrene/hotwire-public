@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "Sonra",
   "hotwire.self_update.changes": "Yenilikler",
   "hotwire.self_update.chat": "Hotwire %s çıktı, sendeki sürüm %s! Güncellemek için buraya bas!",
+  "hotwire.self_update.ready_chat": "Hotwire %s hazır, oyunu kapattığında yüklenecek (sende %s var).",
   "hotwire.self_update.urgent_title": "Hotwire'ın acil bir güncellemeye ihtiyacı var",
   "hotwire.self_update.urgent_next_start": "Güncelle, oyun kapandığında Hotwire %s sürümünü mods klasörüne koyar.",
   "hotwire.self_update.urgent_button": "Güncelle",

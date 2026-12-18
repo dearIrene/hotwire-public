@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "Αργότερα",
   "hotwire.self_update.changes": "Τι νέο υπάρχει",
   "hotwire.self_update.chat": "Βγήκε το Hotwire %s, εσύ έχεις το %s! Πάτα εδώ για ενημέρωση!",
+  "hotwire.self_update.ready_chat": "Το Hotwire %s είναι έτοιμο και μπαίνει όταν κλείσεις το παιχνίδι (έχεις το %s).",
   "hotwire.self_update.urgent_title": "Το Hotwire χρειάζεται επείγουσα ενημέρωση",
   "hotwire.self_update.urgent_next_start": "Η Ενημέρωση βάζει το Hotwire %s στον φάκελο mods όταν κλείσει το παιχνίδι.",
   "hotwire.self_update.urgent_button": "Ενημέρωση",

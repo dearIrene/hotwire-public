@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "ไว้ทีหลัง",
   "hotwire.self_update.changes": "มีอะไรใหม่",
   "hotwire.self_update.chat": "Hotwire %s ออกแล้ว คุณใช้ %s อยู่! กดตรงนี้เพื่ออัปเดต!",
+  "hotwire.self_update.ready_chat": "Hotwire %s พร้อมแล้ว จะติดตั้งเมื่อคุณปิดเกม (ตอนนี้คุณใช้ %s)",
   "hotwire.self_update.urgent_title": "Hotwire ต้องอัปเดตด่วน",
   "hotwire.self_update.urgent_next_start": "อัปเดตจะใส่ Hotwire %s ในโฟลเดอร์ mods ตอนที่เกมปิด",
   "hotwire.self_update.urgent_button": "อัปเดต",

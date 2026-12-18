@@ -19,6 +19,10 @@ public final class UpdateChat {
         sendLine("hotwire.self_update.chat", newer);
     }
 
+    public static void showReady(String version) {
+        sendLine("hotwire.self_update.ready_chat", version);
+    }
+
     public static void showUrgent(String newer) {
         sendLine("hotwire.self_update.urgent_chat", newer);
     }

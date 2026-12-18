@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "Senare",
   "hotwire.self_update.changes": "Nyheter",
   "hotwire.self_update.chat": "Hotwire %s är ute, du har %s! Tryck här för att uppdatera!",
+  "hotwire.self_update.ready_chat": "Hotwire %s är klar och kommer in när du stänger spelet (du har %s).",
   "hotwire.self_update.urgent_title": "Hotwire behöver en brådskande uppdatering",
   "hotwire.self_update.urgent_next_start": "Uppdatera lägger Hotwire %s i din mods-mapp när spelet stängs.",
   "hotwire.self_update.urgent_button": "Uppdatera",

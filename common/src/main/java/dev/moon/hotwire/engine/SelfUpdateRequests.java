@@ -34,6 +34,8 @@ final class SelfUpdateRequests {
 
     private @Nullable Supplier<List<PendingChange>> waiting;
 
+    private String queued = "";
+
     SelfUpdateRequests(StoreJars jars, Supplier<@Nullable ModScreen> screen, BiConsumer<String, Boolean> say,
             EngineGame units, Tasks tasks) {
         this.tasks = tasks;
@@ -67,6 +69,12 @@ final class SelfUpdateRequests {
         UrgentUpdate urgent = EngineApi.isUrgentSilenced() ? null : this.units.findUrgent();
         String newer = this.findNewer();
         boolean toldLately = this.toldInChatAt != 0 && System.nanoTime() - this.toldInChatAt < TELL_AGAIN_AFTER;
+        if (!this.queued.isEmpty()) {
+            if (!toldLately && this.units.showUpdateReadyInChat(this.queued)) {
+                this.toldInChatAt = System.nanoTime();
+            }
+            return;
+        }
         if (toldLately || (newer.isEmpty() && urgent == null)
                 || !this.units.showUpdateInChat(urgent != null ? urgent.version() : newer, urgent != null)) {
             this.start();
@@ -114,8 +122,11 @@ final class SelfUpdateRequests {
                     ModAdder.Result queued = this.jars.tellQueued(List.of(jar), List.of(newer.projectId()), staged,
                             pending).getFirst();
                     ModScreen current = this.screen.get();
-                    if (current != null && queued instanceof ModAdder.Result.Queued) {
-                        current.showHotwireUpdateReady(newer.number());
+                    if (queued instanceof ModAdder.Result.Queued) {
+                        this.queued = newer.number();
+                        if (current != null) {
+                            current.showHotwireUpdateReady(newer.number());
+                        }
                     }
                     if (done != null) {
                         done.complete(queued instanceof ModAdder.Result.Queued

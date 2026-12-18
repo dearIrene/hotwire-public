@@ -85,4 +85,6 @@ public interface EngineGame {
     void tellUrgent(Optional<UrgentUpdate> found);
 
     boolean showUpdateInChat(String newer, boolean urgent);
+
+    boolean showUpdateReadyInChat(String version);
 }

@@ -184,6 +184,15 @@ final class EngineGameSide implements EngineGame {
     }
 
     @Override
+    public boolean showUpdateReadyInChat(String version) {
+        if (Minecraft.getInstance().player == null) {
+            return false;
+        }
+        UpdateChat.showReady(version);
+        return true;
+    }
+
+    @Override
     public boolean showUpdateInChat(String newer, boolean urgent) {
         if (Minecraft.getInstance().player == null) {
             return false;

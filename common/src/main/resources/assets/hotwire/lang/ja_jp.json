@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "後で",
   "hotwire.self_update.changes": "新しい内容",
   "hotwire.self_update.chat": "Hotwire %s が出ました。今は %s です！ここを押してアップデート！",
+  "hotwire.self_update.ready_chat": "Hotwire %s の準備ができました。ゲームを閉じると入れ替わります (今は %s)。",
   "hotwire.self_update.urgent_title": "Hotwire の緊急アップデートが必要です",
   "hotwire.self_update.urgent_next_start": "「アップデート」を押すと、ゲームを閉じたときに Hotwire %s が mods フォルダに入ります。",
   "hotwire.self_update.urgent_button": "アップデート",

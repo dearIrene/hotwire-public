@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "Později",
   "hotwire.self_update.changes": "Co je nového",
   "hotwire.self_update.chat": "Vyšel Hotwire %s, ty máš %s! Klikni sem a aktualizuj!",
+  "hotwire.self_update.ready_chat": "Hotwire %s je připravený, nainstaluje se po zavření hry (máš %s).",
   "hotwire.self_update.urgent_title": "Hotwire potřebuje naléhavou aktualizaci",
   "hotwire.self_update.urgent_next_start": "Aktualizovat dá Hotwire %s do tvé složky s mody, až se hra zavře.",
   "hotwire.self_update.urgent_button": "Aktualizovat",

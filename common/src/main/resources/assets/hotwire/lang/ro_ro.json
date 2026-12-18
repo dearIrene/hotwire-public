@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "Mai târziu",
   "hotwire.self_update.changes": "Ce e nou",
   "hotwire.self_update.chat": "A apărut Hotwire %s, tu ești pe %s! Apasă aici ca să actualizezi!",
+  "hotwire.self_update.ready_chat": "Hotwire %s e gata, intră când închizi jocul (ai %s).",
   "hotwire.self_update.urgent_title": "Hotwire are nevoie de o actualizare urgentă",
   "hotwire.self_update.urgent_next_start": "Actualizează pune Hotwire %s în folderul tău mods când se închide jocul.",
   "hotwire.self_update.urgent_button": "Actualizează",

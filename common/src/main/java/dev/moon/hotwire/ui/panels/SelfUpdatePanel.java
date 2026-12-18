@@ -62,7 +62,7 @@ public final class SelfUpdatePanel extends Sheet {
     }
 
     public void showReady(String version) {
-        if (this.mode == Mode.URGENT) {
+        if (this.mode != Mode.READY) {
             this.mode = Mode.READY;
             this.version = version;
             this.present();

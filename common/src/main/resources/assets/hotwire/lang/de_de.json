@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "Später",
   "hotwire.self_update.changes": "Was ist neu",
   "hotwire.self_update.chat": "Hotwire %s ist da, du hast %s! Klick hier zum Updaten!",
+  "hotwire.self_update.ready_chat": "Hotwire %s ist bereit und kommt rein, wenn du das Spiel schließt (du hast %s).",
   "hotwire.self_update.urgent_title": "Hotwire braucht ein dringendes Update",
   "hotwire.self_update.urgent_next_start": "Update legt Hotwire %s in deinen Mods-Ordner, wenn das Spiel schließt.",
   "hotwire.self_update.urgent_button": "Updaten",

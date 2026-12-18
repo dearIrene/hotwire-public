@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "Myöhemmin",
   "hotwire.self_update.changes": "Mitä uutta",
   "hotwire.self_update.chat": "Hotwire %s on julkaistu, sinulla on %s! Paina tästä päivittääksesi!",
+  "hotwire.self_update.ready_chat": "Hotwire %s on valmis ja asentuu, kun suljet pelin (sinulla on %s).",
   "hotwire.self_update.urgent_title": "Hotwire tarvitsee kiireellisen päivityksen",
   "hotwire.self_update.urgent_next_start": "Päivitä laittaa Hotwiren version %s mods-kansioosi, kun peli sulkeutuu.",
   "hotwire.self_update.urgent_button": "Päivitä",

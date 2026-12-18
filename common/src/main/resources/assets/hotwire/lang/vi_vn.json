@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "Để sau",
   "hotwire.self_update.changes": "Có gì mới",
   "hotwire.self_update.chat": "Hotwire %s đã ra, bạn đang dùng %s! Bấm vào đây để cập nhật!",
+  "hotwire.self_update.ready_chat": "Hotwire %s đã sẵn sàng, sẽ được cài khi bạn đóng game (bạn đang dùng %s).",
   "hotwire.self_update.urgent_title": "Hotwire cần cập nhật gấp",
   "hotwire.self_update.urgent_next_start": "Cập nhật sẽ đặt Hotwire %s vào thư mục mods khi game đóng.",
   "hotwire.self_update.urgent_button": "Cập nhật",

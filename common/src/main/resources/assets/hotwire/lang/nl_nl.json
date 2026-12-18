@@ -215,6 +215,7 @@
   "hotwire.self_update.later": "Later",
   "hotwire.self_update.changes": "Wat is er nieuw",
   "hotwire.self_update.chat": "Hotwire %s is uit, jij hebt %s! Druk hier om te updaten!",
+  "hotwire.self_update.ready_chat": "Hotwire %s staat klaar en gaat erin als je het spel sluit (je hebt %s).",
   "hotwire.self_update.urgent_title": "Hotwire heeft een dringende update nodig",
   "hotwire.self_update.urgent_next_start": "Updaten zet Hotwire %s in je modsmap als het spel sluit.",
   "hotwire.self_update.urgent_button": "Updaten",
