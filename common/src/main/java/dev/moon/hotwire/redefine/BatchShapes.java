@@ -44,7 +44,8 @@ final class BatchShapes {
 
     private static final Pattern SESSION = Pattern.compile("_\\$(md|fd)\\$[0-9a-f]{6}\\$[0-9a-f]+");
     private static final Pattern HANDLER = Pattern.compile("\\$(?!lambda\\$)[a-z]{3}[0-9a-f]{3}\\$");
-    private static final Pattern ARGS = Pattern.compile("Args\\$\\d+");
+
+    private static final Pattern ARGS = Pattern.compile("Args\\$\\p{Nd}+");
     private static final Pattern COUNTED = Pattern.compile("(md#\\$[^\\s(;]*\\$(?:#|\\d+))\\$[0-9a-f]+");
 
     private final Map<byte[], ClassNode> constructors = Collections.synchronizedMap(new WeakHashMap<>());

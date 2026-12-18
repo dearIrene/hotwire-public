@@ -289,7 +289,7 @@ public final class MixinCopy implements AutoCloseable {
         return known;
     }
 
-    static final int ENTRY_FORMAT = 2;
+    static final int ENTRY_FORMAT = 3;
 
     static boolean isEntryCode(String name) {
         return name.startsWith("dev/moon/hotwire/mixin_copy/") || name.startsWith("dev/moon/hotwire/cache/")

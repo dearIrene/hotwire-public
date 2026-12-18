@@ -38,8 +38,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,7 +46,6 @@ final class MixedCache {
     private static final Logger LOGGER = LoggerFactory.getLogger(MixedCache.class);
     private static final String LIVE = "LivePluginShape";
     private static final String PLUGIN = "\"plugin\"";
-    private static final Pattern ARGS = Pattern.compile("org/spongepowered/asm/synthetic/args/Args\\$\\d+");
     private static final long FLUSH_MILLIS = 2000;
 
     private static final class ReadHash {
@@ -386,14 +383,9 @@ final class MixedCache {
         return reads;
     }
 
-    private static Map<String, String> findShapesUsed(byte[] mixed, MixinCopy.MixResult made) {
-        Set<String> uses = new HashSet<>();
-        Matcher args = ARGS.matcher(new String(mixed, StandardCharsets.ISO_8859_1));
-        while (args.find()) {
-            uses.add(args.group());
-        }
+    static Map<String, String> findShapesUsed(byte[] mixed, MixinCopy.MixResult made) {
         Map<String, String> shapes = new TreeMap<>(made.argsShapes());
-        shapes.keySet().retainAll(uses);
+        shapes.keySet().removeIf(name -> !ClassBytes.mentions(mixed, name));
         return shapes;
     }
 
