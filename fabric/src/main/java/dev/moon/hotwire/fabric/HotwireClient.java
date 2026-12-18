@@ -15,6 +15,7 @@ import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.fabric.registration.EntityAttachments;
 import dev.moon.hotwire.fabric.registration.EventShape;
 import dev.moon.hotwire.fabric.registration.OffModClose;
+import dev.moon.hotwire.fabric.report.GuiCensus;
 import dev.moon.hotwire.fabric.screen.ScreenPreloader;
 import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.redefine.FieldHolders;
@@ -151,6 +152,7 @@ public final class HotwireClient implements ClientModInitializer {
         if (FabricLoader.getInstance().isModLoaded("fabric-data-attachment-api-v1")) {
             EntityAttachments.register();
         }
+        FreezeDump.describeGuiWith(GuiCensus::describe);
         FreezeDump.start(FabricLoader.getInstance().getGameDir().resolve("hotwire").resolve("logs"));
         FreezeDump.saveWorldWith(() -> {
             IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();

@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,6 +69,8 @@ public final class FreezeDump {
     private static String lookedBefore = "";
 
     private static volatile Runnable saveWorld = () -> { };
+
+    private static volatile Supplier<String> guiCensus = () -> "";
     private static final long SAVE_WAIT_MS = 30_000;
 
     private record Pause(@Nullable ThreadFrames threads, String where, boolean hotwires, boolean noted, long usedMb,
@@ -79,6 +82,10 @@ public final class FreezeDump {
 
     public static void saveWorldWith(Runnable save) {
         saveWorld = save;
+    }
+
+    public static void describeGuiWith(Supplier<String> census) {
+        guiCensus = census;
     }
 
     private static void saveBeforeHalt() {
@@ -518,8 +525,10 @@ public final class FreezeDump {
         long fileMillis = (System.nanoTime() - written) / 1_000_000;
 
         Telemetry.setStuck(stuck);
+
+        String gui = where.contains("GuiRenderState") ? guiCensus.get() : "";
         if (noted) {
-            Telemetry.did("freeze", List.of(where), "stuck", pauseMillis);
+            Telemetry.did("freeze", gui.isEmpty() ? List.of(where) : List.of(where, gui), "stuck", pauseMillis);
         }
 
         LOGGER.info("[Hotwire] {}; what the game's threads were doing is in {}, read in {} ms and written in {} ms",
