@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric.registration;
 
 import dev.moon.hotwire.config.Flags;
+import dev.moon.hotwire.engine.CloseGuard;
 import dev.moon.hotwire.fabric.CrashReports;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.ModViews;
@@ -620,6 +621,9 @@ public final class GameHold {
                 if (CrashReports.isGoingDown()) {
                     LOGGER.info("[Hotwire] the {} thread did not park in {} s as the game goes down on a crash; {}",
                             thread, REACH.toSeconds(), what);
+                } else if (CloseGuard.isBegun()) {
+                    LOGGER.info("[Hotwire] the {} thread did not park in {} s as the game closes; {}", thread,
+                            REACH.toSeconds(), what);
                 } else {
                     Thread found = ThreadFrames.findThread(name);
                     StackTraceElement[] first = found == null ? new StackTraceElement[0] : found.getStackTrace();
