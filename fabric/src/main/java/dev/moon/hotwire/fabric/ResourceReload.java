@@ -721,7 +721,7 @@ public final class ResourceReload {
 
         Minecraft game = Minecraft.getInstance();
 
-        if (GameHold.isParkedByStart() && !game.isSameThread()) {
+        if (GameHold.isHeldByStart() && !game.isSameThread()) {
             LOGGER.info("[Hotwire] {}; the game reloads its resources once the failed start lets it go", why);
             game.execute(() -> Tripwire.expect(closing, () -> startUnprofiled(() -> game.reloadResourcePacks())));
             return;

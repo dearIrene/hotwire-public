@@ -351,7 +351,7 @@ public final class GameHold {
         return gamePaused;
     }
 
-    public static boolean isParkedByStart() {
+    public static boolean isHeldByStart() {
         return stoppedByStart;
     }
 
