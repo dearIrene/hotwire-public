@@ -41,11 +41,21 @@ final class EarlyMixinOwners {
 
     static Function<String, @Nullable String> readOwners(Set<String> fixed) {
         AtomicReference<@Nullable List<String[]>> read = new AtomicReference<>();
+
+        ThreadLocal<Boolean> reading = ThreadLocal.withInitial(() -> false);
         return mixin -> {
             List<String[]> packages = read.get();
             if (packages == null) {
+                if (reading.get()) {
+                    return null;
+                }
                 List<String[]> found = new ArrayList<>();
-                readPackages(fixed, found);
+                reading.set(true);
+                try {
+                    readPackages(fixed, found);
+                } finally {
+                    reading.remove();
+                }
                 packages = List.copyOf(found);
                 read.compareAndSet(null, packages);
             }
