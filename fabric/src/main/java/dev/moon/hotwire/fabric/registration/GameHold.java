@@ -15,6 +15,7 @@ import dev.moon.hotwire.telemetry.Telemetry;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -201,7 +202,9 @@ public final class GameHold {
                 .anyMatch(frame -> frame.getClassName().equals(ForkJoinTask.class.getName()))) {
             ThreadFrames.listThreads().stream()
                     .filter(worker -> worker instanceof ForkJoinWorkerThread
-                            && worker.getState() == Thread.State.RUNNABLE)
+                            && (worker.getState() == Thread.State.RUNNABLE
+                            || worker.getState() == Thread.State.BLOCKED))
+                    .sorted(Comparator.comparing(worker -> !worker.getName().startsWith("hotwire-look-")))
                     .limit(WORKER_FRAMES).forEach(worker -> stacks.add(worker.getStackTrace()));
         }
         return ThreadFrames.chain(stacks);
