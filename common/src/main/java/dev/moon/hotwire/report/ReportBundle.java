@@ -189,21 +189,24 @@ public final class ReportBundle {
             return replaceWords(out, found);
         }
         found.sort(Comparator.comparingInt(String::length).reversed());
-        int[] ends = new int[text.length() + 1];
+
+        List<int[]> places = new ArrayList<>();
         for (String sought : found) {
             for (int at = folded.indexOf(sought); at >= 0; at = folded.indexOf(sought, at + 1)) {
                 int end = at + sought.length();
-                if (ends[at] == 0 && isEdge(text, at) && isEdge(text, end)) {
-                    ends[at] = end;
+                if (isEdge(text, at) && isEdge(text, end)) {
+                    places.add(new int[] {at, end});
                 }
             }
         }
+
+        places.sort(Comparator.comparingInt(place -> place[0]));
         StringBuilder made = new StringBuilder(text.length());
         int copied = 0;
-        for (int at = 0; at < text.length(); at++) {
-            if (ends[at] > 0 && at >= copied) {
-                made.append(text, copied, at).append("[player]");
-                copied = ends[at];
+        for (int[] place : places) {
+            if (place[0] >= copied) {
+                made.append(text, copied, place[0]).append("[player]");
+                copied = place[1];
             }
         }
         return made.append(text, copied, text.length()).toString();
