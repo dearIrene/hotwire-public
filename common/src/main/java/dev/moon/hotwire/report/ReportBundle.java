@@ -160,13 +160,21 @@ public final class ReportBundle {
         out = HOME.matcher(out).replaceAll("$1[user]");
         out = VARIABLE.matcher(out).replaceAll(variable -> Matcher.quoteReplacement(
                 PLAIN_VARIABLES.contains(variable.group(2)) ? variable.group() : variable.group(1) + "[removed]"));
+
+        String folded = foldCase(out);
         for (String word : personal) {
-            if (word.length() >= 3) {
+            if (word.length() >= 3 && folded.contains(foldCase(word))) {
                 out = Pattern.compile("(?iU)\\b" + Pattern.quote(word) + "\\b").matcher(out)
                         .replaceAll(Matcher.quoteReplacement("[player]"));
             }
         }
         return out;
+    }
+
+    static String foldCase(String text) {
+        StringBuilder out = new StringBuilder(text.length());
+        text.codePoints().forEach(c -> out.appendCodePoint(Character.toLowerCase(Character.toUpperCase(c))));
+        return out.toString();
     }
 
     private static boolean isOtherJoin(String line, Set<String> personal) {
