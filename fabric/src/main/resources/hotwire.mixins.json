@@ -8,6 +8,8 @@
     "features.compat.architectury.event.ArchitecturyEventMixin",
     "core.resources.RegistryDataLoaderMixin",
     "core.util.thread.BlockableEventLoopAccessor",
+    "core.server.MinecraftServerStorageAccessor",
+    "core.world.level.storage.LevelStorageAccessAccessor",
     "core.util.thread.BlockableEventLoopMixin",
     "core.util.thread.ReentrantBlockableEventLoopInvoker",
     "core.world.level.chunk.BoundTickingBlockEntityMixin",

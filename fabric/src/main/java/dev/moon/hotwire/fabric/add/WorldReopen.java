@@ -9,7 +9,9 @@ import dev.moon.hotwire.fabric.OtherPlayers;
 import dev.moon.hotwire.fabric.ResourceReload;
 import dev.moon.hotwire.fabric.WorldLossWarning;
 import dev.moon.hotwire.fabric.mixin.core.client.gui.screens.DatapackLoadFailureScreenAccessor;
+import dev.moon.hotwire.fabric.mixin.core.server.MinecraftServerStorageAccessor;
 import dev.moon.hotwire.fabric.mixin.core.util.thread.BlockableEventLoopAccessor;
+import dev.moon.hotwire.fabric.mixin.core.world.level.storage.LevelStorageAccessAccessor;
 import dev.moon.hotwire.fabric.registration.GameHold;
 import dev.moon.hotwire.fabric.registration.NetworkHandlers;
 import dev.moon.hotwire.fabric.version.Spellings;
@@ -52,6 +54,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.DirectoryLock;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import org.jspecify.annotations.Nullable;
@@ -178,8 +181,8 @@ public final class WorldReopen {
                                 || !(e instanceof IOException || locked)) {
                             throw e;
                         }
-                        LOGGER.info("[Hotwire] the backup of {} could not read {}; it is made again in a second",
-                                level, WorldBackups.findUnread(level, e));
+                        LOGGER.info("[Hotwire] the backup of {} {}; it is made again in a second", level, locked
+                                ? "found the world's folder locked" : "could not read " + WorldBackups.findUnread(level, e));
                         Thread.sleep(BACKUP_PAUSE_MILLIS);
                     }
                 }
@@ -454,7 +457,24 @@ public final class WorldReopen {
             }
             Thread.sleep(200);
         }
+        if (leaving != null) {
+            releaseLeftLock(leaving);
+        }
         awaitClosed(channel);
+    }
+
+    private static void releaseLeftLock(IntegratedServer left) {
+        try {
+            LevelStorageSource.LevelStorageAccess access = ((MinecraftServerStorageAccessor) left).hotwire$getStorage();
+            DirectoryLock lock = ((LevelStorageAccessAccessor) access).hotwire$getLock();
+            if (lock != null && lock.isValid()) {
+                LOGGER.info("[Hotwire] the left world's server ended its stop with the world's folder locked; Hotwire"
+                        + " lets go of it");
+                access.safeClose();
+            }
+        } catch (RuntimeException e) {
+            LOGGER.info("[Hotwire] the left world's lock could not be read: {}", e.toString());
+        }
     }
 
     @SuppressWarnings("ReferenceEquality")
