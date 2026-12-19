@@ -227,8 +227,11 @@ public final class OngoingReload {
             GameParts.getBackgroundReload().finishIfDone();
             return under.stream().allMatch(run -> run.reload.isDone());
         });
-        if (under.stream().anyMatch(run -> !run.reload.isDone())) {
-            LOGGER.warn("[Hotwire] the wait for a reload begun before the hold ran out; it ends with the game drawing");
+
+        List<Run> left = under.stream().filter(run -> !run.reload.isDone()).toList();
+        if (!left.isEmpty()) {
+            LOGGER.warn("[Hotwire] the wait for a reload begun before the hold ran out; it ends with the game drawing:"
+                    + " {}", left.stream().map(OngoingReload::describe).toList());
         }
         return under.stream().anyMatch(run -> !run.partial && run.began - since >= 0);
     }
