@@ -119,8 +119,8 @@ public final class SetupHandlerStatics {
         IdentityHashMap<Object, String> handed = new IdentityHashMap<>();
         List<Read> done = new ArrayList<>();
         for (Read one : asked) {
-            Class<?> target = findLoaded(one.target());
-            Class<?> owner = target == null ? null : findLoaded(one.owner());
+            Class<?> target = this.findLoaded(one.target());
+            Class<?> owner = target == null ? null : this.findLoaded(one.owner());
             if (target == null || owner == null || !this.initialized.test(target) || !this.initialized.test(owner)) {
                 continue;
             }
