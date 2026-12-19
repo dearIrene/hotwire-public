@@ -582,8 +582,7 @@ public final class WorldReopen {
                 String why = "the world " + level + " did not open again in " + WAIT.toSeconds()
                         + " s; the game shows " + (shown == null ? "no screen" : shown.getClass().getName());
 
-                if (shown instanceof Screen screen && !screen.children().isEmpty()
-                        && screen.getClass().getName().startsWith("net.minecraft.")) {
+                if (shown instanceof Screen screen && !screen.children().isEmpty()) {
                     throw new WaitsOnPlayer(why);
                 }
                 throw new IllegalStateException(why);
@@ -629,7 +628,7 @@ public final class WorldReopen {
 
     private static void tellNotReopened(String level, IllegalStateException e) {
         if (e instanceof WaitsOnPlayer) {
-            LOGGER.info("[Hotwire] the world {} waits on the player: {}", level, e.getMessage());
+            LOGGER.warn("[Hotwire] the world {} waits on the player: {}", level, e.getMessage());
         } else {
             if (e.getCause() != null) {
                 LOGGER.warn("[Hotwire] the world {} did not open again: {}", level, e.getMessage(), e.getCause());
