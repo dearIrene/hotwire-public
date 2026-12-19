@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 import java.util.zip.ZipEntry;
@@ -188,7 +189,7 @@ public final class LoaderModList {
                 carryMetadata(hidden.container(), metadata);
                 copyChildren(hidden.container(), container);
                 HIDDEN.put(id, new HiddenMod(container, findHiddenEntries(hidden, container, metadata, adapters)));
-                noteHidden();
+                ANY_HIDDEN.set(!HIDDEN.isEmpty());
                 swapOrder(hidden.container(), container);
                 return;
             }
@@ -359,11 +360,9 @@ public final class LoaderModList {
     private record HiddenMod(ModContainerImpl container, Map<String, List<Object>> entries) {
     }
 
-    private static final Map<String, HiddenMod> HIDDEN = new HashMap<>();
+    private static final Map<String, HiddenMod> HIDDEN = new ConcurrentHashMap<>();
 
     private static final AtomicBoolean ANY_HIDDEN = new AtomicBoolean();
-
-    private static volatile Map<String, String> hiddenVersions = Map.of();
 
     private static final List<ModContainerImpl> MODS_ORDER = new ArrayList<>();
     private static final Map<String, List<Object>> ENTRIES_ORDER = new HashMap<>();
@@ -414,7 +413,7 @@ public final class LoaderModList {
                 container.getMetadata().getProvides().forEach(provided -> byId.remove(provided, container));
                 mods.remove(container);
                 HIDDEN.put(id, new HiddenMod(container, removed.getOrDefault(id, new HashMap<>())));
-                noteHidden();
+                ANY_HIDDEN.set(!HIDDEN.isEmpty());
             });
             Internals.MODS.set(loader, mods);
         }
@@ -475,7 +474,7 @@ public final class LoaderModList {
         hide(List.of(id));
         synchronized (FabricLoaderImpl.INSTANCE) {
             HIDDEN.remove(id);
-            noteHidden();
+            ANY_HIDDEN.set(!HIDDEN.isEmpty());
         }
     }
 
@@ -523,7 +522,7 @@ public final class LoaderModList {
     }
 
     public static boolean isHidden(String id) {
-        if (!ANY_HIDDEN.get()) {
+        if (!ANY_HIDDEN.get() || id == null) {
             return false;
         }
         synchronized (FabricLoaderImpl.INSTANCE) {
@@ -532,15 +531,8 @@ public final class LoaderModList {
     }
 
     public static @Nullable String findHiddenVersion(String id) {
-        return hiddenVersions.get(id);
-    }
-
-    private static void noteHidden() {
-        ANY_HIDDEN.set(!HIDDEN.isEmpty());
-        Map<String, String> versions = new HashMap<>();
-        HIDDEN.forEach((id, hidden) -> versions.put(id,
-                hidden.container().getMetadata().getVersion().getFriendlyString()));
-        hiddenVersions = Map.copyOf(versions);
+        HiddenMod hidden = ANY_HIDDEN.get() && id != null ? HIDDEN.get(id) : null;
+        return hidden == null ? null : hidden.container().getMetadata().getVersion().getFriendlyString();
     }
 
     public static boolean isAnyHidden() {
@@ -564,7 +556,7 @@ public final class LoaderModList {
         Map<String, List<Object>> entryMap = Internals.ENTRY_MAP.get(storage, Map.class);
         synchronized (loader) {
             HiddenMod hidden = HIDDEN.remove(id);
-            noteHidden();
+            ANY_HIDDEN.set(!HIDDEN.isEmpty());
             if (hidden == null) {
                 return;
             }
