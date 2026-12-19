@@ -582,7 +582,8 @@ public final class WorldReopen {
                 String why = "the world " + level + " did not open again in " + WAIT.toSeconds()
                         + " s; the game shows " + (shown == null ? "no screen" : shown.getClass().getName());
 
-                if (shown instanceof Screen screen && !screen.children().isEmpty()) {
+                if (shown instanceof Screen screen && !screen.children().isEmpty()
+                        && screen.getClass().getName().startsWith("net.minecraft.")) {
                     throw new WaitsOnPlayer(why);
                 }
                 throw new IllegalStateException(why);
