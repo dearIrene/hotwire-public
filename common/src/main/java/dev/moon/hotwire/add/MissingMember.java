@@ -42,6 +42,8 @@ final class MissingMember {
     private static final Pattern CLASS_NAME = Pattern.compile("[\\w$./]+");
     private static final String MANIFEST = "fabric.mod.json";
 
+    private static volatile Predicate<String> widened = type -> true;
+
     private static final Pattern PRIVATE_FIELD = Pattern.compile(
             "class ([\\w.$]+) tried to access private field ([\\w.$]+)\\.([\\w$]+)");
 
@@ -77,9 +79,13 @@ final class MissingMember {
         return false;
     }
 
+    static void readWidenedWith(Predicate<String> isWidened) {
+        widened = isWidened;
+    }
+
     private static boolean isPrivateAsLaunched(String reader, String owner, String field, ClassLoader loader,
             Predicate<String> patched) {
-        if (patched.test(reader.replace('.', '/')) || patched.test(owner.replace('.', '/'))) {
+        if (patched.test(reader.replace('.', '/')) || patched.test(owner.replace('.', '/')) || widened.test(owner)) {
             return false;
         }
         try {

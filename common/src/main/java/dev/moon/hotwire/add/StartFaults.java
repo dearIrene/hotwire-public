@@ -19,6 +19,10 @@ public final class StartFaults {
         return MissingMember.isFailingAtLaunchToo(thrown, loader, changed);
     }
 
+    public static void readWidenedWith(Predicate<String> isWidened) {
+        MissingMember.readWidenedWith(isWidened);
+    }
+
     public static void readChangedWith(Predicate<String> isChanged) {
         changed = isChanged;
     }

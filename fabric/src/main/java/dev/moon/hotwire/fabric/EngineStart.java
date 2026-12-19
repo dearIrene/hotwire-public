@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.add.AddSupport;
+import dev.moon.hotwire.add.LoaderClassTweaker;
 import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.add.StartFaults;
 import dev.moon.hotwire.cache.CacheStore;
@@ -234,6 +235,8 @@ final class EngineStart {
         Lambdas.readPatchedWith(applier.getCarriedMixins()::isPatched);
         StartFaults.readChangedWith(type -> applier.getCarriedMixins().isPatched(type)
                 && !applier.getRebuilder().isAsLaunched(type));
+
+        StartFaults.readWidenedWith(LoaderClassTweaker::isNamed);
         laps.endLap("load-time mixer, hooks");
         TransformerChain chain = TransformerChain.bind(ForeignPatches.makeOwnerFinder(installed.getGraphJars()));
         ForeignPatches foreign = findForeignPatches(instrumentation, installed, applier, chain);

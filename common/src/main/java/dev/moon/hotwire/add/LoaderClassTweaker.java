@@ -2,6 +2,7 @@ package dev.moon.hotwire.add;
 
 import dev.moon.hotwire.jar.AccessWidenerText;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 import net.fabricmc.loader.impl.FabricLoaderImpl;
 import net.fabricmc.loader.impl.launch.FabricLauncherBase;
@@ -27,6 +28,11 @@ public final class LoaderClassTweaker {
 
     public static void apply(AccessWidenerText text, String modName, Predicate<String> isLoaded) {
         read(FabricLoaderImpl.INSTANCE.getClassTweaker(), text, text.getBytesWithout(isLoaded), modName);
+    }
+
+    public static boolean isNamed(String type) {
+        Set<String> targets = FabricLoaderImpl.INSTANCE.getClassTweaker().getTargets();
+        return targets.contains(type) || targets.contains(type.replace('.', '/'));
     }
 
     private static void read(ClassTweaker into, AccessWidenerText text, byte[] bytes, String modName) {
