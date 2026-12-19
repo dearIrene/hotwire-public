@@ -173,10 +173,16 @@ public final class HandlerGuards {
         if (early == null) {
             return false;
         }
-        return EARLY_ANSWERS.computeIfAbsent(mixin.replace('/', '.'), name -> {
-            String mod = early.apply(name);
-            return mod != null && neverSwitched.contains(mod);
-        });
+
+        String name = mixin.replace('/', '.');
+        Boolean known = EARLY_ANSWERS.get(name);
+        if (known != null) {
+            return known;
+        }
+        String mod = early.apply(name);
+        boolean fixed = mod != null && neverSwitched.contains(mod);
+        EARLY_ANSWERS.putIfAbsent(name, fixed);
+        return fixed;
     }
 
     public static void readOriginalsWith(Function<String, byte @Nullable []> reader) {

@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
@@ -39,23 +40,23 @@ final class EarlyMixinOwners {
     }
 
     static Function<String, @Nullable String> readOwners(Set<String> fixed) {
-        List<String[]> packages = new ArrayList<>();
-        boolean[] read = new boolean[1];
+        AtomicReference<@Nullable List<String[]>> read = new AtomicReference<>();
         return mixin -> {
-            synchronized (packages) {
-                if (!read[0]) {
-                    read[0] = true;
-                    readPackages(fixed, packages);
-                }
-
-                String[] best = null;
-                for (String[] each : packages) {
-                    if (mixin.startsWith(each[0]) && (best == null || each[0].length() > best[0].length())) {
-                        best = each;
-                    }
-                }
-                return best == null ? null : best[1];
+            List<String[]> packages = read.get();
+            if (packages == null) {
+                List<String[]> found = new ArrayList<>();
+                readPackages(fixed, found);
+                packages = List.copyOf(found);
+                read.compareAndSet(null, packages);
             }
+
+            String[] best = null;
+            for (String[] each : packages) {
+                if (mixin.startsWith(each[0]) && (best == null || each[0].length() > best[0].length())) {
+                    best = each;
+                }
+            }
+            return best == null ? null : best[1];
         };
     }
 
