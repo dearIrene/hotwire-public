@@ -73,6 +73,14 @@ public final class CrashReports {
         tasks.submit("report of the last session's crash", zips::findLastSessionCrash,
                 where -> where.ifPresent(CrashNotice::setDue));
         GameReports.listenForCrashes(crash -> {
+            if (!goingDown && !closing) {
+                tasks.submit("report of a saved crash", () -> zips.writeForCrash(crash), words -> {
+                    LOGGER.info("[Hotwire] {}", words.where());
+                    CrashNotice.save(words);
+                    CrashNotice.showNow(words);
+                });
+                return;
+            }
             ReportZips.CrashWords words = zips.writeForCrash(crash);
             LOGGER.info("[Hotwire] {}", words.where());
             if (closing) {
