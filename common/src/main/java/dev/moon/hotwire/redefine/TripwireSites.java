@@ -90,6 +90,8 @@ public final class TripwireSites {
             return;
         }
         int[] leftOut = ModClassTable.findLeft(names, left);
+
+        Objects.requireNonNull(ModClassTable.Told.class);
         addTold(mod, names, leftOut);
     }
 

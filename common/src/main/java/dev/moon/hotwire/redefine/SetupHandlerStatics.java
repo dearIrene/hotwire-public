@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -40,6 +41,7 @@ public final class SetupHandlerStatics {
     }
 
     static void note(ClassNode node, MethodInsnNode call, String mod) {
+        Objects.requireNonNull(Read.class);
         synchronized (NOTES) {
             for (MethodNode method : node.methods) {
                 if (method.name.equals(call.name) && method.desc.equals(call.desc)) {

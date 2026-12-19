@@ -393,8 +393,17 @@ public final class KnotInternals {
         }
     }
 
+    @SuppressWarnings("checkstyle:IllegalCatch")
     public boolean isLoaded(String internal) {
-        return this.loaded.test(internal.replace('/', '.'));
+        String binary = internal.replace('/', '.');
+        Function<String, @Nullable Class<?>> quick = this.loadedClass;
+        if (quick != null) {
+            try {
+                return quick.apply(binary) != null;
+            } catch (RuntimeException | LinkageError e) {
+            }
+        }
+        return this.loaded.test(binary);
     }
 
     public byte @Nullable [] findPreMixinBytes(String internal) {
