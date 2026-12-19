@@ -7,6 +7,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
@@ -30,6 +31,8 @@ public final class SetupHandlerStatics {
     private final Set<Read> noted = new LinkedHashSet<>();
     private volatile IdentityHashMap<Object, String> found = new IdentityHashMap<>();
     private volatile Predicate<Class<?>> initialized = type -> false;
+
+    private volatile Function<String, @Nullable Class<?>> loadedClass = name -> null;
 
     private volatile boolean changed;
 
@@ -87,10 +90,13 @@ public final class SetupHandlerStatics {
         NOTES.changed = true;
     }
 
+    public static void findClassesWith(Function<String, @Nullable Class<?>> finder) {
+        NOTES.loadedClass = finder;
+        NOTES.changed = true;
+    }
+
     public static void lookUp() {
-        synchronized (NOTES) {
-            NOTES.lookUpWaiting();
-        }
+        NOTES.lookUpWaiting();
     }
 
     public static @Nullable String findOwner(Object value) {
@@ -102,13 +108,17 @@ public final class SetupHandlerStatics {
     }
 
     private void lookUpWaiting() {
-        this.changed = false;
-        if (this.waiting.isEmpty()) {
-            return;
+        List<Read> asked;
+        synchronized (this) {
+            this.changed = false;
+            if (this.waiting.isEmpty()) {
+                return;
+            }
+            asked = new ArrayList<>(this.waiting);
         }
-        IdentityHashMap<Object, String> next = new IdentityHashMap<>(this.found);
+        IdentityHashMap<Object, String> handed = new IdentityHashMap<>();
         List<Read> done = new ArrayList<>();
-        for (Read one : this.waiting) {
+        for (Read one : asked) {
             Class<?> target = findLoaded(one.target());
             Class<?> owner = target == null ? null : findLoaded(one.owner());
             if (target == null || owner == null || !this.initialized.test(target) || !this.initialized.test(owner)) {
@@ -122,13 +132,20 @@ public final class SetupHandlerStatics {
             done.add(one);
             Object value = mod.equals(one.mod()) ? readStatic(owner, one.field()) : null;
             if (value != null && !isShared(value, one.mod())) {
-                next.put(value, one.mod());
+                handed.put(value, one.mod());
                 LOGGER.debug("[Hotwire] {}.{} is {}'s, handed to the game by its handler in {}'s setup", one.owner(),
                         one.field(), one.mod(), one.target());
             }
         }
-        done.forEach(this.waiting::remove);
-        this.found = next;
+        if (done.isEmpty()) {
+            return;
+        }
+        synchronized (this) {
+            done.forEach(this.waiting::remove);
+            IdentityHashMap<Object, String> next = new IdentityHashMap<>(this.found);
+            next.putAll(handed);
+            this.found = next;
+        }
     }
 
     private static boolean isShared(Object value, String mod) {
@@ -139,12 +156,8 @@ public final class SetupHandlerStatics {
         return value instanceof Enum<?> constant && !mod.equals(Tripwire.findOwner(constant.getDeclaringClass()));
     }
 
-    private static @Nullable Class<?> findLoaded(String internalName) {
-        try {
-            return Class.forName(internalName.replace('/', '.'), false, SetupHandlerStatics.class.getClassLoader());
-        } catch (ClassNotFoundException | LinkageError e) {
-            return null;
-        }
+    private @Nullable Class<?> findLoaded(String internalName) {
+        return this.loadedClass.apply(internalName.replace('/', '.'));
     }
 
     private static @Nullable Object readStatic(Class<?> owner, String name) {

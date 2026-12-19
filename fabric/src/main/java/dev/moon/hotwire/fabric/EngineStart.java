@@ -74,6 +74,7 @@ import dev.moon.hotwire.redefine.InitHookRuns;
 import dev.moon.hotwire.redefine.Linker;
 import dev.moon.hotwire.redefine.LoadedClassBytes;
 import dev.moon.hotwire.redefine.ReplacedStatics;
+import dev.moon.hotwire.redefine.SetupHandlerStatics;
 import dev.moon.hotwire.redefine.ShutOverrides;
 import dev.moon.hotwire.redefine.SiteCache;
 import dev.moon.hotwire.redefine.Tripwire;
@@ -169,6 +170,7 @@ final class EngineStart {
         laps.endLap("reach the JVM, open jars");
         KnotInternals knot = KnotInternals.bind();
         Telemetry.setLoadedClasses(knot::findLoadedNamed);
+        SetupHandlerStatics.findClassesWith(knot::findLoadedClass);
         MixinInternals mixin = MixinInternals.bind();
         LocalRefs.prepare();
         laps.endLap("reach Knot and Mixin");
