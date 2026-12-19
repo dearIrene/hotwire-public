@@ -308,7 +308,8 @@ public final class FreezeDump {
                 StackTraceElement[] waiting = findWaitOnDriver();
                 stuck = waiting != null && (waitedAt == null || Arrays.equals(waiting, waitedAt)) ? stuck + 1 : 0;
                 waitedAt = waiting;
-                long frozen = (System.nanoTime() - since) / 1_000_000;
+
+                long frozen = (System.nanoTime() - findFrozenFrom(since, switchEnded)) / 1_000_000;
                 String waits = waiting == null ? null : findDriverWait(waiting);
                 if (waiting != null && waits != null && stuck >= STUCK_LOOKS && frozen >= FROZEN_AFTER_MS
                         && isStillWaiting(waiting, now)) {
@@ -368,6 +369,10 @@ public final class FreezeDump {
             }
         }
         return null;
+    }
+
+    static long findFrozenFrom(long lastFrame, long switchEnded) {
+        return switchEnded != 0 && switchEnded - lastFrame > 0 ? switchEnded : lastFrame;
     }
 
     static @Nullable String findDriverWait(StackTraceElement[] stack) {
