@@ -11,6 +11,7 @@ import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.FreezeDump;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
 import java.time.Duration;
 import java.util.ArrayDeque;
@@ -781,8 +782,9 @@ public final class ResourceReload {
         workersLogged = true;
         Thread.getAllStackTraces().forEach((thread, stack) -> {
             if (thread.getName().startsWith("Worker-") && !isIdleInPool(stack)) {
-                LOGGER.info("[Hotwire] {} ({}) at {}", thread.getName(), thread.getState(),
-                        Arrays.stream(stack).limit(12).map(String::valueOf).collect(Collectors.joining(" < ")));
+                LOGGER.info("[Hotwire] {} ({}) at {}", new Telemetry.Plain(thread.getName()), thread.getState(),
+                        Arrays.stream(stack).limit(12).map(frame -> frame.getClassName() + "." + frame.getMethodName())
+                                .collect(Collectors.joining(" < ")));
             }
         });
     }
