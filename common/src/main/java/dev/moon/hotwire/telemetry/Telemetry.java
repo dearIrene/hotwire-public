@@ -1136,7 +1136,7 @@ public final class Telemetry {
     }
 
     static StackTraceElement[] dropJdkRuns(StackTraceElement[] frames) {
-        List<StackTraceElement> kept = new ArrayList<>();
+        List<StackTraceElement> sent = new ArrayList<>();
         int at = 0;
         while (at < frames.length) {
             int end = at;
@@ -1144,18 +1144,18 @@ public final class Telemetry {
                 end++;
             }
             if (end - at > JDK_RUN) {
-                kept.add(frames[at]);
-                kept.add(frames[at + 1]);
-                kept.add(frames[end - 1]);
+                sent.add(frames[at]);
+                sent.add(frames[at + 1]);
+                sent.add(frames[end - 1]);
                 at = end;
             } else if (end > at) {
-                kept.addAll(Arrays.asList(frames).subList(at, end));
+                sent.addAll(Arrays.asList(frames).subList(at, end));
                 at = end;
             } else {
-                kept.add(frames[at++]);
+                sent.add(frames[at++]);
             }
         }
-        return kept.toArray(StackTraceElement[]::new);
+        return sent.toArray(StackTraceElement[]::new);
     }
 
     private static boolean isJdk(StackTraceElement frame) {
