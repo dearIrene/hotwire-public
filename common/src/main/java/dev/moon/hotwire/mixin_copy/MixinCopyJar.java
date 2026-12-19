@@ -24,6 +24,21 @@ final class MixinCopyJar {
 
     static Path write(byte[] bytes) throws IOException {
         Path temp = Path.of(System.getProperty("java.io.tmpdir"));
+        try {
+            return writeIn(temp, bytes);
+        } catch (IOException refused) {
+            try {
+                Path own = Path.of(System.getProperty("user.dir")).resolve("hotwire").resolve("temp");
+                Files.createDirectories(own);
+                return writeIn(own, bytes);
+            } catch (IOException alsoRefused) {
+                refused.addSuppressed(alsoRefused);
+                throw refused;
+            }
+        }
+    }
+
+    static Path writeIn(Path temp, byte[] bytes) throws IOException {
         removeOldCopies(temp);
         Path jar = Files.createTempDirectory(temp, COPY_PREFIX + "-").resolve(JAR_NAME);
         Files.write(jar, bytes, StandardOpenOption.CREATE_NEW);
