@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.fabric.registration.GameHold;
 import dev.moon.hotwire.fabric.version.ReloadBands;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Tripwire;
@@ -32,8 +33,9 @@ final class FontReload {
     static void reloadFonts(String why, Collection<String> closing) {
         Minecraft game = Minecraft.getInstance();
         PreparableReloadListener fonts = findFontManager();
-        if (fonts == null) {
-            ResourceReload.run(why);
+
+        if (fonts == null || (GameHold.isHeldByStart() && !game.isSameThread())) {
+            ResourceReload.run(why, closing);
             return;
         }
         LOGGER.info("[Hotwire] {}; the game makes its fonts again", why);

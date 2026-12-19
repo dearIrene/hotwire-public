@@ -92,7 +92,7 @@ public final class BackgroundReload {
         waiting.forEach(Runnable::run);
     }
 
-    boolean isDue() {
+    public boolean isDue() {
         return this.due != null;
     }
 

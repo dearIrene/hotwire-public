@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric.add;
 import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.add.TickEnd;
 import dev.moon.hotwire.add.WorldBackups;
+import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.ModViews;
 import dev.moon.hotwire.fabric.OtherPlayers;
 import dev.moon.hotwire.fabric.ResourceReload;
@@ -509,7 +510,8 @@ public final class WorldReopen {
     @SuppressWarnings("ReferenceEquality")
     private static void openAndAwait(Minecraft client, String level) throws InterruptedException {
         long deadline = System.nanoTime() + WAIT.toNanos();
-        while (ModViews.openOverlay() != null) {
+
+        while (ModViews.openOverlay() != null || GameParts.getBackgroundReload().isDue()) {
             if (System.nanoTime() > deadline) {
                 throw new IllegalStateException("a reload held the game for " + WAIT.toSeconds() + " s, so the world "
                         + level + " was not opened");

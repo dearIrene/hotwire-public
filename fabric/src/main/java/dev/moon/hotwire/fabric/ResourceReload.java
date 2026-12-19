@@ -723,7 +723,9 @@ public final class ResourceReload {
 
         if (GameHold.isHeldByStart() && !game.isSameThread()) {
             LOGGER.info("[Hotwire] {}; the game reloads its resources once the failed start lets it go", why);
-            game.execute(() -> Tripwire.expect(closing, () -> startUnprofiled(() -> game.reloadResourcePacks())));
+
+            GameParts.getBackgroundReload().beginAfterHold(
+                    () -> Tripwire.expect(closing, () -> startUnprofiled(() -> game.reloadResourcePacks())));
             return;
         }
         if (GameParts.getOngoingReload().awaitIdle(game)) {
