@@ -161,14 +161,65 @@ public final class ReportBundle {
         out = VARIABLE.matcher(out).replaceAll(variable -> Matcher.quoteReplacement(
                 PLAIN_VARIABLES.contains(variable.group(2)) ? variable.group() : variable.group(1) + "[removed]"));
 
-        String folded = foldCase(out);
-        for (String word : personal) {
-            if (word.length() >= 3 && folded.contains(foldCase(word))) {
+        return replaceWords(out, personal.stream().filter(word -> word.length() >= 3).toList());
+    }
+
+    static String replaceWord(String text, String word) {
+        return replaceWords(text, List.of(word));
+    }
+
+    static String replaceWords(String text, List<String> words) {
+        String folded = foldCase(text);
+        boolean sameLengths = folded.length() == text.length();
+        String out = text;
+        List<String> found = new ArrayList<>();
+        for (String word : words) {
+            String sought = foldCase(word);
+            if (!sameLengths || sought.length() != word.length()) {
                 out = Pattern.compile("(?iU)\\b" + Pattern.quote(word) + "\\b").matcher(out)
                         .replaceAll(Matcher.quoteReplacement("[player]"));
+            } else if (folded.contains(sought)) {
+                found.add(sought);
             }
         }
-        return out;
+        if (found.isEmpty()) {
+            return out;
+        }
+        if (!out.equals(text)) {
+            return replaceWords(out, found);
+        }
+        found.sort(Comparator.comparingInt(String::length).reversed());
+        int[] ends = new int[text.length() + 1];
+        for (String sought : found) {
+            for (int at = folded.indexOf(sought); at >= 0; at = folded.indexOf(sought, at + 1)) {
+                int end = at + sought.length();
+                if (ends[at] == 0 && isEdge(text, at) && isEdge(text, end)) {
+                    ends[at] = end;
+                }
+            }
+        }
+        StringBuilder made = new StringBuilder(text.length());
+        int copied = 0;
+        for (int at = 0; at < text.length(); at++) {
+            if (ends[at] > 0 && at >= copied) {
+                made.append(text, copied, at).append("[player]");
+                copied = ends[at];
+            }
+        }
+        return made.append(text, copied, text.length()).toString();
+    }
+
+    private static boolean isEdge(String text, int at) {
+        boolean before = at > 0 && isWordLetter(text.codePointBefore(at));
+        boolean after = at < text.length() && isWordLetter(text.codePointAt(at));
+        return before != after;
+    }
+
+    private static boolean isWordLetter(int c) {
+        int type = Character.getType(c);
+        return Character.isAlphabetic(c) || Character.isDigit(c) || type == Character.NON_SPACING_MARK
+                || type == Character.ENCLOSING_MARK || type == Character.COMBINING_SPACING_MARK
+                || type == Character.CONNECTOR_PUNCTUATION || c == 0x200C || c == 0x200D;
     }
 
     static String foldCase(String text) {
