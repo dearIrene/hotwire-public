@@ -772,13 +772,28 @@ public final class ResourceReload {
         }
     }
 
+    private static volatile boolean workersLogged;
+
     private static void logWorkers() {
+        if (workersLogged) {
+            return;
+        }
+        workersLogged = true;
         Thread.getAllStackTraces().forEach((thread, stack) -> {
-            if (thread.getName().startsWith("Worker-") && thread.getState() == Thread.State.RUNNABLE) {
-                LOGGER.info("[Hotwire] {} at {}", thread.getName(), Arrays.stream(stack).limit(12)
-                        .map(String::valueOf).collect(Collectors.joining(" < ")));
+            if (thread.getName().startsWith("Worker-") && !isIdleInPool(stack)) {
+                LOGGER.info("[Hotwire] {} ({}) at {}", thread.getName(), thread.getState(),
+                        Arrays.stream(stack).limit(12).map(String::valueOf).collect(Collectors.joining(" < ")));
             }
         });
+    }
+
+    private static boolean isIdleInPool(StackTraceElement[] stack) {
+        for (int i = 0; i < Math.min(stack.length, 6); i++) {
+            if (stack[i].getMethodName().equals("awaitWork")) {
+                return true;
+            }
+        }
+        return stack.length == 0;
     }
 
     private static void logReloadThreads() {

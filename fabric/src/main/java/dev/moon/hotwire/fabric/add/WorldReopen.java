@@ -511,7 +511,7 @@ public final class WorldReopen {
     private static void openAndAwait(Minecraft client, String level) throws InterruptedException {
         long deadline = System.nanoTime() + WAIT.toNanos();
 
-        while (ModViews.openOverlay() != null || GameParts.getBackgroundReload().isDue()) {
+        while (ModViews.openOverlay() != null || GameParts.getBackgroundReload().isBusy()) {
             if (System.nanoTime() > deadline) {
                 throw new IllegalStateException("a reload held the game for " + WAIT.toSeconds() + " s, so the world "
                         + level + " was not opened");
