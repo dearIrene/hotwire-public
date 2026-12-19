@@ -729,6 +729,8 @@ public final class ResourceReload {
 
             GameParts.getBackgroundReload().beginAfterHold(
                     () -> Tripwire.expect(closing, () -> startUnprofiled(() -> game.reloadResourcePacks())));
+
+            GameParts.getBackgroundReload().runAfterReload(ResourceReload::layOutChat);
             return;
         }
         if (GameParts.getOngoingReload().awaitIdle(game)) {
