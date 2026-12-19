@@ -3,6 +3,7 @@ package dev.moon.hotwire.registration;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.InitialValues;
 import dev.moon.hotwire.redefine.Tripwire;
+import dev.moon.hotwire.report.Causes;
 import java.lang.reflect.Proxy;
 import java.util.Collection;
 import java.util.List;
@@ -101,10 +102,25 @@ final class FieldGiveBacks {
                 }
                 mine.add(new FieldReferences.Replacement(field, holder, value, own.get()));
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-                LOGGER.warn("[Hotwire] {}.{} could not be looked at for {}'s objects", owner.getName(),
-                        field.getName(), mod, e);
+                if (isModsMixin(e)) {
+                    LOGGER.info("[Hotwire] {}.{} could not be looked at for {}'s objects, as a mod's mixin of it"
+                            + " failed: {}", owner.getName(), field.getName(), mod, e.toString());
+                } else {
+                    LOGGER.warn("[Hotwire] {}.{} could not be looked at for {}'s objects", owner.getName(),
+                            field.getName(), mod, e);
+                }
             }
         }
+    }
+
+    static boolean isModsMixin(Throwable thrown) {
+        for (Throwable at : Causes.list(thrown)) {
+            String type = at.getClass().getName();
+            if (type.startsWith("org.spongepowered.asm.mixin.") && type.contains(".throwables.")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @SuppressWarnings("ReferenceEquality")
