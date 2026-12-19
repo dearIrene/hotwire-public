@@ -457,7 +457,8 @@ public final class WorldReopen {
             }
             Thread.sleep(200);
         }
-        if (leaving != null) {
+
+        if (leaving != null && serverThread != null && !serverThread.isAlive()) {
             releaseLeftLock(leaving);
         }
         awaitClosed(channel);
