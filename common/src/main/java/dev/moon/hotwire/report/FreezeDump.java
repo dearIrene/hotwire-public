@@ -309,9 +309,10 @@ public final class FreezeDump {
                 stuck = waiting != null && (waitedAt == null || Arrays.equals(waiting, waitedAt)) ? stuck + 1 : 0;
                 waitedAt = waiting;
 
-                long frozen = (System.nanoTime() - findFrozenFrom(since, switchEnded)) / 1_000_000;
+                long waited = (System.nanoTime() - findFrozenFrom(since, switchEnded)) / 1_000_000;
+                long frozen = (System.nanoTime() - since) / 1_000_000;
                 String waits = waiting == null ? null : findDriverWait(waiting);
-                if (waiting != null && waits != null && stuck >= STUCK_LOOKS && frozen >= FROZEN_AFTER_MS
+                if (waiting != null && waits != null && stuck >= STUCK_LOOKS && waited >= FROZEN_AFTER_MS
                         && isStillWaiting(waiting, now)) {
                     write(logs.resolve(FILE), "The graphics driver stopped answering after a switch, and Hotwire"
                             + " ended the game to give the desktop back", frozen);
