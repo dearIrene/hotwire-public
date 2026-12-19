@@ -930,12 +930,15 @@ public final class ModAdder {
                     : Lang.get("hotwire.add.installed", name));
         }
 
-        String startOnly = manifest.getRelation(ModManifest.Relation.DEPENDS).keySet().stream()
-                .filter(id -> ModPolicy.isStartOnly(id) && !this.engine.isInstalled(id)).findFirst()
-                .orElse(ModPolicy.isStartOnly(manifest.id()) ? manifest.id() : null);
-        if (startOnly != null) {
-            return new AddDecision.Later(Lang.get("hotwire.add.later.start_only",
-                    startOnly.equals(manifest.id()) ? name : startOnly));
+        for (Part part : parts.values()) {
+            ModManifest each = part.jar().manifest();
+            String startOnly = each.getRelation(ModManifest.Relation.DEPENDS).keySet().stream()
+                    .filter(id -> ModPolicy.isStartOnly(id) && !this.engine.isInstalled(id)).findFirst()
+                    .orElse(ModPolicy.isStartOnly(each.id()) ? each.id() : null);
+            if (startOnly != null) {
+                return new AddDecision.Later(Lang.get("hotwire.add.later.start_only",
+                        startOnly.equals(each.id()) ? each.name() : startOnly));
+            }
         }
         if (parts.keySet().stream().anyMatch(this.outAfterFailure::contains)) {
             return new AddDecision.Later(Lang.get("hotwire.add.later.taken_back", name));
