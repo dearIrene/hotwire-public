@@ -139,6 +139,18 @@ public final class ModGraph {
         if (this.isAskedFor(patched, other)) {
             return true;
         }
+
+        ModManifest manifest = this.mods.get(asker);
+        if (manifest != null) {
+            for (String needed : manifest.getRelation(Relation.DEPENDS).keySet()) {
+                String dependency = this.resolve(needed);
+                ModPatches its = this.patches.get(dependency);
+                if (its != null && !dependency.equals(other) && !this.getContainers(asker).contains(dependency)
+                        && this.isAskedFor(its, other)) {
+                    return true;
+                }
+            }
+        }
         for (String asked : patched.asks()) {
             if (this.getContainers(asker).contains(asked)) {
                 continue;
