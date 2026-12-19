@@ -277,6 +277,9 @@ public final class CrashedStarts {
                 if (line.startsWith("Description:") || line.startsWith("# Problematic frame:")) {
                     all.subList(at, Math.min(all.size(), at + 8)).stream().filter(one -> !one.isBlank())
                             .forEach(one -> said.append('\n').append(one.strip()));
+
+                    all.subList(at + 1, all.size()).stream().filter(one -> one.startsWith("Caused by:")).limit(6)
+                            .forEach(one -> said.append('\n').append(one.strip()));
                     break;
                 }
             }
