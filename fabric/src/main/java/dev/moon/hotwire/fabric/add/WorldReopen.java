@@ -516,6 +516,8 @@ public final class WorldReopen {
             }
             Thread.sleep(200);
         }
+
+        deadline = System.nanoTime() + WAIT.toNanos();
         awaitUnlocked(client, level, deadline);
         boolean[] refused = new boolean[1];
         Object before = ModViews.openScreen();
