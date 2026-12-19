@@ -37,6 +37,10 @@ final class RetainedInitializers {
         }
         Set<String> own = ConstructedFields.readFields(original).keys();
 
+        if (!ConstructedFields.readFields(running).keys().containsAll(own)) {
+            return mixed;
+        }
+
         Set<String> setNow = ConstructedFields.of(mixed);
         Set<String> setThen = ConstructedFields.of(running);
         Set<String> lost = new HashSet<>();

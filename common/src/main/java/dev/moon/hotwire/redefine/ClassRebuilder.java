@@ -997,12 +997,14 @@ public final class ClassRebuilder {
         return null;
     }
 
-    public byte[] prepareForLoad(String internal, byte[] mixed, byte[] launchMix, byte[] original) {
-        if (!this.launch.has(internal)) {
+    public byte[] prepareForLoad(String internal, byte[] mixed, byte[] launchMix, byte[] original, boolean servedNew) {
+        if (servedNew) {
+            this.launch.put(internal, mixed);
+        } else if (!this.launch.has(internal)) {
             this.launch.put(internal, launchMix);
         }
-        byte[] prepared = RetainedInitializers.retain(GeneratedNames.matchRunning(launchMix, mixed), launchMix,
-                original);
+        byte[] prepared = servedNew ? mixed : RetainedInitializers.retain(GeneratedNames.matchRunning(launchMix,
+                mixed), launchMix, original);
         if (!this.firstDefined.has(internal)) {
             this.firstDefined.put(internal, prepared);
         }

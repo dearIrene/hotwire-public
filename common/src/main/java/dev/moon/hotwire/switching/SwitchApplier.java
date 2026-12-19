@@ -18,6 +18,7 @@ import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
 import java.lang.instrument.ClassFileTransformer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -655,6 +656,11 @@ public final class SwitchApplier {
                     + " and from its jar");
         }
         return original;
+    }
+
+    boolean isServedNew(String internalName) {
+        byte[] served = this.replaced.get(internalName);
+        return served != null && !Arrays.equals(served, this.game.readOriginalBytes(internalName));
     }
 
     byte @Nullable [] readOriginal(String internalName) {
