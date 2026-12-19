@@ -165,7 +165,8 @@ public final class FreezeDump {
         Telemetry.setStuck(null);
 
         ThreadFrames threads = ended == null ? null : ended.threads();
-        String spent = describeStill(still) + before + (ended == null ? "" : describeReading(ended.reading())) + links
+        String cpu = describeStill(still);
+        String spent = cpu + before + (ended == null ? "" : describeReading(ended.reading())) + links
                 + (threads == null ? "" : "; Hotwire's frames: "
                         + FreezeBlame.describeOwnFrames(threads.getStackTrace()));
         try {
@@ -184,11 +185,12 @@ public final class FreezeDump {
         if (closing || !isTold(ended.hotwires(), pauseMillis, gcMillis)) {
             return;
         }
+
         LOGGER.warn("[Hotwire] the game drew nothing for {} s, {} s of it collecting garbage, with {} of {} MB of"
                 + " memory in use, threads of off mods waiting for their on: {}, and the own stop of {} running; the"
                 + " game's thread stood in {}{}", pauseMillis / 1000, gcMillis / 1000, ended.usedMb(), ended.maxMb(),
                 ended.held(), ended.stopping(), ended.where(),
-                new Telemetry.Plain(describeStart(pauseMillis) + writes), ended.threads());
+                new Telemetry.Plain(cpu + describeStart(pauseMillis) + writes), ended.threads());
     }
 
     static String describeStart(long pauseMillis) {
