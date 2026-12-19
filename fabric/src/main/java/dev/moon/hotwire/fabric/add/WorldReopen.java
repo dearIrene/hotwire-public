@@ -513,6 +513,11 @@ public final class WorldReopen {
 
         while (ModViews.openOverlay() != null || GameParts.getBackgroundReload().isBusy()) {
             if (System.nanoTime() > deadline) {
+                if (ModViews.openOverlay() == null) {
+                    LOGGER.info("[Hotwire] a reload with the game drawing ran {} s; the world {} opens beside it",
+                            WAIT.toSeconds(), level);
+                    break;
+                }
                 throw new IllegalStateException("a reload held the game for " + WAIT.toSeconds() + " s, so the world "
                         + level + " was not opened");
             }
