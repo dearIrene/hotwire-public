@@ -628,11 +628,19 @@ public final class GameHold {
                     Thread found = ThreadFrames.findThread(name);
                     StackTraceElement[] first = found == null ? new StackTraceElement[0] : found.getStackTrace();
                     pauseQuietly(EDGE);
+                    boolean same = found != null && Arrays.equals(first, found.getStackTrace());
+                    boolean running = found != null && found.getState() == Thread.State.RUNNABLE;
                     LOGGER.info("[Hotwire] the {} thread a moment later: {}", thread, new Telemetry.Plain(
-                            "the same frames " + (found != null && Arrays.equals(first, found.getStackTrace()))
-                            + ", running " + (found != null && found.getState() == Thread.State.RUNNABLE)));
-                    LOGGER.warn("[Hotwire] the {} thread did not park in {} s; {}; it is at {}", thread,
-                            REACH.toSeconds(), what, getStackOf(name), findFramesOf(name));
+                            "the same frames " + same + ", running " + running));
+                    ThreadFrames frames = findFramesOf(name);
+
+                    if (!same && running && frames != null && !isHotwireIn(frames)) {
+                        LOGGER.info("[Hotwire] the {} thread did not park in {} s, at work in a mod's own code; {};"
+                                + " it is at {}", thread, REACH.toSeconds(), what, getStackOf(name));
+                    } else {
+                        LOGGER.warn("[Hotwire] the {} thread did not park in {} s; {}; it is at {}", thread,
+                                REACH.toSeconds(), what, getStackOf(name), frames);
+                    }
                 }
                 return false;
             }
