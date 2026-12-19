@@ -222,6 +222,33 @@ public final class ClassSplit {
                     addedMethods.putIfAbsent(inherited.name + inherited.desc, inherited);
                 }
             }
+
+            for (MethodNode inherited : inDuck) {
+                if ((inherited.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) != 0
+                        || !mixedMethods.containsKey(inherited.name + inherited.desc)) {
+                    continue;
+                }
+                String own = inherited.name + "$" + duck.substring(duck.lastIndexOf('/') + 1);
+                boolean called = false;
+                for (MethodNode caller : mixedMethods.values()) {
+                    for (AbstractInsnNode insn : caller.instructions) {
+                        if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESPECIAL
+                                && call.owner.equals(duck) && call.name.equals(inherited.name)
+                                && call.desc.equals(inherited.desc)) {
+                            call.owner = running.name;
+                            call.name = own;
+                            call.itf = false;
+                            call.setOpcode(Opcodes.INVOKEVIRTUAL);
+                            called = true;
+                        }
+                    }
+                }
+                if (called) {
+                    reachMoved(inherited, duck, running.name, moved);
+                    inherited.name = own;
+                    addedMethods.putIfAbsent(own + inherited.desc, inherited);
+                }
+            }
         }
         WrittenFinals.Routes routes = WrittenFinals.find(running, mixed, classBytes);
         Set<String> written = routes.inHolder();
