@@ -784,7 +784,8 @@ public final class ResourceReload {
         workersLogged = true;
         Thread.getAllStackTraces().forEach((thread, stack) -> {
             if (thread.getName().startsWith("Worker-") && !isIdleInPool(stack)) {
-                LOGGER.info("[Hotwire] {} ({}) at {}", new Telemetry.Plain(thread.getName()), thread.getState(),
+                LOGGER.info("[Hotwire] {} ({}) at {}", new Telemetry.Plain(thread.getName()),
+                        new Telemetry.Plain(thread.getState().name()),
                         Arrays.stream(stack).limit(12).map(frame -> frame.getClassName() + "." + frame.getMethodName())
                                 .collect(Collectors.joining(" < ")));
             }

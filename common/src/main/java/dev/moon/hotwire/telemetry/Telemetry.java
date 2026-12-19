@@ -390,7 +390,7 @@ public final class Telemetry {
     }
 
     private static @Nullable Object keep(@Nullable Object value) {
-        if (value instanceof String || value instanceof Number || value instanceof Boolean) {
+        if (value instanceof String || value instanceof Number || value instanceof Boolean || value instanceof Plain) {
             return value;
         }
         if (value instanceof Class<?> type) {
