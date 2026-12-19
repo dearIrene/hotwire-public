@@ -13,10 +13,16 @@ import dev.moon.hotwire.switching.CrashPolicy;
 import dev.moon.hotwire.ui.Lang;
 import java.io.File;
 import java.lang.ref.WeakReference;
+import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import net.minecraft.CrashReport;
 import net.minecraft.ReportType;
 import net.minecraft.ReportedException;
@@ -35,6 +41,8 @@ public final class CrashReports {
     private static @Nullable Runnable afterWorld;
 
     private static final long WORLD_SAVE_MILLIS = 30_000;
+
+    private static final Duration CRASH_ZIP_WAIT = Duration.ofSeconds(10);
     private static volatile boolean closing;
 
     private static volatile WeakReference<Throwable> lastReported = new WeakReference<>(null);
@@ -81,7 +89,10 @@ public final class CrashReports {
                 });
                 return;
             }
-            ReportZips.CrashWords words = zips.writeForCrash(crash);
+            ReportZips.CrashWords words = writeWithin(zips, crash);
+            if (words == null) {
+                return;
+            }
             LOGGER.info("[Hotwire] {}", words.where());
             if (closing) {
                 LOGGER.info("[Hotwire] the game was closing by then: no box now and no notice at the next start");
@@ -150,6 +161,29 @@ public final class CrashReports {
 
     public static void markGoingDown() {
         goingDown = true;
+    }
+
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private static ReportZips.@Nullable CrashWords writeWithin(ReportZips zips, Path crash) {
+        CompletableFuture<ReportZips.CrashWords> writing = new CompletableFuture<>();
+        Thread.ofPlatform().name("hotwire-crash-zip").daemon().start(() -> {
+            try {
+                writing.complete(zips.writeForCrash(crash));
+            } catch (RuntimeException | Error e) {
+                writing.completeExceptionally(e);
+            }
+        });
+        try {
+            return writing.get(CRASH_ZIP_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            LOGGER.info("[Hotwire] the crash's report was not written in {} s; the next launch writes it",
+                    CRASH_ZIP_WAIT.toSeconds());
+        } catch (ExecutionException e) {
+            LOGGER.warn("[Hotwire] the crash's report could not be written; the next launch writes it", e.getCause());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return null;
     }
 
     public static void tellAfterWorld() {
