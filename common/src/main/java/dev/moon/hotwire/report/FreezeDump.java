@@ -190,7 +190,7 @@ public final class FreezeDump {
                 + " memory in use, threads of off mods waiting for their on: {}, and the own stop of {} running; the"
                 + " game's thread stood in {}{}", pauseMillis / 1000, gcMillis / 1000, ended.usedMb(), ended.maxMb(),
                 ended.held(), ended.stopping(), ended.where(),
-                new Telemetry.Plain(cpu + describeStart(pauseMillis) + writes), ended.threads());
+                new Telemetry.Plain(cpu + before + describeStart(pauseMillis) + writes), ended.threads());
     }
 
     static String describeStart(long pauseMillis) {
