@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -22,31 +23,44 @@ public final class GeneratedClasses {
     public GeneratedClasses(Path folder) {
         String own = Long.toString(ProcessHandle.current().pid());
         this.folder = folder.resolve(own);
+
+        if (Files.isDirectory(this.folder)) {
+            removeEnded(folder, own, true);
+        }
+
         if (Files.isDirectory(folder)) {
-            try (Stream<Path> old = Files.walk(folder)) {
-                int held = 0;
-                for (Path path : old.sorted(Comparator.reverseOrder()).toList()) {
-                    if (!path.equals(folder) && !isOfRunningGame(folder.relativize(path).getName(0).toString(), own)) {
-                        try {
-                            Files.deleteIfExists(path);
-                        } catch (IOException e) {
-                            held++;
-                        }
-                    }
-                }
-                if (held > 0) {
-                    LOGGER.info("[Hotwire] {} of the last run's generated files in {} are held and stay for a later"
-                            + " start", held, folder);
-                }
-            } catch (IOException | UncheckedIOException e) {
-                LOGGER.info("[Hotwire] the last run's generated classes in {} could not be listed: {}", folder,
-                        e.toString());
-            }
+            Thread.ofPlatform().name("hotwire-generated-clear").daemon().start(() -> removeEnded(folder, own, false));
         }
     }
 
-    private static boolean isOfRunningGame(String name, String own) {
-        if (name.equals(own) || !name.matches("\\d{1,18}")) {
+    static void removeEnded(Path folder, String own, boolean ownOnly) {
+        try (Stream<Path> old = Files.walk(ownOnly ? folder.resolve(own) : folder)) {
+            Map<String, Boolean> running = new HashMap<>();
+            int inUse = 0;
+            for (Path path : old.sorted(Comparator.reverseOrder()).toList()) {
+                String name = path.equals(folder) ? "" : folder.relativize(path).getName(0).toString();
+                if (name.isEmpty() || ownOnly != name.equals(own)
+                        || (!ownOnly && running.computeIfAbsent(name, GeneratedClasses::isOfRunningGame))) {
+                    continue;
+                }
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    inUse++;
+                }
+            }
+            if (inUse > 0) {
+                LOGGER.info("[Hotwire] {} of the last run's generated files in {} are in use and stay for a later"
+                        + " start", inUse, folder);
+            }
+        } catch (IOException | UncheckedIOException e) {
+            LOGGER.info("[Hotwire] the last run's generated classes in {} could not be listed: {}", folder,
+                    e.toString());
+        }
+    }
+
+    private static boolean isOfRunningGame(String name) {
+        if (!name.matches("\\d{1,18}")) {
             return false;
         }
         try {
