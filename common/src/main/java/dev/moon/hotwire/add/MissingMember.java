@@ -1,11 +1,17 @@
 package dev.moon.hotwire.add;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.jar.ModJarException;
+import dev.moon.hotwire.jar.ModManifestParser;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.CodeSource;
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -16,6 +22,8 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -32,6 +40,10 @@ final class MissingMember {
             "Method '\\S+ ([^\\s(]+)\\.([^.\\s(]+)\\(.*\\)' must be (Interface)?Methodref constant");
 
     private static final Pattern CLASS_NAME = Pattern.compile("[\\w$./]+");
+    private static final String MANIFEST = "fabric.mod.json";
+
+    private static final Pattern PRIVATE_FIELD = Pattern.compile(
+            "class ([\\w.$]+) tried to access private field ([\\w.$]+)\\.([\\w$]+)");
 
     private MissingMember() {
     }
@@ -50,6 +62,12 @@ final class MissingMember {
                     && at.getMessage() != null && CLASS_NAME.matcher(at.getMessage()).matches()) {
                 return loader.getResource(at.getMessage().replace('.', '/') + ".class") == null;
             }
+
+            if (at instanceof IllegalAccessError && at.getMessage() != null) {
+                Matcher access = PRIVATE_FIELD.matcher(at.getMessage());
+                return access.find() && isPrivateAsLaunched(access.group(1), access.group(2), access.group(3), loader,
+                        patched);
+            }
             if (at.getClass() == IncompatibleClassChangeError.class && at.getMessage() != null) {
                 Matcher kind = KIND.matcher(at.getMessage());
                 return kind.find() && isOwnCall(at, kind.group(1).replace('.', '/'), kind.group(2),
@@ -57,6 +75,46 @@ final class MissingMember {
             }
         }
         return false;
+    }
+
+    private static boolean isPrivateAsLaunched(String reader, String owner, String field, ClassLoader loader,
+            Predicate<String> patched) {
+        if (patched.test(reader.replace('.', '/')) || patched.test(owner.replace('.', '/'))) {
+            return false;
+        }
+        try {
+            return Modifier.isPrivate(Class.forName(owner, false, loader).getDeclaredField(field).getModifiers())
+                    && isOpeningNothing(Class.forName(reader, false, loader));
+        } catch (ClassNotFoundException | NoSuchFieldException | LinkageError | SecurityException e) {
+            return false;
+        }
+    }
+
+    private static boolean isOpeningNothing(Class<?> type) {
+        try {
+            CodeSource from = type.getProtectionDomain().getCodeSource();
+            if (from == null || from.getLocation() == null) {
+                return false;
+            }
+            Path where = Path.of(from.getLocation().toURI());
+            byte[] manifest;
+            if (Files.isDirectory(where)) {
+                manifest = Files.readAllBytes(where.resolve(MANIFEST));
+            } else {
+                try (ZipFile jar = new ZipFile(where.toFile())) {
+                    ZipEntry entry = jar.getEntry(MANIFEST);
+                    if (entry == null) {
+                        return false;
+                    }
+                    try (InputStream in = jar.getInputStream(entry)) {
+                        manifest = in.readAllBytes();
+                    }
+                }
+            }
+            return ModManifestParser.parse(manifest, where.toString()).accessWidener().isEmpty();
+        } catch (IOException | URISyntaxException | ModJarException | RuntimeException e) {
+            return false;
+        }
     }
 
     private static boolean isOwnCall(Throwable thrown, String owner, String name, boolean asInterface,
