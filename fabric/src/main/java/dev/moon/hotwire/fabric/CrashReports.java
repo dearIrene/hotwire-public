@@ -73,7 +73,7 @@ public final class CrashReports {
         tasks.submit("report of the last session's crash", zips::findLastSessionCrash,
                 where -> where.ifPresent(CrashNotice::setDue));
         GameReports.listenForCrashes(crash -> {
-            if (!goingDown && !closing) {
+            if (!goingDown && !closing && Minecraft.getInstance().isSameThread()) {
                 tasks.submit("report of a saved crash", () -> zips.writeForCrash(crash), words -> {
                     LOGGER.info("[Hotwire] {}", words.where());
                     CrashNotice.save(words);
