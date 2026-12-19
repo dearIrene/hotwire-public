@@ -148,8 +148,8 @@ public final class GameReports {
     private static long lastCrashAt;
     private static int repeats;
 
-    public static synchronized boolean countRepeat(Path file, boolean cleared) {
-        String what = readWhat(file) + (cleared ? " (cleared)" : "");
+    public static synchronized boolean countRepeat(Throwable crash, boolean cleared) {
+        String what = describeThrow(crash) + (cleared ? " (cleared)" : "");
         long now = System.nanoTime();
         if (what.equals(lastCrash) && now - lastCrashAt < REPEAT_NANOS) {
             repeats++;
@@ -166,13 +166,10 @@ public final class GameReports {
         crashSaved.accept(file);
     }
 
-    private static String readWhat(Path file) {
-        try (Stream<String> lines = Files.lines(file)) {
-            return lines.limit(12).filter(line -> line.startsWith("Description:") || line.contains("Exception")
-                    || line.contains("Error")).limit(2).reduce("", (first, second) -> first + " " + second).strip();
-        } catch (IOException | UncheckedIOException e) {
-            return file.getFileName().toString();
-        }
+    private static String describeThrow(Throwable crash) {
+        String message = String.valueOf(crash.getMessage());
+        int end = message.indexOf('\n');
+        return crash.getClass().getName() + ": " + (end < 0 ? message : message.substring(0, end));
     }
 
     void markReported(Path crash) {
@@ -470,7 +467,7 @@ public final class GameReports {
         try {
             CrashSection.Detail trace = describeTrace(crash);
             boolean cleared = CrashSection.isCleared(trace.value());
-            if (countRepeat(file, cleared)) {
+            if (countRepeat(crash, cleared)) {
                 return;
             }
             logCrashDecision(trace, crash);
