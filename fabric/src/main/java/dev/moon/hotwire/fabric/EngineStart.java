@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.add.AddSupport;
+import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.add.StartFaults;
 import dev.moon.hotwire.cache.CacheStore;
 import dev.moon.hotwire.concurrent.AheadWork;
@@ -478,8 +479,10 @@ final class EngineStart {
                 "cpus", Integer.toString(Runtime.getRuntime().availableProcessors()),
 
                 "session", UUID.randomUUID().toString()),
+
                 id -> id == null ? null : loader.getModContainer(id)
-                        .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(null),
+                        .map(mod -> mod.getMetadata().getVersion().getFriendlyString())
+                        .orElseGet(() -> LoaderModList.findHiddenVersion(id)),
                 () -> loader.getAllMods().stream().map(mod -> mod.getMetadata().getId() + "@"
                         + mod.getMetadata().getVersion().getFriendlyString()).sorted().toList(),
                 told);
