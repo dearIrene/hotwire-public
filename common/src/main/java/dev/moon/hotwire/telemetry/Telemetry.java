@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.LinkedHashSet;
@@ -54,6 +55,8 @@ public final class Telemetry {
     private static final int OUTERMOST = 10;
 
     private static final int CYCLE = 16;
+
+    private static final int JDK_RUN = 4;
     private static final int CAUSES = 4;
     private static final int MODS = 8;
     private static final int DID = 30;
@@ -1097,7 +1100,7 @@ public final class Telemetry {
             StackTraceElement[] frames = chain.get(cause).getStackTrace();
 
             if (chain.get(cause) instanceof ThreadFrames) {
-                frames = dropRepeats(frames);
+                frames = dropJdkRuns(dropRepeats(frames));
             }
 
             int kept = Math.min(frames.length, FRAMES);
@@ -1130,6 +1133,34 @@ public final class Telemetry {
             }
         }
         return kept.toArray(StackTraceElement[]::new);
+    }
+
+    static StackTraceElement[] dropJdkRuns(StackTraceElement[] frames) {
+        List<StackTraceElement> kept = new ArrayList<>();
+        int at = 0;
+        while (at < frames.length) {
+            int end = at;
+            while (end < frames.length && isJdk(frames[end])) {
+                end++;
+            }
+            if (end - at > JDK_RUN) {
+                kept.add(frames[at]);
+                kept.add(frames[at + 1]);
+                kept.add(frames[end - 1]);
+                at = end;
+            } else if (end > at) {
+                kept.addAll(Arrays.asList(frames).subList(at, end));
+                at = end;
+            } else {
+                kept.add(frames[at++]);
+            }
+        }
+        return kept.toArray(StackTraceElement[]::new);
+    }
+
+    private static boolean isJdk(StackTraceElement frame) {
+        String type = frame.getClassName();
+        return type.startsWith("java.") || type.startsWith("jdk.") || type.startsWith("sun.");
     }
 
     private static int findRepeat(StackTraceElement[] frames, int at) {
