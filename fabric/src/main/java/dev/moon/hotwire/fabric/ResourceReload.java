@@ -451,6 +451,8 @@ public final class ResourceReload {
         if (!reload.isDone()) {
             LOGGER.info("[Hotwire] the resource reload held the game for {} s; it ends with the game drawing",
                     PAUSED_WAIT.toSeconds());
+
+            logWorkers();
             return;
         }
         Throwable failure = ReloadFailures.findFailure(reload);
@@ -768,6 +770,15 @@ public final class ResourceReload {
             LOGGER.warn("[Hotwire] the resource reload ({}) did not begin in {} s", why, WAIT.toSeconds(), e);
             logReloadThreads();
         }
+    }
+
+    private static void logWorkers() {
+        Thread.getAllStackTraces().forEach((thread, stack) -> {
+            if (thread.getName().startsWith("Worker-") && thread.getState() == Thread.State.RUNNABLE) {
+                LOGGER.info("[Hotwire] {} at {}", thread.getName(), Arrays.stream(stack).limit(12)
+                        .map(String::valueOf).collect(Collectors.joining(" < ")));
+            }
+        });
     }
 
     private static void logReloadThreads() {
