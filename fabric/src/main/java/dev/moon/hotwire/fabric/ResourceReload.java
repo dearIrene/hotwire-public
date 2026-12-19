@@ -715,10 +715,17 @@ public final class ResourceReload {
         run(why, List.of());
     }
 
+    @SuppressWarnings("FutureReturnValueIgnored")
     static void run(String why, Collection<String> closing) {
         waitingReload = null;
 
         Minecraft game = Minecraft.getInstance();
+
+        if (GameHold.isParkedByStart() && !game.isSameThread()) {
+            LOGGER.info("[Hotwire] {}; the game reloads its resources once the failed start lets it go", why);
+            game.execute(() -> Tripwire.expect(closing, () -> startUnprofiled(() -> game.reloadResourcePacks())));
+            return;
+        }
         if (GameParts.getOngoingReload().awaitIdle(game)) {
             LOGGER.info("[Hotwire] {}: a reload already under way brought them", why);
             return;

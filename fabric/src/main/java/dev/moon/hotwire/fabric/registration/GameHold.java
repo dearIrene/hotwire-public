@@ -351,6 +351,10 @@ public final class GameHold {
         return gamePaused;
     }
 
+    public static boolean isParkedByStart() {
+        return stoppedByStart;
+    }
+
     public static boolean isOverBudget() {
         long since = pausedSince;
         return HOLDING.get() && !UNBUDGETED.get() && since != 0
