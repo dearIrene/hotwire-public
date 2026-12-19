@@ -20,6 +20,8 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ForkJoinTask;
+import java.util.concurrent.ForkJoinWorkerThread;
 import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
@@ -45,6 +47,8 @@ public final class GameHold {
 
     private static final Duration NEVER_REACHED = Duration.ofSeconds(60);
     private static final Duration LIMIT = Duration.ofSeconds(60);
+
+    private static final int WORKER_FRAMES = 3;
     private static final Duration REACH = Duration.ofSeconds(10);
     private static final ThreadLocal<Boolean> HOLDING = ThreadLocal.withInitial(() -> false);
 
@@ -192,6 +196,14 @@ public final class GameHold {
                 stacks.add(found.getStackTrace());
             }
         });
+
+        if (!stacks.isEmpty() && Arrays.stream(stacks.getFirst())
+                .anyMatch(frame -> frame.getClassName().equals(ForkJoinTask.class.getName()))) {
+            ThreadFrames.listThreads().stream()
+                    .filter(worker -> worker instanceof ForkJoinWorkerThread
+                            && worker.getState() == Thread.State.RUNNABLE)
+                    .limit(WORKER_FRAMES).forEach(worker -> stacks.add(worker.getStackTrace()));
+        }
         return ThreadFrames.chain(stacks);
     }
 
