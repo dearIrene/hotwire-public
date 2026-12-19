@@ -68,6 +68,8 @@ public final class FreezeDump {
 
     private static String lookedBefore = "";
 
+    private static boolean isOwnBefore = true;
+
     private static volatile Runnable saveWorld = () -> { };
 
     private static volatile Supplier<String> guiCensus = () -> "";
@@ -153,6 +155,7 @@ public final class FreezeDump {
         String links = HandlerGuards.describeLinks();
         String before = lookedBefore;
         lookedBefore = "";
+        isOwnBefore = true;
         if (!dumped || folder == null) {
             return;
         }
@@ -463,7 +466,8 @@ public final class FreezeDump {
             return true;
         }
         Throwable waitedOn = threads == null ? null : threads.getCause();
-        return threads != null && (FreezeBlame.isInHotwire(threads.getStackTrace())
+
+        return threads != null && ((FreezeBlame.isInHotwire(threads.getStackTrace()) && isOwnBefore)
                 || (waitedOn != null && FreezeBlame.isInHotwire(waitedOn.getStackTrace())));
     }
 
@@ -472,6 +476,7 @@ public final class FreezeDump {
             if (thread.getThreadName().equals(RENDER_THREAD)) {
                 lookedBefore = "; at " + pauseMillis / 1000 + " s it stood in "
                         + FreezeBlame.findWhere(thread.getStackTrace());
+                isOwnBefore = FreezeBlame.isInHotwire(thread.getStackTrace());
             }
         }
     }
