@@ -36,6 +36,9 @@ final class JarDownload {
     private static final int TRIES = 7;
     private static final Duration STALL = Duration.ofSeconds(15);
 
+    private static volatile long stallMillis = STALL.toMillis();
+    private static volatile long retryMillis = 1_000;
+
     private static final long LOOK_MILLIS = 200;
 
     static final Semaphore CONNECTIONS = new Semaphore(8);
@@ -44,6 +47,11 @@ final class JarDownload {
     private final String agent;
 
     private final @Nullable DeltaDownload deltas;
+
+    static void setWaitsForTest(long stall, long retry) {
+        stallMillis = stall;
+        retryMillis = retry;
+    }
 
     JarDownload(HttpClient http, String agent) {
         this(http, agent, null);
@@ -191,7 +199,7 @@ final class JarDownload {
             } while (isPaused(onBytes));
             try {
                 if (tried > 0) {
-                    Thread.sleep(1000L << (tried - 1));
+                    Thread.sleep(retryMillis << (tried - 1));
                 }
                 CONNECTIONS.acquire();
             } catch (InterruptedException e) {
@@ -261,9 +269,9 @@ final class JarDownload {
                         pending.cancel(true);
                         throw new IOException("held at byte " + at.get(), e);
                     }
-                    if (System.nanoTime() - heard.get() > STALL.toNanos()) {
+                    if (System.nanoTime() - heard.get() > stallMillis * 1_000_000) {
                         pending.cancel(true);
-                        throw new IOException("nothing of " + url + " arrived for " + STALL.toSeconds()
+                        throw new IOException("nothing of " + url + " arrived for " + stallMillis / 1_000
                                 + " s, at byte " + at.get());
                     }
                 }

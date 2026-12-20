@@ -102,6 +102,7 @@ val agentJar = tasks.register<Jar>("agentJar") {
 val agentJarPath = layout.buildDirectory.file("agent/hotwire-test-agent.jar").get().asFile.absolutePath
 
 tasks.withType<Test>().configureEach {
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
     dependsOn(agentJar)
     systemProperty("hotwire.agentJar", agentJarPath)
     systemProperty("hotwire.mixinJars", mixinRuntime.asPath)
