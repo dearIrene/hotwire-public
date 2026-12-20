@@ -393,6 +393,7 @@ public final class GameHold {
         HOLDING.set(true);
         GameHold hold = new GameHold(true, refuses);
         hold.takeTurn(client);
+        hold.awaitEdgeWork(client);
         holder = Thread.currentThread().getName();
         hold.hotwireWorkBefore = Tripwire.markHotwireWork(true);
 
@@ -438,6 +439,19 @@ public final class GameHold {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    private void awaitEdgeWork(Minecraft client) {
+        MinecraftServer server = GameClasses.findServer(client);
+
+        if (client.isSameThread() || (server != null && server.isSameThread()) || !this.turn.get()) {
+            return;
+        }
+        long began = System.nanoTime();
+        if (GameParts.getHoldWork().awaitEdgeWork(LIMIT.toMillis())) {
+            LOGGER.info("[Hotwire] the hold waited {} ms for the game thread's work between two frames to end",
+                    (System.nanoTime() - began) / 1_000_000);
         }
     }
 
@@ -496,10 +510,12 @@ public final class GameHold {
             CountDownLatch latch = this.pause();
             AtomicBoolean decided = new AtomicBoolean();
             this.game = latch;
-            GameParts.getHoldWork().runNextAtFrameEdge(() -> {
+            Runnable[] park = new Runnable[1];
+            park[0] = () -> {
                 if (GameParts.getHoldWork().isInsideEdgeWork()) {
-                    LOGGER.info("[Hotwire] the game thread met the hold's park inside other work of its edge; not"
-                            + " parked there");
+                    LOGGER.info("[Hotwire] the game thread met the hold's park inside other work of its edge; it"
+                            + " parks once that work ends");
+                    GameParts.getHoldWork().runAtOuterEdge(park[0]);
                     return;
                 }
                 if (decided.compareAndSet(false, true)) {
@@ -515,7 +531,8 @@ public final class GameHold {
                 if (!this.screenAfterStart) {
                     ModViews.rebuild();
                 }
-            });
+            };
+            GameParts.getHoldWork().runNextAtFrameEdge(park[0]);
 
             CountDownLatch served = new CountDownLatch(0);
             if (!awaitEdge(paused)) {
