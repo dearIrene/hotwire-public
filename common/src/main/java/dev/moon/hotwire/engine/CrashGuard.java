@@ -306,8 +306,8 @@ public final class CrashGuard {
             String title = Lang.get(byAntiCrash ? "hotwire.anti_crash.title" : "hotwire.crash.title");
             String line;
             if (off) {
-                line = byAntiCrash ? Lang.get("hotwire.anti_crash.caught", name) + " "
-                        + Lang.get("hotwire.anti_crash.theirs", name)
+                line = byAntiCrash ? Lang.get("hotwire.anti_crash.theirs", name) + " "
+                        + Lang.get("hotwire.anti_crash.caught", name)
                         : Lang.get("hotwire.crash.turned_off", name, where);
             } else {
                 line = byAntiCrash ? Lang.get("hotwire.anti_crash.not_turned_off", name,
