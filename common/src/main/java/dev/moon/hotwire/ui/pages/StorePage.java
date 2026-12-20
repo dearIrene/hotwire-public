@@ -469,7 +469,7 @@ public final class StorePage {
         int wide = this.part.getWidth();
         if (!this.sidebarSized && wide > 0) {
             this.sidebarSized = true;
-            this.sidebarAsked = wide >= SMALL + SIDEBAR;
+            this.sidebarAsked = wide >= SMALL;
         }
         boolean open = this.detail.isBeside();
         boolean detailOpen = this.detail.isOpen();
