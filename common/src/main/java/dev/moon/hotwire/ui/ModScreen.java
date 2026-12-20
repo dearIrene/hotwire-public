@@ -835,7 +835,7 @@ public final class ModScreen implements JarHost {
 
     public void resumeFrom(Place last) {
         this.mods.resumeAt(last.scrolled());
-        if (last.tab() != MODS && last.tab() != SEARCH) {
+        if (last.tab() != MODS && last.tab() != SEARCH && last.tab() != PLAYERS) {
             this.resumeTab = last.tab();
         }
     }
