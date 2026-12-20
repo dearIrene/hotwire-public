@@ -7,8 +7,13 @@ import dev.moon.hotwire.report.ThreadFrames;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -51,7 +56,7 @@ public final class OffModClose {
                             EXIT_AFTER_MILLIS / 1000, keeping);
                 } else {
                     LOGGER.warn("[Hotwire] the game was told to stop {} s ago, yet {} keep it up: it exits now",
-                            EXIT_AFTER_MILLIS / 1000, keeping, CloseGuard.findHolding(game));
+                            EXIT_AFTER_MILLIS / 1000, keeping, findHoldingSoon(game));
                 }
 
                 if (!isExiting()) {
@@ -69,6 +74,18 @@ public final class OffModClose {
         }, "hotwire-close-watch");
         watch.setDaemon(true);
         watch.start();
+    }
+
+    private static @Nullable ThreadFrames findHoldingSoon(Thread game) throws InterruptedException {
+        CompletableFuture<@Nullable ThreadFrames> found = new CompletableFuture<>();
+        Thread dump = new Thread(() -> found.complete(CloseGuard.findHolding(game)), "hotwire-close-dump");
+        dump.setDaemon(true);
+        dump.start();
+        try {
+            return found.get(2, TimeUnit.SECONDS);
+        } catch (ExecutionException | TimeoutException e) {
+            return null;
+        }
     }
 
     private static boolean isExiting() {
