@@ -1038,7 +1038,8 @@ public final class HotwireSettings {
         BuildMark mark = DEV_MARK.equals(option) ? pick(DEV_MARK_ORDER, choice, this.devMark) : this.devMark;
         if (world == this.inWorld && nested == this.nestedJars && lasts == this.offLasts && pause == this.pauseGame
                 && alert == this.keyAlert && heard == this.sounds && sides == this.sideBadges && blur == this.menuBlur
-                && size == this.rowSize && details == this.cardDetails && switches == this.switchStyle && paging == this.storeScroll
+                && size == this.rowSize && details == this.cardDetails && switches == this.switchStyle
+                && paging == this.storeScroll
                 && style == this.uiStyle && tint == this.buttonTint && shown == this.stars
                 && fill == this.autoFill && dev == this.developer
                 && asks == this.addPrompt
