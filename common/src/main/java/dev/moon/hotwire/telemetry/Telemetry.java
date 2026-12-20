@@ -19,6 +19,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -180,6 +181,15 @@ public final class Telemetry {
             "is off, yet its code ran");
 
     private static volatile long lastEndNanos;
+
+    private static volatile String lastEndKind = "";
+    private static final String OWN_PACKAGE = "dev.moon.hotwire.";
+
+    private static volatile boolean started;
+
+    private record Doing(Throwable threads, String doing) {
+    }
+    private static volatile @Nullable Doing stuckDoing;
     private static final long AFTER_CHANGE = 60_000_000_000L;
 
     private record Caught(String what, long nanos, LongSupplier framesSince) {
@@ -219,6 +229,9 @@ public final class Telemetry {
     @SuppressWarnings("StaticAssignmentOfThrowable")
     public static void setStuck(@Nullable Throwable threads) {
         stuck = threads;
+        if (threads != null) {
+            stuckDoing = new Doing(threads, findDoing());
+        }
         UnclosedGame.touch();
     }
 
@@ -283,11 +296,40 @@ public final class Telemetry {
     }
 
     public static void end(Object entry) {
-        UNDER_WAY.remove(entry);
+        Begun ended = UNDER_WAY.remove(entry);
+        if (ended != null) {
+            lastEndKind = ended.kind();
+        }
         lastEndNanos = System.nanoTime();
         UnclosedGame.touch();
 
         UnclosedGame.writeAfter(AFTER_CHANGE / 1_000_000 + 1_000);
+    }
+
+    public static void noteStarted() {
+        started = true;
+    }
+
+    static String findDoing() {
+        Begun during = UNDER_WAY.values().stream().min(Comparator.comparingLong(Begun::nanos)).orElse(null);
+        if (during != null) {
+            return during.kind();
+        }
+        String last = lastEndKind;
+        if (!last.isEmpty() && System.nanoTime() - lastEndNanos < AFTER_CHANGE) {
+            return "after " + last;
+        }
+        return started ? "nothing" : "start";
+    }
+
+    static String findWhose(String where) {
+        if (where.startsWith(OWN_PACKAGE)) {
+            return where;
+        }
+        if (where.startsWith("net.minecraft.") || where.startsWith("com.mojang.")) {
+            return "minecraft";
+        }
+        return where.isEmpty() || where.equals("org.lwjgl") ? where : "mod";
     }
 
     private static List<String> listUnderWay() {
@@ -931,9 +973,12 @@ public final class Telemetry {
         return mods;
     }
 
+    @SuppressWarnings("ReferenceEquality")
     private static String write(Setup now, String logger, String level, String kind, String said, List<String> mods,
             @Nullable Throwable thrown, long calls, long seconds) {
         StringBuilder json = new StringBuilder(1024);
+        Doing then = stuckDoing;
+        String doing = then != null && then.threads() == thrown ? then.doing() : findDoing();
         json.append("{\"event_id\":\"").append(UUID.randomUUID().toString().replace("-", ""))
                 .append("\",\"timestamp\":").append(System.currentTimeMillis() / 1000)
                 .append(",\"platform\":\"java\",\"level\":\"").append(findKind(kind, thrown).equals("refusal")
@@ -955,9 +1000,16 @@ public final class Telemetry {
             }
             json.append(',');
             quote(json, root.getClass().getName());
-            if (thrown instanceof Grouped grouped) {
+
+            boolean freeze = STALL_WORDS.stream().anyMatch(kind::contains);
+            String where = thrown instanceof Grouped grouped ? grouped.getGroup() : "";
+            if (thrown instanceof Grouped) {
                 json.append(',');
-                quote(json, grouped.getGroup());
+                quote(json, freeze ? findWhose(where) : where);
+            }
+            if (freeze && !where.startsWith(OWN_PACKAGE)) {
+                json.append(',');
+                quote(json, doing.replace("after ", ""));
             }
         }
         json.append("],\"tags\":{");
@@ -967,7 +1019,14 @@ public final class Telemetry {
             quote(json, value);
             json.append(',');
         });
-        json.append("\"kind\":\"").append(findKind(kind, thrown)).append("\",\"flood\":\"")
+        json.append("\"doing\":");
+        quote(json, doing);
+        if (thrown instanceof Grouped grouped && !grouped.getGroup().isEmpty()) {
+            String where = grouped.getGroup();
+            json.append(",\"where\":");
+            quote(json, where.length() > 200 ? where.substring(0, 200) : where);
+        }
+        json.append(",\"kind\":\"").append(findKind(kind, thrown)).append("\",\"flood\":\"")
                 .append(calls >= 10).append("\",\"mods\":");
         quote(json, String.join(",", mods));
         json.append("},\"extra\":{\"calls\":").append(calls).append(",\"seconds\":").append(seconds)
@@ -1219,6 +1278,9 @@ public final class Telemetry {
         UNDER_WAY.clear();
         CHANGED.clear();
         lastEndNanos = 0;
+        lastEndKind = "";
+        started = false;
+        stuckDoing = null;
         stuck = null;
         caught = null;
         setup = null;

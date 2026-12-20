@@ -184,6 +184,9 @@ public final class ActionJournal {
     }
 
     public void note(Action action, String target, Place where) {
+        if (action == Action.TITLE || action == Action.JOIN) {
+            Telemetry.noteStarted();
+        }
         this.write("at", action, where, target, null, "");
     }
 
