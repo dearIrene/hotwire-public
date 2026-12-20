@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Folder mods, mulai berikutnya",
   "hotwire.store.download.to_folder": "Simpan ke Downloads",
   "hotwire.store.saved": "%s disimpan ke %s",
-  "hotwire.store.pack.on": "Nyala",
-  "hotwire.store.pack.off": "Mati",
   "hotwire.store.pack.turn_on": "Nyalakan",
   "hotwire.store.pack.turn_off": "Matikan",
   "hotwire.store.pack.downloading": "Mengunduh",

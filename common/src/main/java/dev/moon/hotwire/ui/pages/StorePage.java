@@ -896,28 +896,6 @@ public final class StorePage {
         }
     }
 
-    private static final class StateWord extends Part {
-        private final Part word;
-
-        StateWord(boolean on) {
-            this.word = this.add(Kit.dim(Lang.get(on ? "hotwire.store.pack.on" : "hotwire.store.pack.off")));
-        }
-
-        @Override
-        public void measure(Canvas canvas, int room) {
-            this.word.measure(canvas, room);
-            this.hugWidth = Math.max(canvas.measureText(Lang.get("hotwire.store.pack.on")),
-                    canvas.measureText(Lang.get("hotwire.store.pack.off")));
-            this.hugHeight = this.word.findHeight();
-        }
-
-        @Override
-        protected void place(Canvas canvas) {
-            int wide = this.word.findWidth();
-            this.word.lay(canvas, this.getX() + this.getWidth() - wide, this.getY(), wide, this.getHeight());
-        }
-    }
-
     private final class Result extends Part {
         private final EasedValue hot = EasedValue.ofSpeed(14);
         private final EasedValue lit = EasedValue.ofSpeed(16);
@@ -1042,8 +1020,7 @@ public final class StorePage {
                 case "update" -> Kit.lead(Lang.get("hotwire.store.update"), add);
                 case "MISSING" -> Kit.lead(Lang.get("hotwire.store.download"), add);
                 case "ON", "OFF" -> {
-                    Part flip = Kit.row(new StateWord(state.equals("ON")), new Flip(() -> state.equals("ON"),
-                            () -> model.togglePack(hit.projectId()))).gap(6).cross(Line.Cross.CENTER);
+                    Part flip = new Flip(() -> state.equals("ON"), () -> model.togglePack(hit.projectId())).power();
 
                     yield hit.projectId().startsWith(StoreModel.FILE)
                             && model.getKind() == ModrinthClient.Kind.RESOURCE_PACK

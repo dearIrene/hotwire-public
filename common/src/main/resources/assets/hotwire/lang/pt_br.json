@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Pasta de mods, próxima abertura",
   "hotwire.store.download.to_folder": "Salvar em Downloads",
   "hotwire.store.saved": "%s salvo em %s",
-  "hotwire.store.pack.on": "Ligado",
-  "hotwire.store.pack.off": "Desligado",
   "hotwire.store.pack.turn_on": "Ligar",
   "hotwire.store.pack.turn_off": "Desligar",
   "hotwire.store.pack.downloading": "Baixando",

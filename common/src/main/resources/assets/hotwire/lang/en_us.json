@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Mods folder, next start",
   "hotwire.store.download.to_folder": "Save to Downloads",
   "hotwire.store.saved": "%s saved to %s",
-  "hotwire.store.pack.on": "On",
-  "hotwire.store.pack.off": "Off",
   "hotwire.store.pack.turn_on": "Turn on",
   "hotwire.store.pack.turn_off": "Turn off",
   "hotwire.store.pack.downloading": "Downloading",

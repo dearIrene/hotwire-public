@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "mods フォルダ、次の起動時",
   "hotwire.store.download.to_folder": "ダウンロードフォルダに保存",
   "hotwire.store.saved": "%s を %s に保存しました",
-  "hotwire.store.pack.on": "オン",
-  "hotwire.store.pack.off": "オフ",
   "hotwire.store.pack.turn_on": "オンにする",
   "hotwire.store.pack.turn_off": "オフにする",
   "hotwire.store.pack.downloading": "ダウンロード中",

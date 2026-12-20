@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Mods-mappen, næste start",
   "hotwire.store.download.to_folder": "Gem i Overførsler",
   "hotwire.store.saved": "%s gemt i %s",
-  "hotwire.store.pack.on": "Til",
-  "hotwire.store.pack.off": "Fra",
   "hotwire.store.pack.turn_on": "Slå til",
   "hotwire.store.pack.turn_off": "Slå fra",
   "hotwire.store.pack.downloading": "Downloader",

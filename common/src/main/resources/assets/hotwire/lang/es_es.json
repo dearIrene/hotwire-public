@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Carpeta de mods, próximo inicio",
   "hotwire.store.download.to_folder": "Guardar en Descargas",
   "hotwire.store.saved": "%s guardado en %s",
-  "hotwire.store.pack.on": "Activado",
-  "hotwire.store.pack.off": "Desactivado",
   "hotwire.store.pack.turn_on": "Activar",
   "hotwire.store.pack.turn_off": "Desactivar",
   "hotwire.store.pack.downloading": "Descargando",

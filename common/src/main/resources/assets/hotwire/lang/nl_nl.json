@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Modsmap, volgende start",
   "hotwire.store.download.to_folder": "Opslaan in Downloads",
   "hotwire.store.saved": "%s opgeslagen in %s",
-  "hotwire.store.pack.on": "Aan",
-  "hotwire.store.pack.off": "Uit",
   "hotwire.store.pack.turn_on": "Aanzetten",
   "hotwire.store.pack.turn_off": "Uitzetten",
   "hotwire.store.pack.downloading": "Downloaden",

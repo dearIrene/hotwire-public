@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Folderul mods, următoarea pornire",
   "hotwire.store.download.to_folder": "Salvează în Descărcări",
   "hotwire.store.saved": "%s salvat în %s",
-  "hotwire.store.pack.on": "Pornit",
-  "hotwire.store.pack.off": "Oprit",
   "hotwire.store.pack.turn_on": "Pornește",
   "hotwire.store.pack.turn_off": "Oprește",
   "hotwire.store.pack.downloading": "Se descarcă",

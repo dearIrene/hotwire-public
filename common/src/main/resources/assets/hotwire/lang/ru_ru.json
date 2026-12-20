@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Папка mods, при следующем запуске",
   "hotwire.store.download.to_folder": "Сохранить в «Загрузки»",
   "hotwire.store.saved": "%s сохранён в %s",
-  "hotwire.store.pack.on": "Вкл.",
-  "hotwire.store.pack.off": "Выкл.",
   "hotwire.store.pack.turn_on": "Включить",
   "hotwire.store.pack.turn_off": "Выключить",
   "hotwire.store.pack.downloading": "Скачиваем",

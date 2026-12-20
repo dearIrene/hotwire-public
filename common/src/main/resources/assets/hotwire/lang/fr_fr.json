@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Dossier mods, prochain lancement",
   "hotwire.store.download.to_folder": "Enregistrer dans Téléchargements",
   "hotwire.store.saved": "%s enregistré dans %s",
-  "hotwire.store.pack.on": "Activé",
-  "hotwire.store.pack.off": "Désactivé",
   "hotwire.store.pack.turn_on": "Activer",
   "hotwire.store.pack.turn_off": "Désactiver",
   "hotwire.store.pack.downloading": "Téléchargement",

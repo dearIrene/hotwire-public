@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Mods mappa, következő indítás",
   "hotwire.store.download.to_folder": "Mentés a Letöltésekbe",
   "hotwire.store.saved": "%s mentve ide: %s",
-  "hotwire.store.pack.on": "Be",
-  "hotwire.store.pack.off": "Ki",
   "hotwire.store.pack.turn_on": "Bekapcsolás",
   "hotwire.store.pack.turn_off": "Kikapcsolás",
   "hotwire.store.pack.downloading": "Letöltés",

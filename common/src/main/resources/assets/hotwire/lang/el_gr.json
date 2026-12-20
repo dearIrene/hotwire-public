@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Φάκελος mods, επόμενη εκκίνηση",
   "hotwire.store.download.to_folder": "Αποθήκευση στις Λήψεις",
   "hotwire.store.saved": "Το %s αποθηκεύτηκε στο %s",
-  "hotwire.store.pack.on": "Ενεργό",
-  "hotwire.store.pack.off": "Ανενεργό",
   "hotwire.store.pack.turn_on": "Ενεργοποίηση",
   "hotwire.store.pack.turn_off": "Απενεργοποίηση",
   "hotwire.store.pack.downloading": "Λήψη",

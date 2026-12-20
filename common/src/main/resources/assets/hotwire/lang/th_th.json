@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "โฟลเดอร์ mods, เปิดครั้งหน้า",
   "hotwire.store.download.to_folder": "บันทึกไปที่ Downloads",
   "hotwire.store.saved": "บันทึก %s ไปที่ %s แล้ว",
-  "hotwire.store.pack.on": "เปิด",
-  "hotwire.store.pack.off": "ปิด",
   "hotwire.store.pack.turn_on": "เปิด",
   "hotwire.store.pack.turn_off": "ปิด",
   "hotwire.store.pack.downloading": "กำลังดาวน์โหลด",

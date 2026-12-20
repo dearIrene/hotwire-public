@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Složka s mody, příští start",
   "hotwire.store.download.to_folder": "Uložit do Stažených",
   "hotwire.store.saved": "%s uložen do %s",
-  "hotwire.store.pack.on": "Zap.",
-  "hotwire.store.pack.off": "Vyp.",
   "hotwire.store.pack.turn_on": "Zapnout",
   "hotwire.store.pack.turn_off": "Vypnout",
   "hotwire.store.pack.downloading": "Stahuju",

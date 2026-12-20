@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Thư mục mods, lần mở sau",
   "hotwire.store.download.to_folder": "Lưu vào Downloads",
   "hotwire.store.saved": "Đã lưu %s vào %s",
-  "hotwire.store.pack.on": "Bật",
-  "hotwire.store.pack.off": "Tắt",
   "hotwire.store.pack.turn_on": "Bật",
   "hotwire.store.pack.turn_off": "Tắt",
   "hotwire.store.pack.downloading": "Đang tải",

@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "mods 資料夾，下次啟動",
   "hotwire.store.download.to_folder": "儲存到下載資料夾",
   "hotwire.store.saved": "%s 已儲存到 %s",
-  "hotwire.store.pack.on": "開",
-  "hotwire.store.pack.off": "關",
   "hotwire.store.pack.turn_on": "開啟",
   "hotwire.store.pack.turn_off": "關閉",
   "hotwire.store.pack.downloading": "下載中",

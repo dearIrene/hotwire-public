@@ -1369,8 +1369,6 @@
   "hotwire.store.download.next_start": "Mods klasörü, sonraki açılış",
   "hotwire.store.download.to_folder": "İndirilenler'e kaydet",
   "hotwire.store.saved": "%s kaydedildi, yer: %s",
-  "hotwire.store.pack.on": "Açık",
-  "hotwire.store.pack.off": "Kapalı",
   "hotwire.store.pack.turn_on": "Aç",
   "hotwire.store.pack.turn_off": "Kapat",
   "hotwire.store.pack.downloading": "İndiriliyor",
