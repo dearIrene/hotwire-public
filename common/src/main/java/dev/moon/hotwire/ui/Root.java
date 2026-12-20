@@ -38,6 +38,9 @@ public final class Root {
     private static final int DRAG_SCROLL_START = 6;
 
     private static final boolean TOUCH = System.getenv("ANDROID_ROOT") != null;
+
+    private static final long IN_USE_NANOS = 1_000_000_000L;
+    private static volatile long usedAt;
     private double pressX;
     private double pressY;
     private double dragY;
@@ -153,6 +156,7 @@ public final class Root {
     }
 
     public boolean drag(double x, double y, int button) {
+        markUsed();
         if (!this.dragScrolling) {
             double down = Math.abs(y - this.pressY);
             boolean finger = TOUCH && down >= DRAG_SCROLL_START && down > Math.abs(x - this.pressX);
@@ -184,6 +188,7 @@ public final class Root {
     }
 
     public boolean scroll(double x, double y, double amount) {
+        markUsed();
         if (this.isModalOpen()) {
             return this.modal.scroll(x, y, amount);
         }
@@ -210,6 +215,7 @@ public final class Root {
     }
 
     public boolean pressKey(int key, int modifiers) {
+        markUsed();
         if (this.isModalOpen()) {
             return this.modal.pressKey(key, modifiers);
         }
@@ -225,6 +231,7 @@ public final class Root {
     }
 
     public boolean typeChar(int codePoint) {
+        markUsed();
         if (this.isModalOpen()) {
             return this.modal.typeChar(codePoint);
         }
@@ -232,6 +239,15 @@ public final class Root {
             return true;
         }
         return this.menus.typeChar(codePoint) || this.base.typeChar(codePoint);
+    }
+
+    private static void markUsed() {
+        usedAt = System.nanoTime();
+    }
+
+    public static boolean isInUse() {
+        long at = usedAt;
+        return at != 0 && System.nanoTime() - at < IN_USE_NANOS;
     }
 
     private static boolean isAnyOpen(Element layer) {

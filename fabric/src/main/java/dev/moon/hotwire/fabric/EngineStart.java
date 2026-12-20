@@ -113,6 +113,7 @@ import dev.moon.hotwire.telemetry.ProblemSender;
 import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.telemetry.UnclosedGame;
 import dev.moon.hotwire.ui.Lang;
+import dev.moon.hotwire.ui.Root;
 import dev.moon.hotwire.ui.notices.Notice;
 import dev.moon.hotwire.ui.notices.Notices;
 import dev.moon.hotwire.ui.panels.BrokenModRun;
@@ -585,6 +586,7 @@ final class EngineStart {
             laps.endLap("fields");
 
             parts.runner().getSwitcher().getFiller().watchPlaying(Games.getNow()::isPlaying);
+            parts.runner().getSwitcher().getFiller().watchInUse(Root::isInUse);
             WalkCompiles.keepToQuickCompiler();
             AheadWork.runWhenAsked("switch cache", () -> {
                 if (settings.isAutoFillOn()) {

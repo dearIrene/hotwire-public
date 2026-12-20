@@ -9,6 +9,7 @@ import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.switching.SwitchCacheFiller;
 import dev.moon.hotwire.ui.CacheFill;
 import dev.moon.hotwire.ui.CacheHost;
+import dev.moon.hotwire.ui.Root;
 import dev.moon.hotwire.ui.StoreCacheView;
 import dev.moon.hotwire.update.PendingChanges;
 import java.io.IOException;
@@ -211,6 +212,7 @@ public final class CacheFillControl implements CacheHost {
         ActionJournal.Entry journal = ActionJournal.get().begin(ActionJournal.Action.FILL, go ? "start" : "pause");
         if (go) {
             found.runner().getSwitcher().getFiller().watchPlaying(Games.getNow()::isPlaying);
+            found.runner().getSwitcher().getFiller().watchInUse(Root::isInUse);
             found.runner().getSwitcher().getFiller().fillAll();
         } else {
             found.runner().getSwitcher().getFiller().pause(true);

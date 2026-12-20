@@ -86,6 +86,8 @@ public final class SwitchCacheFiller {
 
     private volatile BooleanSupplier playing = () -> false;
 
+    private volatile BooleanSupplier inUse = () -> false;
+
     private volatile boolean healing;
 
     private volatile boolean joining;
@@ -166,6 +168,10 @@ public final class SwitchCacheFiller {
 
     public void watchPlaying(BooleanSupplier playing) {
         this.playing = playing;
+    }
+
+    public void watchInUse(BooleanSupplier inUse) {
+        this.inUse = inUse;
     }
 
     public void restart() {
@@ -551,7 +557,7 @@ public final class SwitchCacheFiller {
 
     private int fillOff(String id) throws InterruptedException {
         for (int tries = 0; tries < TRIES; tries++) {
-            while (this.isWaiting()) {
+            while (this.isWaiting() || this.inUse.getAsBoolean()) {
                 Thread.sleep(WAIT_MILLIS);
             }
             long began = System.nanoTime();
@@ -585,7 +591,7 @@ public final class SwitchCacheFiller {
 
     private int fillOffs(Step step) throws InterruptedException {
         for (int tries = 0; tries < TRIES; tries++) {
-            while (this.isWaiting()) {
+            while (this.isWaiting() || this.inUse.getAsBoolean()) {
                 Thread.sleep(WAIT_MILLIS);
             }
             long began = System.nanoTime();
@@ -622,7 +628,7 @@ public final class SwitchCacheFiller {
             return 0;
         }
         for (int tries = 0; tries < TRIES; tries++) {
-            while (this.isWaiting()) {
+            while (this.isWaiting() || this.inUse.getAsBoolean()) {
                 Thread.sleep(WAIT_MILLIS);
             }
             long began = System.nanoTime();
