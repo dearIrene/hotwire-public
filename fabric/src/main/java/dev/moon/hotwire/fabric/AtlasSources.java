@@ -2,7 +2,6 @@ package dev.moon.hotwire.fabric;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.Reader;
@@ -20,6 +19,7 @@ final class AtlasSources {
     private AtlasSources() {
     }
 
+    @SuppressWarnings("checkstyle:IllegalCatch")
     static AtlasSources read(ResourceManager manager) {
         AtlasSources read = new AtlasSources();
         for (List<Resource> stack : manager.listResourceStacks("atlases", id -> id.getPath().endsWith(".json"))
@@ -27,7 +27,7 @@ final class AtlasSources {
             for (Resource one : stack) {
                 try (Reader in = one.openAsReader()) {
                     read.add(JsonParser.parseReader(in));
-                } catch (IOException | JsonParseException | IllegalStateException e) {
+                } catch (IOException | RuntimeException e) {
                     read.unknown = true;
                 }
             }
