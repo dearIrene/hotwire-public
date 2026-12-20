@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.engine.InstalledMods;
 import dev.moon.hotwire.engine.JvmParts;
@@ -234,7 +235,7 @@ final class OffCodeNotice {
     @SuppressWarnings("FutureReturnValueIgnored")
     private boolean comeBackOn(HotwireEngine engine, InstalledMods installed, @Nullable JvmParts parts, String mod,
             List<String> first) {
-        if (parts == null || !engine.findCrashedOnWarning(List.of(mod)).isEmpty()
+        if (parts == null || CrashGuard.isTurningOff() || !engine.findCrashedOnWarning(List.of(mod)).isEmpty()
                 || ((GameClasses) parts.classes()).isReachedFromWorld(mod, first) || !this.cameBack.add(mod)) {
             return false;
         }

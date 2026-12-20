@@ -97,6 +97,10 @@ public final class CrashPolicy {
         return mod;
     }
 
+    public boolean isTurningOff() {
+        return this.states.containsValue(State.TURNING_OFF);
+    }
+
     public void onOffFinished(String mod, boolean off) {
         if (off) {
             this.states.remove(mod);

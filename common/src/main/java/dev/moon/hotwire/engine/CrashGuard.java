@@ -392,6 +392,11 @@ public final class CrashGuard {
         return null;
     }
 
+    public static boolean isTurningOff() {
+        Guard made = guard;
+        return made != null && made.policy().isTurningOff();
+    }
+
     public static void onBackOn(Collection<String> ids) {
         Guard made = guard;
         if (made != null) {
