@@ -59,6 +59,10 @@ public final class AheadWork {
 
     public static void onSwitch() {
         ask();
+        beginSwitch();
+    }
+
+    public static void beginSwitch() {
         List<Map.Entry<String, Runnable>> due;
         synchronized (WAITS) {
             if (WAITS.switching) {

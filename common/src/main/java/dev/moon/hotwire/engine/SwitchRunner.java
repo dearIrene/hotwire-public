@@ -497,7 +497,7 @@ public final class SwitchRunner {
     }
 
     private CheckedResult runSwitch(List<String> ids, boolean off) {
-        AheadWork.onSwitch();
+        AheadWork.beginSwitch();
         LOGGER.info("[Hotwire] turning {} {}", off ? "off" : "on", ids);
         ActionJournal.Entry journal = ActionJournal.get().begin(off ? ActionJournal.Action.OFF
                 : ActionJournal.Action.ON, ids);
@@ -556,6 +556,7 @@ public final class SwitchRunner {
             SwitchTimes.mark("progress hidden");
             SwitchTimes.end((off ? "the off of " : "the on of ") + ids);
             endJournal(journal, result);
+            AheadWork.ask();
         }
     }
 
