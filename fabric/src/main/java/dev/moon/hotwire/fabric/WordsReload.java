@@ -21,12 +21,25 @@ public final class WordsReload {
     }
 
     public static boolean isWordsAlone(Path jar) {
+        AtlasSources atlases = AtlasSources.read(Minecraft.getInstance().getResourceManager());
         try (ZipFile zip = new ZipFile(jar.toFile())) {
             return zip.stream().filter(entry -> !entry.isDirectory() && entry.getName().startsWith("assets/"))
-                    .allMatch(entry -> isWords(entry.getName()));
+                    .allMatch(entry -> isWords(entry.getName()) || isReadOnUse(entry.getName(), atlases));
         } catch (IOException e) {
             return false;
         }
+    }
+
+    static boolean isReadOnUse(String name, AtlasSources atlases) {
+        String[] parts = name.split("/", 3);
+        if (parts.length < 3 || parts[1].equals("minecraft")) {
+            return false;
+        }
+        String within = parts[2];
+        if (within.indexOf('/') < 0) {
+            return !within.equals("sounds.json");
+        }
+        return within.startsWith("textures/") && !atlases.takes(parts[1], within.substring("textures/".length()));
     }
 
     public static boolean isWords(String name) {
