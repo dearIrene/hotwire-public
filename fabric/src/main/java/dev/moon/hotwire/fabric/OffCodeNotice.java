@@ -142,6 +142,10 @@ final class OffCodeNotice {
         } else if (ran && parts != null && ((GameClasses) parts.classes()).isReachedFromWorld(mod, first)) {
             LOGGER.info("[Hotwire] {} is off and the world still holds what it made, so its code ran: {}", mod,
                     String.join(" < ", first));
+        } else if (ran && parts != null && !parts.runner().hasSearched(mod)) {
+            LOGGER.info("[Hotwire] {} is off and its code ran; said once the search for what holds it has ended: {}",
+                    mod, String.join(" < ", first));
+            return;
         } else if (ran) {
             LOGGER.info("[Hotwire] the search for what holds {}'s code came to: {}", mod,
                     new Telemetry.Plain(parts == null ? "none" : parts.runner().findSearched(mod)));

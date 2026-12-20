@@ -332,15 +332,25 @@ public final class SwitchRunner {
                 SeenUses seen = ModPolicy.getSeenUses();
                 int taken = this.fieldReferences.takeStillCalled(mod, first, this.switcher::isOn, stale,
                         seen == null ? Set.of() : seen.findUsersOf(mod));
+                boolean unsearched = !this.hasSearched(mod);
                 this.searched.put(mod, taken + " taken out");
-                if (taken > 0) {
+
+                if (taken > 0 || unsearched) {
                     Tripwire.listenAgain(mod);
                 }
             } catch (RuntimeException | LinkageError e) {
+                if (!this.hasSearched(mod)) {
+                    Tripwire.listenAgain(mod);
+                }
                 this.searched.put(mod, "failed");
                 LOGGER.warn("[Hotwire] what still holds {}'s {} could not be taken out", mod, first.getFirst(), e);
             }
         });
+    }
+
+    public boolean hasSearched(String mod) {
+        String came = this.searched.get(mod);
+        return came != null && !came.startsWith("waiting");
     }
 
     public String findSearched(String mod) {
