@@ -704,10 +704,24 @@ public final class StorePage {
             StorePage.this.pressResult(this.card, button);
         }
 
+        private boolean moved;
+
+        @Override
+        public void release() {
+            if (this.moved) {
+                this.moved = false;
+                StorePage.this.model.applyPackOrder();
+            }
+        }
+
         @Override
         public void drag(double x, double y) {
             StorePage page = StorePage.this;
             StoreModel.Card under = page.findCardAt(x, y);
+            if (under != null && page.model.movePackTo(this.card.hit().projectId(), under.hit().projectId())) {
+                this.moved = true;
+                return;
+            }
             if (page.swept == null || under == null || under.hit().projectId().equals(page.swept)) {
                 return;
             }
@@ -882,6 +896,28 @@ public final class StorePage {
         }
     }
 
+    private static final class StateWord extends Part {
+        private final Part word;
+
+        StateWord(boolean on) {
+            this.word = this.add(Kit.dim(Lang.get(on ? "hotwire.store.pack.on" : "hotwire.store.pack.off")));
+        }
+
+        @Override
+        public void measure(Canvas canvas, int room) {
+            this.word.measure(canvas, room);
+            this.hugWidth = Math.max(canvas.measureText(Lang.get("hotwire.store.pack.on")),
+                    canvas.measureText(Lang.get("hotwire.store.pack.off")));
+            this.hugHeight = this.word.findHeight();
+        }
+
+        @Override
+        protected void place(Canvas canvas) {
+            int wide = this.word.findWidth();
+            this.word.lay(canvas, this.getX() + this.getWidth() - wide, this.getY(), wide, this.getHeight());
+        }
+    }
+
     private final class Result extends Part {
         private final EasedValue hot = EasedValue.ofSpeed(14);
         private final EasedValue lit = EasedValue.ofSpeed(16);
@@ -1005,9 +1041,17 @@ public final class StorePage {
                 case "add" -> Kit.lead(Lang.get("hotwire.store.add"), add);
                 case "update" -> Kit.lead(Lang.get("hotwire.store.update"), add);
                 case "MISSING" -> Kit.lead(Lang.get("hotwire.store.download"), add);
-                case "ON", "OFF" -> Kit.row(Kit.dim(Lang.get(state.equals("ON") ? "hotwire.store.pack.on"
-                        : "hotwire.store.pack.off")), new Flip(() -> state.equals("ON"),
-                        () -> model.togglePack(hit.projectId()))).gap(6).cross(Line.Cross.CENTER);
+                case "ON", "OFF" -> {
+                    Part flip = Kit.row(new StateWord(state.equals("ON")), new Flip(() -> state.equals("ON"),
+                            () -> model.togglePack(hit.projectId()))).gap(6).cross(Line.Cross.CENTER);
+
+                    yield hit.projectId().startsWith(StoreModel.FILE)
+                            && model.getKind() == ModrinthClient.Kind.RESOURCE_PACK
+                            ? Kit.row(Kit.row(Kit.push("\u2191", () -> model.movePack(hit.projectId(), -1)),
+                                    Kit.push("\u2193", () -> model.movePack(hit.projectId(), 1))).gap(6), flip)
+                                    .gap(12).cross(Line.Cross.CENTER)
+                            : flip;
+                }
                 case "" -> new Part();
                 default -> Kit.text(Lang.get(switch (state) {
                     case "queued" -> "hotwire.store.queued";

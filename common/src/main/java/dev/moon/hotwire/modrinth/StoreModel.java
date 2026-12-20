@@ -65,12 +65,24 @@ public final class StoreModel implements AutoCloseable {
         default void update(ModrinthClient.Kind kind, String name, ModrinthClient.Version version, Runnable done) {
         }
 
+        default void move(ModrinthClient.Kind kind, String name, String other) {
+        }
+
+        default void applyOrder(ModrinthClient.Kind kind) {
+        }
+
+        default byte @Nullable [] readIcon(String icon) {
+            return null;
+        }
+
         default boolean addFile(Path file, Runnable done) {
             return false;
         }
     }
 
     public static final String FILE = "file:";
+
+    public static final String LOCAL_ICON = "local:";
 
     private record Answer(List<Card> cards, int total) {
     }
@@ -269,6 +281,41 @@ public final class StoreModel implements AutoCloseable {
 
     public PackState findPackState(String projectId) {
         return this.packs.find(this.kind, projectId);
+    }
+
+    public boolean movePackTo(String projectId, String otherId) {
+        List<Card> now = new ArrayList<>(this.cards);
+        int from = findCard(now, projectId);
+        int to = findCard(now, otherId);
+        if (this.kind != ModrinthClient.Kind.RESOURCE_PACK || !this.isLocal() || from < 0 || to < 0 || from == to
+                || !projectId.startsWith(FILE) || !otherId.startsWith(FILE)) {
+            return false;
+        }
+        now.add(to, now.remove(from));
+        this.cards = List.copyOf(now);
+        this.packs.move(this.kind, projectId.substring(FILE.length()), otherId.substring(FILE.length()));
+        this.onChanged.run();
+        return true;
+    }
+
+    public void movePack(String projectId, int by) {
+        int to = findCard(this.cards, projectId) + by;
+        if (to >= 0 && to < this.cards.size() && this.movePackTo(projectId, this.cards.get(to).hit().projectId())) {
+            this.applyPackOrder();
+        }
+    }
+
+    public void applyPackOrder() {
+        this.packs.applyOrder(this.kind);
+    }
+
+    private static int findCard(List<Card> cards, String projectId) {
+        for (int at = 0; at < cards.size(); at++) {
+            if (cards.get(at).hit().projectId().equals(projectId)) {
+                return at;
+            }
+        }
+        return -1;
     }
 
     public void togglePack(String projectId) {

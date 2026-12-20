@@ -82,6 +82,9 @@ public class Part extends Element {
 
         default void drag(double x, double y) {
         }
+
+        default void release() {
+        }
     }
 
     public Part press(Press onPress) {
@@ -107,6 +110,9 @@ public class Part extends Element {
     @Override
     public boolean onRelease(double px, double py, int button) {
         this.setHeld(false);
+        if (this.onPress != null && button == 0) {
+            this.onPress.release();
+        }
         return super.onRelease(px, py, button);
     }
 

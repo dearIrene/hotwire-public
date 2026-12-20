@@ -59,7 +59,7 @@ public final class StoreIconLoader implements StoreIcons {
         if (own != null) {
             return own;
         }
-        if (!url.startsWith("https://cdn.modrinth.com/")) {
+        if (!url.startsWith("https://cdn.modrinth.com/") && !url.startsWith(StoreModel.LOCAL_ICON)) {
             return null;
         }
         long now = System.nanoTime();
@@ -142,8 +142,10 @@ public final class StoreIconLoader implements StoreIcons {
         CompletableFuture<Optional<Canvas.Image>> future = new CompletableFuture<>();
         this.fetchers.execute(() -> {
             try {
-                Optional<byte[]> bytes = this.cache.find(StoreCache.Kind.PICTURE, url).map(StoreCache.Entry::bytes);
-                if (bytes.isEmpty()) {
+                Optional<byte[]> bytes = url.startsWith(StoreModel.LOCAL_ICON)
+                        ? Optional.ofNullable(this.model.getPacks().readIcon(url))
+                        : this.cache.find(StoreCache.Kind.PICTURE, url).map(StoreCache.Entry::bytes);
+                if (bytes.isEmpty() && !url.startsWith(StoreModel.LOCAL_ICON)) {
                     bytes = Optional.of(this.model.getClient().fetchFromCdn(url));
                     bytes.ifPresent(got -> this.cache.save(StoreCache.Kind.PICTURE, url, got));
                 }

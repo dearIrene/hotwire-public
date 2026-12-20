@@ -1,5 +1,7 @@
 package dev.moon.hotwire.fabric.store;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.engine.JarBin;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
@@ -13,9 +15,12 @@ import dev.moon.hotwire.redefine.TripwireSites;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.ui.Lang;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.Enumeration;
@@ -27,6 +32,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -59,6 +65,20 @@ public final class PackFolders implements StoreModel.Packs {
     private final Set<String> downloading = ConcurrentHashMap.newKeySet();
 
     private final Map<String, Optional<ModrinthClient.Version>> newerByStamp = new ConcurrentHashMap<>();
+
+    private final Map<String, Own> ownByStamp = new ConcurrentHashMap<>();
+
+    private final Map<String, String> projectByFile = new ConcurrentHashMap<>();
+    private final Map<String, ModrinthClient.Project> projects = new ConcurrentHashMap<>();
+
+    private final List<String> order = new ArrayList<>();
+    private boolean orderRead;
+    private static final int MOST_META_BYTES = 64 * 1024;
+    private static final Pattern FORMAT_CODES = Pattern.compile("\u00A7.");
+
+    private record Own(boolean hasIcon, String description) {
+        static final Own NONE = new Own(false, "");
+    }
 
     public PackFolders(ModrinthClient client, Downloads downloads, BiConsumer<String, Boolean> say) {
         this.client = client;
@@ -209,14 +229,230 @@ public final class PackFolders implements StoreModel.Packs {
         Map<String, Path> zips = new LinkedHashMap<>();
         found.stream().filter(Files::isRegularFile).forEach(zip -> zips.put(String.valueOf(zip.getFileName()), zip));
         Map<String, ModrinthClient.Version> newer = updates && !zips.isEmpty() ? this.findNewer(kind, zips) : Map.of();
+        if (kind == ModrinthClient.Kind.RESOURCE_PACK) {
+            List<String> ordered = this.findOrder(found.stream().map(file -> String.valueOf(file.getFileName()))
+                    .toList());
+            found = found.stream().sorted(Comparator.comparingInt(file
+                    -> ordered.indexOf(String.valueOf(file.getFileName())))).toList();
+        }
         List<StoreModel.Card> cards = new ArrayList<>();
         for (Path file : found) {
             String name = String.valueOf(file.getFileName());
             String title = name.toLowerCase(Locale.ROOT).endsWith(".zip") ? name.substring(0, name.length() - 4) : name;
-            cards.add(new StoreModel.Card(new ModrinthClient.Hit(StoreModel.FILE + name, "", title, "", "", -1, "",
-                    List.of(), ""), false, newer.get(name)));
+            String stamp = findStamp(name, file);
+
+            Own own = kind == ModrinthClient.Kind.SHADER ? Own.NONE
+                    : this.ownByStamp.computeIfAbsent(stamp, key -> readOwn(file));
+            ModrinthClient.Project project = this.findProjectOf(kind, name, updates);
+            String description = !own.description().isBlank() || project == null ? own.description()
+                    : project.description();
+            String icon = "";
+            if (own.hasIcon()) {
+                icon = StoreModel.LOCAL_ICON + kind.name() + "|" + stamp;
+            } else if (project != null) {
+                icon = project.iconUrl();
+            }
+            cards.add(new StoreModel.Card(new ModrinthClient.Hit(StoreModel.FILE + name, "", title, description, "",
+                    -1, icon, List.of(), ""), false, newer.get(name)));
         }
         return cards;
+    }
+
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private static Own readOwn(Path file) {
+        try {
+            if (Files.isDirectory(file)) {
+                Path meta = file.resolve("pack.mcmeta");
+                boolean small = Files.isRegularFile(meta) && Files.size(meta) <= MOST_META_BYTES;
+                return new Own(Files.isRegularFile(file.resolve("pack.png")),
+                        small ? describe(Files.readAllBytes(meta)) : "");
+            }
+            try (ZipFile zip = new ZipFile(file.toFile())) {
+                ZipEntry meta = zip.getEntry("pack.mcmeta");
+                String description = "";
+                if (meta != null) {
+                    try (InputStream in = zip.getInputStream(meta)) {
+                        byte[] bytes = in.readNBytes(MOST_META_BYTES + 1);
+                        description = bytes.length > MOST_META_BYTES ? "" : describe(bytes);
+                    }
+                }
+                return new Own(zip.getEntry("pack.png") != null, description);
+            }
+        } catch (IOException | RuntimeException e) {
+            return Own.NONE;
+        }
+    }
+
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    static String describe(byte[] meta) {
+        try {
+            JsonElement root = JsonParser.parseString(new String(meta, StandardCharsets.UTF_8));
+            StringBuilder words = new StringBuilder();
+            collectWords(root.getAsJsonObject().getAsJsonObject("pack").get("description"), words);
+            return FORMAT_CODES.matcher(words).replaceAll("").replace('\n', ' ').strip();
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    private static void collectWords(@Nullable JsonElement part, StringBuilder into) {
+        if (part == null) {
+            return;
+        }
+        if (part.isJsonPrimitive()) {
+            into.append(part.getAsString());
+        } else if (part.isJsonArray()) {
+            part.getAsJsonArray().forEach(one -> collectWords(one, into));
+        } else if (part.isJsonObject()) {
+            collectWords(part.getAsJsonObject().get("text"), into);
+            collectWords(part.getAsJsonObject().get("extra"), into);
+        }
+    }
+
+    @Override
+    public byte @Nullable [] readIcon(String icon) {
+        String[] parts = icon.substring(StoreModel.LOCAL_ICON.length()).split("\\|", -1);
+        if (parts.length < 4) {
+            return null;
+        }
+        try {
+            Path folder = findFolder(ModrinthClient.Kind.valueOf(parts[0]));
+            String name = String.join("|", List.of(parts).subList(1, parts.length - 2));
+            if (folder == null) {
+                return null;
+            }
+            Path file = folder.resolve(name);
+            if (!folder.equals(file.getParent())) {
+                return null;
+            }
+            if (Files.isDirectory(file)) {
+                Path picture = file.resolve("pack.png");
+                return Files.size(picture) > ModrinthClient.MOST_PICTURE_BYTES ? null : Files.readAllBytes(picture);
+            }
+            try (ZipFile zip = new ZipFile(file.toFile())) {
+                ZipEntry picture = zip.getEntry("pack.png");
+                if (picture == null) {
+                    return null;
+                }
+                try (InputStream in = zip.getInputStream(picture)) {
+                    byte[] bytes = in.readNBytes(ModrinthClient.MOST_PICTURE_BYTES + 1);
+                    return bytes.length > ModrinthClient.MOST_PICTURE_BYTES ? null : bytes;
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private ModrinthClient.@Nullable Project findProjectOf(ModrinthClient.Kind kind, String name, boolean ask) {
+        String id = this.projectByFile.get(kind + "/" + name);
+        if (id == null) {
+            return null;
+        }
+        ModrinthClient.Project known = this.projects.get(id);
+        if (known == null && ask) {
+            try {
+                known = this.client.findProject(id);
+                this.projects.put(id, known);
+            } catch (IOException | RuntimeException e) {
+                LOGGER.info("[Hotwire] the store could not ask of {}: {}", name, e.toString());
+            }
+        }
+        return known;
+    }
+
+    private synchronized List<String> findOrder(List<String> names) {
+        if (!this.orderRead) {
+            this.orderRead = true;
+            try {
+                Path saved = findOrderFile();
+                if (Files.isRegularFile(saved)) {
+                    this.order.addAll(AtomicFiles.readAllLines(saved));
+                }
+            } catch (IOException e) {
+                LOGGER.info("[Hotwire] the packs' order could not be read: {}", e.toString());
+            }
+        }
+        List<String> ordered = new ArrayList<>(this.order.stream().filter(names::contains).distinct().toList());
+        List<String> on = new ArrayList<>(Minecraft.getInstance().getResourcePackRepository().getSelectedIds());
+        Collections.reverse(on);
+        List<String> rest = new ArrayList<>(names);
+        rest.removeAll(ordered);
+        on.stream().filter(id -> id.startsWith("file/")).map(id -> id.substring(5)).filter(rest::contains)
+                .forEach(ordered::add);
+        rest.removeAll(ordered);
+        ordered.addAll(rest);
+        return ordered;
+    }
+
+    private static Path findOrderFile() {
+        return Minecraft.getInstance().gameDirectory.toPath().resolve("hotwire").resolve("pack-order.txt");
+    }
+
+    private synchronized void saveOrder(List<String> ordered) {
+        this.order.clear();
+        this.order.addAll(ordered);
+        try {
+            Files.createDirectories(findOrderFile().getParent());
+            AtomicFiles.writeString(findOrderFile(), String.join("\n", ordered));
+        } catch (IOException e) {
+            LOGGER.info("[Hotwire] the packs' order could not be saved: {}", e.toString());
+        }
+    }
+
+    private static List<String> listPackNames() {
+        Path folder = findFolder(ModrinthClient.Kind.RESOURCE_PACK);
+        if (folder == null || !Files.isDirectory(folder)) {
+            return List.of();
+        }
+        try (Stream<Path> listed = Files.list(folder)) {
+            return listed.filter(PackFolders::isPackFile).map(file -> String.valueOf(file.getFileName()))
+                    .sorted(Comparator.comparing(name -> name.toLowerCase(Locale.ROOT))).toList();
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    @Override
+    public void move(ModrinthClient.Kind kind, String name, String other) {
+        if (kind != ModrinthClient.Kind.RESOURCE_PACK) {
+            return;
+        }
+        List<String> ordered = new ArrayList<>(this.findOrder(listPackNames()));
+        int to = ordered.indexOf(other);
+        if (to < 0 || !ordered.remove(name)) {
+            return;
+        }
+        ordered.add(to, name);
+        this.saveOrder(ordered);
+    }
+
+    @Override
+    public void applyOrder(ModrinthClient.Kind kind) {
+        if (kind != ModrinthClient.Kind.RESOURCE_PACK) {
+            return;
+        }
+        Minecraft game = Minecraft.getInstance();
+        PackRepository packs = game.getResourcePackRepository();
+        if (putInOrder(packs, this.findOrder(listPackNames()))) {
+            game.options.updateResourcePacks(packs);
+        }
+    }
+
+    private static boolean putInOrder(PackRepository packs, List<String> ordered) {
+        List<String> chosen = new ArrayList<>(packs.getSelectedIds());
+        List<String> files = new ArrayList<>(chosen.stream().filter(id -> id.startsWith("file/")).toList());
+        files.sort(Comparator.comparingInt((String id) -> ordered.indexOf(id.substring(5))).reversed());
+        List<String> placed = new ArrayList<>();
+        int next = 0;
+        for (String id : chosen) {
+            placed.add(id.startsWith("file/") ? files.get(next++) : id);
+        }
+        if (placed.equals(chosen)) {
+            return false;
+        }
+        packs.setSelected(placed);
+        return true;
     }
 
     private static boolean isPackFile(Path file) {
@@ -266,6 +502,7 @@ public final class PackFolders implements StoreModel.Packs {
             Map<String, String> testing = new LinkedHashMap<>();
             known.forEach((name, version) -> (version.type().equals("release") ? released : testing)
                     .put(name, hashes.get(name)));
+            known.forEach((name, version) -> this.projectByFile.put(kind + "/" + name, version.projectId()));
             Map<String, ModrinthClient.Version> out = new LinkedHashMap<>();
             if (!released.isEmpty()) {
                 out.putAll(this.client.findNewest(released, List.of("release"), kind));
@@ -451,7 +688,7 @@ public final class PackFolders implements StoreModel.Packs {
         boolean on = !isOn(kind, name);
         try {
             switch (kind) {
-                case RESOURCE_PACK -> toggleResourcePack(name, on);
+                case RESOURCE_PACK -> this.toggleResourcePack(name, on);
                 case SHADER -> toggleShader(name, on);
                 case DATA_PACK -> toggleDataPack(name, on);
                 case MOD -> {
@@ -481,15 +718,18 @@ public final class PackFolders implements StoreModel.Packs {
         };
     }
 
-    private static void toggleResourcePack(String name, boolean on) {
+    private void toggleResourcePack(String name, boolean on) {
         Minecraft game = Minecraft.getInstance();
         PackRepository packs = game.getResourcePackRepository();
+        List<String> ordered = this.findOrder(listPackNames());
+        this.saveOrder(ordered);
         packs.reload();
         String id = "file/" + name;
         boolean changed = on ? packs.addPack(id) : packs.removePack(id);
         if (!changed) {
             throw new IllegalStateException("the game has no pack " + id);
         }
+        putInOrder(packs, ordered);
         game.options.updateResourcePacks(packs);
     }
 
