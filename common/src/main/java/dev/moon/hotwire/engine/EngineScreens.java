@@ -52,7 +52,11 @@ public final class EngineScreens {
         for (String remaining : SwapAtClose.getUnfinished(this.owner.updateQueue)) {
             this.owner.showMessage(remaining, true);
         }
+        ModScreen.Place last = this.owner.screen != null ? this.owner.screen.findPlace() : this.owner.lastPlace;
         ModScreen opened = new ModScreen(this.owner, this.owner.profiles);
+        if (last != null) {
+            opened.resumeFrom(last);
+        }
         timer.onBuilt();
         this.owner.screen = opened;
         this.owner.under = back;

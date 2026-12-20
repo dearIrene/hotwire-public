@@ -56,6 +56,8 @@ public final class Rows<T> extends Part {
     private static final float OWN_MOST_FRAME = 1 / 30f;
     private long ownAt;
     private final Glide glide = new Glide();
+
+    private float resumeAt = -1;
     private int count;
     private final Bar bar = new Bar();
 
@@ -174,7 +176,16 @@ public final class Rows<T> extends Part {
         this.rowClock = 0;
     }
 
+    public float getScrolled() {
+        return this.glide.get();
+    }
+
+    public void resumeAt(float at) {
+        this.resumeAt = at;
+    }
+
     public void scrollToTop() {
+        this.resumeAt = -1;
         this.glide.set(0);
         this.scroll.snap(0);
     }
@@ -243,6 +254,12 @@ public final class Rows<T> extends Part {
             float frame = this.ownAt == 0 ? 0 : Math.min(OWN_MOST_FRAME, (now - this.ownAt) / 1e9f);
             this.ownAt = now;
             this.ownClock = this.ownClock + frame > OWN_FOR ? -1 : this.ownClock + frame;
+        }
+        if (this.resumeAt > 0 && this.findMost() > 0) {
+            float at = Math.min(this.resumeAt, this.findMost());
+            this.resumeAt = -1;
+            this.glide.set(at);
+            this.scroll.snap(at);
         }
         this.glide.step(dt, this.findMost());
         float was = this.scroll.getValue();

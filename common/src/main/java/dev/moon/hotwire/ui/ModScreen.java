@@ -148,6 +148,8 @@ public final class ModScreen implements JarHost {
 
     private int undoRun = -1;
     private int historyRun = -1;
+
+    private int resumeTab = -1;
     private int width;
     private int height;
 
@@ -368,6 +370,7 @@ public final class ModScreen implements JarHost {
     }
 
     private void turnTo(int tab, int page) {
+        this.resumeTab = -1;
         if (tab == REPORT) {
             this.report.refreshSession();
         }
@@ -490,6 +493,11 @@ public final class ModScreen implements JarHost {
     }
 
     public void drawFrame(Canvas canvas, long nowNanos, double mouseX, double mouseY) {
+        if (this.resumeTab >= 0) {
+            int tab = this.resumeTab;
+            this.resumeTab = -1;
+            this.pickRail(tab);
+        }
         if (this.undoRun >= 0 && this.game.getProgress().snapshot().run() != this.undoRun) {
             this.undoRun = -1;
             this.message.dropOffer();
@@ -816,6 +824,20 @@ public final class ModScreen implements JarHost {
     public void openSettings() {
         this.settings.set(this.game.getSettingsSections());
         this.turnTo(SETTINGS, 3);
+    }
+
+    public record Place(int tab, float scrolled) {
+    }
+
+    public Place findPlace() {
+        return new Place(this.rail.getChosen(), this.mods.getScrolled());
+    }
+
+    public void resumeFrom(Place last) {
+        this.mods.resumeAt(last.scrolled());
+        if (last.tab() != MODS && last.tab() != SEARCH) {
+            this.resumeTab = last.tab();
+        }
     }
 
     public void openDeveloperSettings() {

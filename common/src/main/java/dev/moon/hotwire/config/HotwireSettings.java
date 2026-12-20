@@ -34,6 +34,8 @@ public final class HotwireSettings {
 
     public enum CardDetails { SHOWN, ON_HOVER }
 
+    public enum SwitchStyle { POWER, SLIDER }
+
     public enum StoreScroll { ENDLESS, PAGES }
 
     public enum UiStyle { HOTWIRE, MODERN_MENU }
@@ -133,6 +135,10 @@ public final class HotwireSettings {
     private static final List<CardDetails> CARD_DETAILS_ORDER = List.of(CardDetails.SHOWN, CardDetails.ON_HOVER);
     private static final List<String> CARD_DETAILS_CHOICES = List.of("hotwire.settings.card_details.shown",
             "hotwire.settings.card_details.on_hover");
+    static final String SWITCH_STYLE = "switch-style";
+    private static final List<SwitchStyle> SWITCH_STYLE_ORDER = List.of(SwitchStyle.POWER, SwitchStyle.SLIDER);
+    private static final List<String> SWITCH_STYLE_CHOICES = List.of("hotwire.settings.switch_style.power",
+            "hotwire.settings.switch_style.slider");
     static final String STORE_SCROLL = "store-scroll";
     private static final List<StoreScroll> STORE_SCROLL_ORDER = List.of(StoreScroll.ENDLESS, StoreScroll.PAGES);
     private static final List<String> STORE_SCROLL_CHOICES = List.of("hotwire.settings.store_scroll.endless",
@@ -276,6 +282,7 @@ public final class HotwireSettings {
         @Nullable MenuBlur menuBlur = MenuBlur.GAME;
         @Nullable Stars stars = Stars.ON;
         @Nullable CardDetails cardDetails = CardDetails.SHOWN;
+        @Nullable SwitchStyle switchStyle = SwitchStyle.POWER;
         @Nullable StoreScroll storeScroll = StoreScroll.PAGES;
         @Nullable AutoFill autoFill = AutoFill.ON;
         @Nullable Developer developer = Developer.OFF;
@@ -357,6 +364,7 @@ public final class HotwireSettings {
     private volatile MenuBlur menuBlur;
     private volatile Stars stars;
     private volatile CardDetails cardDetails;
+    private volatile SwitchStyle switchStyle;
     private volatile StoreScroll storeScroll;
     private volatile AutoFill autoFill;
     private volatile Developer developer;
@@ -429,6 +437,8 @@ public final class HotwireSettings {
         this.stars = checkKnown(saved.stars, Stars.ON, "stars");
         Palette.useStars(this.stars == Stars.ON);
         this.cardDetails = checkKnown(saved.cardDetails, CardDetails.SHOWN, "cardDetails");
+        this.switchStyle = checkKnown(saved.switchStyle, SwitchStyle.POWER, "switchStyle");
+        Palette.useSliders(this.switchStyle == SwitchStyle.SLIDER);
         this.storeScroll = checkKnown(saved.storeScroll, StoreScroll.PAGES, "storeScroll");
         this.autoFill = saved.format < AUTO_FILL_ON_FROM ? AutoFill.ON
                 : checkKnown(saved.autoFill, AutoFill.ON, "autoFill");
@@ -888,6 +898,8 @@ public final class HotwireSettings {
                                 this.rowSize),
                         makeOption(CARD_DETAILS, "hotwire.settings.card_details", CARD_DETAILS_CHOICES,
                                 CARD_DETAILS_ORDER, this.cardDetails),
+                        makeOption(SWITCH_STYLE, "hotwire.settings.switch_style", SWITCH_STYLE_CHOICES,
+                                SWITCH_STYLE_ORDER, this.switchStyle),
                         makeOption(UI_STYLE, "hotwire.settings.ui_style", UI_STYLE_CHOICES, UI_STYLE_ORDER,
                                 this.uiStyle),
 
@@ -986,6 +998,8 @@ public final class HotwireSettings {
         RowSize size = ROW_SIZE.equals(option) ? pick(ROW_SIZE_ORDER, choice, this.rowSize) : this.rowSize;
         CardDetails details = CARD_DETAILS.equals(option) ? pick(CARD_DETAILS_ORDER, choice, this.cardDetails)
                 : this.cardDetails;
+        SwitchStyle switches = SWITCH_STYLE.equals(option)
+                ? pick(SWITCH_STYLE_ORDER, choice, this.switchStyle) : this.switchStyle;
         StoreScroll paging = STORE_SCROLL.equals(option) ? pick(STORE_SCROLL_ORDER, choice, this.storeScroll)
                 : this.storeScroll;
         UiStyle style = UI_STYLE.equals(option) ? pick(UI_STYLE_ORDER, choice, this.uiStyle) : this.uiStyle;
@@ -1024,7 +1038,7 @@ public final class HotwireSettings {
         BuildMark mark = DEV_MARK.equals(option) ? pick(DEV_MARK_ORDER, choice, this.devMark) : this.devMark;
         if (world == this.inWorld && nested == this.nestedJars && lasts == this.offLasts && pause == this.pauseGame
                 && alert == this.keyAlert && heard == this.sounds && sides == this.sideBadges && blur == this.menuBlur
-                && size == this.rowSize && details == this.cardDetails && paging == this.storeScroll
+                && size == this.rowSize && details == this.cardDetails && switches == this.switchStyle && paging == this.storeScroll
                 && style == this.uiStyle && tint == this.buttonTint && shown == this.stars
                 && fill == this.autoFill && dev == this.developer
                 && asks == this.addPrompt
@@ -1065,6 +1079,8 @@ public final class HotwireSettings {
         this.sideBadges = sides;
         this.rowSize = size;
         this.cardDetails = details;
+        this.switchStyle = switches;
+        Palette.useSliders(switches == SwitchStyle.SLIDER);
         this.storeScroll = paging;
         this.uiStyle = style;
         Palette.use(style == UiStyle.MODERN_MENU);
@@ -1148,6 +1164,7 @@ public final class HotwireSettings {
         saved.menuBlur = this.menuBlur;
         saved.stars = this.stars;
         saved.cardDetails = this.cardDetails;
+        saved.switchStyle = this.switchStyle;
         saved.storeScroll = this.storeScroll;
         saved.autoFill = this.autoFill;
         saved.developer = this.developer;

@@ -120,6 +120,8 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     final ApiState api = new ApiState();
     @Nullable ModScreen screen;
 
+    ModScreen.@Nullable Place lastPlace;
+
     @Nullable Object under;
     final StoreJars storeJars;
     final SelfUpdateRequests selfUpdate;
@@ -1236,6 +1238,9 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
             return;
         }
         Object back = this.under;
+        if (this.screen != null) {
+            this.lastPlace = this.screen.findPlace();
+        }
         this.screen = null;
         this.under = null;
         this.storeJars.clear();

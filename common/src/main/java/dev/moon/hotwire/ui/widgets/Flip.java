@@ -9,6 +9,9 @@ public final class Flip extends Part {
 
     private static final int POWER = 9;
 
+    private static final int TRACK_WIDTH = 20;
+    private static final int TRACK_HEIGHT = 10;
+
     private final BooleanSupplier on;
     private final Runnable action;
 
@@ -18,6 +21,7 @@ public final class Flip extends Part {
 
     private final EasedValue pop = EasedValue.ofSpeed(9);
     private boolean power;
+    private boolean slider;
     private BooleanSupplier usable = () -> true;
     private BooleanSupplier pending = () -> false;
     private BooleanSupplier struck = () -> false;
@@ -33,6 +37,11 @@ public final class Flip extends Part {
 
     public Flip power() {
         this.power = true;
+
+        this.slider = Palette.isSliders();
+        if (this.slider) {
+            this.width(TRACK_WIDTH);
+        }
         return this;
     }
 
@@ -78,6 +87,11 @@ public final class Flip extends Part {
         int face = Colors.fade(ink, alpha * pulse);
         int shadow = Colors.fade(Colors.mix(0xFF000000, ink, 0.25f), alpha * pulse);
         float half = (HEIGHT - 1) / 2f;
+        if (this.slider) {
+            int still = Colors.fade(Colors.mix(Palette.PANEL_EDGE, Palette.ON, 0.45f), alpha * pulse);
+            this.paintSlider(canvas, this.active ? face : still, shadow, alpha * pulse);
+            return;
+        }
         if (this.power) {
             this.paintPower(canvas, face);
             return;
@@ -108,6 +122,22 @@ public final class Flip extends Part {
             }
         }
         canvas.popScale();
+    }
+
+    private void paintSlider(Canvas canvas, int face, int shadow, float alpha) {
+        float x = this.getX();
+        float y = this.getY() + (HEIGHT - TRACK_HEIGHT) / 2f;
+        float lit = this.lit.getValue();
+        float glow = this.active ? this.getHoverGlow() : 0;
+        Shapes.fill(canvas, x + 1, y + 1, x + TRACK_WIDTH - 1, y + TRACK_HEIGHT - 1,
+                Colors.fade(Colors.mix(Palette.TRACK, face, 0.18f + 0.3f * lit), alpha));
+        Shapes.boxOutline(canvas, x + 1, y + 1, x + TRACK_WIDTH, y + TRACK_HEIGHT, shadow);
+        Shapes.boxOutline(canvas, x, y, x + TRACK_WIDTH - 1, y + TRACK_HEIGHT - 1, face);
+        float knob = TRACK_HEIGHT - 4;
+        float knobX = x + 2 + (TRACK_WIDTH - 5 - knob) * lit + 0.5f * this.pop.getValue();
+        float grow = 0.5f * glow;
+        Shapes.fill(canvas, knobX + 1 - grow, y + 3 - grow, knobX + knob + 1 + grow, y + 2 + knob + 1 + grow, shadow);
+        Shapes.fill(canvas, knobX - grow, y + 2 - grow, knobX + knob + grow, y + 2 + knob + grow, face);
     }
 
     @Override

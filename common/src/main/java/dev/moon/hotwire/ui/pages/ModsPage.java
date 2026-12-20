@@ -93,6 +93,8 @@ public final class ModsPage implements ProfileMenu.Screen {
     private boolean small;
     private boolean detailsOnHover;
 
+    private boolean sliders;
+
     private final Part titleInset = new Part();
     private int columns;
 
@@ -151,6 +153,7 @@ public final class ModsPage implements ProfileMenu.Screen {
                 screen::openProfiles);
         this.small = game.isSmallRows();
         this.detailsOnHover = game.isDetailsOnHover();
+        this.sliders = Palette.isSliders();
         this.titleInset.width(this.findIconInset());
         this.grid = new Rows<ModTiles>(line -> line.mods().get(0).mod().id() + "/" + line.columns(),
                 this::makeTiles, this.findRowTall(), this.findRowGap()).hideMark().across();
@@ -312,9 +315,11 @@ public final class ModsPage implements ProfileMenu.Screen {
 
     private void resizeRows() {
         boolean onHover = this.game.isDetailsOnHover();
-        if (this.small == this.game.isSmallRows() && onHover == this.detailsOnHover) {
+        if (this.small == this.game.isSmallRows() && onHover == this.detailsOnHover
+                && this.sliders == Palette.isSliders()) {
             return;
         }
+        this.sliders = Palette.isSliders();
         this.small = this.game.isSmallRows();
         this.detailsOnHover = onHover;
         this.titleInset.width(this.findIconInset());
@@ -475,8 +480,9 @@ public final class ModsPage implements ProfileMenu.Screen {
                 .struck(() -> this.findShownState(mod) && (this.catalog.isProtected(id)
                         || this.game.findRestartOnly().contains(id)))
                 .pending(() -> this.wishes.containsKey(id)).active(() -> this.canSwitch(id)));
-        Part aside = Kit.row(Kit.text(shown.note(), Palette.FAINT), this.makeTags(mod, false)).gap(8)
-                .cross(Line.Cross.CENTER);
+
+        Part aside = Kit.row(this.catalog.isProtected(id) ? Tag.ofAlwaysOn() : Kit.text(shown.note(), Palette.FAINT),
+                this.makeTags(mod, false)).gap(8).cross(Line.Cross.CENTER);
         row.with(picture, this.describe(mod, gap, row::isHovered),
                 aside.spare());
         buttons.forEach(row::with);
@@ -955,6 +961,15 @@ public final class ModsPage implements ProfileMenu.Screen {
         this.found = words;
         this.search.setText(words);
         this.onSearched(words);
+    }
+
+    public float getScrolled() {
+        return (this.tiled ? this.grid : this.rows).getScrolled();
+    }
+
+    public void resumeAt(float at) {
+        this.rows.resumeAt(at);
+        this.grid.resumeAt(at);
     }
 
     public void dropFound() {

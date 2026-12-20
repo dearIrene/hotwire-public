@@ -37,6 +37,10 @@ public final class Tag extends Part {
         };
     }
 
+    public static Tag ofAlwaysOn() {
+        return new Tag(Lang.get("hotwire.row.always_on"), Palette.ON, Palette.ON, "power");
+    }
+
     public static Tag ofLibrary() {
         return new Tag(Lang.get("hotwire.row.library"), Palette.PATH, Palette.PATH, BOOK);
     }
