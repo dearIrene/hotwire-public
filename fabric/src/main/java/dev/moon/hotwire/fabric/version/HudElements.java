@@ -236,6 +236,18 @@ public final class HudElements {
             this.inner = inner;
         }
 
+        private boolean dropIfUnmade(@Nullable HudElement drawn, Throwable thrown) {
+            StackTraceElement[] frames = thrown.getStackTrace();
+            if (!(thrown instanceof AbstractMethodError) || drawn == null || frames.length == 0
+                    || !frames[0].getClassName().equals(Guard.class.getName())) {
+                return false;
+            }
+            this.inner = null;
+            org.slf4j.LoggerFactory.getLogger(HudElements.class).info("[Hotwire] the HUD element {} was built for"
+                    + " another version of the game and draws nothing", drawn.getClass().getName());
+            return true;
+        }
+
         public static HudElement wrap(HudElement element) {
             return element instanceof Guard ? element : new Guard(element);
         }
@@ -251,6 +263,9 @@ public final class HudElements {
                     drawn.update(delta);
                 }
             } catch (RuntimeException | Error e) {
+                if (this.dropIfUnmade(drawn, e)) {
+                    return;
+                }
                 if (!CrashGuard.handle(e, CrashPolicy.Site.FRAME)) {
                     throw e;
                 }
@@ -285,6 +300,9 @@ public final class HudElements {
                 }
         *///?}
             } catch (RuntimeException | Error e) {
+                if (this.dropIfUnmade(drawn, e)) {
+                    return;
+                }
                 if (!CrashGuard.handle(e, CrashPolicy.Site.FRAME)) {
                     throw e;
                 }
