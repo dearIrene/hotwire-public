@@ -4,6 +4,7 @@ import dev.moon.hotwire.engine.AntiCrashOffer;
 import dev.moon.hotwire.engine.CrashNotice;
 import dev.moon.hotwire.engine.EngineApi;
 import dev.moon.hotwire.fabric.version.Spellings;
+import dev.moon.hotwire.report.CrashedStarts;
 import dev.moon.hotwire.report.StartWatch;
 import java.util.Arrays;
 import net.fabricmc.loader.api.FabricLoader;
@@ -19,6 +20,7 @@ public final class FirstMenu {
     private static volatile boolean done;
 
     private static boolean sawWorld;
+    private static boolean wentWell;
 
     private FirstMenu() {
     }
@@ -27,6 +29,11 @@ public final class FirstMenu {
     public static void check() {
         if (done) {
             return;
+        }
+
+        if (!wentWell && StartLoadCheck.isLoaded()) {
+            wentWell = true;
+            CrashedStarts.reachMenu();
         }
         Minecraft game = Minecraft.getInstance();
         if (game.level != null || game.getSingleplayerServer() != null) {

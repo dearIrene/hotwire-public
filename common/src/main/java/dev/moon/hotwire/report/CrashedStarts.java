@@ -15,6 +15,8 @@ import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -25,6 +27,7 @@ public final class CrashedStarts {
     static final int CRASHES = 2;
     private static final String MARK = "starting";
     private static final String STATE = "stand-back";
+    private static final String SITE = "stand-back-class";
 
     private static final String EARLY_END = "start-crash";
     private static final long START_CRASH_WITHIN = TimeUnit.MINUTES.toMillis(30);
@@ -46,6 +49,11 @@ public final class CrashedStarts {
     private static boolean decided;
     private static volatile boolean off;
     private static @Nullable Path evidence;
+    private static @Nullable Path siteFile;
+
+    private static volatile @Nullable Predicate<String> loaded;
+
+    private static final Pattern UNPATCHED = Pattern.compile("Mixin transformation of (\\S+) failed");
     private static volatile Told told = Told.NOTHING;
 
     private CrashedStarts() {
@@ -67,8 +75,21 @@ public final class CrashedStarts {
             boolean crashed = crash != null;
             evidence = crash;
             State before = read(stateAt);
-            State now = findNext(before, left, crashed, version, findSetup(mods));
+            Path siteAt = hotwire.resolve(SITE + own + ".txt");
+            String setup = findSetup(mods);
+            List<String> site = readSite(siteAt);
+
+            if (site.size() >= 3 && site.get(0).equals("skip") && !site.get(2).equals(setup)) {
+                writeSite(siteAt, List.of());
+                site = List.of();
+            }
+            boolean counted = crashed && !isToldNothingOf(site, crash, setup);
+            State now = findNext(before, left, counted, version, setup);
+            siteFile = siteAt;
             if (now.mode() == Mode.TRYING && before.mode() != Mode.TRYING) {
+                String crashedClass = findCrashedClass(crash);
+                writeSite(siteAt, crashedClass == null ? List.of() : List.of("trying", crashedClass));
+
                 try {
                     deleteTree(cache.get());
                 } catch (IOException | RuntimeException | LinkageError e) {
@@ -105,6 +126,55 @@ public final class CrashedStarts {
         return state.retried();
     }
 
+    public static void setLoadedCheck(Predicate<String> isLoaded) {
+        loaded = isLoaded;
+    }
+
+    static @Nullable String findCrashedClass(@Nullable Path crash) {
+        if (crash == null) {
+            return null;
+        }
+        try (Stream<String> lines = Files.lines(crash, StandardCharsets.ISO_8859_1)) {
+            for (String line : lines.limit(400).toList()) {
+                Matcher named = UNPATCHED.matcher(line);
+                if (named.find()) {
+                    return named.group(1);
+                }
+            }
+        } catch (IOException | RuntimeException | LinkageError e) {
+            return null;
+        }
+        return null;
+    }
+
+    private static List<String> readSite(@Nullable Path at) {
+        try {
+            return at != null && Files.exists(at) ? Files.readAllLines(at, StandardCharsets.UTF_8) : List.of();
+        } catch (IOException | RuntimeException e) {
+            return List.of();
+        }
+    }
+
+    private static void writeSite(@Nullable Path at, List<String> lines) {
+        if (at == null) {
+            return;
+        }
+        try {
+            if (lines.isEmpty()) {
+                Files.deleteIfExists(at);
+            } else {
+                Files.write(at, lines, StandardCharsets.UTF_8);
+            }
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("[Hotwire] could not note which class the crashed starts could not load: {}", e.toString());
+        }
+    }
+
+    static boolean isToldNothingOf(List<String> site, @Nullable Path crash, String setup) {
+        return site.size() >= 3 && site.get(0).equals("skip") && site.get(2).equals(setup)
+                && site.get(1).equals(findCrashedClass(crash));
+    }
+
     public static synchronized Told reachMenu() {
         Path mark = markFile;
         Path at = stateFile;
@@ -113,8 +183,20 @@ public final class CrashedStarts {
         }
         menuSeen = true;
         State before = state;
+        List<String> site = readSite(siteFile);
+        Predicate<String> isLoaded = loaded;
+        String unreached = before.mode() == Mode.TRYING && isLoaded != null && site.size() >= 2
+                && site.get(0).equals("trying") && !isLoaded.test(site.get(1)) ? site.get(1) : null;
+        if (before.mode() == Mode.TRYING) {
+            writeSite(siteFile, unreached == null ? List.of() : List.of("skip", unreached, before.mods()));
+        }
+        if (unreached != null) {
+            LOGGER.warn("[Hotwire] this start without Hotwire never loaded {}, the class whose patch crashed the"
+                    + " starts before it: it tells nothing of whose those were, and Hotwire is on at the next", unreached);
+        }
         State now = switch (before.mode()) {
-            case TRYING -> new State(Mode.STANDING, 0, false, before.retried(), before.version(), before.mods());
+            case TRYING -> unreached != null ? new State(Mode.NORMAL, 0, false, before.retried(), "", before.mods())
+                    : new State(Mode.STANDING, 0, false, before.retried(), before.version(), before.mods());
             case STANDING -> before;
             case NORMAL -> new State(Mode.NORMAL, 0, false, before.retried(), before.version(), before.mods());
         };
@@ -126,7 +208,7 @@ public final class CrashedStarts {
         }
         state = now;
         Told said = switch (before.mode()) {
-            case TRYING -> Told.FOUND;
+            case TRYING -> unreached != null ? Told.NOTHING : Told.FOUND;
             case STANDING -> Told.STILL;
             case NORMAL -> Told.NOTHING;
         };
@@ -155,8 +237,12 @@ public final class CrashedStarts {
     static State findNext(State before, boolean left, boolean crashed, String version, String mods) {
         boolean same = mods.equals(before.mods());
         return switch (before.mode()) {
-            case STANDING -> version.equals(before.version()) ? before
-                    : new State(Mode.NORMAL, 0, false, false, "", mods);
+            case STANDING -> {
+                if (left && crashed && same) {
+                    yield new State(Mode.NORMAL, 0, false, before.retried(), "", mods);
+                }
+                yield version.equals(before.version()) ? before : new State(Mode.NORMAL, 0, false, false, "", mods);
+            }
 
             case TRYING -> {
                 if (left && crashed) {
@@ -339,6 +425,8 @@ public final class CrashedStarts {
         decided = false;
         off = false;
         evidence = null;
+        siteFile = null;
+        loaded = null;
         told = Told.NOTHING;
         earlyEndFile = null;
         watching = false;

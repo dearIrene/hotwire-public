@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.impl.launch.FabricLauncherBase;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
@@ -30,6 +31,7 @@ public final class CrashedStartsPlugin implements IMixinConfigPlugin {
             Path game = loader.getGameDir();
             String version = loader.getModContainer("hotwire")
                     .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
+            CrashedStarts.setLoadedCheck(name -> FabricLauncherBase.getLauncher().isClassLoaded(name));
             boolean off = CrashedStarts.decide(game, game.resolve("hotwire"), ModsFolder.find(loader), version,
                     CacheLimit::findCacheFolder);
 
