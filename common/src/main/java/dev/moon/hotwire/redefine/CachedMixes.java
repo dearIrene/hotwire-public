@@ -245,7 +245,7 @@ public final class CachedMixes {
                     }
                     if (!differ.isEmpty()) {
                         LOGGER.warn("[Hotwire] the switch cache gave {} classes a fresh mix makes differently; their"
-                                + " entries are made again: {}", differ.size(), differ);
+                                + " entries are made again: {}", differ.size(), differ.toString());
                     }
                 }
             }
