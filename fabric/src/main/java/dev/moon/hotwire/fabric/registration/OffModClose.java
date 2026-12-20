@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.registration;
 
+import dev.moon.hotwire.engine.CloseGuard;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.report.ActionJournal;
 import dev.moon.hotwire.report.ThreadFrames;
@@ -50,7 +51,7 @@ public final class OffModClose {
                             EXIT_AFTER_MILLIS / 1000, keeping);
                 } else {
                     LOGGER.warn("[Hotwire] the game was told to stop {} s ago, yet {} keep it up: it exits now",
-                            EXIT_AFTER_MILLIS / 1000, keeping);
+                            EXIT_AFTER_MILLIS / 1000, keeping, CloseGuard.findHolding(game));
                 }
 
                 if (!isExiting()) {

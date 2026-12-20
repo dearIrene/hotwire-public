@@ -122,6 +122,10 @@ public final class CloseGuard {
         return out.toString();
     }
 
+    public static @Nullable ThreadFrames findHolding(Thread closing) {
+        return findHolding(closing, findHolders(closing));
+    }
+
     private static @Nullable ThreadFrames findHolding(Thread closing, Map<Thread, StackTraceElement[]> holders) {
         Map<String, StackTraceElement[]> others = new TreeMap<>();
         List<StackTraceElement[]> stacks = new ArrayList<>();
