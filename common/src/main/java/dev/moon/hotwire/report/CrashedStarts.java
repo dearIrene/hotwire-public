@@ -135,16 +135,20 @@ public final class CrashedStarts {
             return null;
         }
         try (Stream<String> lines = Files.lines(crash, StandardCharsets.ISO_8859_1)) {
+            String found = null;
             for (String line : lines.limit(400).toList()) {
-                Matcher named = UNPATCHED.matcher(line);
-                if (named.find()) {
-                    return named.group(1);
+                if (line.startsWith("\tat ") && (line.contains("dev.moon.hotwire") || line.contains("$hotwire$"))) {
+                    return null;
+                }
+                Matcher named = found == null ? UNPATCHED.matcher(line) : null;
+                if (named != null && named.find()) {
+                    found = named.group(1);
                 }
             }
+            return found;
         } catch (IOException | RuntimeException | LinkageError e) {
             return null;
         }
-        return null;
     }
 
     private static List<String> readSite(@Nullable Path at) {

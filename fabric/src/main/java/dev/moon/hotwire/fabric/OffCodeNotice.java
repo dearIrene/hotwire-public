@@ -153,7 +153,7 @@ final class OffCodeNotice {
             LOGGER.warn("[Hotwire] {} is off, yet its code ran: {}", mod, String.join(" < ", first),
                     ThreadFrames.fromLines(first));
             if (this.reported.add(mod)) {
-                boolean caught = CrashGuard.getCaught().stream().anyMatch(entry -> entry.startsWith(mod + " "));
+                boolean caught = CrashGuard.isOffForOwnCrash(mod);
                 engine.reportAfterSwitch(Lang.get(caught ? "hotwire.report.file.off_ran.caught"
                                 : "hotwire.report.file.off_ran", installed.nameOf(mod)),
                         (caught ? "ANTI-CRASH: " + installed.nameOf(mod) + " crashed by itself, a bug of its own and"
@@ -184,7 +184,7 @@ final class OffCodeNotice {
         String shown = findShownName(installed, mod);
         Long last = this.toldName.put(shown, System.nanoTime());
         if (last == null || System.nanoTime() - last > TOLD_APART) {
-            boolean caught = CrashGuard.getCaught().stream().anyMatch(entry -> entry.startsWith(mod + " "));
+            boolean caught = CrashGuard.isOffForOwnCrash(mod);
             engine.showMessage(Lang.get(caught ? "hotwire.off_code.ran.caught" : "hotwire.off_code.ran", shown,
                     clears), true);
         }

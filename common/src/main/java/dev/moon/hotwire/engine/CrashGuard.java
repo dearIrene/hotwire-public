@@ -54,7 +54,8 @@ public final class CrashGuard {
     private static final int MOST_CAUGHT = 200;
 
     private record Guard(CrashPolicy policy, Set<String> switched, List<String> caught, InstalledMods installed,
-            Supplier<@Nullable SwitchRunner> runner, BooleanSupplier offerWanted, UnappliedMixins unapplied) {
+            Supplier<@Nullable SwitchRunner> runner, BooleanSupplier offerWanted, UnappliedMixins unapplied,
+            Set<String> ownCrashOff) {
     }
 
     private CrashGuard() {
@@ -180,7 +181,8 @@ public final class CrashGuard {
                     place == null ? findWhere(caught.thrown(), caught.mod()) : place.words(),
                     place == null ? "" : place.source(), place == null ? 0 : place.line());
         });
-        guard = new Guard(made[0], switched, said, installed, runner, offerWanted, unapplied);
+        guard = new Guard(made[0], switched, said, installed, runner, offerWanted, unapplied,
+                ConcurrentHashMap.newKeySet());
     }
 
     private static final Map<String, Set<String>> OWN_THROWS = new ConcurrentHashMap<>();
@@ -302,11 +304,17 @@ public final class CrashGuard {
             EngineApi.tellSwitched(EngineApi.toResult(result, why, List.of()));
         }
         Supplier<String> written = () -> writeReport.apply(Lang.get("hotwire.report.file.mod_crash", name), why);
+
+        boolean theirs = byAntiCrash && off && CrashSection.isCleared(decision);
+        Guard made = guard;
+        if (theirs && made != null) {
+            made.ownCrashOff().add(mod);
+        }
         Consumer<String> told = where -> {
             String title = Lang.get(byAntiCrash ? "hotwire.anti_crash.title" : "hotwire.crash.title");
             String line;
             if (off) {
-                line = byAntiCrash ? Lang.get("hotwire.anti_crash.theirs", name) + " "
+                line = byAntiCrash ? (theirs ? Lang.get("hotwire.anti_crash.theirs", name) + " " : "")
                         + Lang.get("hotwire.anti_crash.caught", name)
                         : Lang.get("hotwire.crash.turned_off", name, where);
             } else {
@@ -402,7 +410,13 @@ public final class CrashGuard {
         Guard made = guard;
         if (made != null) {
             ids.forEach(id -> made.policy().onOffFinished(id, true));
+            made.ownCrashOff().removeAll(ids);
         }
+    }
+
+    public static boolean isOffForOwnCrash(String mod) {
+        Guard made = guard;
+        return made != null && made.ownCrashOff().contains(mod);
     }
 
     public static void onSwitched(Collection<String> ids) {
