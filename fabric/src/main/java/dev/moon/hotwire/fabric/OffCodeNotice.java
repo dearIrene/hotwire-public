@@ -180,8 +180,9 @@ final class OffCodeNotice {
         String shown = findShownName(installed, mod);
         Long last = this.toldName.put(shown, System.nanoTime());
         if (last == null || System.nanoTime() - last > TOLD_APART) {
-            engine.showMessage(Lang.get(CrashGuard.getCaught().stream().anyMatch(entry -> entry.startsWith(mod + " ")) ? "hotwire.off_code.ran.caught"
-                    : "hotwire.off_code.ran", shown, clears), true);
+            boolean caught = CrashGuard.getCaught().stream().anyMatch(entry -> entry.startsWith(mod + " "));
+            engine.showMessage(Lang.get(caught ? "hotwire.off_code.ran.caught" : "hotwire.off_code.ran", shown,
+                    clears), true);
         }
     }
 

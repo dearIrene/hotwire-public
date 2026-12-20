@@ -192,7 +192,8 @@ public final class CrashedStarts {
         }
         if (unreached != null) {
             LOGGER.warn("[Hotwire] this start without Hotwire never loaded {}, the class whose patch crashed the"
-                    + " starts before it: it tells nothing of whose those were, and Hotwire is on at the next", unreached);
+                    + " starts before it: it tells nothing of whose those were, and Hotwire is on at the next",
+                    unreached);
         }
         State now = switch (before.mode()) {
             case TRYING -> unreached != null ? new State(Mode.NORMAL, 0, false, before.retried(), "", before.mods())
