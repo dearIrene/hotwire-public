@@ -7,6 +7,7 @@ import dev.moon.hotwire.redefine.CachedMixes;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.report.StartTimes;
+import dev.moon.hotwire.telemetry.Telemetry;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -355,6 +356,10 @@ public final class SwitchCacheFiller {
                 cache.setAuditing(false);
             }
             boolean same = cache.countAuditWrong() == 0;
+            String names = cache.takeAuditNames();
+            if (!names.isEmpty()) {
+                LOGGER.warn("[Hotwire] kept otherwise than a fresh mix makes them: {}", new Telemetry.Plain(names));
+            }
             LOGGER.info("[Hotwire] the switch cache was held against a fresh mix for the off and on of {}: {}",
                     step.mods(), cache.takeAudit());
             if (same && current == this.run.get()) {

@@ -44,6 +44,7 @@ public final class CachedMixes {
     private volatile @Nullable Thread auditor;
     private final AtomicInteger audited = new AtomicInteger();
     private final AtomicInteger auditedWrong = new AtomicInteger();
+    private volatile String auditNames = "";
 
     private final LongAdder keysNanos = new LongAdder();
     private final LongAdder readNanos = new LongAdder();
@@ -76,6 +77,12 @@ public final class CachedMixes {
     public boolean isAudited(CacheKey step) {
         MixedCache known = this.cache;
         return known != null && known.isAudited(step);
+    }
+
+    public String takeAuditNames() {
+        String names = this.auditNames;
+        this.auditNames = "";
+        return names;
     }
 
     public int countAuditWrong() {
@@ -245,7 +252,8 @@ public final class CachedMixes {
                     }
                     if (!differ.isEmpty()) {
                         LOGGER.warn("[Hotwire] the switch cache gave {} classes a fresh mix makes differently; their"
-                                + " entries are made again: {}", differ.size(), differ.toString());
+                                + " entries are made again: {}", differ.size(), differ);
+                        this.auditNames = nameMembers(differ);
                     }
                 }
             }
@@ -342,6 +350,16 @@ public final class CachedMixes {
         this.readNanos.reset();
         this.copyNanos.reset();
         this.saveNanos.reset();
+    }
+
+    static String nameMembers(Map<String, String> differ) {
+        StringBuilder out = new StringBuilder();
+        differ.forEach((name, how) -> {
+            int end = how.indexOf(": kept \"");
+            out.append(out.isEmpty() ? "" : "; ").append(name).append(' ').append(end < 0 ? "differs" : how.substring(0,
+                    end));
+        });
+        return out.toString();
     }
 
     private static Map<String, String> verify(Map<String, byte[]> readBack, MixinCopy.MixResult fresh) {
