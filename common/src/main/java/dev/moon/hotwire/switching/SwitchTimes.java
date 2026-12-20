@@ -82,7 +82,8 @@ public final class SwitchTimes {
                         at.append(System.lineSeparator()).append("    at ").append(frames[frame]);
                     }
                 });
-                LOGGER.info("[Hotwire] a switch stands still; {}{}", running, at);
+
+                LOGGER.info("[Hotwire] a switch stands still; {}", new Telemetry.Plain(running + at));
             }
         });
     }
