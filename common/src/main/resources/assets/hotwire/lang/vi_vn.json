@@ -1163,6 +1163,7 @@
   "hotwire.crash.turned_off": "%s bị crash, nên Hotwire đã tắt nó. Game sẽ chạy tiếp. %s",
   "hotwire.crash.left_half_joined.title": "Thế giới của bạn không mở được",
   "hotwire.crash.left_half_joined.unknown": "Có thứ bị sập khi thế giới của bạn đang mở và sự cố không nói mod nào. Hotwire đã đưa bạn ra khỏi thế giới để trò chơi không bị đóng. Nếu vẫn tiếp tục, hãy tạo báo cáo từ màn hình Hotwire.",
+  "hotwire.crash.left_half_joined.patch": "Thế giới của bạn không mở được vì %1$s. Một bản vá của nó không khớp với mod mà nó thay đổi, thường là vì một trong hai mod sai phiên bản. Hotwire đã đưa bạn ra khỏi thế giới để trò chơi không bị đóng. Hãy cập nhật %1$s hoặc tắt nó, rồi mở lại thế giới.",
   "hotwire.crash.left_half_joined": "Thế giới không mở xong được, nên Hotwire đã đưa bạn ra. Hãy mở lại nó.",
   "hotwire.crash.not_turned_off": "%s bị crash và không tắt được: %s %s",
   "hotwire.crash.turn_off": "Tắt %s",

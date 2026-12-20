@@ -1163,6 +1163,7 @@
   "hotwire.crash.turned_off": "%s krasjet, så Hotwire slo den av. Spillet fortsetter. %s",
   "hotwire.crash.left_half_joined.title": "Verdenen din åpnet seg ikke",
   "hotwire.crash.left_half_joined.unknown": "Noe krasjet mens verdenen din åpnet seg, og krasjet sier ikke hvilken mod. Hotwire tok deg ut av verdenen så spillet ikke lukket seg. Hvis det fortsetter, lag en rapport fra Hotwires skjerm.",
+  "hotwire.crash.left_half_joined.patch": "Verdenen din åpnet seg ikke på grunn av %1$s. En av endringene dens passer ikke til en mod den endrer, som regel fordi en av de to har feil versjon. Hotwire tok deg ut av verdenen så spillet ikke lukket seg. Oppdater %1$s eller slå den av, og åpne verdenen igjen.",
   "hotwire.crash.left_half_joined": "Verdenen kunne ikke åpnes helt, så Hotwire tok deg ut av den. Åpne den igjen.",
   "hotwire.crash.not_turned_off": "%s krasjet og kunne ikke slås av: %s %s",
   "hotwire.crash.turn_off": "Slå av %s",

@@ -1163,6 +1163,7 @@
   "hotwire.crash.turned_off": "%s がクラッシュしたので、Hotwire がオフにしました。ゲームは続きます。%s",
   "hotwire.crash.left_half_joined.title": "ワールドが開きませんでした",
   "hotwire.crash.left_half_joined.unknown": "ワールドを開いている間に何かがクラッシュしましたが、どの MOD かはわかりません。ゲームが閉じないように Hotwire がワールドから出しました。何度も起きる場合は、Hotwire の画面からレポートを作成してください。",
+  "hotwire.crash.left_half_joined.patch": "%1$s が原因でワールドを開けませんでした。この MOD のパッチの一つが、変更先の MOD に合っていません。たいていはどちらかのバージョンが合っていないためです。ゲームが閉じないように Hotwire がワールドから退出させました。%1$s を更新するかオフにしてから、もう一度ワールドを開いてください。",
   "hotwire.crash.left_half_joined": "ワールドを最後まで開けなかったので、Hotwire があなたをワールドから出しました。もう一度開いてください。",
   "hotwire.crash.not_turned_off": "%s がクラッシュして、オフにできませんでした: %s %s",
   "hotwire.crash.turn_off": "%s をオフにする",

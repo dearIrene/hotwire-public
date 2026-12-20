@@ -1163,6 +1163,7 @@
   "hotwire.crash.turned_off": "%s 崩潰了，所以 Hotwire 把它關掉了。遊戲會繼續。%s",
   "hotwire.crash.left_half_joined.title": "你的世界沒有開啟",
   "hotwire.crash.left_half_joined.unknown": "開啟你的世界時有東西崩潰了，崩潰資訊沒有說明是哪個模組。Hotwire 把你帶出了世界，讓遊戲沒有關閉。如果一直發生，請在 Hotwire 畫面中產生報告。",
+  "hotwire.crash.left_half_joined.patch": "你的世界因為 %1$s 沒有開啟。它的一個修補與它修改的模組不相容，通常是因為兩者之一的版本不對。Hotwire 把你帶出了世界，讓遊戲沒有關閉。更新 %1$s 或把它關掉，然後再開啟世界。",
   "hotwire.crash.left_half_joined": "世界沒辦法完成開啟，所以 Hotwire 把你帶出來了。請再開啟一次。",
   "hotwire.crash.not_turned_off": "%s 崩潰了，而且無法關閉：%s %s",
   "hotwire.crash.turn_off": "關閉 %s",

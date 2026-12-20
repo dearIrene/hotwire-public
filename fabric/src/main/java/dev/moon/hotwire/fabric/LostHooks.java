@@ -24,6 +24,9 @@ public final class LostHooks implements IMixinErrorHandler {
 
     private static volatile String failed = "";
 
+    private static volatile String lastMod = "";
+    private static volatile long lastAt;
+
     public LostHooks() {
     }
 
@@ -64,6 +67,8 @@ public final class LostHooks implements IMixinErrorHandler {
             String line = targetClassName.replace('.', '/') + " " + mixin.getName() + " of " + mod
                     + " could not be put in (" + (said.length() > MOST_SAID ? said.substring(0, MOST_SAID) : said)
                     + ")";
+            lastMod = String.valueOf(mod);
+            lastAt = System.nanoTime();
             synchronized (LostHooks.class) {
                 if (action == ErrorAction.ERROR) {
                     failed = line;
@@ -83,6 +88,10 @@ public final class LostHooks implements IMixinErrorHandler {
             }
         }
         return null;
+    }
+
+    static String findModOfLast(long within) {
+        return lastAt != 0 && System.nanoTime() - lastAt <= within ? lastMod : "";
     }
 
     static String findFailed() {

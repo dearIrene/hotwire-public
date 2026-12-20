@@ -11,6 +11,7 @@ import dev.moon.hotwire.switching.CrashPolicy;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notices;
 import java.lang.ref.WeakReference;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -43,6 +44,8 @@ public final class FrameRecovery {
     private static boolean isHalfJoined(Minecraft game) {
         return game.player == null && (game.level != null || game.gameMode != null);
     }
+
+    private static final long PATCH_NANOS = 60_000_000_000L;
 
     @SuppressWarnings("ReferenceEquality")
     public static boolean leaveIfHalfJoined(Minecraft game) {
@@ -77,11 +80,18 @@ public final class FrameRecovery {
         Notices.show(Lang.get("hotwire.crash.title"), Lang.get("hotwire.crash.left_half_joined"));
 
         if (!CrashGuard.onWorldLeft()) {
+            String mod = LostHooks.findModOfLast(PATCH_NANOS);
+            String said = mod.isEmpty() ? Lang.get("hotwire.crash.left_half_joined.unknown")
+                    : Lang.get("hotwire.crash.left_half_joined.patch", FabricLoader.getInstance()
+                            .getModContainer(mod).map(found -> found.getMetadata().getName()).orElse(mod));
+            if (!mod.isEmpty()) {
+                LOGGER.info("[Hotwire] the join ended after a patch of {} did not fit", mod);
+            }
             game.execute(() -> {
                 Screen back = ModViews.openScreen();
                 ModViews.show(new AlertScreen(() -> ModViews.show(back),
                         Component.literal(Lang.get("hotwire.crash.left_half_joined.title")),
-                        Component.literal(Lang.get("hotwire.crash.left_half_joined.unknown"))));
+                        Component.literal(said)));
             });
         }
         return true;

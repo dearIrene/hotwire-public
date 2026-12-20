@@ -1163,6 +1163,7 @@
   "hotwire.crash.turned_off": "%s összeomlott, ezért a Hotwire kikapcsolta. A játék megy tovább. %s",
   "hotwire.crash.left_half_joined.title": "A világod nem nyílt meg",
   "hotwire.crash.left_half_joined.unknown": "Valami összeomlott a világod megnyitása közben, és az összeomlás nem mondja meg, melyik mod. A Hotwire kivett a világból, hogy a játék ne záródjon be. Ha ez ismétlődik, készíts jelentést a Hotwire képernyőjén.",
+  "hotwire.crash.left_half_joined.patch": "A világod nem nyílt meg a(z) %1$s miatt. Az egyik módosítása nem illik egy modhoz, amelyet megváltoztat, általában azért, mert a kettő közül az egyik rossz verziójú. A Hotwire kivett a világból, hogy a játék ne záródjon be. Frissítsd a(z) %1$s modot vagy kapcsold ki, majd nyisd meg újra a világot.",
   "hotwire.crash.left_half_joined": "A világ nem tudott teljesen megnyílni, ezért a Hotwire kiléptetett belőle. Nyisd meg újra.",
   "hotwire.crash.not_turned_off": "%s összeomlott, és nem sikerült kikapcsolni: %s %s",
   "hotwire.crash.turn_off": "Kikapcsolás: %s",

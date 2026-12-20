@@ -1163,6 +1163,7 @@
   "hotwire.crash.turned_off": "%s kraschade, så Hotwire stängde av den. Spelet fortsätter. %s",
   "hotwire.crash.left_half_joined.title": "Din värld öppnades inte",
   "hotwire.crash.left_half_joined.unknown": "Något kraschade medan din värld öppnades och kraschen säger inte vilken mod. Hotwire tog ut dig ur världen så att spelet inte stängdes. Om det fortsätter, gör en rapport från Hotwires skärm.",
+  "hotwire.crash.left_half_joined.patch": "Din värld öppnades inte på grund av %1$s. En av dess ändringar passar inte en mod som den ändrar, oftast för att en av de två har fel version. Hotwire tog ut dig ur världen så att spelet inte stängdes. Uppdatera %1$s eller stäng av den och öppna sedan världen igen.",
   "hotwire.crash.left_half_joined": "Världen kunde inte öppnas klart, så Hotwire tog ut dig ur den. Öppna den igen.",
   "hotwire.crash.not_turned_off": "%s kraschade och kunde inte stängas av: %s %s",
   "hotwire.crash.turn_off": "Stäng av %s",

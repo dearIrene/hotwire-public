@@ -1163,6 +1163,7 @@
   "hotwire.crash.turned_off": "%s crashou, então o Hotwire desligou ele. O jogo continua. %s",
   "hotwire.crash.left_half_joined.title": "Seu mundo não abriu",
   "hotwire.crash.left_half_joined.unknown": "Algo travou enquanto seu mundo abria e o crash não diz qual mod. O Hotwire tirou você do mundo para o jogo não fechar. Se continuar acontecendo, faça um relatório pela tela do Hotwire.",
+  "hotwire.crash.left_half_joined.patch": "Seu mundo não abriu por causa de %1$s. Uma das alterações dele não encaixa em um mod que ele modifica, normalmente porque um dos dois está na versão errada. O Hotwire tirou você do mundo para o jogo não fechar. Atualize %1$s ou desative-o e abra o mundo de novo.",
   "hotwire.crash.left_half_joined": "O mundo não conseguiu terminar de abrir, então o Hotwire tirou você dele. Abra de novo.",
   "hotwire.crash.not_turned_off": "%s crashou e não pôde ser desligado: %s %s",
   "hotwire.crash.turn_off": "Desligar %s",

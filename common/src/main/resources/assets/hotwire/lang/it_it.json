@@ -1163,6 +1163,7 @@
   "hotwire.crash.turned_off": "%s è crashata, quindi Hotwire l'ha disattivata. Il gioco va avanti. %s",
   "hotwire.crash.left_half_joined.title": "Il tuo mondo non si è aperto",
   "hotwire.crash.left_half_joined.unknown": "Qualcosa è crashato mentre il tuo mondo si apriva e il crash non dice quale mod. Hotwire ti ha portato fuori dal mondo così il gioco non si è chiuso. Se continua a succedere, fai un report dalla schermata di Hotwire.",
+  "hotwire.crash.left_half_joined.patch": "Il tuo mondo non si è aperto a causa di %1$s. Una delle sue patch non si adatta a una mod che modifica, di solito perché una delle due ha la versione sbagliata. Hotwire ti ha portato fuori dal mondo così il gioco non si è chiuso. Aggiorna %1$s o disattivala, poi riapri il mondo.",
   "hotwire.crash.left_half_joined": "Il mondo non è riuscito a finire di aprirsi, quindi Hotwire ti ha fatto uscire. Aprilo di nuovo.",
   "hotwire.crash.not_turned_off": "%s è crashata e non si è potuta disattivare: %s %s",
   "hotwire.crash.turn_off": "Disattiva %s",
