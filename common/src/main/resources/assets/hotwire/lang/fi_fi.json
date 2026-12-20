@@ -1167,7 +1167,7 @@
   "hotwire.crash.turned_off": "%s kaatui, joten Hotwire kytki sen pois. Peli jatkuu. %s",
   "hotwire.crash.left_half_joined.title": "Maailmasi ei avautunut",
   "hotwire.crash.left_half_joined.unknown": "Jokin kaatui maailmasi avautuessa, eikä kaatuminen kerro, mikä modi. Hotwire otti sinut pois maailmasta, jotta peli ei sulkeutunut. Jos tätä tapahtuu toistuvasti, tee raportti Hotwiren näkymästä.",
-  "hotwire.crash.left_half_joined.patch": "Maailmasi ei auennut modin %1$s takia. Yksi sen muutoksista ei sovi modiin, jota se muuttaa, yleensä koska toisella niistä on väärä versio. Hotwire otti sinut pois maailmasta, jotta peli ei sulkeutunut. Päivitä %1$s tai kytke se pois ja avaa maailma sitten uudelleen.",
+  "hotwire.crash.left_half_joined.patch": "Modin %1$s muutos ei sopinut, kun maailmasi oli avautumassa, ja se on todennäköinen syy siihen, ettei maailma auennut. Yleensä %1$s tai sen muuttama modi on väärää versiota. Hotwire otti sinut pois maailmasta, jotta peli ei sulkeutunut. Päivitä %1$s tai sammuta se ja avaa maailma uudelleen.",
   "hotwire.crash.left_half_joined": "Maailma ei ehtinyt avautua kokonaan, joten Hotwire otti sinut pois siitä. Avaa se uudelleen.",
   "hotwire.crash.not_turned_off": "%s kaatui, eikä sitä voitu kytkeä pois: %s %s",
   "hotwire.crash.turn_off": "Kytke %s pois",

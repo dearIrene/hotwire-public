@@ -1167,7 +1167,7 @@
   "hotwire.crash.turned_off": "%s is gecrasht, dus Hotwire heeft hem uitgezet. Het spel gaat gewoon door. %s",
   "hotwire.crash.left_half_joined.title": "Je wereld ging niet open",
   "hotwire.crash.left_half_joined.unknown": "Er crashte iets terwijl je wereld openging en de crash zegt niet welke mod. Hotwire heeft je uit de wereld gehaald zodat je spel niet sloot. Als het blijft gebeuren, maak dan een rapport vanuit het scherm van Hotwire.",
-  "hotwire.crash.left_half_joined.patch": "Je wereld ging niet open door %1$s. Een van zijn patches past niet op een mod die hij aanpast, meestal omdat een van de twee de verkeerde versie heeft. Hotwire heeft je uit de wereld gehaald zodat je spel niet sloot. Werk %1$s bij of zet hem uit en open de wereld dan opnieuw.",
+  "hotwire.crash.left_half_joined.patch": "Een patch van %1$s paste niet terwijl je wereld openging, en dat is waarschijnlijk waarom hij niet openging. Meestal heeft %1$s of de mod die het aanpast de verkeerde versie. Hotwire haalde je uit de wereld zodat je spel niet afsloot. Werk %1$s bij of zet het uit en open de wereld opnieuw.",
   "hotwire.crash.left_half_joined": "De wereld kon niet helemaal opengaan, dus Hotwire heeft je eruit gehaald. Open hem opnieuw.",
   "hotwire.crash.not_turned_off": "%s is gecrasht en kon niet uitgezet worden: %s %s",
   "hotwire.crash.turn_off": "%s uitzetten",

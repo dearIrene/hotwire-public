@@ -1167,7 +1167,7 @@
   "hotwire.crash.turned_off": "%s się wysypał, więc Hotwire go wyłączył. Gra działa dalej. %s",
   "hotwire.crash.left_half_joined.title": "Twój świat się nie otworzył",
   "hotwire.crash.left_half_joined.unknown": "Coś się wysypało podczas otwierania świata, a crash nie mówi, który mod. Hotwire wyjął cię ze świata, żeby gra się nie zamknęła. Jeśli to się powtarza, zrób raport z ekranu Hotwire.",
-  "hotwire.crash.left_half_joined.patch": "Twój świat się nie otworzył przez %1$s. Jedna z jego poprawek nie pasuje do moda, który zmienia, zwykle dlatego, że jeden z nich ma złą wersję. Hotwire wyjął cię ze świata, żeby gra się nie zamknęła. Zaktualizuj %1$s albo go wyłącz, a potem otwórz świat ponownie.",
+  "hotwire.crash.left_half_joined.patch": "Łatka z %1$s nie pasowała podczas otwierania twojego świata i to prawdopodobnie dlatego się nie otworzył. Zwykle %1$s albo mod, który zmienia, ma złą wersję. Hotwire wyprowadził cię ze świata, żeby gra się nie zamknęła. Zaktualizuj %1$s albo go wyłącz, a potem otwórz świat ponownie.",
   "hotwire.crash.left_half_joined": "Świat nie mógł się do końca otworzyć, więc Hotwire cię z niego wyciągnął. Otwórz go znowu.",
   "hotwire.crash.not_turned_off": "%s się wysypał i nie dało się go wyłączyć: %s %s",
   "hotwire.crash.turn_off": "Wyłącz %s",

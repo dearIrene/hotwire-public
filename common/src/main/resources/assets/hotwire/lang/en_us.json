@@ -1167,7 +1167,7 @@
   "hotwire.crash.turned_off": "%s crashed, so Hotwire turned it off. The game will carry on. %s",
   "hotwire.crash.left_half_joined.title": "Your world didn't open",
   "hotwire.crash.left_half_joined.unknown": "Something crashed while your world was opening and the crash doesn't say which mod. Hotwire took you out of the world so your game didn't close. If it keeps happening, make a report from Hotwire's screen.",
-  "hotwire.crash.left_half_joined.patch": "Your world didn't open because of %1$s. One of its patches doesn't fit a mod it changes, usually because one of the two is the wrong version. Hotwire took you out of the world so your game didn't close. Update %1$s or turn it off, then open the world again.",
+  "hotwire.crash.left_half_joined.patch": "A patch from %1$s didn't fit while your world was opening, and that's the likely reason it didn't open. Usually %1$s or the mod it changes is the wrong version. Hotwire took you out of the world so your game didn't close. Update %1$s or turn it off, then open the world again.",
   "hotwire.crash.left_half_joined": "The world couldn't finish opening, so Hotwire took you out of it. Open it again.",
   "hotwire.crash.not_turned_off": "%s crashed and couldn't be turned off: %s %s",
   "hotwire.crash.turn_off": "Turn off %s",
