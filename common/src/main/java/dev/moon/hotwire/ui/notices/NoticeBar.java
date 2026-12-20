@@ -64,7 +64,7 @@ public final class NoticeBar extends Element {
 
         Card(Notice notice, int topAt, boolean fresh) {
             this.notice = notice;
-            this.placed = !fresh;
+            this.placed = true;
             this.slide.snap(fresh ? 1 : 0);
             this.top.snap(topAt);
             this.fade.snap(1);
@@ -350,7 +350,8 @@ public final class NoticeBar extends Element {
             canvas.pushShift(slidX - x, card.top.getValue() - y);
             int kind = notice.kind().getColor();
             float hover = card.hover.getValue();
-            float a = alpha * card.fade.getValue();
+
+            float a = alpha * card.fade.getValue() * (1 - card.slide.getValue());
 
             canvas.fill(x - 1, y - 1, x + w + 1, y + h + 1, Colors.fade(BACKING, a));
             Palette.box(canvas, x - 1, y - 1, x + w + 1, y + h + 1,
