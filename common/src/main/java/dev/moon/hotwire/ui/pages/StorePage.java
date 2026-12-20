@@ -133,7 +133,8 @@ public final class StorePage {
     private final BiConsumer<String, Boolean> say;
     private final Part main;
 
-    private boolean sidebarAsked;
+    private boolean sidebarAsked = true;
+    private boolean sidebarUnderDetail;
     private boolean detailWasOpen;
 
     private volatile List<String> releases;
@@ -203,6 +204,7 @@ public final class StorePage {
 
     private void flipSidebar() {
         this.sidebarAsked = !this.side.isOpen();
+        this.sidebarUnderDetail = false;
         if (this.sidebarAsked && this.detail.isOpen()) {
             this.detail.dismiss();
         }
@@ -466,7 +468,10 @@ public final class StorePage {
         boolean open = this.detail.isBeside();
         boolean detailOpen = this.detail.isOpen();
         if (detailOpen && !this.detailWasOpen) {
+            this.sidebarUnderDetail = this.sidebarAsked;
             this.sidebarAsked = false;
+        } else if (!detailOpen && this.detailWasOpen && this.sidebarUnderDetail) {
+            this.sidebarAsked = true;
         }
         this.detailWasOpen = detailOpen;
         this.side.open(this.sidebarAsked);
