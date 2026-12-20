@@ -235,7 +235,7 @@ final class OffCodeNotice {
     @SuppressWarnings("FutureReturnValueIgnored")
     private boolean comeBackOn(HotwireEngine engine, InstalledMods installed, @Nullable JvmParts parts, String mod,
             List<String> first) {
-        if (parts == null || CrashGuard.isTurningOff() || !engine.findCrashedOnWarning(List.of(mod)).isEmpty()
+        if (parts == null || CrashGuard.isTurningOff(mod) || !engine.findCrashedOnWarning(List.of(mod)).isEmpty()
                 || ((GameClasses) parts.classes()).isReachedFromWorld(mod, first) || !this.cameBack.add(mod)) {
             return false;
         }
