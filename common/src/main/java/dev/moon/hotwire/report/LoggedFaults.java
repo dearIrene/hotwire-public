@@ -67,7 +67,7 @@ public final class LoggedFaults extends AbstractFilter {
             @Nullable Throwable thrown) {
         if (message != null && level.isMoreSpecificThan(Level.WARN)) {
             note(logger, () -> String.valueOf(message), thrown);
-            tell(logger, level, null, null, thrown);
+            tell(logger, level, findSaidAt(logger, message), null, thrown);
         }
         return Result.NEUTRAL;
     }
@@ -80,8 +80,8 @@ public final class LoggedFaults extends AbstractFilter {
             noteGraphics(logger, message::getFormattedMessage, thrown == null ? message.getThrowable() : thrown);
 
             Object[] values = message.getParameters();
-            tell(logger, level, values == null || values.length == 0 ? null : message.getFormat(), values,
-                    thrown == null ? message.getThrowable() : thrown);
+            tell(logger, level, values == null || values.length == 0 ? findSaidAt(logger, message.getFormat())
+                    : message.getFormat(), values, thrown == null ? message.getThrowable() : thrown);
         }
         return Result.NEUTRAL;
     }
@@ -127,6 +127,17 @@ public final class LoggedFaults extends AbstractFilter {
             }
         } catch (RuntimeException | LinkageError e) {
         }
+    }
+
+    static @Nullable String findSaidAt(Logger logger, @Nullable Object message) {
+        if (message == null || !logger.getName().startsWith(OWN)) {
+            return null;
+        }
+        return StackWalker.getInstance().walk(frames -> frames
+                .filter(frame -> frame.getClassName().startsWith(OWN)
+                        && !frame.getClassName().equals(LoggedFaults.class.getName()))
+                .findFirst().map(frame -> "a line said in " + frame.getClassName().substring(
+                        frame.getClassName().lastIndexOf('.') + 1) + "." + frame.getMethodName()).orElse(null));
     }
 
     static @Nullable String findSentPattern(String logger, @Nullable String pattern) {
