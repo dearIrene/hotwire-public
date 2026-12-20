@@ -135,6 +135,8 @@ public final class StorePage {
 
     private boolean sidebarAsked = true;
     private boolean sidebarUnderDetail;
+
+    private boolean sidebarSized;
     private boolean detailWasOpen;
 
     private volatile List<String> releases;
@@ -465,6 +467,10 @@ public final class StorePage {
         this.openAskedVersions();
         this.showFilters();
         int wide = this.part.getWidth();
+        if (!this.sidebarSized && wide > 0) {
+            this.sidebarSized = true;
+            this.sidebarAsked = wide >= SMALL + SIDEBAR;
+        }
         boolean open = this.detail.isBeside();
         boolean detailOpen = this.detail.isOpen();
         if (detailOpen && !this.detailWasOpen) {
