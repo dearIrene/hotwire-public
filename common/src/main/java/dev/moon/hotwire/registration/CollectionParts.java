@@ -66,7 +66,7 @@ public final class CollectionParts {
         protected Boolean computeValue(Class<?> type) {
             try {
                 return type.getMethod("put", Object.class, Object.class).getDeclaringClass() == AbstractMap.class;
-            } catch (NoSuchMethodException e) {
+            } catch (NoSuchMethodException | LinkageError e) {
                 return true;
             }
         }
