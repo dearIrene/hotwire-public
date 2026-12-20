@@ -268,7 +268,7 @@ public final class WorldReopen {
                     ModAdder.Result back = takeBack.apply(added, e.getMessage());
                     openOrSay(client, level);
 
-                    showStopped(added.name());
+                    showStopped(added.name(), ModAdder.isRestartOnly(back));
                     return back;
                 } catch (IllegalStateException e) {
                     tellNotReopened(level, e);
@@ -356,12 +356,18 @@ public final class WorldReopen {
     }
 
     public static void showStopped(String name) {
+        showStopped(name, false);
+    }
+
+    private static void showStopped(String name, boolean atStart) {
         Minecraft client = Minecraft.getInstance();
+        String title = Lang.get(atStart ? "hotwire.reopen.needs_start.title" : "hotwire.reopen.refused_add.title",
+                name);
+        String said = Lang.get(atStart ? "hotwire.reopen.needs_start" : "hotwire.reopen.refused_add", name);
         client.execute(() -> {
             Screen under = ModViews.openScreen();
-            ModViews.show(new AlertScreen(() -> ModViews.show(under),
-                    Component.literal(Lang.get("hotwire.reopen.refused_add.title", name)),
-                    Component.literal(Lang.get("hotwire.reopen.refused_add", name))));
+            ModViews.show(new AlertScreen(() -> ModViews.show(under), Component.literal(title),
+                    Component.literal(said)));
         });
     }
 

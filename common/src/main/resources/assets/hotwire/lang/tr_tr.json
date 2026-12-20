@@ -1078,6 +1078,8 @@
   "hotwire.reopen.add_broke_world": "Hotwire şunu reddetti: %s. Dünyanı çökertecekti.",
   "hotwire.reopen.refused_add.title": "Hotwire şunu durdurdu: %s",
   "hotwire.reopen.refused_add": "%s dünyanı çökertecekti, bu yüzden Hotwire onu geri çıkardı. Dünyan güvende.",
+  "hotwire.reopen.needs_start.title": "%s yeniden başlatma gerektiriyor",
+  "hotwire.reopen.needs_start": "%s yalnızca oyun başlarken girebilir: eklediklerinin bir kısmını başka bir mod, bir kez, başlangıçta hazırlıyor. Hotwire onu geri çıkardı ve dünyan güvende. Bir sonraki başlangıç için ekle.",
   "hotwire.world_fail.broken": "Hotwire: %s verisi yüklenemedi ve bu dünyanın açılmasını engelleyen şey bu. Onu kapat ya da kaldır, sonra tekrar dene.",
   "hotwire.world_fail.off": "Hotwire: bu dünya en son %2$s açıkken açıldı (%1$s). Sen onu kapattın ve bu dünya onun eklediklerini kullandığı için bu, onu kaldırmakla aynı şey. Düzeltmek için tekrar aç.",
   "hotwire.world_fail.gone": "Hotwire: bu dünya en son %2$s ile açıldı (%1$s) ve o artık yok. Bu dünya onun eklediklerini kullandığı için bu, onu kaldırmakla aynı şey. Düzeltmek için geri koy.",

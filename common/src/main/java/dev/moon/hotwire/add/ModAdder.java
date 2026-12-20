@@ -2,6 +2,7 @@ package dev.moon.hotwire.add;
 
 import dev.moon.hotwire.concurrent.Parallel;
 import dev.moon.hotwire.engine.CrashGuard;
+import dev.moon.hotwire.engine.DataPackFaults;
 import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.ContentScan;
@@ -1393,6 +1394,9 @@ public final class ModAdder {
 
     public Result takeBackFromWorld(Result.Added added, String why) {
         List<String> staying = this.game.findWorldContent(added.ids());
+
+        boolean atStart = staying.stream().allMatch(kind -> kind.equals("world data")
+                || kind.equals("saved components")) && DataPackFaults.isOwnUnregistered(added.ids());
         ModSwitcher.Result back = this.engine.takeBackFailedStart(added.ids());
         String said = Lang.get("hotwire.reopen.add_broke_world", added.name()) + (staying.isEmpty() ? ""
                 : " " + Lang.get("hotwire.add.start_failed_entries", String.join(", ", staying)));
@@ -1404,6 +1408,12 @@ public final class ModAdder {
             return new Result.Failed(said + " " + Lang.get("hotwire.add.start_failed_stays"), cause, true);
         }
         added.ids().forEach(GameRegistrations.getJournal()::forget);
+
+        if (atStart) {
+            LOGGER.info("[Hotwire] what {} adds was never registered in this game: it goes in at the next start",
+                    added.ids());
+            return new Result.Refused(Lang.get("hotwire.reopen.needs_start", added.name()), true);
+        }
         return new Result.Failed(said, cause);
     }
 

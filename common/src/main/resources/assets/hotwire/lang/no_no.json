@@ -1078,6 +1078,8 @@
   "hotwire.reopen.add_broke_world": "Hotwire stoppet %s: den ville ha krasjet verdenen din.",
   "hotwire.reopen.refused_add.title": "Hotwire stoppet %s",
   "hotwire.reopen.refused_add": "%s ville ha krasjet verdenen din, så Hotwire tok den ut igjen. Verdenen din er trygg.",
+  "hotwire.reopen.needs_start.title": "%s trenger en omstart",
+  "hotwire.reopen.needs_start": "%s kan bare komme inn når spillet starter: en annen mod setter opp en del av det den legger til, én gang, ved start. Hotwire tok den ut igjen, og verdenen din er trygg. Legg den til for neste start.",
   "hotwire.world_fail.broken": "Hotwire: dataene til %s kunne ikke lastes, og det er det som hindrer denne verdenen i å åpnes. Slå den av eller fjern den, og prøv så igjen.",
   "hotwire.world_fail.off": "Hotwire: denne verdenen ble sist åpnet med %2$s på (%1$s). Du slo den av, og denne verdenen bruker det den legger til, så det er det samme som å avinstallere den. Slå den på igjen for å fikse dette.",
   "hotwire.world_fail.gone": "Hotwire: denne verdenen ble sist åpnet med %2$s (%1$s), og den er borte nå. Denne verdenen bruker det den legger til, så det er det samme som å avinstallere den. Legg den tilbake for å fikse dette.",

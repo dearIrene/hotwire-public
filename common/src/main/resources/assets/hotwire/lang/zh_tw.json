@@ -1078,6 +1078,8 @@
   "hotwire.reopen.add_broke_world": "Hotwire 拒絕了 %s：它會讓你的世界崩潰。",
   "hotwire.reopen.refused_add.title": "Hotwire 擋下了 %s",
   "hotwire.reopen.refused_add": "%s 會讓你的世界崩潰，所以 Hotwire 把它拿出來了。你的世界很安全。",
+  "hotwire.reopen.needs_start.title": "%s 需要重新啟動",
+  "hotwire.reopen.needs_start": "%s 只能在遊戲啟動時加入：它新增的一部分內容由另一個模組在啟動時設定一次。Hotwire 已把它取出，你的世界是安全的。請把它加到下次啟動。",
   "hotwire.world_fail.broken": "Hotwire：%s 的資料無法載入，這就是這個世界打不開的原因。把它關掉或移除，然後再試一次。",
   "hotwire.world_fail.off": "Hotwire：這個世界上次開啟時 %2$s 是開著的（%1$s）。你把它關掉了，而這個世界用到了它新增的東西，所以這等於解除安裝它。把它重新開啟就能修好。",
   "hotwire.world_fail.gone": "Hotwire：這個世界上次開啟時有 %2$s（%1$s），現在它不見了。這個世界用到了它新增的東西，所以這等於解除安裝它。把它放回去就能修好。",

@@ -1078,6 +1078,8 @@
   "hotwire.reopen.add_broke_world": "Hotwire heeft %s geweigerd: hij zou je wereld hebben laten crashen.",
   "hotwire.reopen.refused_add.title": "Hotwire heeft %s tegengehouden",
   "hotwire.reopen.refused_add": "%s zou je wereld hebben laten crashen, dus Hotwire heeft hem er weer uit gehaald. Je wereld is veilig.",
+  "hotwire.reopen.needs_start.title": "%s heeft een herstart nodig",
+  "hotwire.reopen.needs_start": "%s kan er alleen bij als het spel start: een andere mod zet een deel van wat hij toevoegt één keer klaar, bij de start. Hotwire heeft hem er weer uitgehaald en je wereld is veilig. Voeg hem toe voor je volgende start.",
   "hotwire.world_fail.broken": "Hotwire: de data van %s kon niet laden, en daardoor gaat deze wereld niet open. Zet hem uit of haal hem weg en probeer het opnieuw.",
   "hotwire.world_fail.off": "Hotwire: deze wereld is het laatst geopend met %2$s aan (%1$s). Jij hebt hem uitgezet, en deze wereld gebruikt wat hij toevoegt, dus dat is hetzelfde als hem verwijderen. Zet hem weer aan om dit op te lossen.",
   "hotwire.world_fail.gone": "Hotwire: deze wereld is het laatst geopend met %2$s (%1$s), en die is nu weg. Deze wereld gebruikt wat hij toevoegt, dus dat is hetzelfde als hem verwijderen. Zet hem terug om dit op te lossen.",

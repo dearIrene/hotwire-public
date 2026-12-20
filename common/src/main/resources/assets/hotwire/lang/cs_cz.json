@@ -1078,6 +1078,8 @@
   "hotwire.reopen.add_broke_world": "Hotwire odmítl %s: shodil by ti svět.",
   "hotwire.reopen.refused_add.title": "Hotwire zastavil %s",
   "hotwire.reopen.refused_add": "%s by ti shodil svět, takže ho Hotwire zase vyndal. Tvůj svět je v bezpečí.",
+  "hotwire.reopen.needs_start.title": "%s potřebuje restart",
+  "hotwire.reopen.needs_start": "%s se dá přidat jen při startu hry: část toho, co přidává, nastavuje jiný mod, jednou, při startu. Hotwire ho zase vyndal a tvůj svět je v bezpečí. Přidej ho pro příští start.",
   "hotwire.world_fail.broken": "Hotwire: data %s se nepodařilo načíst a to brání otevření tohoto světa. Vypni ho nebo odeber a zkus to znovu.",
   "hotwire.world_fail.off": "Hotwire: tenhle svět byl naposledy otevřený se zapnutým %2$s (%1$s). Vypnul jsi ho a tenhle svět používá to, co přidává, takže je to stejné jako ho odinstalovat. Zase ho zapni a bude to opravené.",
   "hotwire.world_fail.gone": "Hotwire: tenhle svět byl naposledy otevřený s %2$s (%1$s) a ten je teď pryč. Tenhle svět používá to, co přidává, takže je to stejné jako ho odinstalovat. Vrať ho zpátky a bude to opravené.",

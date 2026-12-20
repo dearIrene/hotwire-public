@@ -1078,6 +1078,8 @@
   "hotwire.reopen.add_broke_world": "A Hotwire elutasította ezt: %s. Összeomlasztotta volna a világodat.",
   "hotwire.reopen.refused_add.title": "A Hotwire leállította ezt: %s",
   "hotwire.reopen.refused_add": "%s összeomlasztotta volna a világodat, ezért a Hotwire kivette. A világod biztonságban van.",
+  "hotwire.reopen.needs_start.title": "A(z) %s újraindítást igényel",
+  "hotwire.reopen.needs_start": "A(z) %s csak a játék indulásakor kerülhet be: egy másik mod állítja be annak egy részét, amit hozzáad, egyszer, induláskor. A Hotwire kivette, a világod biztonságban van. Add hozzá a következő indításhoz.",
   "hotwire.world_fail.broken": "Hotwire: %s adatai nem töltődtek be, és ez akadályozza meg, hogy ez a világ megnyíljon. Kapcsold ki vagy távolítsd el, aztán próbáld újra.",
   "hotwire.world_fail.off": "Hotwire: ezt a világot legutóbb úgy nyitották meg, hogy ez be volt kapcsolva: %2$s (%1$s). Te kikapcsoltad, és ez a világ használja, amit hozzáad, úgyhogy ez olyan, mintha eltávolítottad volna. Kapcsold vissza, hogy megjavuljon.",
   "hotwire.world_fail.gone": "Hotwire: ezt a világot legutóbb ezzel nyitották meg: %2$s (%1$s), és most már nincs meg. Ez a világ használja, amit hozzáad, úgyhogy ez olyan, mintha eltávolítottad volna. Tedd vissza, hogy megjavuljon.",

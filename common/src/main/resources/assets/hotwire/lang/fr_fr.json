@@ -1078,6 +1078,8 @@
   "hotwire.reopen.add_broke_world": "Hotwire a refusé %s : il aurait fait crasher ton monde.",
   "hotwire.reopen.refused_add.title": "Hotwire a bloqué %s",
   "hotwire.reopen.refused_add": "%s aurait fait crasher ton monde, donc Hotwire l'a retiré. Ton monde est en sécurité.",
+  "hotwire.reopen.needs_start.title": "%s a besoin d'un redémarrage",
+  "hotwire.reopen.needs_start": "%s ne peut entrer qu'au démarrage du jeu : un autre mod met en place une partie de ce qu'il ajoute, une seule fois, au démarrage. Hotwire l'a retiré et ton monde est en sécurité. Ajoute-le pour ton prochain démarrage.",
   "hotwire.world_fail.broken": "Hotwire : les données de %s n'ont pas pu se charger, et c'est ce qui empêche ce monde de s'ouvrir. Désactive-le ou retire-le, puis réessaie.",
   "hotwire.world_fail.off": "Hotwire : ce monde a été ouvert la dernière fois avec %2$s activé (%1$s). Tu l'as désactivé, et ce monde utilise ce qu'il ajoute, donc c'est pareil que le désinstaller. Réactive-le pour régler ça.",
   "hotwire.world_fail.gone": "Hotwire : ce monde a été ouvert la dernière fois avec %2$s (%1$s), et il n'est plus là. Ce monde utilise ce qu'il ajoute, donc c'est pareil que le désinstaller. Remets-le pour régler ça.",

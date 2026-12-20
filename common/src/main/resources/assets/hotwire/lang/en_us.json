@@ -1078,6 +1078,8 @@
   "hotwire.reopen.add_broke_world": "Hotwire refused %s: it would have crashed your world.",
   "hotwire.reopen.refused_add.title": "Hotwire stopped %s",
   "hotwire.reopen.refused_add": "%s would have crashed your world, so Hotwire took it back out. Your world is safe.",
+  "hotwire.reopen.needs_start.title": "%s needs a restart",
+  "hotwire.reopen.needs_start": "%s can only go in as the game starts: another mod sets up part of what it adds, once, at the start. Hotwire took it back out and your world is safe. Add it for your next start.",
   "hotwire.world_fail.broken": "Hotwire: %s's data couldn't load, and that's what stops this world from opening. Turn it off or remove it, then try again.",
   "hotwire.world_fail.off": "Hotwire: this world was last opened with %2$s on (%1$s). You turned it off, and this world uses what it adds, so that's the same as uninstalling it. Turn it back on to fix this.",
   "hotwire.world_fail.gone": "Hotwire: this world was last opened with %2$s (%1$s), and it's gone now. This world uses what it adds, so that's the same as uninstalling it. Put it back to fix this.",

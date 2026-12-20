@@ -1078,6 +1078,8 @@
   "hotwire.reopen.add_broke_world": "Hotwire menolak %s: mod itu bakal membuat dunia kamu crash.",
   "hotwire.reopen.refused_add.title": "Hotwire menghentikan %s",
   "hotwire.reopen.refused_add": "%s bakal membuat dunia kamu crash, jadi Hotwire mengeluarkannya lagi. Dunia kamu aman.",
+  "hotwire.reopen.needs_start.title": "%s perlu restart",
+  "hotwire.reopen.needs_start": "%s hanya bisa masuk saat game dimulai: mod lain menyiapkan sebagian dari apa yang ditambahkannya, sekali, saat mulai. Hotwire mengeluarkannya lagi dan dunia kamu aman. Tambahkan untuk mulai berikutnya.",
   "hotwire.world_fail.broken": "Hotwire: data %s tidak bisa dimuat, dan itulah yang membuat dunia ini tidak bisa dibuka. Matikan atau hapus mod itu, lalu coba lagi.",
   "hotwire.world_fail.off": "Hotwire: dunia ini terakhir dibuka dengan %2$s nyala (%1$s). Kamu mematikannya, dan dunia ini memakai apa yang ditambahkannya, jadi sama saja dengan mencopotnya. Nyalakan lagi untuk memperbaiki ini.",
   "hotwire.world_fail.gone": "Hotwire: dunia ini terakhir dibuka dengan %2$s (%1$s), dan sekarang mod itu sudah tidak ada. Dunia ini memakai apa yang ditambahkannya, jadi sama saja dengan mencopotnya. Pasang lagi untuk memperbaiki ini.",

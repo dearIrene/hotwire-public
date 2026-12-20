@@ -1078,6 +1078,8 @@
   "hotwire.reopen.add_broke_world": "Hotwire は %s を拒否しました: ワールドがクラッシュするところでした。",
   "hotwire.reopen.refused_add.title": "Hotwire が %s を止めました",
   "hotwire.reopen.refused_add": "%s はワールドをクラッシュさせるところだったので、Hotwire が取り出しました。ワールドは無事です。",
+  "hotwire.reopen.needs_start.title": "%s は再起動が必要です",
+  "hotwire.reopen.needs_start": "%s はゲームの起動時にしか追加できません。この MOD が追加するものの一部は、別の MOD が起動時に一度だけ準備します。Hotwire が取り外したので、ワールドは安全です。次回の起動時に追加してください。",
   "hotwire.world_fail.broken": "Hotwire: %s のデータを読み込めず、それがこのワールドが開かない原因です。オフにするか削除してから、もう一度試してください。",
   "hotwire.world_fail.off": "Hotwire: このワールドは前回 %2$s がオンの状態で開かれました (%1$s)。あなたはそれをオフにしましたが、このワールドはそれが追加するものを使っているので、アンインストールしたのと同じです。直すにはオンに戻してください。",
   "hotwire.world_fail.gone": "Hotwire: このワールドは前回 %2$s が入った状態で開かれました (%1$s) が、今はなくなっています。このワールドはそれが追加するものを使っているので、アンインストールしたのと同じです。直すには元に戻してください。",

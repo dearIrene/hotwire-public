@@ -21,7 +21,13 @@ public final class DataPackFaults {
     private static final Pattern FROM_PACK = Pattern.compile("from pack (\\S+)");
 
     private static final long THROW_NANOS = TimeUnit.SECONDS.toNanos(5);
+
+    private static final Pattern UNKNOWN_KEY = Pattern.compile("Unknown registry key in .*\\]: ([a-z0-9_.-]+):");
+
+    private static final long REFUSAL_NANOS = TimeUnit.SECONDS.toNanos(30);
     private static volatile List<String> packs = List.of();
+
+    private static volatile List<String> unknown = List.of();
     private static volatile long notedAt;
 
     private static volatile @Nullable String faulted;
@@ -43,10 +49,27 @@ public final class DataPackFaults {
             }
         }
         packs = List.copyOf(found);
+        unknown = errors.stream().map(DataPackFaults::findUnknownOf).toList();
         notedAt = System.nanoTime();
 
         LOGGER.info("[Hotwire] {} entries of the game's registries failed to load: {}", errors.size(),
                 describe(errors));
+    }
+
+    private static String findUnknownOf(Throwable error) {
+        for (Throwable at : Causes.list(error)) {
+            Matcher key = UNKNOWN_KEY.matcher(String.valueOf(at.getMessage()));
+            if (key.find()) {
+                return key.group(1);
+            }
+        }
+        return "";
+    }
+
+    public static boolean isOwnUnregistered(Collection<String> ids) {
+        List<String> names = unknown;
+        return System.nanoTime() - notedAt < REFUSAL_NANOS && !names.isEmpty()
+                && names.stream().allMatch(ids::contains);
     }
 
     static List<String> describe(Collection<? extends Throwable> errors) {

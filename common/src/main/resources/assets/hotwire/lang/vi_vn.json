@@ -1078,6 +1078,8 @@
   "hotwire.reopen.add_broke_world": "Hotwire đã từ chối %s: nó sẽ làm crash thế giới của bạn.",
   "hotwire.reopen.refused_add.title": "Hotwire đã chặn %s",
   "hotwire.reopen.refused_add": "%s sẽ làm crash thế giới của bạn, nên Hotwire đã gỡ nó ra lại. Thế giới của bạn vẫn an toàn.",
+  "hotwire.reopen.needs_start.title": "%s cần khởi động lại",
+  "hotwire.reopen.needs_start": "%s chỉ có thể vào khi trò chơi khởi động: một mod khác chuẩn bị một phần những gì nó thêm, một lần, lúc khởi động. Hotwire đã gỡ nó ra và thế giới của bạn an toàn. Hãy thêm nó cho lần khởi động tới.",
   "hotwire.world_fail.broken": "Hotwire: dữ liệu của %s không tải được, và đó là thứ khiến thế giới này không mở được. Hãy tắt hoặc gỡ nó, rồi thử lại.",
   "hotwire.world_fail.off": "Hotwire: thế giới này được mở lần cuối khi %2$s đang bật (%1$s). Bạn đã tắt nó, mà thế giới này dùng những gì nó thêm vào, nên việc đó giống như gỡ cài đặt nó. Bật lại nó để sửa.",
   "hotwire.world_fail.gone": "Hotwire: thế giới này được mở lần cuối với %2$s (%1$s), và giờ nó không còn nữa. Thế giới này dùng những gì nó thêm vào, nên việc đó giống như gỡ cài đặt nó. Đặt nó lại để sửa.",

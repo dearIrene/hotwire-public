@@ -1078,6 +1078,8 @@
   "hotwire.reopen.add_broke_world": "Hotwire hylkäsi modin %s: se olisi kaatanut maailmasi.",
   "hotwire.reopen.refused_add.title": "Hotwire pysäytti modin %s",
   "hotwire.reopen.refused_add": "%s olisi kaatanut maailmasi, joten Hotwire otti sen takaisin pois. Maailmasi on turvassa.",
+  "hotwire.reopen.needs_start.title": "%s tarvitsee uudelleenkäynnistyksen",
+  "hotwire.reopen.needs_start": "%s voidaan lisätä vain pelin käynnistyessä: toinen modi valmistelee osan sen lisäämästä sisällöstä kerran käynnistyksessä. Hotwire otti sen takaisin pois ja maailmasi on turvassa. Lisää se seuraavaa käynnistystä varten.",
   "hotwire.world_fail.broken": "Hotwire: modin %s dataa ei voitu ladata, ja se estää tämän maailman avautumisen. Kytke se pois tai poista se ja yritä uudelleen.",
   "hotwire.world_fail.off": "Hotwire: tämä maailma avattiin viimeksi niin, että %2$s oli päällä (%1$s). Kytkit sen pois, ja tämä maailma käyttää sitä, mitä se lisää, joten se on sama kuin sen poistaminen. Kytke se takaisin päälle korjataksesi tämän.",
   "hotwire.world_fail.gone": "Hotwire: tämä maailma avattiin viimeksi niin, että mukana oli %2$s (%1$s), ja nyt se on poissa. Tämä maailma käyttää sitä, mitä se lisää, joten se on sama kuin sen poistaminen. Laita se takaisin korjataksesi tämän.",
