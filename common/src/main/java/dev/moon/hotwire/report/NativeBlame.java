@@ -22,7 +22,7 @@ public final class NativeBlame {
             "aticfx", "amdvlk", "amdxc", "vulkan-1", "libvulkan", "opengl32", "libgl", "libegl", "libgallium",
             "radeonsi", "iris_dri", "mesa", "moltenvk", "libmoltenvk");
 
-    private static final Pattern HANDLER = Pattern.compile("\\$[a-z]{3}\\d{3}\\$([a-z0-9_-]+)\\$");
+    private static final Pattern HANDLER = Pattern.compile("\\$(?!lambda)[a-z]{3}[0-9a-f]{3}\\$([a-z0-9_-]+)\\$");
 
     public enum Part {
         HOTWIRE, UNKNOWN, NOT_HOTWIRE

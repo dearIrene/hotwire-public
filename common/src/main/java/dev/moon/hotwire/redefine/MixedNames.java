@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.classfile.MixinUid;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -21,7 +22,7 @@ public final class MixedNames {
     private static final Pattern UNIQUE = Pattern.compile("([mf]d)[0-9a-f]{6}\\$(.*)\\$[0-9a-f]+");
     private static final Pattern UNIQUE_AFTER = Pattern.compile("(.*_\\$md)\\$[0-9a-f]{6}\\$[0-9a-f]+");
 
-    private static final Pattern HANDLER = Pattern.compile("\\$[a-z]{3}([0-9]{3})\\$");
+    private static final Pattern HANDLER = Pattern.compile("\\$(?!lambda)[a-z]{3}([0-9a-f]{3})\\$");
     private static final int UTF8 = 1;
 
     private final byte[] bytes;
@@ -118,7 +119,7 @@ public final class MixedNames {
             }
         }
         for (int at = dollar; at >= 0 && at + 7 < name.length(); at = name.indexOf('$', at + 1)) {
-            if (name.charAt(at + 7) == '$' && Character.isDigit(name.charAt(at + 4))) {
+            if (MixinUid.isAt(name, at + 1)) {
                 return HANDLER.matcher(name).replaceAll("\\$___$1\\$");
             }
         }

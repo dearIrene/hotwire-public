@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.classfile.MixinUid;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.ConstantCallSite;
 import java.lang.invoke.MethodHandle;
@@ -143,15 +144,8 @@ final class SidecarCallSites {
 
     static @Nullable String stripNumber(String name) {
         int first = name.indexOf('$');
-        int end = first + 7;
-        if (first <= 0 || name.length() <= end || name.charAt(end) != '$') {
+        if (first <= 0 || !MixinUid.isAt(name, first + 1)) {
             return null;
-        }
-        for (int at = first + 1; at < end; at++) {
-            char one = name.charAt(at);
-            if (at < first + 4 ? !Character.isLetter(one) : !Character.isDigit(one)) {
-                return null;
-            }
         }
         return name.substring(0, first + 1) + name.substring(first + 4);
     }

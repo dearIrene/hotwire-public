@@ -1,5 +1,6 @@
 package dev.moon.hotwire.report;
 
+import dev.moon.hotwire.classfile.MixinUid;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -138,12 +139,10 @@ public record StartCause(String thrown, @Nullable String mod, boolean hotwire, L
         return method.lastIndexOf('.') > 0 ? method : null;
     }
 
-    private static @Nullable String findHandlerMod(String name) {
+    static @Nullable String findHandlerMod(String name) {
         String[] parts = name.split("[$]", -1);
         for (int at = 1; at + 2 < parts.length; at++) {
-            String hash = parts[at];
-            if (hash.length() == 6 && Character.isLetter(hash.charAt(0)) && Character.isDigit(hash.charAt(5))
-                    && !parts[at + 1].isEmpty()) {
+            if (MixinUid.isAt(parts[at] + "$", 0) && !parts[at + 1].isEmpty()) {
                 return parts[at + 1];
             }
         }
