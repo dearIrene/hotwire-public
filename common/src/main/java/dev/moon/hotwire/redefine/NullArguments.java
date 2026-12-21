@@ -141,9 +141,10 @@ final class NullArguments {
         @Override
         public PushKind naryOperation(AbstractInsnNode insn, List<? extends PushKind> values) {
             int opcode = insn.getOpcode();
-            int size = opcode == Opcodes.MULTIANEWARRAY ? 1
-                    : opcode == Opcodes.INVOKEDYNAMIC ? Type.getReturnType(((InvokeDynamicInsnNode) insn).desc).getSize()
-                    : Type.getReturnType(((MethodInsnNode) insn).desc).getSize();
+            String desc = opcode == Opcodes.MULTIANEWARRAY ? "()V"
+                    : opcode == Opcodes.INVOKEDYNAMIC ? ((InvokeDynamicInsnNode) insn).desc
+                    : ((MethodInsnNode) insn).desc;
+            int size = opcode == Opcodes.MULTIANEWARRAY ? 1 : Type.getReturnType(desc).getSize();
             return PushKind.of(PushKind.OTHER, size);
         }
 
