@@ -55,6 +55,9 @@ public final class DueCoroutines {
 
     @SuppressWarnings("ReferenceEquality")
     public static @Nullable Object addDue(String mod, Object continuation, @Nullable Object result) {
+        if (!Tripwire.isWatched(mod)) {
+            return null;
+        }
         if (!Tripwire.canWaitForOn(mod)) {
             tell(mod, "runs: " + Thread.currentThread().getName() + " cannot wait for its on", continuation);
             return null;
