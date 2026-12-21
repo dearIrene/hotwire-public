@@ -114,9 +114,23 @@ public final class ClassSplit {
         });
 
         Set<String> runningBodiless = new HashSet<>();
+        Set<String> runningNative = new HashSet<>();
         for (MethodNode method : running.methods) {
             if ((method.access & Opcodes.ACC_ABSTRACT) != 0) {
                 runningBodiless.add(method.name + method.desc);
+            }
+            if ((method.access & Opcodes.ACC_NATIVE) != 0) {
+                runningNative.add(method.name + method.desc);
+            }
+        }
+
+        for (MethodNode method : mixed.methods) {
+            String key = method.name + method.desc;
+            boolean isNative = (method.access & Opcodes.ACC_NATIVE) != 0;
+            if (runningMethods.contains(key) && runningNative.contains(key) != isNative) {
+                throw new SplitException(running.name.replace('/', '.') + "." + method.name + (isNative
+                        ? " runs a mod's code in place of its native code, which comes back only as the game starts"
+                        : " is native, and a mod's code takes its place only as the game starts"), true);
             }
         }
         Set<String> gainedConstructors = new HashSet<>(Linker.getAddedConstructors());
