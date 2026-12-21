@@ -10,6 +10,7 @@ import dev.moon.hotwire.ui.widgets.Line;
 import dev.moon.hotwire.ui.widgets.Palette;
 import dev.moon.hotwire.ui.widgets.Part;
 import dev.moon.hotwire.ui.widgets.Push;
+import dev.moon.hotwire.ui.widgets.Scroll;
 import dev.moon.hotwire.ui.widgets.Text;
 import dev.moon.hotwire.ui.widgets.TextField;
 import java.util.ArrayList;
@@ -53,6 +54,7 @@ public final class CachePage {
     private final Limit storeLimit;
     private final Section switches;
     private final Section store;
+    private final Scroll scroll;
 
     private @Nullable String asked;
     private long askedAt;
@@ -77,10 +79,18 @@ public final class CachePage {
                 Kit.cells(this::findPart), this.estimate).gap(8);
         this.switches = new Section(false, Lang.get("hotwire.cache.manage_title"), this.switchLimit);
         this.store = new Section(true, Lang.get("hotwire.cache.store_title"), this.storeLimit);
+        this.scroll = Kit.scroll(Kit.column(this.fillSection, this.switches.part, this.store.part).gap(18)).runOn();
 
         this.part = Kit.column(Kit.text(Lang.get("hotwire.cache.title")).big(),
-                Kit.scroll(Kit.column(this.fillSection, this.switches.part, this.store.part).gap(18)).runOn()
-                        .grow(1)).pad(12, 10).gap(8);
+                this.scroll.grow(1)).pad(12, 10).gap(8);
+    }
+
+    public float getScrolled() {
+        return this.scroll.getScrolled();
+    }
+
+    public void resumeAt(float at) {
+        this.scroll.scrollTo(at);
     }
 
     private static int findMegabytes(@Nullable CacheFill fill) {

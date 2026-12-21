@@ -78,7 +78,11 @@ public final class Scroll extends Part {
         this.glide.set(Float.MAX_VALUE);
     }
 
-    public void scrollTo(int scrolled) {
+    public float getScrolled() {
+        return this.glide.get();
+    }
+
+    public void scrollTo(float scrolled) {
         this.glide.set(scrolled);
         this.shown.snap(scrolled);
     }

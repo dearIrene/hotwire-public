@@ -109,6 +109,8 @@ public final class StorePage {
     private static final int MORE_WITHIN = 200;
     private final Rows<StoreModel.Card> rows;
 
+    private float resume = -1;
+
     private final Rows<GridRow> grid;
     private final HoverMark rowsMark;
     private final HoverMark gridMark;
@@ -485,6 +487,11 @@ public final class StorePage {
         this.detail.part.setSize(whole ? Math.max(StoreDetail.WIDTH, wide) : StoreDetail.WIDTH);
         this.main.show(!whole);
         List<StoreModel.Card> cards = this.model.getCards();
+        if (this.resume > 0) {
+            this.rows.resumeAt(this.resume);
+            this.grid.resumeAt(this.resume);
+            this.resume = -1;
+        }
         if (cards != this.shown) {
             this.shown = cards;
             this.rows.set(cards);
@@ -1069,5 +1076,13 @@ public final class StorePage {
                 inner.lay(canvas, this.getX(), this.getY(), this.getWidth(), this.getHeight());
             }
         }
+    }
+
+    public float getScrolled() {
+        return (this.model.isGrid() ? this.grid : this.rows).getScrolled();
+    }
+
+    public void resumeAt(float at) {
+        this.resume = at;
     }
 }

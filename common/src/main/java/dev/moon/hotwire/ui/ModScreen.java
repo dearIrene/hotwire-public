@@ -63,9 +63,11 @@ import dev.moon.hotwire.update.UrgentUpdate;
 import java.nio.file.Path;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
@@ -142,6 +144,8 @@ public final class ModScreen implements JarHost {
     private final Deck storeArea;
     private Push addLocal = Kit.push("", () -> { });
     private @Nullable StorePage store;
+
+    private float storeResume;
     private int pendingCount;
     private List<UpdateOffer> foundOffers = List.of();
     private boolean offersChecked;
@@ -404,6 +408,9 @@ public final class ModScreen implements JarHost {
             shop = new StorePage(model, store, icons, loader, gameVersion, this.root, this::leave,
                     this.addLocal, this::showMessage);
             shop.whenColumnsPicked(this.game::setModsInColumns);
+            if (this.storeResume > 0) {
+                shop.resumeAt(this.storeResume);
+            }
             this.store = shop;
             this.storeSlot.clear().with(shop.part);
             this.root.getModal().add(shop.few).setBounds(0, 0, this.width, this.height);
@@ -826,15 +833,26 @@ public final class ModScreen implements JarHost {
         this.turnTo(SETTINGS, 3);
     }
 
-    public record Place(int tab, float scrolled) {
+    public record Place(int tab, float scrolled, String search, Map<Integer, Float> pages) {
     }
 
     public Place findPlace() {
-        return new Place(this.rail.getChosen(), this.mods.getScrolled());
+        Map<Integer, Float> pages = new HashMap<>();
+        pages.put(HISTORY, this.pending.getScrolled());
+        pages.put(CACHE, this.cache.getScrolled());
+        pages.put(SETTINGS, this.settings.getScrolled());
+        StorePage shop = this.store;
+        pages.put(STORE, shop != null ? shop.getScrolled() : this.storeResume);
+        return new Place(this.rail.getChosen(), this.mods.getScrolled(), this.mods.findTyped(), Map.copyOf(pages));
     }
 
     public void resumeFrom(Place last) {
         this.mods.resumeAt(last.scrolled());
+        this.mods.resumeSearch(last.search());
+        this.pending.resumeAt(last.pages().getOrDefault(HISTORY, 0f));
+        this.cache.resumeAt(last.pages().getOrDefault(CACHE, 0f));
+        this.settings.resumeAt(last.pages().getOrDefault(SETTINGS, 0f));
+        this.storeResume = last.pages().getOrDefault(STORE, 0f);
         if (last.tab() != MODS && last.tab() != SEARCH && last.tab() != PLAYERS) {
             this.resumeTab = last.tab();
         }

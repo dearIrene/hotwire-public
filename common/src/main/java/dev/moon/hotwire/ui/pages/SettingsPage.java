@@ -134,4 +134,12 @@ public final class SettingsPage {
             case GOOD -> Palette.GOOD;
         };
     }
+
+    public float getScrolled() {
+        return this.scroll.getScrolled();
+    }
+
+    public void resumeAt(float at) {
+        this.scroll.scrollTo(at);
+    }
 }

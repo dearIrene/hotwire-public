@@ -972,6 +972,18 @@ public final class ModsPage implements ProfileMenu.Screen {
         this.grid.resumeAt(at);
     }
 
+    public String findTyped() {
+        String typed = this.search.getText();
+        return typed.equals(this.found) ? "" : typed;
+    }
+
+    public void resumeSearch(String typed) {
+        if (!typed.isEmpty()) {
+            this.search.setText(typed);
+            this.onSearched(typed);
+        }
+    }
+
     public void dropFound() {
         if (this.found != null && this.found.equals(this.search.getText())) {
             this.search.setText("");

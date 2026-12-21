@@ -155,4 +155,12 @@ public final class PendingPage {
             case PendingChange.Revertable back -> Lang.get("hotwire.pending.revertable", back.oldVersion());
         };
     }
+
+    public float getScrolled() {
+        return this.scroll.getScrolled();
+    }
+
+    public void resumeAt(float at) {
+        this.scroll.scrollTo(at);
+    }
 }
