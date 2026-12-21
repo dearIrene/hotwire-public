@@ -2,16 +2,13 @@ package dev.moon.hotwire.update;
 
 import dev.moon.hotwire.concurrent.Parallel;
 import dev.moon.hotwire.engine.ModPolicy;
-import dev.moon.hotwire.jar.ModJarReader;
 import dev.moon.hotwire.jar.ModManifest;
-import dev.moon.hotwire.jar.ZipBudget;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.switching.ModMixins;
 import dev.moon.hotwire.switching.Progress;
 import dev.moon.hotwire.switching.SwitchTimes;
 import dev.moon.hotwire.ui.Lang;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,8 +23,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -290,17 +285,15 @@ final class UpdateBatch {
     }
 
     private static void addChangedTargets(Path jar, UpdatePlan plan, Set<String> into) {
-        try (ZipFile zip = new ZipFile(jar.toFile())) {
-            ZipBudget budget = new ZipBudget();
-            for (UpdatePlan.ClassAction action : plan.actions()) {
-                ZipEntry entry = zip.getEntry(action.className() + ".class");
-                if (entry != null) {
-                    try (InputStream in = zip.getInputStream(entry)) {
-                        into.addAll(ModJarReader.readMixinTargets(budget.read(in)));
-                    }
+        Set<String> changed = new HashSet<>();
+        plan.actions().forEach(action -> changed.add(action.className()));
+        try {
+            for (JarRelocation.MixinFile mixin : JarRelocation.readMixinClasses(jar, (id, version) -> false)) {
+                if (changed.contains(mixin.name())) {
+                    into.addAll(mixin.targets());
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             LOGGER.info("[Hotwire] {} could not be read through: {}", jar.getFileName(), e.toString());
         }
     }

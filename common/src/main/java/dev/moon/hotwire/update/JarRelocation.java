@@ -6,10 +6,13 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.classfile.Refmap;
 import dev.moon.hotwire.concurrent.Parallel;
 import dev.moon.hotwire.jar.JarNames;
 import dev.moon.hotwire.jar.ZipBudget;
 import dev.moon.hotwire.jar.ZipBytes;
+import dev.moon.hotwire.mixin_copy.ConfigTrim;
+import dev.moon.hotwire.mixin_copy.MixinClassInfo;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -167,27 +170,35 @@ public final class JarRelocation {
         }
     }
 
-    public static List<byte[]> readMixinClasses(Path jar, BiPredicate<String, String> takesCarried) throws IOException {
-        List<byte[]> classes = new ArrayList<>();
+    @SuppressWarnings("ArrayRecordComponent")
+    public record MixinFile(String name, byte[] bytes, Set<String> targets) {
+    }
+
+    public static List<MixinFile> readMixinClasses(Path jar, BiPredicate<String, String> takesCarried)
+            throws IOException {
+        List<MixinFile> classes = new ArrayList<>();
         collectMixinClasses(readAll(jar), takesCarried, classes);
         return classes;
     }
 
     private static void collectMixinClasses(Map<String, byte[]> entries, BiPredicate<String, String> takes,
-            List<byte[]> into) throws IOException {
-        Set<String> packages = new HashSet<>();
+            List<MixinFile> into) throws IOException {
+        Map<String, Refmap> packages = new HashMap<>();
         for (String config : findConfigsNamed(entries)) {
             byte[] json = entries.get(config);
             if (json != null && isMixinConfig(json)) {
                 JsonElement parsed = JsonParser.parseString(new String(json, StandardCharsets.UTF_8));
-                packages.add(parsed.getAsJsonObject().get("package").getAsString().replace('.', '/') + "/");
+                String refmap = ConfigTrim.readRefmapOf(json);
+                packages.putIfAbsent(parsed.getAsJsonObject().get("package").getAsString().replace('.', '/') + "/",
+                        new Refmap(refmap == null ? null : entries.get(refmap)));
             }
         }
-        for (String name : entries.keySet()) {
-            if (name.endsWith(CLASS_SUFFIX) && packages.stream().anyMatch(name::startsWith)) {
-                into.add(entries.get(name));
+        packages.forEach((in, refmap) -> entries.forEach((file, bytes) -> {
+            if (file.startsWith(in) && file.endsWith(CLASS_SUFFIX)) {
+                String name = file.substring(0, file.length() - CLASS_SUFFIX.length());
+                into.add(new MixinFile(name, bytes, MixinClassInfo.read(bytes).getTargets(name, refmap)));
             }
-        }
+        }));
         for (Map<String, byte[]> nested : findGoingAlong(entries, takes).values()) {
             collectMixinClasses(nested, takes, into);
         }

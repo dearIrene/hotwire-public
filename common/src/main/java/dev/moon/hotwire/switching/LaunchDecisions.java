@@ -1,6 +1,7 @@
 package dev.moon.hotwire.switching;
 
 import com.google.gson.JsonParseException;
+import dev.moon.hotwire.classfile.Refmap;
 import dev.moon.hotwire.jar.PluginShape;
 import dev.moon.hotwire.mixin_copy.ConfigTrim;
 import dev.moon.hotwire.redefine.ClassRebuilder;
@@ -44,6 +45,7 @@ final class LaunchDecisions {
     private final Map<String, Set<String>> unlisted = new ConcurrentHashMap<>();
 
     private final Map<String, String> packages = new ConcurrentHashMap<>();
+    private final Map<String, Refmap> refmaps = new ConcurrentHashMap<>();
 
     record Result(List<String> names, Map<String, byte[]> configs, Set<String> askedAgain) {
         boolean isAskedAgain(String mixin) {
@@ -74,6 +76,7 @@ final class LaunchDecisions {
         this.firstOnly.clear();
         this.unlisted.clear();
         this.packages.clear();
+        this.refmaps.clear();
     }
 
     private byte @Nullable [] readClass(String internalName) {
@@ -181,10 +184,14 @@ final class LaunchDecisions {
             Set<String> answers = answeredBy.get(config);
             Set<String> decided = answers != null ? answers : applied;
             String plugin = ConfigTrim.readPluginOf(bytes);
+            String refmapName = ConfigTrim.readRefmapOf(bytes);
+            byte[] map = refmapName == null ? null : this.findBytes(refmapName);
+            Refmap refmap = this.refmaps.computeIfAbsent(config, key -> new Refmap(map));
             Set<String> given = answers != null || plugin == null ? Set.of()
-                    : this.choice.chooseUnlisted(this.findUnlisted(config, bytes, elsewhere), appliedByClass);
+                    : this.choice.chooseUnlisted(this.findUnlisted(config, bytes, elsewhere), appliedByClass, refmap);
             UnaryOperator<Set<String>> chosen = answers != null ? listed -> findAnswered(listed, answers)
-                    : listed -> withGiven(this.choice.choose(listed, appliedByClass, applied, plugin != null), given);
+                    : listed -> withGiven(this.choice.choose(listed, appliedByClass, applied, plugin != null, refmap),
+                            given);
             UnaryOperator<Set<String>> choose = listed -> withGiven(this.withChildren(chosen.apply(listed), listed,
                     listings.keySet()), parents.isEmpty() ? parents : findAnswered(listed, parents));
             boolean live = plugin != null && this.isRunLive(config, plugin);
@@ -195,10 +202,8 @@ final class LaunchDecisions {
                         name -> !ownerOff && this.isPluginRetained(name, bytes, own, decided, elsewhere, asked, live),
                         name -> live));
                 repeated++;
-                String refmap = ConfigTrim.readRefmapOf(bytes);
-                byte[] map = refmap == null ? null : this.findBytes(refmap);
                 if (map != null) {
-                    trimmed.put(refmap, map);
+                    trimmed.put(refmapName, map);
                 }
             } catch (JsonParseException | IllegalStateException e) {
                 throw new RebuildException("the mixin config " + config + " is not readable JSON", e);

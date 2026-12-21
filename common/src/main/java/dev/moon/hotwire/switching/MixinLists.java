@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import dev.moon.hotwire.classfile.Refmap;
 import dev.moon.hotwire.mixin_copy.MixinClassInfo;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -125,7 +126,7 @@ final class MixinLists {
                 return;
             }
             try {
-                targets.addAll(MixinClassInfo.read(bytes).targets());
+                targets.addAll(MixinClassInfo.read(bytes).getTargets(name, Refmap.NONE));
             } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException unreadable) {
                 LOGGER.warn("[Hotwire] the new {} is not a readable class, so its targets stay as they are", name);
             }

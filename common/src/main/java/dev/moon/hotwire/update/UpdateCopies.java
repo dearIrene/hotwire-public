@@ -8,7 +8,6 @@ import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.JarNames;
 import dev.moon.hotwire.jar.ModManifest;
-import dev.moon.hotwire.mixin_copy.MixinClassInfo;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.switching.SwitchTimes;
 import java.io.IOException;
@@ -573,10 +572,9 @@ public final class UpdateCopies {
             return null;
         }
         try {
-            for (byte[] bytes : JarRelocation.readMixinClasses(jar, this::takesCarried)) {
-                Set<String> targets = MixinClassInfo.read(bytes).targets();
-                if (!targets.isEmpty() && hasDefaultMethod(bytes)) {
-                    for (String target : targets) {
+            for (JarRelocation.MixinFile mixin : JarRelocation.readMixinClasses(jar, this::takesCarried)) {
+                if (!mixin.targets().isEmpty() && hasDefaultMethod(mixin.bytes())) {
+                    for (String target : mixin.targets()) {
                         Class<?> loaded = this.engine.getClasses().findLoaded(target);
                         if (loaded != null && loaded.isInterface()) {
                             return target;
@@ -596,11 +594,11 @@ public final class UpdateCopies {
             return null;
         }
         try (ZipFile own = new ZipFile(jar.toFile())) {
-            for (byte[] bytes : JarRelocation.readMixinClasses(jar, this::takesCarried)) {
-                for (String target : MixinClassInfo.read(bytes).targets()) {
+            for (JarRelocation.MixinFile mixin : JarRelocation.readMixinClasses(jar, this::takesCarried)) {
+                for (String target : mixin.targets()) {
                     Class<?> loaded = this.engine.getClasses().findLoaded(target);
                     String field = loaded == null || loaded.isInterface() ? null
-                            : findSharedField(bytes, type -> own.getEntry(type + ".class") != null);
+                            : findSharedField(mixin.bytes(), type -> own.getEntry(type + ".class") != null);
                     if (field != null) {
                         return target + "." + field;
                     }

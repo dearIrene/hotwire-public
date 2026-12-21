@@ -14,7 +14,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -25,10 +24,6 @@ public final class ModJarReader {
     static final int MAX_DEPTH = 8;
 
     private ModJarReader() {
-    }
-
-    public static Set<String> readMixinTargets(byte[] bytes) {
-        return PatchScanner.readTargets(bytes);
     }
 
     public static ModJar read(Path jar) throws ModJarException {

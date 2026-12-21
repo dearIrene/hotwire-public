@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.classfile.Refmap;
 import dev.moon.hotwire.jar.ModManifest.MixinConfigRef;
 import java.io.IOException;
 import java.io.InputStream;
@@ -97,7 +98,7 @@ final class PatchScanner {
             }
             Set<String> configTargets = byConfig.computeIfAbsent(ref.config(), name -> new TreeSet<>());
             List<String> listed = readMixinClasses(config);
-            Refmap refmap = Refmap.of(config, reader);
+            Refmap refmap = readRefmap(config, reader);
             boolean required = isRequired(config);
             for (String mixin : listed) {
                 byte[] bytes = reader.read(mixin + ".class");
@@ -394,7 +395,7 @@ final class PatchScanner {
                         });
                     }
                 }
-                Refmap refmap = Refmap.of(config, reader);
+                Refmap refmap = readRefmap(config, reader);
                 Map<String, Set<String>> targets = new LinkedHashMap<>();
                 for (String name : names) {
                     byte[] bytes = name.startsWith(prefix) && name.endsWith(".class") ? reader.read(name) : null;
@@ -435,6 +436,12 @@ final class PatchScanner {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    private static Refmap readRefmap(byte[] config, ModJarReader.EntryReader reader) throws IOException {
+        JsonObject root = parseObject(config);
+        return root != null && isText(root.get("refmap")) ? new Refmap(reader.read(root.get("refmap").getAsString()))
+                : Refmap.NONE;
     }
 
     private static @Nullable String readPlugin(byte[] config) {
@@ -479,10 +486,6 @@ final class PatchScanner {
 
     private record Mixin(Set<String> targets, boolean hook, boolean callbacksOnly, boolean fieldsSetUp,
             boolean staticsSetUp, Set<String> overwrites, boolean addsOnly) {
-    }
-
-    static Set<String> readTargets(byte[] bytes) {
-        return read(bytes, "", Refmap.NONE).targets();
     }
 
     private static Mixin read(byte[] bytes, String mixin, Refmap refmap) {

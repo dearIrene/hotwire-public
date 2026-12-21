@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import dev.moon.hotwire.cache.CacheKey;
 import dev.moon.hotwire.cache.CacheStore;
 import dev.moon.hotwire.classfile.ClassHeader;
+import dev.moon.hotwire.classfile.Refmap;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.mixin_copy.ConfigTrim;
 import dev.moon.hotwire.mixin_copy.MixinClassInfo;
@@ -64,7 +65,7 @@ final class MixedCache {
     private static final Comparator<AimedMixin> AIMED_ORDER = Comparator.comparingInt(AimedMixin::config)
             .thenComparingInt(AimedMixin::place);
 
-    record Config(String name, CacheKey settings, Set<String> mixins, boolean plugin) {
+    record Config(String name, CacheKey settings, Set<String> mixins, boolean plugin, Refmap refmap) {
     }
 
     record Aims(long hash, Set<String> targets) {
@@ -112,7 +113,7 @@ final class MixedCache {
         this.packs = new ClassPacks(store);
     }
 
-    private static final String KEYS = "mixed class 13";
+    private static final String KEYS = "mixed class 14";
 
     private static final @Nullable String KEY_DUMP = Flags.CACHE_KEY_DUMP;
     private final AtomicLong missedNoEntry = new AtomicLong();
@@ -658,7 +659,7 @@ final class MixedCache {
         for (int at = 0; at < configs.size(); at++) {
             int place = 0;
             for (String mixin : configs.get(at).mixins()) {
-                Set<String> aims = this.findAims(mixin);
+                Set<String> aims = this.findAims(mixin, configs.get(at));
                 if (aims == null) {
                     return null;
                 }
@@ -689,21 +690,21 @@ final class MixedCache {
             CacheKey settings = CacheKey.of("config 1").add(name).add(root.toString())
                     .add(refmap == null ? new byte[0] : refmap).build();
             return new MixedCache.Config(name, settings, mixins, text.contains(MixedCache.LIVE)
-                    || text.contains(MixedCache.PLUGIN));
+                    || text.contains(MixedCache.PLUGIN), new Refmap(refmap));
         });
     }
 
-    @Nullable Set<String> findAims(String mixin) {
+    @Nullable Set<String> findAims(String mixin, MixedCache.Config config) {
         byte[] bytes = this.copy.findReadable(mixin);
         if (bytes == null) {
             return null;
         }
-        long hash = this.hashOf(mixin, bytes);
+        long hash = this.hashOf(mixin, bytes) * 31 + config.settings().high();
         MixedCache.Aims known = this.aims.get(mixin);
         if (known != null && known.hash() == hash) {
             return known.targets();
         }
-        Set<String> read = MixinClassInfo.read(bytes).targets();
+        Set<String> read = MixinClassInfo.read(bytes).getTargets(mixin, config.refmap());
         this.aims.put(mixin, new MixedCache.Aims(hash, read));
         return read;
     }

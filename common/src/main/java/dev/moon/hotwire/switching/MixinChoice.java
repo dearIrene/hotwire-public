@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import dev.moon.hotwire.classfile.Refmap;
 import dev.moon.hotwire.mixin_copy.MixinClassInfo;
 import java.util.ArrayDeque;
 import java.util.Collections;
@@ -41,7 +42,7 @@ final class MixinChoice {
     }
 
     Set<String> choose(Set<String> listed, Map<String, Set<String>> appliedByClass, Set<String> carried,
-            boolean declinable) {
+            boolean declinable, Refmap refmap) {
         Set<String> chosen = new HashSet<>();
         Map<String, MixinClassInfo> catalog = new HashMap<>();
         Map<String, MixinClassInfo> aside = new HashMap<>();
@@ -63,7 +64,7 @@ final class MixinChoice {
             }
             catalog.put(mixin, read);
             boolean elsewhere = true;
-            for (String target : read.targets()) {
+            for (String target : read.getTargets(mixin.replace('.', '/'), refmap)) {
                 Set<String> onClass = appliedByClass.get(target);
                 if (onClass != null) {
                     elsewhere = false;
@@ -99,14 +100,14 @@ final class MixinChoice {
         return chosen;
     }
 
-    Set<String> chooseUnlisted(Set<String> candidates, Map<String, Set<String>> appliedByClass) {
+    Set<String> chooseUnlisted(Set<String> candidates, Map<String, Set<String>> appliedByClass, Refmap refmap) {
         Set<String> chosen = new HashSet<>();
         for (String mixin : candidates) {
             MixinClassInfo read = this.findMixinInfo(mixin);
             if (read == null) {
                 continue;
             }
-            for (String target : read.targets()) {
+            for (String target : read.getTargets(mixin.replace('.', '/'), refmap)) {
                 Set<String> onClass = appliedByClass.get(target);
                 if (onClass != null && (onClass.contains(mixin) || this.isByInterface(mixin, read, onClass))) {
                     chosen.add(mixin);
@@ -179,8 +180,8 @@ final class MixinChoice {
     }
 
     private static MixinClassInfo interned(MixinClassInfo info) {
-        return new MixinClassInfo(interned(info.targets()), interned(info.interfaces()), info.superName().intern(),
-                info.isInterface());
+        return new MixinClassInfo(interned(info.types()), interned(info.written()), interned(info.interfaces()),
+                info.superName().intern(), info.isInterface());
     }
 
     private static Set<String> interned(Set<String> names) {
