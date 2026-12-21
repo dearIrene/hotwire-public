@@ -318,7 +318,9 @@ public final class ClassSplit {
                 if (HandlerFallbacks.isLost(shape.name, merged, mixedMixins, leftMods)
                         && (shape.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) == 0
                         && !shape.name.equals("<clinit>")) {
-                    lost.add(shape.name);
+                    if (merged != null || leftMods.isEmpty()) {
+                        lost.add(shape.name);
+                    }
                     shape.accept(new CodeOnly(body));
                     bodies.add(body);
                     continue;
