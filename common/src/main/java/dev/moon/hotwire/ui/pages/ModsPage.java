@@ -464,7 +464,8 @@ public final class ModsPage implements ProfileMenu.Screen {
         }
 
         int gap = this.small ? 2 : 3;
-        Part picture = Kit.picture(() -> this.game.findIcon(id), mod.name(), this.small ? IconPixels.SMALL_LIST_BOX : IconPixels.LIST_BOX);
+        Part picture = Kit.picture(() -> this.game.findIcon(id), mod.name(),
+                this.small ? IconPixels.SMALL_LIST_BOX : IconPixels.LIST_BOX);
         if (!mod.on()) {
             picture.setAlpha(OFF_ICON);
         }

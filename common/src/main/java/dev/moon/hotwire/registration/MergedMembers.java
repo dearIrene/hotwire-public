@@ -63,7 +63,8 @@ public final class MergedMembers {
                 if (!this.names[at].equals(name)) {
                     continue;
                 }
-                String owner = this.marks[at].isEmpty() ? null : Linker.findMixinOwner(this.marks[at].replace('.', '/'));
+                String owner = this.marks[at].isEmpty() ? null
+                        : Linker.findMixinOwner(this.marks[at].replace('.', '/'));
                 if (owner == null || (mod != null && !mod.equals(owner))) {
                     return null;
                 }

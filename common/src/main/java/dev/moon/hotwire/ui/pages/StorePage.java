@@ -227,8 +227,9 @@ public final class StorePage {
         return category.isEmpty() ? List.of() : List.of(category.split(",", -1));
     }
 
-    private record FiltersState(ModrinthClient.Kind kind, String category, List<String> hidden, ModrinthClient.Side side,
-            ModrinthClient.Order order, String loader, String version, boolean hidingInstalled, List<String> releases) {
+    private record FiltersState(ModrinthClient.Kind kind, String category, List<String> hidden,
+            ModrinthClient.Side side, ModrinthClient.Order order, String loader, String version,
+            boolean hidingInstalled, List<String> releases) {
     }
 
     private FiltersState findFiltersState() {

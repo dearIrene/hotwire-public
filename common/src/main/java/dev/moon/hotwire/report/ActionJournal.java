@@ -322,7 +322,8 @@ public final class ActionJournal {
             return why == null ? "" : cut(why);
         }
         if (result instanceof ModSwitcher.Result.Refused refused) {
-            return cut(refused.plan().refusals().stream().map(refusal -> ReportWriter.describeRefusal(refusal, id -> id))
+            return cut(refused.plan().refusals().stream()
+                    .map(refusal -> ReportWriter.describeRefusal(refusal, id -> id))
                     .collect(Collectors.joining("; ")));
         }
         if (!(result instanceof ModSwitcher.Result.Done done)) {
