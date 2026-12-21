@@ -1,12 +1,15 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.fabric.add.WorldReopen;
 import dev.moon.hotwire.fabric.version.Spellings;
 import java.util.List;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.resources.ReloadInstance;
+import net.minecraft.server.packs.resources.SimpleReloadInstance;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +34,26 @@ public final class BackgroundReload {
 
     public boolean isBusy() {
         return this.running != null || this.due != null;
+    }
+
+    private static final String RELOAD_TASKS = SimpleReloadInstance.class.getName();
+
+    public boolean dropAllButItsTasks(Minecraft game, Queue<Runnable> queue) {
+        ReloadRun now = this.running;
+        if (now == null || now.reload().isDone()) {
+            return false;
+        }
+        if (WorldReopen.isLeaving()) {
+            this.finishBeforeTasksDrop(game);
+            return false;
+        }
+        int all = queue.size();
+        List<String> gone = queue.stream().map(task -> task.getClass().getName())
+                .filter(name -> !name.startsWith(RELOAD_TASKS)).distinct().limit(8).toList();
+        queue.removeIf(task -> !task.getClass().getName().startsWith(RELOAD_TASKS));
+        LOGGER.info("[Hotwire] the world closes with a reload under way: {} of its tasks are kept, {} others go {}",
+                queue.size(), all - queue.size(), gone);
+        return true;
     }
 
     public void finishBeforeTasksDrop(Minecraft game) {

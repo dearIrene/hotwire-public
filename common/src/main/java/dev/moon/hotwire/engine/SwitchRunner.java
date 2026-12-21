@@ -652,11 +652,15 @@ public final class SwitchRunner {
                     new Report.OffCheck.NotRun(), List.of());
         }
 
-        this.reloads.awaitIdle();
         if (!wired.isEmpty()) {
+            this.reloads.awaitIdle();
             this.tripwire.armEarly(wired, this.switcher.findPatchedBy(wired));
         }
         SwitchTimes.mark("plan");
+
+        if (!plan.isRefused() && wired.isEmpty()) {
+            return this.checkAndReport(this.switcher.turnOff(ids));
+        }
         if (!plan.isRefused()) {
             this.switcher.showBegun(plan, Lang.get("hotwire.progress.preparing"));
 
@@ -828,7 +832,7 @@ public final class SwitchRunner {
             this.switcher.showBegun(asked, Lang.get("hotwire.progress.preparing"));
         }
 
-        if (asked.isRefused() || !this.switcher.isOnForReopen(asked.order())) {
+        if (asked.isRefused() || (!asked.order().isEmpty() && !this.switcher.isOnForReopen(asked.order()))) {
             this.reloads.awaitIdle();
         }
         SwitchTimes.mark("off's reload ended");
@@ -997,7 +1001,8 @@ public final class SwitchRunner {
     CheckedResult checkAndReport(ModSwitcher.Result result) {
         Report.OffCheck check = new Report.OffCheck.NotRun();
         boolean off = result.plan().direction() == SwitchPlan.Direction.OFF;
-        if (off && result instanceof ModSwitcher.Result.Done done) {
+
+        if (off && result instanceof ModSwitcher.Result.Done done && !done.plan().order().isEmpty()) {
             check = this.offChecker.check(done.plan().order(), done.applied());
             SwitchTimes.mark("off check");
         }

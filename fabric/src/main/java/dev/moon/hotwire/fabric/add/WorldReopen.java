@@ -81,6 +81,10 @@ public final class WorldReopen {
 
     private static volatile @Nullable QueueAtLeave queueAtLeave;
 
+    public static boolean isLeaving() {
+        return queueAtLeave != null;
+    }
+
     private static volatile @Nullable String halfStarted;
 
     private static volatile @Nullable Screen waitingMenu;

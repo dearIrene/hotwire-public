@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -123,7 +124,7 @@ public final class ReportWriter {
                     + ": " + retained.why().name().toLowerCase(Locale.ROOT).replace('_', ' '));
         }
         this.report.plan().refusals()
-                .forEach(refusal -> this.writeLine(1, "Refused: " + this.describeRefusal(refusal)));
+                .forEach(refusal -> this.writeLine(1, "Refused: " + describeRefusal(refusal, this.report::nameOf)));
     }
 
     private String describeReason(Reason reason) {
@@ -136,20 +137,20 @@ public final class ReportWriter {
         };
     }
 
-    private String describeRefusal(Refusal refusal) {
+    static String describeRefusal(Refusal refusal, UnaryOperator<String> nameOf) {
         return switch (refusal) {
             case Refusal.NotInstalled missing -> missing.mod() + " is not installed";
-            case Refusal.Protected retained -> this.report.nameOf(retained.mod()) + " is needed by the game";
-            case Refusal.ServerHeld server -> this.report.nameOf(server.mod())
+            case Refusal.Protected retained -> nameOf.apply(retained.mod()) + " is needed by the game";
+            case Refusal.ServerHeld server -> nameOf.apply(server.mod())
                     + " is not allowed by the server the game is on";
-            case Refusal.Staying staying -> this.report.nameOf(staying.mod())
+            case Refusal.Staying staying -> nameOf.apply(staying.mod())
                     + " patches the graphics backend the game runs, and stays until the game closes";
-            case Refusal.Breaks breaks -> this.report.nameOf(breaks.mod()) + " breaks "
-                    + this.report.nameOf(breaks.other());
-            case Refusal.MissingDependency missing -> this.report.nameOf(missing.mod()) + " needs "
+            case Refusal.Breaks breaks -> nameOf.apply(breaks.mod()) + " breaks "
+                    + nameOf.apply(breaks.other());
+            case Refusal.MissingDependency missing -> nameOf.apply(missing.mod()) + " needs "
                     + missing.dependency() + ", which is not installed";
-            case Refusal.OldDependency old -> this.report.nameOf(old.mod()) + " needs "
-                    + this.report.nameOf(old.dependency()) + " " + old.wanted() + ", and the game has " + old.present();
+            case Refusal.OldDependency old -> nameOf.apply(old.mod()) + " needs "
+                    + nameOf.apply(old.dependency()) + " " + old.wanted() + ", and the game has " + old.present();
         };
     }
 

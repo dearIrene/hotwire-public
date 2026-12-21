@@ -420,7 +420,7 @@ public final class ModSwitcher {
     }
 
     public Map<String, String> getRestartOnly() {
-        return Map.copyOf(this.restartOnly);
+        return Collections.unmodifiableMap(this.restartOnly);
     }
 
     private Set<String> findNamed(List<String> mods, Result result) {
@@ -885,6 +885,10 @@ public final class ModSwitcher {
 
     private Result run(SwitchPlan asked, Consumer<List<String>> theirs) {
         SwitchPlan plan = ServerRules.check(asked);
+
+        if (!plan.isRefused() && plan.order().isEmpty()) {
+            return new Result.Done(plan, new SwitchApplier.ApplyResult(List.of(), List.of(), List.of()), 0);
+        }
         if (!plan.isRefused()) {
             this.lifecycle.prepareSwitch(plan);
         }

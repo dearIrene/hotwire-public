@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.LongAdder;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -283,6 +284,12 @@ public final class ActionJournal {
         return action.name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 
+    private static final int REASON_LENGTH = 160;
+
+    private static String cut(String reason) {
+        return reason.length() <= REASON_LENGTH ? reason : reason.substring(0, REASON_LENGTH) + "...";
+    }
+
     private static String clean(String text) {
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
@@ -308,6 +315,15 @@ public final class ActionJournal {
         }
         if (result instanceof ModSwitcher.Result.Failed failed && failed.cause().isRestartOnly()) {
             return "restart";
+        }
+
+        if (result instanceof ModSwitcher.Result.Failed failed) {
+            String why = failed.cause().getMessage();
+            return why == null ? "" : cut(why);
+        }
+        if (result instanceof ModSwitcher.Result.Refused refused) {
+            return cut(refused.plan().refusals().stream().map(refusal -> ReportWriter.describeRefusal(refusal, id -> id))
+                    .collect(Collectors.joining("; ")));
         }
         if (!(result instanceof ModSwitcher.Result.Done done)) {
             return "";
