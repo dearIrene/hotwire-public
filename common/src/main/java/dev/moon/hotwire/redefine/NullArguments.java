@@ -20,16 +20,16 @@ import org.objectweb.asm.tree.analysis.Value;
 
 final class NullArguments {
     private final String owner;
-    private final Map<MethodNode, Frame<Pushed> @Nullable []> frames = new HashMap<>();
+    private final Map<MethodNode, Frame<PushKind> @Nullable []> frames = new HashMap<>();
 
     NullArguments(String owner) {
         this.owner = owner;
     }
 
     boolean isNull(MethodNode method, MethodInsnNode call, int argument) {
-        Frame<Pushed>[] all = this.frames.computeIfAbsent(method, this::findFrames);
+        Frame<PushKind>[] all = this.frames.computeIfAbsent(method, this::findFrames);
         int at = method.instructions.indexOf(call);
-        Frame<Pushed> frame = all == null || at < 0 || at >= all.length ? null : all[at];
+        Frame<PushKind> frame = all == null || at < 0 || at >= all.length ? null : all[at];
         if (frame == null) {
             return false;
         }
@@ -38,10 +38,10 @@ final class NullArguments {
         if (slot < 0 || slot >= frame.getStackSize()) {
             return false;
         }
-        return frame.getStack(slot).kind == Pushed.NULL;
+        return frame.getStack(slot).kind == PushKind.NULL;
     }
 
-    private Frame<Pushed> @Nullable [] findFrames(MethodNode method) {
+    private Frame<PushKind> @Nullable [] findFrames(MethodNode method) {
         boolean pushesNull = false;
         for (AbstractInsnNode insn : method.instructions) {
             pushesNull |= insn.getOpcode() == Opcodes.ACONST_NULL;
@@ -56,23 +56,23 @@ final class NullArguments {
         }
     }
 
-    static final class Pushed implements Value {
+    static final class PushKind implements Value {
         static final int NONE = 0;
         static final int NULL = 1;
         static final int OTHER = 2;
-        private static final Pushed[][] ALL = {
-            {new Pushed(NONE, 1), new Pushed(NULL, 1), new Pushed(OTHER, 1)},
-            {new Pushed(NONE, 2), new Pushed(NULL, 2), new Pushed(OTHER, 2)}};
+        private static final PushKind[][] ALL = {
+            {new PushKind(NONE, 1), new PushKind(NULL, 1), new PushKind(OTHER, 1)},
+            {new PushKind(NONE, 2), new PushKind(NULL, 2), new PushKind(OTHER, 2)}};
 
         final int kind;
         private final int size;
 
-        private Pushed(int kind, int size) {
+        private PushKind(int kind, int size) {
             this.kind = kind;
             this.size = size;
         }
 
-        static Pushed of(int kind, int size) {
+        static PushKind of(int kind, int size) {
             return ALL[size == 2 ? 1 : 0][kind];
         }
 
@@ -82,79 +82,81 @@ final class NullArguments {
         }
     }
 
-    static final class ByPush extends Interpreter<Pushed> implements Opcodes {
+    static final class ByPush extends Interpreter<PushKind> {
         ByPush() {
             super(Opcodes.ASM9);
         }
 
         @Override
-        public @Nullable Pushed newValue(@Nullable Type type) {
-            return Type.VOID_TYPE.equals(type) ? null : Pushed.of(Pushed.NONE, type == null ? 1 : type.getSize());
+        public @Nullable PushKind newValue(@Nullable Type type) {
+            return Type.VOID_TYPE.equals(type) ? null : PushKind.of(PushKind.NONE, type == null ? 1 : type.getSize());
         }
 
         @Override
-        public Pushed newOperation(AbstractInsnNode insn) {
+        public PushKind newOperation(AbstractInsnNode insn) {
             int size = switch (insn.getOpcode()) {
-                case LCONST_0, LCONST_1, DCONST_0, DCONST_1 -> 2;
-                case LDC -> {
+                case Opcodes.LCONST_0, Opcodes.LCONST_1, Opcodes.DCONST_0, Opcodes.DCONST_1 -> 2;
+                case Opcodes.LDC -> {
                     Object value = ((LdcInsnNode) insn).cst;
                     yield value instanceof Long || value instanceof Double ? 2 : 1;
                 }
-                case GETSTATIC -> Type.getType(((FieldInsnNode) insn).desc).getSize();
+                case Opcodes.GETSTATIC -> Type.getType(((FieldInsnNode) insn).desc).getSize();
                 default -> 1;
             };
-            return Pushed.of(insn.getOpcode() == ACONST_NULL ? Pushed.NULL : Pushed.OTHER, size);
+            return PushKind.of(insn.getOpcode() == Opcodes.ACONST_NULL ? PushKind.NULL : PushKind.OTHER, size);
         }
 
         @Override
-        public Pushed copyOperation(AbstractInsnNode insn, Pushed value) {
-            return Pushed.of(Pushed.OTHER, value.getSize());
+        public PushKind copyOperation(AbstractInsnNode insn, PushKind value) {
+            return PushKind.of(PushKind.OTHER, value.getSize());
         }
 
         @Override
-        public Pushed unaryOperation(AbstractInsnNode insn, Pushed value) {
+        public PushKind unaryOperation(AbstractInsnNode insn, PushKind value) {
             int size = switch (insn.getOpcode()) {
-                case LNEG, DNEG, I2L, I2D, L2D, F2L, F2D, D2L -> 2;
-                case GETFIELD -> Type.getType(((FieldInsnNode) insn).desc).getSize();
+                case Opcodes.LNEG, Opcodes.DNEG, Opcodes.I2L, Opcodes.I2D, Opcodes.L2D, Opcodes.F2L, Opcodes.F2D,
+                     Opcodes.D2L -> 2;
+                case Opcodes.GETFIELD -> Type.getType(((FieldInsnNode) insn).desc).getSize();
                 default -> 1;
             };
-            return Pushed.of(Pushed.OTHER, size);
+            return PushKind.of(PushKind.OTHER, size);
         }
 
         @Override
-        public Pushed binaryOperation(AbstractInsnNode insn, Pushed value1, Pushed value2) {
+        public PushKind binaryOperation(AbstractInsnNode insn, PushKind value1, PushKind value2) {
             int size = switch (insn.getOpcode()) {
-                case LALOAD, DALOAD, LADD, DADD, LSUB, DSUB, LMUL, DMUL, LDIV, DDIV, LREM, DREM, LSHL, LSHR, LUSHR,
-                     LAND, LOR, LXOR -> 2;
+                case Opcodes.LALOAD, Opcodes.DALOAD, Opcodes.LADD, Opcodes.DADD, Opcodes.LSUB, Opcodes.DSUB,
+                     Opcodes.LMUL, Opcodes.DMUL, Opcodes.LDIV, Opcodes.DDIV, Opcodes.LREM, Opcodes.DREM, Opcodes.LSHL,
+                     Opcodes.LSHR, Opcodes.LUSHR, Opcodes.LAND, Opcodes.LOR, Opcodes.LXOR -> 2;
                 default -> 1;
             };
-            return Pushed.of(Pushed.OTHER, size);
+            return PushKind.of(PushKind.OTHER, size);
         }
 
         @Override
-        public Pushed ternaryOperation(AbstractInsnNode insn, Pushed value1, Pushed value2, Pushed value3) {
-            return Pushed.of(Pushed.OTHER, 1);
+        public PushKind ternaryOperation(AbstractInsnNode insn, PushKind value1, PushKind value2, PushKind value3) {
+            return PushKind.of(PushKind.OTHER, 1);
         }
 
         @Override
-        public Pushed naryOperation(AbstractInsnNode insn, List<? extends Pushed> values) {
+        public PushKind naryOperation(AbstractInsnNode insn, List<? extends PushKind> values) {
             int opcode = insn.getOpcode();
-            int size = opcode == MULTIANEWARRAY ? 1
-                    : opcode == INVOKEDYNAMIC ? Type.getReturnType(((InvokeDynamicInsnNode) insn).desc).getSize()
+            int size = opcode == Opcodes.MULTIANEWARRAY ? 1
+                    : opcode == Opcodes.INVOKEDYNAMIC ? Type.getReturnType(((InvokeDynamicInsnNode) insn).desc).getSize()
                     : Type.getReturnType(((MethodInsnNode) insn).desc).getSize();
-            return Pushed.of(Pushed.OTHER, size);
+            return PushKind.of(PushKind.OTHER, size);
         }
 
         @Override
-        public void returnOperation(AbstractInsnNode insn, Pushed value, Pushed expected) {
+        public void returnOperation(AbstractInsnNode insn, PushKind value, PushKind expected) {
         }
 
         @Override
-        public Pushed merge(Pushed value1, Pushed value2) {
+        public PushKind merge(PushKind value1, PushKind value2) {
             int size = Math.min(value1.getSize(), value2.getSize());
-            int kind = value1.kind == Pushed.NONE ? value2.kind
-                    : value2.kind == Pushed.NONE || value1.kind == value2.kind ? value1.kind : Pushed.OTHER;
-            return Pushed.of(kind, size);
+            int kind = value1.kind == PushKind.NONE ? value2.kind
+                    : value2.kind == PushKind.NONE || value1.kind == value2.kind ? value1.kind : PushKind.OTHER;
+            return PushKind.of(kind, size);
         }
     }
 }
