@@ -945,7 +945,7 @@ public final class ModUpdater {
         Path folder = this.engine.findFolderJarOf(id);
         Path replaced = folder != null && Files.isRegularFile(folder) ? folder : running;
         this.engine.getQueue().add(new UpdateQueue.Entry(id, name, plan.runningVersion(),
-                plan.incomingVersion(), String.valueOf(replaced.getFileName()), FileHashes.findSha256(replaced),
+                plan.incomingVersion(), UpdateQueue.placeOf(replaced), FileHashes.findSha256(replaced),
                 staged.toAbsolutePath().toString(),
                 FileHashes.findSha256(staged), "", System.currentTimeMillis()));
         return true;

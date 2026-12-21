@@ -54,7 +54,7 @@ public final class NextStartQueue {
             }
             Path staged = UpdateQueue.putInStaging(this.folders.staging(), jar, false);
             this.queue.add(new UpdateQueue.Entry(manifest.id(), manifest.name(), from, manifest.version(),
-                    running == null ? "" : String.valueOf(running.getFileName()),
+                    running == null ? "" : UpdateQueue.placeOf(running),
                     running == null ? "" : FileHashes.findSha256(running), staged.toAbsolutePath().toString(),
                     FileHashes.findSha256(staged), "", System.currentTimeMillis()));
             return new ModAdder.Result.Queued(manifest.id(), Lang.get(running == null

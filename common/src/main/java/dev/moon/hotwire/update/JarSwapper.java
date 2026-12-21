@@ -267,7 +267,17 @@ public final class JarSwapper {
         if (entry.runningJar().isEmpty()) {
             return null;
         }
-        String name = stripDisabled(Path.of(entry.runningJar()).getFileName());
+        Path queued = Path.of(entry.runningJar());
+        Path folder = mods.toAbsolutePath().normalize();
+
+        if (queued.isAbsolute() && queued.normalize().startsWith(folder)) {
+            Path there = queued.resolveSibling(stripDisabled(queued.getFileName()));
+            Path thereOff = there.resolveSibling(there.getFileName() + DISABLED);
+            if (Files.exists(there) || Files.exists(thereOff)) {
+                return Files.exists(there) ? there : thereOff;
+            }
+        }
+        String name = stripDisabled(queued.getFileName());
         Path running = mods.resolve(name);
         Path off = running.resolveSibling(running.getFileName() + DISABLED);
         if (Files.exists(running)) {
@@ -277,17 +287,22 @@ public final class JarSwapper {
     }
 
     private static @Nullable Path findBelow(Path mods, String name, String sha256) {
+        Path found = null;
         try (Stream<Path> below = Files.walk(mods, 6)) {
             for (Path jar : below.filter(Files::isRegularFile).toList()) {
                 String file = String.valueOf(jar.getFileName());
                 if ((file.equals(name) || file.equals(name + DISABLED)) && FileHashes.findSha256(jar).equals(sha256)) {
-                    return jar;
+                    if (found != null) {
+                        print(name + " lies under the mods folder more than once with the same bytes; none is taken");
+                        return null;
+                    }
+                    found = jar;
                 }
             }
         } catch (IOException | UncheckedIOException e) {
             print(name + " was not looked for under the mods folder: " + e);
         }
-        return null;
+        return found;
     }
 
     private static String stripDisabled(Path file) {

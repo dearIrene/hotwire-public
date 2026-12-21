@@ -38,7 +38,8 @@ public final class PendingChanges {
         Set<String> queued = new HashSet<>();
         for (UpdateQueue.Entry entry : this.queue.getEntries()) {
             out.add(new PendingChange.Update(entry.modId(), entry.name(), entry.fromVersion(), entry.toVersion(),
-                    entry.runningJar(), String.valueOf(Path.of(entry.stagedJar()).getFileName()), entry.reason(),
+                    String.valueOf(Path.of(entry.runningJar()).getFileName()),
+                    String.valueOf(Path.of(entry.stagedJar()).getFileName()), entry.reason(),
                     entry.queuedAtMillis()));
             queued.add(entry.modId());
         }
@@ -73,7 +74,7 @@ public final class PendingChanges {
         }
         Path old = this.folders.replaced().resolve(retained.file());
         this.queue.add(new UpdateQueue.Entry(modId, retained.name(), runningVersion, retained.version(),
-                String.valueOf(runningJar.getFileName()), FileHashes.findSha256(runningJar),
+                UpdateQueue.placeOf(runningJar), FileHashes.findSha256(runningJar),
                 old.toAbsolutePath().toString(), FileHashes.findSha256(old), "", nowMillis));
     }
 

@@ -27,6 +27,10 @@ public final class UpdateQueue {
         }
     }
 
+    public static String placeOf(Path jar) {
+        return String.valueOf(jar.toAbsolutePath().normalize());
+    }
+
     record ReplacedJar(String modId, String name, String version, String file) {
     }
 
