@@ -215,7 +215,8 @@ final class GeneratedNames {
     }
 
     static String mask(String name) {
-        return isGenerated(name) ? NUMBERS.matcher(name).replaceAll("\\$#") : name;
+        String plain = name.startsWith("mixinextras$bridge$") ? name.replace("$hotwire$", "$") : name;
+        return isGenerated(plain) ? NUMBERS.matcher(plain).replaceAll("\\$#") : plain;
     }
 
     private static Map<String, List<String>> findMaskedMembers(byte[] running) {
