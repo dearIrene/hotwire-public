@@ -155,6 +155,10 @@ public final class CrashReports {
         closing = true;
     }
 
+    public static boolean isClosing() {
+        return closing;
+    }
+
     public static boolean isGoingDown() {
         return goingDown;
     }

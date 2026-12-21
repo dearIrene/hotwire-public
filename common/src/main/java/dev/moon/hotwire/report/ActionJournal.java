@@ -155,6 +155,10 @@ public final class ActionJournal {
         return this.changesOpen.get() > 0;
     }
 
+    public boolean isAnyUnderWay() {
+        return this.changesOpen.get() > 0 || this.crashOffsOpen.get() > 0;
+    }
+
     public String getLastChange() {
         return this.lastChange;
     }

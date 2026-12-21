@@ -153,6 +153,12 @@ public abstract class MinecraftMixin {
         }
     }
 
+    @org.spongepowered.asm.mixin.injection.Group(name = "markClosed")
+    @Inject(method = "close", at = @At("HEAD"))
+    private void hotwire$markClosed(CallbackInfo ci) {
+        CrashReports.markClosing();
+    }
+
     @org.spongepowered.asm.mixin.injection.Group(name = "markGoingDown")
     @Inject(method = "emergencySaveAndCrash", at = @At("HEAD"))
     private void hotwire$markGoingDown(CrashReport report, CallbackInfo ci) {
