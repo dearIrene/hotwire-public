@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.PackRepository;
+import net.minecraft.server.packs.resources.CloseableResourceManager;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import org.jspecify.annotations.Nullable;
@@ -99,7 +100,11 @@ public final class AddAssets {
         PackRepository packs = Minecraft.getInstance().getResourcePackRepository();
         packs.reload();
         ReloadableResourceManagerAccessor access = (ReloadableResourceManagerAccessor) manager;
-        access.hotwire$getResources().close();
+
+        CloseableResourceManager old = access.hotwire$getResources();
+        if (GameParts.getOngoingReload().getOldPacks().isClosedNow(old::close)) {
+            old.close();
+        }
         access.hotwire$setResources(new MultiPackResourceManager(PackType.CLIENT_RESOURCES, packs.openAllSelected()));
     }
 

@@ -70,7 +70,10 @@ public final class WordsReload {
             game.getResourcePackRepository().reload();
             resources.set(manager, new MultiPackResourceManager(PackType.CLIENT_RESOURCES,
                     game.getResourcePackRepository().openAllSelected()));
-            old.close();
+
+            if (GameParts.getOngoingReload().getOldPacks().isClosedNow(old::close)) {
+                old.close();
+            }
         } catch (IllegalAccessException e) {
             return false;
         }
