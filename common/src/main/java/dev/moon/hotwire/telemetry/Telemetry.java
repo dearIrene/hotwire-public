@@ -1,5 +1,6 @@
 package dev.moon.hotwire.telemetry;
 
+import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.report.GameReports;
 import dev.moon.hotwire.report.ThreadFrames;
 import java.io.ByteArrayOutputStream;
@@ -901,19 +902,14 @@ public final class Telemetry {
         return OWN_HANDLER.matcher(method).find() && !CATCHER.matcher(method).find();
     }
 
-    static boolean isDeviceLost(@Nullable Throwable thrown) {
-        for (Throwable at = thrown; at != null; at = at.getCause()) {
-            if (at.getClass().getName().equals("com.mojang.blaze3d.GpuDeviceLossException")) {
-                return true;
-            }
-        }
-        return false;
+    private static boolean isDeviceLostUnchanged(@Nullable Throwable thrown) {
+        return thrown != null && Causes.isDeviceLost(thrown) && isNothingChanged();
     }
 
     public static void note(String logger, String level, @Nullable String pattern, Object @Nullable [] values,
             @Nullable Throwable thrown) {
         Setup now = setup;
-        if (now == null || UNSENT.get() || isNetworkFault(thrown) || (isDeviceLost(thrown) && isNothingChanged())
+        if (now == null || UNSENT.get() || isNetworkFault(thrown) || isDeviceLostUnchanged(thrown)
                 || isDiskFull(thrown, values, FULL_DISK) || isGameClassMissing(thrown, Telemetry.class.getClassLoader())
                 || !isOurs(pattern, values, thrown)) {
             return;

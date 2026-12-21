@@ -29,6 +29,21 @@ public final class Causes {
         return list(thrown).stream().anyMatch(type::isInstance);
     }
 
+    public static boolean isDeviceLost(Throwable thrown) {
+        for (Throwable cause : list(thrown)) {
+            String said = String.valueOf(cause.getMessage());
+            if ("GpuDeviceLossException".equals(cause.getClass().getSimpleName())
+                    || (cause instanceof IllegalStateException && (said.contains(VULKAN_WAIT)
+                            || said.startsWith(OPENGL_WAIT)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final String VULKAN_WAIT = "timeout reached when waiting for VK semaphore";
+    private static final String OPENGL_WAIT = "Failed to complete GPU fence";
+
     public static void dropCatchFrames(Throwable thrown) {
         for (Throwable at : list(thrown)) {
             StackTraceElement[] frames = at.getStackTrace();

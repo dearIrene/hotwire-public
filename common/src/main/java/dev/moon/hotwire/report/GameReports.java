@@ -272,6 +272,14 @@ public final class GameReports {
                         + " session: it is the server's or the network's."));
     }
 
+    static CrashSection.Detail describeLostDevice(Throwable lost, boolean changed) {
+        return new CrashSection.Detail("This crash", CrashSection.QUESTION + (changed
+                ? "MAYBE. The graphics driver stopped answering (" + lost + "). A switch's reload gives it much to do"
+                        + " at once; otherwise it is the driver's or the card's."
+                : "NO. The graphics driver stopped answering (" + lost + "), and Hotwire changed nothing this session:"
+                        + " it is the driver's or the card's."));
+    }
+
     public static CrashSection.Detail describeTrace(Throwable crash) {
         Set<String> frames = new LinkedHashSet<>();
         Set<String> nearThrow = new LinkedHashSet<>();
@@ -289,10 +297,14 @@ public final class GameReports {
         GameReports reports = current;
         String read = reports == null ? null : reports.findEmptiedRead(crash, game);
         Throwable innermost = Causes.findInnermost(crash);
+        ActionJournal journal = ActionJournal.get();
+        boolean changed = journal.isChangeUnderWay() || !journal.getLastChange().isEmpty();
 
         if (isConnectionDrop(innermost)) {
-            ActionJournal journal = ActionJournal.get();
-            return describeDrop(innermost, journal.isChangeUnderWay() || !journal.getLastChange().isEmpty());
+            return describeDrop(innermost, changed);
+        }
+        if (Causes.isDeviceLost(crash)) {
+            return describeLostDevice(innermost, changed);
         }
         if (isSentIn(innermost)) {
             return new CrashSection.Detail("This crash", CrashSection.QUESTION + "UNKNOWN. A bare error ("
@@ -307,7 +319,7 @@ public final class GameReports {
                         + " bridged" : null;
         CrashSection.Detail decided = describeTrace(frames, nearThrow, messages, proof, read != null && !isNull
                 ? List.of("the code that threw reads " + read + ", which Hotwire emptied") : List.of());
-        return findAgainBeforeChange(decided, innermost, ActionJournal.get());
+        return findAgainBeforeChange(decided, innermost, journal);
     }
 
     static CrashSection.Detail findAgainBeforeChange(CrashSection.Detail decided, Throwable innermost,

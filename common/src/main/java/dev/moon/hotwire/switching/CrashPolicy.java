@@ -110,18 +110,12 @@ public final class CrashPolicy {
     }
 
     public static boolean isMachineFailure(Throwable thrown) {
-        List<Throwable> causes = Causes.list(thrown);
-        for (Throwable cause : causes) {
+        for (Throwable cause : Causes.list(thrown)) {
             if (cause instanceof VirtualMachineError && !(cause instanceof StackOverflowError)) {
                 return true;
             }
         }
 
-        for (Throwable cause : causes) {
-            if ("GpuDeviceLossException".equals(cause.getClass().getSimpleName())) {
-                return true;
-            }
-        }
-        return false;
+        return Causes.isDeviceLost(thrown);
     }
 }
