@@ -28,6 +28,10 @@ public final class MergedMembers {
     private static final String MIXIN_MERGED = "org.spongepowered.asm.mixin.transformer.meta.MixinMerged";
     private static final String MIXIN_MERGED_DESC = "L" + MIXIN_MERGED.replace('.', '/') + ";";
 
+    private static final String MERGED_ASIDE_DESC = "Ldev/moon/hotwire/redefine/MergedOnceFrom;";
+
+    private static final String MOVED_BODY = "$site$body";
+
     private static volatile @Nullable ConstantPools pools;
     private static boolean asked;
 
@@ -53,6 +57,31 @@ public final class MergedMembers {
             this.marks = marks.toArray(String[]::new);
         }
 
+        String findMarkOf(String name) {
+            for (int at = 0; at < this.names.length; at++) {
+                if (this.names[at].equals(name) && !this.marks[at].isEmpty()) {
+                    return this.marks[at];
+                }
+            }
+            return "";
+        }
+
+        String descAt(int at) {
+            return this.descs[at];
+        }
+
+        int size() {
+            return this.names.length;
+        }
+
+        String nameAt(int at) {
+            return this.names[at];
+        }
+
+        String markAt(int at) {
+            return this.marks[at];
+        }
+
         static Marks read(byte[] declaring) {
             List<String> names = new ArrayList<>();
             List<String> descs = new ArrayList<>();
@@ -68,7 +97,8 @@ public final class MergedMembers {
                     return new MethodVisitor(Opcodes.ASM9) {
                         @Override
                         public @Nullable AnnotationVisitor visitAnnotation(String annotation, boolean visible) {
-                            return !visible || !annotation.equals(MIXIN_MERGED_DESC) ? null
+                            return !visible || !(annotation.equals(MIXIN_MERGED_DESC)
+                                    || annotation.equals(MERGED_ASIDE_DESC)) ? null
                                     : new AnnotationVisitor(Opcodes.ASM9) {
                                         @Override
                                         public void visit(@Nullable String element, Object value) {
@@ -100,6 +130,9 @@ public final class MergedMembers {
             String mixin = exact != null ? exact : first;
             if (mixin == null) {
                 return null;
+            }
+            if (mixin.isEmpty() && name.endsWith(MOVED_BODY)) {
+                mixin = this.findMarkOf(name.substring(0, name.length() - MOVED_BODY.length()));
             }
             return mixin.isEmpty() ? findMergedModByName(name) : Linker.findMixinOwner(mixin.replace('.', '/'));
         }
