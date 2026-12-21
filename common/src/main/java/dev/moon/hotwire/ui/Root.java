@@ -4,6 +4,7 @@ import dev.moon.hotwire.ui.panels.DownloadsPanel;
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.Element;
 import dev.moon.hotwire.ui.widgets.FrameClock;
+import dev.moon.hotwire.ui.widgets.FrameTime;
 import dev.moon.hotwire.ui.widgets.Glide;
 import dev.moon.hotwire.ui.widgets.Palette;
 import dev.moon.hotwire.ui.widgets.Scroll;
@@ -71,21 +72,28 @@ public final class Root {
     public void drawFrame(Canvas canvas, long nowNanos, double mouseX, double mouseY) {
         this.hover(mouseX, mouseY);
         float dt = this.clock.tick(nowNanos);
-        this.base.step(dt);
-        this.menus.step(dt);
-        this.modal.step(dt);
-        this.base.draw(canvas, 1);
-        this.menus.draw(canvas, 1);
-        this.modal.draw(canvas, 1);
+        FrameTime.begin();
+        try {
+            this.base.step(dt);
+            this.menus.step(dt);
+            this.modal.step(dt);
+            this.base.draw(canvas, 1);
+            this.menus.draw(canvas, 1);
+            this.modal.draw(canvas, 1);
+        } finally {
+            FrameTime.end();
+        }
     }
 
     public void drawGlow(Canvas canvas) {
         Element.setGlowing(true);
+        FrameTime.begin();
         try {
             this.base.draw(canvas, 1);
             this.menus.draw(canvas, 1);
             this.modal.draw(canvas, 1);
         } finally {
+            FrameTime.end();
             Element.setGlowing(false);
         }
     }
@@ -251,7 +259,12 @@ public final class Root {
     }
 
     private static boolean isAnyOpen(Element layer) {
-        return layer.getChildren().stream().anyMatch(Element::open);
+        for (Element child : layer.getChildren()) {
+            if (child.open()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean hasPanelOpen() {

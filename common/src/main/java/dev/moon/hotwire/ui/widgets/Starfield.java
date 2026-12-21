@@ -36,7 +36,7 @@ public final class Starfield {
         if (alpha <= 0.01f || right <= left || bottom <= top) {
             return;
         }
-        double seconds = System.nanoTime() / 1e9;
+        double seconds = FrameTime.now() / 1e9;
         float mouseX = Palette.getFollowX();
         float mouseY = Palette.getFollowY();
         float reach = REACH * (float) Math.hypot(Palette.getScreenWide(), Palette.getScreenTall());

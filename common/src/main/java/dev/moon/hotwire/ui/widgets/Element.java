@@ -32,6 +32,37 @@ public class Element {
 
     private static boolean glowing;
 
+    private static @Nullable Element page;
+    private static int pageTop;
+    private static int pageBottom;
+
+    private static boolean pageRows;
+
+    private static final int PAGE_MARGIN = 32;
+
+    static @Nullable Element getPage() {
+        return page;
+    }
+
+    static int getPageTop() {
+        return pageTop;
+    }
+
+    static int getPageBottom() {
+        return pageBottom;
+    }
+
+    static void setPage(@Nullable Element inner, int top, int bottom) {
+        pageRows = false;
+        page = inner;
+        pageTop = top;
+        pageBottom = bottom;
+    }
+
+    static boolean isOffPage(int y, int height) {
+        return page != null && (y + height < pageTop - PAGE_MARGIN || y > pageBottom + PAGE_MARGIN);
+    }
+
     public final <T extends Element> T add(T child) {
         this.children.add(child);
         return child;
@@ -190,6 +221,7 @@ public class Element {
         return canvas.getBottom() + (int) Math.ceil(lifted);
     }
 
+    @SuppressWarnings("ReferenceEquality")
     public final void draw(Canvas canvas, float parentAlpha) {
         float shown = parentAlpha * this.alpha;
         if (!this.visible || shown <= 0) {
@@ -200,7 +232,7 @@ public class Element {
             canvas.pushShift(0, lift);
             lifted += lift;
         }
-        long now = System.nanoTime();
+        long now = FrameTime.now();
 
         float dt = this.glowAt == 0 ? 0 : Math.min(0.1f, (now - this.glowAt) / 1e9f);
         this.glowAt = now;
@@ -218,9 +250,17 @@ public class Element {
             canvas.pushShift(this.wobble.getX(), this.wobble.getY());
         }
         this.paint(canvas, shown);
+
+        boolean paged = this == page || (pageRows && this instanceof Line);
+        boolean outer = pageRows;
+        pageRows = paged;
         for (Element child : this.children) {
+            if (paged && isOffPage(child.getY(), child.getHeight())) {
+                continue;
+            }
             child.draw(canvas, shown);
         }
+        pageRows = outer;
         this.paintOver(canvas, shown);
         if (wobbling) {
             canvas.popShift();

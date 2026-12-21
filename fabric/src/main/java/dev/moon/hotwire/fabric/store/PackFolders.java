@@ -100,17 +100,34 @@ public final class PackFolders implements StoreModel.Packs {
         }
         if (projectId.startsWith(StoreModel.FILE)) {
             String name = projectId.substring(StoreModel.FILE.length());
-            if (!Files.exists(folder.resolve(name))) {
+            if (!this.isThere(folder.resolve(name))) {
                 return StoreModel.PackState.MISSING;
             }
             return isOn(kind, name) ? StoreModel.PackState.ON : StoreModel.PackState.OFF;
         }
         this.readOnce(kind, folder);
         String name = this.findFiles(kind).get(projectId);
-        if (name == null || !Files.exists(folder.resolve(name))) {
+        if (name == null || !this.isThere(folder.resolve(name))) {
             return StoreModel.PackState.MISSING;
         }
         return isOn(kind, name) ? StoreModel.PackState.ON : StoreModel.PackState.OFF;
+    }
+
+    private static final long PRESENCE_NANOS = 1_000_000_000L;
+
+    private record Presence(boolean there, long at) {
+    }
+
+    private final Map<Path, Presence> presence = new ConcurrentHashMap<>();
+
+    private boolean isThere(Path file) {
+        long now = System.nanoTime();
+        Presence known = this.presence.get(file);
+        if (known == null || now - known.at() > PRESENCE_NANOS) {
+            known = new Presence(Files.exists(file), now);
+            this.presence.put(file, known);
+        }
+        return known.there();
     }
 
     private Map<String, String> findFiles(ModrinthClient.Kind kind) {
@@ -191,6 +208,7 @@ public final class PackFolders implements StoreModel.Packs {
                         String.valueOf(e.getMessage())), true));
             } finally {
                 this.downloading.remove(kind + projectId);
+                this.presence.clear();
             }
         });
     }
@@ -213,6 +231,7 @@ public final class PackFolders implements StoreModel.Packs {
 
     @Override
     public List<StoreModel.Card> listLocal(ModrinthClient.Kind kind, boolean updates) {
+        this.presence.clear();
         Path folder = findFolder(kind);
         if (folder == null || !Files.isDirectory(folder)) {
             return List.of();
@@ -536,6 +555,7 @@ public final class PackFolders implements StoreModel.Packs {
                 game.execute(() -> {
                     this.downloading.remove(key);
                     this.swap(kind, folder, name, fresh, done);
+                    this.presence.clear();
                 });
             } catch (Downloads.DownloadStop e) {
                 this.downloading.remove(key);
@@ -603,6 +623,7 @@ public final class PackFolders implements StoreModel.Packs {
         Thread.ofPlatform().name("hotwire-store-add").daemon().start(() -> {
             try {
                 boolean copied = copyIn(file, folder);
+                this.presence.clear();
                 game.execute(() -> {
                     this.say.accept(Lang.get(copied ? "hotwire.store.pack.added" : "hotwire.store.pack.already",
                             shown), false);

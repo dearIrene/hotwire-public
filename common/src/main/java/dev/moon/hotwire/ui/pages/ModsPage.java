@@ -20,6 +20,7 @@ import dev.moon.hotwire.ui.widgets.EasedValue;
 import dev.moon.hotwire.ui.widgets.Flip;
 import dev.moon.hotwire.ui.widgets.GlowTitle;
 import dev.moon.hotwire.ui.widgets.HoverMark;
+import dev.moon.hotwire.ui.widgets.IconPixels;
 import dev.moon.hotwire.ui.widgets.Kit;
 import dev.moon.hotwire.ui.widgets.Line;
 import dev.moon.hotwire.ui.widgets.Overlay;
@@ -383,7 +384,7 @@ public final class ModsPage implements ProfileMenu.Screen {
     }
 
     private Part makeFindRow(int at) {
-        int side = this.small ? 16 : 32;
+        int side = this.small ? IconPixels.SMALL_LIST_BOX : IconPixels.LIST_BOX;
         Text title = Kit.text(Lang.get("hotwire.find.title"));
         this.findTitles[at] = title;
         int gap = this.small ? 2 : 3;
@@ -463,7 +464,7 @@ public final class ModsPage implements ProfileMenu.Screen {
         }
 
         int gap = this.small ? 2 : 3;
-        Part picture = Kit.picture(() -> this.game.findIcon(id), mod.name(), this.small ? 16 : 32);
+        Part picture = Kit.picture(() -> this.game.findIcon(id), mod.name(), this.small ? IconPixels.SMALL_LIST_BOX : IconPixels.LIST_BOX);
         if (!mod.on()) {
             picture.setAlpha(OFF_ICON);
         }
@@ -994,6 +995,7 @@ public final class ModsPage implements ProfileMenu.Screen {
 
     private void onSearched(String text) {
         if (this.model.setFilter(text)) {
+            this.grid.scrollToTop();
             this.rows.scrollToTop();
             this.refilter();
         }
@@ -1001,6 +1003,7 @@ public final class ModsPage implements ProfileMenu.Screen {
 
     private void showPicked(Show choice) {
         this.model.setShowing(choice);
+        this.grid.scrollToTop();
         this.rows.scrollToTop();
         this.refilter();
     }
@@ -1021,6 +1024,7 @@ public final class ModsPage implements ProfileMenu.Screen {
                 this::toggleLibraries));
         items.add(Popup.tick(Lang.get("hotwire.screen.configurable_only"), this.configurableOnly, () -> {
             this.configurableOnly = !this.configurableOnly;
+            this.grid.scrollToTop();
             this.rows.scrollToTop();
             this.refilter();
         }));

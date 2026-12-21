@@ -1,6 +1,7 @@
 package dev.moon.hotwire.ui.widgets;
 
 import java.util.function.IntSupplier;
+import org.jspecify.annotations.Nullable;
 
 public final class Scroll extends Part {
     public static final int STEP = 36;
@@ -31,6 +32,10 @@ public final class Scroll extends Part {
     private boolean runsOn;
 
     private IntSupplier glowTop = () -> Integer.MAX_VALUE;
+
+    private @Nullable Element outerPage;
+    private int outerTop;
+    private int outerBottom;
 
     Scroll(Part inner) {
         this.inner = this.add(inner);
@@ -139,12 +144,18 @@ public final class Scroll extends Part {
         }
         int bottom = this.getY() + this.getHeight();
         int top = Element.isGlowing() ? Math.min(this.getY(), this.glowTop.getAsInt()) : this.getY();
-        canvas.pushClip(this.getX(), top, this.getX() + this.getWidth(),
-                this.runsOn ? Math.max(bottom, Element.findRestingBottom(canvas)) : bottom);
+        int clipBottom = this.runsOn ? Math.max(bottom, Element.findRestingBottom(canvas)) : bottom;
+        canvas.pushClip(this.getX(), top, this.getX() + this.getWidth(), clipBottom);
+        this.outerPage = Element.getPage();
+        this.outerTop = Element.getPageTop();
+        this.outerBottom = Element.getPageBottom();
+        Element.setPage(this.inner, top, clipBottom);
     }
 
     @Override
     protected void paintOver(Canvas canvas, float alpha) {
+        Element.setPage(this.outerPage, this.outerTop, this.outerBottom);
+        this.outerPage = null;
         canvas.popClip();
         if (!this.fading) {
             paintCut(canvas, this.getX(), this.getX() + this.getWidth() - GUTTER, this.getY(), this.cut.getValue(),

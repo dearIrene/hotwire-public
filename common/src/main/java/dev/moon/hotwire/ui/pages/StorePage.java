@@ -13,6 +13,7 @@ import dev.moon.hotwire.ui.widgets.EasedValue;
 import dev.moon.hotwire.ui.widgets.Flip;
 import dev.moon.hotwire.ui.widgets.Flow;
 import dev.moon.hotwire.ui.widgets.HoverMark;
+import dev.moon.hotwire.ui.widgets.IconPixels;
 import dev.moon.hotwire.ui.widgets.Kit;
 import dev.moon.hotwire.ui.widgets.Line;
 import dev.moon.hotwire.ui.widgets.Overlay;
@@ -59,7 +60,7 @@ public final class StorePage {
     private static final List<ModrinthClient.Kind> KINDS = List.of(ModrinthClient.Kind.values());
     private static final int SIDEBAR = 132;
     private static final int ROW = 34;
-    private static final int ICON = 24;
+    private static final int ICON = IconPixels.STORE_BOX;
 
     private static final int COLUMNS = 2;
     private static final int CARD_GAP = 8;
@@ -990,6 +991,9 @@ public final class StorePage {
         Action(StoreModel.Card card) {
             this.card = card;
             this.height(Push.HEIGHT);
+
+            this.state = this.findState();
+            this.shown = this.add(this.make(this.state));
         }
 
         private String findState() {

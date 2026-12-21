@@ -16,6 +16,10 @@ public final class Markdown extends Part {
     private String words = "";
     private List<MarkdownLines.Line> lines = List.of();
 
+    private String readWords = "";
+    private int readRoom = -1;
+    private int readAt;
+
     private final Map<String, Integer> rooms = new HashMap<>();
 
     private final List<LinkBox> links = new ArrayList<>();
@@ -56,8 +60,13 @@ public final class Markdown extends Part {
 
     @Override
     public void measure(Canvas canvas, int room) {
-        this.lines = this.pictures == null ? MarkdownLines.ofChangelog(canvas, this.words, room)
-                : MarkdownLines.of(canvas, this.words, room);
+        if (room != this.readRoom || findWordChanges() != this.readAt || !this.words.equals(this.readWords)) {
+            this.lines = this.pictures == null ? MarkdownLines.ofChangelog(canvas, this.words, room)
+                    : MarkdownLines.of(canvas, this.words, room);
+            this.readRoom = room;
+            this.readAt = findWordChanges();
+            this.readWords = this.words;
+        }
         this.hugWidth = room;
         this.hugHeight = this.lines.stream().mapToInt(line -> line.above() + this.findRoom(line)).sum();
     }
@@ -77,6 +86,9 @@ public final class Markdown extends Part {
             }
             if (!line.picture().isEmpty()) {
                 this.paintPictures(canvas, line.picture(), x, y, alpha);
+            } else if (Element.isOffPage(y, LINE)) {
+                y += LINE;
+                continue;
             } else if (line.columns().isEmpty()) {
                 canvas.drawText(line.text(), x + line.indent(), y, Colors.fade(line.color(), alpha));
                 for (MarkdownLines.Span span : line.spans()) {

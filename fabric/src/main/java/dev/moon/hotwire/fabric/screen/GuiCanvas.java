@@ -9,7 +9,7 @@ import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.Colors;
 import dev.moon.hotwire.ui.widgets.Palette;
-import java.util.Arrays;
+import dev.moon.hotwire.ui.widgets.Part;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -21,6 +21,9 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
+//? if <1.21.6 {
+/*import java.util.Arrays;
+*///?}
 //? if >=26.1 {
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
@@ -42,9 +45,12 @@ import dev.moon.hotwire.ui.widgets.Shapes;
 import dev.moon.hotwire.ui.widgets.Starfield;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.network.chat.Style;
 import org.joml.Matrix3x2f;
+import org.jspecify.annotations.Nullable;
 //?}
 //? if >=1.21.6 && <26.1 {
 /*import dev.moon.hotwire.fabric.mixin.core.client.gui.GuiGraphicsAccessor;
@@ -52,13 +58,17 @@ import org.joml.Matrix3x2f;
 
 public final class GuiCanvas implements Canvas {
     private static final long MAKING_BUDGET_NANOS = 1_000_000;
-    private static final int STRIP = 4;
+    //? if <1.21.6 {
+    /*private static final int STRIP = 4;
+    *///?}
 
     private static final int MOST_WIDTHS = 4096;
     private static final Map<String, Integer> WIDTHS = new HashMap<>();
 
     private static final Map<String, FormattedCharSequence> ORDERED = new HashMap<>();
     private static Language orderedFor = Language.getInstance();
+
+    private static final Map<String, Boolean> WHOLE = new HashMap<>();
 
     //? if >=26.1 {
     private final GuiGraphicsExtractor graphics;
@@ -76,6 +86,9 @@ public final class GuiCanvas implements Canvas {
     private float[] scales = new float[0];
     *///?}
     private long making;
+    //? if >=1.21.6 {
+    private @Nullable QuadsState pending;
+    //?}
 
     //? if >=26.1 {
     public GuiCanvas(GuiGraphicsExtractor graphics, Font font) {
@@ -84,6 +97,25 @@ public final class GuiCanvas implements Canvas {
     *///?}
         this.graphics = graphics;
         this.font = font;
+    }
+
+    private void flush() {
+        //? if >=1.21.6 {
+        QuadsState quads = this.pending;
+        this.pending = null;
+        if (quads == null || quads.isEmpty()) {
+            return;
+        }
+        //? if >=26.1 {
+        this.graphics.guiRenderState.addGuiElement(quads);
+        //?} else {
+        /*((GuiGraphicsAccessor) this.graphics).hotwire$getGuiRenderState().submitGuiElement(quads);
+        *///?}
+        //?}
+    }
+
+    public void finish() {
+        this.flush();
     }
 
     //? if >=1.21.9 {
@@ -102,7 +134,12 @@ public final class GuiCanvas implements Canvas {
         if (argb >>> 24 == 0) {
             return;
         }
-        this.graphics.fill(x0, y0, x1, y1, argb);
+        //? if >=1.21.6 {
+        this.fill((float) Math.min(x0, x1), (float) Math.min(y0, y1), (float) Math.max(x0, x1),
+                (float) Math.max(y0, y1), argb);
+        //?} else {
+        /*this.graphics.fill(x0, y0, x1, y1, argb);
+        *///?}
     }
 
     @Override
@@ -111,13 +148,17 @@ public final class GuiCanvas implements Canvas {
         if (width <= 0 || y1 <= y0 || ((leftArgb | rightArgb) >>> 24) == 0) {
             return;
         }
-        int strips = Math.max(1, Math.min(width, (width + STRIP - 1) / STRIP));
+        //? if >=1.21.6 {
+        this.fillAcross((float) x0, (float) y0, (float) x1, (float) y1, leftArgb, rightArgb);
+        //?} else {
+        /*int strips = Math.max(1, Math.min(width, (width + STRIP - 1) / STRIP));
         for (int i = 0; i < strips; i++) {
             int from = x0 + width * i / strips;
             int to = x0 + width * (i + 1) / strips;
             float t = (i + 0.5f) / strips;
             this.fill(from, y0, to, y1, Colors.mix(leftArgb, rightArgb, t));
         }
+        *///?}
     }
 
     @Override
@@ -130,18 +171,12 @@ public final class GuiCanvas implements Canvas {
         this.drawText(text, x, y, argb, false);
     }
 
-    @SuppressWarnings("ReferenceEquality")
     private void drawText(String text, int x, int y, int argb, boolean shadow) {
         if (argb >>> 24 < 4 || text.isEmpty()) {
             return;
         }
-        Language language = Language.getInstance();
-        if (language != orderedFor || ORDERED.size() >= MOST_WIDTHS) {
-            ORDERED.clear();
-            orderedFor = language;
-        }
-        FormattedCharSequence ordered = ORDERED.computeIfAbsent(text,
-                words -> language.getVisualOrder(FormattedText.of(words)));
+        FormattedCharSequence ordered = order(text);
+        this.flush();
 
         //? if >=26.1 {
         this.graphics.text(this.font, ordered, x, y, argb, shadow);
@@ -157,8 +192,74 @@ public final class GuiCanvas implements Canvas {
         *///?}
     }
 
+    private static FormattedCharSequence order(String text) {
+        Language language = forgetForNewLanguage();
+        if (ORDERED.size() >= MOST_WIDTHS) {
+            ORDERED.clear();
+        }
+        return ORDERED.computeIfAbsent(text, words -> language.getVisualOrder(FormattedText.of(words)));
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private static Language forgetForNewLanguage() {
+        Language language = Language.getInstance();
+        if (language != orderedFor) {
+            ORDERED.clear();
+            WIDTHS.clear();
+            WHOLE.clear();
+            orderedFor = language;
+            Part.remeasureAll();
+        }
+        return language;
+    }
+
+    //? if >=1.21.6 {
+    @Override
+    public void drawLetters(String[] letters, float x, float y, int[] argb, boolean shadow) {
+        forgetForNewLanguage();
+        boolean one = letters.length > 1 && argb[0] >>> 24 >= 4;
+        for (int i = 0; one && i < letters.length; i++) {
+            one = argb[i] >>> 24 == argb[0] >>> 24 && WHOLE.computeIfAbsent(letters[i], letter -> {
+                float wide = this.font.getSplitter().stringWidth(letter);
+                return wide == Math.round(wide);
+            });
+        }
+        if (!one) {
+            Canvas.super.drawLetters(letters, x, y, argb, shadow);
+            return;
+        }
+        FormattedCharSequence[] parts = new FormattedCharSequence[letters.length];
+        Style[] inks = new Style[letters.length];
+        for (int i = 0; i < letters.length; i++) {
+            parts[i] = order(letters[i]);
+            inks[i] = Style.EMPTY.withColor(argb[i] & 0xFFFFFF);
+        }
+        FormattedCharSequence word = sink -> {
+            for (int i = 0; i < parts.length; i++) {
+                Style ink = inks[i];
+                if (!parts[i].accept((at, style, point) -> sink.accept(at, ink, point))) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        int left = (int) Math.floor(x);
+        int top = (int) Math.floor(y);
+        this.pushShift(x - left, y - top);
+        this.flush();
+        int alpha = (argb[0] & 0xFF000000) | 0xFFFFFF;
+        //? if >=26.1 {
+        this.graphics.text(this.font, word, left, top, alpha, shadow);
+        //?} else {
+        /*this.graphics.drawString(this.font, word, left, top, alpha, shadow);
+        *///?}
+        this.popShift();
+    }
+    //?}
+
     @Override
     public int measureText(String text) {
+        forgetForNewLanguage();
         Integer known = WIDTHS.get(text);
         if (known != null) {
             return known;
@@ -173,6 +274,9 @@ public final class GuiCanvas implements Canvas {
 
     @Override
     public String clip(String text, int width) {
+        if (this.measureText(text) <= width) {
+            return text;
+        }
         return this.font.plainSubstrByWidth(text, Math.max(0, width));
     }
 
@@ -182,6 +286,7 @@ public final class GuiCanvas implements Canvas {
     public void drawIcon(String name, int x, int y, int side, int argb) {
         Identifier texture = ICONS.computeIfAbsent(name, icon -> Identifier.fromNamespaceAndPath("hotwire",
                 "textures/icon/" + icon + ".png"));
+        this.flush();
         //? if >=26.4 {
         /*this.graphics.blit(GuiPipeline.TEXTURED, texture, x, y, 0, 0, side, side, side, side, argb);
         *///?} else if >=1.21.6 {
@@ -208,6 +313,11 @@ public final class GuiCanvas implements Canvas {
     private static final int BUTTON_WIDE = 200;
     private static final int BUTTON_TALL = 20;
     private static final int BUTTON_EDGE = 3;
+
+    private static int slicedWide = -1;
+    private static int slicedTall = -1;
+    private static List<int[]> columnSlices = List.of();
+    private static List<int[]> rowSlices = List.of();
     //?}
 
     @Override
@@ -228,24 +338,27 @@ public final class GuiCanvas implements Canvas {
         //?} else {
         /*TextureSetup texture = TextureSetup.singleTexture(image.getTextureView());
         *///?}
-        Matrix3x2f pose = new Matrix3x2f(this.graphics.pose());
-        ScreenRectangle clip = this.clips.peekLast();
-        var columns = Shapes.nineSlices(width, BUTTON_WIDE, BUTTON_EDGE, BUTTON_WIDE);
-        for (int[] row : Shapes.nineSlices(height, BUTTON_TALL, BUTTON_EDGE, BUTTON_TALL)) {
+        Matrix3x2f pose = this.graphics.pose();
+        if (width != slicedWide) {
+            columnSlices = Shapes.nineSlices(width, BUTTON_WIDE, BUTTON_EDGE, BUTTON_WIDE);
+            slicedWide = width;
+        }
+        if (height != slicedTall) {
+            rowSlices = Shapes.nineSlices(height, BUTTON_TALL, BUTTON_EDGE, BUTTON_TALL);
+            slicedTall = height;
+        }
+        List<int[]> columns = columnSlices;
+        for (int[] row : rowSlices) {
             float top = y + row[0];
             float bottom = top + row[1];
             for (int[] column : columns) {
                 float left = x + column[0];
                 float right = left + column[1];
-                //? if >=26.4 {
-                /*this.submit(new QuadState(GuiPipeline.TEXTURED, texture, pose, left, top, right, bottom,
-                *///?} else {
-                this.submit(new QuadState(RenderPipelines.GUI_TEXTURED, texture, pose, left, top, right, bottom,
-                //?}
-                        column[2] / (float) BUTTON_WIDE, row[2] / (float) BUTTON_TALL,
-                        (column[2] + column[1]) / (float) BUTTON_WIDE, (row[2] + row[1]) / (float) BUTTON_TALL,
+                this.quad(true, texture, pose, left, top, left, bottom, right, bottom, right, top,
                         this.tintAt(pose, left, top, alpha), this.tintAt(pose, left, bottom, alpha),
-                        this.tintAt(pose, right, bottom, alpha), this.tintAt(pose, right, top, alpha), clip));
+                        this.tintAt(pose, right, bottom, alpha), this.tintAt(pose, right, top, alpha),
+                        column[2] / (float) BUTTON_WIDE, row[2] / (float) BUTTON_TALL,
+                        (column[2] + column[1]) / (float) BUTTON_WIDE, (row[2] + row[1]) / (float) BUTTON_TALL);
             }
         }
         //?} else {
@@ -278,43 +391,17 @@ public final class GuiCanvas implements Canvas {
         float boxTop = Math.min(top, bottom);
         float boxRight = Math.max(left, right);
         float boxBottom = Math.max(top, bottom);
-        float[][] corners = {new float[64]};
-        int[][] colours = {new int[16]};
-        int[] count = {0};
-        Starfield.paint(boxLeft, boxTop, boxRight, boxBottom, this.getGuiScale(), alpha, (sx0, sy0, sx1, sy1, argb) -> {
-            int at = count[0]++;
-            if (at == colours[0].length) {
-                corners[0] = Arrays.copyOf(corners[0], at * 8);
-                colours[0] = Arrays.copyOf(colours[0], at * 2);
-            }
-            corners[0][at * 4] = sx0;
-            corners[0][at * 4 + 1] = sy0;
-            corners[0][at * 4 + 2] = sx1;
-            corners[0][at * 4 + 3] = sy1;
-            colours[0][at] = argb;
-        });
-        if (count[0] == 0) {
-            return;
-        }
-        ScreenRectangle clip = this.clips.peekLast();
-        int boundsLeft = (int) Math.floor(boxLeft);
-        int boundsTop = (int) Math.floor(boxTop);
-        ScreenRectangle box = new ScreenRectangle(boundsLeft, boundsTop, (int) Math.ceil(boxRight) - boundsLeft,
-                (int) Math.ceil(boxBottom) - boundsTop);
-        //? if >=26.4 {
-        /*this.submit(new StarsState(GuiPipeline.DEFAULT, corners[0], colours[0], count[0], clip,
-        *///?} else {
-        this.submit(new StarsState(RenderPipelines.GUI, corners[0], colours[0], count[0], clip,
-        //?}
-                clip != null ? clip.intersection(box) : box));
-    }
 
-    private void submit(StarsState stars) {
-        //? if >=26.1 {
-        this.graphics.guiRenderState.addGuiElement(stars);
-        //?} else {
-        /*((GuiGraphicsAccessor) this.graphics).hotwire$getGuiRenderState().submitGuiElement(stars);
-        *///?}
+        ScreenRectangle clip = this.clips.peekLast();
+        TextureSetup plain = TextureSetup.noTexture();
+        QuadsState held = this.pending;
+        if (held == null || !held.takes(plain, clip)) {
+            this.flush();
+            held = new QuadsState(false, plain, clip);
+            this.pending = held;
+        }
+        QuadsState into = held;
+        Starfield.paint(boxLeft, boxTop, boxRight, boxBottom, this.getGuiScale(), alpha, into::addOnScreen);
     }
 
     private int tintAt(Matrix3x2f pose, float x, float y, float alpha) {
@@ -331,6 +418,7 @@ public final class GuiCanvas implements Canvas {
         if (info == null) {
             return false;
         }
+        this.flush();
         //? if >=26.1 {
         PlayerFaceExtractor.extractRenderState(this.graphics, info.getSkin(), x, y, side);
         //?} else {
@@ -357,6 +445,7 @@ public final class GuiCanvas implements Canvas {
         if (texture == null) {
             return false;
         }
+        this.flush();
         //? if >=1.21.2 {
         int tint = (Math.round(Math.min(1, alpha) * 255) << 24) | 0xFFFFFF;
         //?}
@@ -429,20 +518,21 @@ public final class GuiCanvas implements Canvas {
         if (((argb1 | argb2 | argb3 | argb4) >>> 24) == 0) {
             return;
         }
-        //? if >=26.4 {
-        /*this.submit(new QuadState(GuiPipeline.DEFAULT, new Matrix3x2f(this.graphics.pose()), x1, y1, x2, y2, x3, y3,
-        *///?} else {
-        this.submit(new QuadState(RenderPipelines.GUI, new Matrix3x2f(this.graphics.pose()), x1, y1, x2, y2, x3, y3,
-        //?}
-                x4, y4, argb1, argb2, argb3, argb4, this.clips.peekLast()));
+        this.quad(false, TextureSetup.noTexture(), this.graphics.pose(), x1, y1, x2, y2, x3, y3, x4, y4, argb1, argb2,
+                argb3, argb4, 0, 0, 0, 0);
     }
 
-    private void submit(QuadState quad) {
-        //? if >=26.1 {
-        this.graphics.guiRenderState.addGuiElement(quad);
-        //?} else {
-        /*((GuiGraphicsAccessor) this.graphics).hotwire$getGuiRenderState().submitGuiElement(quad);
-        *///?}
+    private void quad(boolean textured, TextureSetup texture, Matrix3x2f pose, float x1, float y1, float x2, float y2,
+            float x3, float y3, float x4, float y4, int col1, int col2, int col3, int col4, float u0, float v0,
+            float u1, float v1) {
+        ScreenRectangle clip = this.clips.peekLast();
+        QuadsState into = this.pending;
+        if (into == null || !into.takes(texture, clip)) {
+            this.flush();
+            into = new QuadsState(textured, texture, clip);
+            this.pending = into;
+        }
+        into.add(pose, x1, y1, x2, y2, x3, y3, x4, y4, col1, col2, col3, col4, u0, v0, u1, v1);
     }
 
     @Override
@@ -462,7 +552,41 @@ public final class GuiCanvas implements Canvas {
         this.graphics.pose().scale(scaleX, scaleY);
         this.graphics.pose().translate(-centerX, -centerY);
     }
-    //?}
+    //?} else if >=1.21.2 {
+    /*// Before 1.21.6 a quad goes into the game's own GUI buffer, among its fills, a colour at each corner. Left to
+    @Override
+    public void fillQuad(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int argb1,
+            int argb2, int argb3, int argb4) {
+        if (((argb1 | argb2 | argb3 | argb4) >>> 24) == 0) {
+            return;
+        }
+        org.joml.Matrix4f pose = this.graphics.pose().last().pose();
+        this.graphics.drawSpecial(source -> {
+            com.mojang.blaze3d.vertex.VertexConsumer buffer = source.getBuffer(
+                    net.minecraft.client.renderer.RenderType.gui());
+            buffer.addVertex(pose, x1, y1, 0).setColor(argb1);
+            buffer.addVertex(pose, x2, y2, 0).setColor(argb2);
+            buffer.addVertex(pose, x3, y3, 0).setColor(argb3);
+            buffer.addVertex(pose, x4, y4, 0).setColor(argb4);
+        });
+    }
+    *///?} else {
+    /*// As above, where the game hands out its GUI buffer itself.
+    @Override
+    public void fillQuad(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int argb1,
+            int argb2, int argb3, int argb4) {
+        if (((argb1 | argb2 | argb3 | argb4) >>> 24) == 0) {
+            return;
+        }
+        org.joml.Matrix4f pose = this.graphics.pose().last().pose();
+        com.mojang.blaze3d.vertex.VertexConsumer buffer = this.graphics.bufferSource().getBuffer(
+                net.minecraft.client.renderer.RenderType.gui());
+        buffer.addVertex(pose, x1, y1, 0).setColor(argb1);
+        buffer.addVertex(pose, x2, y2, 0).setColor(argb2);
+        buffer.addVertex(pose, x3, y3, 0).setColor(argb3);
+        buffer.addVertex(pose, x4, y4, 0).setColor(argb4);
+    }
+    *///?}
 
     @Override
     public void pushScale(float scale, float centerX, float centerY) {

@@ -33,8 +33,11 @@ public final class HoverMark implements Rows.Under {
     public void paint(Canvas canvas, float alpha, float scrolled) {
         Part at = this.pointed;
         boolean told = this.told;
-        this.pointed = null;
-        this.told = false;
+
+        if (!Element.isGlowing()) {
+            this.pointed = null;
+            this.told = false;
+        }
         boolean live = at != null && (told || at.isHovered()) && at.isVisible();
         if (at != null && live) {
             float top = at.getY() + this.rows.getScrolledRounded();
@@ -50,7 +53,7 @@ public final class HoverMark implements Rows.Under {
             this.tall.to(at.getHeight());
         }
         this.shown.to(live ? 1 : 0);
-        float dt = this.clock.tick(System.nanoTime());
+        float dt = this.clock.tick(FrameTime.now());
         this.x.step(dt);
         this.y.step(dt);
         this.wide.step(dt);

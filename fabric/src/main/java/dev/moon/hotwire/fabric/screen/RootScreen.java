@@ -102,6 +102,18 @@ public abstract class RootScreen extends Screen {
     protected void drawGlow(GuiCanvas canvas, int mouseX, int mouseY) {
     }
 
+    private void frame(GuiCanvas canvas, long nowNanos, int mouseX, int mouseY) {
+        this.drawFrame(canvas, nowNanos, mouseX, mouseY);
+        canvas.finish();
+    }
+
+    //? if >=1.21.6 {
+    private void glow(GuiCanvas canvas, int mouseX, int mouseY) {
+        this.drawGlow(canvas, mouseX, mouseY);
+        canvas.finish();
+    }
+    //?}
+
     protected abstract void onResized(int width, int height);
 
     protected double toRoot(double screenUnits) {
@@ -140,14 +152,14 @@ public abstract class RootScreen extends Screen {
     //? if >=26.4 {
     /*// Hotwire's own frame alone, drawn while a switch holds the game (HoldFrame): no other mod's screen hooks run.
     public void drawInHold(GuiGraphicsExtractor graphics) {
-        this.drawFrame(new GuiCanvas(graphics, this.font), System.nanoTime(), -1, -1);
+        this.frame(new GuiCanvas(graphics, this.font), System.nanoTime(), -1, -1);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         super.extractRenderState(graphics);
         this.drawn = true;
-        this.drawFrame(new GuiCanvas(graphics, this.font), System.nanoTime(), graphics.mouseX(), graphics.mouseY());
+        this.frame(new GuiCanvas(graphics, this.font), System.nanoTime(), graphics.mouseX(), graphics.mouseY());
     }
 
     @Override
@@ -175,21 +187,21 @@ public abstract class RootScreen extends Screen {
     protected void extractBlurredBackground(GuiGraphicsExtractor graphics) {
         if (this.minecraft.options.getMenuBackgroundBlurriness() >= 1) {
             graphics.nextStratum();
-            this.drawGlow(new GuiCanvas(graphics, this.font), this.glowX, this.glowY);
+            this.glow(new GuiCanvas(graphics, this.font), this.glowX, this.glowY);
             graphics.nextStratum();
         }
         super.extractBlurredBackground(graphics);
     }
     *///?} else if >=26.1 {
     public void drawInHold(GuiGraphicsExtractor graphics) {
-        this.drawFrame(new GuiCanvas(graphics, this.font), System.nanoTime(), -1, -1);
+        this.frame(new GuiCanvas(graphics, this.font), System.nanoTime(), -1, -1);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         this.drawn = true;
-        this.drawFrame(new GuiCanvas(graphics, this.font), System.nanoTime(), mouseX, mouseY);
+        this.frame(new GuiCanvas(graphics, this.font), System.nanoTime(), mouseX, mouseY);
     }
 
     @Override
@@ -217,7 +229,7 @@ public abstract class RootScreen extends Screen {
     protected void extractBlurredBackground(GuiGraphicsExtractor graphics) {
         if (this.minecraft.options.getMenuBackgroundBlurriness() >= 1) {
             graphics.nextStratum();
-            this.drawGlow(new GuiCanvas(graphics, this.font), this.glowX, this.glowY);
+            this.glow(new GuiCanvas(graphics, this.font), this.glowX, this.glowY);
             graphics.nextStratum();
         }
         super.extractBlurredBackground(graphics);
@@ -225,14 +237,14 @@ public abstract class RootScreen extends Screen {
     //?} else {
     /*// Hotwire's own frame alone, drawn while a switch holds the game (HoldFrame): no other mod's screen hooks run.
     public void drawInHold(GuiGraphics graphics) {
-        this.drawFrame(new GuiCanvas(graphics, this.font), System.nanoTime(), -1, -1);
+        this.frame(new GuiCanvas(graphics, this.font), System.nanoTime(), -1, -1);
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         this.drawn = true;
-        this.drawFrame(new GuiCanvas(graphics, this.font), System.nanoTime(), mouseX, mouseY);
+        this.frame(new GuiCanvas(graphics, this.font), System.nanoTime(), mouseX, mouseY);
     }
 
     @Override
@@ -261,7 +273,7 @@ public abstract class RootScreen extends Screen {
     protected void renderBlurredBackground(GuiGraphics graphics) {
         if (this.minecraft.options.getMenuBackgroundBlurriness() >= 1) {
             graphics.nextStratum();
-            this.drawGlow(new GuiCanvas(graphics, this.font), this.glowX, this.glowY);
+            this.glow(new GuiCanvas(graphics, this.font), this.glowX, this.glowY);
             graphics.nextStratum();
         }
         super.renderBlurredBackground(graphics);

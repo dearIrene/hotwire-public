@@ -6,6 +6,7 @@ import dev.moon.hotwire.ui.widgets.Colors;
 import dev.moon.hotwire.ui.widgets.EasedValue;
 import dev.moon.hotwire.ui.widgets.Element;
 import dev.moon.hotwire.ui.widgets.Palette;
+import dev.moon.hotwire.ui.widgets.Part;
 import dev.moon.hotwire.ui.widgets.Sparks;
 import dev.moon.hotwire.ui.widgets.Text;
 import java.util.ArrayList;
@@ -47,6 +48,11 @@ public final class NoticeBar extends Element {
         private final EasedValue fade = EasedValue.ofSpeed(6);
 
         private boolean placed;
+
+        private @Nullable String forTitle;
+        private @Nullable String forDetail;
+        private @Nullable String forLabel;
+        private int forWords;
         private boolean leaving;
         private boolean dismissed;
 
@@ -317,6 +323,17 @@ public final class NoticeBar extends Element {
         Notice notice = card.notice;
         boolean detailed = !notice.detail().isEmpty();
         Notice.Action action = this.actionsShown ? notice.action() : null;
+
+        String label = action == null ? null : action.label();
+        int words = Part.findWordChanges();
+        if (notice.title().equals(card.forTitle) && notice.detail().equals(card.forDetail)
+                && Objects.equals(label, card.forLabel) && words == card.forWords) {
+            return;
+        }
+        card.forTitle = notice.title();
+        card.forDetail = notice.detail();
+        card.forLabel = label;
+        card.forWords = words;
         card.width = Math.max(NARROWEST, Math.min(WIDEST, 3 + PAD * 3 + Math.max(Math.max(
                 measure(canvas, notice.title()), detailed ? measure(canvas, notice.detail()) : 0),
                 action == null ? 0 : canvas.measureText(action.label()))));

@@ -32,7 +32,7 @@ public final class Sparks {
     private long lastNanos;
 
     public void paint(Canvas canvas, float reach, float top, float bottom, float alpha) {
-        long now = System.nanoTime();
+        long now = FrameTime.now();
         float dt = this.lastNanos == 0 ? 0 : Math.min(0.1f, (now - this.lastNanos) / 1e9f);
         this.lastNanos = now;
         if (!Float.isNaN(this.lastReach) && reach > this.lastReach) {
@@ -57,7 +57,7 @@ public final class Sparks {
     }
 
     public void paint(Canvas canvas, float alpha) {
-        long now = System.nanoTime();
+        long now = FrameTime.now();
         float dt = this.lastNanos == 0 ? 0 : Math.min(0.1f, (now - this.lastNanos) / 1e9f);
         this.lastNanos = now;
         this.paintFlying(canvas, dt, alpha);

@@ -9,6 +9,9 @@ public final class GlowTitle extends Part {
     private static final float SPARK_MORE = 1.5f;
 
     private final String text;
+
+    private final String[] letters;
+    private final int[] inks;
     private final EasedValue leanX = EasedValue.ofSpeed(4);
     private final EasedValue leanY = EasedValue.ofSpeed(4);
     private int scale = 3;
@@ -21,6 +24,8 @@ public final class GlowTitle extends Part {
 
     public GlowTitle(String text) {
         this.text = text;
+        this.letters = text.split("");
+        this.inks = new int[this.letters.length];
     }
 
     public GlowTitle scale(int scale) {
@@ -75,15 +80,14 @@ public final class GlowTitle extends Part {
         float shadowX = x + 1 + (glow ? this.leanX.getValue() / this.scale : 0);
         float shadowY = y + 1 + (glow ? this.leanY.getValue() / this.scale : 0);
         int along = 0;
-        for (int i = 0; i < this.text.length(); i++) {
-            String letter = this.text.substring(i, i + 1);
-
-            float middle = x + (along + canvas.measureText(letter) / 2f) * this.scale;
+        for (int i = 0; i < this.letters.length; i++) {
+            int wide = canvas.measureText(this.letters[i]);
+            float middle = x + (along + wide / 2f) * this.scale;
             int ink = Colors.mix(Palette.ON, Palette.ACCENT, Palette.waveAt(middle, y + Text.HEIGHT * this.scale / 2f));
-            canvas.drawTextFlat(letter, shadowX + along, shadowY, Colors.fade(glow ? ink
-                    : Colors.mix(0xFF000000, ink, 0.6f), alpha));
-            along += canvas.measureText(letter);
+            this.inks[i] = Colors.fade(glow ? ink : Colors.mix(0xFF000000, ink, 0.6f), alpha);
+            along += wide;
         }
+        canvas.drawLetters(this.letters, shadowX, shadowY, this.inks, false);
         if (!glow) {
             canvas.drawTextFlat(this.text, x, y, Colors.fade(Palette.TEXT, alpha));
         }

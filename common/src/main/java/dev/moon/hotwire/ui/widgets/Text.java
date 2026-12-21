@@ -2,6 +2,7 @@ package dev.moon.hotwire.ui.widgets;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 public final class Text extends Part {
     public static final int HEIGHT = 8;
@@ -15,6 +16,12 @@ public final class Text extends Part {
     private int most = Integer.MAX_VALUE;
 
     private List<String> lines = List.of();
+
+    private @Nullable String wrapText;
+    private int wrapRoom;
+    private int wrapMost;
+    private int wrapAt;
+    private int wrapWidth;
 
     Text(String text, int ink) {
         this.text = text;
@@ -60,13 +67,22 @@ public final class Text extends Part {
             this.hugHeight = HEIGHT * this.scale;
             return;
         }
-        this.lines = findLines(canvas, this.text, room, true);
-        if (this.lines.size() > this.most) {
-            this.lines = new ArrayList<>(this.lines.subList(0, this.most));
-            String last = this.lines.removeLast();
-            this.lines.add(canvas.clip(last, room - canvas.measureText(ELLIPSIS)) + ELLIPSIS);
+
+        if (room != this.wrapRoom || this.most != this.wrapMost || findWordChanges() != this.wrapAt
+                || !this.text.equals(this.wrapText)) {
+            this.lines = findLines(canvas, this.text, room, true);
+            if (this.lines.size() > this.most) {
+                this.lines = new ArrayList<>(this.lines.subList(0, this.most));
+                String last = this.lines.removeLast();
+                this.lines.add(canvas.clip(last, room - canvas.measureText(ELLIPSIS)) + ELLIPSIS);
+            }
+            this.wrapWidth = this.lines.stream().mapToInt(canvas::measureText).max().orElse(0);
+            this.wrapRoom = room;
+            this.wrapMost = this.most;
+            this.wrapAt = findWordChanges();
+            this.wrapText = this.text;
         }
-        this.hugWidth = this.lines.stream().mapToInt(canvas::measureText).max().orElse(0);
+        this.hugWidth = this.wrapWidth;
         this.hugHeight = Math.max(1, this.lines.size()) * LINE - (LINE - HEIGHT);
     }
 

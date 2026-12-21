@@ -719,11 +719,23 @@ public final class StoreModel implements AutoCloseable {
         this.worker.shutdownNow();
     }
 
+    @SuppressWarnings("ReferenceEquality")
     public Map<String, Card> getCardsByProject() {
-        Map<String, Card> out = new ConcurrentHashMap<>();
-        this.cards.forEach(card -> out.put(card.hit().projectId(), card));
-        return out;
+        List<Card> now = this.cards;
+        ByProject known = this.byProject;
+        if (known.of() != now) {
+            Map<String, Card> out = new HashMap<>();
+            now.forEach(card -> out.put(card.hit().projectId(), card));
+            known = new ByProject(now, Collections.unmodifiableMap(out));
+            this.byProject = known;
+        }
+        return known.cards();
     }
+
+    private record ByProject(List<Card> of, Map<String, Card> cards) {
+    }
+
+    private volatile ByProject byProject = new ByProject(List.of(), Map.of());
 
     public boolean isQueuedProject(String projectId) {
         return this.queuedJars.containsKey(projectId);

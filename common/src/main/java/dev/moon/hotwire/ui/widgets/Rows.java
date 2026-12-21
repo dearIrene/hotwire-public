@@ -20,13 +20,13 @@ public final class Rows<T> extends Part {
         private final EasedValue lit = EasedValue.ofSpeed(16);
         private final EasedValue hot = EasedValue.ofSpeed(16);
         private T item;
-        private Part part;
+
+        private @Nullable Part part;
         private boolean leaving;
         private int placedY = UNPLACED;
 
-        Entry(T item, Part part) {
+        Entry(T item) {
             this.item = item;
-            this.part = part;
         }
     }
 
@@ -101,12 +101,11 @@ public final class Rows<T> extends Part {
             String name = this.key.apply(item);
             Entry<T> entry = gone.remove(name);
             if (entry == null) {
-                entry = new Entry<>(item, this.add(makeStill(this.make.apply(item))));
+                entry = new Entry<>(item);
                 entry.slot.snap(now.size());
             } else if (!entry.item.equals(item)) {
-                this.remove(entry.part);
+                this.drop(entry);
                 entry.item = item;
-                entry.part = this.add(makeStill(this.make.apply(item)));
                 entry.placedY = UNPLACED;
             }
             entry.slot.to(now.size());
@@ -153,7 +152,7 @@ public final class Rows<T> extends Part {
     public void setTall(int tall, int gap) {
         this.tall = tall;
         this.pitch = tall + gap;
-        this.entries.forEach(entry -> this.remove(entry.part));
+        this.entries.forEach(this::drop);
         this.entries = List.of();
         this.live.clear();
         this.count = 0;
@@ -204,9 +203,30 @@ public final class Rows<T> extends Part {
         return this;
     }
 
+    private Part partOf(Entry<T> entry) {
+        Part part = entry.part;
+        if (part == null) {
+            int changes = findChanges();
+            part = this.add(makeStill(this.make.apply(entry.item)));
+            forgetChangesSince(changes);
+            entry.part = part;
+        }
+        return part;
+    }
+
+    private void drop(Entry<T> entry) {
+        Part part = entry.part;
+        if (part != null) {
+            this.remove(part);
+            entry.part = null;
+        }
+    }
+
     public @Nullable T findAt(double y) {
         for (Entry<T> entry : this.entries) {
-            if (!entry.leaving && entry.part.isVisible() && y >= entry.placedY && y < entry.placedY + this.pitch) {
+            Part part = entry.part;
+            if (!entry.leaving && part != null && part.isVisible() && y >= entry.placedY
+                    && y < entry.placedY + this.pitch) {
                 return entry.item;
             }
         }
@@ -215,7 +235,7 @@ public final class Rows<T> extends Part {
 
     public @Nullable Part find(String name) {
         Entry<T> entry = this.live.get(name);
-        return entry == null ? null : entry.part;
+        return entry == null ? null : this.partOf(entry);
     }
 
     private static Part makeStill(Part part) {
@@ -286,11 +306,12 @@ public final class Rows<T> extends Part {
             entry.lit.step(dt);
             entry.hot.to(this.pointing && !entry.leaving && entry.item.equals(this.pointed) ? 1 : 0);
             entry.hot.step(dt);
-            if (entry.part.isVisible()) {
-                entry.part.step(dt);
+            Part part = entry.part;
+            if (part != null && part.isVisible()) {
+                part.step(dt);
             }
             if (entry.leaving && entry.shown.getValue() < 0.02f) {
-                this.remove(entry.part);
+                this.drop(entry);
                 left = true;
             }
         }
@@ -353,23 +374,28 @@ public final class Rows<T> extends Part {
             float exact = y + headRoom + entry.slot.getValue() * this.pitch - this.scroll.getValue();
             int at = Math.round(exact);
             boolean seen = at < bottom && at + this.tall > top;
-            entry.part.setVisible(seen);
+            Part made = entry.part;
             if (!seen) {
+                if (made != null) {
+                    made.setVisible(false);
+                }
                 continue;
             }
+            Part part = made != null ? made : this.partOf(entry);
+            part.setVisible(true);
 
             float in = this.rowClock < 0 ? 1 : Entrance.ease((this.rowClock - row * Entrance.ROW_GAP)
                     / Entrance.ROW_IN);
             row++;
-            entry.part.setAlpha(entry.shown.getValue() * in);
+            part.setAlpha(entry.shown.getValue() * in);
             float lift = (this.rowClock >= 0 ? (1 - in) * ROW_RISE : 0) + exact - at;
-            entry.part.setLift(lift);
+            part.setLift(lift);
             entry.lit.to(!entry.leaving && this.lit.test(entry.item) ? 1 : 0);
 
-            canvas.pushShift(entry.part.getWobbleX(), lift + entry.part.getWobbleY());
+            canvas.pushShift(part.getWobbleX(), lift + part.getWobbleY());
             if (Palette.textured && this.pointing) {
                 Palette.card(canvas, x, at, x + width, at + this.tall,
-                        Math.max(entry.hot.getValue(), entry.lit.getValue()), entry.part.getHeldGlow(),
+                        Math.max(entry.hot.getValue(), entry.lit.getValue()), part.getHeldGlow(),
                         alpha * entry.shown.getValue() * in);
             }
             float tint = alpha * entry.shown.getValue() * entry.lit.getValue() * in;
@@ -379,10 +405,10 @@ public final class Rows<T> extends Part {
             canvas.popShift();
             if (entry.placedY != at) {
                 if (entry.placedY == UNPLACED) {
-                    entry.part.measure(canvas, width);
+                    part.measure(canvas, width);
                 }
                 entry.placedY = at;
-                entry.part.lay(canvas, x, at, width, this.tall);
+                part.lay(canvas, x, at, width, this.tall);
             }
 
             if (this.isHovered() && !entry.leaving && this.getPointerY() >= at

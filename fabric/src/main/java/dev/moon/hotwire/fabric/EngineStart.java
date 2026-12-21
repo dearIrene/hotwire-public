@@ -117,6 +117,7 @@ import dev.moon.hotwire.ui.Root;
 import dev.moon.hotwire.ui.notices.Notice;
 import dev.moon.hotwire.ui.notices.Notices;
 import dev.moon.hotwire.ui.panels.BrokenModRun;
+import dev.moon.hotwire.ui.widgets.IconPixels;
 import dev.moon.hotwire.update.LiveNames;
 import dev.moon.hotwire.update.OldStatics;
 import dev.moon.hotwire.update.SwapAtClose;
@@ -538,7 +539,8 @@ final class EngineStart {
         RootScreen.pauseWith(settings::isPausing);
         ModPolicy.setNestedJars(settings.getNestedJars());
 
-        ModIcons icons = new ModIcons(installed);
+        ModIcons icons = new ModIcons(installed,
+                () -> settings.isSmallRows() ? IconPixels.SMALL_LIST_BOX : IconPixels.LIST_BOX);
         AheadWork.runWhenAsked("icons", () -> icons.readAhead(installed.getGraph().getIds()));
         laps.endLap("settings, folders, icons");
         HotwireEngine engine;

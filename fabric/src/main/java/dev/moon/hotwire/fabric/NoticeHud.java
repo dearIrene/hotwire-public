@@ -77,6 +77,7 @@ public final class NoticeHud {
             CompareHud.paintOn(canvas, width, compare.get(), compareKey.get(), compareExtras.get(), 1);
         }
         LAYER.draw(canvas, width, height, System.nanoTime());
+        canvas.finish();
         if (LAYER.isEmpty() && !marking) {
             Spellings.runSoon(NoticeHud::takeOut);
         }

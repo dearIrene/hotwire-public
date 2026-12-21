@@ -56,6 +56,18 @@ public interface Canvas {
 
     int measureText(String text);
 
+    default void drawLetters(String[] letters, float x, float y, int[] argb, boolean shadow) {
+        int along = 0;
+        for (int i = 0; i < letters.length; i++) {
+            if (shadow) {
+                this.drawText(letters[i], x + along, y, argb[i]);
+            } else {
+                this.drawTextFlat(letters[i], x + along, y, argb[i]);
+            }
+            along += this.measureText(letters[i]);
+        }
+    }
+
     String clip(String text, int width);
 
     boolean drawImage(Image image, int x, int y, int width, int height, float alpha);

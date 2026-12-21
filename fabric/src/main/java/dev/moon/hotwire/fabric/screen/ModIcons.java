@@ -36,6 +36,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.IntSupplier;
 import java.util.stream.Stream;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
@@ -296,12 +297,28 @@ public final class ModIcons implements AutoCloseable, IconSource {
 
     private final ThreadPoolExecutor reader = makeWorker("hotwire-icons");
 
-    public ModIcons(InstalledMods installed) {
+    public ModIcons(InstalledMods installed, IntSupplier listBox) {
         this.installed = installed;
+        this.listBox = listBox;
     }
+
+    private final IntSupplier listBox;
 
     @Override
     public Canvas.@Nullable Image of(String id) {
+        int changes = this.installed.getChanges();
+        if (changes != this.sourcesAt) {
+            this.sourcesAt = changes;
+            List.copyOf(this.sources.keySet()).forEach(this::findSourceAgain);
+        }
+        Source source = this.sources.get(id);
+        if (source == null) {
+            source = this.findSourceAgain(id);
+        }
+        return this.read(source).getNow(Optional.empty()).orElse(null);
+    }
+
+    private Source findSourceAgain(String id) {
         Source source = this.getSourceOf(id);
         Source was = this.sources.put(id, source);
         if (was != null && !was.equals(source)) {
@@ -310,8 +327,10 @@ public final class ModIcons implements AutoCloseable, IconSource {
                 old.getNow(Optional.empty()).ifPresent(Icon::release);
             }
         }
-        return this.read(source).getNow(Optional.empty()).orElse(null);
+        return source;
     }
+
+    private int sourcesAt;
 
     @Override
     public Canvas.@Nullable Image ofJar(Path jar) {
@@ -373,12 +392,14 @@ public final class ModIcons implements AutoCloseable, IconSource {
         return makeIcon(name, path, bytes, IconPixels.STORE_BOX);
     }
 
-    private static Optional<Icon> decode(Source source) {
+    private Optional<Icon> decode(Source source) {
         Path jar = source.jar();
         String name = (jar == null ? "" : "jar-" + Integer.toHexString(jar.hashCode()) + "-")
                 + source.id().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
         double scale = Minecraft.getInstance().getWindow().getGuiScale();
-        int size = (int) Math.round(IconPixels.LIST_BOX * scale);
+
+        int box = this.listBox.getAsInt();
+        int size = (int) Math.round(box * scale);
         String key = size > 0 ? findSquareKey(source, size) : null;
         StoreCache.Entry entry = key == null ? null : findSquares().find(StoreCache.Kind.PICTURE, key).orElse(null);
         int[] saved = entry == null ? null : unpackSquare(entry.bytes(), size);
@@ -387,7 +408,7 @@ public final class ModIcons implements AutoCloseable, IconSource {
             icon.ahead.put(size, saved);
             return Optional.of(icon);
         }
-        Optional<Icon> made = decodeFile(source, name);
+        Optional<Icon> made = decodeFile(source, name, box);
         if (key != null) {
             made.ifPresent(icon -> {
                 int[] shown = icon.ahead.get(size);
@@ -421,7 +442,7 @@ public final class ModIcons implements AutoCloseable, IconSource {
         }
     }
 
-    private static Optional<Icon> decodeFile(Source source, String name) {
+    private static Optional<Icon> decodeFile(Source source, String name, int box) {
         try {
             Path jar = source.jar();
             Optional<byte[]> bytes = jar == null ? fromGame(source) : fromJar(jar, source.path());
@@ -438,7 +459,7 @@ public final class ModIcons implements AutoCloseable, IconSource {
                     return Optional.empty();
                 }
             }
-            return makeIcon(name, path, bytes.get(), IconPixels.LIST_BOX);
+            return makeIcon(name, path, bytes.get(), box);
         } catch (IOException | RuntimeException e) {
             LOGGER.info("[Hotwire] {}'s icon {} could not be read: {}", source.id(), source.path(), e.toString());
             return Optional.empty();

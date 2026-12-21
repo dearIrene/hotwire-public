@@ -2,6 +2,7 @@ package dev.moon.hotwire.ui.notices;
 
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.FrameClock;
+import dev.moon.hotwire.ui.widgets.FrameTime;
 
 public final class NoticeLayer {
     private static final long AWAY_NANOS = 250_000_000L;
@@ -25,8 +26,13 @@ public final class NoticeLayer {
         float dt = this.clock.tick(nowNanos);
         this.bar.setBounds(0, 0, width, height);
         this.bar.setTopInset(topInset);
-        this.bar.step(dt);
-        this.bar.draw(canvas, 1);
+        FrameTime.begin();
+        try {
+            this.bar.step(dt);
+            this.bar.draw(canvas, 1);
+        } finally {
+            FrameTime.end();
+        }
     }
 
     public boolean isEmpty() {

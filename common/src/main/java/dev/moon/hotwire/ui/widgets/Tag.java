@@ -18,6 +18,8 @@ public final class Tag extends Part {
     private final String[] letters;
     private int[] starts = {};
     private int[] inks = {};
+
+    private int[] shown = {};
     private float glow;
 
     public Tag(String word, int from, int to, String... signs) {
@@ -55,6 +57,7 @@ public final class Tag extends Part {
         this.hugWidth = lead + canvas.measureText(this.word) + 3;
         this.starts = new int[this.letters.length];
         this.inks = new int[this.letters.length];
+        this.shown = new int[this.letters.length];
         int at = 0;
         for (int i = 0; i < this.letters.length; i++) {
             int width = canvas.measureText(this.letters[i]);
@@ -89,8 +92,11 @@ public final class Tag extends Part {
         if (this.letters.length == 0 || !placed) {
             canvas.drawText(this.word, textX, y + 2, Colors.fade(this.from, ink));
         }
-        for (int i = 0; placed && i < this.letters.length; i++) {
-            canvas.drawText(this.letters[i], textX + this.starts[i], y + 2, Colors.fade(this.inks[i], ink));
+        if (placed && this.letters.length > 0) {
+            for (int i = 0; i < this.letters.length; i++) {
+                this.shown[i] = Colors.fade(this.inks[i], ink);
+            }
+            canvas.drawLetters(this.letters, textX, y + 2, this.shown, true);
         }
     }
 

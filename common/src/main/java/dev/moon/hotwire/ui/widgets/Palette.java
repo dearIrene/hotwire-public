@@ -86,7 +86,7 @@ public final class Palette {
     }
 
     public static float waveAt(float x, float y) {
-        long now = System.nanoTime();
+        long now = FrameTime.now();
         lean(now);
         float leanX = x + getLeanX();
         float leanY = y + getLeanY();
@@ -95,12 +95,12 @@ public final class Palette {
     }
 
     public static float getLeanX() {
-        lean(System.nanoTime());
+        lean(FrameTime.now());
         return (0.5f - followX / screenWide) * 2 * LEAN * screenWide;
     }
 
     public static float getLeanY() {
-        lean(System.nanoTime());
+        lean(FrameTime.now());
         return (0.5f - followY / screenTall) * 2 * LEAN * screenTall;
     }
 
@@ -113,12 +113,12 @@ public final class Palette {
     }
 
     public static float getFollowX() {
-        lean(System.nanoTime());
+        lean(FrameTime.now());
         return followX;
     }
 
     public static float getFollowY() {
-        lean(System.nanoTime());
+        lean(FrameTime.now());
         return followY;
     }
 

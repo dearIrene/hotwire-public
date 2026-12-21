@@ -20,6 +20,7 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModOrigin;
 import org.jspecify.annotations.Nullable;
@@ -95,6 +96,12 @@ public final class InstalledMods {
         return SystemClassPath.canHave(type) && this.ofGame.computeIfAbsent(type, SystemClassPath::has);
     }
 
+    private final AtomicInteger changes = new AtomicInteger();
+
+    public int getChanges() {
+        return this.changes.get();
+    }
+
     public synchronized ModGraph getGraph() {
         return this.graph;
     }
@@ -145,14 +152,17 @@ public final class InstalledMods {
     }
 
     public synchronized void onRunningFromCopy(String id) {
+        this.changes.incrementAndGet();
         this.runningFromCopy.add(id);
     }
 
     public synchronized void onCopyOf(String copy, String of) {
+        this.changes.incrementAndGet();
         this.copyOf.put(copy, of);
     }
 
     public synchronized void forgetCopyOf(String copy) {
+        this.changes.incrementAndGet();
         this.copyOf.remove(copy);
     }
 
@@ -205,17 +215,20 @@ public final class InstalledMods {
     }
 
     public synchronized void onDisabled(String id, Path renamed) {
+        this.changes.incrementAndGet();
         this.jars.stream().filter(jar -> jar.manifest().id().equals(id)).findFirst()
                 .ifPresent(jar -> this.disabled.put(id, jar));
         this.setFolderJar(id, renamed);
     }
 
     public synchronized void onRestored(String id, Path jar) {
+        this.changes.incrementAndGet();
         this.disabled.remove(id);
         this.setFolderJar(id, jar);
     }
 
     public synchronized void onDeleted(String id) {
+        this.changes.incrementAndGet();
         this.deleted.add(id);
         this.topLevel.remove(id);
         this.jarOf.remove(id);
@@ -223,6 +236,7 @@ public final class InstalledMods {
     }
 
     public synchronized void onBroughtBack(String id, Path jar) {
+        this.changes.incrementAndGet();
         this.deleted.remove(id);
         this.topLevel.add(id);
         this.jarOf.put(id, jar);
@@ -246,6 +260,8 @@ public final class InstalledMods {
         ModGraph made = tell(new ModGraph(all, this::isOfGame, LoadedMods::findVersion));
         synchronized (this) {
             this.graph = made;
+
+            this.changes.incrementAndGet();
         }
     }
 
@@ -303,6 +319,7 @@ public final class InstalledMods {
 
     public void onAddedTogether(Map<Path, ModJar> reads, Collection<String> ids) {
         synchronized (this) {
+            this.changes.incrementAndGet();
             reads.forEach((jar, read) -> {
                 this.jars.add(read);
                 for (ModJar nested : read.nested()) {
@@ -329,6 +346,7 @@ public final class InstalledMods {
     }
 
     public synchronized void onMoved(String id, Path jar) {
+        this.changes.incrementAndGet();
         if (this.jarOf.containsKey(id)) {
             this.setFolderJar(id, jar);
         }
@@ -336,6 +354,7 @@ public final class InstalledMods {
 
     public void onUpdated(Map<String, Path> paths, Map<String, ModJar> reads) {
         synchronized (this) {
+            this.changes.incrementAndGet();
             this.jars.removeIf(old -> reads.containsKey(old.manifest().id()));
             this.jars.addAll(reads.values());
             this.jarOf.putAll(paths);

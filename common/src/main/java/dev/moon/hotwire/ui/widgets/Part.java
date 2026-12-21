@@ -29,8 +29,23 @@ public class Part extends Element {
         return changes;
     }
 
+    static void forgetChangesSince(int count) {
+        changes = count;
+    }
+
     protected static void markChanged() {
         changes++;
+    }
+
+    private static int wordChanges;
+
+    public static void remeasureAll() {
+        wordChanges++;
+        changes++;
+    }
+
+    public static int findWordChanges() {
+        return wordChanges;
     }
 
     public Part width(int width) {

@@ -58,6 +58,9 @@ public final class Picture implements Canvas.Image {
         }
         CompletableFuture<int[]> pending = this.fitting;
         if (pending == null || this.fittingWidth != width || this.fittingHeight != height) {
+            if (pending != null) {
+                pending.cancel(false);
+            }
             this.fittingWidth = width;
             this.fittingHeight = height;
             this.fitting = CompletableFuture.supplyAsync(() -> this.pixels.makeFitted(width, height), FITTER);
