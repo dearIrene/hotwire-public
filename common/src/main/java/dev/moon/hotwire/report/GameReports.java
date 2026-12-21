@@ -38,6 +38,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -304,8 +305,23 @@ public final class GameReports {
         String proof = read != null && isNull ? "Hotwire emptied " + read + ", and the code that threw reads it"
                 : duck != null ? "Hotwire gave loaded classes " + duck + " in a sidecar, and a cast to it was not"
                         + " bridged" : null;
-        return describeTrace(frames, nearThrow, messages, proof, read != null && !isNull
+        CrashSection.Detail decided = describeTrace(frames, nearThrow, messages, proof, read != null && !isNull
                 ? List.of("the code that threw reads " + read + ", which Hotwire emptied") : List.of());
+        return againBeforeChange(decided, innermost, ActionJournal.get());
+    }
+
+    static CrashSection.Detail againBeforeChange(CrashSection.Detail decided, Throwable innermost,
+            ActionJournal journal) {
+        StackTraceElement[] at = innermost.getStackTrace();
+        String root = innermost + (at.length == 0 ? "" : " at " + at[0]);
+        journal.noteCrashRoot(root);
+        long first = journal.findCrashBeforeChange(root);
+        if (first < 0 || !decided.value().contains(CrashSection.QUESTION + "MAYBE.")) {
+            return decided;
+        }
+        return new CrashSection.Detail(decided.name(), CrashSection.QUESTION + "NO. The same crash came "
+                + first / 60 + ":" + String.format(Locale.ROOT, "%02d", first % 60) + " into the game, before Hotwire"
+                + " changed anything: " + innermost + ".");
     }
 
     public static @Nullable String findDuckCastOf(Throwable crash) {

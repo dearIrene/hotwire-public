@@ -13,7 +13,9 @@ import java.nio.file.StandardCopyOption;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -86,6 +88,9 @@ public final class ActionJournal {
     private volatile long crashOffEnded;
     private volatile String lastChange = "";
     private volatile @Nullable CaughtCrash caught;
+
+    private final Map<String, Long> crashesBeforeChange = new ConcurrentHashMap<>();
+    private static final int MOST_CRASHES_KEPT = 8;
 
     private ActionJournal(@Nullable Writer out, Supplier<Place> place, LongSupplier clock, long start) {
         this.out = out;
@@ -164,6 +169,17 @@ public final class ActionJournal {
 
     public void noteCaught(String decision, String what) {
         this.caught = new CaughtCrash(this.clock.getAsLong(), this.changesBegun.get(), decision, what);
+    }
+
+    public void noteCrashRoot(String root) {
+        if (this.changesBegun.get() == 0 && this.crashesBeforeChange.size() < MOST_CRASHES_KEPT) {
+            this.crashesBeforeChange.putIfAbsent(root, this.clock.getAsLong());
+        }
+    }
+
+    public long findCrashBeforeChange(String root) {
+        Long at = this.changesBegun.get() == 0 ? null : this.crashesBeforeChange.get(root);
+        return at == null ? -1 : (at - this.start) / (1000 * MS);
     }
 
     public boolean hasCaught() {
