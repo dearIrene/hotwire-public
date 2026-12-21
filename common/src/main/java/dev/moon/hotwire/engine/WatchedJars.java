@@ -75,19 +75,19 @@ final class WatchedJars implements AutoCloseable {
                     e.toString());
             return true;
         }
-        boolean[] taken = {true};
+        boolean[] handedOn = {true};
         try {
             if (this.engine.canUpdate(jar)) {
                 UpdatePreview preview = this.engine.dryRunUpdate(jar).join();
-                Games.getNow().runOnGameAndWait(() -> taken[0] = this.update(jar, preview));
+                Games.getNow().runOnGameAndWait(() -> handedOn[0] = this.update(jar, preview));
             } else {
                 AddPreview preview = this.engine.dryRunAdd(jar).join();
-                Games.getNow().runOnGameAndWait(() -> taken[0] = this.add(jar, preview));
+                Games.getNow().runOnGameAndWait(() -> handedOn[0] = this.add(jar, preview));
             }
         } catch (CompletionException e) {
             LOGGER.warn("[Hotwire] {} of the watched folder could not be looked at", built.getFileName(), e);
         }
-        return taken[0];
+        return handedOn[0];
     }
 
     private boolean update(Path jar, UpdatePreview preview) {
