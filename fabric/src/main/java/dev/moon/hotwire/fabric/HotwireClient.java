@@ -12,6 +12,7 @@ import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.fabric.add.LoadStatusViews;
 import dev.moon.hotwire.fabric.add.WorldReopen;
+import dev.moon.hotwire.fabric.mixin.core.client.MinecraftAccessor;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.fabric.registration.EntityAttachments;
 import dev.moon.hotwire.fabric.registration.EventShape;
@@ -154,6 +155,8 @@ public final class HotwireClient implements ClientModInitializer {
             EntityAttachments.register();
         }
         FreezeDump.describeGuiWith(GuiCensus::describe);
+        FreezeDump.readFrameClockWith(() -> Minecraft.getInstance() instanceof MinecraftAccessor game
+                ? game.hotwire$getLastFrameNanos() : 0);
         FreezeDump.start(FabricLoader.getInstance().getGameDir().resolve("hotwire").resolve("logs"));
         FreezeDump.saveWorldWith(() -> {
             IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();

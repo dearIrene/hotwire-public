@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -73,6 +74,8 @@ public final class FreezeDump {
     private static volatile Runnable saveWorld = () -> { };
 
     private static volatile Supplier<String> guiCensus = () -> "";
+
+    private static volatile LongSupplier frameClock = () -> 0;
     private static final long SAVE_WAIT_MS = 30_000;
 
     private record Pause(@Nullable ThreadFrames threads, String where, boolean hotwires, boolean noted, long usedMb,
@@ -88,6 +91,10 @@ public final class FreezeDump {
 
     public static void describeGuiWith(Supplier<String> census) {
         guiCensus = census;
+    }
+
+    public static void readFrameClockWith(LongSupplier clock) {
+        frameClock = clock;
     }
 
     private static void saveBeforeHalt() {
@@ -279,6 +286,8 @@ public final class FreezeDump {
     private static void watch(Path logs) {
         List<GarbageCollectorMXBean> collectors = ManagementFactory.getGarbageCollectorMXBeans();
         long frames = Games.getNow().countFrames();
+        long clock = frameClock.getAsLong();
+        long edgeless = 0;
         long since = System.nanoTime();
         long gcAtFrame = countGcMillis(collectors);
         int stuck = 0;
@@ -288,13 +297,21 @@ public final class FreezeDump {
             while (!Thread.currentThread().isInterrupted()) {
                 Thread.sleep(LOOK_EVERY_MS);
                 long now = Games.getNow().countFrames();
+                long clockNow = frameClock.getAsLong();
 
-                if (now != frames || !StartWatch.isReached() || isResting()) {
+                edgeless = now == frames && clockNow != clock ? edgeless + LOOK_EVERY_MS : 0;
+                if (edgeless == FROZEN_AFTER_MS) {
+                    LOGGER.warn("[Hotwire] the game drew for {} s with no frame counted by Hotwire",
+                            edgeless / 1000, ThreadFrames.findGameAndWorkers());
+                }
+
+                if (now != frames || clockNow != clock || !StartWatch.isReached() || isResting()) {
                     Telemetry.noteDrawn();
                     long gcNow = countGcMillis(collectors);
                     endFreeze((System.nanoTime() - since) / 1_000_000, gcNow - gcAtFrame, still);
                     still = null;
                     frames = now;
+                    clock = clockNow;
                     since = System.nanoTime();
                     gcAtFrame = gcNow;
                     stuck = 0;
@@ -313,7 +330,7 @@ public final class FreezeDump {
                 long frozen = (System.nanoTime() - since) / 1_000_000;
                 String waits = waiting == null ? null : findDriverWait(waiting);
                 if (waiting != null && waits != null && stuck >= STUCK_LOOKS && waited >= FROZEN_AFTER_MS
-                        && isStillWaiting(waiting, now)) {
+                        && isStillWaiting(waiting, now, clockNow)) {
                     write(logs.resolve(FILE), "The graphics driver stopped answering after a switch, and Hotwire"
                             + " ended the game to give the desktop back", frozen);
 
@@ -346,7 +363,7 @@ public final class FreezeDump {
         return false;
     }
 
-    private static boolean isStillWaiting(StackTraceElement[] waiting, long frames) {
+    private static boolean isStillWaiting(StackTraceElement[] waiting, long frames, long clock) {
         try {
             Thread.sleep(LOOK_EVERY_MS / 5);
         } catch (InterruptedException e) {
@@ -354,7 +371,8 @@ public final class FreezeDump {
             return false;
         }
         StackTraceElement[] now = findWaitOnDriver();
-        return Games.getNow().countFrames() == frames && now != null && Arrays.equals(now, waiting);
+        return Games.getNow().countFrames() == frames && frameClock.getAsLong() == clock && now != null
+                && Arrays.equals(now, waiting);
     }
 
     private static StackTraceElement @Nullable [] findWaitOnDriver() {

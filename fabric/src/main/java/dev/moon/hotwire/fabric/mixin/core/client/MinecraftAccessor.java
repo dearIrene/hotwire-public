@@ -10,4 +10,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface MinecraftAccessor {
     @Accessor("pendingReload")
     @Nullable CompletableFuture<Void> hotwire$getPendingReload();
+
+    @Accessor("lastNanoTime")
+    long hotwire$getLastFrameNanos();
 }
