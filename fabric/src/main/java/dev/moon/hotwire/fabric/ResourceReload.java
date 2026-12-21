@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.add.LoaderModList;
+import dev.moon.hotwire.concurrent.Steps;
 import dev.moon.hotwire.engine.ModShaderFiles;
 import dev.moon.hotwire.engine.ModSoundFiles;
 import dev.moon.hotwire.fabric.registration.ContentRemovals;
@@ -14,6 +15,8 @@ import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.FreezeDump;
 import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -129,8 +132,11 @@ public final class ResourceReload {
 
     private static void resetTextureUnit(String internalName) {
         try {
-            Class.forName(internalName.replace('/', '.'), false, ResourceReload.class.getClassLoader())
-                    .getMethod("_activeTexture", int.class).invoke(null, FIRST_TEXTURE_UNIT);
+            Method activate = Class.forName(internalName.replace('/', '.'), false,
+                    ResourceReload.class.getClassLoader()).getMethod("_activeTexture", int.class);
+            if (Modifier.isStatic(activate.getModifiers())) {
+                activate.invoke(null, FIRST_TEXTURE_UNIT);
+            }
         } catch (ReflectiveOperationException | LinkageError e) {
             LOGGER.warn("[Hotwire] the texture unit in use stays as it is: {}", e.toString());
         }
@@ -157,17 +163,17 @@ public final class ResourceReload {
         }
         Minecraft game = Minecraft.getInstance();
         try {
-            GameHold.onGameBeforeNextFrame(() -> {
+            GameHold.onGameBeforeNextFrame(() -> Steps.runEach(() -> {
                 if (unitsOf != null) {
                     resetTextureUnit(unitsOf);
                 }
-
+            }, () -> {
                 GameParts.getOngoingReload().awaitBegun(game);
                 if (world) {
                     WorldRendererReset.run();
                     HoldFrame.drawIfDue();
                 }
-
+            }, () -> {
                 boolean renderersOnly = !reloadAsked && !hasAny(types, RELOADED);
                 if (reload && !reloadedWhilePaused && !(renderersOnly && reloadedRenderers)) {
                     if (!reloadAsked && !comingOn.isEmpty()) {
@@ -184,19 +190,23 @@ public final class ResourceReload {
                         reloadWhilePaused(game, renderersOnly, packsAlone, reloadAsked && !packsAlone);
                     }
                 }
+            }, () -> {
                 if (particles) {
                     game.particleEngine.setLevel(game.level);
                 }
+            }, () -> {
                 if (sounds) {
                     game.getSoundManager().stop();
                 }
+            }, () -> {
                 if (language) {
                     game.getLanguageManager().onResourceManagerReload(game.getResourceManager());
                 }
+            }, () -> {
                 if (screens) {
                     ModViews.reopenScreen();
                 }
-            }, game).get(WAIT.toMillis(), TimeUnit.MILLISECONDS);
+            }), game).get(WAIT.toMillis(), TimeUnit.MILLISECONDS);
             List<String> made = new ArrayList<>();
             if (renderers) {
                 made.add("renderers");
@@ -224,7 +234,7 @@ public final class ResourceReload {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException | TimeoutException e) {
-            LOGGER.warn("[Hotwire] the renderers could not be made again; F3+T makes them", e);
+            LOGGER.warn("[Hotwire] part of what the switch makes again could not be; F3+T makes the renderers", e);
         }
     }
 
