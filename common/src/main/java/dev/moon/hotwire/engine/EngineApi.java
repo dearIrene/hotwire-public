@@ -863,7 +863,7 @@ public class EngineApi implements HotwireApi {
 
         List<String> back = off ? List.of() : ids.stream().filter(engine.getDisabled()::isDisabledSinceStart).toList();
         List<String> rest = ids.stream().filter(id -> !back.contains(id)).toList();
-        SwitchPlan plan = off ? switcher.planOff(ids) : switcher.planOn(rest);
+        SwitchPlan plan = off ? switcher.planOffWhole(ids) : switcher.planOn(rest);
         if (plan.isRefused()) {
             return new SwitchPreview(false, Reason.REFUSED, List.of(), PlayerMessages.describe(
                     new ModSwitcher.Result.Refused(plan), engine::nameOfMod));

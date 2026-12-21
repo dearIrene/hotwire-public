@@ -139,7 +139,6 @@ public final class SwitchRunner {
         this.backIn = this.listBackIn();
 
         ElementLook.watchSwitches(switcher::isBusy);
-        switcher.setAlongCheck(mods -> this.findWhyNextStart(mods, units.findWorldContent(mods)));
 
         switcher.setAfterStopListeners(() -> {
             Games.getNow().runOnGameAndWait(() -> { });
@@ -702,6 +701,9 @@ public final class SwitchRunner {
                 this.units.restoreContent(wired);
             }
             this.tripwire.unwire(wired);
+            if (this.switcher.hasMoreAlong(ids, result)) {
+                return this.runTimedOff(ids);
+            }
         }
         if (result instanceof ModSwitcher.Result.Done done) {
             List<String> stayed = wired.stream().filter(id -> !done.plan().order().contains(id)).toList();

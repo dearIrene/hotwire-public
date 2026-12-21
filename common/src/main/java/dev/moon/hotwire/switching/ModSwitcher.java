@@ -109,7 +109,6 @@ public final class ModSwitcher {
     private volatile boolean aheadAsked;
 
     private final SwitchCacheFiller filler;
-    private volatile Function<List<String>, @Nullable String> alongCheck = mods -> null;
     private volatile Runnable afterStopListeners = () -> { };
 
     private volatile Consumer<List<String>> readAhead = order -> { };
@@ -333,15 +332,9 @@ public final class ModSwitcher {
 
     public Result turnOff(Collection<String> asked, Consumer<List<String>> out) {
         this.stayedOn = List.of();
-        List<String> rest = new ArrayList<>(asked);
-        Set<String> staying = new LinkedHashSet<>();
-
-        asked.stream().filter(id -> this.restartOnly.containsKey(this.graph.resolve(id))).forEach(staying::add);
-        if (staying.size() < rest.size()) {
-            rest.removeAll(staying);
-        } else {
-            staying.clear();
-        }
+        List<String> rest = new ArrayList<>(this.findGoing(asked));
+        Set<String> staying = new LinkedHashSet<>(asked);
+        staying.removeAll(rest);
 
         List<String> ranOn = rest.stream().filter(id -> this.ranOnAfterOff.contains(this.graph.resolve(id))).toList();
         if (!ranOn.isEmpty() && ranOn.size() == rest.size()) {
@@ -350,9 +343,11 @@ public final class ModSwitcher {
         }
         rest.removeAll(ranOn);
         staying.addAll(ranOn);
+        tellStaying(staying, asked);
         Result result = this.turnOffWhole(rest, out);
 
-        for (int round = 0; round < NAMED_ROUNDS && rest.size() > 1 && isOfSomeAsked(result); round++) {
+        for (int round = 0; round < NAMED_ROUNDS && rest.size() > 1 && isOfSomeAsked(result)
+                && !this.hasMoreAlong(rest, result); round++) {
             if (result instanceof Result.Failed failed && failed.cause().reopenFixes()
                     && !failed.cause().isRestartOnly()) {
                 return result;
@@ -375,8 +370,7 @@ public final class ModSwitcher {
             if (rest.isEmpty()) {
                 return result;
             }
-            LOGGER.info("[Hotwire] {} of the {} asked off stay on, they do not go off while the game runs: {}",
-                    staying.size(), asked.size(), staying);
+            tellStaying(staying, asked);
             result = this.turnOffWhole(rest, out);
         }
         if (rest.size() == 1) {
@@ -392,6 +386,13 @@ public final class ModSwitcher {
             });
         }
         return result;
+    }
+
+    private static void tellStaying(Set<String> staying, Collection<String> asked) {
+        if (!staying.isEmpty()) {
+            LOGGER.info("[Hotwire] {} of the {} asked off stay on, they do not go off while the game runs: {}",
+                    staying.size(), asked.size(), staying);
+        }
     }
 
     public void learnRestartOnly(String id, String why) {
@@ -478,33 +479,41 @@ public final class ModSwitcher {
         return found.isEmpty() ? new LinkedHashSet<>(mods) : found;
     }
 
-    public void setAlongCheck(Function<List<String>, @Nullable String> check) {
-        this.alongCheck = check;
-    }
-
     public void setAfterStopListeners(Runnable wait) {
         this.afterStopListeners = wait;
     }
 
     private Result turnOffWhole(Collection<String> asked, Consumer<List<String>> out) {
-        Set<String> along = this.withGoingAlong(asked, id -> true);
-        Result result = this.run(this.planner.planOff(along, this.getOff()), out);
+        Result result = this.run(this.planOffWhole(asked), out);
         if (result instanceof Result.Failed failed && !failed.cause().getLosing().isEmpty()) {
             Set<String> losing = failed.cause().getLosing();
-            asked.forEach(id -> this.goingAlong.computeIfAbsent(id, key -> ConcurrentHashMap.newKeySet())
-                    .addAll(losing));
+            Set<String> along = this.withGoingAlong(asked, id -> true);
             along.addAll(losing);
-            String waits = this.alongCheck.apply(List.copyOf(losing));
-            if (waits != null) {
-                LOGGER.info("[Hotwire] the off of {} waits for the next start: {} go with it, and {}", asked, losing,
-                        waits);
-                return new Result.Failed(failed.plan(), RebuildException.ofRestartOnly(waits));
+            if (!this.planner.planOff(along, this.getOff()).isRefused()) {
+                asked.forEach(id -> this.goingAlong.computeIfAbsent(id, key -> ConcurrentHashMap.newKeySet())
+                        .addAll(losing));
+                LOGGER.info("[Hotwire] the off of {} would leave {} without their patches; they go with it", asked,
+                        losing);
+            } else {
+                LOGGER.warn("[Hotwire] Switching off {} failed and nothing changed", asked, failed.cause());
             }
-            LOGGER.info("[Hotwire] the off of {} would leave {} without their patches; they go with it", asked,
-                    losing);
-            return this.run(this.planner.planOff(along, this.getOff()), out);
         }
         return result;
+    }
+
+    public boolean hasMoreAlong(Collection<String> asked, Result result) {
+        return result instanceof Result.Failed failed && !failed.cause().getLosing().isEmpty()
+                && this.planOff(asked).order().containsAll(failed.cause().getLosing());
+    }
+
+    private List<String> findGoing(Collection<String> asked) {
+        List<String> planned = List.copyOf(asked);
+        if (planned.size() > 1 && this.planOffWhole(planned).isRefused()) {
+            planned = planned.stream().filter(id -> !this.planOffWhole(List.of(id)).isRefused()).toList();
+        }
+        List<String> going = planned.stream().filter(id -> !this.restartOnly.containsKey(this.graph.resolve(id)))
+                .toList();
+        return !going.isEmpty() ? going : !planned.isEmpty() ? planned : List.copyOf(asked);
     }
 
     private Set<String> withGoingAlong(Collection<String> asked, Predicate<String> test) {
@@ -539,6 +548,10 @@ public final class ModSwitcher {
     }
 
     public SwitchPlan planOff(Collection<String> asked) {
+        return this.planOffWhole(this.findGoing(asked));
+    }
+
+    public SwitchPlan planOffWhole(Collection<String> asked) {
         return this.planner.planOff(this.withGoingAlong(asked, id -> true), this.getOff());
     }
 
@@ -1099,6 +1112,9 @@ public final class ModSwitcher {
             } else if (!goingOff && e.getNotFitting().isEmpty() && !this.findClashing(e, plan).isEmpty()) {
                 LOGGER.info("[Hotwire] Switching on {} failed and nothing changed: it clashes with {}, as it would at"
                         + " a start ({})", plan.order(), this.findClashing(e, plan), e.getMessage());
+            } else if (goingOff && !e.getLosing().isEmpty()) {
+                LOGGER.info("[Hotwire] Switching off {} would strip {}, and nothing changed: {}", plan.order(),
+                        e.getLosing(), e.getMessage());
             } else if (CloseGuard.isBegun()) {
                 LOGGER.info("[Hotwire] Switching {} {} failed and nothing changed: the game was closing ({})",
                         goingOff ? "off" : "on", plan.order(), e.getMessage());

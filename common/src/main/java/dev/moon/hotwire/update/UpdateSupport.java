@@ -469,7 +469,7 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
             this.copyTriesLeft = 0;
             return "a world opened meanwhile";
         }
-        SwitchPlan plan = this.switcher.planOff(offs);
+        SwitchPlan plan = this.switcher.planOffWhole(offs);
         if (plan.isRefused()) {
             return PlayerMessages.describe(new ModSwitcher.Result.Refused(plan), this.installed::nameOf);
         }

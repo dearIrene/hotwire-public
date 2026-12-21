@@ -44,6 +44,7 @@ import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 
 public final class SwitchApplier {
     public interface Game {
@@ -1039,7 +1040,8 @@ public final class SwitchApplier {
                             .collect(Collectors.toSet()));
         }
         if (!lost.isEmpty()) {
-            this.describeLost(lost, carriedNow, mixed.carried(), decided.configs().keySet());
+            this.describeLost(lost, carriedNow, mixed.carried(), decided.configs().keySet(),
+                    comingOn.isEmpty() && replacing.isEmpty() ? Level.INFO : Level.WARN);
 
             Set<String> lacking = new TreeSet<>(this.carriedMixins.findOwnersAmong(lost, id -> true));
             lacking.retainAll(comingOn);
@@ -1092,7 +1094,7 @@ public final class SwitchApplier {
     }
 
     private void describeLost(List<String> lost, Map<String, Set<String>> carriedNow, Map<String, Set<String>> carried,
-            Set<String> configs) {
+            Set<String> configs, Level level) {
         Set<String> types = new TreeSet<>();
         lost.forEach(line -> types.add(line.substring(0, line.indexOf(" <- "))));
         for (String type : types) {
@@ -1102,12 +1104,12 @@ public final class SwitchApplier {
             missing.forEach(mixin -> owners.put(mixin, String.valueOf(this.carriedMixins.findModMaking(mixin,
                     id -> true))));
 
-            LOGGER.warn("[Hotwire] lost patch detail: {} runs with {} mixins and the new mix carries {}; missing {}",
-                    type, carriedNow.getOrDefault(type, Set.of()).size(), carried.getOrDefault(type, Set.of()).size(),
-                    new Telemetry.Plain(owners.toString()));
+            LOGGER.atLevel(level).log("[Hotwire] lost patch detail: {} runs with {} mixins and the new mix carries {};"
+                    + " missing {}", type, carriedNow.getOrDefault(type, Set.of()).size(),
+                    carried.getOrDefault(type, Set.of()).size(), new Telemetry.Plain(owners.toString()));
         }
 
-        LOGGER.warn("[Hotwire] lost patch detail: the mix read {} configs: {}", configs.size(),
+        LOGGER.atLevel(level).log("[Hotwire] lost patch detail: the mix read {} configs: {}", configs.size(),
                 new Telemetry.Plain(new TreeSet<>(configs).toString()));
     }
 
