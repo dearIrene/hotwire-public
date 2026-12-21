@@ -307,10 +307,10 @@ public final class GameReports {
                         + " bridged" : null;
         CrashSection.Detail decided = describeTrace(frames, nearThrow, messages, proof, read != null && !isNull
                 ? List.of("the code that threw reads " + read + ", which Hotwire emptied") : List.of());
-        return againBeforeChange(decided, innermost, ActionJournal.get());
+        return findAgainBeforeChange(decided, innermost, ActionJournal.get());
     }
 
-    static CrashSection.Detail againBeforeChange(CrashSection.Detail decided, Throwable innermost,
+    static CrashSection.Detail findAgainBeforeChange(CrashSection.Detail decided, Throwable innermost,
             ActionJournal journal) {
         StackTraceElement[] at = innermost.getStackTrace();
         String root = innermost + (at.length == 0 ? "" : " at " + at[0]);

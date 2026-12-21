@@ -262,7 +262,7 @@ public final class Tripwire {
                 count(mod, watch, counted, false);
                 return true;
             }
-            Whose whose = judge(mod, watch);
+            Whose whose = findWhoseNow(mod, watch);
 
             if (whose == Whose.OWN && !gameThread
                     && !watch.joined.contains(Thread.currentThread()) && waitUntilOn(mod, gate)) {
@@ -685,8 +685,10 @@ public final class Tripwire {
             return Whose.OWN;
         }
 
-        if (library && !outside.stream().allMatch(FrameLocks::isConcurrentLockFree)) {
-            return Whose.UNSAFE;
+        for (StackWalker.StackFrame frame : library ? outside : List.<StackWalker.StackFrame>of()) {
+            if (!FrameLocks.isConcurrentLockFree(frame)) {
+                return Whose.UNSAFE;
+            }
         }
         ThreadInfo[] info = ManagementFactory.getThreadMXBean().getThreadInfo(new long[] {thread.threadId()}, true,
                 false);
@@ -709,7 +711,7 @@ public final class Tripwire {
         return Whose.OWN;
     }
 
-    private static Whose judge(String mod, ModWatch watch) {
+    private static Whose findWhoseNow(String mod, ModWatch watch) {
         long[] last = JUDGED.get().computeIfAbsent(mod, any -> new long[] {-1, 0});
         long began = System.nanoTime();
         boolean first = last[0] != watch.ons;

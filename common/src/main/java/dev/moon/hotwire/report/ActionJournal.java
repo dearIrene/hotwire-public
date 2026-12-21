@@ -90,7 +90,7 @@ public final class ActionJournal {
     private volatile @Nullable CaughtCrash caught;
 
     private final Map<String, Long> crashesBeforeChange = new ConcurrentHashMap<>();
-    private static final int MOST_CRASHES_KEPT = 8;
+    private static final int MOST_CRASHES = 8;
 
     private ActionJournal(@Nullable Writer out, Supplier<Place> place, LongSupplier clock, long start) {
         this.out = out;
@@ -176,7 +176,7 @@ public final class ActionJournal {
     }
 
     public void noteCrashRoot(String root) {
-        if (this.changesBegun.get() == 0 && this.crashesBeforeChange.size() < MOST_CRASHES_KEPT) {
+        if (this.changesBegun.get() == 0 && this.crashesBeforeChange.size() < MOST_CRASHES) {
             this.crashesBeforeChange.putIfAbsent(root, this.clock.getAsLong());
         }
     }
