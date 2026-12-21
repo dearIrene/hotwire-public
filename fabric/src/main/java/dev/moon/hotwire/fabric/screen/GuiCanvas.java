@@ -585,6 +585,7 @@ public final class GuiCanvas implements Canvas {
         buffer.addVertex(pose, x2, y2, 0).setColor(argb2);
         buffer.addVertex(pose, x3, y3, 0).setColor(argb3);
         buffer.addVertex(pose, x4, y4, 0).setColor(argb4);
+        this.graphics.flush();
     }
     *///?}
 
