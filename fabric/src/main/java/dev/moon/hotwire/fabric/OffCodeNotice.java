@@ -14,6 +14,7 @@ import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.redefine.SidecarReflection;
 import dev.moon.hotwire.redefine.Tripwire;
+import dev.moon.hotwire.registration.MergedMembers;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.ActionJournal;
 import dev.moon.hotwire.report.ThreadFrames;
@@ -364,6 +365,12 @@ final class OffCodeNotice {
             }
 
             String owner = Owners.findModOrShipper(type);
+
+            String merged = MergedMembers.findMergedModByName(method.substring(dot + 1));
+            if (merged != null && !merged.equals(mod) && !merged.equals(owner) && Owners.isRecordedMod(merged)
+                    && (owner == null || !ModPolicy.isSwitchable(owner))) {
+                owner = merged;
+            }
             if (mod.equals(owner)) {
                 entered = type;
                 enteredMethod = method.substring(dot + 1);
