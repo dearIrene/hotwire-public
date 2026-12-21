@@ -437,14 +437,11 @@ final class FieldInitializers {
         int height = 0;
         AbstractInsnNode last = null;
         for (AbstractInsnNode insn = load; insn != null && insn != at; insn = insn.getNext()) {
-            Integer change = StackEffect.of(insn);
-            if (change == null || SliceEnds.ends(insn, instance, owner, added, targets)) {
+            Integer after = StackEffect.findHeightAfter(insn, height);
+            if (after == null || SliceEnds.ends(insn, instance, owner, added, targets)) {
                 return null;
             }
-            height += change;
-            if (height < 0) {
-                return null;
-            }
+            height = after;
             if (insn.getOpcode() < 0) {
                 continue;
             }
@@ -497,14 +494,11 @@ final class FieldInitializers {
     private static boolean isNeutral(AbstractInsnNode from, AbstractInsnNode to) {
         int height = 0;
         for (AbstractInsnNode at = from; at != to; at = at.getNext()) {
-            Integer change = StackEffect.of(at);
-            if (change == null) {
+            Integer after = StackEffect.findHeightAfter(at, height);
+            if (after == null) {
                 return false;
             }
-            height += change;
-            if (height < 0) {
-                return false;
-            }
+            height = after;
         }
         return height == 0;
     }
@@ -526,11 +520,11 @@ final class FieldInitializers {
     private static boolean isStackBalanced(AbstractInsnNode from, AbstractInsnNode store, int operands) {
         int height = 0;
         for (AbstractInsnNode at = from; at != store; at = at.getNext()) {
-            Integer change = StackEffect.of(at);
-            if (change == null || at instanceof JumpInsnNode) {
+            Integer after = StackEffect.findHeightAfter(at, height);
+            if (after == null || at instanceof JumpInsnNode) {
                 return false;
             }
-            height += change;
+            height = after;
             if (height <= 0 && at != from) {
                 return false;
             }

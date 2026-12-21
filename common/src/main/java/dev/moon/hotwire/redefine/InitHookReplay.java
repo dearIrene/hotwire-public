@@ -38,8 +38,15 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
+import org.objectweb.asm.tree.analysis.Analyzer;
+import org.objectweb.asm.tree.analysis.AnalyzerException;
+import org.objectweb.asm.tree.analysis.BasicVerifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class InitHookReplay {
+    private static final Logger LOGGER = LoggerFactory.getLogger(InitHookReplay.class);
+
     private static final String OWN = "hotwire$";
     static final String ON_OBJECTS = "hotwire$passedHooks";
     private static final String START_ARGUMENTS = Type.getInternalName(StartArguments.class);
@@ -247,7 +254,7 @@ public final class InitHookReplay {
                 MethodNode moment = findMethodOf(now, site.call());
                 InsnList replay = moment == null ? null : ValueHooks.buildReplay(now, moment, site.call(), handler,
                         finals);
-                if (replay != null) {
+                if (replay != null && isWhole(now, replay)) {
                     onObjects.add(replay);
                     objectKeys.add(key);
                     replayed.add(key);
@@ -268,6 +275,10 @@ public final class InitHookReplay {
                 return;
             }
             InsnList invocation = buildInvocation(now, site, handler, finals, why);
+            if (invocation != null && !isWhole(now, invocation)) {
+                why.append("what they were made from is no code that stands alone");
+                invocation = null;
+            }
             if (invocation != null) {
                 ran.add(handler.name);
             }
@@ -526,6 +537,33 @@ public final class InitHookReplay {
             }
         }
         return Integer.MAX_VALUE;
+    }
+
+    static boolean isWhole(ClassNode node, InsnList code) {
+        MethodNode alone = new MethodNode(Opcodes.ACC_PRIVATE, "alone", "()V", null, null);
+        Map<LabelNode, LabelNode> labels = new HashMap<>();
+        for (AbstractInsnNode insn : code) {
+            if (insn instanceof LabelNode label) {
+                labels.put(label, new LabelNode());
+            }
+        }
+        alone.maxLocals = 1;
+        for (AbstractInsnNode insn : code) {
+            if (insn instanceof VarInsnNode variable) {
+                alone.maxLocals = Math.max(alone.maxLocals, variable.var + 2);
+            }
+            alone.instructions.add(insn.clone(labels));
+        }
+        alone.instructions.add(new InsnNode(Opcodes.RETURN));
+        alone.maxStack = 2 * alone.instructions.size();
+        try {
+            new Analyzer<>(new BasicVerifier()).analyze(node.name, alone);
+            return true;
+        } catch (AnalyzerException | RuntimeException e) {
+            LOGGER.warn("[Hotwire] a hook of {} is not run again, as the code made for it does not stand alone: {}",
+                    node.name, e.getMessage());
+            return false;
+        }
     }
 
     @SuppressWarnings("ReferenceEquality")

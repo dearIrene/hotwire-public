@@ -83,12 +83,12 @@ final class BranchingSlices {
                 height = stack;
                 fallsIn = true;
             } else if (!(at instanceof LineNumberNode)) {
-                Integer change = StackEffect.of(at);
-                if (!fallsIn || change == null) {
+                Integer after = StackEffect.findHeightAfter(at, height);
+                if (!fallsIn || after == null) {
                     return false;
                 }
                 beforeFrame.clear();
-                height += change;
+                height = after;
 
                 boolean atTest = operands == 1 && height == 0 && at instanceof JumpInsnNode;
                 if (height <= 0 && at != from && !atTest) {

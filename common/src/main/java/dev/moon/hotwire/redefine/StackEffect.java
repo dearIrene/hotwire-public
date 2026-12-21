@@ -6,13 +6,39 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MultiANewArrayInsnNode;
+import org.objectweb.asm.tree.VarInsnNode;
 
 final class StackEffect {
     private StackEffect() {
+    }
+
+    static @Nullable Integer findHeightAfter(AbstractInsnNode insn, int height) {
+        Integer change = of(insn);
+        return change == null || height < countPut(insn, change) - change ? null : Integer.valueOf(height + change);
+    }
+
+    private static int countPut(AbstractInsnNode insn, int change) {
+        return switch (insn) {
+            case MethodInsnNode call -> Type.getReturnType(call.desc).getSort() == Type.VOID ? 0 : 1;
+            case InvokeDynamicInsnNode call -> Type.getReturnType(call.desc).getSort() == Type.VOID ? 0 : 1;
+            case FieldInsnNode field -> field.getOpcode() == Opcodes.GETSTATIC
+                    || field.getOpcode() == Opcodes.GETFIELD ? 1 : 0;
+            case VarInsnNode variable -> Math.max(change, 0);
+            default -> switch (insn.getOpcode()) {
+                case Opcodes.DUP, Opcodes.SWAP -> 2;
+                case Opcodes.DUP_X1, Opcodes.DUP_X2 -> 3;
+                case Opcodes.DUP2 -> 2 * change;
+                case Opcodes.NOP, Opcodes.IINC, Opcodes.POP, Opcodes.POP2, Opcodes.MONITORENTER, Opcodes.MONITOREXIT,
+                        Opcodes.IASTORE, Opcodes.LASTORE, Opcodes.FASTORE, Opcodes.DASTORE, Opcodes.AASTORE,
+                        Opcodes.BASTORE, Opcodes.CASTORE, Opcodes.SASTORE -> 0;
+                default -> insn.getOpcode() < 0 || insn instanceof JumpInsnNode ? 0 : 1;
+            };
+        };
     }
 
     static @Nullable Integer of(AbstractInsnNode insn) {
