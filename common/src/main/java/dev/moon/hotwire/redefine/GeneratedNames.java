@@ -28,11 +28,17 @@ import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.MethodNode;
 
 final class GeneratedNames {
-    private static final Pattern NUMBERS = Pattern.compile(
-            "(?<=_\\$(?:md|fd))\\$[0-9a-f]{6}(?=\\$)|(?<!_\\$(?:md|fd))\\$(?!lambda\\$)[a-z]{3}[0-9a-f]{3}\\$"
-            + "|(?<=_\\$(?:md|fd)\\$[0-9a-f]{1,8})\\$[0-9a-f]+$|(?<=\\$\\d{1,6})\\$[0-9a-f]+$|\\$\\d+"
-            + "|^(?:md|fd)[0-9a-f]{6}(?=\\$)");
-    private static final Pattern LAST_COUNT = Pattern.compile("\\$\\d+$");
+    private static final Pattern SESSION = Pattern.compile(
+            "\\$(?<=_\\$(?:md|fd)\\$)[0-9a-f]{6}(?=\\$)|\\$(?<!_\\$(?:md|fd)\\$)(?!lambda\\$)[a-z]{3}[0-9a-f]{3}\\$"
+            + "|^(?:md|fd)[0-9a-f]{6}(?=\\$)|\\$(?<=mixinextras\\$(?:bridge|wrapped)\\$)\\d+");
+
+    private static final String AFTER_COUNT = "(?:\\$site\\$\\w+)?$";
+
+    private static final Pattern COUNT = Pattern.compile("(?:^(?:md|fd)|_\\$(?:md|fd)\\$)[0-9a-f]{6}(?:\\$.*)?"
+            + "(\\$[0-9a-f]+)" + AFTER_COUNT);
+    private static final String BRIDGE = "mixinextras$bridge$";
+    private static final Pattern NUMBER = Pattern.compile("\\$\\d+");
+    private static final Pattern LAST_NUMBER = Pattern.compile("\\$([0-9a-f]{1,8})" + AFTER_COUNT);
 
     private static final Map<String, Boolean> GENERATED = new ConcurrentHashMap<>();
     private static final int MOST_NAMES = 100_000;
@@ -201,7 +207,7 @@ final class GeneratedNames {
         }
         Boolean known = GENERATED.get(name);
         if (known == null) {
-            known = NUMBERS.matcher(name).find();
+            known = NUMBER.matcher(name).find() || SESSION.matcher(name).find();
             if (GENERATED.size() > MOST_NAMES) {
                 GENERATED.clear();
             }
@@ -210,14 +216,18 @@ final class GeneratedNames {
         return known;
     }
 
-    private static String findLastCount(String name) {
-        Matcher last = LAST_COUNT.matcher(name);
-        return last.find() ? last.group() : "";
-    }
-
     static String mask(String name) {
-        String plain = name.startsWith("mixinextras$bridge$") ? name.replace("$hotwire$", "$") : name;
-        return isGenerated(plain) ? NUMBERS.matcher(plain).replaceAll("\\$#") : plain;
+        if (!isGenerated(name)) {
+            return name;
+        }
+
+        int last = name.lastIndexOf('$');
+        if (name.startsWith(BRIDGE) && last > BRIDGE.length()) {
+            return BRIDGE + mask(name.substring(BRIDGE.length(), last).replace("$hotwire$", "$")) + "$#";
+        }
+        Matcher count = COUNT.matcher(name);
+        return SESSION.matcher(count.find()
+                ? name.substring(0, count.start(1)) + "$#" + name.substring(count.end(1)) : name).replaceAll("\\$#");
     }
 
     private static Map<String, List<String>> findMaskedMembers(byte[] running) {
@@ -243,42 +253,74 @@ final class GeneratedNames {
             return mask(this.name) + this.desc + this.isStatic;
         }
 
+        String looseKey() {
+            return NUMBER.matcher(mask(this.name)).replaceAll("\\$#") + this.desc + this.isStatic;
+        }
+
+        String signature() {
+            return this.name + this.desc;
+        }
+
         boolean isSameMixin(Member other) {
             return this.mixin == null || other.mixin == null || this.mixin.equals(other.mixin);
         }
     }
 
     private static Map<String, String> pairUp(List<Member> running, List<Member> mixed) {
-        Set<String> both = new HashSet<>();
-        running.forEach(member -> both.add(member.name() + member.desc()));
-        Set<String> inMixed = new HashSet<>();
-        mixed.forEach(member -> inMixed.add(member.name() + member.desc()));
-        Map<String, List<Member>> onlyRunning = groupByKey(running, inMixed);
-        Map<String, List<Member>> onlyMixed = groupByKey(mixed, both);
+        Set<String> was = listSignatures(running);
+        Set<String> now = listSignatures(mixed);
+        if (was.containsAll(now) || now.containsAll(was)) {
+            return Map.of();
+        }
+        Map<Member, Member> pairs = new HashMap<>();
+        pairBy(Member::key, running, mixed, pairs);
+        Set<Member> taken = new HashSet<>(pairs.values());
+        List<Member> gone = running.stream()
+                .filter(member -> !taken.contains(member) && !now.contains(member.signature())).toList();
+        List<Member> added = mixed.stream()
+                .filter(member -> !pairs.containsKey(member) && !was.contains(member.signature())).toList();
+        pairBy(Member::looseKey, gone, added, pairs);
+        pairs.entrySet().removeIf(pair -> pair.getKey().name().equals(pair.getValue().name()));
+
+        boolean clashes = true;
+        while (clashes) {
+            Set<String> kept = new HashSet<>(now);
+            pairs.keySet().forEach(member -> kept.remove(member.signature()));
+            clashes = pairs.values().removeIf(same -> kept.contains(same.signature()));
+        }
         Map<String, String> renames = new HashMap<>();
-        onlyMixed.forEach((key, members) -> {
-            List<Member> old = onlyRunning.getOrDefault(key, List.of());
-            int before = renames.size();
-            for (Member member : members) {
-                Member same = findOnlySame(member, old);
-                if (same != null && member.equals(findOnlySame(same, members)) && !same.name().equals(member.name())) {
-                    renames.put(member.name() + member.desc(), same.name());
-                }
-            }
-            if (renames.size() == before) {
-                pairInOrder(members, old, renames);
-            }
-        });
+        pairs.forEach((member, same) -> renames.put(member.signature(), same.name()));
         return renames;
     }
 
-    private static void pairInOrder(List<Member> mixed, List<Member> running, Map<String, String> renames) {
-        if (mixed.size() < 2 || mixed.size() != running.size()) {
-            return;
-        }
-        List<Member> now = sortByLastCount(mixed);
-        List<Member> was = sortByLastCount(running);
-        if (now == null || was == null) {
+    private static Set<String> listSignatures(List<Member> members) {
+        Set<String> signatures = new HashSet<>();
+        members.forEach(member -> signatures.add(member.signature()));
+        return signatures;
+    }
+
+    private static void pairBy(Function<Member, String> keyOf, List<Member> running, List<Member> mixed,
+            Map<Member, Member> pairs) {
+        Map<String, List<Member>> old = groupBy(keyOf, running);
+        groupBy(keyOf, mixed).forEach((key, members) -> {
+            List<Member> unpaired = new ArrayList<>(old.getOrDefault(key, List.of()));
+            List<Member> twins = new ArrayList<>(members);
+            for (Member member : members) {
+                Member same = findOnlySame(member, old.getOrDefault(key, List.of()));
+                if (same != null && member.equals(findOnlySame(same, members))) {
+                    pairs.put(member, same);
+                    unpaired.remove(same);
+                    twins.remove(member);
+                }
+            }
+            pairInOrder(twins, unpaired, pairs);
+        });
+    }
+
+    private static void pairInOrder(List<Member> mixed, List<Member> running, Map<Member, Member> pairs) {
+        List<Member> now = sortByLastNumber(mixed);
+        List<Member> was = sortByLastNumber(running);
+        if (now == null || was == null || now.size() != was.size()) {
             return;
         }
         for (int at = 0; at < now.size(); at++) {
@@ -287,37 +329,25 @@ final class GeneratedNames {
             }
         }
         for (int at = 0; at < now.size(); at++) {
-            renames.put(now.get(at).name() + now.get(at).desc(), was.get(at).name());
+            pairs.put(now.get(at), was.get(at));
         }
     }
 
-    private static @Nullable List<Member> sortByLastCount(List<Member> members) {
-        Map<Long, Member> byCount = new TreeMap<>();
+    private static @Nullable List<Member> sortByLastNumber(List<Member> members) {
+        Map<Long, Member> byNumber = new TreeMap<>();
         for (Member member : members) {
-            String count = findLastCount(member.name());
-            if (count.isEmpty() || count.length() > 10
-                    || byCount.put(Long.parseLong(count.substring(1)), member) != null) {
+            Matcher last = LAST_NUMBER.matcher(member.name());
+            if (!last.find() || byNumber.put(Long.parseLong(last.group(1), 16), member) != null) {
                 return null;
             }
         }
-        return new ArrayList<>(byCount.values());
+        return new ArrayList<>(byNumber.values());
     }
 
     private static @Nullable Member findOnlySame(Member member, List<Member> among) {
         Member found = null;
-        boolean several = false;
         for (Member other : among) {
             if (member.isSameMixin(other)) {
-                several |= found != null;
-                found = found == null ? other : found;
-            }
-        }
-        if (!several) {
-            return found;
-        }
-        found = null;
-        for (Member other : among) {
-            if (member.isSameMixin(other) && findLastCount(member.name()).equals(findLastCount(other.name()))) {
                 if (found != null) {
                     return null;
                 }
@@ -327,11 +357,11 @@ final class GeneratedNames {
         return found;
     }
 
-    private static Map<String, List<Member>> groupByKey(List<Member> members, Set<String> inOther) {
+    private static Map<String, List<Member>> groupBy(Function<Member, String> keyOf, List<Member> members) {
         Map<String, List<Member>> grouped = new HashMap<>();
         for (Member member : members) {
-            if (!inOther.contains(member.name() + member.desc()) && isGenerated(member.name())) {
-                grouped.computeIfAbsent(member.key(), key -> new ArrayList<>()).add(member);
+            if (isGenerated(member.name())) {
+                grouped.computeIfAbsent(keyOf.apply(member), key -> new ArrayList<>()).add(member);
             }
         }
         return grouped;
