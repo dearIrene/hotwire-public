@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -257,14 +258,49 @@ final class GeneratedNames {
         Map<String, String> renames = new HashMap<>();
         onlyMixed.forEach((key, members) -> {
             List<Member> old = onlyRunning.getOrDefault(key, List.of());
+            int before = renames.size();
             for (Member member : members) {
                 Member same = findOnlySame(member, old);
                 if (same != null && member.equals(findOnlySame(same, members)) && !same.name().equals(member.name())) {
                     renames.put(member.name() + member.desc(), same.name());
                 }
             }
+            if (renames.size() == before) {
+                pairInOrder(members, old, renames);
+            }
         });
         return renames;
+    }
+
+    private static void pairInOrder(List<Member> mixed, List<Member> running, Map<String, String> renames) {
+        if (mixed.size() < 2 || mixed.size() != running.size()) {
+            return;
+        }
+        List<Member> now = sortByLastCount(mixed);
+        List<Member> was = sortByLastCount(running);
+        if (now == null || was == null) {
+            return;
+        }
+        for (int at = 0; at < now.size(); at++) {
+            if (!now.get(at).isSameMixin(was.get(at))) {
+                return;
+            }
+        }
+        for (int at = 0; at < now.size(); at++) {
+            renames.put(now.get(at).name() + now.get(at).desc(), was.get(at).name());
+        }
+    }
+
+    private static @Nullable List<Member> sortByLastCount(List<Member> members) {
+        Map<Long, Member> byCount = new TreeMap<>();
+        for (Member member : members) {
+            String count = findLastCount(member.name());
+            if (count.isEmpty() || count.length() > 10
+                    || byCount.put(Long.parseLong(count.substring(1)), member) != null) {
+                return null;
+            }
+        }
+        return new ArrayList<>(byCount.values());
     }
 
     private static @Nullable Member findOnlySame(Member member, List<Member> among) {

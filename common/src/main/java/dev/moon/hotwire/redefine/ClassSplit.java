@@ -275,7 +275,10 @@ public final class ClassSplit {
         }
 
         Set<String> mixedMixins = new HashSet<>();
+
+        Set<String> mixedMasked = new HashSet<>();
         for (MethodNode method : mixed.methods) {
+            mixedMasked.add(GeneratedNames.mask(method.name) + method.desc);
             String merged = GeneratedNames.findMergedFrom(method.visibleAnnotations);
             if (merged != null) {
                 mixedMixins.add(merged);
@@ -318,7 +321,8 @@ public final class ClassSplit {
                 if (HandlerFallbacks.isLost(shape.name, merged, mixedMixins, leftMods)
                         && (shape.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) == 0
                         && !shape.name.equals("<clinit>")) {
-                    if (merged != null || leftMods.isEmpty()) {
+                    if ((merged != null || leftMods.isEmpty())
+                            && mixedMasked.contains(GeneratedNames.mask(shape.name) + shape.desc)) {
                         lost.add(shape.name);
                     }
                     shape.accept(new CodeOnly(body));
