@@ -847,6 +847,10 @@ public final class Tripwire {
         return List.copyOf(watched);
     }
 
+    static boolean isLeaving(String mod) {
+        return isWatched(mod) || isGoingOff(mod);
+    }
+
     public static boolean isWatched(String mod) {
         ModWatch watch = MODS.get(mod);
         return watch != null && watch.calls != null;

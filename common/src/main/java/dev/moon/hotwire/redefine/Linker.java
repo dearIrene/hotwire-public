@@ -259,6 +259,18 @@ public final class Linker {
         }
     }
 
+    public static void onUnboundSite(String member, @Nullable String on) {
+        if (!REACHED.add(member)) {
+            return;
+        }
+        if (on == null) {
+            LOGGER.info("[Hotwire] {} went with its mod; the sites that called it do nothing from now on.", member);
+        } else {
+            LOGGER.warn("[Hotwire] {} is a callback of {}, which is on, and the rebuild left its sites with nothing"
+                    + " to call", member, on);
+        }
+    }
+
     public static void drop(Class<?> target) {
         Link linked = LINKS.get(target);
         if (linked != null) {

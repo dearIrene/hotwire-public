@@ -111,7 +111,9 @@ final class SidecarCallSites {
             MethodHandle renamed = findRenamed(side, name, type);
             site.setTarget(renamed != null ? renamed : MethodHandles.empty(type));
             if (renamed == null) {
-                Linker.onSkippedCallback(target.getName() + "." + name);
+                String mod = HandlerGuards.findModInHandlerName(name);
+                Linker.onUnboundSite(target.getName() + "." + name, mod != null && !Tripwire.isLeaving(mod) ? mod
+                        : null);
             }
             return true;
         }
