@@ -6,6 +6,7 @@ import dev.moon.hotwire.jar.ModManifest;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 public final class JarSwapper {
@@ -219,7 +221,14 @@ public final class JarSwapper {
             return running;
         }
         boolean off = running != null && String.valueOf(running.getFileName()).endsWith(DISABLED);
-        return mods.resolve(staged.getFileName() + (off ? DISABLED : ""));
+
+        String name = staged.getFileName() + (off ? DISABLED : "");
+        return running != null ? running.resolveSibling(name) : mods.resolve(name);
+    }
+
+    private static String nameIn(Path mods, Path jar) {
+        return String.valueOf(mods.toAbsolutePath().normalize().relativize(jar.toAbsolutePath().normalize()))
+                .replace('\\', '/');
     }
 
     private static boolean isAppProfile(Path mods) {
@@ -258,12 +267,27 @@ public final class JarSwapper {
         if (entry.runningJar().isEmpty()) {
             return null;
         }
-        Path running = mods.resolve(stripDisabled(Path.of(entry.runningJar()).getFileName()));
+        String name = stripDisabled(Path.of(entry.runningJar()).getFileName());
+        Path running = mods.resolve(name);
         Path off = running.resolveSibling(running.getFileName() + DISABLED);
         if (Files.exists(running)) {
             return running;
         }
-        return Files.exists(off) ? off : null;
+        return Files.exists(off) ? off : findBelow(mods, name, entry.runningSha256());
+    }
+
+    private static @Nullable Path findBelow(Path mods, String name, String sha256) {
+        try (Stream<Path> below = Files.walk(mods, 6)) {
+            for (Path jar : below.filter(Files::isRegularFile).toList()) {
+                String file = String.valueOf(jar.getFileName());
+                if ((file.equals(name) || file.equals(name + DISABLED)) && FileHashes.findSha256(jar).equals(sha256)) {
+                    return jar;
+                }
+            }
+        } catch (IOException | UncheckedIOException e) {
+            print(name + " was not looked for under the mods folder: " + e);
+        }
+        return null;
     }
 
     private static String stripDisabled(Path file) {
@@ -281,7 +305,7 @@ public final class JarSwapper {
         Path into = findTarget(staged, running, mods);
         if (running == null) {
             move(staged, into, moved);
-            return new PlacedJar(String.valueOf(into.getFileName()), null);
+            return new PlacedJar(nameIn(mods, into), null);
         }
         Path aside = replaced.resolve(stripDisabled(running.getFileName()));
         if (aside.toAbsolutePath().equals(staged.toAbsolutePath())) {
@@ -291,7 +315,7 @@ public final class JarSwapper {
         }
         move(running, aside, moved);
         move(staged, into, moved);
-        return new PlacedJar(String.valueOf(into.getFileName()), String.valueOf(aside.getFileName()));
+        return new PlacedJar(nameIn(mods, into), String.valueOf(aside.getFileName()));
     }
 
     static Path findRemovedJars(Path replaced) {
@@ -310,7 +334,7 @@ public final class JarSwapper {
             Files.createDirectories(removedJars);
 
             for (UpdateQueue.AppliedJar one : reverts.reversed()) {
-                Path on = mods.resolve(stripDisabled(Path.of(one.file())));
+                Path on = mods.resolve(stripDisabled(Path.of(one.file()))).normalize();
                 Path off = on.resolveSibling(on.getFileName() + DISABLED);
                 Path now = Files.exists(on) ? on : Files.exists(off) ? off : null;
                 Path aside = one.aside().isEmpty() ? null : replaced.resolve(one.aside());
@@ -328,7 +352,7 @@ public final class JarSwapper {
                 Path old = one.aside().isEmpty() ? null : replaced.resolve(one.aside());
                 if (old != null && Files.isRegularFile(old)) {
                     boolean wasOff = now.equals(off);
-                    move(old, mods.resolve(one.aside() + (wasOff ? DISABLED : "")), moved);
+                    move(old, on.resolveSibling(one.aside() + (wasOff ? DISABLED : "")), moved);
                     records.removeIf(record -> record.file().equals(one.aside()));
                     print(one.name() + " " + one.toVersion() + " is taken back out, " + one.fromVersion() + " is back");
                 } else {
