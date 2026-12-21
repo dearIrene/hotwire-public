@@ -57,6 +57,21 @@ public final class MergedMembers {
             this.marks = marks.toArray(String[]::new);
         }
 
+        @Nullable String findModOfEvery(String name) {
+            String mod = null;
+            for (int at = 0; at < this.names.length; at++) {
+                if (!this.names[at].equals(name)) {
+                    continue;
+                }
+                String owner = this.marks[at].isEmpty() ? null : Linker.findMixinOwner(this.marks[at].replace('.', '/'));
+                if (owner == null || (mod != null && !mod.equals(owner))) {
+                    return null;
+                }
+                mod = owner;
+            }
+            return mod;
+        }
+
         String findMarkOf(String name) {
             for (int at = 0; at < this.names.length; at++) {
                 if (this.names[at].equals(name) && !this.marks[at].isEmpty()) {
@@ -161,6 +176,20 @@ public final class MergedMembers {
         } catch (RuntimeException e) {
             return Optional.empty();
         }
+    }
+
+    public static @Nullable String findMergedModOf(Class<?> type, String method) {
+        String named = findMergedModByName(method);
+        if (named != null) {
+            return named;
+        }
+
+        String internal = type.getName().replace('.', '/');
+        if (HandlerGuards.isWritten(internal) && HandlerGuards.getPresentMixins(internal).isEmpty()) {
+            return null;
+        }
+        Marks marks = findMarks(type);
+        return marks == null ? null : marks.findModOfEvery(method);
     }
 
     public static @Nullable String findMergedModByName(String name) {

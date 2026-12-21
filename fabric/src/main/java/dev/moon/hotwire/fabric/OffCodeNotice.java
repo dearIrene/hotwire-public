@@ -366,7 +366,8 @@ final class OffCodeNotice {
 
             String owner = Owners.findModOrShipper(type);
 
-            String merged = MergedMembers.findMergedModByName(method.substring(dot + 1));
+            String merged = owner != null && ModPolicy.isSwitchable(owner) ? null
+                    : MergedMembers.findMergedModOf(type, method.substring(dot + 1));
             if (merged != null && !merged.equals(mod) && !merged.equals(owner) && Owners.isRecordedMod(merged)
                     && (owner == null || !ModPolicy.isSwitchable(owner))) {
                 owner = merged;
