@@ -1029,6 +1029,7 @@ public final class ModAdder {
                         case "attributes" -> "hotwire.add.later.attributes";
                         case "synched data" -> "hotwire.add.later.synched_data";
                         case "bootstrap" -> "hotwire.add.later.made_once";
+                        case "transformer" -> "hotwire.add.later.adapter";
                         default -> "hotwire.add.later.codecs";
                     }));
         }

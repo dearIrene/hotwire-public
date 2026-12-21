@@ -51,6 +51,9 @@ import org.objectweb.asm.tree.VarInsnNode;
 public final class ContentScan {
     private static final String MIXIN_PLUGIN = "org/spongepowered/asm/mixin/extensibility/IMixinConfigPlugin";
 
+    private static final Set<String> ENTRY_CLASSES = Set.of("net/minecraft/client/main/Main",
+            "net/minecraft/server/Main");
+
     private static final Map<String, String> BASES = Map.of(
             "net/minecraft/world/level/block/Block", "blocks", "net/minecraft/class_2248", "blocks",
             "net/minecraft/world/item/Item", "items", "net/minecraft/class_1792", "items",
@@ -408,6 +411,11 @@ public final class ContentScan {
                 .flatMap(List::stream).anyMatch(note -> note.desc.equals("Lorg/spongepowered/asm/mixin/Mutable;"));
     }
 
+    private static boolean hasPlugin(Classes classes) {
+        return classes.bytes().values().stream()
+                .anyMatch(bytes -> ClassHeader.of(bytes).interfaces().contains(MIXIN_PLUGIN));
+    }
+
     public static boolean hasPluginEnumMixin(Classes classes, Predicate<String> isLoadedEnum) {
         List<byte[]> plugins = new ArrayList<>();
         for (byte[] bytes : classes.bytes().values()) {
@@ -587,6 +595,11 @@ public final class ContentScan {
             byte[] bytes = classes.bytesOf(mixin);
             ClassNode node = mixin.node();
             List<String> targets = mixin.targets();
+
+            if (targets.stream().anyMatch(target -> ENTRY_CLASSES.contains(target.replace('.', '/')))
+                    && node.methods.stream().allMatch(method -> method.name.equals("<init>")) && hasPlugin(classes)) {
+                return "transformer";
+            }
 
             if (contains(bytes, DEFINE_ID_INTERMEDIARY)
                     || (contains(bytes, DEFINE_ID) && contains(bytes, SYNCHED_DATA))) {
