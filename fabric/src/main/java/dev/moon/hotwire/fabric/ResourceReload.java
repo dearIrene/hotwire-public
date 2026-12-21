@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.add.LoaderModList;
+import dev.moon.hotwire.engine.ModShaderFiles;
 import dev.moon.hotwire.engine.ModSoundFiles;
 import dev.moon.hotwire.fabric.registration.ContentRemovals;
 import dev.moon.hotwire.fabric.registration.GameHold;
@@ -276,7 +277,8 @@ public final class ResourceReload {
         }
         LOGGER.info("[Hotwire] {}; the game reloads its resources before its next frame", why);
         noteBroughtBy(adding, "a reload of its own");
-        reloadWhilePaused(game, false, false, false);
+
+        reloadWhilePaused(game, false, false, ModShaderFiles.isAnyIn(adding));
     }
 
     private static final int NOTED = 8;
