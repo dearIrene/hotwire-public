@@ -133,7 +133,12 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
     @Override
     public Optional<String> addCarried(Path library) {
         ModAdder.Result added = this.adder.add(library, this.installed::nameOf);
-        return added instanceof ModAdder.Result.Added ? Optional.empty() : Optional.of(ModAdder.describe(added));
+        if (!(added instanceof ModAdder.Result.Added went)) {
+            return Optional.of(ModAdder.describe(added));
+        }
+
+        this.installed.onAddedTogether(Map.of(), went.ids());
+        return Optional.empty();
     }
 
     @Override

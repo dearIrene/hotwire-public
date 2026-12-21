@@ -357,6 +357,15 @@ public final class InstalledMods {
             this.changes.incrementAndGet();
             this.jars.removeIf(old -> reads.containsKey(old.manifest().id()));
             this.jars.addAll(reads.values());
+
+            Set<String> nested = new HashSet<>();
+            reads.values().forEach(jar -> addNestedIds(jar, nested));
+            for (ModJar part : List.copyOf(this.partsAdded)) {
+                if (nested.contains(part.manifest().id())) {
+                    this.partsAdded.remove(part);
+                    this.nestedAdded.add(part);
+                }
+            }
             this.jarOf.putAll(paths);
             this.updatedThisSession.addAll(reads.keySet());
         }
