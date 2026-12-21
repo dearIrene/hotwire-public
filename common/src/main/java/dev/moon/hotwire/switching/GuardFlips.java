@@ -54,11 +54,8 @@ final class GuardFlips {
 
     @Nullable Plan find(Set<String> switched, Set<String> onAfter, Collection<String> also, Set<String> replaced) {
         Plan plan = this.plan(switched, onAfter, also, replaced, true);
-        if (plan == null) {
-            return null;
-        }
         this.flippedBefore = Set.copyOf(this.flipped);
-        if (plan.isSitesAlone()) {
+        if (plan != null && plan.isSitesAlone()) {
             switched.forEach(id -> {
                 if (onAfter.contains(id)) {
                     this.flipped.remove(id);
@@ -66,8 +63,11 @@ final class GuardFlips {
                     this.flipped.add(id);
                 }
             });
-        } else {
-            this.flipped.removeAll(switched);
+            return plan;
+        }
+
+        this.flipped.removeAll(switched);
+        if (plan != null) {
             LOGGER.info("[Hotwire] {} flips {} mixins and rebuilds {} classes: {}", switched,
                     plan.flips().values().stream().mapToInt(Set::size).sum(), plan.rebuild().size(),
                     plan.rebuild().stream().limit(8).toList());
@@ -137,16 +137,23 @@ final class GuardFlips {
                     targets.size(), reason, targets.stream().limit(6).toList()));
         }
 
-        for (String id : switched) {
-            ModMixins mixins = this.mods.get(id);
-            if (mixins != null && onAfter.contains(id) && said) {
-                Set<String> own = flips.computeIfAbsent(id, any -> new LinkedHashSet<>());
-                for (String mixin : mixins.owns()) {
-                    own.add(mixin.replace('/', '.'));
-                }
-            }
+        if (said) {
+            flips.putAll(this.findMixins(switched.stream().filter(onAfter::contains).toList()));
         }
         return new Plan(flips, rebuild, flipped);
+    }
+
+    private Map<String, Set<String>> findMixins(Collection<String> ids) {
+        Map<String, Set<String>> found = new LinkedHashMap<>();
+        for (String id : ids) {
+            ModMixins mixins = this.mods.get(id);
+            if (mixins != null && !mixins.configs().isEmpty()) {
+                Set<String> own = new HashSet<>();
+                mixins.owns().forEach(mixin -> own.add(mixin.replace('/', '.')));
+                found.put(id, own);
+            }
+        }
+        return found;
     }
 
     private enum Why {
@@ -258,38 +265,34 @@ final class GuardFlips {
     }
 
     final class Sites {
-        private final @Nullable Plan plan;
+        private final Plan plan;
         private final Set<String> onAfter;
         private boolean set;
 
-        Sites(@Nullable Plan plan, Set<String> onAfter) {
-            this.plan = plan;
+        Sites(@Nullable Plan plan, Set<String> switched, Set<String> onAfter) {
+            this.plan = plan != null ? plan : new Plan(GuardFlips.this.findMixins(switched), Set.of(), Set.of());
             this.onAfter = onAfter;
         }
 
         Runnable setBefore(Runnable whilePaused) {
-            return this.plan == null ? whilePaused : () -> {
+            return () -> {
                 this.set();
                 whilePaused.run();
             };
         }
 
         void set() {
-            Plan planned = this.plan;
-            if (planned != null && !this.set) {
-                GuardFlips.this.setSites(planned, this.onAfter);
+            if (!this.set) {
+                GuardFlips.this.setSites(this.plan, this.onAfter);
                 this.set = true;
             }
         }
 
         void restore() {
-            Plan planned = this.plan;
-            if (planned != null && this.set) {
-                GuardFlips.this.restoreSites(planned, this.onAfter);
+            if (this.set) {
+                GuardFlips.this.restoreSites(this.plan, this.onAfter);
             }
-            if (planned != null) {
-                GuardFlips.this.restoreFlipped();
-            }
+            GuardFlips.this.restoreFlipped();
         }
     }
 

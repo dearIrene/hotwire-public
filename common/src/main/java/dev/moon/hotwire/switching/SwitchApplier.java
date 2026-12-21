@@ -768,7 +768,7 @@ public final class SwitchApplier {
                 this.alsoRebuilt.apply(switched, onAfter), this.replaced.keySet()) : null;
         Set<String> loadedMeanwhile = this.rebuilder.watchLoads();
         this.on = this.makeOnState(onAfter);
-        GuardFlips.Sites sites = this.guardFlips.new Sites(plan, onAfter);
+        GuardFlips.Sites sites = this.guardFlips.new Sites(plan, switched, onAfter);
         if (plan != null && plan.isSitesAlone()) {
             try {
                 beforeHold.run();
