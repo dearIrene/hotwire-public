@@ -264,17 +264,7 @@ public final class GameHold {
                     BEFORE_FRAME_SECONDS);
             done.orTimeout(NEVER_REACHED.toSeconds(), TimeUnit.SECONDS).exceptionally(late -> {
                 if (late instanceof TimeoutException never) {
-                    ThreadFrames at = findFramesOf("Render thread");
-                    if (at != null && never.getCause() == null) {
-                        never.initCause(at);
-                    }
-
-                    if (at != null && !isHotwireIn(at)) {
-                        LOGGER.info("[Hotwire] {} was not reached by the game thread in {} s; it stands in no code"
-                                + " of Hotwire's, at {}", what, NEVER_REACHED.toSeconds(), findFirstOwn(at));
-                    } else {
-                        LOGGER.warn("[Hotwire] {} could not be done on the game thread", what, never);
-                    }
+                    tellUnreached(what, never);
                 }
                 return null;
             });
@@ -283,13 +273,29 @@ public final class GameHold {
         return true;
     }
 
+    private static void tellUnreached(String what, TimeoutException never) {
+        ThreadFrames at = findFramesOf("Render thread");
+        if (at != null && never.getCause() == null) {
+            never.initCause(at);
+        }
+        if (at != null && !isHotwireIn(at)) {
+            LOGGER.info("[Hotwire] {} was not reached by the game thread in {} s; it stands in no code of Hotwire's, at"
+                    + " {}", what, NEVER_REACHED.toSeconds(), findFirstOwn(at));
+        } else {
+            LOGGER.warn("[Hotwire] {} could not be done on the game thread", what, never);
+        }
+    }
+
     public static void onGameAndWait(Runnable work) {
         try {
-            await(onGameBeforeNextFrame(work, Minecraft.getInstance()), 60, "Render thread", "work of a switch");
+            await(onGameBeforeNextFrame(work, Minecraft.getInstance()), NEVER_REACHED.toSeconds(), "Render thread",
+                    "work of a switch");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (ExecutionException | TimeoutException e) {
+        } catch (ExecutionException e) {
             LOGGER.error("[Hotwire] work on the game thread did not finish", e);
+        } catch (TimeoutException e) {
+            tellUnreached("work of a switch", e);
         }
     }
 
