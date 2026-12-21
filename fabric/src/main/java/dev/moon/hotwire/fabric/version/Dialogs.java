@@ -89,6 +89,15 @@ public final class Dialogs {
     }
 
     public static void pickJar(String start, Consumer<@Nullable String> answered, Runnable unavailable) {
+        pick(start, false, answered, unavailable);
+    }
+
+    public static void pickFolder(String start, Consumer<@Nullable String> answered, Runnable unavailable) {
+        pick(start, true, answered, unavailable);
+    }
+
+    private static void pick(String start, boolean folder, Consumer<@Nullable String> answered,
+            Runnable unavailable) {
         if (!PICKING.compareAndSet(false, true)) {
             return;
         }
@@ -118,7 +127,11 @@ public final class Dialogs {
             PICKING.set(false);
             answered.accept(path);
         });
-        SDLDialog.SDL_ShowOpenFileDialog(callback[0], 0, window.handle(), filters, start, false);
+        if (folder) {
+            SDLDialog.SDL_ShowOpenFolderDialog(callback[0], 0, window.handle(), start, false);
+        } else {
+            SDLDialog.SDL_ShowOpenFileDialog(callback[0], 0, window.handle(), filters, start, false);
+        }
         //?} else {
         /*// tinyfd waits for the player: it asks on a thread of its own, and the game draws on.
         Thread asking = new Thread(() -> {
@@ -132,8 +145,10 @@ public final class Dialogs {
                     try (MemoryStack stack = MemoryStack.stackPush()) {
                         PointerBuffer patterns = stack.mallocPointer(2);
                         patterns.put(stack.UTF8("*.jar")).put(stack.UTF8("*.zip")).flip();
-                        path = TinyFileDialogs.tinyfd_openFileDialog(Lang.get("hotwire.picker.title"), start,
-                                patterns, Lang.get("hotwire.picker.filter"), false);
+                        path = folder ? TinyFileDialogs.tinyfd_selectFolderDialog(
+                                Lang.get("hotwire.settings.watched"), start)
+                                : TinyFileDialogs.tinyfd_openFileDialog(Lang.get("hotwire.picker.title"), start,
+                                        patterns, Lang.get("hotwire.picker.filter"), false);
                     }
                 }
             } finally {

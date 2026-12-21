@@ -136,6 +136,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     private final DisabledMods disabled;
     private final SwitchRequests switches;
     private final FolderJars folderJars;
+    private final WatchedJars watchedJars;
     private final ModDeletes deletes;
 
     private PendingChanges getPending() {
@@ -209,6 +210,13 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
             this.profiles.getLooks().setSide(looks);
         }
         this.folderJars = new FolderJars(folders.mods(), installed, queue, progress, this::findHost);
+        this.watchedJars = new WatchedJars(this, this.jars, folders.mods(),
+                FabricLoader.getInstance().getGameDir().resolve("hotwire").resolve("watched"));
+
+        Path watched = settings.getWatchedFolder();
+        if (watched != null) {
+            this.watchedJars.watch(watched);
+        }
         this.deletes = new ModDeletes(installed, this.disabled, this.pending, this::findParts,
                 FabricLoader.getInstance().getGameDir().resolve("hotwire").resolve("added").resolve("deleted"));
     }
@@ -334,6 +342,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         this.units.markClosing();
         this.dev.close();
         this.folderJars.close();
+        this.watchedJars.close();
         JvmParts parts = this.findParts();
         if (parts != null) {
             parts.runner().getSwitcher().getFiller().pause(true);
@@ -723,9 +732,29 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         return this.settings.getSections(DevSetups.get());
     }
 
+    public void watchFolder(@Nullable Path folder) {
+        boolean watched = this.watchedJars.watch(folder);
+        this.settings.setWatchedFolder(watched ? folder : null);
+        if (folder != null) {
+            this.showMessage(Lang.get(watched ? "hotwire.settings.watched.on" : "hotwire.settings.watched.not_folder",
+                    String.valueOf(folder.getFileName())), !watched);
+        }
+        this.refreshScreen();
+    }
+
     @Override
     public void chooseSetting(String option, int choice) {
         ActionJournal.Entry journal = ActionJournal.get().begin(ActionJournal.Action.SETTING, option + ":" + choice);
+        if (option.equals(HotwireSettings.WATCHED_FOLDER)) {
+            if (choice == 0) {
+                this.watchFolder(null);
+            } else {
+                this.units.chooseFolder(this::watchFolder,
+                        () -> this.showMessage(Lang.get("hotwire.settings.watched.no_picker"), true));
+            }
+            journal.end(ActionJournal.Outcome.DONE);
+            return;
+        }
         this.settings.choose(option, choice);
         ModPolicy.setNestedJars(this.settings.getNestedJars());
         JvmParts parts = this.findParts();

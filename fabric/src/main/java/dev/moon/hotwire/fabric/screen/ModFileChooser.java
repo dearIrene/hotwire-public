@@ -16,6 +16,11 @@ public final class ModFileChooser {
         Dialogs.pickJar(findStartFolder(), path -> deliver(path, picked), unavailable);
     }
 
+    public static void chooseFolder(Consumer<Path> picked, Runnable unavailable) {
+        Dialogs.pickFolder(System.getProperty("user.home") + File.separator, path -> deliver(path, picked),
+                unavailable);
+    }
+
     private static void deliver(@Nullable String path, Consumer<Path> picked) {
         if (path != null && !path.isBlank()) {
             Path jar = Path.of(path);

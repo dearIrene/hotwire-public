@@ -66,6 +66,8 @@ public interface EngineGame {
 
     void chooseJar(Consumer<Path> picked, Runnable unavailable);
 
+    void chooseFolder(Consumer<Path> picked, Runnable unavailable);
+
     Set<String> findWorldContentKinds(List<String> mods);
 
     StoreModel.Packs makePacks(ModrinthClient client, Downloads downloads, BiConsumer<String, Boolean> say);

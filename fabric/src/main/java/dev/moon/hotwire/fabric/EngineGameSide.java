@@ -167,6 +167,11 @@ final class EngineGameSide implements EngineGame {
     }
 
     @Override
+    public void chooseFolder(Consumer<Path> picked, Runnable unavailable) {
+        ModFileChooser.chooseFolder(picked, unavailable);
+    }
+
+    @Override
     public Set<String> findWorldContentKinds(List<String> mods) {
         Set<String> kinds = new TreeSet<>();
         WorldContent.find(mods).values().forEach(kinds::addAll);

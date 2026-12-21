@@ -5,12 +5,14 @@ import dev.moon.hotwire.telemetry.ProblemSender;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.widgets.Palette;
 import java.io.IOException;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -115,6 +117,7 @@ public final class HotwireSettings {
     static final String IN_WORLD = "in-world";
     static final String OFF_LASTS = "off-lasts";
     public static final String NESTED_JARS = "nested-jars";
+    public static final String WATCHED_FOLDER = "watched-folder";
     static final String PAUSE_GAME = "pause-game";
     static final String KEY_ALERT = "key-alert";
     static final String SOUNDS = "sounds";
@@ -316,6 +319,8 @@ public final class HotwireSettings {
         @Nullable Integer devScale;
 
         @Nullable Double devSeeThrough;
+
+        @Nullable String watchedFolder;
         @Nullable String promptAcceptedFor;
         boolean keyCardShown;
         boolean tourSeen;
@@ -396,6 +401,7 @@ public final class HotwireSettings {
     private volatile double @Nullable [] devWindow;
     private volatile int devScale;
     private volatile double devSeeThrough;
+    private volatile @Nullable String watchedFolder;
     private volatile @Nullable String promptAcceptedFor;
     private volatile boolean keyCardShown;
     private volatile boolean tourSeen;
@@ -468,6 +474,7 @@ public final class HotwireSettings {
         this.devAutoBack = saved.devAutoBack == null ? AutoRollBackMode.ON : saved.devAutoBack;
         this.devHistory = saved.devHistory == null ? BuildHistory.ALWAYS : saved.devHistory;
         this.devMark = saved.devMark == null ? BuildMark.OFF : saved.devMark;
+        this.watchedFolder = saved.watchedFolder;
         this.devMarkAt = saved.devMarkAt == null || saved.devMarkAt.size() != 2 || saved.devMarkAt.contains(null) ? null
                 : saved.devMarkAt.stream().mapToDouble(Double::doubleValue).toArray();
         this.devWindow = saved.devWindow == null || saved.devWindow.size() != 5 || saved.devWindow.contains(null)
@@ -606,6 +613,20 @@ public final class HotwireSettings {
 
     public void setDevWindow(double[] at) {
         this.devWindow = at.clone();
+        this.save();
+    }
+
+    public @Nullable Path getWatchedFolder() {
+        String folder = this.watchedFolder;
+        try {
+            return folder == null || folder.isBlank() ? null : Path.of(folder);
+        } catch (InvalidPathException e) {
+            return null;
+        }
+    }
+
+    public void setWatchedFolder(@Nullable Path folder) {
+        this.watchedFolder = folder == null ? null : folder.toAbsolutePath().normalize().toString();
         this.save();
     }
 
@@ -941,7 +962,17 @@ public final class HotwireSettings {
     }
 
     private SettingsSection findDeveloperSection(DevSetup dev) {
-        List<SettingOption> options = List.of(
+        Path watched = this.getWatchedFolder();
+
+        String shown = watched == null ? Lang.get("hotwire.settings.watched.pick")
+                : watched.getNameCount() < 2 ? watched.toString()
+                : watched.subpath(watched.getNameCount() - 2, watched.getNameCount()).toString();
+        SettingOption folder = new SettingOption(WATCHED_FOLDER, Lang.get("hotwire.settings.watched"), List.of(
+                new SettingOption.Choice(Lang.get("hotwire.settings.watched.off"),
+                        Lang.get("hotwire.settings.watched.off.note")),
+                new SettingOption.Choice(shown, Lang.get("hotwire.settings.watched.pick.note"))),
+                watched == null ? 0 : 1);
+        List<SettingOption> options = Stream.concat(Stream.of(folder), Stream.of(
                 makeOption(DEV_RELOAD, "hotwire.settings.dev_reload", DEV_RELOAD_CHOICES, DEV_RELOAD_ORDER,
                         this.devReload),
                 makeOption(DEV_CATCH, "hotwire.settings.dev_catch", DEV_CATCH_CHOICES, DEV_CATCH_ORDER, this.devCatch),
@@ -960,11 +991,12 @@ public final class HotwireSettings {
                 makeOption(RELOAD_POPUPS, "hotwire.settings.reload_popups", RELOAD_POPUPS_CHOICES, RELOAD_POPUPS_ORDER,
                         this.reloadPopups),
                 makeOption(DEVELOPER, "hotwire.settings.developer", DEVELOPER_CHOICES, DEVELOPER_ORDER,
-                        this.developer));
+                        this.developer)).map(option -> dev.inSetup() ? option : new SettingOption(option.id(),
+                                option.label(), option.choices(), option.chosen(), false))).toList();
         String title = Lang.get("hotwire.settings.section.developer");
         if (!dev.inSetup()) {
             return new SettingsSection(title, Lang.get("hotwire.settings.developer.not_setup"),
-                    SettingsSection.Tone.PLAIN, false, options);
+                    SettingsSection.Tone.PLAIN, true, options);
         }
         return switch (dev.jvm()) {
             case FULL -> new SettingsSection(title, Lang.get("hotwire.settings.developer.full"),
@@ -1188,6 +1220,7 @@ public final class HotwireSettings {
         saved.devAutoBack = this.devAutoBack;
         saved.devHistory = this.devHistory;
         saved.devMark = this.devMark;
+        saved.watchedFolder = this.watchedFolder;
         double[] markAt = this.devMarkAt;
         saved.devMarkAt = markAt == null ? null : Arrays.stream(markAt).boxed().toList();
         double[] window = this.devWindow;
