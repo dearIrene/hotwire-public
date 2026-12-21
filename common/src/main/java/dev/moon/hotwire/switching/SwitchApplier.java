@@ -242,7 +242,9 @@ public final class SwitchApplier {
 
     void applyWhilePaused(ClassRebuilder.PreparedRebuild prepared, Runnable beforeChange, Runnable whilePaused,
             Set<String> flipped, boolean refusable) throws RebuildException {
-        Games.getNow().getReloads().awaitIdle();
+        if (!prepared.newlyBuilt().isEmpty() || !prepared.pausedReloads().isEmpty()) {
+            Games.getNow().getReloads().awaitIdle();
+        }
         SwitchTimes.mark("reloads under way");
 
         LiveObjects.checkWhilePaused(prepared);
