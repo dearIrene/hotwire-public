@@ -230,9 +230,9 @@ public final class UnloadedDryRun {
             applied.put(target, launched);
             classes.put(target, originals.get(target));
         }
-        Map<String, byte[]> decided = applier.getDecisions().of(configs, applied, on::contains).configs();
+        LaunchDecisions.Result decided = applier.getDecisions().of(configs, applied, on::contains);
         try {
-            applier.getRebuilder().copy().mixAll(targets, classes, decided, configs);
+            applier.getRebuilder().copy().mixAll(targets, classes, decided.configs(), decided.names());
         } catch (MixinCopyException e) {
             throw new RebuildException(e.getMessage(), e);
         }

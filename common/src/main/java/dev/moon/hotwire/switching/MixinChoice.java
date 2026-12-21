@@ -153,6 +153,11 @@ final class MixinChoice {
         return true;
     }
 
+    @Nullable String findParent(String mixin) {
+        MixinClassInfo info = this.findMixinInfo(mixin);
+        return info == null ? null : info.superName();
+    }
+
     private @Nullable MixinClassInfo findMixinInfo(String mixin) {
         long now = this.version.getAsLong();
         Known<Optional<MixinClassInfo>> known = this.read.get(mixin);

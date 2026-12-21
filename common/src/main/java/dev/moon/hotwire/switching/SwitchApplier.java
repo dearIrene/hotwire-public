@@ -705,9 +705,9 @@ public final class SwitchApplier {
         return this.on.mods().contains(mod);
     }
 
-    Map<String, byte[]> decideAsLaunched(List<String> configs, String className, Set<String> launch,
+    LaunchDecisions.Result decideAsLaunched(List<String> configs, String className, Set<String> launch,
             Predicate<String> on) throws RebuildException {
-        return this.decisions.of(configs, Map.of(className, launch), on).configs();
+        return this.decisions.of(configs, Map.of(className, launch), on);
     }
 
     public void adopt(String internalName) {
@@ -995,7 +995,7 @@ public final class SwitchApplier {
         SwitchTimes.mark("marks and decisions");
         ClassRebuilder.PreparedRebuild mixed = this.rebuilder.prepare(originals, current, classes,
                 decided.configs(),
-                patching, mixedFor::contains);
+                decided.names(), mixedFor::contains);
         SwitchTimes.mark("mix");
 
         Set<String> staying = new HashSet<>(on);

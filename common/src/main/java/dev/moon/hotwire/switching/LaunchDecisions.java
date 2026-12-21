@@ -1,16 +1,18 @@
 package dev.moon.hotwire.switching;
 
-import dev.moon.hotwire.classfile.ClassHeader;
 import com.google.gson.JsonParseException;
 import dev.moon.hotwire.jar.PluginShape;
 import dev.moon.hotwire.mixin_copy.ConfigTrim;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.RebuildException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -34,7 +36,6 @@ final class LaunchDecisions {
 
     private final Function<String, Set<String>> shippedBy;
 
-    private static final int MOST_PARENTS = 8;
     private final Map<String, Optional<byte[]>> read = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> listed = new ConcurrentHashMap<>();
     private final Map<String, Boolean> transforms = new ConcurrentHashMap<>();
@@ -42,9 +43,9 @@ final class LaunchDecisions {
     private final Map<String, Boolean> firstOnly = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> unlisted = new ConcurrentHashMap<>();
 
-    private final Map<String, Optional<String>> superNames = new ConcurrentHashMap<>();
+    private final Map<String, String> packages = new ConcurrentHashMap<>();
 
-    record Result(Map<String, byte[]> configs, Set<String> askedAgain) {
+    record Result(List<String> names, Map<String, byte[]> configs, Set<String> askedAgain) {
         boolean isAskedAgain(String mixin) {
             return this.askedAgain.contains(mixin);
         }
@@ -72,7 +73,7 @@ final class LaunchDecisions {
         this.transforms.clear();
         this.firstOnly.clear();
         this.unlisted.clear();
-        this.superNames.clear();
+        this.packages.clear();
     }
 
     private byte @Nullable [] readClass(String internalName) {
@@ -138,6 +139,23 @@ final class LaunchDecisions {
                 this.findListedOutside(config).forEach(name -> listings.merge(name, 1, Integer::sum));
             }
         }
+        int answered = answeredBy.size();
+        List<String> names = new ArrayList<>(configs);
+        Set<String> parents = this.findParents(configs, applied, listings.keySet());
+        if (!parents.isEmpty()) {
+            for (String config : new TreeSet<>(this.ownerOfConfig.keySet())) {
+                String owner = this.ownerOfConfig.get(config);
+                if (owner == null || !on.test(owner) || names.contains(config)
+                        || Collections.disjoint(this.readListed(config), parents)) {
+                    continue;
+                }
+
+                names.add(config);
+                readable.put(config, Objects.requireNonNull(this.findBytes(config)));
+                listedBy.put(config, this.readListed(config));
+                answeredBy.put(config, parents);
+            }
+        }
         int repeated = 0;
         Set<String> asked = new HashSet<>();
 
@@ -167,7 +185,8 @@ final class LaunchDecisions {
                     : this.choice.chooseUnlisted(this.findUnlisted(config, bytes, elsewhere), appliedByClass);
             UnaryOperator<Set<String>> chosen = answers != null ? listed -> findAnswered(listed, answers)
                     : listed -> withGiven(this.choice.choose(listed, appliedByClass, applied, plugin != null), given);
-            UnaryOperator<Set<String>> choose = listed -> this.withChildren(chosen.apply(listed), listed);
+            UnaryOperator<Set<String>> choose = listed -> withGiven(this.withChildren(chosen.apply(listed), listed,
+                    listings.keySet()), parents.isEmpty() ? parents : findAnswered(listed, parents));
             boolean live = plugin != null && this.isRunLive(config, plugin);
             String owner = this.ownerOfConfig.get(config);
             boolean ownerOff = owner != null && !on.test(owner);
@@ -188,8 +207,31 @@ final class LaunchDecisions {
         LOGGER.info("[Hotwire] {} classes carry {} mixins; {} configs repeat the game's decisions ({} of them what an"
                 + " added mod's plugin answered in the game), {} are decided afresh; {} interface mixins aimed"
                 + " elsewhere, named by those, come along", appliedByClass.size(), applied.size(), repeated,
-                answeredBy.size(), configs.size() - repeated, this.choice.takeElsewhere());
-        return new Result(trimmed, Set.copyOf(asked));
+                answered, names.size() - repeated, this.choice.takeElsewhere());
+        return new Result(names, trimmed, Set.copyOf(asked));
+    }
+
+    private Set<String> findParents(List<String> configs, Set<String> applied, Set<String> listed) {
+        Set<String> parents = new HashSet<>();
+        for (String config : configs) {
+            String prefix = this.findPackage(config);
+            for (String mixin : prefix.isEmpty() ? List.<String>of() : ConfigTrim.findInPackage(applied, prefix)) {
+                String parent = this.choice.findParent(mixin);
+                while (parent != null && listed.contains(parent) && parents.add(parent)) {
+                    parent = this.choice.findParent(parent);
+                }
+            }
+        }
+        return parents;
+    }
+
+    private String findPackage(String config) {
+        byte[] bytes = this.findBytes(config);
+        try {
+            return bytes == null ? "" : this.packages.computeIfAbsent(config, key -> ConfigTrim.readPackageOf(bytes));
+        } catch (JsonParseException | IllegalStateException e) {
+            return "";
+        }
     }
 
     private byte[] withPluginRefmap(String config, byte[] bytes) {
@@ -267,40 +309,25 @@ final class LaunchDecisions {
         return out;
     }
 
-    private Set<String> withChildren(Set<String> chosen, Set<String> listed) {
+    private Set<String> withChildren(Set<String> chosen, Set<String> listed, Set<String> listedAnywhere) {
         if (chosen.isEmpty() || chosen.size() == listed.size()) {
             return chosen;
         }
         Set<String> children = new HashSet<>();
         for (String mixin : listed) {
-            if (!chosen.contains(mixin) && this.extendsAny(mixin, chosen)) {
+            if (!chosen.contains(mixin) && this.extendsAny(mixin, chosen, listedAnywhere)) {
                 children.add(mixin);
             }
         }
         return withGiven(chosen, children);
     }
 
-    private boolean extendsAny(String mixin, Set<String> parents) {
-        String at = mixin;
-        for (int depth = 0; depth < MOST_PARENTS; depth++) {
-            String parent = this.findSuperName(at.replace('.', '/'));
-            if (parent == null || parent.startsWith("java/")) {
-                return false;
-            }
-            at = parent.replace('/', '.');
-            if (parents.contains(at)) {
-                return true;
-            }
+    private boolean extendsAny(String mixin, Set<String> parents, Set<String> listedAnywhere) {
+        String at = this.choice.findParent(mixin);
+        while (at != null && !parents.contains(at) && listedAnywhere.contains(at)) {
+            at = this.choice.findParent(at);
         }
-        return false;
-    }
-
-    private @Nullable String findSuperName(String internalName) {
-        return this.superNames.computeIfAbsent(internalName, name -> {
-            byte[] bytes = this.game.findConfigBytes(name + ".class");
-            String parent = bytes == null ? null : ClassHeader.of(bytes).superName();
-            return Optional.ofNullable(parent == null ? null : parent.intern());
-        }).orElse(null);
+        return at != null && parents.contains(at);
     }
 
     private static Set<String> withGiven(Set<String> chosen, Set<String> given) {

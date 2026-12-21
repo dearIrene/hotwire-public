@@ -49,13 +49,16 @@ public final class GameClasses implements SwitchApplier.Game {
     private final Map<String, byte[]> updatedConfigs = new ConcurrentHashMap<>();
     private final KnotInternals knot;
     private final ClassLoader game;
+
+    private final Function<String, byte @Nullable []> made;
     private final Map<String, SoftReference<byte[]>> originals = new ConcurrentHashMap<>();
 
     private final AtomicLong forgets = new AtomicLong();
 
-    public GameClasses(KnotInternals knot, ClassLoader game) {
+    public GameClasses(KnotInternals knot, ClassLoader game, Function<String, byte @Nullable []> made) {
         this.knot = knot;
         this.game = game;
+        this.made = made;
     }
 
     @Override
@@ -129,7 +132,10 @@ public final class GameClasses implements SwitchApplier.Game {
             return loader;
         }
         byte[] jar = fallback.apply(internalName);
-        return jar != null && (jar.length > 0 || loader == null) ? jar : loader;
+        if (jar != null && (jar.length > 0 || loader == null)) {
+            return jar;
+        }
+        return loader != null ? loader : this.made.apply(internalName);
     }
 
     public boolean isReadAsFiled(String internalName) {

@@ -145,9 +145,10 @@ final class LoadTimeMixer {
         Set<String> launch = AppliedMixins.of(loaded, original);
         try {
             rebuilder.rememberLaunch(className, launch);
-            Map<String, byte[]> decided = this.applier.decideAsLaunched(configs, className, launch, asOn::contains);
-            byte[] prepared = rebuilder.prepareForLoad(className, rebuilder.mixForLoad(className, original, decided,
-                    configs, asOn::contains), loaded, original, this.applier.isServedNew(className));
+            LaunchDecisions.Result decided = this.applier.decideAsLaunched(configs, className, launch, asOn::contains);
+            byte[] prepared = rebuilder.prepareForLoad(className, rebuilder.mixForLoad(className, original,
+                    decided.configs(), decided.names(), asOn::contains), loaded, original,
+                    this.applier.isServedNew(className));
             rebuilder.rememberLoadedWith(className, asOn);
             return prepared;
         } catch (RebuildException e) {
