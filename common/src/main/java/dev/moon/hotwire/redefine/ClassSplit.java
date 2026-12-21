@@ -281,6 +281,17 @@ public final class ClassSplit {
                 mixedMixins.add(merged);
             }
         }
+
+        Set<String> leftMods = new HashSet<>();
+        for (MethodNode method : out.methods) {
+            String merged = GeneratedNames.findMergedFrom(method.visibleAnnotations);
+            String mod = merged == null || mixedMixins.contains(merged) ? null
+                    : Linker.findMixinOwner(merged.replace('.', '/'));
+            if (mod != null) {
+                leftMods.add(mod);
+            }
+        }
+        List<String> lost = new ArrayList<>();
         List<String> stubbed = new ArrayList<>();
         List<MethodNode> bodies = new ArrayList<>();
         boolean rehashes = false;
@@ -303,6 +314,15 @@ public final class ClassSplit {
                 }
 
                 stubbed.add(shape.name + shape.desc);
+
+                if (HandlerFallbacks.isLost(shape.name, merged, mixedMixins, leftMods)
+                        && (shape.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) == 0
+                        && !shape.name.equals("<clinit>")) {
+                    lost.add(shape.name);
+                    shape.accept(new CodeOnly(body));
+                    bodies.add(body);
+                    continue;
+                }
                 MethodNode inherited = Overrides.findInherited(running, shape, classBytes);
                 inherited = inherited != null ? inherited : Overrides.findInheritedMixed(running, shape, mixedOf);
                 if (shape.name.equals("<clinit>")) {
@@ -345,6 +365,7 @@ public final class ClassSplit {
             bodies.add(body);
         }
         out.methods = bodies;
+        HandlerFallbacks.tellLost(running.name, lost);
 
         if (out.recordComponents != null) {
             out.recordComponents.forEach(component -> {

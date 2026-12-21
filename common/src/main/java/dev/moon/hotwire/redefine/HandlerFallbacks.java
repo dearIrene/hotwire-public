@@ -1,6 +1,9 @@
 package dev.moon.hotwire.redefine;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -18,6 +21,7 @@ import org.slf4j.LoggerFactory;
 final class HandlerFallbacks {
     private static final Logger LOGGER = LoggerFactory.getLogger(HandlerFallbacks.class);
     private static final String OPERATION = "/wrapoperation/Operation";
+    private static final String BRIDGE = "mixinextras$bridge$";
 
     private HandlerFallbacks() {
     }
@@ -73,6 +77,26 @@ final class HandlerFallbacks {
         body.maxLocals = slot;
         body.maxStack = 6;
         return true;
+    }
+
+    static boolean isLost(String name, @Nullable String merged, Set<String> mixedMixins, Set<String> leftMods) {
+        if (merged != null) {
+            return mixedMixins.contains(merged);
+        }
+        if (!name.startsWith(BRIDGE)) {
+            return false;
+        }
+
+        String handler = name.substring(BRIDGE.length());
+        String mod = HandlerGuards.findModInHandlerName(handler);
+        return HandlerGuards.isHandlerName(handler) && (mod == null || !leftMods.contains(mod));
+    }
+
+    static void tellLost(String owner, List<String> lost) {
+        if (!lost.isEmpty()) {
+            LOGGER.warn("[Hotwire] the rebuild of {} kept {} members as stubs that no mod's leaving explains: {}",
+                    owner, lost.size(), lost);
+        }
     }
 
     static boolean bridgeToPresent(MethodNode body, MethodNode bridge, String owner, Map<String, MethodNode> present) {
