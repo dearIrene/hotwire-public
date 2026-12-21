@@ -401,7 +401,8 @@ public final class MixinCopy implements AutoCloseable {
     }
 
     public interface MixWatch {
-        void onMixed(Map<String, byte[]> classes, List<String> configs, Map<String, byte[]> mixed);
+        void onMixed(Map<String, byte[]> classes, Map<String, byte[]> resources, List<String> configs,
+                Map<String, byte[]> mixed);
     }
 
     private static volatile @Nullable MixWatch watch;
@@ -485,7 +486,7 @@ public final class MixinCopy implements AutoCloseable {
                     stages[2] / 1_000_000, stages[3] / 1_000_000);
             MixWatch watching = watch;
             if (watching != null) {
-                watching.onMixed(classes, configs, mixed);
+                watching.onMixed(classes, resources, configs, mixed);
             }
             return new MixResult(mixed, argsShapes, generated, reading, answers);
         } finally {
