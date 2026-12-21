@@ -145,7 +145,7 @@ public final class StorePage {
     private volatile List<String> releases;
     private List<StoreModel.Card> shown = List.of();
 
-    private String filtersMadeFor = "";
+    private @Nullable FiltersState filtersMadeFor;
 
     public StorePage(StoreModel model, Game game, StoreIcons icons, String loader, String gameVersion, Root root,
             Runnable onEscape, Part tools, BiConsumer<String, Boolean> say) {
@@ -227,15 +227,19 @@ public final class StorePage {
         return category.isEmpty() ? List.of() : List.of(category.split(",", -1));
     }
 
-    private String findFiltersState() {
+    private record FiltersState(ModrinthClient.Kind kind, String category, List<String> hidden, ModrinthClient.Side side,
+            ModrinthClient.Order order, String loader, String version, boolean hidingInstalled, List<String> releases) {
+    }
+
+    private FiltersState findFiltersState() {
         ModrinthClient client = this.model.getClient();
-        return this.model.getKind() + "|" + this.model.getCategory() + "|" + this.model.getHiddenCategories() + "|"
-                + client.getSide() + "|" + client.getOrder() + "|" + client.getBrowseLoader() + "|"
-                + client.getBrowseVersion() + "|" + this.model.isHidingInstalled() + "|" + this.releases.size();
+        return new FiltersState(this.model.getKind(), this.model.getCategory(), this.model.getHiddenCategories(),
+                client.getSide(), client.getOrder(), client.getBrowseLoader(), client.getBrowseVersion(),
+                this.model.isHidingInstalled(), this.releases);
     }
 
     private void showFilters() {
-        String now = this.findFiltersState();
+        FiltersState now = this.findFiltersState();
         if (now.equals(this.filtersMadeFor)) {
             return;
         }
@@ -303,7 +307,7 @@ public final class StorePage {
                     if (!this.shut.remove(key)) {
                         this.shut.add(key);
                     }
-                    this.filtersMadeFor = "";
+                    this.filtersMadeFor = null;
                 }));
         return open;
     }

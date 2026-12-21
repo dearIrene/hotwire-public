@@ -17,6 +17,8 @@ public final class Text extends Part {
 
     private List<String> lines = List.of();
 
+    private @Nullable Canvas measuredWith;
+
     private @Nullable String wrapText;
     private int wrapRoom;
     private int wrapMost;
@@ -29,10 +31,18 @@ public final class Text extends Part {
     }
 
     public Text set(String text) {
-        if (!text.equals(this.text)) {
-            this.text = text;
-            markChanged();
+        if (text.equals(this.text)) {
+            return this;
         }
+        this.text = text;
+
+        Canvas canvas = this.measuredWith;
+        if (!this.wrapped && this.scale == 1 && canvas != null && this.lines.size() == 1
+                && this.getWidth() >= this.hugWidth && canvas.measureText(text) == this.hugWidth) {
+            this.lines = List.of(text);
+            return this;
+        }
+        markChanged();
         return this;
     }
 
@@ -62,6 +72,7 @@ public final class Text extends Part {
 
     @Override
     public void measure(Canvas canvas, int room) {
+        this.measuredWith = canvas;
         if (!this.wrapped) {
             this.hugWidth = canvas.measureText(this.text) * this.scale;
             this.hugHeight = HEIGHT * this.scale;

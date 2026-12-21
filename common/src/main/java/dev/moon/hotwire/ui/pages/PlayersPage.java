@@ -7,6 +7,7 @@ import dev.moon.hotwire.ui.ModScreenGame;
 import dev.moon.hotwire.ui.list.ModCatalog;
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.Colors;
+import dev.moon.hotwire.ui.widgets.FrameTime;
 import dev.moon.hotwire.ui.widgets.Kit;
 import dev.moon.hotwire.ui.widgets.Line;
 import dev.moon.hotwire.ui.widgets.Palette;
@@ -28,7 +29,7 @@ public final class PlayersPage {
     private static final int PEOPLE_WIDE = 150;
     private static final int ROW_TALL = 18;
 
-    private static final int OWN_EVERY = 30;
+    private static final long OWN_EVERY_NANOS = 1_000_000_000L;
 
     private enum Kind { ADD, ON, OFF, VERSION, NOT_ON_MODRINTH }
 
@@ -48,7 +49,7 @@ public final class PlayersPage {
     private Map<String, SharedMod> own = Map.of();
     private @Nullable List<SharedMod> ownSeen;
 
-    private int frames = OWN_EVERY;
+    private long ownReadAt = Long.MIN_VALUE;
 
     public PlayersPage(ModScreenGame game) {
         this.game = game;
@@ -67,9 +68,10 @@ public final class PlayersPage {
 
     public void refresh() {
         List<PlayerMods> players = this.game.findPlayers();
-        boolean ownDue = ++this.frames >= OWN_EVERY;
+        long now = FrameTime.now();
+        boolean ownDue = this.ownReadAt == Long.MIN_VALUE || now - this.ownReadAt >= OWN_EVERY_NANOS;
         if (ownDue) {
-            this.frames = 0;
+            this.ownReadAt = now;
             List<SharedMod> mine = this.game.findOwnMods();
             ownDue = !mine.equals(this.ownSeen);
             if (ownDue) {
