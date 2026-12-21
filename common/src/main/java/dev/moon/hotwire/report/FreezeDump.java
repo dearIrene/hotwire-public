@@ -513,7 +513,8 @@ public final class FreezeDump {
         }
         dumped = true;
         long began = System.nanoTime();
-        ThreadInfo[] threads = ManagementFactory.getThreadMXBean().dumpAllThreads(true, true);
+
+        ThreadInfo[] threads = ManagementFactory.getThreadMXBean().dumpAllThreads(false, false);
         long dumpMillis = (System.nanoTime() - began) / 1_000_000;
         MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
         ThreadFrames stuck = findStuck(threads);

@@ -18,11 +18,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.ForkJoinWorkerThread;
-import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -56,8 +56,6 @@ public final class Tripwire {
     private static final Set<String> DISPATCHING = Set.of("dispatch", "dispatchYield", "safeDispatch",
             "isDispatchNeeded", "safeIsDispatchNeeded");
     private static final int MOST_FRAMES_TO_DISPATCH = 24;
-
-    private static final String POOL_WORKER = ThreadPoolExecutor.class.getName() + "$Worker";
 
     private static final class ModWatch {
         volatile @Nullable AtomicLong calls;
@@ -210,7 +208,10 @@ public final class Tripwire {
         }
     }
 
-    private static final Set<String> SAID_WHOSE = ConcurrentHashMap.newKeySet();
+    private static final ThreadLocal<Map<String, long[]>> JUDGED = ThreadLocal.withInitial(HashMap::new);
+
+    private static final int JUDGED_SHARE = 100;
+    private static final long JUDGED_MOST_NANOS = 1_000_000_000L;
 
     private static final ThreadLocal<Map<String, int[]>> ASKED = ThreadLocal.withInitial(HashMap::new);
 
@@ -261,19 +262,15 @@ public final class Tripwire {
                 count(mod, watch, counted, false);
                 return true;
             }
-            boolean answered = !runs && counted != null && !isRestOfACall(mod, watch);
-            Whose whose = classify(mod);
-            if (SAID_WHOSE.add(mod + "/" + Thread.currentThread().getName())) {
-                LOGGER.debug("[Hotwire] {}'s call on {} while it goes off is {}: {}", mod,
-                        Thread.currentThread().getName(), whose, String.join(" < ", findCallers()));
-            }
+            Whose whose = judge(mod, watch);
 
             if (whose == Whose.OWN && !gameThread
                     && !watch.joined.contains(Thread.currentThread()) && waitUntilOn(mod, gate)) {
                 return false;
             }
 
-            if (whose == Whose.OTHERS && !paused && !answered) {
+            boolean answered = !runs && counted != null;
+            if (whose == Whose.OTHERS && !paused && (!answered || isRestOfACall(mod, watch))) {
                 LOGGER.info("[Hotwire] {} is still called from {} by {}, so its threads are not held: {}", mod,
                         Thread.currentThread().getName(), OTHERS_FRAME.get(), String.join(" < ", findCallers()));
                 release(List.of(mod));
@@ -617,6 +614,7 @@ public final class Tripwire {
         Set<String> libraries = known == null ? Set.of() : known;
         List<StackWalker.StackFrame> frames = WALKER.walk(stack -> stack
                 .filter(frame -> !isLinker(frame.getDeclaringClass())).toList());
+        List<StackWalker.StackFrame> outside = new ArrayList<>();
         int mine = 0;
         boolean unsafe = false;
         boolean library = false;
@@ -624,9 +622,13 @@ public final class Tripwire {
         boolean gameBelow = false;
 
         @Nullable String othersBelow = null;
+
+        StackWalker.@Nullable StackFrame entry = null;
+        boolean libraryBelow = false;
         for (StackWalker.StackFrame frame : frames) {
             Class<?> type = frame.getDeclaringClass();
             if (isJdk(type)) {
+                outside.add(frame);
                 continue;
             }
             String of = modOf.apply(type);
@@ -645,9 +647,13 @@ public final class Tripwire {
                 mine++;
                 gameBelow = false;
                 othersBelow = null;
+                entry = frame;
+                libraryBelow = false;
             } else if (of != null && (libraries.contains(of) || isHolding(of))) {
                 gameBelow = game.contains(of);
                 library = true;
+                libraryBelow |= !isHolding(of);
+                outside.add(frame);
             } else {
                 if (othersBelow == null) {
                     othersBelow = frame + " (" + (of == null ? "the game's" : of + "'s") + ")";
@@ -658,10 +664,10 @@ public final class Tripwire {
             OTHERS_FRAME.set(othersBelow);
             return Whose.OTHERS;
         }
-        if (gameBelow) {
+
+        if (gameBelow || (libraryBelow && (entry == null || !isHandedOver(entry)))) {
             return Whose.UNSAFE;
         }
-
         Thread thread = Thread.currentThread();
         if (!frames.isEmpty() && isStartedByNative(frames.getLast().getDeclaringClass())) {
             return Whose.UNSAFE;
@@ -679,8 +685,11 @@ public final class Tripwire {
             return Whose.OWN;
         }
 
+        if (library && !outside.stream().allMatch(FrameLocks::isConcurrentLockFree)) {
+            return Whose.UNSAFE;
+        }
         ThreadInfo[] info = ManagementFactory.getThreadMXBean().getThreadInfo(new long[] {thread.threadId()}, true,
-                library);
+                false);
         if (info.length == 0 || info[0] == null) {
             return Whose.UNSAFE;
         }
@@ -697,12 +706,25 @@ public final class Tripwire {
                 return Whose.UNSAFE;
             }
         }
-        for (LockInfo lock : info[0].getLockedSynchronizers()) {
-            if (!lock.getClassName().equals(POOL_WORKER) && !own.contains(lock.getIdentityHashCode())) {
-                return Whose.UNSAFE;
-            }
-        }
         return Whose.OWN;
+    }
+
+    private static Whose judge(String mod, ModWatch watch) {
+        long[] last = JUDGED.get().computeIfAbsent(mod, any -> new long[] {-1, 0});
+        long began = System.nanoTime();
+        boolean first = last[0] != watch.ons;
+        if (!first && began - last[1] < 0) {
+            return Whose.UNSAFE;
+        }
+        Whose whose = classify(mod);
+        if (first) {
+            LOGGER.debug("[Hotwire] {}'s call on {} while it goes off is {}: {}", mod,
+                    Thread.currentThread().getName(), whose, String.join(" < ", findCallers()));
+        }
+        long ended = System.nanoTime();
+        last[0] = watch.ons;
+        last[1] = ended + Math.min(JUDGED_MOST_NANOS, JUDGED_SHARE * (ended - began));
+        return whose;
     }
 
     private static Whose classify(String mod) {
@@ -711,6 +733,16 @@ public final class Tripwire {
         } catch (RuntimeException | LinkageError e) {
             return Whose.UNSAFE;
         }
+    }
+
+    private static boolean isHandedOver(StackWalker.StackFrame frame) {
+        Class<?> type = frame.getDeclaringClass();
+        return switch (frame.getMethodName()) {
+            case "run" -> Runnable.class.isAssignableFrom(type);
+            case "call" -> Callable.class.isAssignableFrom(type);
+            case "invoke", "invokeSuspend" -> true;
+            default -> frame.getMethodName().contains("lambda$");
+        };
     }
 
     private static boolean isSynchronizedMethod(StackWalker.StackFrame frame) {

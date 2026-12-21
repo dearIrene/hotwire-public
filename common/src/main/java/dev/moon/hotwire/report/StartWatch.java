@@ -226,7 +226,7 @@ public final class StartWatch {
         }
         out.append("\nThreads:\n");
 
-        for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(true, !slow)) {
+        for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(false, false)) {
             out.append('"').append(thread.getThreadName()).append("\" ").append(thread.getThreadState()).append('\n');
             for (StackTraceElement frame : thread.getStackTrace()) {
                 out.append("    at ").append(frame).append('\n');
