@@ -16,6 +16,7 @@ import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.MultiANewArrayInsnNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 
 public final class DuckBridge {
@@ -61,8 +62,11 @@ public final class DuckBridge {
                 continue;
             }
             int tag = reader.readByte(offset - 1);
-            if (tag == 7 && ducks.contains(reader.readUTF8(offset, buffer))) {
-                return true;
+            if (tag == 7) {
+                String named = reader.readUTF8(offset, buffer);
+                if (ducks.contains(named) || (named.startsWith("[") && namesAny(named, ducks))) {
+                    return true;
+                }
             }
 
             if ((tag == 10 || tag == 11) && !moved.isEmpty()) {
@@ -191,7 +195,21 @@ public final class DuckBridge {
                             "(Ljava/lang/Object;)Ljava/lang/Object;", CAST, type.desc));
                     yield true;
                 }
+                if (type.getOpcode() == Opcodes.ANEWARRAY) {
+                    type.desc = "java/lang/Object";
+                    yield true;
+                }
                 yield false;
+            }
+
+            case TypeInsnNode type when type.getOpcode() != Opcodes.INSTANCEOF && type.desc.startsWith("[")
+                    && namesAny(type.desc, ducks) -> {
+                type.desc = makeObjectArray(type.desc);
+                yield true;
+            }
+            case MultiANewArrayInsnNode array when namesAny(array.desc, ducks) -> {
+                array.desc = makeObjectArray(array.desc);
+                yield true;
             }
             case MethodInsnNode call when call.getOpcode() == Opcodes.INVOKEINTERFACE && ducks.contains(call.owner) -> {
                 method.instructions.set(insn, new InvokeDynamicInsnNode(call.name,
@@ -228,6 +246,10 @@ public final class DuckBridge {
             }
             default -> false;
         };
+    }
+
+    private static String makeObjectArray(String array) {
+        return array.substring(0, array.lastIndexOf('[') + 1) + "Ljava/lang/Object;";
     }
 
     static boolean canReach(String owner, String method) {

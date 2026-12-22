@@ -446,8 +446,9 @@ public final class SwitchApplier {
 
     private OnState makeOnState(Set<String> mods) {
         List<String> configs = this.getConfigsOf(mods);
-        Map<String, String> lateFound = ConfigReads.findLateMixins(configs, this.ownerOfConfig, this.onAtLaunch,
-                this.game);
+
+        Map<String, String> lateFound = ConfigReads.findLateMixins(this.getConfigsOf(this.mods.keySet()),
+                this.ownerOfConfig, this.onAtLaunch, this.game);
 
         if (!lateFound.isEmpty()) {
             TransformerChain.linkBeforeMixin();
@@ -608,6 +609,7 @@ public final class SwitchApplier {
         } finally {
             this.rebuilder.copy().endReplacing();
         }
+        Set<String> movedBefore = Linker.getMoved();
         try {
             this.applyWhilePaused(prepared, served, joined, Set.of(), true);
         } catch (RebuildException e) {
@@ -621,6 +623,7 @@ public final class SwitchApplier {
 
         try {
             this.rebuildLoadedMeanwhile(notLoaded, on, Set.copyOf(ids));
+            DuckRebridge.runAfterSwitch(this.bridged, movedBefore, this.mods, this.game, this.rebuilder);
         } catch (RebuildException | RuntimeException | LinkageError e) {
             List<List<String>> named = sortNamed(e, classes.keySet(), rebuilt, early.keySet(), servedBefore.keySet());
             LOGGER.info("[Hotwire] the classes that failure names: loaded as the update began {}, given its new"
@@ -862,8 +865,11 @@ public final class SwitchApplier {
         if (mixedOtherwise.isEmpty()) {
             return;
         }
+        Set<String> movedBefore = Linker.getMoved();
         try {
             this.rebuildLoadedMeanwhile(mixedOtherwise, staying.mods(), Set.of());
+
+            DuckRebridge.runAfterSwitch(this.bridged, movedBefore, this.mods, this.game, this.rebuilder);
             mixedOtherwise.forEach(name -> this.rebuilder.rememberLoadedWith(name, staying.mods()));
         } catch (RebuildException | RuntimeException | LinkageError e) {
             LOGGER.error("[Hotwire] {} loaded while a refused switch ran and keep the mix made for it", mixedOtherwise,

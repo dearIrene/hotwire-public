@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,7 +26,7 @@ final class LoadTimeMixer {
 
     private static final ThreadLocal<@Nullable String> LOADING = new ThreadLocal<>();
 
-    private static final @Nullable ClassLoader GAME = LoadTimeMixer.class.getClassLoader();
+    static final @Nullable ClassLoader GAME = LoadTimeMixer.class.getClassLoader();
 
     private final SwitchApplier applier;
 
@@ -125,8 +126,10 @@ final class LoadTimeMixer {
             try {
                 Map<String, byte[]> resources = new HashMap<>(ConfigReads.findLateConfig(lateConfig, className,
                         this.applier.getGame()));
-                this.applier.getDecisions().addStarts(resources, on.mods()::contains);
-                return rebuilder.mixForLoad(className, loaded, resources, List.of(lateConfig), on.mods()::contains);
+                String owner = this.applier.findOwnerOfConfig(lateConfig);
+                Predicate<String> isOn = id -> on.mods().contains(id) || id.equals(owner);
+                this.applier.getDecisions().addStarts(resources, isOn);
+                return rebuilder.mixForLoad(className, loaded, resources, List.of(lateConfig), isOn);
             } catch (RebuildException e) {
                 LOGGER.error("[Hotwire] {} of {} loaded as its jar has it; a static accessor in it throws when called",
                         className, lateConfig, e);
