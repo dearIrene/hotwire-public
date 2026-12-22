@@ -385,8 +385,8 @@ public final class GameSide implements Game {
     }
 
     @Override
-    public boolean hasOwnServer() {
-        return Minecraft.getInstance().getSingleplayerServer() != null;
+    public @Nullable Object findWorldServer() {
+        return Minecraft.getInstance().getSingleplayerServer();
     }
 
     @Override

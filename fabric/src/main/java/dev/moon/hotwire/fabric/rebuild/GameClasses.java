@@ -12,6 +12,7 @@ import dev.moon.hotwire.rebuild.KnotInternals;
 import dev.moon.hotwire.rebuild.PreMixinReads;
 import dev.moon.hotwire.redefine.ConstructedFields;
 import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.redefine.InitHookRuns;
 import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.switching.SwitchApplier;
@@ -328,6 +329,7 @@ public final class GameClasses implements SwitchApplier.Game {
             "net.minecraft.world.level.saveddata.SavedData", "net.minecraft.class_18");
 
     private static final Set<String> SERVER = Set.of("net.minecraft.server.MinecraftServer");
+    private static final String SERVER_CLASS = "net/minecraft/server/MinecraftServer";
 
     public static boolean isServer(Class<?> type) {
         return isBelow(type, SERVER);
@@ -535,6 +537,10 @@ public final class GameClasses implements SwitchApplier.Game {
 
     public static Set<String> getJoinMethods(String internalName) {
         Minecraft client = Minecraft.getInstance();
+        if (internalName.equals(SERVER_CLASS)) {
+            Object server = client.getSingleplayerServer();
+            return InitHookRuns.isAdding() && server != null ? Spellings.SERVER_LOOP_METHODS : Set.of();
+        }
         if (client.getConnection() == null) {
             return Set.of();
         }

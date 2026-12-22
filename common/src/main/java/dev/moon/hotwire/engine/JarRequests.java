@@ -145,7 +145,7 @@ final class JarRequests {
             String copied = copiedNow.get();
             boolean joins = result instanceof ModAdder.Result.Added && Games.getNow().getWorld() != null
                     && joinsNow.get();
-            String atJoin = !joins ? "" : " " + Lang.get(Games.getNow().hasOwnServer()
+            String atJoin = !joins ? "" : " " + Lang.get(Games.getNow().findWorldServer() != null
                     ? "hotwire.add.finishes_at_join" : "hotwire.add.rejoin_for_all");
             then.accept(result, switch (result) {
                 case ModAdder.Result.Added added -> Lang.get("hotwire.add.is_in", added.name()) + copied + atJoin;
@@ -173,7 +173,7 @@ final class JarRequests {
             } else if (result instanceof ModAdder.Result.Added added && current != null
                     && Games.getNow().getWorld() != null
                     && (joinsNow.get() || (!more && this.storeJars.takeReopenWanted()))) {
-                boolean own = Games.getNow().hasOwnServer();
+                boolean own = Games.getNow().findWorldServer() != null;
                 this.engine.showMessage(Lang.get("hotwire.add.is_in", added.name()) + copied
                         + (own ? "" : " " + Lang.get("hotwire.add.rejoin_for_all")), false);
                 if (own && more) {
@@ -245,7 +245,7 @@ final class JarRequests {
                             project == null ? "" : project);
                 }
             }
-            boolean own = Games.getNow().hasOwnServer();
+            boolean own = Games.getNow().findWorldServer() != null;
             boolean again = joins && Games.getNow().getWorld() != null && this.engine.findHost() != null;
             this.engine.showMessage(Lang.get("hotwire.add.many_in", jars.size()) + String.join("", copies)
                     + (again && !own ? " " + Lang.get("hotwire.add.rejoin_for_all") : ""), false);

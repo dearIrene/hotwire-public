@@ -133,7 +133,7 @@ public interface Game {
 
     boolean isServerSaving();
 
-    boolean hasOwnServer();
+    @Nullable Object findWorldServer();
 
     void openLink(String link);
 

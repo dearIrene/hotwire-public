@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -246,9 +247,12 @@ public final class InitHookRuns {
 
             if (!joins.isEmpty()) {
                 joinsLater.accept(() -> asAtStart.accept(() -> joins.forEach(type -> {
-                    if (!Games.getNow().getJoinMethods(Type.getInternalName(type)).isEmpty()) {
-                        runLate(type, Objects.requireNonNull(hooked.get(type)), objects.getOrDefault(type, List.of()),
-                                said);
+                    Due due = Objects.requireNonNull(hooked.get(type));
+                    Object server = Games.getNow().findWorldServer();
+                    if (server != null && type.isInstance(server)) {
+                        ((Executor) server).execute(() -> runLate(type, due, List.of(server), said));
+                    } else if (!Games.getNow().getJoinMethods(Type.getInternalName(type)).isEmpty()) {
+                        runLate(type, due, objects.getOrDefault(type, List.of()), said);
                     }
                 })));
             }

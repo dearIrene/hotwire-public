@@ -32,6 +32,7 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.LineNumberNode;
@@ -258,7 +259,7 @@ public final class InitHookReplay {
         Set<String> ran = new HashSet<>();
         visitInOrder(calls, now, (key, site) -> {
             MethodNode handler = ArgumentInitializers.findMethod(now, site.call().name, site.call().desc);
-            if (!fresh.contains(key) || handler == null) {
+            if (!fresh.contains(key) || handler == null || (joins.contains(site.moment()) && isPastLoop(now, site))) {
                 return;
             }
             if (valueKeys.contains(key)) {
@@ -496,6 +497,28 @@ public final class InitHookReplay {
 
     private static Set<String> findKeysIn(byte[] bytes, String owner, Set<String> methods) {
         return findKeys(bytes, owner, methods::contains);
+    }
+
+    private static boolean isPastLoop(ClassNode node, Site site) {
+        MethodNode method = findMethodOf(node, site.call());
+        if (method == null) {
+            return false;
+        }
+        Set<LabelNode> behind = new HashSet<>();
+        Set<LabelNode> loops = new HashSet<>();
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof LabelNode label) {
+                behind.add(label);
+            } else if (insn instanceof JumpInsnNode jump && behind.contains(jump.label)) {
+                loops.add(jump.label);
+            }
+        }
+        for (AbstractInsnNode back = site.call(); back != null; back = back.getPrevious()) {
+            if (back instanceof LabelNode label && loops.contains(label)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Set<String> findStaticsElsewhere(byte[] mixed, byte[] original, byte[] running,

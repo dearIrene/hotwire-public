@@ -366,8 +366,8 @@ final class ApiChanges {
                 block(lines, blockers, Lang.get("hotwire.api.reopen_others"));
             } else if (closes) {
                 reopen = true;
-                block(lines, blockers, Lang.get(Games.getNow().hasOwnServer() ? "hotwire.api.switch_reopen"
-                        : "hotwire.api.switch_leave"));
+                block(lines, blockers, Lang.get(Games.getNow().findWorldServer() != null
+                        ? "hotwire.api.switch_reopen" : "hotwire.api.switch_leave"));
                 if (reason == Reason.NONE) {
                     reason = Reason.NEEDS_REOPEN;
                 }
