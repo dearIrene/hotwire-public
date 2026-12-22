@@ -69,7 +69,7 @@ public final class CollectionNotes {
         private @Nullable Set<String> under;
         private long print = Fingerprints.UNKNOWN;
 
-        private Set<String> printedFor = Set.of();
+        private PrintedFor printedFor = PrintedFor.NONE;
         private boolean ofWorld;
         private boolean filed = true;
 
@@ -89,6 +89,10 @@ public final class CollectionNotes {
         private @Nullable Object findFiled() {
             return this.filed ? this.get() : null;
         }
+    }
+
+    private record PrintedFor(Set<String> mods, int learned) {
+        private static final PrintedFor NONE = new PrintedFor(Set.of(), Integer.MAX_VALUE);
     }
 
     private final WeakIdentityTable<Note> notes = new WeakIdentityTable<>();
@@ -144,7 +148,8 @@ public final class CollectionNotes {
     private long printedUnder = Long.MIN_VALUE;
 
     private Set<String> lookFor = Set.of();
-    private final IdentityHashMap<Set<String>, Boolean> covering = new IdentityHashMap<>();
+    private PrintedFor printing = PrintedFor.NONE;
+    private final IdentityHashMap<PrintedFor, Boolean> covering = new IdentityHashMap<>();
 
     private boolean whole;
 
@@ -296,7 +301,7 @@ public final class CollectionNotes {
             }
             long now = Fingerprints.of(container);
             note.print = now == frame.print ? now : Fingerprints.UNKNOWN;
-            note.printedFor = this.lookFor;
+            note.printedFor = this.findPrinting();
             note.takes = List.copyOf(frame.now);
         }
         if (frame.fresh) {
@@ -561,9 +566,19 @@ public final class CollectionNotes {
 
     @SuppressWarnings("ReferenceEquality")
     private boolean isPrintedFor(Note note) {
-        Set<String> printedFor = note.printedFor;
-        return printedFor == this.lookFor
-                || this.covering.computeIfAbsent(printedFor, set -> set.containsAll(this.lookFor));
+        PrintedFor printedFor = note.printedFor;
+        return printedFor.mods() == this.lookFor || this.covering.computeIfAbsent(printedFor,
+                made -> this.lookFor.stream().allMatch(mod -> made.mods().contains(mod)
+                        || Owners.cameAfter(mod, made.learned())));
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private PrintedFor findPrinting() {
+        int learned = Owners.countLearned();
+        if (this.printing.mods() != this.lookFor || this.printing.learned() != learned) {
+            this.printing = new PrintedFor(this.lookFor, learned);
+        }
+        return this.printing;
     }
 
     synchronized int countLeftUnchanged() {

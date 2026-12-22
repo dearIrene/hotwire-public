@@ -25,6 +25,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import net.fabricmc.loader.api.FabricLoader;
@@ -66,6 +67,8 @@ public final class Owners {
         private final Map<Path, String> nestedOf = new HashMap<>();
 
         private final AtomicInteger learned = new AtomicInteger();
+
+        private final Map<String, Integer> cameAt = new ConcurrentHashMap<>();
 
         private final Set<Path> notRenamed = Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -147,6 +150,9 @@ public final class Owners {
         }
 
         synchronized void learn(Path jar, String modId) {
+            if (!this.byJar.containsValue(modId) && !this.nestedOf.containsValue(modId)) {
+                this.cameAt.putIfAbsent(modId, this.learned.get() + 1);
+            }
             for (Path key : JarPaths.findKeysOf(jar)) {
                 this.byJar.put(key, modId);
             }
@@ -235,9 +241,30 @@ public final class Owners {
         return noted;
     }
 
-    static long findVersion() {
+    public static long findVersion() {
+        long sizes = Games.getNow().findRegistrySizes();
+        Grown last = grown;
+        return last != null && last.to() == sizes ? last.version() : sizes;
+    }
+
+    public static void keepVersion(long version) {
+        grown = new Grown(Games.getNow().findRegistrySizes(), version);
+    }
+
+    private record Grown(long to, long version) {
+    }
+
+    private static volatile @Nullable Grown grown;
+
+    static int countLearned() {
         Jars current = jars;
-        return (current == null ? 0 : current.learned.get()) * 31L + Games.getNow().findRegistrySizes();
+        return current == null ? 0 : current.learned.get();
+    }
+
+    static boolean cameAfter(String mod, int learned) {
+        Jars current = jars;
+        Integer at = current == null ? null : current.cameAt.get(mod);
+        return at != null && at > learned;
     }
 
     public static boolean isGameOwn(Class<?> type) {

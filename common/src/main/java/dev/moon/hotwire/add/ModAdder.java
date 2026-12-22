@@ -1271,6 +1271,7 @@ public final class ModAdder {
         parts.values().forEach(part -> SqlDrivers.start(part.path(), ModAdder.class.getClassLoader()));
 
         AddGame.Hold hold = this.game.makeHold();
+        long version = Owners.findVersion();
         this.reloads.awaitAssets(ids);
 
         LifecycleListeners.beginStarting(ids);
@@ -1385,6 +1386,9 @@ public final class ModAdder {
             }
             parts.values().forEach(part -> FailedAddJars.remove(part.path()));
             this.engine.rememberParts(parts.values().stream().map(Part::jar).toList());
+            if (leaving.isEmpty()) {
+                Owners.keepVersion(version);
+            }
             return new Result.Added(ids, name, switched);
         } finally {
             LifecycleListeners.endStarting(ids);
@@ -1441,7 +1445,9 @@ public final class ModAdder {
                         || parts.stream().anyMatch(part -> part.jar().patches().patches().contains(type)));
         String holder = cause instanceof AddGame.StartOnlyException ? cause.getMessage() : null;
         Runnable tell = () -> LOGGER.error("[Hotwire] {} failed while starting; it goes back out", ids, failure);
-        if (atLaunchToo || holder != null) {
+        if (holder != null) {
+            LOGGER.info("[Hotwire] {} only starts with the game; it goes back out", ids, failure);
+        } else if (atLaunchToo) {
             Telemetry.runUnsent(tell);
         } else {
             tell.run();
