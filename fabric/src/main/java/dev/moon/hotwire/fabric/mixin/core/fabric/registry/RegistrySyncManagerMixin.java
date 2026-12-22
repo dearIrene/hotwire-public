@@ -15,8 +15,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(targets = "net.fabricmc.fabric.impl.registry.sync.RegistrySyncManager", remap = false)
 public abstract class RegistrySyncManagerMixin {
     @Group(name = "leaveOutOff")
-    @Inject(method = "createAndPopulateRegistryMap", at = @At("RETURN"))
+    @Inject(method = "createAndPopulateRegistryMap", at = @At("RETURN"), cancellable = true)
     private static void hotwire$leaveOutOff(CallbackInfoReturnable<Map<Identifier, Object2IntMap<Identifier>>> cir) {
-        OffEntries.leaveOut(cir.getReturnValue());
+        Map<Identifier, Object2IntMap<Identifier>> sent = cir.getReturnValue();
+        Map<Identifier, Object2IntMap<Identifier>> left = OffEntries.leaveOut(sent);
+        if (left != sent) {
+            cir.setReturnValue(left);
+        }
     }
 }
