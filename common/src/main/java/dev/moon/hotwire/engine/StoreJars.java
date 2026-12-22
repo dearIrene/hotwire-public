@@ -93,10 +93,10 @@ public final class StoreJars {
         this.store = store;
         this.say = say;
         this.refresh = refresh;
-        this.all = new StoreUpdates(this.check, changes, progress, say, (first, now, later, not) -> {
+        this.all = new StoreUpdates(this.check, changes, progress, say, (first, now, later, not, got) -> {
             ModScreen shown = screen.get();
             if (shown != null) {
-                shown.showUpdateSummary(first, now, later, not);
+                shown.showUpdateSummary(first, now, later, not, got);
             }
         });
     }

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.ui;
 
+import dev.moon.hotwire.modrinth.Downloads;
 import java.util.Locale;
 
 public record CacheFill(int done, int of, boolean running, long savedBytes, long estimatedBytes, long millisLeft,
@@ -18,6 +19,10 @@ public record CacheFill(int done, int of, boolean running, long savedBytes, long
             return Math.max(1, bytes / 1024) + " KB";
         }
         return String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0));
+    }
+
+    public static String describeGot(String key, Downloads.Got got) {
+        return got.isSaving() ? Lang.get(key, describeBytes(got.got()), describeBytes(got.whole())) : "";
     }
 
     public static String describeMillis(long millis) {

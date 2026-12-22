@@ -41,6 +41,9 @@ public final class UpdatesPage {
     private final Supplier<List<String>> ignored;
     private final Consumer<List<String>> setIgnored;
     private final Text summary = Kit.dim("");
+
+    private final Text how = Kit.text(Lang.get("hotwire.updates.only_changed"), Palette.PINK);
+    private Downloads.Got gotBefore = Downloads.findGot();
     private final Push other = Kit.push(Lang.get("hotwire.updates.check"), this::pressOther);
     private final Push main = Kit.lead("", this::pressMain);
     private final Part total = Kit.meter(this::findRunPart);
@@ -77,7 +80,7 @@ public final class UpdatesPage {
 
         this.part = Kit.column(Kit.row(Kit.push("\u2039", onBack),
                 Kit.text(Lang.get("hotwire.screen.updates")).big(), Kit.space(), this.other, this.main).gap(8)
-                .cross(Line.Cross.CENTER), this.summary, this.total, Kit.scroll(this.list).runOn()).pad(12, 10).gap(8);
+                .cross(Line.Cross.CENTER), this.how.wrap(), this.summary, this.total, Kit.scroll(this.list).runOn()).pad(12, 10).gap(8);
         this.fill();
     }
 
@@ -100,6 +103,7 @@ public final class UpdatesPage {
 
     public void startRun(List<UpdateOffer> chosen) {
         this.running = true;
+        this.gotBefore = Downloads.findGot();
         this.seen.clear();
         Set<String> files = new HashSet<>();
         chosen.forEach(offer -> files.add(offer.fileName()));
@@ -115,6 +119,10 @@ public final class UpdatesPage {
     public void endRun() {
         this.running = false;
         DownloadNotices.setQuiet(false);
+        String saved = CacheFill.describeGot("hotwire.updates.got", Downloads.findGot().since(this.gotBefore));
+        if (!saved.isEmpty()) {
+            this.how.set(saved);
+        }
         this.fill();
     }
 

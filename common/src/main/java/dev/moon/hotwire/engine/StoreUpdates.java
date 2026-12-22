@@ -70,11 +70,13 @@ public final class StoreUpdates {
 
     private volatile boolean early;
 
+    private volatile Downloads.Got gotBefore = Downloads.findGot();
+
     private record Fetches(ExecutorService pool, List<Future<List<Path>>> futures) {
     }
 
     interface Summary {
-        void show(List<String> first, List<String> now, List<String> later, List<String> not);
+        void show(List<String> first, List<String> now, List<String> later, List<String> not, Downloads.Got got);
     }
 
     public StoreUpdates(UpdateCheck check, ModChanges changes, Progress progress, BiConsumer<String, Boolean> say,
@@ -98,6 +100,7 @@ public final class StoreUpdates {
             return;
         }
         long began = System.nanoTime();
+        this.gotBefore = Downloads.findGot();
         this.say.accept(Lang.get("hotwire.updates.getting_all", offers.size()), false);
         this.progress.beginUpdating(Lang.get("hotwire.updates.all_subject", offers.size()));
         this.progress.count(Lang.get("hotwire.progress.update.getting"), 0, offers.size());
@@ -360,7 +363,7 @@ public final class StoreUpdates {
         this.say.accept(Lang.get("hotwire.updates.all_done", now.size(), later.size(), refused.size()),
                 !refused.isEmpty());
         if (!results.isEmpty()) {
-            this.summary.show(first, now, later, refused);
+            this.summary.show(first, now, later, refused, Downloads.findGot().since(this.gotBefore));
         }
         refused.subList(0, Math.min(REFUSALS_SAID, refused.size())).forEach(why -> this.say.accept(why, true));
         for (String why : refused) {

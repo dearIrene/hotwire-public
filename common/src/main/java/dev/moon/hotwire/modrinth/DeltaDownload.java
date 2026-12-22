@@ -214,6 +214,7 @@ final class DeltaDownload {
             return Result.COUNTED;
         }
         this.faultsInARow.set(0);
+        answers.tellGot(copied);
         LOGGER.info("[Hotwire] {} KB of {} KB came from the old jar, the rest in {} requests", copied / 1024,
                 size / 1024, answers.requests);
         return Result.DONE;
@@ -253,6 +254,12 @@ final class DeltaDownload {
 
         void add(long bytes) {
             this.onBytes.accept(Math.min(this.size, this.here.addAndGet(bytes)));
+        }
+
+        void tellGot(long copied) {
+            if (this.onBytes instanceof Downloads.Feed feed) {
+                feed.tellGot(this.here.get() - copied);
+            }
         }
 
         void get(long from, long to, boolean counted) throws IOException {

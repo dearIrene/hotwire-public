@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 import java.util.function.UnaryOperator;
@@ -38,6 +39,25 @@ public final class Downloads {
         void awaitGo() throws IOException;
 
         boolean isPaused();
+
+        default void tellGot(long bytes) {
+        }
+    }
+
+    public record Got(long whole, long got) {
+        public Got since(Got before) {
+            return new Got(this.whole - before.whole, this.got - before.got);
+        }
+
+        public boolean isSaving() {
+            return this.got > 0 && this.got <= this.whole * 0.9;
+        }
+    }
+
+    private static final AtomicReference<Got> SO_FAR = new AtomicReference<>(new Got(0, 0));
+
+    public static Got findGot() {
+        return SO_FAR.get();
     }
 
     private static final long PAUSE_LOOK_MILLIS = 100;
@@ -51,6 +71,8 @@ public final class Downloads {
         private volatile boolean paused;
         private volatile boolean stopped;
 
+        private volatile long got = -1;
+
         Control(int id) {
             this.id = id;
         }
@@ -58,6 +80,11 @@ public final class Downloads {
         @Override
         public void accept(long done) {
             Downloads.this.advance(this.id, done);
+        }
+
+        @Override
+        public void tellGot(long bytes) {
+            this.got = bytes;
         }
 
         @Override
@@ -153,7 +180,15 @@ public final class Downloads {
         return control != null ? control : new Control(id);
     }
 
-    public record Job(int id, String name, long done, long total, State state, long endedNanos) {
+    public record Job(int id, String name, long done, long total, State state, long endedNanos, long got) {
+        public Job(int id, String name, long done, long total, State state, long endedNanos) {
+            this(id, name, done, total, state, endedNanos, done);
+        }
+
+        public Got findGot() {
+            return new Got(this.total, this.got);
+        }
+
         public double getFraction() {
             return this.total <= 0 ? 0 : Math.min(1, this.done / (double) this.total);
         }
@@ -304,8 +339,15 @@ public final class Downloads {
     public synchronized void end(int id, boolean ok) {
         Control control = this.controls.remove(id);
         State failed = control != null && control.stopped ? State.STOPPED : State.FAILED;
-        this.set(id, job -> new Job(id, job.name(), ok ? job.total() : job.done(), job.total(),
-                ok ? State.DONE : failed, System.nanoTime()));
+        long told = control == null ? -1 : control.got;
+        this.set(id, job -> {
+            long got = told < 0 ? job.total() : Math.min(told, job.total());
+            if (ok) {
+                SO_FAR.updateAndGet(all -> new Got(all.whole() + job.total(), all.got() + got));
+            }
+            return new Job(id, job.name(), ok ? job.total() : job.done(), job.total(), ok ? State.DONE : failed,
+                    System.nanoTime(), got);
+        });
     }
 
     private void set(int id, UnaryOperator<Job> change) {

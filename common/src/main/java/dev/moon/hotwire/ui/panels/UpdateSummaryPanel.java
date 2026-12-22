@@ -1,5 +1,7 @@
 package dev.moon.hotwire.ui.panels;
 
+import dev.moon.hotwire.modrinth.Downloads;
+import dev.moon.hotwire.ui.CacheFill;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.ModScreen;
 import dev.moon.hotwire.ui.widgets.Kit;
@@ -20,9 +22,14 @@ public final class UpdateSummaryPanel extends Sheet {
         this.setMark(ModScreen.Icons.UPDATES);
     }
 
-    public void open(List<String> first, List<String> now, List<String> later, List<String> not) {
+    public void open(List<String> first, List<String> now, List<String> later, List<String> not, Downloads.Got got) {
         this.title.set(Lang.get("hotwire.updates.summary.title"));
         Line list = Kit.column().gap(8);
+        String saved = CacheFill.describeGot("hotwire.updates.got", got);
+        if (!saved.isEmpty()) {
+            list.with(Kit.column(Kit.text(saved, Palette.PINK).big(),
+                    Kit.dim(Lang.get("hotwire.updates.only_changed")).wrap()).gap(4));
+        }
         if (!first.isEmpty()) {
             list.with(Kit.row(Kit.text(Lang.get("hotwire.updates.summary.first"), Palette.BAD), Kit.rule().grow(1))
                     .gap(6));

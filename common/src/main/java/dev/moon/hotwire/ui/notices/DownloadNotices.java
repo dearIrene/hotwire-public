@@ -1,6 +1,7 @@
 package dev.moon.hotwire.ui.notices;
 
 import dev.moon.hotwire.modrinth.Downloads;
+import dev.moon.hotwire.ui.CacheFill;
 import dev.moon.hotwire.ui.Lang;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -45,8 +46,9 @@ public final class DownloadNotices {
                 boolean inHand = this.holding.remove(job.id()) != null;
                 this.gone.remove(job.id());
                 if (inHand && !quiet) {
-                    Notices.show(new Notice(Notice.Kind.DONE, job.name(), Lang.get("hotwire.notice.downloaded"),
-                            key));
+                    String saved = CacheFill.describeGot("hotwire.notice.downloaded_part", job.findGot());
+                    Notices.show(new Notice(Notice.Kind.DONE, job.name(),
+                            saved.isEmpty() ? Lang.get("hotwire.notice.downloaded") : saved, key));
                 } else if (inHand) {
                     Notices.drop(new Notice(Notice.Kind.DONE, job.name(), "", key));
                 }

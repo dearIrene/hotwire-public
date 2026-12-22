@@ -3,6 +3,7 @@ package dev.moon.hotwire.ui;
 import dev.moon.hotwire.config.ProfileStore;
 import dev.moon.hotwire.config.SettingOption;
 import dev.moon.hotwire.config.SettingsSection;
+import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.modrinth.StoreModel;
 import dev.moon.hotwire.seam.SharedChange;
 import dev.moon.hotwire.switching.LastSwitch;
@@ -918,8 +919,9 @@ public final class ModScreen implements JarHost {
         this.setPending(this.pendingActions.cleanUp(modId));
     }
 
-    public void showUpdateSummary(List<String> first, List<String> now, List<String> later, List<String> not) {
-        this.updateSummary.open(first, now, later, not);
+    public void showUpdateSummary(List<String> first, List<String> now, List<String> later, List<String> not,
+            Downloads.Got got) {
+        this.updateSummary.open(first, now, later, not, got);
     }
 
     private void askToClose(List<PendingChange> waiting) {
