@@ -8,6 +8,7 @@ import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.HeapCensus;
 import dev.moon.hotwire.redefine.InitHookRuns;
+import dev.moon.hotwire.redefine.LambdaNames;
 import dev.moon.hotwire.redefine.Linker;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.ReplacedStatics;
@@ -548,8 +549,9 @@ public final class SwitchApplier {
                 prepared == null ? List.of() : List.copyOf(prepared.newlyBuilt())), prepared);
     }
 
-    public synchronized ApplyResult replace(Collection<String> ids, Map<String, byte[]> classes, Set<String> on,
+    public synchronized ApplyResult replace(Collection<String> ids, Map<String, byte[]> incoming, Set<String> on,
             Set<String> targets, Runnable joined) throws RebuildException {
+        Map<String, byte[]> classes = LambdaNames.keepAll(incoming, this::readOriginal);
         this.changes.incrementAndGet();
         TransformerChain.linkBeforeMixin();
         this.decisions.forget();
