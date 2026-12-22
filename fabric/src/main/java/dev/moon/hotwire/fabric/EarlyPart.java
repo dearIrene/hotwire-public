@@ -8,10 +8,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.zip.CRC32;
 import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.LanguageAdapter;
-import net.fabricmc.loader.api.LanguageAdapterException;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
@@ -20,14 +19,17 @@ import net.fabricmc.loader.impl.launch.FabricLauncherBase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public final class EarlyPart implements LanguageAdapter {
+final class EarlyPart {
     private static final Logger LOGGER = LoggerFactory.getLogger(EarlyPart.class);
 
     private static final String INDEX = "META-INF/jars/hotwire-game.txt";
 
-    public EarlyPart() {
+    private EarlyPart() {
+    }
+
+    static void addPart() {
         try {
-            addPart();
+            putPart();
         } catch (IOException e) {
             throw new UncheckedIOException("Hotwire could not put its part for this game version in place", e);
         } catch (VersionParsingException e) {
@@ -36,7 +38,7 @@ public final class EarlyPart implements LanguageAdapter {
         }
     }
 
-    private static void addPart() throws IOException, VersionParsingException {
+    private static void putPart() throws IOException, VersionParsingException {
         FabricLoader loader = FabricLoader.getInstance();
         ModContainer hotwire = loader.getModContainer("hotwire").orElse(null);
         ModContainer game = loader.getModContainer("minecraft").orElse(null);
@@ -70,11 +72,11 @@ public final class EarlyPart implements LanguageAdapter {
         String base = part.getFileName().toString().replace(".jar", "");
         String own = base + "-" + Long.toHexString(sum.getValue()) + ".jar";
         Path out = folder.resolve(own);
-        if (!Files.isRegularFile(out) || Files.size(out) != bytes.length) {
+        if (!isWhole(out, bytes)) {
             try {
                 AtomicFiles.write(out, bytes);
             } catch (IOException e) {
-                if (!Files.isRegularFile(out) || Files.size(out) != bytes.length) {
+                if (!isWhole(out, bytes)) {
                     throw e;
                 }
             }
@@ -89,16 +91,16 @@ public final class EarlyPart implements LanguageAdapter {
         return out;
     }
 
+    private static boolean isWhole(Path out, byte[] bytes) throws IOException {
+        return Files.isRegularFile(out) && Files.size(out) == bytes.length
+                && Arrays.equals(Files.readAllBytes(out), bytes);
+    }
+
     private static void deleteOlder(Path part) {
         try {
             Files.deleteIfExists(part);
         } catch (IOException e) {
             LOGGER.debug("[Hotwire] the older part {} stays: {}", part, e.toString());
         }
-    }
-
-    @Override
-    public <T> T create(ModContainer mod, String value, Class<T> type) throws LanguageAdapterException {
-        throw new LanguageAdapterException("Hotwire's part adapter makes no entrypoints: " + value);
     }
 }
