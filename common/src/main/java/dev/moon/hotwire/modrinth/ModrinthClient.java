@@ -767,7 +767,7 @@ public final class ModrinthClient {
                 throw new IOException("a picture not served by HTTPS was refused: " + url);
             }
 
-            return this.fetchDownload(url, done -> { }, MOST_PICTURE_BYTES);
+            return this.fetchDownload(PictureHosts.findAddress(url), done -> { }, MOST_PICTURE_BYTES);
         }
 
         private interface Reader<T, R> {
