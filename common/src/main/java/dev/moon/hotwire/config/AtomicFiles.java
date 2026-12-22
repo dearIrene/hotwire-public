@@ -118,12 +118,14 @@ public final class AtomicFiles {
                         throw e;
                     }
                     if (tries == MOVE_TRIES) {
+                        String kind = findKind(file);
                         String said = "[Hotwire] {} was held by another program through {} tries over {} ms ({}): a {}"
                                 + " file";
                         Object[] told = {file.getFileName(), MOVE_TRIES,
                                 MOVE_WAIT_MILLIS * ((1 << (MOVE_TRIES - 1)) - 1), e.getClass().getSimpleName(),
-                                findKind(file)};
-                        if (answered) {
+                                kind};
+
+                        if (answered || kind.equals("jar")) {
                             LOGGER.info(said, told);
                         } else {
                             LOGGER.warn(said, told);
