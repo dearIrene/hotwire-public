@@ -31,6 +31,10 @@ public final class AtomicFiles {
         write(file, text.getBytes(StandardCharsets.UTF_8), false);
     }
 
+    public static void writeUnforced(Path file, byte[] bytes) throws IOException {
+        write(file, bytes, false);
+    }
+
     private static void write(Path file, byte[] bytes, boolean force) throws IOException {
         Path parent = file.toAbsolutePath().getParent();
         if (parent != null) {

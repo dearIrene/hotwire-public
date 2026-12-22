@@ -1,5 +1,6 @@
 package dev.moon.hotwire.rebuild;
 
+import dev.moon.hotwire.config.AtomicFiles;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -82,9 +83,9 @@ public final class GeneratedClasses {
                     LOGGER.warn("[Hotwire] the generated class {} names no place in {}", entry.getKey(), this.folder);
                     continue;
                 }
-                if (!Files.exists(file)) {
-                    Files.createDirectories(file.getParent());
-                    Files.write(file, entry.getValue());
+
+                if (!Files.exists(file) || Files.size(file) == 0) {
+                    AtomicFiles.writeUnforced(file, entry.getValue());
                     written.add(entry.getKey());
                 }
             }
