@@ -1,8 +1,14 @@
 package dev.moon.hotwire.jar;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
@@ -13,6 +19,7 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 public final class PluginShape {
@@ -76,6 +83,56 @@ public final class PluginShape {
             at = node.superName;
         }
         return texts;
+    }
+
+    private static final Set<String> STARTING = Set.of("onLoad", "<init>", "<clinit>");
+    private static final int CALLS = 2;
+
+    public static Set<String> findExtensions(String plugin, Set<String> extensions,
+            Function<String, byte @Nullable []> bytesOf) {
+        Set<String> found = new TreeSet<>();
+        Map<String, Optional<ClassNode>> read = new HashMap<>();
+        Function<String, Optional<ClassNode>> nodes = name -> read.computeIfAbsent(name, key ->
+                Optional.ofNullable(isLibrary(key) ? null : bytesOf.apply(key)).map(bytes -> ClassNodes.read(bytes,
+                        ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES)));
+        List<MethodNode> calling = new ArrayList<>();
+        String at = plugin.replace('.', '/');
+        for (int depth = 0; depth < 8 && at != null; depth++) {
+            ClassNode node = nodes.apply(at).orElse(null);
+            if (node == null) {
+                break;
+            }
+            if (extensions.contains(at.replace('/', '.'))) {
+                found.add(at.replace('/', '.'));
+            }
+            node.methods.stream().filter(method -> STARTING.contains(method.name)).forEach(calling::add);
+            at = node.superName;
+        }
+        Set<MethodNode> seen = new HashSet<>(calling);
+        for (int calls = 0; !calling.isEmpty(); calls++) {
+            List<MethodNode> next = new ArrayList<>();
+            for (MethodNode method : calling) {
+                for (AbstractInsnNode insn : method.instructions) {
+                    if (insn instanceof TypeInsnNode type && type.getOpcode() == Opcodes.NEW
+                            && extensions.contains(type.desc.replace('/', '.'))) {
+                        found.add(type.desc.replace('/', '.'));
+                    } else if (calls < CALLS && insn instanceof MethodInsnNode call) {
+                        nodes.apply(call.owner).ifPresent(owner -> owner.methods.stream()
+                                .filter(one -> (one.name.equals(call.name) && one.desc.equals(call.desc))
+                                        || one.name.equals("<clinit>"))
+                                .filter(seen::add).forEach(next::add));
+                    }
+                }
+            }
+            calling = next;
+        }
+        return found;
+    }
+
+    private static boolean isLibrary(String name) {
+        return name.startsWith("java/") || name.startsWith("javax/") || name.startsWith("org/spongepowered/")
+                || name.startsWith("org/objectweb/") || name.startsWith("net/minecraft/")
+                || name.startsWith("net/fabricmc/") || name.startsWith("org/slf4j/");
     }
 
     public static boolean isReshapingFirstOnly(String plugin, Function<String, byte @Nullable []> bytesOf) {

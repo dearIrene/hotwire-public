@@ -73,6 +73,10 @@ public final class SwitchApplier {
             return null;
         }
 
+        default Set<String> findMixinExtensions() {
+            return Set.of();
+        }
+
         default @Nullable String findPluginRefmap(String config) {
             return null;
         }

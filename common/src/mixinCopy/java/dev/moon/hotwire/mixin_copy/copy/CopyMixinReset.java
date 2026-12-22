@@ -55,7 +55,7 @@ public final class CopyMixinReset implements Runnable {
         Set<String> dropped = new HashSet<>();
         for (Map.Entry<String, ClassInfo> entry : infos.entrySet()) {
             ClassInfo info = entry.getValue();
-            if (info == null || info.isMixin() || !((Set<?>) mixinsOf.get(info)).isEmpty()
+            if (info == null || !isGames(entry.getKey()) || info.isMixin() || !((Set<?>) mixinsOf.get(info)).isEmpty()
                     || !info.getAppliedMixins().isEmpty()) {
                 dropped.add(entry.getKey());
             }
@@ -73,6 +73,10 @@ public final class CopyMixinReset implements Runnable {
         }
         dropped.remove(OBJECT);
         infos.keySet().removeAll(dropped);
+    }
+
+    private static boolean isGames(String name) {
+        return name.startsWith("net/minecraft/") || name.startsWith("java/") || name.startsWith("com/mojang/");
     }
 
     @SuppressWarnings("deprecation")

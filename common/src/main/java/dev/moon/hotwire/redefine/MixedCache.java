@@ -166,6 +166,9 @@ final class MixedCache {
         if (byAim == null) {
             return Map.of();
         }
+
+        CacheKey recipe = CacheKey.of("recipe 1").add(this.copy.getRecipe())
+                .add(resources.getOrDefault(ConfigTrim.STARTS, new byte[0])).build();
         Map<String, CacheKey> keys = new LinkedHashMap<>();
         for (String target : targets) {
             if (!wanted.contains(target)) {
@@ -176,7 +179,7 @@ final class MixedCache {
             Set<String> above = original == null ? Set.of() : this.findAbove(original, classes);
             Set<String> mixedAbove = new TreeSet<>(above);
             mixedAbove.retainAll(targets);
-            CacheKey key = original == null ? null : this.findKey(target, original, configs, byAim,
+            CacheKey key = original == null ? null : this.findKey(recipe, target, original, configs, byAim,
                     this.findHandedAbove(original, targets, classes), above, mixedAbove, trace);
             if (key != null) {
                 keys.put(target, key);
@@ -596,10 +599,10 @@ final class MixedCache {
         return found;
     }
 
-    @Nullable CacheKey findKey(String target, byte[] original, List<MixedCache.Config> configs,
+    @Nullable CacheKey findKey(CacheKey recipe, String target, byte[] original, List<MixedCache.Config> configs,
             Map<String, List<MixedCache.AimedMixin>> byAim, CacheKey others, Set<String> above, Set<String> mixedAbove,
             @Nullable StringBuilder trace) {
-        CacheKey.Builder key = CacheKey.of(MixedCache.KEYS).add(this.copy.getRecipe()).add(target).add(original)
+        CacheKey.Builder key = CacheKey.of(MixedCache.KEYS).add(recipe.high()).add(recipe.low()).add(target).add(original)
                 .add(others.high()).add(others.low());
         if (trace != null) {
             trace.append(" handed=").append(Long.toHexString(others.high())).append(" above=").append(mixedAbove);

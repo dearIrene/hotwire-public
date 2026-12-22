@@ -16,7 +16,6 @@ import java.security.cert.Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -72,7 +71,7 @@ public final class CopyMixinService extends MixinServiceAbstract
 
     private static final String EXACT = "=";
 
-    private static boolean isShared(String name) {
+    static boolean isShared(String name) {
         for (String entry : shared) {
             if (!entry.startsWith(EXACT)) {
                 if (name.startsWith(entry)) {
@@ -108,7 +107,7 @@ public final class CopyMixinService extends MixinServiceAbstract
         extras = List.copyOf(packages);
     }
 
-    private static boolean isCopyOwn(String name) {
+    static boolean isCopyOwn(String name) {
         for (String prefix : extras) {
             if (name.startsWith(prefix)) {
                 return true;
@@ -141,7 +140,7 @@ public final class CopyMixinService extends MixinServiceAbstract
         });
     }
 
-    private static final class JdkPackages {
+    static final class JdkPackages {
         private static final Set<String> PACKAGES = ModuleLayer.boot().modules().stream()
                 .flatMap(module -> module.getPackages().stream()).collect(Collectors.toUnmodifiableSet());
 
@@ -151,47 +150,21 @@ public final class CopyMixinService extends MixinServiceAbstract
         }
     }
 
-    static final ClassLoader MODS = new ClassLoader(CopyMixinService.class.getClassLoader()) {
-        @Override
-        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-            synchronized (this.getClassLoadingLock(name)) {
-                if (isShared(name)) {
-                    return live.loadClass(name);
-                }
-                Class<?> loaded = this.findLoadedClass(name);
-                if (loaded != null) {
-                    return loaded;
-                }
+    private static volatile ModsLoader mods = new ModsLoader();
 
-                if (!isCopyOwn(name) && !JdkPackages.isJdks(name)) {
-                    byte[] bytes = findBytesOf(name.replace('.', '/'));
-                    if (bytes != null) {
-                        return this.defineClass(name, bytes, 0, bytes.length, findDomainOf(name));
-                    }
-                }
+    static ModsLoader getMods() {
+        return mods;
+    }
 
-                try {
-                    return super.loadClass(name, resolve);
-                } catch (ClassNotFoundException absent) {
-                    byte[] bytes = findBytesOf(name.replace('.', '/'));
-                    if (bytes == null) {
-                        throw absent;
-                    }
-                    return this.defineClass(name, bytes, 0, bytes.length, findDomainOf(name));
-                }
-            }
-        }
+    static ModsLoader renewMods() {
+        ModsLoader made = new ModsLoader();
+        mods = made;
+        return made;
+    }
 
-        @Override
-        protected @Nullable URL findResource(String name) {
-            return live.getResource(name);
-        }
-
-        @Override
-        protected Enumeration<URL> findResources(String name) throws IOException {
-            return live.getResources(name);
-        }
-    };
+    static ClassLoader getLive() {
+        return live;
+    }
 
     static void startMix(Map<String, byte[]> classes, Map<String, byte[]> resources, ClassLoader live,
             List<String> shared, Function<String, byte @Nullable []> more, @Nullable BiConsumer<String, String> log,
@@ -487,7 +460,7 @@ public final class CopyMixinService extends MixinServiceAbstract
 
     @Override
     public Class<?> findClass(String name) throws ClassNotFoundException {
-        return MODS.loadClass(name);
+        return mods.loadClass(name);
     }
 
     @Override

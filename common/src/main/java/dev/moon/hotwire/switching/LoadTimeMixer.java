@@ -10,6 +10,7 @@ import dev.moon.hotwire.redefine.OpenGameClasses;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.registration.ClassAges;
 import java.lang.instrument.ClassFileTransformer;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -122,8 +123,10 @@ final class LoadTimeMixer {
         }
         if (lateConfig != null) {
             try {
-                return rebuilder.mixForLoad(className, loaded, ConfigReads.findLateConfig(lateConfig, className,
-                        this.applier.getGame()), List.of(lateConfig), on.mods()::contains);
+                Map<String, byte[]> resources = new HashMap<>(ConfigReads.findLateConfig(lateConfig, className,
+                        this.applier.getGame()));
+                this.applier.getDecisions().addStarts(resources, on.mods()::contains);
+                return rebuilder.mixForLoad(className, loaded, resources, List.of(lateConfig), on.mods()::contains);
             } catch (RebuildException e) {
                 LOGGER.error("[Hotwire] {} of {} loaded as its jar has it; a static accessor in it throws when called",
                         className, lateConfig, e);

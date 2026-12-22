@@ -52,8 +52,12 @@ public final class RetainedPluginShape implements IMixinConfigPlugin {
         }
         String name = named.group(1);
         this.afresh = text.contains("\"" + AFRESH + "\"");
+        this.plugin = PluginStarts.find(own);
+        if (this.plugin != null) {
+            return;
+        }
         try {
-            this.plugin = Class.forName(name, true, CopyMixinService.MODS).asSubclass(IMixinConfigPlugin.class)
+            this.plugin = Class.forName(name, true, CopyMixinService.getMods()).asSubclass(IMixinConfigPlugin.class)
                     .getConstructor().newInstance();
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             if (this.afresh) {

@@ -6,6 +6,7 @@ import dev.moon.hotwire.jar.PluginShape;
 import dev.moon.hotwire.mixin_copy.ConfigTrim;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.RebuildException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -47,6 +48,11 @@ final class LaunchDecisions {
     private final Map<String, String> packages = new ConcurrentHashMap<>();
     private final Map<String, Refmap> refmaps = new ConcurrentHashMap<>();
 
+    private volatile @Nullable Starts starts;
+
+    private record Starts(Set<String> extensions, Map<String, String> owners, Map<String, String> lines) {
+    }
+
     record Result(List<String> names, Map<String, byte[]> configs, Set<String> askedAgain) {
         boolean isAskedAgain(String mixin) {
             return this.askedAgain.contains(mixin);
@@ -73,6 +79,8 @@ final class LaunchDecisions {
         this.read.clear();
         this.listed.clear();
         this.transforms.clear();
+        this.texts.clear();
+        this.starts = null;
         this.firstOnly.clear();
         this.unlisted.clear();
         this.packages.clear();
@@ -209,11 +217,61 @@ final class LaunchDecisions {
                 throw new RebuildException("the mixin config " + config + " is not readable JSON", e);
             }
         }
+        this.addStarts(trimmed, on);
         LOGGER.info("[Hotwire] {} classes carry {} mixins; {} configs repeat the game's decisions ({} of them what an"
                 + " added mod's plugin answered in the game), {} are decided afresh; {} interface mixins aimed"
                 + " elsewhere, named by those, come along", appliedByClass.size(), applied.size(), repeated,
                 answered, names.size() - repeated, this.choice.takeElsewhere());
         return new Result(names, trimmed, Set.copyOf(asked));
+    }
+
+    void addStarts(Map<String, byte[]> into, Predicate<String> on) {
+        Set<String> extensions = this.game.findMixinExtensions();
+        if (extensions.isEmpty()) {
+            return;
+        }
+        Starts known = this.starts;
+        if (known == null || !known.extensions().equals(extensions) || !known.owners().equals(this.ownerOfConfig)) {
+            Map<String, String> owners = Map.copyOf(this.ownerOfConfig);
+            Map<String, String> lines = new LinkedHashMap<>();
+            for (String owner : new TreeSet<>(owners.values())) {
+                for (String config : this.configsOf.apply(owner)) {
+                    String line = owner.equals(owners.get(config)) ? this.findStart(config, extensions) : null;
+                    if (line != null) {
+                        lines.put(config, line);
+                    }
+                }
+            }
+            known = new Starts(extensions, owners, lines);
+            this.starts = known;
+            LOGGER.info("[Hotwire] the game runs the Mixin extensions {}; the copy starts the plugins of {} for them",
+                    extensions, lines.keySet());
+        }
+        StringBuilder text = new StringBuilder();
+        for (Map.Entry<String, String> entry : known.lines().entrySet()) {
+            if (on.test(Objects.requireNonNull(known.owners().get(entry.getKey())))) {
+                text.append(entry.getValue()).append('\n');
+            }
+        }
+        if (!text.isEmpty()) {
+            into.put(ConfigTrim.STARTS, text.toString().getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private @Nullable String findStart(String config, Set<String> extensions) {
+        byte[] bytes = this.findBytes(config);
+        try {
+            String plugin = bytes == null ? null : ConfigTrim.readPluginOf(bytes);
+            if (bytes == null || plugin == null || this.isRunLive(config, plugin)) {
+                return null;
+            }
+            Set<String> made = PluginShape.findExtensions(plugin, extensions, this::readClass);
+            String prefix = ConfigTrim.readPackageOf(bytes);
+            return made.isEmpty() ? null : config + '\t' + (prefix.isEmpty() ? prefix : prefix.substring(0,
+                    prefix.length() - 1)) + '\t' + plugin + '\t' + String.join("\t", made);
+        } catch (JsonParseException | IllegalStateException e) {
+            return null;
+        }
     }
 
     private Set<String> findParents(List<String> configs, Set<String> applied, Set<String> listed) {

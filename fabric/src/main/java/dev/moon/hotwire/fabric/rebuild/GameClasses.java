@@ -81,6 +81,11 @@ public final class GameClasses implements SwitchApplier.Game {
     }
 
     @Override
+    public Set<String> findMixinExtensions() {
+        return MixinInternals.findModExtensions();
+    }
+
+    @Override
     public @Nullable Set<String> findPluginAnswers(String config) {
         return this.updatedConfigs.containsKey(config) ? null : LivePlugins.findAnswers(config);
     }

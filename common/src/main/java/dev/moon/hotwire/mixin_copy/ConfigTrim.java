@@ -24,6 +24,8 @@ public final class ConfigTrim {
 
     public static final String RETAINED_PLUGIN = "dev.moon.hotwire.mixin_copy.copy.RetainedPluginShape";
 
+    public static final String STARTS = "hotwire:starts";
+
     private ConfigTrim() {
     }
 

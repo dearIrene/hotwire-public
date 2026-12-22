@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric.rebuild;
 
 import dev.moon.hotwire.jvm.PrivateField;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
+import dev.moon.hotwire.rebuild.LaunchedExtras;
 import dev.moon.hotwire.rebuild.TransformerChain;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.report.Causes;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -105,6 +107,7 @@ public final class MixinInternals {
     private static final Logger LOGGER = LoggerFactory.getLogger(MixinInternals.class);
 
     private static volatile @Nullable Object boundProcessor;
+    private static volatile @Nullable Object boundTransformer;
 
     public static List<IMixinConfig> findLiveConfigs() {
         List<IMixinConfig> live = new ArrayList<>();
@@ -184,6 +187,7 @@ public final class MixinInternals {
         Object mixins = unwrap(transformer);
         Object processor = PrivateField.of(mixins.getClass(), "processor").get(mixins, Object.class);
         boundProcessor = processor;
+        boundTransformer = mixins;
         String session = PrivateField.of(processor.getClass(), "sessionId").get(processor, String.class);
         List<String> names = new ArrayList<>();
         Map<String, String> modIdOf = new HashMap<>();
@@ -227,6 +231,28 @@ public final class MixinInternals {
             throw new IllegalStateException("[Hotwire] Mixin's generators cannot be read: " + e, e);
         }
         throw new IllegalStateException("[Hotwire] Mixin has no Args class generator");
+    }
+
+    static Set<String> findModExtensions() {
+        Object transformer = boundTransformer;
+        if (transformer == null) {
+            return Set.of();
+        }
+        Set<String> found = new TreeSet<>();
+        try {
+            Object extensions = PrivateField.of(transformer.getClass(), "extensions").get(transformer, Object.class);
+            List<?> held = PrivateField.of(extensions.getClass(), "extensions").get(extensions, List.class);
+            for (Object one : held.toArray()) {
+                String name = one.getClass().getName();
+                if (!name.startsWith("org.spongepowered.") && LaunchedExtras.packageOf(name) == null
+                        && !name.startsWith("com.bawnorton.mixinsquared.")) {
+                    found.add(name);
+                }
+            }
+        } catch (RuntimeException e) {
+            LOGGER.warn("[Hotwire] the extensions of the game's Mixin could not be read", e);
+        }
+        return found;
     }
 
     private static IMixinInfo findAnyMixin(List<?> configs) {

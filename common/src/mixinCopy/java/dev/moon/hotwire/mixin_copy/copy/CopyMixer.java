@@ -84,7 +84,7 @@ public final class CopyMixer implements Function<Object[], Object[]> {
 
         Thread thread = Thread.currentThread();
         ClassLoader context = thread.getContextClassLoader();
-        thread.setContextClassLoader(CopyMixinService.MODS);
+        thread.setContextClassLoader(CopyMixinService.getMods());
         try {
             return this.mixAll(targets, configs, sessionId, modIds, levels, compatibility, stop, orders);
         } finally {
@@ -118,6 +118,7 @@ public final class CopyMixer implements Function<Object[], Object[]> {
 
         setCompatibility(compatibility == null ? getHighestLevel()
                 : MixinEnvironment.CompatibilityLevel.valueOf(compatibility));
+        PluginStarts.begin();
         long booted = System.nanoTime();
         addConfigs(configs);
         decorate(modIds, levels);
@@ -138,7 +139,8 @@ public final class CopyMixer implements Function<Object[], Object[]> {
         stages[2] = prepared - added;
         stages[3] = System.nanoTime() - prepared;
         return new Object[] {mixed, stages, collectArgsShapes(transformer, mixed),
-                collectGenerated(transformer, mixed), CopyMixinService.takeAnswers()};
+                collectGenerated(transformer, mixed), CopyMixinService.takeAnswers(),
+                CopyMixinService.getMods().getDefined()};
     }
 
     private static Map<String, byte[]> collectGenerated(IMixinTransformer transformer, Map<String, byte[]> mixed) {

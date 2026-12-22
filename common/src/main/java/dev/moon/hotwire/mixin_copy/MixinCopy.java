@@ -479,6 +479,10 @@ public final class MixinCopy implements AutoCloseable {
             Map<String, byte[]> generated = (Map<String, byte[]>) answer[3];
             @SuppressWarnings("unchecked")
             Map<String, Boolean> answers = (Map<String, Boolean>) answer[4];
+
+            @SuppressWarnings("unchecked")
+            Set<String> plugins = (Set<String>) answer[5];
+            reading.addAll(plugins);
             LOGGER.info("[Hotwire] Mixin's {} copy mixed {} classes with {} configs in {} ms (reset {}, load {}, "
                     + "start {}, read {}, prepare {}, patch {})", reused ? "reused" : "fresh", targets.size(),
                     configs.size(), (System.nanoTime() - start) / 1_000_000, (reset - start) / 1_000_000,
