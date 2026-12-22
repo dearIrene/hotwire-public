@@ -394,7 +394,7 @@ public final class GlfwCallbacks {
             methods = Class.forName("org.lwjgl.glfw.GLFW", false, GlfwCallbacks.class.getClassLoader()).getMethods();
         } catch (ClassNotFoundException e) {
             return List.of();
-        } catch (LinkageError e) {
+        } catch (RuntimeException | LinkageError e) {
             LOGGER.info("[Hotwire] the window's callbacks are left as the mods set them: {}", e.toString());
             return List.of();
         }
