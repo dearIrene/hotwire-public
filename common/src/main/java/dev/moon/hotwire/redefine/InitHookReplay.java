@@ -165,11 +165,19 @@ public final class InitHookReplay {
     static Addition add(String name, byte[] mixed, byte[] running, byte @Nullable [] first,
             byte @Nullable [] previous, byte @Nullable [] original) {
         Set<String> once = new HashSet<>(Games.getNow().getStartupMethods(name));
-        once.addAll(findMadeOnly(mixed, name));
+        Set<String> setup = new HashSet<>();
+        once.addAll(findMadeOnly(mixed, name, setup));
         Set<String> joins = Games.getNow().getJoinMethods(name);
         Set<String> fresh = findKeys(mixed, name, once);
         Set<String> elsewhere = original == null ? Set.of() : findStaticsElsewhere(mixed, original, running, previous);
-        if (fresh.isEmpty() && joins.isEmpty() && elsewhere.isEmpty()) {
+        Set<String> atSetup = setup.isEmpty() ? new HashSet<>() : findKeysIn(mixed, name, setup);
+        if (!atSetup.isEmpty()) {
+            for (byte[] had : new byte[][] {running, first, previous}) {
+                atSetup.removeAll(had == null ? Set.of() : findKeys(had, name, method -> true));
+            }
+        }
+        atSetup.removeIf(key -> RUN.contains(name + " " + key));
+        if (fresh.isEmpty() && joins.isEmpty() && elsewhere.isEmpty() && atSetup.isEmpty()) {
             return addStaticsOnly(mixed, original, running, previous);
         }
         fresh.removeAll(findKeys(running, name, once));
@@ -193,7 +201,7 @@ public final class InitHookReplay {
             again.forEach(key -> JOINS.add(name + " " + key));
             fresh.addAll(again);
         }
-        if (fresh.isEmpty() && elsewhere.isEmpty()) {
+        if (fresh.isEmpty() && elsewhere.isEmpty() && atSetup.isEmpty()) {
             return addStaticsOnly(mixed, original, running, previous);
         }
 
@@ -355,6 +363,13 @@ public final class InitHookReplay {
             unset.add(field);
             missed.add(name + "'s constructors built them from the old " + field);
         });
+
+        SetupCalls.find(now, setup, atSetup).forEach((key, again) -> {
+            if (isWhole(now, again)) {
+                earlyOnClass.add(again);
+                earlyClassKeys.add(key);
+            }
+        });
         if (objectKeys.isEmpty() && classKeys.isEmpty() && lateObjectKeys.isEmpty() && lateClassKeys.isEmpty()
                 && earlyObjectKeys.isEmpty() && earlyClassKeys.isEmpty() && recomputed.isEmpty()
                 && missed.isEmpty()) {
@@ -446,9 +461,10 @@ public final class InitHookReplay {
                 || once.contains(method));
     }
 
-    static Set<String> findMadeOnly(byte[] bytes, String owner) {
+    static Set<String> findMadeOnly(byte[] bytes, String owner, Set<String> setup) {
         Set<String> privates = new HashSet<>();
-        Map<String, Boolean> onlyMade = new HashMap<>();
+        Set<String> statics = new HashSet<>();
+        Map<String, String> callers = new HashMap<>();
         new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
             @Override
             public MethodVisitor visitMethod(int access, String method, String descriptor,
@@ -456,14 +472,16 @@ public final class InitHookReplay {
                 if ((access & (Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC)) == Opcodes.ACC_PRIVATE
                         && method.indexOf('$') < 0) {
                     privates.add(method + descriptor);
+                } else if ((access & Opcodes.ACC_STATIC) != 0 && method.indexOf('$') < 0) {
+                    statics.add(method + descriptor);
                 }
-                boolean making = method.equals("<init>");
                 return new MethodVisitor(Opcodes.ASM9) {
                     @Override
                     public void visitMethodInsn(int opcode, String callOwner, String called, String calledDescriptor,
                             boolean isInterface) {
                         if (callOwner.equals(owner)) {
-                            onlyMade.merge(called + calledDescriptor, making, Boolean::logicalAnd);
+                            callers.merge(called + calledDescriptor, method,
+                                    (one, other) -> one.equals(other) ? one : "");
                         }
                     }
 
@@ -472,7 +490,7 @@ public final class InitHookReplay {
                             Object... arguments) {
                         for (Object argument : arguments) {
                             if (argument instanceof Handle handle && handle.getOwner().equals(owner)) {
-                                onlyMade.put(handle.getName() + handle.getDesc(), false);
+                                callers.put(handle.getName() + handle.getDesc(), "");
                             }
                         }
                     }
@@ -480,16 +498,18 @@ public final class InitHookReplay {
                     @Override
                     public void visitLdcInsn(Object value) {
                         if (value instanceof Handle handle && handle.getOwner().equals(owner)) {
-                            onlyMade.put(handle.getName() + handle.getDesc(), false);
+                            callers.put(handle.getName() + handle.getDesc(), "");
                         }
                     }
                 };
             }
         }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         Set<String> found = new HashSet<>();
-        onlyMade.forEach((method, made) -> {
-            if (made && privates.contains(method)) {
+        callers.forEach((method, caller) -> {
+            if (caller.equals("<init>") && privates.contains(method)) {
                 found.add(method.substring(0, method.indexOf('(')));
+            } else if (caller.equals("<clinit>") && statics.contains(method)) {
+                setup.add(method.substring(0, method.indexOf('(')));
             }
         });
         return found;
