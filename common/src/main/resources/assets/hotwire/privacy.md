@@ -1,6 +1,6 @@
 # Hotwire Privacy Policy
 
-Last changed 2026-12-12.
+Last changed 2026-12-22.
 
 ## The short version
 
@@ -13,6 +13,8 @@ This is about one thing, the "Send problems to the developers" setting in Hotwir
 you once when you first set it up and you can change it in Settings whenever.
 
 The store and update checks talk to Modrinth and that's between your game and Modrinth, the same as any launcher.
+Pictures on a mod's page can come from other sites like Imgur or GitHub, and the ones Modrinth doesn't know go through
+wsrv.nl like they do on Modrinth's own site.
 This policy isn't about that.
 
 Opening this policy in the game gets its newest text from GitHub, so you always read the current one.
