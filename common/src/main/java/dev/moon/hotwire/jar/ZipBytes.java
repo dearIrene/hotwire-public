@@ -51,6 +51,20 @@ public final class ZipBytes {
 
     public ZipBytes(byte[] zip) throws IOException {
         this.bytes = ByteBuffer.wrap(zip).order(ByteOrder.LITTLE_ENDIAN);
+        try {
+            this.readDirectory(zip);
+        } catch (IndexOutOfBoundsException e) {
+            throw outside("the directory", e);
+        }
+    }
+
+    private static ZipException outside(String what, IndexOutOfBoundsException e) {
+        ZipException told = new ZipException(what + " points outside the file");
+        told.initCause(e);
+        return told;
+    }
+
+    private void readDirectory(byte[] zip) throws ZipException {
         int end = this.findEndOfDirectory();
         int count = Short.toUnsignedInt(this.bytes.getShort(end + 10));
         long directorySize = Integer.toUnsignedLong(this.bytes.getInt(end + 12));
@@ -179,11 +193,15 @@ public final class ZipBytes {
     }
 
     public byte @Nullable [] read(String name, ZipBudget budget) throws IOException {
-        return this.read(name, budget, null);
+        return this.readPassing(name, budget, null);
     }
 
-    byte @Nullable [] readPassing(String name, ZipBudget budget, Scratch scratch) throws IOException {
-        return this.read(name, budget, scratch);
+    byte @Nullable [] readPassing(String name, ZipBudget budget, @Nullable Scratch scratch) throws IOException {
+        try {
+            return this.read(name, budget, scratch);
+        } catch (IndexOutOfBoundsException e) {
+            throw outside(name, e);
+        }
     }
 
     private byte @Nullable [] read(String name, ZipBudget budget, @Nullable Scratch scratch) throws IOException {
