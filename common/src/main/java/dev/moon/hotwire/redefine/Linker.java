@@ -10,6 +10,7 @@ import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
@@ -548,7 +549,14 @@ public final class Linker {
         if (object == null || carries(duck, object) || (Tripwire.holdCaster(duck) && carries(duck, object))) {
             return object;
         }
-        throw new ClassCastException(object.getClass().getName() + " cannot be cast to " + duck.replace('/', '.'));
+        ClassCastException refused = new ClassCastException("class " + object.getClass().getName()
+                + " cannot be cast to class " + duck.replace('/', '.'));
+        if (!DUCKS.getOrDefault(duck, Set.of()).isEmpty()) {
+            refused.setStackTrace(Arrays.stream(refused.getStackTrace()).dropWhile(frame ->
+                    frame.getClassName().startsWith("dev.moon.hotwire.redefine.")
+                            || frame.getClassName().startsWith("java.lang.invoke.")).toArray(StackTraceElement[]::new));
+        }
+        throw refused;
     }
 
     record Snapshot(Class<?> target, MethodHandles.@Nullable Lookup sidecar, Set<String> instanceMethods,
