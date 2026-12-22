@@ -93,6 +93,43 @@ public final class SidecarReflection {
         }
     }
 
+    public static MethodHandle findVirtual(MethodHandles.Lookup lookup, Class<?> type, String name, MethodType shape)
+            throws NoSuchMethodException, IllegalAccessException {
+        try {
+            return lookup.findVirtual(type, name, shape);
+        } catch (NoSuchMethodException absent) {
+            return findAddedHandle(lookup, type, name, shape, false, absent);
+        }
+    }
+
+    public static MethodHandle findStatic(MethodHandles.Lookup lookup, Class<?> type, String name, MethodType shape)
+            throws NoSuchMethodException, IllegalAccessException {
+        try {
+            return lookup.findStatic(type, name, shape);
+        } catch (NoSuchMethodException absent) {
+            return findAddedHandle(lookup, type, name, shape, true, absent);
+        }
+    }
+
+    private static MethodHandle findAddedHandle(MethodHandles.Lookup lookup, Class<?> type, String name,
+            MethodType shape, boolean isStatic, NoSuchMethodException absent) throws NoSuchMethodException {
+        String descriptor = shape.toMethodDescriptorString();
+        for (Class<?> at = type; at != null; at = at.getSuperclass()) {
+            Method added = findAddedMethod(at, name, shape.parameterArray());
+            if (added != null && Linker.standsForInstanceMethod(added.getDeclaringClass(), name
+                    + MethodType.methodType(added.getReturnType(), added.getParameterTypes()).descriptorString())
+                    != isStatic) {
+                try {
+                    return Linker.bootstrapMoved(lookup, name, isStatic ? shape : shape.insertParameterTypes(0, type),
+                            at.getName(), name, descriptor, isStatic ? 1 : 0).dynamicInvoker();
+                } catch (ReflectiveOperationException e) {
+                    absent.addSuppressed(e);
+                }
+            }
+        }
+        throw absent;
+    }
+
     public static Method[] getDeclaredMethods(Class<?> type) {
         List<Method> all = new ArrayList<>(Arrays.asList(type.getDeclaredMethods()));
         all.removeIf(SidecarReflection::isHotwires);

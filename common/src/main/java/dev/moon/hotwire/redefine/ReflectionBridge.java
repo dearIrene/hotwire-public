@@ -18,6 +18,7 @@ public final class ReflectionBridge {
     private static final String CLASS = "java/lang/Class";
     private static final String METHOD = "java/lang/reflect/Method";
     private static final String FIELD = "java/lang/reflect/Field";
+    private static final String LOOKUP = "java/lang/invoke/MethodHandles$Lookup";
     private static final String BRIDGE = Type.getInternalName(SidecarReflection.class);
 
     static final Map<String, String> CALLS = Map.ofEntries(
@@ -34,6 +35,10 @@ public final class ReflectionBridge {
             Map.entry(CLASS + ".isInstance", "(Ljava/lang/Class;Ljava/lang/Object;)Z"),
             Map.entry(CLASS + ".cast", "(Ljava/lang/Class;Ljava/lang/Object;)Ljava/lang/Object;"),
             Map.entry(CLASS + ".isAssignableFrom", "(Ljava/lang/Class;Ljava/lang/Class;)Z"),
+            Map.entry(LOOKUP + ".findVirtual", "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/Class;"
+                    + "Ljava/lang/String;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/MethodHandle;"),
+            Map.entry(LOOKUP + ".findStatic", "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/Class;"
+                    + "Ljava/lang/String;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/MethodHandle;"),
             Map.entry(METHOD + ".invoke", "(Ljava/lang/reflect/Method;Ljava/lang/Object;[Ljava/lang/Object;)"
                     + "Ljava/lang/Object;"),
             Map.entry(FIELD + ".get", "(Ljava/lang/reflect/Field;Ljava/lang/Object;)Ljava/lang/Object;"),
@@ -68,7 +73,15 @@ public final class ReflectionBridge {
         char[] buffer = new char[reader.getMaxStringLength()];
         for (int i = 1; i < reader.getItemCount(); i++) {
             int offset = reader.getItem(i);
-            if (offset > 0 && reader.readByte(offset - 1) == 7 && OWNERS.contains(reader.readUTF8(offset, buffer))) {
+            if (offset <= 0) {
+                continue;
+            }
+            int tag = reader.readByte(offset - 1);
+            if (tag == 7 && OWNERS.contains(reader.readUTF8(offset, buffer))) {
+                return true;
+            }
+
+            if (tag == 10 && LOOKUP.equals(reader.readClass(offset, buffer))) {
                 return true;
             }
         }
