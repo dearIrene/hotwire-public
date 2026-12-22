@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric;
 
 import com.google.common.collect.MapMaker;
 import dev.moon.hotwire.add.LoaderModList;
+import dev.moon.hotwire.fabric.add.WorldReopen;
 import dev.moon.hotwire.fabric.registration.ReloadedLists;
 import dev.moon.hotwire.fabric.version.ReloadBands;
 import dev.moon.hotwire.redefine.FieldSlots;
@@ -9,6 +10,7 @@ import dev.moon.hotwire.registration.Fields;
 import java.lang.ref.WeakReference;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -32,14 +34,23 @@ public final class ReloadFailures {
 
     private volatile WeakReference<LoadingOverlay> lastMade = new WeakReference<>(null);
 
+    private volatile @Nullable Throwable lastFailure;
+
+    private volatile boolean leftToWorld;
+
     public void onOverlayMade(LoadingOverlay overlay) {
         this.lastMade = new WeakReference<>(overlay);
+    }
+
+    void forgetFailure() {
+        this.lastFailure = null;
     }
 
     @Nullable Throwable findLastFailure() {
         LoadingOverlay last = this.lastMade.get();
         ReloadInstance reload = last == null ? null : GameParts.getOngoingReload().findReloadOf(last);
-        return reload == null ? null : findFailure(reload);
+        Throwable failure = reload == null ? null : findFailure(reload);
+        return failure != null ? failure : this.lastFailure;
     }
 
     private @Nullable LoadingOverlay findFailedOverlay() {
@@ -48,6 +59,13 @@ public final class ReloadFailures {
     }
 
     public boolean runAgainOnFailure() {
+        if (WorldReopen.isClosed()) {
+            this.leftToWorld = true;
+            LOGGER.info("[Hotwire] a resource reload failed while the world was closed for a mod change; it runs again"
+                    + " once the world is open");
+            return true;
+        }
+
         long now = System.nanoTime();
         if (ResourceReload.isAwaitingAssets() && now - this.retriedForWaitAt > RETRY_GAP_NANOS) {
             this.retriedForWaitAt = now;
@@ -58,22 +76,31 @@ public final class ReloadFailures {
         }
         LoadingOverlay failed = this.findFailedOverlay();
         ReloadInstance reload = failed == null ? null : GameParts.getOngoingReload().findReloadOf(failed);
+        this.lastFailure = reload == null ? null : findFailure(reload);
         Set<String> off = LoaderModList.getHidden();
         String reason = this.findWhyLeftToGame(failed, reload, off);
         if (reason != null || failed == null || reload == null) {
             LOGGER.info("[Hotwire] a resource reload failed; the game answers it, as {}", reason);
             return false;
         }
-        Throwable cause = findFailure(reload);
+        Throwable cause = Objects.requireNonNull(findFailure(reload));
         if (!ReloadedLists.takeOutUnmade(off)) {
             LOGGER.info("[Hotwire] the failed reload ran with {} off", off);
-            LOGGER.warn("[Hotwire] a resource reload failed with mods off, on nothing Hotwire could take out; the game"
-                    + " answers it", cause);
+            PackChoices.tellFailed(cause, () -> LOGGER.warn("[Hotwire] a resource reload failed with mods off, on"
+                    + " nothing Hotwire could take out; the game answers it", cause));
             return false;
         }
         LOGGER.warn("[Hotwire] a resource reload failed with {} off; what the resources could not make is out, and"
                 + " the reload runs again", off, cause);
         return this.runAgain(Minecraft.getInstance(), failed, off) != null;
+    }
+
+    public void runLeftToWorld() {
+        if (this.leftToWorld) {
+            this.leftToWorld = false;
+            Minecraft game = Minecraft.getInstance();
+            ModViews.runSoon(() -> ResourceReload.startAgain(game));
+        }
     }
 
     private @Nullable String findWhyLeftToGame(@Nullable LoadingOverlay failed, @Nullable ReloadInstance reload,

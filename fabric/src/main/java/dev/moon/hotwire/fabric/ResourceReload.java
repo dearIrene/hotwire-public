@@ -4,11 +4,13 @@ import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.concurrent.Steps;
 import dev.moon.hotwire.engine.ModShaderFiles;
 import dev.moon.hotwire.engine.ModSoundFiles;
+import dev.moon.hotwire.fabric.add.WorldReopen;
 import dev.moon.hotwire.fabric.registration.ContentRemovals;
 import dev.moon.hotwire.fabric.registration.GameHold;
 import dev.moon.hotwire.fabric.registration.ModelReloadCheck;
 import dev.moon.hotwire.fabric.registration.ReloadedLists;
 import dev.moon.hotwire.fabric.screen.HoldFrame;
+import dev.moon.hotwire.fabric.version.LatePipelines;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.Owners;
@@ -158,7 +160,9 @@ public final class ResourceReload {
 
         String unitsOf = rebuilt.stream().filter(name -> name.endsWith("/GlStateManager")).findFirst()
                 .orElse(null);
-        if (!renderers && !screens && !particles && !sounds && !language && !reload && !world && unitsOf == null) {
+        boolean pipelines = LatePipelines.isBuilderIn(rebuilt);
+        if (!renderers && !screens && !particles && !sounds && !language && !reload && !world && unitsOf == null
+                && !pipelines) {
             return;
         }
         Minecraft game = Minecraft.getInstance();
@@ -166,6 +170,10 @@ public final class ResourceReload {
             GameHold.onGameBeforeNextFrame(() -> Steps.runEach(() -> {
                 if (unitsOf != null) {
                     resetTextureUnit(unitsOf);
+                }
+            }, () -> {
+                if (pipelines) {
+                    LatePipelines.follow();
                 }
             }, () -> {
                 GameParts.getOngoingReload().awaitBegun(game);
@@ -210,6 +218,9 @@ public final class ResourceReload {
             List<String> made = new ArrayList<>();
             if (renderers) {
                 made.add("renderers");
+            }
+            if (pipelines) {
+                made.add("render pipelines");
             }
             if (world) {
                 made.add("the world's renderer");
@@ -469,6 +480,11 @@ public final class ResourceReload {
             return;
         }
         Throwable failure = ReloadFailures.findFailure(reload);
+        if (failure != null && WorldReopen.isClosed()) {
+            LOGGER.info("[Hotwire] the reload under the hold failed twice with the world closed: {}",
+                    failure.toString());
+            return;
+        }
         if (failure != null) {
             LOGGER.error("[Hotwire] the resource reload run again under the hold failed as well; the game answers it"
                     + " as it answers any", failure);
@@ -753,6 +769,7 @@ public final class ResourceReload {
             return;
         }
         LOGGER.info("[Hotwire] {}; the game reloads its resources", why);
+        GameParts.getReloadFailures().forgetFailure();
         Set<String> chosen = getChosenPacks();
         try {
             CompletableFuture<Void> begun = new CompletableFuture<>();

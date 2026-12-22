@@ -1,6 +1,8 @@
 package dev.moon.hotwire.report;
 
+import dev.moon.hotwire.classfile.GameNames;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -27,6 +29,16 @@ public final class Causes {
 
     public static boolean hasCause(Throwable thrown, Class<? extends Throwable> type) {
         return list(thrown).stream().anyMatch(type::isInstance);
+    }
+
+    public static boolean isRefusedByGame(Throwable thrown) {
+        Throwable innermost = findInnermost(thrown);
+        return innermost instanceof IllegalArgumentException && innermost.getStackTrace().length > 0
+                && Arrays.stream(innermost.getStackTrace())
+                .takeWhile(frame -> !frame.getClassName().startsWith("java.util.concurrent."))
+                .allMatch(frame -> (GameNames.isGame(frame.getClassName())
+                        || frame.getClassName().startsWith("java.") || frame.getClassName().startsWith("jdk."))
+                        && (!frame.getMethodName().contains("$") || frame.getMethodName().startsWith("lambda$")));
     }
 
     public static boolean isDeviceLost(Throwable thrown) {

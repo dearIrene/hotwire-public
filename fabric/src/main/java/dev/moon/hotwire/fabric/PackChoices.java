@@ -2,10 +2,12 @@ package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.report.ActionJournal;
+import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.report.GameReports;
 import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notices;
+import java.lang.ref.WeakReference;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -24,6 +26,8 @@ public final class PackChoices {
 
     private static volatile Set<String> failed = Set.of();
 
+    private static volatile WeakReference<Throwable> told = new WeakReference<>(null);
+
     private PackChoices() {
     }
 
@@ -33,16 +37,26 @@ public final class PackChoices {
             chosen = null;
             return;
         }
-        Runnable tell = () -> LOGGER.warn("[Hotwire] a resource reload failed after a mod change; the game turns the"
-                + " packs off for this session", cause);
+        tellFailed(cause, () -> LOGGER.warn("[Hotwire] a resource reload failed after a mod change; the game turns the"
+                + " packs off for this session", cause));
+        chosen = List.copyOf(options.resourcePacks);
+        incompatible = List.copyOf(options.incompatibleResourcePacks);
+    }
 
-        if (CrashGuard.isUnsent(GameReports.describeTrace(cause).value(), cause)) {
+    static void tellFailed(Throwable cause, Runnable tell) {
+        List<String> shaders = CoreShaderPacks.findBehind(cause);
+        if (!shaders.isEmpty()) {
+            LOGGER.info("[Hotwire] the shaders that could not be made are of the player's own packs {}", shaders);
+        }
+        Throwable innermost = Causes.findInnermost(cause);
+        boolean sent = innermost.equals(told.get());
+        told = new WeakReference<>(innermost);
+        if (sent || !shaders.isEmpty() || Causes.isRefusedByGame(cause)
+                || CrashGuard.isUnsent(GameReports.describeTrace(cause).value(), cause)) {
             Telemetry.runUnsent(tell);
         } else {
             tell.run();
         }
-        chosen = List.copyOf(options.resourcePacks);
-        incompatible = List.copyOf(options.incompatibleResourcePacks);
     }
 
     public static boolean putBack(Options options) {

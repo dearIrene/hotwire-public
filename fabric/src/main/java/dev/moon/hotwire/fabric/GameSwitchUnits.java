@@ -18,6 +18,7 @@ import dev.moon.hotwire.fabric.registration.ReloadedLists;
 import dev.moon.hotwire.fabric.registration.WorldContent;
 import dev.moon.hotwire.fabric.registration.WorldWrappers;
 import dev.moon.hotwire.fabric.version.DrawingDevice;
+import dev.moon.hotwire.fabric.version.LatePipelines;
 import dev.moon.hotwire.fabric.version.WindowCursor;
 import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.seam.SwitchUnits;
@@ -232,7 +233,12 @@ final class GameSwitchUnits implements SwitchUnits {
     @Override
     public void compileShadersAgainFor(Collection<String> changed) {
         if (ShaderPrograms.isChangedBy(changed)) {
-            GameHold.onGameAndWait(() -> ShaderPrograms.compileAgain(Minecraft.getInstance()));
+            GameHold.onGameAndWait(() -> {
+                if (LatePipelines.isBuilderIn(changed)) {
+                    LatePipelines.follow();
+                }
+                ShaderPrograms.compileAgain(Minecraft.getInstance());
+            });
         }
     }
 

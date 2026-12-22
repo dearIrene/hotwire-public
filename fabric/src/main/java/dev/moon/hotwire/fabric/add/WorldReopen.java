@@ -96,6 +96,20 @@ public final class WorldReopen {
     private WorldReopen() {
     }
 
+    private static volatile boolean closed;
+
+    public static boolean isClosed() {
+        return closed;
+    }
+
+    private static void tellClosed(boolean now) {
+        closed = now;
+        closedFor.accept(now);
+        if (!now) {
+            GameParts.getReloadFailures().runLeftToWorld();
+        }
+    }
+
     private static volatile Consumer<Boolean> closedFor = closed -> { };
 
     public static void tellClosedTo(Consumer<Boolean> listener) {
@@ -254,7 +268,7 @@ public final class WorldReopen {
                 return new ModAdder.Result.Refused(noRoom.get());
             }
             leave(client);
-            closedFor.accept(true);
+            tellClosed(true);
             try {
                 backUpIfAsked(client, level, backup, byPlayer);
                 ModAdder.Result result = add.get();
@@ -285,7 +299,7 @@ public final class WorldReopen {
                     return result;
                 }
             } finally {
-                closedFor.accept(false);
+                tellClosed(false);
                 showWaitingMenu(client);
             }
         } catch (InterruptedException e) {
@@ -329,7 +343,7 @@ public final class WorldReopen {
             throw new IllegalStateException(noRoom.get());
         }
         leave(client);
-        closedFor.accept(true);
+        tellClosed(true);
         try {
             backUpIfAsked(client, level, backup, byPlayer);
             T result;
@@ -346,7 +360,7 @@ public final class WorldReopen {
             }
             return result;
         } finally {
-            closedFor.accept(false);
+            tellClosed(false);
             showWaitingMenu(client);
         }
     }
