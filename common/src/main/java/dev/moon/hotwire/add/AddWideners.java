@@ -1,5 +1,6 @@
 package dev.moon.hotwire.add;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.jar.AccessWidenerText;
 import dev.moon.hotwire.jar.ModJar;
 import dev.moon.hotwire.jar.WidenerUses;
@@ -9,6 +10,8 @@ import dev.moon.hotwire.redefine.Relocations;
 import dev.moon.hotwire.redefine.ShutOverrides;
 import dev.moon.hotwire.ui.Lang;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +22,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -80,7 +84,47 @@ final class AddWideners {
         }
     }
 
-    Optional<String> findWidenerRefusal(ModJar part, @Nullable Path path) {
+    Optional<String> findWidenerRefusal(ModJar part, @Nullable Path path, Collection<ModJar> all) {
+        Optional<String> own = this.findOwnRefusal(part, path);
+        if (own.isPresent()) {
+            return own;
+        }
+        return this.findUsesBeside(part, path, all).stream().filter(use -> !use.isFixable()
+                && !JarUseReader.isMovable(use, this.readJar(path), this.engine, false)).findFirst()
+                .map(use -> Lang.get("hotwire.add.widener_loaded", part.manifest().name(), use.describe()));
+    }
+
+    private List<WidenerUses.Use> findUsesBeside(ModJar part, @Nullable Path path, Collection<ModJar> all) {
+        Set<String> own = part.accessWidener().stream().flatMap(widener -> widener.getClauses().stream())
+                .map(AddWideners::nameClause).collect(Collectors.toSet());
+        Map<String, AccessWidenerText.Clause> beside = new LinkedHashMap<>();
+        for (ModJar other : all) {
+            other.accessWidener().ifPresent(widener -> widener.getClausesOnLoadedClasses(this.engine::isLoaded)
+                    .forEach(clause -> beside.putIfAbsent(nameClause(clause), clause)));
+        }
+        beside.keySet().removeAll(own);
+
+        JarUseReader.JarClasses jar = beside.isEmpty() ? null : this.readJar(path);
+        if (jar == null) {
+            return List.of();
+        }
+        Set<String> owners = beside.values().stream().map(clause -> clause.owner().replace('.', '/'))
+                .collect(Collectors.toSet());
+        Map<String, byte[]> under = new LinkedHashMap<>();
+        jar.classes().forEach((name, bytes) -> {
+            if (ClassHeader.of(bytes).findAbove().stream().anyMatch(owners::contains)) {
+                under.put(name, bytes);
+            }
+        });
+        return under.isEmpty() ? List.of() : JarUseReader.findUsesOf(new JarUseReader.JarClasses(under, jar.texts()),
+                List.copyOf(beside.values()), this.engine);
+    }
+
+    private static String nameClause(AccessWidenerText.Clause clause) {
+        return clause.kind() + " " + clause.owner() + " " + clause.text();
+    }
+
+    private Optional<String> findOwnRefusal(ModJar part, @Nullable Path path) {
         Optional<String> agent = AddSupport.findAgentRefusal(part.manifest().name(), this.readJar(path));
         if (agent.isPresent()) {
             return agent;
@@ -150,16 +194,19 @@ final class AddWideners {
         }
     }
 
-    void openLoaded(ModJar part, @Nullable Path path) {
-        part.accessWidener().ifPresent(widener -> {
-            List<AccessWidenerText.Clause> loaded = widener.getClausesOnLoadedClasses(this.engine::isLoaded);
-
+    void openLoaded(ModJar part, @Nullable Path path, Collection<ModJar> all) {
+        List<AccessWidenerText.Clause> loaded = part.accessWidener()
+                .map(widener -> widener.getClausesOnLoadedClasses(this.engine::isLoaded)).orElse(List.of());
+        List<WidenerUses.Use> uses = this.findUsesBeside(part, path, all);
+        if (!loaded.isEmpty() || !uses.isEmpty()) {
             JarUseReader.JarClasses jar = this.readJar(path);
+            uses = new ArrayList<>(uses);
+            uses.addAll(JarUseReader.findUsesOf(jar, loaded, this.engine));
 
             Map<String, String> moves = new LinkedHashMap<>();
             Map<String, String> adopted = new LinkedHashMap<>();
             Relocations relocations = this.engine.getApplier().getRebuilder().getRelocations();
-            for (WidenerUses.Use use : JarUseReader.findUsesOf(jar, loaded, this.engine)) {
+            for (WidenerUses.Use use : uses) {
                 if (jar != null && !moves.containsKey(use.inClass())
                         && JarUseReader.isMovable(use, jar, this.engine, true)) {
                     String target = Relocations.findTarget(use.inClass(), use.owner());
@@ -193,6 +240,6 @@ final class AddWideners {
                 LOGGER.info("[Hotwire] {} opens {} loaded classes and {} members for its own code through the bridge",
                         part.manifest().id(), openings.classes().size(), openings.members().size());
             }
-        });
+        }
     }
 }

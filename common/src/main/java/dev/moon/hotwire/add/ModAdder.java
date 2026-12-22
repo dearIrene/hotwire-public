@@ -1053,7 +1053,7 @@ public final class ModAdder {
                 return new AddDecision.Refused(missing.get());
             }
 
-            Optional<String> widener = this.addWideners.findWidenerRefusal(part.jar(), part.path());
+            Optional<String> widener = this.addWideners.findWidenerRefusal(part.jar(), part.path(), jars);
             if (widener.isPresent()) {
                 return new AddDecision.Later(Lang.get("hotwire.add.later.running", part.jar().manifest().name()),
                         widener.get());
@@ -1211,7 +1211,7 @@ public final class ModAdder {
                 LoaderClassTweaker.apply(text, part.jar().manifest().name(), this.engine::isLoaded);
                 undo.addPermanent("its access widener stays applied");
             });
-            this.addWideners.openLoaded(part.jar(), part.path());
+            this.addWideners.openLoaded(part.jar(), part.path(), jars);
             if (leaving.isEmpty()) {
                 Owners.learnJar(part.path(), id);
             }
