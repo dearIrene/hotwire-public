@@ -426,6 +426,11 @@ public final class InitHookReplay {
         return read;
     }
 
+    private static String findMoment(String method) {
+        int wrapped = method.indexOf("$mixinextras$wrapped$");
+        return wrapped < 0 ? method : method.substring(0, wrapped);
+    }
+
     private static Set<String> findKeys(byte[] bytes, String owner, Set<String> once) {
         return findKeys(bytes, owner, method -> method.equals("<init>") || method.equals("<clinit>")
                 || once.contains(method));
@@ -490,7 +495,7 @@ public final class InitHookReplay {
             @Override
             public @Nullable MethodVisitor visitMethod(int access, String method, String descriptor,
                     @Nullable String signature, String @Nullable [] exceptions) {
-                if (!read.test(method)) {
+                if (!read.test(findMoment(method))) {
                     return null;
                 }
                 return new MethodVisitor(Opcodes.ASM9) {
@@ -610,12 +615,13 @@ public final class InitHookReplay {
     private static Map<String, Site> findCalls(ClassNode node, Set<String> once) {
         Map<String, Site> calls = new LinkedHashMap<>();
         for (MethodNode method : node.methods) {
-            if (!method.name.equals("<init>") && !method.name.equals("<clinit>") && !once.contains(method.name)) {
+            if (!method.name.equals("<init>") && !method.name.equals("<clinit>")
+                    && !once.contains(findMoment(method.name))) {
                 continue;
             }
             for (AbstractInsnNode insn : method.instructions) {
                 if (insn instanceof MethodInsnNode call && call.owner.equals(node.name) && isHandler(call.desc)) {
-                    calls.putIfAbsent(ChangedStatics.makeKey(call.name) + call.desc, new Site(method.name, call));
+                    calls.putIfAbsent(ChangedStatics.makeKey(call.name) + call.desc, new Site(findMoment(method.name), call));
                 }
             }
         }
@@ -675,10 +681,10 @@ public final class InitHookReplay {
                 recomputed.add(local);
                 loads.add(new VarInsnNode(arguments[index].getOpcode(Opcodes.ILOAD), local));
             } else if (index < callback && moment != null && arguments[index].getSort() >= Type.ARRAY
-                    && StartArguments.has(node.name + "." + moment.name + moment.desc, index)) {
+                    && StartArguments.has(node.name + "." + site.moment() + moment.desc, index)) {
                 loads.add((handler.access & Opcodes.ACC_STATIC) != 0 ? new InsnNode(Opcodes.ACONST_NULL)
                         : new VarInsnNode(Opcodes.ALOAD, 0));
-                loads.add(new LdcInsnNode(node.name + "." + moment.name + moment.desc));
+                loads.add(new LdcInsnNode(node.name + "." + site.moment() + moment.desc));
                 loads.add(new LdcInsnNode(index));
                 loads.add(new MethodInsnNode(Opcodes.INVOKESTATIC, START_ARGUMENTS, "get",
                         "(Ljava/lang/Object;Ljava/lang/String;I)Ljava/lang/Object;", false));
@@ -743,7 +749,7 @@ public final class InitHookReplay {
     private static @Nullable Site findCallOutsideStatics(ClassNode node, String key, Set<String> once) {
         Site found = null;
         for (MethodNode method : node.methods) {
-            boolean moment = method.name.equals("<init>") || once.contains(method.name);
+            boolean moment = method.name.equals("<init>") || once.contains(findMoment(method.name));
             if (!moment && !method.name.equals("<clinit>")) {
                 continue;
             }
@@ -753,7 +759,7 @@ public final class InitHookReplay {
                     if (!moment) {
                         return null;
                     }
-                    found = found != null ? found : new Site(method.name, call);
+                    found = found != null ? found : new Site(findMoment(method.name), call);
                 }
             }
         }
