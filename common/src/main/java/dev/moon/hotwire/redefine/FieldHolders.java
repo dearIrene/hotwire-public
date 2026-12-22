@@ -8,6 +8,7 @@ import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
@@ -147,6 +148,7 @@ public final class FieldHolders {
             }
             saveOffValues(holder, last, instance, earlier);
         });
+        carried = null;
 
         Holder before = last.started().get() ? null : last.previous().get();
         holder.previous().set(new Holder(last.type(), last.lookup(), new WeakIdentityMap(),
@@ -647,8 +649,8 @@ public final class FieldHolders {
         try {
             MethodHandle init = lookup.findStatic(type, FieldInitializers.INIT_INSTANCE,
                     MethodType.methodType(void.class, Object.class, target));
-            MethodHandle plain = init.asType(MethodType.methodType(void.class, Object.class, Object.class));
-            return (holder, instance) -> call(plain, holder, instance);
+            MethodHandle plain = init.asType(TWO_OBJECTS);
+            return (holder, instance) -> callWithTwo(plain, holder, instance);
         } catch (ReflectiveOperationException absent) {
             return null;
         }
@@ -687,18 +689,55 @@ public final class FieldHolders {
         return copy;
     }
 
+    private record CarriedFields(Class<?> from, Class<?> to, Set<String> restarted, List<MethodHandle> moves) {
+    }
+
+    private static volatile @Nullable CarriedFields carried;
+
     private static void copyFields(Object from, Object to, Set<String> restarted) {
-        for (Field field : to.getClass().getDeclaredFields()) {
+        CarriedFields fields = carried;
+        if (fields == null || fields.from() != from.getClass() || fields.to() != to.getClass()
+                || !fields.restarted().equals(restarted)) {
+            fields = new CarriedFields(from.getClass(), to.getClass(), restarted,
+                    findMoves(from.getClass(), to.getClass(), restarted));
+            carried = fields;
+        }
+        for (MethodHandle move : fields.moves()) {
+            callWithTwo(move, to, from);
+        }
+    }
+
+    private static List<MethodHandle> findMoves(Class<?> from, Class<?> to, Set<String> restarted) {
+        List<MethodHandle> moves = new ArrayList<>();
+        for (Field field : to.getDeclaredFields()) {
             if (Modifier.isStatic(field.getModifiers()) || restarted.contains(field.getName())) {
                 continue;
             }
             try {
-                Field old = from.getClass().getDeclaredField(field.getName());
+                Field old = from.getDeclaredField(field.getName());
                 if (old.getType() == field.getType()) {
-                    move(old, from, field, to);
+                    old.setAccessible(true);
+                    field.setAccessible(true);
+
+                    moves.add(MethodHandles.filterArguments(MethodHandles.lookup().unreflectSetter(field), 1,
+                            MethodHandles.lookup().unreflectGetter(old)).asType(TWO_OBJECTS));
                 }
             } catch (ReflectiveOperationException absent) {
             }
+        }
+        return List.copyOf(moves);
+    }
+
+    private static final MethodType TWO_OBJECTS = MethodType.methodType(void.class, Object.class, Object.class);
+
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private static void callWithTwo(MethodHandle handle, Object first, Object second) {
+        try {
+            handle.invokeExact(first, second);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new IllegalStateException(e);
         }
     }
 
