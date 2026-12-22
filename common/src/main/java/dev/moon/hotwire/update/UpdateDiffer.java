@@ -162,10 +162,12 @@ public final class UpdateDiffer {
         }
         List<ClassDiff> refined = HierarchyShapes.classifyAbstracts(
                 ConstructorUses.classifyChanges(classes, running, incoming), incoming);
+        List<String> startedElsewhere = new ArrayList<>(StaticReads.findStartedElsewhere(refined, incoming));
+        startedElsewhere.addAll(StartFilled.find(refined, running, incoming, now));
         return new JarDiff(was, now, refined, resources, OpenedAccess.find(running, incoming, refined),
                 ConstructorUses.findAbstractsGained(refined, running, incoming),
                 ConstructorUses.findChains(refined, running, incoming),
-                StaticReads.findStartedElsewhere(refined, incoming), ReplacedFields.find(refined, running, incoming),
+                startedElsewhere, ReplacedFields.find(refined, running, incoming),
                 StaticSetups.findChanged(refined, running, incoming), findOwnParents(incoming));
     }
 

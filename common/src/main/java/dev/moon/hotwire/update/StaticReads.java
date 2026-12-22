@@ -221,7 +221,7 @@ final class StaticReads {
         }
     }
 
-    private static boolean takesNull(AbstractInsnNode read) {
+    static boolean takesNull(AbstractInsnNode read) {
         AbstractInsnNode next = findReal(read.getNext());
         if (next == null) {
             return false;
