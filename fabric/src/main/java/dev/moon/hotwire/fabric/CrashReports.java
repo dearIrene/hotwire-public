@@ -5,6 +5,7 @@ import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.engine.AntiCrashOffer;
 import dev.moon.hotwire.engine.CrashNotice;
 import dev.moon.hotwire.fabric.screen.CrashPopup;
+import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.report.CrashBlame;
 import dev.moon.hotwire.report.GameReports;
 import dev.moon.hotwire.report.ReportZips;
@@ -43,6 +44,8 @@ public final class CrashReports {
     private static final long WORLD_SAVE_MILLIS = 30_000;
 
     private static final Duration CRASH_ZIP_WAIT = Duration.ofSeconds(10);
+
+    private static final long LEAST_LEFT = 64L << 20;
     private static volatile boolean closing;
 
     private static volatile WeakReference<Throwable> lastReported = new WeakReference<>(null);
@@ -169,6 +172,13 @@ public final class CrashReports {
 
     @SuppressWarnings("checkstyle:IllegalCatch")
     private static ReportZips.@Nullable CrashWords writeWithin(ReportZips zips, Path crash) {
+        Throwable reported = lastReported.get();
+        Runtime memory = Runtime.getRuntime();
+        if (reported != null && Causes.hasCause(reported, OutOfMemoryError.class)
+                && memory.maxMemory() - memory.totalMemory() + memory.freeMemory() < LEAST_LEFT) {
+            LOGGER.info("[Hotwire] the game has no memory left to write the crash's report; the next launch writes it");
+            return null;
+        }
         CompletableFuture<ReportZips.CrashWords> writing = new CompletableFuture<>();
         Thread.ofPlatform().name("hotwire-crash-zip").daemon().start(() -> {
             try {

@@ -264,6 +264,27 @@ public final class GameReports {
         return top.startsWith("java.") || top.startsWith("jdk.") || top.startsWith("dev.moon.hotwire.");
     }
 
+    private static final String CLOSE_WATCHDOG = "Watchdog (Client shutdown";
+
+    static boolean isSlowClose(Throwable thrown) {
+        return thrown.getClass() == Error.class && String.valueOf(thrown.getMessage()).startsWith(CLOSE_WATCHDOG);
+    }
+
+    static CrashSection.Detail describeSlowClose(Throwable watched) {
+        List<StackTraceElement> frames = Arrays.stream(watched.getStackTrace())
+                .filter(frame -> !isJdk(frame.getClassName())).toList();
+        if (frames.stream().anyMatch(frame -> frame.getClassName().equals("net.minecraft.CrashReport"))) {
+            return new CrashSection.Detail("This crash", CrashSection.QUESTION + "NO. The window was closed while the"
+                    + " game was going down on another crash; that crash's report is the one to read.");
+        }
+        boolean own = !frames.isEmpty() && frames.getFirst().getClassName().startsWith("dev.moon.hotwire.");
+        String stood = "The window was closed and the game had not ended 15 seconds later: its thread stood in "
+                + (frames.isEmpty() ? "no code of its own" : frames.getFirst());
+        return new CrashSection.Detail("This crash", CrashSection.QUESTION + (own
+                ? "YES. " + stood + ". This one is Hotwire's: send the newest report under hotwire/reports."
+                : "NO. " + stood + ", which is not Hotwire's code."));
+    }
+
     static CrashSection.Detail describeDrop(Throwable dropped, boolean changed) {
         return new CrashSection.Detail("This crash", CrashSection.QUESTION + (changed
                 ? "MAYBE. The connection to the server dropped (" + dropped + "). A switch that held the game long"
@@ -305,6 +326,9 @@ public final class GameReports {
         }
         if (Causes.isDeviceLost(crash)) {
             return describeLostDevice(innermost, changed);
+        }
+        if (isSlowClose(innermost)) {
+            return describeSlowClose(innermost);
         }
         if (isSentIn(innermost)) {
             return new CrashSection.Detail("This crash", CrashSection.QUESTION + "UNKNOWN. A bare error ("
