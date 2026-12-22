@@ -8,14 +8,18 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandleInfo;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
@@ -29,6 +33,8 @@ public final class LambdaSites {
             + "Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;"
             + "Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;";
     private static final Handle REMEMBERING = new Handle(Opcodes.H_INVOKESTATIC, Live.NAME, NAME, DESCRIPTOR, false);
+    private static final Handle DESCRIBED = new Handle(Opcodes.H_INVOKESTATIC, Live.NAME, "linkDescribed",
+            DESCRIPTOR.replace(")", "Ljava/lang/String;)"), false);
 
     private static final ClassMemo<Map<String, CallSite>> LINKED = new ClassMemo<>() {
         @Override
@@ -46,6 +52,14 @@ public final class LambdaSites {
 
     private static boolean isJdkFactory(Handle bootstrap) {
         return bootstrap.getOwner().equals(JDK) && bootstrap.getName().equals(JDK_NAME);
+    }
+
+    static void describe(InvokeDynamicInsnNode site, Predicate<String> isOpened) {
+        if (isFactory(site.bsm) && site.bsmArgs[0] instanceof Type shape && isOpened.test(shape.getDescriptor())) {
+            site.bsm = DESCRIBED;
+            site.bsmArgs = Arrays.copyOf(site.bsmArgs, site.bsmArgs.length + 1);
+            site.bsmArgs[site.bsmArgs.length - 1] = shape.getDescriptor();
+        }
     }
 
     static void rewriteTree(ClassNode node) {
@@ -88,6 +102,16 @@ public final class LambdaSites {
 
     static CallSite linkLambda(MethodHandles.Lookup caller, String name, MethodType factory, MethodType erased,
             MethodHandle body, MethodType instantiated) throws LambdaConversionException {
+        return link(caller, name, factory, erased, body, instantiated, null);
+    }
+
+    static CallSite linkDescribed(MethodHandles.Lookup caller, String name, MethodType factory, MethodType erased,
+            MethodHandle body, MethodType instantiated, String described) throws LambdaConversionException {
+        return link(caller, name, factory, erased, body, instantiated, described);
+    }
+
+    private static CallSite link(MethodHandles.Lookup caller, String name, MethodType factory, MethodType erased,
+            MethodHandle body, MethodType instantiated, @Nullable String described) throws LambdaConversionException {
         String site;
         boolean hidden;
         try {
@@ -95,28 +119,32 @@ public final class LambdaSites {
             site = name + factory.toMethodDescriptorString() + erased.toMethodDescriptorString()
                     + instantiated.toMethodDescriptorString() + info.getReferenceKind()
                     + info.getDeclaringClass().getName() + '.' + info.getName()
-                    + info.getMethodType().toMethodDescriptorString();
+                    + info.getMethodType().toMethodDescriptorString() + described;
             hidden = info.getDeclaringClass().isHidden();
         } catch (IllegalArgumentException | SecurityException adapted) {
-            return LambdaMetafactory.metafactory(caller, name, factory, erased, body, instantiated);
+            return make(caller, name, factory, erased, body, instantiated, described, false);
         }
         Map<String, CallSite> linked = LINKED.get(Linker.getHostOf(caller.lookupClass()));
         CallSite known = linked.get(site);
         if (known != null) {
             return known;
         }
-
-        CallSite made;
-        if (hidden) {
-            try {
-                made = Lambdas.spin(caller, name, factory, erased, body);
-            } catch (ReflectiveOperationException e) {
-                throw new LambdaConversionException(e);
-            }
-        } else {
-            made = LambdaMetafactory.metafactory(caller, name, factory, erased, body, instantiated);
-        }
+        CallSite made = make(caller, name, factory, erased, body, instantiated, described, hidden);
         CallSite first = linked.putIfAbsent(site, made);
         return first != null ? first : made;
+    }
+
+    private static CallSite make(MethodHandles.Lookup caller, String name, MethodType factory, MethodType erased,
+            MethodHandle body, MethodType instantiated, @Nullable String described, boolean hidden)
+            throws LambdaConversionException {
+        if (!hidden && described == null) {
+            return LambdaMetafactory.metafactory(caller, name, factory, erased, body, instantiated);
+        }
+        try {
+            return Lambdas.spin(caller, name, factory, erased, body,
+                    described == null ? erased.toMethodDescriptorString() : described);
+        } catch (ReflectiveOperationException e) {
+            throw new LambdaConversionException(e);
+        }
     }
 }

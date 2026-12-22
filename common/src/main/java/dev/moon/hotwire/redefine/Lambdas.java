@@ -49,6 +49,11 @@ public final class Lambdas {
 
     static CallSite spin(MethodHandles.Lookup side, String method, MethodType factory, MethodType erased,
             MethodHandle body) throws ReflectiveOperationException {
+        return spin(side, method, factory, erased, body, erased.toMethodDescriptorString());
+    }
+
+    static CallSite spin(MethodHandles.Lookup side, String method, MethodType factory, MethodType erased,
+            MethodHandle body, String described) throws ReflectiveOperationException {
         Class<?> face = factory.returnType();
         String name = side.lookupClass().getPackageName().replace('.', '/') + "/Lambda$hotwire";
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
@@ -77,7 +82,7 @@ public final class Lambdas {
         init.visitEnd();
 
         String descriptor = erased.toMethodDescriptorString();
-        MethodVisitor call = writer.visitMethod(Opcodes.ACC_PUBLIC, method, descriptor, null, null);
+        MethodVisitor call = writer.visitMethod(Opcodes.ACC_PUBLIC, method, described, null, null);
         call.visitCode();
         call.visitLdcInsn(new ConstantDynamic("_", "Ljava/lang/invoke/MethodHandle;", CLASS_DATA));
         for (int i = 0; i < captured.length; i++) {
@@ -96,6 +101,10 @@ public final class Lambdas {
         Type returned = Type.getReturnType(descriptor);
         call.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/invoke/MethodHandle", "invoke",
                 Type.getMethodDescriptor(returned, all), false);
+        Type declared = Type.getReturnType(described);
+        if (!declared.equals(returned)) {
+            AccessBridge.makeCast(declared).accept(call);
+        }
         call.visitInsn(returned.getOpcode(Opcodes.IRETURN));
         call.visitMaxs(0, 0);
         call.visitEnd();

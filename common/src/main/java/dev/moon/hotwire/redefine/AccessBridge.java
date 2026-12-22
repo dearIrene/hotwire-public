@@ -156,6 +156,12 @@ public final class AccessBridge {
         method.visitEnd();
     }
 
+    static MethodInsnNode makeCast(Type type) {
+        boolean array = type.getSort() == Type.ARRAY;
+        return makeAccess((array ? type.getElementType() : type).getInternalName(), array ? "castArray" : "cast",
+                "(" + OBJECT + ")" + type.getDescriptor());
+    }
+
     private static MethodInsnNode makeAccess(String opened, String name, String desc) {
         return new MethodInsnNode(Opcodes.INVOKESTATIC, opened + ACCESSOR, name, desc, false);
     }
@@ -388,6 +394,7 @@ public final class AccessBridge {
                 if (insn instanceof InvokeDynamicInsnNode site && names(site, openings)) {
                     Type returned = Type.getReturnType(site.desc);
                     site.desc = erase(site.desc, openings);
+                    LambdaSites.describe(site, openings::mentions);
                     for (int i = 0; i < site.bsmArgs.length; i++) {
                         site.bsmArgs[i] = eraseArgument(site.bsmArgs[i], node, openings, bodies, fields);
                     }
@@ -523,12 +530,11 @@ public final class AccessBridge {
 
     private static @Nullable AbstractInsnNode makeCastBack(Type type, WidenerUses.Openings openings) {
         if (type.getSort() == Type.OBJECT && openings.classes().contains(type.getInternalName())) {
-            return makeAccess(type.getInternalName(), "cast", "(" + OBJECT + ")" + type.getDescriptor());
+            return makeCast(type);
         }
         if (type.getSort() == Type.ARRAY && type.getDimensions() == 1 && type.getElementType().getSort() == Type.OBJECT
                 && openings.classes().contains(type.getElementType().getInternalName())) {
-            return makeAccess(type.getElementType().getInternalName(), "castArray",
-                    "(" + OBJECT + ")" + type.getDescriptor());
+            return makeCast(type);
         }
         return null;
     }
