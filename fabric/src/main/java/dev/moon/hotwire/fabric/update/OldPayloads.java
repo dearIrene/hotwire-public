@@ -5,12 +5,11 @@ import dev.moon.hotwire.redefine.ArrivingClasses;
 import dev.moon.hotwire.registration.Owners;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.StringJoiner;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.fabric.impl.networking.PayloadTypeRegistryImpl;
@@ -55,6 +54,7 @@ public final class OldPayloads {
     }
 
     private final Map<Object, String> sinceArrival = new ConcurrentHashMap<>();
+    private volatile @Nullable String heldBy;
 
     private static String findCaller() {
         return StackWalker.getInstance().walk(frames -> frames.map(StackWalker.StackFrame::getClassName)
@@ -62,45 +62,15 @@ public final class OldPayloads {
                 .findFirst().orElse("unknown"));
     }
 
-    private static String describeHolder(@Nullable Object typeAndCodec) {
-        if (typeAndCodec == null || !typeAndCodec.getClass().isRecord()) {
-            return String.valueOf(typeAndCodec == null ? null : typeAndCodec.getClass().getName());
-        }
-        try {
-            for (RecordComponent part : typeAndCodec.getClass().getRecordComponents()) {
-                if (part.getName().equals("codec")) {
-                    Object codec = part.getAccessor().invoke(typeAndCodec);
-                    return codec == null ? "no codec" : describeMaker(codec) + describeHeld(codec);
-                }
-            }
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return e.toString();
-        }
-        return typeAndCodec.getClass().getName();
+    public @Nullable String takeClash() {
+        String held = this.heldBy;
+        this.heldBy = null;
+        this.sinceArrival.clear();
+        return held;
     }
 
-    private static String describeMaker(Object made) {
-        String name = made.getClass().getName();
-        int lambda = name.indexOf("$$Lambda");
-        return (lambda < 0 ? name : name.substring(0, lambda)) + " of " + Owners.findModOf(made.getClass());
-    }
-
-    private static String describeHeld(Object codec) {
-        StringJoiner held = new StringJoiner(", ", ", holding ", "").setEmptyValue("");
-        for (Field field : codec.getClass().getDeclaredFields()) {
-            if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive() || !field.trySetAccessible()) {
-                continue;
-            }
-            try {
-                Object value = field.get(codec);
-                if (value != null && !value.getClass().getName().startsWith("net.minecraft.")) {
-                    held.add(describeMaker(value));
-                }
-            } catch (IllegalAccessException e) {
-                held.add(field.getName() + " unread");
-            }
-        }
-        return held.toString();
+    private static @Nullable String findHolder(List<Class<?>> makers) {
+        return makers.stream().map(Owners::findModOf).filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     private static final class Types {
@@ -123,8 +93,6 @@ public final class OldPayloads {
         if (!types.containsKey(id)) {
             if (ArrivingClasses.isStarting()) {
                 this.sinceArrival.put(id, findCaller());
-            } else if (!ArrivingClasses.isAny()) {
-                this.sinceArrival.clear();
             }
             return;
         }
@@ -136,8 +104,13 @@ public final class OldPayloads {
         if (!StackWalker.getInstance().walk(frames -> frames.anyMatch(
                 frame -> frame.getClassName().startsWith(COPIES)))) {
             if (ArrivingClasses.isStarting()) {
-                LOGGER.info("[Hotwire] the packet type {} an arriving mod registers is there already, held by {}{}",
-                        id, describeHolder(types.get(id)),
+                List<Class<?>> makers = ArrivingClasses.findMakers(types.get(id));
+                String holder = findHolder(makers);
+                if (!this.sinceArrival.containsKey(id) && holder != null) {
+                    this.heldBy = holder;
+                }
+                LOGGER.info("[Hotwire] the packet type {} an arriving mod registers is there already, held by {}, "
+                        + "made of {}{}", id, holder, makers.stream().map(Class::getName).toList(),
                         this.sinceArrival.containsKey(id) ? ", registered in this same add by "
                                 + this.sinceArrival.get(id) : ", from before this add");
             }

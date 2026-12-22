@@ -49,6 +49,8 @@ public final class HostLists {
 
     private static final Set<String> SCREENS_DUE = ConcurrentHashMap.newKeySet();
 
+    private static final Set<String> PAGES_DUE = ConcurrentHashMap.newKeySet();
+
     public static void listMissing(Collection<String> cameOn, Executor game) {
         if (!FabricLoader.getInstance().isModLoaded("modmenu")
                 || LifecycleListeners.findStarting().contains("modmenu")) {
@@ -335,7 +337,20 @@ public final class HostLists {
                 Object made = entry.getEntrypoint();
                 manager.getMethod("registerConfigEntryPoint", Supplier.class, String.class)
                         .invoke(null, (Supplier<Object>) () -> made, id);
+                PAGES_DUE.add(id);
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                tellNoPage(id, e);
+            }
+        }
+    }
 
+    public static void buildDuePages() {
+        for (String id : List.copyOf(PAGES_DUE)) {
+            PAGES_DUE.remove(id);
+            if (LoaderModList.isHidden(id) || !FabricLoader.getInstance().isModLoaded(id)) {
+                continue;
+            }
+            try {
                 Set<String> replaced = FabricLoader.getInstance().getModContainer(id)
                         .map(container -> Set.copyOf(container.getMetadata().getProvides())).orElse(Set.of());
                 if (SodiumSettingsPages.buildAgain(replaced)) {
@@ -344,17 +359,21 @@ public final class HostLists {
                     LOGGER.warn("[Hotwire] {}'s page could not join Sodium's video settings; it shows there after a"
                             + " restart", id);
                 }
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-                String missing = findMissingOwnClass(id, e);
-                if (missing != null) {
-                    LOGGER.info("[Hotwire] {} names a page for Sodium's video settings, {}, that its jar does not"
-                            + " have; Sodium cannot show it, at a launch either", id, missing);
-                    continue;
-                }
-                LOGGER.warn("[Hotwire] {}'s page could not join Sodium's video settings; it shows there after a"
-                        + " restart", id, e);
+            } catch (RuntimeException | LinkageError e) {
+                tellNoPage(id, e);
             }
         }
+    }
+
+    private static void tellNoPage(String id, Throwable thrown) {
+        String missing = findMissingOwnClass(id, thrown);
+        if (missing != null) {
+            LOGGER.info("[Hotwire] {} names a page for Sodium's video settings, {}, that its jar does not have; Sodium"
+                    + " cannot show it, at a launch either", id, missing);
+            return;
+        }
+        LOGGER.warn("[Hotwire] {}'s page could not join Sodium's video settings; it shows there after a restart", id,
+                thrown);
     }
 
     static @Nullable String findMissingOwnClass(String id, Throwable thrown) {

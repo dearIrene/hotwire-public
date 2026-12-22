@@ -210,7 +210,6 @@ public final class ModAdder {
     private static final Duration ENTRYPOINT_WAIT = Duration.ofSeconds(90);
     private static final String EARLY_RISERS = "mm:early_risers";
     private static final int FRAMES_BEFORE_SERVER = 2;
-    private static final Duration FRAMES_WAIT = Duration.ofSeconds(5);
     private static final Duration BACKGROUND_WAIT = Duration.ofSeconds(8);
 
     final Engine engine;
@@ -414,10 +413,13 @@ public final class ModAdder {
                 && parts.stream().anyMatch(part -> !part.manifest().cardinalComponents().isEmpty());
     }
 
-    private static void awaitFrames(int frames, Duration wait) throws InterruptedException {
+    static void awaitFrames(int frames, Duration wait) throws InterruptedException, TimeoutException {
         long until = Games.getNow().countFrames() + frames;
         long deadline = System.nanoTime() + wait.toNanos();
-        while (Games.getNow().countFrames() < until && System.nanoTime() < deadline) {
+        while (Games.getNow().countFrames() < until) {
+            if (System.nanoTime() > deadline) {
+                throw new TimeoutException("the game drew no frame in " + wait.toSeconds() + " s");
+            }
             Thread.sleep(1);
         }
     }
@@ -901,7 +903,7 @@ public final class ModAdder {
             }
 
             try {
-                this.collect(jarPath, parts);
+                this.collect(jarPath, parts, jarPaths);
             } catch (ModJarException e) {
                 LOGGER.warn("[Hotwire] reading {} for the add failed", jarPath, e);
                 return new AddDecision.Refused(Lang.get("hotwire.add.read_failed", jarPath.getFileName(),
@@ -1322,6 +1324,7 @@ public final class ModAdder {
                             this.engine.showAddStep(4);
                             Games.getNow().drawHoldFrame();
                             this.game.reloadForAssets(parts.values());
+                            this.reloads.runAfterReload(HostLists::buildDuePages);
                         }, this.reloads::runAfterReload);
                 this.engine.showAddStep(3);
                 Set<String> mixed = parts.values().stream().flatMap(part -> part.jar().manifest().mixinConfigs()
@@ -1334,7 +1337,7 @@ public final class ModAdder {
                         TimeUnit.MILLISECONDS);
                 SwitchTimes.mark("add: entrypoints");
 
-                awaitFrames(FRAMES_BEFORE_SERVER, FRAMES_WAIT);
+                awaitFrames(FRAMES_BEFORE_SERVER, ENTRYPOINT_WAIT);
                 if (clientStarted.values().stream().anyMatch(ran -> !ran.isEmpty())) {
                     awaitBackgroundWork();
                 }
@@ -1359,12 +1362,12 @@ public final class ModAdder {
                 }
                 tookBack = true;
                 tellGoingIfToldFine(ids, started);
-                return this.backOut(ids, name, cause, grew, undo, e, parts.values());
+                return this.backOut(ids, name, cause, grew, undo, e, parts.values(), nameOf);
             } catch (InterruptedException e) {
                 hold.pauseGame();
                 tookBack = true;
                 tellGoingIfToldFine(ids, started);
-                Result back = this.backOut(ids, name, e, grew, undo, e, parts.values());
+                Result back = this.backOut(ids, name, e, grew, undo, e, parts.values(), nameOf);
                 Thread.currentThread().interrupt();
                 return back;
             } finally {
@@ -1427,13 +1430,14 @@ public final class ModAdder {
     }
 
     private Result backOut(List<String> ids, String name, Throwable cause, List<String> grew, AddUndo undo,
-            Exception failure, Collection<Part> parts) {
+            Exception failure, Collection<Part> parts, Function<String, String> nameOf) {
         ClassRebuilder rebuilder = this.engine.getApplier().getRebuilder();
         boolean atLaunchToo = MissingMember.isFailingAtLaunchToo(cause, this.getClass().getClassLoader(),
                 type -> (this.engine.getApplier().getCarriedMixins().isPatched(type) && !rebuilder.isAsLaunched(type))
                         || parts.stream().anyMatch(part -> part.jar().patches().patches().contains(type)));
+        String holder = cause instanceof AddGame.StartOnlyException ? cause.getMessage() : null;
         Runnable tell = () -> LOGGER.error("[Hotwire] {} failed while starting; it goes back out", ids, failure);
-        if (atLaunchToo) {
+        if (atLaunchToo || holder != null) {
             Telemetry.runUnsent(tell);
         } else {
             tell.run();
@@ -1452,6 +1456,10 @@ public final class ModAdder {
         String stays = grew.isEmpty() ? "" : " " + Lang.get("hotwire.add.start_failed_entries",
                 String.join(", ", grew));
 
+        if (holder != null) {
+            return new Result.Refused(Lang.get("hotwire.add.later.asked", name, nameOf.apply(holder)) + stays
+                    + undo.run(), true);
+        }
         String said = failed + " " + Lang.get("hotwire.add.start_failed_out") + stays + undo.run();
         if (atLaunchToo) {
             LOGGER.info("[Hotwire] {} fails the same way at a launch; it is not offered for the next start", ids);
@@ -1564,7 +1572,7 @@ public final class ModAdder {
                 .map(AddFirstLook::findBreaksOf).flatMap(Optional::stream).findFirst();
     }
 
-    private void collect(Path path, Map<String, Part> into) throws ModJarException, IOException {
+    private void collect(Path path, Map<String, Part> into, List<Path> asked) throws ModJarException, IOException {
         ModJar jar = this.readJar(path);
         List<String> nestedPaths = new ArrayList<>(jar.manifest().nestedJars());
         try (ZipFile zip = new ZipFile(path.toFile())) {
@@ -1591,13 +1599,19 @@ public final class ModAdder {
                 if (!Files.exists(written)) {
                     Files.write(written, bytes);
                 }
-                this.collectWritten(written, into);
+                this.collectWritten(written, into, asked);
             }
         }
         into.put(jar.manifest().id(), new Part(path, jar));
     }
 
-    private void collectWritten(Path written, Map<String, Part> into) throws ModJarException, IOException {
+    static boolean isToCollect(ModManifest nested, @Nullable Part held, List<Path> asked) {
+        return held == null || (!asked.contains(held.path())
+                && ModPolicy.isNewer(nested.version(), held.jar().manifest().version()));
+    }
+
+    private void collectWritten(Path written, Map<String, Part> into, List<Path> asked)
+            throws ModJarException, IOException {
         ModJar nested;
         try {
             nested = this.readJar(written);
@@ -1610,8 +1624,13 @@ public final class ModAdder {
             return;
         }
         String id = nested.manifest().id();
-        if (!this.isPresent(nested) && !into.containsKey(id)) {
-            this.collect(written, into);
+        Part held = into.get(id);
+        if (!this.isPresent(nested) && isToCollect(nested.manifest(), held, asked)) {
+            if (held != null) {
+                into.remove(id);
+                this.setAside.computeIfAbsent(id, any -> new ArrayList<>()).add(held.path());
+            }
+            this.collect(written, into, asked);
         } else {
             this.setAside.computeIfAbsent(id, any -> new ArrayList<>()).add(written);
         }

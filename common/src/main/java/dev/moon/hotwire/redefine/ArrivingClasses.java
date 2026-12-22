@@ -3,9 +3,10 @@ package dev.moon.hotwire.redefine;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.RecordComponent;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
@@ -67,38 +68,41 @@ public final class ArrivingClasses {
     }
 
     public static boolean isLeftByArriving(@Nullable Object typeAndCodec) {
-        if (typeAndCodec == null || !any || !typeAndCodec.getClass().isRecord()) {
-            return false;
-        }
-        for (RecordComponent component : typeAndCodec.getClass().getRecordComponents()) {
-            if (!component.getName().equals("codec")) {
-                continue;
-            }
-            try {
-                Object codec = component.getAccessor().invoke(typeAndCodec);
-                return codec != null && (isOfArriving(codec) || holdsArriving(codec));
-            } catch (ReflectiveOperationException | RuntimeException e) {
-                return false;
-            }
-        }
-        return false;
+        return any && findMakers(typeAndCodec).stream().anyMatch(ArrivingClasses::isOfArriving);
     }
 
-    private static boolean holdsArriving(Object codec) throws IllegalAccessException {
-        for (Field field : codec.getClass().getDeclaredFields()) {
+    public static List<Class<?>> findMakers(@Nullable Object typeAndCodec) {
+        List<Class<?>> makers = new ArrayList<>();
+        if (typeAndCodec == null || !typeAndCodec.getClass().isRecord()) {
+            return makers;
+        }
+        for (Object part : readFields(typeAndCodec)) {
+            makers.add(part.getClass());
+            readFields(part).forEach(held -> makers.add(held.getClass()));
+        }
+        return makers;
+    }
+
+    private static List<Object> readFields(Object of) {
+        List<Object> held = new ArrayList<>();
+        for (Field field : of.getClass().getDeclaredFields()) {
             if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive() || !field.trySetAccessible()) {
                 continue;
             }
-            Object held = field.get(codec);
-            if (held != null && isOfArriving(held)) {
-                return true;
+            try {
+                Object value = field.get(of);
+                if (value != null) {
+                    held.add(value);
+                }
+            } catch (IllegalAccessException e) {
+                LOGGER.debug("[Hotwire] {} was not read: {}", field, e.toString());
             }
         }
-        return false;
+        return held;
     }
 
-    private static boolean isOfArriving(Object value) {
-        String name = value.getClass().getName();
+    private static boolean isOfArriving(Class<?> type) {
+        String name = type.getName();
         int lambda = name.indexOf("$$Lambda");
         return isArriving(lambda < 0 ? name : name.substring(0, lambda));
     }

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.add;
 
+import dev.moon.hotwire.add.AddGame;
 import dev.moon.hotwire.add.OpenOneConfig;
 import dev.moon.hotwire.add.StartFaults;
 import dev.moon.hotwire.add.RelayedStarts;
@@ -164,6 +165,10 @@ final class AddStart {
                 libraries.close();
                 configs.close();
                 grew.addAll(registries.getGrown());
+            }
+            String holder = GameParts.getPayloads().takeClash();
+            if (holder != null && !ids.contains(holder)) {
+                failed = new AddGame.StartOnlyException(holder, failed);
             }
             if (failed == null) {
                 Map<String, List<String>> setUp = new LinkedHashMap<>();

@@ -366,6 +366,15 @@ public final class AddSupport implements ModAdder.Engine {
         Telemetry.nameMods(journal, jars.stream().map(JarLookup::findManifest).filter(Objects::nonNull)
                 .map(ModManifest::id).toList());
         this.reports.onBegun(Report.Operation.ADD, names);
+
+        Map<Path, ModJar> reads = new LinkedHashMap<>();
+        for (Path jar : jars) {
+            try {
+                reads.put(jar, ModJarReader.read(jar));
+            } catch (ModJarException e) {
+                LOGGER.info("[Hotwire] {} could not be read before its add: {}", jar.getFileName(), e.toString());
+            }
+        }
         ModAdder.Result result;
         try {
             result = this.adder.add(jars, nameOf, Set.of(), ids -> null);
@@ -383,14 +392,6 @@ public final class AddSupport implements ModAdder.Engine {
             this.reports.onAddFailed(names, failed.cause(), millis);
         }
         if (result instanceof ModAdder.Result.Added added) {
-            Map<Path, ModJar> reads = new LinkedHashMap<>();
-            try {
-                for (Path jar : jars) {
-                    reads.put(jar, ModJarReader.read(jar));
-                }
-            } catch (ModJarException e) {
-                throw new IllegalStateException(e);
-            }
             this.installed.onAddedTogether(reads, added.ids());
             this.afterAdd.run();
         }

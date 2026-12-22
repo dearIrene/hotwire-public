@@ -37,8 +37,8 @@ public interface AddGame {
     final class StartOnlyException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
-        public StartOnlyException(String config, Throwable cause) {
-            super(config, cause);
+        public StartOnlyException(String of, @Nullable Throwable cause) {
+            super(of, cause);
         }
     }
 
