@@ -85,6 +85,8 @@ public final class ClassRebuilder {
     private final Map<Class<?>, Set<String>> atLaunch = Collections.synchronizedMap(new WeakHashMap<>());
     private final Map<String, Set<String>> launchAtLoad = new ConcurrentHashMap<>();
 
+    private final Map<String, Set<GeneratedNames.Member>> calledAhead = new ConcurrentHashMap<>();
+
     private final Map<String, Set<String>> loadedWith = new ConcurrentHashMap<>();
     private volatile @Nullable Set<String> loadsWatched;
 
@@ -1004,7 +1006,8 @@ public final class ClassRebuilder {
             this.launch.put(internal, launchMix);
         }
         byte[] prepared = servedNew ? mixed : RetainedInitializers.retain(GeneratedNames.matchRunning(launchMix,
-                mixed), launchMix, original);
+                null, mixed, Objects.requireNonNullElse(this.calledAhead.remove(internal), Set.of())), launchMix,
+                original);
         if (!this.firstDefined.has(internal)) {
             this.firstDefined.put(internal, prepared);
         }
@@ -1017,7 +1020,12 @@ public final class ClassRebuilder {
         byte[] mixed = this.mixParts(Set.of(internal), Map.of(internal, original), resources, configs, mods,
                 () -> false)
                 .get(internal);
-        return Objects.requireNonNull(mixed, internal);
+        GeneratedNames.findCalled(internal, Objects.requireNonNull(mixed, internal)).forEach((owner, members) -> {
+            if (this.findRunning(owner) == null) {
+                this.calledAhead.computeIfAbsent(owner, key -> ConcurrentHashMap.newKeySet()).addAll(members);
+            }
+        });
+        return mixed;
     }
 
     private Map<String, byte[]> mixParts(Set<String> targets, Map<String, byte[]> classes,

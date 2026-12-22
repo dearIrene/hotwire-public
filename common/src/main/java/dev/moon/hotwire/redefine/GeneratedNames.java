@@ -2,6 +2,7 @@ package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -54,6 +55,10 @@ final class GeneratedNames {
     }
 
     static byte[] matchRunning(byte[] running, byte @Nullable [] previousMixed, byte[] mixed) {
+        return matchRunning(running, previousMixed, mixed, Set.of());
+    }
+
+    static byte[] matchRunning(byte[] running, byte @Nullable [] previousMixed, byte[] mixed, Set<Member> called) {
         ClassNode was = read(running);
         ClassNode now = read(mixed);
         List<Member> runningMethods = listMembers(was.methods);
@@ -63,6 +68,7 @@ final class GeneratedNames {
             addMissing(runningMethods, listMembers(last.methods));
             addMissing(runningFields, listFields(last.fields));
         }
+        addMissing(runningMethods, called);
         Map<String, String> methods = pairUp(runningMethods, listMembers(now.methods));
         Map<String, String> fields = pairUp(runningFields, listFields(now.fields));
         if (methods.isEmpty() && fields.isEmpty()) {
@@ -114,29 +120,40 @@ final class GeneratedNames {
 
     private static boolean namesNumbered(byte[] bytes, String self, Set<String> declared) {
         boolean[] found = new boolean[1];
+        visitUses(bytes, (owner, name, descriptor, isStatic) ->
+                found[0] |= isNumbered(self, owner, name, descriptor, declared));
+        return found[0];
+    }
+
+    private interface MemberUse {
+        void visit(String owner, String name, String descriptor, boolean isStatic);
+    }
+
+    private static void visitUses(byte[] bytes, MemberUse use) {
         MethodVisitor code = new MethodVisitor(Opcodes.ASM9) {
             @Override
             public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean face) {
-                found[0] |= isNumbered(self, owner, name, descriptor, declared);
+                use.visit(owner, name, descriptor, opcode == Opcodes.INVOKESTATIC);
             }
 
             @Override
             public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
-                found[0] |= isNumbered(self, owner, name, descriptor, declared);
+                use.visit(owner, name, descriptor, opcode == Opcodes.GETSTATIC || opcode == Opcodes.PUTSTATIC);
             }
 
             @Override
             public void visitInvokeDynamicInsn(String name, String descriptor, Handle bootstrap, Object... arguments) {
                 for (Object argument : arguments) {
-                    found[0] |= argument instanceof Handle handle
-                            && isNumbered(self, handle.getOwner(), handle.getName(), handle.getDesc(), declared);
+                    this.visitLdcInsn(argument);
                 }
             }
 
             @Override
             public void visitLdcInsn(Object value) {
-                found[0] |= value instanceof Handle handle
-                        && isNumbered(self, handle.getOwner(), handle.getName(), handle.getDesc(), declared);
+                if (value instanceof Handle handle) {
+                    use.visit(handle.getOwner(), handle.getName(), handle.getDesc(),
+                            handle.getTag() == Opcodes.H_INVOKESTATIC);
+                }
             }
         };
         new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
@@ -146,7 +163,17 @@ final class GeneratedNames {
                 return code;
             }
         }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-        return found[0];
+    }
+
+    static Map<String, Set<Member>> findCalled(String self, byte[] mixed) {
+        Map<String, Set<Member>> called = new HashMap<>();
+        visitUses(mixed, (owner, name, descriptor, isStatic) -> {
+            if (!owner.equals(self) && descriptor.startsWith("(") && isGenerated(name)) {
+                called.computeIfAbsent(owner, key -> new HashSet<>())
+                        .add(new Member(name, descriptor, isStatic, null));
+            }
+        });
+        return called;
     }
 
     private static boolean isNumbered(String self, String owner, String name, String descriptor, Set<String> declared) {
@@ -191,7 +218,7 @@ final class GeneratedNames {
         }
     }
 
-    private static void addMissing(List<Member> into, List<Member> more) {
+    private static void addMissing(List<Member> into, Collection<Member> more) {
         Set<String> had = new HashSet<>();
         into.forEach(member -> had.add(member.key()));
         for (Member member : more) {
@@ -248,7 +275,7 @@ final class GeneratedNames {
         return members;
     }
 
-    private record Member(String name, String desc, boolean isStatic, @Nullable String mixin) {
+    record Member(String name, String desc, boolean isStatic, @Nullable String mixin) {
         String key() {
             return mask(this.name) + this.desc + this.isStatic;
         }
