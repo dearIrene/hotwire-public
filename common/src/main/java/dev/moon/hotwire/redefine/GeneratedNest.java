@@ -5,10 +5,13 @@ import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.jar.WidenerUses;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -26,6 +29,30 @@ final class GeneratedNest {
         Map<String, byte[]> opened = new LinkedHashMap<>();
         generated.forEach((name, bytes) -> opened.put(name, open(bytes, runningOf)));
         return opened;
+    }
+
+    static byte[] joinNest(byte[] mixed, byte[] launchMix) {
+        Set<String> missing = findNest(launchMix);
+        missing.removeAll(findNest(mixed));
+        if (missing.isEmpty()) {
+            return mixed;
+        }
+        ClassReader reader = new ClassReader(mixed);
+        ClassWriter writer = new ClassWriter(reader, 0);
+        reader.accept(writer, 0);
+        missing.forEach(writer::visitNestMember);
+        return writer.toByteArray();
+    }
+
+    private static Set<String> findNest(byte[] bytes) {
+        Set<String> nest = new LinkedHashSet<>();
+        new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public void visitNestMember(String member) {
+                nest.add(member);
+            }
+        }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        return nest;
     }
 
     private static byte[] open(byte[] bytes, Function<String, byte @Nullable []> runningOf) {

@@ -1008,7 +1008,9 @@ public final class ClassRebuilder {
         return null;
     }
 
-    public byte[] prepareForLoad(String internal, byte[] mixed, byte[] launchMix, byte[] original, boolean servedNew) {
+    public byte[] prepareForLoad(String internal, byte[] copyMix, byte[] launchMix, byte[] original,
+            boolean servedNew) {
+        byte[] mixed = GeneratedNest.joinNest(copyMix, launchMix);
         if (servedNew) {
             this.launch.put(internal, mixed);
         } else if (!this.launch.has(internal)) {
