@@ -8,6 +8,7 @@ import dev.moon.hotwire.redefine.HandlerSetups;
 import dev.moon.hotwire.redefine.HeapCensus;
 import dev.moon.hotwire.redefine.InitHookReplay;
 import dev.moon.hotwire.redefine.InitHookRuns;
+import dev.moon.hotwire.redefine.MissedDressings;
 import dev.moon.hotwire.redefine.OffWindowObjects;
 import dev.moon.hotwire.redefine.OffWindowReplay;
 import dev.moon.hotwire.redefine.RebuildException;
@@ -132,6 +133,8 @@ final class LiveObjects {
         targets.keySet().removeIf(type -> game.isMadeByReload(type) && byReload.add(Type.getInternalName(type)));
         ClassRebuilder.PreparedRebuild out = reloading;
         byReload.addAll(remade);
+        prepared.splits().keySet().stream().map(Type::getInternalName)
+                .filter(name -> MissedDressings.isDue(name, offMixin)).forEach(byReload::add);
         if (!byReload.isEmpty()) {
             LOGGER.info("[Hotwire] objects of {} a reload makes anew meet their new hooks then", byReload);
             Set<String> classes = new TreeSet<>(reloading.pausedReloads());

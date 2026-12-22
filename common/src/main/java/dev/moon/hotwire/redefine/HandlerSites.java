@@ -1,6 +1,7 @@
 package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.classfile.GameNames;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -303,8 +304,27 @@ final class HandlerSites {
         return Outcome.put(method.name.equals("<init>") && !isStatic
                 && call.name.startsWith("handler$")
                 ? new InvokeDynamicInsnNode(call.name, desc, HandlerGuards.BOOTSTRAP_CONSTRUCTOR, mixin, how)
-                : new InvokeDynamicInsnNode(call.name, desc, HandlerGuards.BOOTSTRAP, mixin, how, kind,
+                : new InvokeDynamicInsnNode(call.name, desc, isDressing(node, call) ? HandlerGuards.BOOTSTRAP_DRESSING
+                        : HandlerGuards.BOOTSTRAP, mixin, how, kind,
                         index.getAsInt() + (isStatic ? 0 : 1)));
+    }
+
+    private static boolean isDressing(ClassNode node, MethodInsnNode call) {
+        if (Type.getReturnType(call.desc).getSort() != Type.OBJECT) {
+            return false;
+        }
+        for (MethodNode method : node.methods) {
+            if (method.name.equals(call.name) && method.desc.equals(call.desc)) {
+                for (AbstractInsnNode insn : method.instructions) {
+                    if (insn instanceof MethodInsnNode set && set.getOpcode() == Opcodes.INVOKEINTERFACE
+                            && set.desc.endsWith(")V") && !set.desc.startsWith("()")
+                            && !set.owner.startsWith("java/") && !GameNames.isMinecraftInternal(set.owner)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private record HandlerCall(MethodNode in, MethodInsnNode call, InvokeDynamicInsnNode site, String mixin) {

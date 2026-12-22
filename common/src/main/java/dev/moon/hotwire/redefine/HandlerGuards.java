@@ -76,6 +76,11 @@ public final class HandlerGuards {
             MethodType.methodType(CallSite.class, MethodHandles.Lookup.class, String.class, MethodType.class,
                     String.class, int.class, int.class, int.class).toMethodDescriptorString(), false);
 
+    static final Handle BOOTSTRAP_DRESSING = new Handle(Opcodes.H_INVOKESTATIC,
+            Live.NAME, "guardDressing",
+            MethodType.methodType(CallSite.class, MethodHandles.Lookup.class, String.class, MethodType.class,
+                    String.class, int.class, int.class, int.class).toMethodDescriptorString(), false);
+
     static final Handle BOOTSTRAP_CONSTRUCTOR = new Handle(Opcodes.H_INVOKESTATIC,
             Live.NAME, "guardConstructor",
             MethodType.methodType(CallSite.class, MethodHandles.Lookup.class, String.class, MethodType.class,
@@ -645,6 +650,18 @@ public final class HandlerGuards {
             int isStatic, int kind, int index) throws ReflectiveOperationException {
         return link(caller, name, type, mixin, isStatic,
                 () -> HandlerStandIns.make(caller, type, kind, index, isStatic == STATIC ? 0 : 1));
+    }
+
+    static CallSite bootstrapDressing(MethodHandles.Lookup caller, String name, MethodType type, String mixin,
+            int isStatic, int kind, int index) throws ReflectiveOperationException {
+        MissedDressings.noteFirstCall(Type.getInternalName(caller.lookupClass()), mixin);
+        return link(caller, name, type, mixin, isStatic, () -> {
+            MethodHandle note = MethodHandles.lookup().findStatic(MissedDressings.class, "note",
+                    MethodType.methodType(void.class, String.class, String.class));
+            return MethodHandles.foldArguments(
+                    HandlerStandIns.make(caller, type, kind, index, isStatic == STATIC ? 0 : 1),
+                    MethodHandles.insertArguments(note, 0, Type.getInternalName(caller.lookupClass()), mixin));
+        });
     }
 
     static CallSite bootstrapSaving(MethodHandles.Lookup caller, String name, MethodType type, String mixin,

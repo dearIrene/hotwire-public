@@ -4,6 +4,7 @@ import dev.moon.hotwire.fabric.mixin.core.client.MinecraftAccessor;
 import dev.moon.hotwire.fabric.mixin.core.client.SimpleReloadInstanceAccessor;
 import dev.moon.hotwire.fabric.mixin.core.util.thread.BlockableEventLoopAccessor;
 import dev.moon.hotwire.fabric.registration.GameHold;
+import dev.moon.hotwire.redefine.MissedDressings;
 import dev.moon.hotwire.report.ThreadFrames;
 import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
@@ -63,6 +64,7 @@ public final class OngoingReload {
     @SuppressWarnings("FutureReturnValueIgnored")
     public void onBegun(ReloadInstance reload) {
         this.oldPacks.noteBegun(reload);
+        MissedDressings.onReloadBegun();
         Run run = this.running.computeIfAbsent(reload, Run::new);
         List<Run> here = MADE_HERE.get();
         if (here != null) {

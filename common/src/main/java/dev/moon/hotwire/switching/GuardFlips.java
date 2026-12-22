@@ -1,6 +1,7 @@
 package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.redefine.HandlerGuards;
+import dev.moon.hotwire.redefine.MissedDressings;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -163,6 +164,8 @@ final class GuardFlips {
 
         SETUP_TO_RUN("a setup of its own still to run"),
 
+        UNDRESSED("objects a reload made without it"),
+
         NOT_WRITTEN("not written as it loaded"),
         NOT_IN_IT("mixins not in it"),
 
@@ -188,6 +191,9 @@ final class GuardFlips {
         }
         if (mixins.staticsSetUp().contains(target) && !onAfter.contains(id) && this.setupToRun.test(loaded)) {
             return Why.SETUP_TO_RUN;
+        }
+        if (onAfter.contains(id) && MissedDressings.isMissedBy(target, mixins.owns())) {
+            return Why.UNDRESSED;
         }
         if (!HandlerGuards.isWritten(target)) {
             return Why.NOT_WRITTEN;
