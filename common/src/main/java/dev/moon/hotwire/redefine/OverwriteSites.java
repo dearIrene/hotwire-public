@@ -11,11 +11,15 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FrameNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LookupSwitchInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TableSwitchInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 final class OverwriteSites {
@@ -68,6 +72,10 @@ final class OverwriteSites {
             String other = findOtherHandlerCall(method, mixinOfHandler, mixin);
             if (other != null) {
                 HandlerGuards.markUnflippable(internalName, mixin, "an overwrite " + other + " injects into");
+                continue;
+            }
+            if (lacksFrames(was)) {
+                HandlerGuards.markUnflippable(internalName, mixin, "an overwrite of a body older than frames");
                 continue;
             }
             String under = findOtherOverwrite(internalName, method, mixin);
@@ -136,6 +144,18 @@ final class OverwriteSites {
             }
         }
         return null;
+    }
+
+    private static boolean lacksFrames(MethodNode method) {
+        boolean jumps = !method.tryCatchBlocks.isEmpty();
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof FrameNode) {
+                return false;
+            }
+            jumps |= insn instanceof JumpInsnNode || insn instanceof TableSwitchInsnNode
+                    || insn instanceof LookupSwitchInsnNode;
+        }
+        return jumps;
     }
 
     private static @Nullable String findOtherOverwrite(String internalName, MethodNode method, String mixin) {
