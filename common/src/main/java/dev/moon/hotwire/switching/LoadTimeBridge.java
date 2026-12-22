@@ -97,7 +97,8 @@ final class LoadTimeBridge implements ClassFileTransformer {
     @SuppressWarnings("ReferenceEquality")
     private byte @Nullable [] bridge(@Nullable ClassLoader loader, String className, @Nullable ProtectionDomain domain,
             byte[] bytes) {
-        byte[] mixed = this.differs.test(className) ? this.mix.apply(className, bytes) : null;
+        byte[] mixed = loader == LoadTimeMixer.GAME && this.differs.test(className) ? this.mix.apply(className, bytes)
+                : null;
 
         byte[] base = this.relocations.remap(mixed == null ? bytes : mixed);
         if (base != bytes) {

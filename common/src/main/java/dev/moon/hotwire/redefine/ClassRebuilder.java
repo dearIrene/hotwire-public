@@ -1039,7 +1039,10 @@ public final class ClassRebuilder {
                     }
                 });
                 if (!part.generated().isEmpty()) {
-                    this.hooks.onGenerated(GeneratedNest.open(part.generated(), this::findRunning));
+                    this.hooks.onGenerated(GeneratedNest.open(part.generated(), name -> {
+                        byte[] running = this.findRunning(name);
+                        return running != null ? running : part.classes().get(name);
+                    }));
                 }
                 SyntheticArgs.rename(part.classes(), argsNames)
                         .forEach((name, bytes) -> mixed.put(name,
