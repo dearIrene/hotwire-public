@@ -266,6 +266,10 @@ final class ElementOwners {
         for (FieldSlots.Slot field : Fields.getReferenceFields(item.getClass(), false)) {
             Object inner = CollectionParts.read(field, item);
             addRecorded(found, inner);
+            String named = nested ? null : this.findClaimedByName(inner);
+            if (named != null) {
+                found.add(named);
+            }
             if (inner != null && ValueOwners.isLambda(inner)) {
                 for (FieldSlots.Slot captured : Fields.getReferenceFields(inner.getClass(), false)) {
                     addRecorded(found, CollectionParts.read(captured, inner));
@@ -298,6 +302,10 @@ final class ElementOwners {
         return this.findRegisteredBy(item);
     }
 
+    private @Nullable String findClaimedByName(@Nullable Object value) {
+        return value instanceof String id ? this.findClaimed(id) : null;
+    }
+
     boolean canRecordAnother(Class<?> type) {
         return this.canRecord.computeIfAbsent(type, any -> {
             String library = Owners.findModOf(type);
@@ -321,6 +329,7 @@ final class ElementOwners {
             try {
                 Object inner = field.get(item);
                 String mod = inner == null ? null : this.findRecordedOwner(inner, nested);
+                mod = mod != null || nested ? mod : this.findClaimedByName(inner);
                 mod = mod != null && mod.equals(self) ? null : mod;
                 if (mod == null && inner != null && ValueOwners.isLambda(inner)) {
                     for (FieldSlots.Slot captured : Fields.getReferenceFields(inner.getClass(), false)) {
