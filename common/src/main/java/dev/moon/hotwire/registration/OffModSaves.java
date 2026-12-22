@@ -39,6 +39,7 @@ public final class OffModSaves {
         }
         boolean before = Tripwire.markHotwireWork(true);
         String thrower;
+        Throwable unowned = null;
         try {
             return step.get();
         } catch (RuntimeException | LinkageError e) {
@@ -46,6 +47,7 @@ public final class OffModSaves {
                 throw e;
             }
             thrower = onFailed(e);
+            unowned = thrower == null ? e : null;
         } finally {
             Tripwire.markHotwireWork(before);
         }
@@ -61,19 +63,19 @@ public final class OffModSaves {
                 Tripwire.markHotwireWork(before);
             }
         }
-        return step.get();
+        T again = step.get();
+
+        if (unowned != null) {
+            tellUnowned(unowned);
+        }
+        return again;
     }
 
     private static @Nullable String onFailed(Throwable thrown) {
         String mod = findOffMod(thrown);
         OffModSaves saves = installed;
-        if (saves != null && !saves.isFirstFor(mod)) {
+        if (mod == null || (saves != null && !saves.isFirstFor(mod))) {
             return mod;
-        }
-        if (mod == null) {
-            LOGGER.warn("[Hotwire] a save or load threw with the code of off mods let in, none of them in its frames;"
-                    + " it runs again with their gates closed", thrown);
-            return null;
         }
         LOGGER.warn("[Hotwire] {} is off and its code threw in a save or load; it runs again with {}'s gates closed,"
                 + " so what it holds is saved as it reads while off", mod, mod, thrown);
@@ -82,6 +84,14 @@ public final class OffModSaves {
                     saves.nameOf.apply(mod)));
         }
         return mod;
+    }
+
+    private static void tellUnowned(Throwable thrown) {
+        OffModSaves saves = installed;
+        if (saves == null || saves.isFirstFor(null)) {
+            LOGGER.warn("[Hotwire] a save or load threw with the code of off mods let in, none of them in its frames;"
+                    + " it ran again with their gates closed", thrown);
+        }
     }
 
     @SuppressWarnings("ReferenceEquality")
