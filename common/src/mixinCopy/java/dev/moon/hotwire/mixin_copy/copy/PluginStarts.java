@@ -26,12 +26,16 @@ final class PluginStarts {
     }
 
     static void begin() {
+        boolean heard = ModsView.begin();
         List<IExtension> extensions = findExtensions();
         if (extensions == null) {
+            if (!heard) {
+                Thread.currentThread().setContextClassLoader(CopyMixinService.renewMods());
+            }
             return;
         }
         byte[] wanted = Objects.requireNonNullElse(CopyMixinService.findConfig(KEY), new byte[0]);
-        if (Arrays.equals(wanted, started) && findMods(extensions).equals(registered)) {
+        if (heard && Arrays.equals(wanted, started) && findMods(extensions).equals(registered)) {
             return;
         }
         started = new byte[0];

@@ -21,6 +21,7 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -38,11 +39,16 @@ final class LaunchDecisions {
 
     private final Function<String, Set<String>> shippedBy;
 
+    private final Supplier<Set<String>> added;
+
     private final Map<String, Optional<byte[]>> read = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> listed = new ConcurrentHashMap<>();
     private final Map<String, Boolean> transforms = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> texts = new ConcurrentHashMap<>();
     private final Map<String, Boolean> firstOnly = new ConcurrentHashMap<>();
+
+    private final Map<String, Set<String>> askedAtStart = new ConcurrentHashMap<>();
+    private final Map<String, Set<String>> asked = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> unlisted = new ConcurrentHashMap<>();
 
     private final Map<String, String> packages = new ConcurrentHashMap<>();
@@ -61,12 +67,13 @@ final class LaunchDecisions {
 
     LaunchDecisions(SwitchApplier.Game game, Map<String, String> ownerOfConfig, Set<String> onAtLaunch,
             MixinChoice choice) {
-        this(game, ownerOfConfig, onAtLaunch, choice, id -> Set.of(), id -> List.of());
+        this(game, ownerOfConfig, onAtLaunch, choice, id -> Set.of(), id -> List.of(), Set::of);
     }
 
     LaunchDecisions(SwitchApplier.Game game, Map<String, String> ownerOfConfig, Set<String> onAtLaunch,
             MixinChoice choice, Function<String, Set<String>> shippedBy,
-            Function<String, List<String>> configsOf) {
+            Function<String, List<String>> configsOf, Supplier<Set<String>> added) {
+        this.added = added;
         this.configsOf = configsOf;
         this.game = game;
         this.ownerOfConfig = ownerOfConfig;
@@ -82,6 +89,8 @@ final class LaunchDecisions {
         this.texts.clear();
         this.starts = null;
         this.firstOnly.clear();
+        this.askedAtStart.clear();
+        this.asked.clear();
         this.unlisted.clear();
         this.packages.clear();
         this.refmaps.clear();
@@ -109,7 +118,8 @@ final class LaunchDecisions {
 
             if (owner != null && this.onAtLaunch.contains(owner) && on.test(owner) && this.namesSwitched(config, on)) {
                 afresh.add(config);
-                this.passOver(config, trimmed);
+                this.passOver(config, trimmed, on);
+                this.keepReached(config, trimmed, applied, on);
                 continue;
             }
             if (owner != null && !this.onAtLaunch.contains(owner)) {
@@ -123,7 +133,7 @@ final class LaunchDecisions {
                     }
                 }
                 if (answers == null) {
-                    this.passOver(config, trimmed);
+                    this.passOver(config, trimmed, on);
                     continue;
                 }
                 answeredBy.put(config, answers);
@@ -206,9 +216,9 @@ final class LaunchDecisions {
             String owner = this.ownerOfConfig.get(config);
             boolean ownerOff = owner != null && !on.test(owner);
             try {
-                trimmed.put(config, ConfigTrim.repeatDecisions(bytes, this.game.getSide(), choose, decided, elsewhere,
-                        name -> !ownerOff && this.isPluginRetained(name, bytes, own, decided, elsewhere, asked, live),
-                        name -> live));
+                trimmed.put(config, this.nameAsked(ConfigTrim.repeatDecisions(bytes, this.game.getSide(), choose,
+                        decided, elsewhere, name -> !ownerOff && this.isPluginRetained(name, bytes, own, decided,
+                                elsewhere, asked, live), name -> live), plugin, on));
                 repeated++;
                 if (map != null) {
                     trimmed.put(refmapName, map);
@@ -226,6 +236,11 @@ final class LaunchDecisions {
     }
 
     void addStarts(Map<String, byte[]> into, Predicate<String> on) {
+        Set<String> mods = new TreeSet<>(this.onAtLaunch);
+        mods.addAll(this.added.get());
+        StringBuilder states = new StringBuilder();
+        mods.forEach(id -> states.append(id).append(on.test(id) ? "\t1\n" : "\t0\n"));
+        into.put(ConfigTrim.MODS, states.toString().getBytes(StandardCharsets.UTF_8));
         Set<String> extensions = this.game.findMixinExtensions();
         if (extensions.isEmpty()) {
             return;
@@ -251,11 +266,33 @@ final class LaunchDecisions {
         for (Map.Entry<String, String> entry : known.lines().entrySet()) {
             if (on.test(Objects.requireNonNull(known.owners().get(entry.getKey())))) {
                 text.append(entry.getValue()).append('\n');
+
+                String plugin = entry.getValue().split("\t", -1)[2];
+                String asked = this.findOnOf(this.askedAtStart.computeIfAbsent(plugin,
+                        name -> PluginShape.findAsked(name, true, this::readClass)), on);
+                if (!asked.isEmpty()) {
+                    text.append("asks about ").append(asked).append('\n');
+                }
             }
         }
         if (!text.isEmpty()) {
             into.put(ConfigTrim.STARTS, text.toString().getBytes(StandardCharsets.UTF_8));
         }
+    }
+
+    private byte[] nameAsked(byte[] json, @Nullable String plugin, Predicate<String> on) {
+        return plugin == null ? json : ConfigTrim.nameAsked(json, this.findOnOf(this.findAsked(plugin), on));
+    }
+
+    private String findOnOf(Set<String> texts, Predicate<String> on) {
+        Set<String> found = new TreeSet<>();
+        if (texts.contains(PluginShape.ALL_MODS)) {
+            found.addAll(this.onAtLaunch);
+            found.addAll(this.added.get());
+            found.removeIf(on.negate());
+        }
+        texts.stream().filter(text -> on.test(this.game.findModId(text))).forEach(found::add);
+        return String.join(",", found);
     }
 
     private @Nullable String findStart(String config, Set<String> extensions) {
@@ -305,7 +342,24 @@ final class LaunchDecisions {
         return refmap == null ? bytes : ConfigTrim.nameRefmap(bytes, refmap);
     }
 
-    private void passOver(String config, Map<String, byte[]> into) {
+    private void keepReached(String config, Map<String, byte[]> into, Set<String> applied, Predicate<String> on) {
+        byte[] json = into.get(config);
+        String plugin = json == null ? null : ConfigTrim.readPluginOf(Objects.requireNonNull(this.findBytes(config)));
+        if (json == null || plugin == null || this.findAsked(plugin).stream().map(this.game::findModId)
+                .anyMatch(id -> on.test(id) && !this.onAtLaunch.contains(id))) {
+            return;
+        }
+        String prefix = this.findPackage(config);
+        Set<String> kept = new HashSet<>(prefix.isEmpty() ? List.of() : ConfigTrim.findInPackage(applied, prefix));
+        kept.removeIf(mixin -> CarriedMixins.isSelfContained(this.game, mixin));
+        into.put(config, ConfigTrim.keep(json, kept));
+    }
+
+    private Set<String> findAsked(String plugin) {
+        return this.asked.computeIfAbsent(plugin, name -> PluginShape.findAsked(name, false, this::readClass));
+    }
+
+    private void passOver(String config, Map<String, byte[]> into, Predicate<String> on) {
         byte[] bytes = this.findBytes(config);
         if (bytes == null) {
             String owner = this.ownerOfConfig.get(config);
@@ -318,7 +372,8 @@ final class LaunchDecisions {
         Set<String> unlisted = ConfigTrim.readPluginOf(bytes) == null ? Set.of()
                 : this.findUnlisted(config, bytes, name -> false);
 
-        into.put(config, ConfigTrim.askAfresh(unlisted.isEmpty() ? bytes : ConfigTrim.addUnlisted(bytes, unlisted)));
+        into.put(config, this.nameAsked(ConfigTrim.askAfresh(unlisted.isEmpty() ? bytes
+                : ConfigTrim.addUnlisted(bytes, unlisted)), ConfigTrim.readPluginOf(bytes), on));
         try {
             String refmap = ConfigTrim.readRefmapOf(bytes);
             byte[] map = refmap == null ? null : this.findBytes(refmap);

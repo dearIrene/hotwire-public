@@ -73,6 +73,10 @@ public final class SwitchApplier {
             return null;
         }
 
+        default String findModId(String id) {
+            return id;
+        }
+
         default Set<String> findMixinExtensions() {
             return Set.of();
         }
@@ -309,7 +313,7 @@ public final class SwitchApplier {
         }, id -> {
             ModMixins mod = this.mods.get(id);
             return mod == null ? List.of() : mod.configs();
-        });
+        }, this.mods::keySet);
         this.unowned = List.copyOf(unowned);
 
         this.on = new OnState(this.getConfigsOf(onAtLaunch), Set.copyOf(this.onAtLaunch), Set.of(), Map.of());

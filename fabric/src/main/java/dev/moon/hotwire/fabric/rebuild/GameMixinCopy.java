@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric.rebuild;
 import com.google.common.collect.ImmutableList;
 import com.google.gson.Gson;
 import dev.moon.hotwire.add.FailedAddJars;
+import dev.moon.hotwire.add.LoaderView;
 import dev.moon.hotwire.mixin_copy.ExtensionFolder;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.rebuild.LaunchedExtras;
@@ -69,6 +70,7 @@ public final class GameMixinCopy {
         List<String> bootstraps = LaunchedExtras.findBootstraps(game);
         String running = LaunchedExtras.findActivePackage();
         copy.bootWith(bootstraps, running);
+        copy.viewLoaderBy(LoaderView::new);
         LOGGER.info("[Hotwire] the game's MixinExtras is {}; Mixin's copy starts {}", running, bootstraps);
         copy.foldInto(new ExtensionFolder(running.replace('.', '/'), findLaunchedExtensions()));
         LivePluginShapes.bind(mixin);

@@ -18,12 +18,15 @@ public final class RetainedPluginShape implements IMixinConfigPlugin {
 
     public static final String AFRESH = "hotwireAfresh";
 
+    public static final String KEPT = "hotwireKept";
+
     private static final String LIVE = "hotwire_live.";
     private @Nullable IMixinConfigPlugin plugin;
     private Set<String> applied = Set.of();
 
     private List<String> unlisted = List.of();
     private boolean afresh;
+    private Set<String> kept = Set.of();
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -52,6 +55,7 @@ public final class RetainedPluginShape implements IMixinConfigPlugin {
         }
         String name = named.group(1);
         this.afresh = text.contains("\"" + AFRESH + "\"");
+        this.kept = Set.copyOf(readList(text, KEPT));
         this.plugin = PluginStarts.find(own);
         if (this.plugin != null) {
             return;
@@ -89,7 +93,7 @@ public final class RetainedPluginShape implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (this.afresh) {
             boolean answer = this.plugin == null || this.plugin.shouldApplyMixin(targetClassName,
-                    findOwnName(mixinClassName));
+                    findOwnName(mixinClassName)) || this.kept.contains(mixinClassName);
             CopyMixinService.recordAnswer(targetClassName, mixinClassName, answer);
             return answer;
         }

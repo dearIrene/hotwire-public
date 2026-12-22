@@ -22,6 +22,7 @@ dependencies {
         set("org.ow2.asm:asm-tree:9.8")
         set("org.jspecify:jspecify:1.0.0")
     }
+    "mixinFixturesCompileOnly"("net.fabricmc:fabric-loader:${property("loader_version")}")
     for (part in listOf("asm", "asm-tree", "asm-commons", "asm-util", "asm-analysis")) {
         mixinRuntime("org.ow2.asm:$part:9.8")
     }

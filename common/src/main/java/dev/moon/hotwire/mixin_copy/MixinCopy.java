@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.ServiceConfigurationError;
 import java.util.Set;
 import java.util.TreeMap;
@@ -33,6 +34,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -114,6 +116,8 @@ public final class MixinCopy implements AutoCloseable {
     private volatile @Nullable String compatibility;
     private final Function<String, byte @Nullable []> more;
     private volatile ExtensionFolder folding = ExtensionFolder.NONE;
+
+    private volatile @Nullable Supplier<Object> loaderViews;
 
     private final Function<String, @Nullable Object> livePlugins;
     private final BiFunction<String, String, @Nullable Object> liveMixins;
@@ -372,6 +376,10 @@ public final class MixinCopy implements AutoCloseable {
         this.recipe = null;
     }
 
+    public void viewLoaderBy(Supplier<Object> views) {
+        this.loaderViews = views;
+    }
+
     public void foldInto(ExtensionFolder folding) {
         this.folding = folding;
     }
@@ -583,7 +591,8 @@ public final class MixinCopy implements AutoCloseable {
                     (BiConsumer<String, String>) MixinCopy::log, this.side, decorated.modIds(),
                     decorated.levels(), this.obfuscationContext, this.compatibility, stop, decorated.orders(),
                     this.livePlugins, this.liveMixins, (Function<String, @Nullable InputStream>) this::findLive,
-                    this.extensions, this.running, Set.copyOf(whole)});
+                    this.extensions, this.running, Set.copyOf(whole),
+                    Optional.ofNullable(this.loaderViews)});
         } catch (IllegalStateException e) {
             this.discard(copy);
             this.tellUnreadJar(e);

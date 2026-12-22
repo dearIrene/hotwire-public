@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric.rebuild;
 
 import com.google.common.collect.Sets;
 import dev.moon.hotwire.add.FailedAddJars;
+import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.fabric.add.LivePlugins;
 import dev.moon.hotwire.fabric.registration.WorldSetMoment;
@@ -27,6 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -79,6 +81,12 @@ public final class GameClasses implements SwitchApplier.Game {
     @Override
     public boolean hasLivePlugin(String config) {
         return LivePluginShapes.has(config);
+    }
+
+    @Override
+    public String findModId(String id) {
+        ModContainer mod = LoaderModList.findContainer(id);
+        return mod == null ? id : mod.getMetadata().getId();
     }
 
     @Override

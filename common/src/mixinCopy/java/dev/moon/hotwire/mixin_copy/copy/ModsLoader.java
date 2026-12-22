@@ -58,7 +58,8 @@ final class ModsLoader extends ClassLoader {
 
     private Class<?> define(String name, byte[] bytes) {
         this.defined.add(name.replace('.', '/'));
-        return this.defineClass(name, bytes, 0, bytes.length, CopyMixinService.findDomainOf(name));
+        byte[] turned = ModsView.turn(bytes);
+        return this.defineClass(name, turned, 0, turned.length, CopyMixinService.findDomainOf(name));
     }
 
     @Override

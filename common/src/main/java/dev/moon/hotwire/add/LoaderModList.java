@@ -486,6 +486,19 @@ public final class LoaderModList {
         }
     }
 
+    public static @Nullable ModContainer findContainer(String id) {
+        ModContainer listed = FabricLoaderImpl.INSTANCE.getModContainer(id).orElse(null);
+        if (listed != null || HIDDEN.isEmpty()) {
+            return listed;
+        }
+        HiddenMod hidden = HIDDEN.get(id);
+        if (hidden != null) {
+            return hidden.container();
+        }
+        return HIDDEN.values().stream().map(HiddenMod::container)
+                .filter(one -> one.getMetadata().getProvides().contains(id)).findFirst().orElse(null);
+    }
+
     @SuppressWarnings("unchecked")
     public static @Nullable String findNewLanguageAdapter(Collection<ModManifest> manifests,
             Predicate<String> quiet) {

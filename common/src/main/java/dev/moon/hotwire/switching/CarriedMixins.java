@@ -75,11 +75,11 @@ public final class CarriedMixins {
                 found.add(type + " <- " + mixin + SAVES_WHILE_OFF);
             } else if (ofOff) {
                 ofOffMods[0]++;
-            } else if (askedAgain.test(mixin) && this.isSelfContained(mixin)) {
+            } else if (askedAgain.test(mixin) && isSelfContained(this.game, mixin)) {
                 LOGGER.info("[Hotwire] {} drops {}, which its own plugin declined with the mods on now", type, mixin);
             } else if (!replacing.isEmpty() && this.findModMaking(mixin, on::contains) == null) {
                 LOGGER.info("[Hotwire] {} drops {}, which no mod staying on makes: the update's own", type, mixin);
-            } else if (this.isSkippedOnUpdate(type, mixin, replacing) && this.isSelfContained(mixin)) {
+            } else if (this.isSkippedOnUpdate(type, mixin, replacing) && isSelfContained(this.game, mixin)) {
                 LOGGER.info("[Hotwire] {} drops {}, which Mixin would not apply to the update's new class", type,
                         mixin);
             } else if (this.isNoMixin(mixin)) {
@@ -87,7 +87,7 @@ public final class CarriedMixins {
             } else if (this.isOfLiveBackendMod(mixin)) {
                 LOGGER.info("[Hotwire] {} drops {}, of a mod that stays on through the switch", type, mixin);
             } else if (isGaining(type, carriedNow, carried)
-                    && (this.isSelfContained(mixin) || this.hasMembersOf(mixin, mixed.get(type)))) {
+                    && (isSelfContained(this.game, mixin) || this.hasMembersOf(mixin, mixed.get(type)))) {
                 LOGGER.info("[Hotwire] {} drops {}, which a mod coming on takes the place of", type, mixin);
             } else {
                 found.add(type + " <- " + mixin);
@@ -153,8 +153,8 @@ public final class CarriedMixins {
         }
     }
 
-    private boolean isSelfContained(String mixin) {
-        byte[] bytes = this.game.findOriginalBytes(mixin.replace('.', '/'));
+    static boolean isSelfContained(SwitchApplier.Game game, String mixin) {
+        byte[] bytes = game.findOriginalBytes(mixin.replace('.', '/'));
         if (bytes == null) {
             return false;
         }

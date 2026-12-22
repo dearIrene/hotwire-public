@@ -13,12 +13,14 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -84,6 +86,9 @@ public final class CopyMixer implements Function<Object[], Object[]> {
                 }
             }
             CopyMixinService.setExtras(packages);
+        }
+        if (request.length > 22 && request[22] instanceof Optional<?> views) {
+            ModsView.use((Supplier<?>) views.orElse(null));
         }
 
         Thread thread = Thread.currentThread();

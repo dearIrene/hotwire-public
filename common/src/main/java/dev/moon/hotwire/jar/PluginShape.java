@@ -10,12 +10,16 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -88,13 +92,49 @@ public final class PluginShape {
     private static final Set<String> STARTING = Set.of("onLoad", "<init>", "<clinit>");
     private static final int CALLS = 2;
 
+    public static final String ALL_MODS = "*";
+
     public static Set<String> findExtensions(String plugin, Set<String> extensions,
             Function<String, byte @Nullable []> bytesOf) {
-        Set<String> found = new TreeSet<>();
+        Reach reach = findReach(plugin, STARTING::contains, bytesOf);
+        Set<String> found = new TreeSet<>(extensions);
+        found.retainAll(reach.own());
+        for (MethodNode method : reach.methods()) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof TypeInsnNode type && type.getOpcode() == Opcodes.NEW
+                        && extensions.contains(type.desc.replace('/', '.'))) {
+                    found.add(type.desc.replace('/', '.'));
+                }
+            }
+        }
+        return found;
+    }
+
+    public static Set<String> findAsked(String plugin, boolean starting,
+            Function<String, byte @Nullable []> bytesOf) {
+        Set<String> texts = new TreeSet<>();
+        for (MethodNode method : findReach(plugin, name -> !starting || STARTING.contains(name), bytesOf).methods()) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String text) {
+                    texts.add(text);
+                } else if (insn instanceof MethodInsnNode call && call.name.equals("getAllMods")) {
+                    texts.add(ALL_MODS);
+                }
+            }
+        }
+        return texts;
+    }
+
+    private record Reach(Set<String> own, Set<MethodNode> methods) {
+    }
+
+    private static Reach findReach(String plugin, Predicate<String> begins,
+            Function<String, byte @Nullable []> bytesOf) {
         Map<String, Optional<ClassNode>> read = new HashMap<>();
         Function<String, Optional<ClassNode>> nodes = name -> read.computeIfAbsent(name, key ->
                 Optional.ofNullable(isLibrary(key) ? null : bytesOf.apply(key)).map(bytes -> ClassNodes.read(bytes,
                         ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES)));
+        Set<String> own = new HashSet<>();
         List<MethodNode> calling = new ArrayList<>();
         String at = plugin.replace('.', '/');
         for (int depth = 0; depth < 8 && at != null; depth++) {
@@ -102,31 +142,44 @@ public final class PluginShape {
             if (node == null) {
                 break;
             }
-            if (extensions.contains(at.replace('/', '.'))) {
-                found.add(at.replace('/', '.'));
-            }
-            node.methods.stream().filter(method -> STARTING.contains(method.name)).forEach(calling::add);
+            own.add(at.replace('/', '.'));
+            node.methods.stream().filter(method -> begins.test(method.name)).forEach(calling::add);
             at = node.superName;
         }
         Set<MethodNode> seen = new HashSet<>(calling);
-        for (int calls = 0; !calling.isEmpty(); calls++) {
+        for (int calls = 0; calls < CALLS && !calling.isEmpty(); calls++) {
             List<MethodNode> next = new ArrayList<>();
             for (MethodNode method : calling) {
                 for (AbstractInsnNode insn : method.instructions) {
-                    if (insn instanceof TypeInsnNode type && type.getOpcode() == Opcodes.NEW
-                            && extensions.contains(type.desc.replace('/', '.'))) {
-                        found.add(type.desc.replace('/', '.'));
-                    } else if (calls < CALLS && insn instanceof MethodInsnNode call) {
-                        nodes.apply(call.owner).ifPresent(owner -> owner.methods.stream()
-                                .filter(one -> (one.name.equals(call.name) && one.desc.equals(call.desc))
-                                        || one.name.equals("<clinit>"))
-                                .filter(seen::add).forEach(next::add));
-                    }
+                    findCalled(insn, nodes).stream().filter(seen::add).forEach(next::add);
                 }
             }
             calling = next;
         }
-        return found;
+        return new Reach(own, seen);
+    }
+
+    private static List<MethodNode> findCalled(AbstractInsnNode insn, Function<String, Optional<ClassNode>> nodes) {
+        List<MethodNode> called = new ArrayList<>();
+        if (insn instanceof MethodInsnNode call) {
+            addCalled(call.owner, call.name + call.desc, nodes, called);
+        } else if (insn instanceof FieldInsnNode field && field.getOpcode() == Opcodes.GETSTATIC) {
+            addCalled(field.owner, "", nodes, called);
+        } else if (insn instanceof InvokeDynamicInsnNode made) {
+            for (Object argument : made.bsmArgs) {
+                if (argument instanceof Handle handle) {
+                    addCalled(handle.getOwner(), handle.getName() + handle.getDesc(), nodes, called);
+                }
+            }
+        }
+        return called;
+    }
+
+    private static void addCalled(String owner, String called, Function<String, Optional<ClassNode>> nodes,
+            List<MethodNode> into) {
+        nodes.apply(owner).ifPresent(node -> node.methods.stream()
+                .filter(one -> (one.name + one.desc).equals(called) || one.name.equals("<clinit>"))
+                .forEach(into::add));
     }
 
     private static boolean isLibrary(String name) {

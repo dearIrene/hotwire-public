@@ -26,14 +26,24 @@ public final class ConfigTrim {
 
     public static final String STARTS = "hotwire:starts";
 
+    public static final String MODS = "hotwire:mods";
+    private static final String ASKED = "hotwire:asked";
+
+    private static final String KEPT = "hotwireKept";
+
     private ConfigTrim() {
     }
 
     public static byte[] addUnlisted(byte[] json, Set<String> mixins) {
+        return nameMixins(json, UNLISTED, mixins);
+    }
+
+    public static byte[] nameAsked(byte[] json, String on) {
+        if (on.isEmpty() || !RETAINED_PLUGIN.equals(readPluginOf(json))) {
+            return json;
+        }
         JsonObject root = JsonParser.parseString(new String(json, StandardCharsets.UTF_8)).getAsJsonObject();
-        JsonArray names = new JsonArray();
-        new TreeSet<>(mixins).forEach(names::add);
-        root.add(UNLISTED, names);
+        root.addProperty(ASKED, on);
         return root.toString().getBytes(StandardCharsets.UTF_8);
     }
 
@@ -45,6 +55,18 @@ public final class ConfigTrim {
         root.addProperty("hotwirePlugin", root.get("plugin").getAsString());
         root.addProperty("plugin", RETAINED_PLUGIN);
         root.addProperty("hotwireAfresh", true);
+        return root.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    public static byte[] keep(byte[] json, Set<String> mixins) {
+        return mixins.isEmpty() ? json : nameMixins(json, KEPT, mixins);
+    }
+
+    private static byte[] nameMixins(byte[] json, String key, Set<String> mixins) {
+        JsonObject root = JsonParser.parseString(new String(json, StandardCharsets.UTF_8)).getAsJsonObject();
+        JsonArray names = new JsonArray();
+        new TreeSet<>(mixins).forEach(names::add);
+        root.add(key, names);
         return root.toString().getBytes(StandardCharsets.UTF_8);
     }
 
