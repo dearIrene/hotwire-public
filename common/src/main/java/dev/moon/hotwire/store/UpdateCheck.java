@@ -5,6 +5,7 @@ import dev.moon.hotwire.engine.InstalledMods;
 import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.FileHashes;
+import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.modrinth.Channel;
 import dev.moon.hotwire.modrinth.Downloads;
@@ -449,7 +450,9 @@ public final class UpdateCheck {
             String id = idByName.getOrDefault(name, name);
             String parent = this.installed.find(id).flatMap(ModManifest::menuParent).orElse(null);
 
-            if (parent != null && !idByName.containsValue(parent) && this.installed.find(parent).isPresent()
+            Path own = this.installed.findFolderJarOf(id);
+            if (parent != null && this.installed.find(parent).isPresent()
+                    && (!idByName.containsValue(parent) || (own != null && JarLookup.carries(own, parent)))
                     && !this.installed.find(id).orElseThrow().getRelation(ModManifest.Relation.DEPENDS)
                     .containsKey(parent)) {
                 id = parent;

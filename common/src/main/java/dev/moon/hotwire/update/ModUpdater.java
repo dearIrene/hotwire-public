@@ -166,6 +166,8 @@ public final class ModUpdater {
 
     private static final int UNWRAP_HASH = 12;
 
+    private final Map<Path, Path> packaging = new ConcurrentHashMap<>();
+
     public Path unwrap(Path jar) {
         ModManifest manifest = JarLookup.findManifest(jar);
         String parent = manifest == null ? null : manifest.menuParent().orElse(null);
@@ -194,6 +196,7 @@ public final class ModUpdater {
                     Files.createDirectories(written.getParent());
                     AtomicFiles.moveInto(read, written);
                 }
+                this.packaging.put(written, jar);
                 return written;
             }
             return jar;
@@ -946,10 +949,22 @@ public final class ModUpdater {
             LOGGER.info("[Hotwire] nothing is queued for {}, the mod that asked keeps its files", id);
             return false;
         }
-        Path staged = UpdateQueue.putInStaging(this.engine.getStagingFolder(), incoming, true);
 
         Path folder = this.engine.findFolderJarOf(id);
         Path replaced = folder != null && Files.isRegularFile(folder) ? folder : running;
+        Path coming = incoming;
+
+        Path packed = this.packaging.get(incoming);
+        ModManifest packedManifest = packed == null ? null : JarLookup.findManifest(packed);
+        Path held = packedManifest == null ? null : this.engine.findFolderJarOf(packedManifest.id());
+        if (packed != null && held != null && Files.isRegularFile(held)) {
+            if (!replaced.equals(held) && Objects.equals(replaced.getParent(), held.getParent())) {
+                this.engine.getQueue().addInUse(String.valueOf(replaced.getFileName()), true);
+            }
+            replaced = held;
+            coming = packed;
+        }
+        Path staged = UpdateQueue.putInStaging(this.engine.getStagingFolder(), coming, true);
         this.engine.getQueue().add(new UpdateQueue.Entry(id, name, plan.runningVersion(),
                 plan.incomingVersion(), UpdateQueue.placeOf(replaced), FileHashes.findSha256(replaced),
                 staged.toAbsolutePath().toString(),

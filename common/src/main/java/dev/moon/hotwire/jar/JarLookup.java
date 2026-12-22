@@ -65,6 +65,18 @@ public final class JarLookup {
         return all;
     }
 
+    public static boolean carries(Path jar, String id) {
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            List<ModManifest> inner = new ArrayList<>();
+            for (ZipEntry entry : zip.stream().filter(one -> one.getName().endsWith(".jar")).toList()) {
+                readManifests(zip.getInputStream(entry), entry.getName(), ModJarReader.MAX_DEPTH, inner);
+            }
+            return inner.stream().anyMatch(manifest -> manifest.id().equals(id));
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
     private static void readManifests(InputStream jar, String name, int depth, List<ModManifest> into)
             throws IOException {
         ZipInputStream zip = new ZipInputStream(jar);
