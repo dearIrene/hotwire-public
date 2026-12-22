@@ -17,6 +17,9 @@ final class OffTooltips {
     }
 
     private static @Nullable ClientTooltipComponent findFor(TooltipComponent data) {
+        if (!LoaderModList.isAnyHidden()) {
+            return null;
+        }
         String mod = Owners.findModOf(data.getClass());
         return mod != null && LoaderModList.isHidden(mod)
                 ? ClientTooltipComponent.create(FormattedCharSequence.EMPTY) : null;
