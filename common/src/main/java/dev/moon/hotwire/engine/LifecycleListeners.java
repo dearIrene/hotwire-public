@@ -149,9 +149,10 @@ public final class LifecycleListeners {
             }
         }, told::countDown);
 
-        if (!done && !begun.get()) {
-            LOGGER.info("[Hotwire] the game's thread runs nothing (a window not drawn?); the off of {} waits for it",
-                    fresh);
+        if (!done) {
+            LOGGER.info("[Hotwire] {}; the off of {} waits for it", begun.get()
+                    ? LISTENERS.findRunning() + " is still getting ready"
+                    : "the game's thread runs nothing (a window not drawn?)", fresh);
             try {
                 done = told.await(STALLED_SECONDS, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
