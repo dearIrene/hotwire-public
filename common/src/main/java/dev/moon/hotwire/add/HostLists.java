@@ -30,6 +30,8 @@ public final class HostLists {
     private static final String MENU_MOD = "com.terraformersmc.modmenu.util.mod.fabric.FabricMod";
     private static final String MENU_API = "com.terraformersmc.modmenu.api.ModMenuApi";
     private static final String MENU_NO_SCREEN = "com.terraformersmc.modmenu.util.NullScreenFactory";
+    private static final String MENU_ENTRY = "com.terraformersmc.modmenu.util.mod.Mod";
+    private static final String MENU_SCREEN = "com.terraformersmc.modmenu.gui.ModsScreen";
     private static final String MULTIMAP = "com.google.common.collect.Multimap";
     private static final String SODIUM = "net.caffeinemc.mods.sodium.client.config.ConfigManager";
     private static final String SODIUM_KEY = "sodium:config_api_user";
@@ -75,6 +77,16 @@ public final class HostLists {
                         .sorted(Comparator.comparingInt(HostLists::countContainers)).toList();
                 missing.forEach(mod -> listInMenu(loader, mod.getMetadata().getId(), mod));
 
+                Collection<?> children = getChildren(menu, loader);
+                Map<String, Object> roots = readMap(menu, "ROOT_MODS");
+                for (String id : cameOn) {
+                    Object mod = listed.get(id);
+                    if (mod != null && !roots.containsKey(id) && !children.contains(mod)) {
+                        roots.put(id, mod);
+                        moveUnderParent(menu, loader, id);
+                    }
+                }
+
                 for (ModContainer mod : missing) {
                     moveUnderParent(menu, loader, mod.getMetadata().getId());
                 }
@@ -85,6 +97,51 @@ public final class HostLists {
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 LOGGER.warn("[Hotwire] the mods added while Mod Menu was off could not be listed in it; they show"
                         + " there after a restart", e);
+            }
+        });
+    }
+
+    public static void dropHidden(Supplier<@Nullable Object> openScreen, Executor game) {
+        if (!FabricLoader.getInstance().isModLoaded("modmenu")) {
+            return;
+        }
+        game.execute(() -> {
+            ClassLoader loader = HostLists.class.getClassLoader();
+            Class<?> menu = find(loader, MENU);
+            if (menu == null) {
+                return;
+            }
+            try {
+                Map<String, Object> listed = readMap(menu, "MODS");
+                Map<String, Object> roots = readMap(menu, "ROOT_MODS");
+                Collection<?> children = getChildren(menu, loader);
+                Method getId = Class.forName(MENU_ENTRY, true, loader).getMethod("getId");
+                List<Object> all = new ArrayList<>(listed.values());
+                all.addAll(roots.values());
+                all.addAll(children);
+                List<Object> left = new ArrayList<>();
+                for (Object mod : all) {
+                    if (LoaderModList.isHidden(String.valueOf(getId.invoke(mod)))) {
+                        left.add(mod);
+                    }
+                }
+                if (!left.isEmpty()) {
+                    listed.values().removeAll(left);
+                    roots.values().removeAll(left);
+                    children.removeAll(left);
+                    menu.getMethod("clearModCountCache").invoke(null);
+                }
+                Object screen = openScreen.get();
+                if (screen != null && screen.getClass().getName().equals(MENU_SCREEN)) {
+                    Field list = screen.getClass().getDeclaredField("modList");
+                    list.setAccessible(true);
+                    Object widget = list.get(screen);
+                    if (widget != null) {
+                        widget.getClass().getMethod("reloadFilters").invoke(widget);
+                    }
+                }
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                LOGGER.warn("[Hotwire] the mods that are off could not be taken out of Mod Menu's list", e);
             }
         });
     }
@@ -303,6 +360,11 @@ public final class HostLists {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.info("[Hotwire] {} could not be listed in Mod Menu; it shows there after a restart", id, e);
         }
+    }
+
+    private static Collection<?> getChildren(Class<?> menu, ClassLoader game) throws ReflectiveOperationException {
+        return (Collection<?>) Class.forName(MULTIMAP, true, game).getMethod("values")
+                .invoke(read(menu, "PARENT_MAP"));
     }
 
     private static void moveUnderParent(Class<?> menu, ClassLoader game, String id)
