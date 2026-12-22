@@ -108,7 +108,8 @@ public final class PrismIndex {
 
     static @Nullable String rewrite(String text, ModrinthClient.Version version) {
         Map<String, String> wanted = Map.of(
-                "/filename", version.fileName(),
+
+                "/filename", String.valueOf(version.resolveIn(Path.of("")).getFileName()),
                 "/x-prismlauncher-version-number", version.number(),
                 "/x-prismlauncher-release-type", version.type(),
                 "download/url", version.url(),
