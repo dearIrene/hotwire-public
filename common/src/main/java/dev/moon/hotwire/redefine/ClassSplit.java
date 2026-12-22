@@ -494,8 +494,9 @@ public final class ClassSplit {
         holder.methods.add(init);
         MethodNode instance = FieldInitializers.buildInstanceInitializer(target, name, mixed, added);
         MethodNode statics = FieldInitializers.buildStaticInitializer(target, name, mixed, added);
-        this.rewrite(instance, false);
-        this.rewrite(statics, false);
+
+        this.rewrite(instance, true);
+        this.rewrite(statics, true);
         WrittenFinals.start(this.target, this.writtenFinals, fields, name, instance, statics);
         FieldInitializers.carryRetyped(this.target, this.runningFields, fields, name, instance, statics);
         holder.methods.add(instance);
@@ -744,7 +745,8 @@ public final class ClassSplit {
                     && (added.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL)) == 0
                     && !GeneratedNames.isGenerated(call.name);
             method.instructions.set(call, byObject ? new InvokeDynamicInsnNode(call.name, descriptor,
-                    DuckBridge.MOVED, call.owner, call.name, call.desc, 0) : inSidecar
+                    DuckBridge.MOVED, call.owner, call.name, call.desc, 0)
+                    : inSidecar && !FieldInitializers.isInitializer(method)
                     ? new MethodInsnNode(Opcodes.INVOKESTATIC, this.sidecar, call.name, descriptor, false)
                     : new InvokeDynamicInsnNode(call.name, descriptor, ClassSplit.METHOD));
         } else if (inSidecar && call.getOpcode() == Opcodes.INVOKESPECIAL && !call.name.equals("<init>")) {

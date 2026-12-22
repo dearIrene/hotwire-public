@@ -44,6 +44,10 @@ final class FieldInitializers {
     private FieldInitializers() {
     }
 
+    static boolean isInitializer(MethodNode method) {
+        return method.name.equals(INIT_INSTANCE) || method.name.equals(INIT_STATICS);
+    }
+
     static MethodNode buildInstanceInitializer(String target, String holder, ClassNode mixed, Set<String> added) {
         MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, INIT_INSTANCE,
                 "(Ljava/lang/Object;L" + target + ";)V", null, null);
