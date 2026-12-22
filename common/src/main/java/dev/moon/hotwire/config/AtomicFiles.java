@@ -59,16 +59,16 @@ public final class AtomicFiles {
     private static final long MOVE_WAIT_MILLIS = 25;
 
     public static void moveInto(Path whole, Path file) throws IOException {
-        synchronized (AtomicFiles.class) {
-            retried(file, () -> {
+        retried(file, () -> {
+            synchronized (AtomicFiles.class) {
                 try {
                     return Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING,
                             StandardCopyOption.ATOMIC_MOVE);
                 } catch (AtomicMoveNotSupportedException e) {
                     return Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING);
                 }
-            });
-        }
+            }
+        });
     }
 
     public static Path rename(Path file, Path renamed) throws IOException {
