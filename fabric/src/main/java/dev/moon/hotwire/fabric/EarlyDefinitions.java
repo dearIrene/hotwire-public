@@ -30,6 +30,7 @@ import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.HotwireLog;
 import dev.moon.hotwire.report.StartTimes;
 import dev.moon.hotwire.report.StartWatch;
+import dev.moon.hotwire.telemetry.UnclosedGame;
 import dev.moon.hotwire.update.CopyNamesInConfigs;
 import dev.moon.hotwire.update.UpdateFolders;
 import java.io.IOException;
@@ -87,6 +88,7 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                     List.of(game.resolve("config"), game.resolve("oneconfig")));
             StartTimes.add("pre-launch: settings files after a live copy", fixing);
             StartWatch.begin(FabricLoader.getInstance().getGameDir(), StartLoadCheck::isLoaded);
+            UnclosedGame.readLastGame(game.resolve("hotwire/unclosed.json"));
             StartRevert.listen();
             LostHooks.listen();
             StartTimes.mark("Hotwire's pre-launch begins");

@@ -31,18 +31,41 @@ public final class UnclosedGame {
     private UnclosedGame() {
     }
 
-    public static void start(Path kept, Consumer<String> to) {
+    public static void readLastGame(Path kept) {
         try {
-            if (Files.exists(kept)) {
-                String event = Files.readString(kept, StandardCharsets.UTF_8);
-                Left left = readLeftBehind(kept.toAbsolutePath().getParent().getParent(),
-                        Files.getLastModifiedTime(kept).toMillis());
-                Files.delete(kept);
-                if (!event.isBlank() && !isAskedCrash(left)) {
-                    String said = ENDED.substring(0, ENDED.length() - 2) + " (" + left.how() + "),";
-                    to.accept(addLines(left.how().isEmpty() ? event.strip() : event.strip().replace(ENDED, said),
-                            left.lines()));
-                }
+            if (!Files.exists(kept)) {
+                return;
+            }
+            String[] read = Files.readString(kept, StandardCharsets.UTF_8).strip().split("\n", 2);
+            String event = read[0].strip();
+            long pid = read.length > 1 && read[1].strip().matches("\\d{1,18}") ? Long.parseLong(read[1].strip()) : -1;
+            Left left = readLeftBehind(kept.toAbsolutePath().getParent().getParent(),
+                    Files.getLastModifiedTime(kept).toMillis(), pid, java.util.List.of(
+                            Path.of("").toAbsolutePath(), Path.of(System.getProperty("java.io.tmpdir"))));
+
+            if (!event.isEmpty() && !isAskedCrash(left)
+                    && !(left.how().isEmpty() && event.contains(ENDED + "after close begun"))) {
+                String said = ENDED.substring(0, ENDED.length() - 2) + " (" + left.how() + "),";
+                AtomicFiles.writeUnforced(findReady(kept),
+                        addLines(left.how().isEmpty() ? event : event.replace(ENDED, said), left.lines()));
+            }
+            Files.delete(kept);
+        } catch (IOException | RuntimeException e) {
+        }
+    }
+
+    private static Path findReady(Path kept) {
+        return kept.resolveSibling("unclosed-ready.json");
+    }
+
+    public static void start(Path kept, Consumer<String> to) {
+        readLastGame(kept);
+        try {
+            Path ready = findReady(kept);
+            if (Files.exists(ready)) {
+                String event = Files.readString(ready, StandardCharsets.UTF_8);
+                Files.delete(ready);
+                to.accept(event);
             }
         } catch (IOException | RuntimeException e) {
         }
@@ -58,14 +81,15 @@ public final class UnclosedGame {
     }
 
     static String findLeftBehind(Path gameDir, long since) {
-        return readLeftBehind(gameDir, since).how();
+        return readLeftBehind(gameDir, since, -1, java.util.List.of()).how();
     }
 
-    static Left readLeftBehind(Path gameDir, long since) {
+    static Left readLeftBehind(Path gameDir, long since, long pid, java.util.List<Path> elsewhere) {
         String nativeIn = null;
         java.util.List<String> lines = java.util.List.of();
         try (java.util.stream.Stream<Path> files = Files.list(gameDir)) {
-            for (Path one : (Iterable<Path>) files::iterator) {
+            for (Path one : (Iterable<Path>) java.util.stream.Stream.concat(files,
+                    elsewhere.stream().map(folder -> folder.resolve("hs_err_pid" + pid + ".log")))::iterator) {
                 String name = one.getFileName().toString();
                 if (name.startsWith("hs_err_pid") && name.endsWith(".log") && isNewer(one, since)) {
                     java.util.List<String> read = Files.readAllLines(one, StandardCharsets.ISO_8859_1);
@@ -115,6 +139,8 @@ public final class UnclosedGame {
                 keep(out, file.get(at + 1));
             } else if (line.startsWith("Current thread") || line.startsWith("VM_Operation")) {
                 keep(out, line.replaceAll("\\(0x[0-9a-fA-F]+\\)", "").replaceAll(", stack\\(.*", "]"));
+            } else if (line.startsWith("siginfo:")) {
+                keep(out, describeAddress(line));
             } else if (line.startsWith("Native frames:") || line.startsWith("Java frames:")) {
                 keep(out, line.substring(0, line.indexOf(':') + 1));
                 for (int frame = at + 1; frame < file.size() && frame <= at + FRAMES
@@ -128,6 +154,17 @@ public final class UnclosedGame {
             }
         }
         return out;
+    }
+
+    private static String describeAddress(String line) {
+        java.util.regex.Matcher address = java.util.regex.Pattern.compile("(?:address|si_addr:) 0x([0-9a-fA-F]+)")
+                .matcher(line);
+        if (!address.find()) {
+            return "siginfo: no address";
+        }
+        String how = line.contains("reading") ? "reading" : line.contains("writing") ? "writing" : "at";
+        boolean nearNull = Long.compareUnsigned(Long.parseUnsignedLong(address.group(1), 16), 0x10000) < 0;
+        return "siginfo: " + how + (nearNull ? " near null" : " an address");
     }
 
     static java.util.List<String> readReportHead(java.util.List<String> file) {
@@ -285,7 +322,7 @@ public final class UnclosedGame {
                 return;
             }
 
-            AtomicFiles.writeUnforced(kept, event);
+            AtomicFiles.writeUnforced(kept, event + "\n" + ProcessHandle.current().pid());
             tick();
         } catch (IOException | RuntimeException e) {
         }

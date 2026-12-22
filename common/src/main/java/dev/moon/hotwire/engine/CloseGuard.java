@@ -42,6 +42,8 @@ public final class CloseGuard {
 
         if (UnclosedGame.isKept()) {
             Telemetry.did("close", List.of(), "begun", 0);
+
+            UnclosedGame.writeNow();
         }
         Thread.ofPlatform().name("hotwire-close").daemon().start(() -> {
             try {
