@@ -167,7 +167,8 @@ public final class InitHookReplay {
         once.addAll(findMadeOnly(mixed, name));
         Set<String> joins = Games.getNow().getJoinMethods(name);
         Set<String> fresh = findKeys(mixed, name, once);
-        if (fresh.isEmpty() && joins.isEmpty()) {
+        Set<String> elsewhere = original == null ? Set.of() : findStaticsElsewhere(mixed, original, running, previous);
+        if (fresh.isEmpty() && joins.isEmpty() && elsewhere.isEmpty()) {
             return addStaticsOnly(mixed, original, running, previous);
         }
         fresh.removeAll(findKeys(running, name, once));
@@ -191,7 +192,7 @@ public final class InitHookReplay {
             again.forEach(key -> JOINS.add(name + " " + key));
             fresh.addAll(again);
         }
-        if (fresh.isEmpty()) {
+        if (fresh.isEmpty() && elsewhere.isEmpty()) {
             return addStaticsOnly(mixed, original, running, previous);
         }
 
@@ -222,6 +223,14 @@ public final class InitHookReplay {
 
         InsnList earlyOnClass = new InsnList();
         Set<String> earlyClassKeys = new LinkedHashSet<>();
+        for (String owner : elsewhere) {
+            FieldInitializers.findStaticSlices(owner, now, findStaticStores(mixed, owner)).forEach((field, slice) -> {
+                if (isWhole(now, slice)) {
+                    onClass.add(slice);
+                    classKeys.add("<clinit> " + owner + "." + field);
+                }
+            });
+        }
 
         Set<String> late = new HashSet<>(Games.getNow().getLoadFinishedMethods(name));
         late.addAll(joins);
@@ -487,6 +496,58 @@ public final class InitHookReplay {
 
     private static Set<String> findKeysIn(byte[] bytes, String owner, Set<String> methods) {
         return findKeys(bytes, owner, methods::contains);
+    }
+
+    private static Set<String> findStaticsElsewhere(byte[] mixed, byte[] original, byte[] running,
+            byte @Nullable [] previous) {
+        Set<String> owners = findStaticOwners(mixed);
+        if (owners.isEmpty()) {
+            return owners;
+        }
+        owners.removeAll(findStaticOwners(original));
+        owners.removeAll(findStaticOwners(running));
+        if (previous != null) {
+            owners.removeAll(findStaticOwners(previous));
+        }
+        return owners;
+    }
+
+    private static Set<String> findStaticOwners(byte[] bytes) {
+        Set<String> owners = new LinkedHashSet<>();
+        String own = new ClassReader(bytes).getClassName();
+        visitStaticStores(bytes, (owner, field) -> {
+            if (!owner.equals(own) && !owner.startsWith("java/") && !isGameClass(owner)) {
+                owners.add(owner);
+            }
+        });
+        return owners;
+    }
+
+    private static Set<String> findStaticStores(byte[] bytes, String of) {
+        Set<String> fields = new HashSet<>();
+        visitStaticStores(bytes, (owner, field) -> {
+            if (owner.equals(of)) {
+                fields.add(field);
+            }
+        });
+        return fields;
+    }
+
+    private static void visitStaticStores(byte[] bytes, BiConsumer<String, String> store) {
+        new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public @Nullable MethodVisitor visitMethod(int access, String method, String descriptor,
+                    @Nullable String signature, String @Nullable [] exceptions) {
+                return !method.equals("<clinit>") ? null : new MethodVisitor(Opcodes.ASM9) {
+                    @Override
+                    public void visitFieldInsn(int opcode, String owner, String field, String fieldDescriptor) {
+                        if (opcode == Opcodes.PUTSTATIC) {
+                            store.accept(owner, field + fieldDescriptor);
+                        }
+                    }
+                };
+            }
+        }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
     }
 
     private static Set<String> findKeys(byte[] bytes, String owner, Predicate<String> read) {
