@@ -24,9 +24,9 @@ public final class Live {
         return Adoption.bootstrapAdded(caller, name, type);
     }
 
-    public static CallSite adopt(MethodHandles.Lookup caller, String name, MethodType type)
+    public static CallSite adopt(MethodHandles.Lookup caller, String name, MethodType type, String desc)
             throws ReflectiveOperationException {
-        return Adoption.bootstrap(caller, name, type);
+        return Adoption.bootstrap(caller, name, type, desc);
     }
 
     public static CallSite guard(MethodHandles.Lookup caller, String name, MethodType type, String mixin, int isStatic,

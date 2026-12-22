@@ -10,6 +10,7 @@ import java.lang.invoke.MethodType;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -44,6 +45,9 @@ public final class Adoption {
     public static final String CONSTRUCT = "hotwire$construct";
     private static final String BOOTSTRAP = Type.getInternalName(Adoption.class);
     private static final String ADOPT = "adopt";
+    private static final Type OBJECT = Type.getType(Object.class);
+    private static final String ADOPT_TYPE = MethodType.methodType(CallSite.class, MethodHandles.Lookup.class,
+            String.class, MethodType.class, String.class).toMethodDescriptorString();
     private static final String BOOTSTRAP_TYPE = MethodType.methodType(CallSite.class, MethodHandles.Lookup.class,
             String.class, MethodType.class).toMethodDescriptorString();
 
@@ -144,9 +148,11 @@ public final class Adoption {
                             "(Ljava/lang/Object;" + call.desc.substring(1, call.desc.lastIndexOf(')')) + ")L"
                                     + owner.name + ";", false));
                 } else {
-                    String adopting = call.desc.substring(0, call.desc.lastIndexOf(')') + 1) + "L" + owner.name + ";";
-                    construct.instructions.add(new InvokeDynamicInsnNode(ADOPT, adopting, new Handle(
-                            Opcodes.H_INVOKESTATIC, Live.NAME, "adopt", BOOTSTRAP_TYPE, false)));
+                    Type[] arguments = Type.getArgumentTypes(call.desc);
+                    Arrays.setAll(arguments, i -> arguments[i].getSort() < Type.ARRAY ? arguments[i] : OBJECT);
+                    construct.instructions.add(new InvokeDynamicInsnNode(ADOPT, Type.getMethodDescriptor(
+                            Type.getObjectType(owner.name), arguments), new Handle(Opcodes.H_INVOKESTATIC, Live.NAME,
+                            "adopt", ADOPT_TYPE, false), call.desc));
                 }
                 construct.instructions.add(new VarInsnNode(Opcodes.ASTORE, 0));
                 for (FieldInsnNode field : earlyFields) {
@@ -510,11 +516,12 @@ public final class Adoption {
         }
     }
 
-    static CallSite bootstrap(MethodHandles.Lookup caller, String name, MethodType type)
+    static CallSite bootstrap(MethodHandles.Lookup caller, String name, MethodType type, String desc)
             throws ReflectiveOperationException {
         Class<?> made = type.returnType();
         Class<?> parent = made.getSuperclass();
-        Constructor<?> theirs = parent.getDeclaredConstructor(type.parameterArray());
+        Constructor<?> theirs = parent.getDeclaredConstructor(
+                MethodType.fromMethodDescriptorString(desc, caller.lookupClass().getClassLoader()).parameterArray());
 
         Class<?> factoryType = Class.forName("sun.reflect.ReflectionFactory");
         Object factory = factoryType.getMethod("getReflectionFactory").invoke(null);
