@@ -233,8 +233,12 @@ public final class InitHookRuns {
             });
 
             if (!joins.isEmpty()) {
-                joinsLater.accept(() -> asAtStart.accept(() -> joins.forEach(type -> runLate(type,
-                        Objects.requireNonNull(hooked.get(type)), objects.getOrDefault(type, List.of()), said))));
+                joinsLater.accept(() -> asAtStart.accept(() -> joins.forEach(type -> {
+                    if (!Games.getNow().getJoinMethods(Type.getInternalName(type)).isEmpty()) {
+                        runLate(type, Objects.requireNonNull(hooked.get(type)), objects.getOrDefault(type, List.of()),
+                                said);
+                    }
+                })));
             }
             return lateFailed.get();
         };
