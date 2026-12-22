@@ -57,6 +57,8 @@ final class ConfigScreens implements SettingsScreens {
 
     private IdentityHashMap<Object, Answers> answered = new IdentityHashMap<>();
 
+    private final Set<String> seen = new HashSet<>();
+
     ConfigScreens(Predicate<String> on, Function<String, String> names, Consumer<String> sayBad) {
         this.on = on;
         this.names = names;
@@ -135,6 +137,8 @@ final class ConfigScreens implements SettingsScreens {
             return;
         }
         IdentityHashMap<Object, Answers> read = new IdentityHashMap<>();
+        boolean cameNew = this.seen.addAll(FabricLoader.getInstance().getAllMods().stream()
+                .map(mod -> mod.getMetadata().getId()).toList());
         for (EntrypointContainer<Object> entry : FabricLoader.getInstance().getEntrypointContainers("modmenu",
                 Object.class)) {
             String id = entry.getProvider().getMetadata().getId();
@@ -148,10 +152,11 @@ final class ConfigScreens implements SettingsScreens {
                     continue;
                 }
                 Answers answers = this.answered.get(made);
-                if (answers == null) {
+                if (answers == null || (cameNew && answers.provided() != null)) {
                     boolean overrides = made.getClass().getMethod(factoryOf.getName()).getDeclaringClass() != api;
+                    boolean forOthers = made.getClass().getMethod(provides.getName()).getDeclaringClass() != api;
                     answers = new Answers(overrides ? factoryOf.invoke(made) : null,
-                            provides.invoke(made) instanceof Map<?, ?> more ? more : null);
+                            forOthers && provides.invoke(made) instanceof Map<?, ?> more ? more : null);
                 }
                 read.put(made, answers);
                 Object factory = answers.own();

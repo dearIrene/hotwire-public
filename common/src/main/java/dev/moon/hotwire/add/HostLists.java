@@ -43,6 +43,10 @@ public final class HostLists {
     private static final String LIBJF_NAMINGS = "dev.jfronny.libjf.config.impl.io.Namings";
     private static final String ICEBERG_CONFIGS = "com.anthonyhilyard.iceberg.fabric.config.ConfigTracker";
     private static final String LIBJF_NAMING = "dev.jfronny.libjf.config.api.v2.Naming$Custom";
+    private static final String WALKSY = "main.walksy.lib.core.WalksyLib";
+    private static final String WALKSY_API = "main.walksy.lib.api.WalksyLibApi";
+    private static final String WALKSY_CONFIG = "main.walksy.lib.api.config.Config";
+    private static final String WALKSY_MOD = "main.walksy.lib.core.mods.Mod";
 
     private HostLists() {
     }
@@ -130,6 +134,7 @@ public final class HostLists {
         ids.forEach(id -> addSodiumPages(game, id));
         ids.forEach(id -> addLibJfConfigs(game, id));
         ids.forEach(id -> addVoicePlugins(game, id));
+        ids.forEach(id -> addWalksyConfigs(game, id));
         loadIcebergConfigs(game);
     }
 
@@ -193,6 +198,53 @@ public final class HostLists {
             LOGGER.warn("[Hotwire] {}'s voice chat plugin could not join Simple Voice Chat; it does after a restart",
                     id, e);
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void addWalksyConfigs(ClassLoader game, String id) {
+        List<EntrypointContainer<Object>> entries = findEntrypoints("walksylib", id);
+        if (entries.isEmpty() || !FabricLoader.getInstance().isModLoaded("walksylib")) {
+            return;
+        }
+        try {
+            Class<?> library = Class.forName(WALKSY, true, game);
+            Object lib = library.getMethod("getInstance").invoke(null);
+            Object list = library.getMethod("getModEntryPointList").invoke(lib);
+
+            if ((boolean) list.getClass().getMethod("contains", String.class).invoke(list, id)) {
+                return;
+            }
+            Class<?> config = Class.forName(WALKSY_CONFIG, true, game);
+            Class<?> mod = Class.forName(WALKSY_MOD, true, game);
+            for (EntrypointContainer<Object> entry : entries) {
+                Object its = Class.forName(WALKSY_API, true, game).getMethod("getConfig").invoke(entry.getEntrypoint());
+                Object listed = mod.getConstructor(ModContainer.class, config).newInstance(entry.getProvider(), its);
+                ((List<Object>) list.getClass().getMethod("getMods").invoke(list)).add(listed);
+                call(library, lib, "serverOptOuts", "register", mod, listed);
+                if (its != null) {
+                    config.getMethod("load").invoke(its);
+                    Supplier<Object> source = () -> its;
+                    call(library, lib, "tickableOptions", "add", Supplier.class, source);
+                    Object spaces = readOf(library, lib, "hudSpaces");
+                    spaces.getClass().getMethod("registerFrom", String.class, config).invoke(spaces, id, its);
+                }
+            }
+            LOGGER.info("[Hotwire] {}'s settings are in WalksyLib", id);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            LOGGER.warn("[Hotwire] {}'s settings could not join WalksyLib; they do after a restart", id, e);
+        }
+    }
+
+    private static void call(Class<?> owner, Object holder, String field, String method, Class<?> takes, Object value)
+            throws ReflectiveOperationException {
+        Object part = readOf(owner, holder, field);
+        part.getClass().getMethod(method, takes).invoke(part, value);
+    }
+
+    private static Object readOf(Class<?> owner, Object holder, String name) throws ReflectiveOperationException {
+        Field field = owner.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(holder);
     }
 
     @SuppressWarnings("unchecked")
