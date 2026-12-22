@@ -51,6 +51,8 @@ public final class GameHold {
 
     private static final int WORKER_FRAMES = 3;
     private static final Duration REACH = Duration.ofSeconds(10);
+
+    private static final Duration WRITES_WAIT = Duration.ofSeconds(30);
     private static final ThreadLocal<Boolean> HOLDING = ThreadLocal.withInitial(() -> false);
 
     private static volatile String holder = "";
@@ -307,7 +309,7 @@ public final class GameHold {
                 return;
             }
             if (server.isStopped() || !server.getRunningThread().isAlive()) {
-                LOGGER.warn("[Hotwire] the server has stopped; work meant for its thread is skipped");
+                LOGGER.info("[Hotwire] the server has stopped; work meant for its thread is skipped");
                 return;
             }
             done = onServer(server, work);
@@ -493,10 +495,11 @@ public final class GameHold {
 
             if (this.onReached(paused, decided, "server")) {
                 int writing = Spellings.countWritingChunks(server);
-                if (!ChunkWaits.awaitWrites(server, REACH)) {
+                if (!ChunkWaits.awaitWrites(() -> Spellings.countWritingChunks(server), REACH, WRITES_WAIT)) {
                     this.allPaused = false;
-                    LOGGER.warn("[Hotwire] chunk saves were still being written after {} s, {} as the wait began"
-                            + " and {} now; {}", REACH.toSeconds(), writing, Spellings.countWritingChunks(server),
+                    LOGGER.warn("[Hotwire] chunk saves were still being written after {} s with none done, or {} s in"
+                            + " all, {} as the wait began and {} now; {}", REACH.toSeconds(), WRITES_WAIT.toSeconds(),
+                            writing, Spellings.countWritingChunks(server),
                             this.refuses ? "the change is refused" : "the change goes on");
                 }
             }

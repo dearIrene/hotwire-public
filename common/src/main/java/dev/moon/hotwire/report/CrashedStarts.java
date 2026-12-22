@@ -1,5 +1,6 @@
 package dev.moon.hotwire.report;
 
+import dev.moon.hotwire.telemetry.Telemetry;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -355,29 +356,42 @@ public final class CrashedStarts {
         return null;
     }
 
-    public static synchronized String describeCrash() {
+    public static synchronized List<Object> describeCrash() {
         Path crash = evidence;
         if (crash == null) {
-            return "";
+            return List.of("", "", "");
         }
-        StringBuilder said = new StringBuilder(String.valueOf(crash.getFileName()));
+        String name = String.valueOf(crash.getFileName());
+        List<String> words = new ArrayList<>(List.of(name));
+        List<String> causes = new ArrayList<>();
+        List<String> frames = new ArrayList<>();
+        boolean isNative = false;
         try (Stream<String> lines = Files.lines(crash, StandardCharsets.ISO_8859_1)) {
             List<String> all = lines.limit(400).toList();
             for (int at = 0; at < all.size(); at++) {
                 String line = all.get(at);
-                if (line.startsWith("Description:") || line.startsWith("# Problematic frame:")) {
-                    all.subList(at, Math.min(all.size(), at + 8)).stream().filter(one -> !one.isBlank())
-                            .forEach(one -> said.append('\n').append(one.strip()));
-
-                    all.subList(at + 1, all.size()).stream().filter(one -> one.startsWith("Caused by:")).limit(6)
-                            .forEach(one -> said.append('\n').append(one.strip()));
+                if (line.startsWith("# Problematic frame:") && at + 1 < all.size()) {
+                    isNative = true;
+                    frames.add(all.get(at + 1).strip());
+                    break;
+                }
+                if (line.startsWith("Description:")) {
+                    for (String one : all.subList(at, Math.min(all.size(), at + 8))) {
+                        if (!one.isBlank()) {
+                            (one.startsWith("\tat ") ? frames : words).add(one.strip());
+                        }
+                    }
+                    all.subList(at + 1, all.size()).stream().filter(one -> one.startsWith("Caused by:"))
+                            .forEach(one -> causes.addFirst(one.strip()));
                     break;
                 }
             }
         } catch (IOException | UncheckedIOException e) {
-            said.append(" (unreadable)");
+            words.add("(unreadable)");
         }
-        return said.toString();
+        String where = String.join("\n", frames);
+        return List.of(String.join("\n", words), String.join("\n", causes),
+                isNative ? new Telemetry.Plain(where) : where);
     }
 
     static State read(Path file) {

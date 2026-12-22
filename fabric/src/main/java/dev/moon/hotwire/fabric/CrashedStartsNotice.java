@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -220,9 +221,10 @@ final class CrashedStartsNotice {
 
             EngineStart.installTelemetry(loader, loader.getGameDir(), settings, false);
             String pattern = "[Hotwire] Hotwire stood back: the game crashed twice starting with it and started"
-                    + " without it{}; the last crash: {}";
+                    + " without it{}; the last crash: {}; its causes from the deepest up: {}; at {}";
+            List<Object> crash = CrashedStarts.describeCrash();
             Object[] values = {CrashedStarts.isRetried() ? ", after the player turned it back on once" : "",
-                CrashedStarts.describeCrash()};
+                crash.get(0), crash.get(1), crash.get(2)};
             LOGGER.warn(pattern, values);
             Telemetry.note(CrashedStartsNotice.class.getName(), "ERROR", pattern, values, null);
         } catch (RuntimeException | LinkageError e) {

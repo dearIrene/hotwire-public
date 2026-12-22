@@ -773,6 +773,10 @@ public final class ResourceReload {
 
             GameParts.getOngoingReload().awaitIdle(game);
             if (!reload.isDone()) {
+                game.submit(() -> { }).get(WAIT.toMillis(), TimeUnit.MILLISECONDS);
+                GameParts.getOngoingReload().awaitIdle(game);
+            }
+            if (!reload.isDone()) {
                 reportFailed(why, chosen);
                 return;
             }
@@ -789,7 +793,7 @@ public final class ResourceReload {
 
     private static volatile boolean workersLogged;
 
-    private static void logWorkers() {
+    static void logWorkers() {
         if (workersLogged) {
             return;
         }

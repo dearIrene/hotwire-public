@@ -6,6 +6,7 @@ import java.lang.reflect.Field;
 import java.time.Duration;
 import java.util.concurrent.Executor;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.IntSupplier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
@@ -53,10 +54,17 @@ final class ChunkWaits {
         }
     }
 
-    static boolean awaitWrites(MinecraftServer server, Duration longest) {
-        long until = System.nanoTime() + longest.toNanos();
-        while (Spellings.countWritingChunks(server) > 0) {
-            if (System.nanoTime() - until > 0) {
+    static boolean awaitWrites(IntSupplier writing, Duration still, Duration longest) {
+        long began = System.nanoTime();
+        long fell = began;
+        int least = Integer.MAX_VALUE;
+        for (int left = writing.getAsInt(); left > 0; left = writing.getAsInt()) {
+            long now = System.nanoTime();
+            if (left < least) {
+                least = left;
+                fell = now;
+            }
+            if (now - fell > still.toNanos() || now - began > longest.toNanos()) {
                 return false;
             }
             LockSupport.parkNanos(1_000_000L);

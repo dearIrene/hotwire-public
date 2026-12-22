@@ -71,7 +71,12 @@ public final class CrashReports {
             case SERVER_TICK, SERVER_STATUS -> "Exception in server tick loop";
         };
         tasks.submit("the game's own report of a crash Hotwire caught", () -> {
-            CrashReport.forThrowable(thrown, title);
+            try {
+                CrashReport.forThrowable(thrown, title);
+            } catch (RuntimeException | LinkageError e) {
+                LOGGER.info("[Hotwire] the game could not make its own report of the crash caught: {}", e.toString());
+                return title;
+            }
             LOGGER.info("[Hotwire] made the game's own crash report ({}) for the crash caught", title);
             return title;
         });

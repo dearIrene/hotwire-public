@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -49,17 +50,24 @@ public final class UpdateGameSide implements UpdateGame {
 
     @Override
     public void runLaunchSteps(List<String> ids, Function<String, @Nullable Class<?>> findLoaded) {
-        try {
-            Minecraft.getInstance().submit(() -> {
+        CompletableFuture<Void> steps = Minecraft.getInstance().submit(() -> {
+            try {
                 HostLists.refreshScreens(ids);
                 LaunchSteps.run("the update of " + ids,
                         LaunchSteps.planAfterStart(ids, findLoaded, new LinkedHashMap<>()),
                         Set.of("host lists", "entrypoint lists", "client-started listeners"));
-            }).get(30, TimeUnit.SECONDS);
+            } catch (RuntimeException | LinkageError e) {
+                LOGGER.warn("[Hotwire] the launch steps of {} did not run after their update", ids, e);
+            }
+        });
+        try {
+            steps.get(30, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (ExecutionException | TimeoutException e) {
-            LOGGER.warn("[Hotwire] the launch steps of {} did not run after their update", ids, e);
+        } catch (TimeoutException e) {
+            LOGGER.info("[Hotwire] the launch steps of {} run once the game thread gets to them", ids);
+        } catch (ExecutionException e) {
+            throw new IllegalStateException(e);
         }
     }
 }

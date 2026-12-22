@@ -230,8 +230,9 @@ public final class OngoingReload {
 
         List<Run> left = under.stream().filter(run -> !run.reload.isDone()).toList();
         if (!left.isEmpty()) {
-            LOGGER.warn("[Hotwire] the wait for a reload begun before the hold ran out; it ends with the game drawing:"
+            LOGGER.info("[Hotwire] the wait for a reload begun before the hold ran out; it ends with the game drawing:"
                     + " {}", left.stream().map(OngoingReload::describe).toList());
+            ResourceReload.logWorkers();
         }
         return under.stream().anyMatch(run -> !run.partial && run.began - since >= 0);
     }

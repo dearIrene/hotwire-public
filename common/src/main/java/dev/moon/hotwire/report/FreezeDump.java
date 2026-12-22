@@ -16,6 +16,7 @@ import java.lang.management.ThreadInfo;
 import java.lang.management.ThreadMXBean;
 import java.lang.ref.WeakReference;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -179,6 +180,8 @@ public final class FreezeDump {
         try {
             AtomicFiles.moveInto(folder.resolve(FILE), folder.resolve(PAUSE_FILE));
             LOGGER.info("[Hotwire] the game went on after the pause: no freeze{}", new Telemetry.Plain(spent));
+        } catch (NoSuchFileException e) {
+            LOGGER.info("[Hotwire] the dump of the pause the game came back from is gone already");
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] the dump of a pause the game came back from could not be moved", e);
         }
