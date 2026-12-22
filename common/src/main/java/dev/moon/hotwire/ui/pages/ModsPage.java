@@ -390,7 +390,7 @@ public final class ModsPage implements ProfileMenu.Screen {
         int gap = this.small ? 2 : 3;
         Part find = Kit.row(new IconTile("report", Palette.ON).width(side).height(side),
                 Kit.column(title, Kit.dim(Lang.get("hotwire.find.sub"))).gap(gap).grow(1)).gap(8)
-                .cross(Line.Cross.CENTER).grow(1).press((button, modifiers) -> {
+                .cross(Line.Cross.CENTER).width(0).grow(1).press((button, modifiers) -> {
                     if (button == 0 && this.screen.isIdle()) {
                         this.screen.openFindBroken();
                     }
@@ -399,11 +399,12 @@ public final class ModsPage implements ProfileMenu.Screen {
         this.updateNotes[at] = note;
         Part updates = Kit.row(new IconTile("updates", Palette.PINK).width(side).height(side),
                 Kit.column(Kit.text(Lang.get("hotwire.screen.updates")), note).gap(gap).grow(1)).gap(8)
-                .cross(Line.Cross.CENTER).grow(1).press((button, modifiers) -> {
+                .cross(Line.Cross.CENTER).width(0).grow(1).press((button, modifiers) -> {
                     if (button == 0) {
                         this.screen.openUpdates();
                     }
                 });
+
         Part row = Kit.row(find, updates).gap(8).pad(this.findIconInset(), 0).cross(Line.Cross.CENTER);
         this.findRows[at] = row;
         return row;
