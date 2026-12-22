@@ -32,6 +32,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
@@ -590,6 +591,7 @@ public final class WorldReopen {
         boolean questioned = false;
         long atTitle = 0;
         long told = System.nanoTime();
+        Set<String> screens = new LinkedHashSet<>();
         while (client.player == null || client.level == null) {
             if (System.nanoTime() - told > 10_000_000_000L) {
                 told = System.nanoTime();
@@ -600,7 +602,12 @@ public final class WorldReopen {
             }
             Screen now = ModViews.openScreen();
             questioned |= now != before && isQuestion(now);
+            if (now != null) {
+                screens.add(now.getClass().getName());
+            }
             if (refused[0]) {
+                LOGGER.info("[Hotwire] the game refused the world {} after the screens {}", level, screens);
+
                 if (questioned && said.getLast() == null) {
                     throw new Declined("the world " + level + " was left closed at the game's question");
                 }
