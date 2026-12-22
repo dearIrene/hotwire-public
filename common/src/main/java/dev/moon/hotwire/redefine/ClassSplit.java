@@ -1,7 +1,10 @@
 package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -206,6 +209,7 @@ public final class ClassSplit {
         allDucks.addAll(batchDucks);
 
         Set<String> fromParents = ducks.isEmpty() ? Set.of() : InheritedMethods.find(mixed.superName, mixedOf);
+        Map<String, Map<String, String>> privatesOf = new HashMap<>();
         for (String duck : ducks) {
             byte[] bytes = classBytes.apply(duck);
             if (bytes == null) {
@@ -241,34 +245,9 @@ public final class ClassSplit {
                     addedMethods.putIfAbsent(inherited.name + inherited.desc, inherited);
                 }
             }
-
-            for (MethodNode inherited : inDuck) {
-                if ((inherited.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) != 0
-                        || !mixedMethods.containsKey(inherited.name + inherited.desc)) {
-                    continue;
-                }
-                String own = inherited.name + "$" + duck.substring(duck.lastIndexOf('/') + 1);
-                boolean called = false;
-                for (MethodNode caller : mixedMethods.values()) {
-                    for (AbstractInsnNode insn : caller.instructions) {
-                        if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESPECIAL
-                                && call.owner.equals(duck) && call.name.equals(inherited.name)
-                                && call.desc.equals(inherited.desc)) {
-                            call.owner = running.name;
-                            call.name = own;
-                            call.itf = false;
-                            call.setOpcode(Opcodes.INVOKEVIRTUAL);
-                            called = true;
-                        }
-                    }
-                }
-                if (called) {
-                    reachMoved(inherited, duck, running.name, moved);
-                    inherited.name = own;
-                    addedMethods.putIfAbsent(own + inherited.desc, inherited);
-                }
-            }
+            privatesOf.put(duck, moved);
         }
+        moveSuperDefaults(ducks, privatesOf, running.name, mixedMethods.values(), addedMethods, classBytes);
         WrittenFinals.Routes routes = WrittenFinals.find(running, mixed, classBytes);
         Set<String> written = routes.inHolder();
         for (FieldNode field : running.fields) {
@@ -751,6 +730,50 @@ public final class ClassSplit {
                     : new InvokeDynamicInsnNode(call.name, descriptor, ClassSplit.METHOD));
         } else if (inSidecar && call.getOpcode() == Opcodes.INVOKESPECIAL && !call.name.equals("<init>")) {
             call.setOpcode(call.itf ? Opcodes.INVOKEINTERFACE : Opcodes.INVOKEVIRTUAL);
+        }
+    }
+
+    private static void moveSuperDefaults(Set<String> ducks, Map<String, Map<String, String>> privatesOf, String target,
+            Collection<MethodNode> mixed, Map<String, MethodNode> added,
+            Function<String, byte @Nullable []> classBytes) {
+        if (ducks.isEmpty()) {
+            return;
+        }
+        Deque<MethodNode> open = new ArrayDeque<>(mixed);
+        open.addAll(added.values());
+        while (!open.isEmpty()) {
+            for (AbstractInsnNode insn : open.remove().instructions) {
+                if (!(insn instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESPECIAL
+                        || !ducks.contains(call.owner)) {
+                    continue;
+                }
+                Deque<String> above = new ArrayDeque<>(List.of(call.owner));
+                MethodNode body = null;
+                String holder = call.owner;
+                while (body == null && !above.isEmpty()) {
+                    holder = above.remove();
+                    byte[] bytes = ducks.contains(holder) ? classBytes.apply(holder) : null;
+                    if (bytes != null) {
+                        ClassNode duck = read(bytes);
+                        body = duck.methods.stream().filter(method -> method.name.equals(call.name)
+                                && method.desc.equals(call.desc) && (method.access & (Opcodes.ACC_ABSTRACT
+                                | Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0).findFirst().orElse(null);
+                        above.addAll(duck.interfaces);
+                    }
+                }
+                if (body == null) {
+                    continue;
+                }
+                body.name = call.name + "$" + holder.substring(holder.lastIndexOf('/') + 1);
+                if (added.putIfAbsent(body.name + body.desc, body) == null) {
+                    reachMoved(body, holder, target, privatesOf.getOrDefault(holder, Map.of()));
+                    open.add(body);
+                }
+                call.owner = target;
+                call.name = body.name;
+                call.itf = false;
+                call.setOpcode(Opcodes.INVOKEVIRTUAL);
+            }
         }
     }
 
