@@ -200,20 +200,22 @@ public final class LoadedClassBytes {
                 return null;
             }
             byte[] bytes = in.readAllBytes();
-            ClassHeader header = ClassHeader.of(bytes);
-            Class<?> parent = type.getSuperclass();
-            String superName = type.isInterface() || parent == null ? "java/lang/Object"
-                    : Type.getInternalName(parent);
-            List<String> interfaces = new ArrayList<>();
-            for (Class<?> face : type.getInterfaces()) {
-                interfaces.add(Type.getInternalName(face));
-            }
-            boolean same = header.name().equals(name) && superName.equals(header.superName())
-                    && interfaces.equals(header.interfaces());
-            return same ? bytes : null;
+            return isOf(type, bytes) ? bytes : null;
         } catch (IOException | RuntimeException e) {
             return null;
         }
+    }
+
+    private static boolean isOf(Class<?> type, byte[] bytes) {
+        ClassHeader header = ClassHeader.of(bytes);
+        Class<?> parent = type.getSuperclass();
+        String superName = type.isInterface() || parent == null ? "java/lang/Object" : Type.getInternalName(parent);
+        List<String> interfaces = new ArrayList<>();
+        for (Class<?> face : type.getInterfaces()) {
+            interfaces.add(Type.getInternalName(face));
+        }
+        return header.name().equals(Type.getInternalName(type)) && superName.equals(header.superName())
+                && interfaces.equals(header.interfaces());
     }
 
     public Map<String, byte[]> read(Collection<Class<?>> types, @Nullable List<String> refusedOut)
@@ -285,8 +287,9 @@ public final class LoadedClassBytes {
             Map<String, String> refused) {
         List<String> served = new ArrayList<>();
         for (String name : List.copyOf(refused.keySet())) {
-            byte[] bytes = byName.containsKey(name) ? this.definedAs.find(name) : null;
-            if (bytes != null) {
+            Class<?> type = byName.get(name);
+            byte[] bytes = type == null ? null : this.definedAs.find(name);
+            if (type != null && bytes != null && isOf(type, bytes)) {
                 current.put(name, bytes);
                 refused.remove(name);
                 served.add(name);
