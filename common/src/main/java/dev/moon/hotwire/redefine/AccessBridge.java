@@ -95,6 +95,26 @@ public final class AccessBridge {
         }
     }
 
+    static void openTypes(Set<String> shut) {
+        Set<String> opened = new HashSet<>();
+        for (String name : shut) {
+            if (Linker.getOpenings().classes().contains(name)) {
+                continue;
+            }
+            try {
+                open(Class.forName(name.replace('/', '.'), false, AccessBridge.class.getClassLoader()));
+                opened.add(name);
+            } catch (ClassNotFoundException | LinkageError e) {
+                LOGGER.info("[Hotwire] {} has no accessor: {}", name, e.toString());
+            }
+        }
+        if (!opened.isEmpty()) {
+            LOGGER.info("[Hotwire] the interfaces gained name {}, shut to their callers: the bridge opens them",
+                    opened);
+            Linker.open(new WidenerUses.Openings(opened, Set.of()));
+        }
+    }
+
     public static boolean isAccessor(String internalName) {
         return internalName.endsWith(ACCESSOR);
     }
@@ -370,6 +390,8 @@ public final class AccessBridge {
                     String element = cast.desc.substring(2, cast.desc.length() - 1);
                     method.instructions.set(insn, makeAccess(element, "castArray", "(" + OBJECT + ")" + cast.desc));
                 }
+                case InvokeDynamicInsnNode site when SwitchSites.rewrite(site, openings.classes()::contains) ->
+                    site.desc = erase(site.desc, openings);
                 case LdcInsnNode ldc when ldc.cst instanceof Type constant && constant.getSort() == Type.OBJECT
                         && openings.classes().contains(constant.getInternalName()) -> {
                     method.instructions.set(insn, makeAccess(constant.getInternalName(), "type",

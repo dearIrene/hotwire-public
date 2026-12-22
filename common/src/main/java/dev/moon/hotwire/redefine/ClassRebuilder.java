@@ -555,6 +555,7 @@ public final class ClassRebuilder {
         Set<String> batchDucks = BatchShapes.findDucksGained(current, mixed, anyClass);
         if (!batchDucks.isEmpty()) {
             LOGGER.info("[Hotwire] the classes rebuilt gain the interfaces {}", batchDucks);
+            AccessBridge.openTypes(BatchShapes.findShutTypes(batchDucks, anyClass));
         }
         Set<String> batchMoved = BatchShapes.findMethodsGained(current, mixed);
         batchMoved.addAll(BatchShapes.findDefaultsGained(batchDucks, anyClass));

@@ -96,7 +96,7 @@ public final class CrashGuard {
                 || ActionJournal.get().isChangeUnderWay() || DataPackFaults.isFaulted(id)
                 || (antiCrash.getAsBoolean() && !isKept(mod -> hasWorldContent(runner, mod), id, contentKept))),
                 caught -> {
-            if (caught.thrown() instanceof IllegalAccessError denied
+            if (Causes.findInnermost(caught.thrown()) instanceof IllegalAccessError denied
                     && !(ActionJournal.get().isChangeUnderWay() && duringChange.contains(caught.mod()))) {
                 LOGGER.info("[Hotwire] what the access bridge holds of what {} could not reach: {}", caught.mod(),
                         new Telemetry.Plain(AccessBridge.describeHeld(denied.getMessage(), Linker.getOpenings())));

@@ -345,4 +345,34 @@ final class BatchShapes {
         }
         return gained;
     }
+
+    static Set<String> findShutTypes(Set<String> ducks, Function<String, byte @Nullable []> classBytes) {
+        Set<String> named = new HashSet<>();
+        for (String duck : ducks) {
+            byte[] bytes = classBytes.apply(duck);
+            if (bytes == null) {
+                continue;
+            }
+            for (ClassHeader.Member method : ClassHeader.of(bytes).methods()) {
+                List<Type> types = new ArrayList<>(List.of(Type.getArgumentTypes(method.desc())));
+                types.add(Type.getReturnType(method.desc()));
+                for (Type type : types) {
+                    Type element = type.getSort() == Type.ARRAY ? type.getElementType() : type;
+                    if (element.getSort() == Type.OBJECT && !findPackage(element.getInternalName())
+                            .equals(findPackage(duck))) {
+                        named.add(element.getInternalName());
+                    }
+                }
+            }
+        }
+        named.removeIf(name -> {
+            byte[] bytes = name.startsWith("java/") ? null : classBytes.apply(name);
+            return bytes == null || (ClassHeader.of(bytes).access() & Opcodes.ACC_PUBLIC) != 0;
+        });
+        return named;
+    }
+
+    private static String findPackage(String name) {
+        return name.substring(0, name.lastIndexOf('/') + 1);
+    }
 }

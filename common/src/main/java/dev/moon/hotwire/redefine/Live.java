@@ -96,6 +96,11 @@ public final class Live {
         return Linker.bootstrapMovedSuper(caller, name, type, owner, method, descriptor);
     }
 
+    public static CallSite linkSwitch(MethodHandles.Lookup caller, String name, MethodType type, Object... labels)
+            throws ReflectiveOperationException {
+        return SwitchSites.link(caller, name, type, labels);
+    }
+
     public static CallSite linkIsInstance(MethodHandles.Lookup caller, String name, MethodType type, String duck)
             throws ReflectiveOperationException {
         return Linker.bootstrapIsInstance(caller, name, type, duck);

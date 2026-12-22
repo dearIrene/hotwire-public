@@ -135,6 +135,7 @@ public final class DuckBridge {
         if (!rewrite(node, ducks)) {
             return classBytes;
         }
+        AccessBridge.eraseSites(node, Linker.getOpenings());
         return write(node, 0);
     }
 
@@ -216,6 +217,7 @@ public final class DuckBridge {
                         "(Ljava/lang/Object;" + call.desc.substring(1), DUCK, call.owner, call.name, call.desc));
                 yield true;
             }
+            case InvokeDynamicInsnNode site when SwitchSites.rewrite(site, ducks::contains) -> true;
 
             case InvokeDynamicInsnNode lambda when isMovedLambda(self, lambda, moved) -> {
                 Handle target = (Handle) lambda.bsmArgs[1];
