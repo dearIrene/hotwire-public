@@ -897,6 +897,12 @@ public final class ModUpdater {
     }
 
     UpdatePlan plan(String id, Path running, Path incoming) throws ModJarException {
+        if (!Files.exists(running)) {
+            Map<String, byte[]> open = this.engine.readRunningOf(id);
+            if (!open.isEmpty()) {
+                return this.planFrom(id, UpdateDiffer.compare(open, UpdateDiffer.readEntries(incoming)));
+            }
+        }
         return this.planFrom(id, this.plans.compare(running, incoming));
     }
 

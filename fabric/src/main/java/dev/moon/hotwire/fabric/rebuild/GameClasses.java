@@ -42,6 +42,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+import org.spongepowered.asm.service.MixinService;
 
 public final class GameClasses implements SwitchApplier.Game {
     private static final Logger LOGGER = LoggerFactory.getLogger(GameClasses.class);
@@ -262,7 +263,8 @@ public final class GameClasses implements SwitchApplier.Game {
     }
 
     private byte @Nullable [] readResource(String name) {
-        try (InputStream in = this.game.getResourceAsStream(name)) {
+        InputStream found = this.game.getResourceAsStream(name);
+        try (InputStream in = found != null ? found : MixinService.getService().getResourceAsStream(name)) {
             return in == null ? null : in.readAllBytes();
         } catch (IOException e) {
             LOGGER.info("[Hotwire] {} could not be read from the game's jars: {}", name, e.toString());
