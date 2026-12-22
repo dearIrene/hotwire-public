@@ -4,6 +4,7 @@ import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.registration.Fields;
 import it.unimi.dsi.fastutil.objects.Reference2ReferenceMap;
 import it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap;
+import java.lang.ref.WeakReference;
 import java.util.Set;
 import net.fabricmc.fabric.impl.client.rendering.ColorResolverRegistryImpl;
 import net.minecraft.client.Minecraft;
@@ -19,14 +20,28 @@ public final class WorldTintCaches {
     private static FieldSlots.@Nullable Slot caches;
     private static boolean looked;
 
+    private static WeakReference<@Nullable ClientLevel> ticked = new WeakReference<>(null);
+    private static int counted;
+
     private WorldTintCaches() {
     }
 
     @SuppressWarnings("unchecked")
     public static void tick(Minecraft game) {
         ClientLevel level = game.level;
-        FieldSlots.Slot field = level == null ? null : find();
-        if (level == null || field == null) {
+        if (level == null) {
+            return;
+        }
+        int count = ColorResolverRegistryImpl.getCustomResolvers().size();
+        if (ticked.refersTo(level) && count == counted) {
+            return;
+        }
+        boolean sameWorld = ticked.refersTo(level);
+        ticked = new WeakReference<>(level);
+        counted = count;
+
+        FieldSlots.Slot field = sameWorld ? find() : null;
+        if (field == null) {
             return;
         }
         try {
