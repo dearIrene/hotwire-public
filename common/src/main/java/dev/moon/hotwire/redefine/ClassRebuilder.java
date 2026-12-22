@@ -6,6 +6,7 @@ import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.mixin_copy.AppliedMixins;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.mixin_copy.MixinCopyException;
+import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.report.StageTimes;
 import dev.moon.hotwire.seam.Games;
 import java.lang.instrument.ClassDefinition;
@@ -684,7 +685,14 @@ public final class ClassRebuilder {
                 failed.add(Type.getInternalName(type));
                 LOGGER.info("[Hotwire] {} had {} holders of added fields, {} of them started", type.getName(),
                         holders, started);
-                LOGGER.warn("[Hotwire] The static fields a mod added to {} could not be set up", type.getName(), e);
+                Throwable cause = Causes.findInnermost(e);
+                if (cause instanceof IllegalStateException) {
+                    LOGGER.info("[Hotwire] The static fields a mod added to {} only set up at a start: {}",
+                            type.getName(), cause.toString());
+                } else {
+                    LOGGER.warn("[Hotwire] The static fields a mod added to {} could not be set up", type.getName(),
+                            e);
+                }
             }
         }
         this.staticsToStart.clear();
