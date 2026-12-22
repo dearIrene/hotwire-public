@@ -37,9 +37,12 @@ import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LabelNode;
+import org.objectweb.asm.tree.LookupSwitchInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TableSwitchInsnNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 import org.slf4j.Logger;
@@ -111,9 +114,9 @@ final class ChangedStatics {
         return recomputed;
     }
 
-    static Map<String, String> addSwitched(ClassNode now, ClassNode running) {
-        Map<String, String> recomputed = addAfterMembersOnlyIn(running, now, now, true);
-        recomputed.putAll(addAfterMembersOnlyIn(now, running, now, false));
+    static Map<String, String> addSwitched(ClassNode now, ClassNode running, Set<String> again) {
+        Map<String, String> recomputed = addAfterMembersOnlyIn(running, now, now, true, Set.of());
+        recomputed.putAll(addAfterMembersOnlyIn(now, running, now, false, again));
         if (!findSetupHandlerMods(now).equals(findSetupHandlerMods(running))) {
             addEmptied(now, recomputed);
         }
@@ -175,7 +178,7 @@ final class ChangedStatics {
     }
 
     private static Map<String, String> addAfterMembersOnlyIn(ClassNode has, ClassNode lacks, ClassNode now,
-            boolean dropped) {
+            boolean dropped, Set<String> again) {
         Set<String> standing = new HashSet<>();
         for (MethodNode method : lacks.methods) {
             standing.add(makeKey(method.name) + method.desc);
@@ -194,6 +197,7 @@ final class ChangedStatics {
         Set<String> stored = new HashSet<>();
 
         Set<String> written = new HashSet<>();
+        Map<String, @Nullable InsnList> last = new LinkedHashMap<>();
         for (MethodNode method : has.methods) {
             if (!method.name.equals("<clinit>") || only.isEmpty()) {
                 continue;
@@ -204,11 +208,14 @@ final class ChangedStatics {
                         && only.contains(call.name + call.desc)) {
                     if (dropped) {
                         addWrites(has, call, written);
+                    } else if (!again.contains(makeKey(call.name) + call.desc)) {
+                        addWrittenBy(has, call, made, last);
                     }
                     after = true;
-                } else if (after && insn instanceof FieldInsnNode put && put.getOpcode() == Opcodes.PUTSTATIC
+                } else if (insn instanceof FieldInsnNode put && put.getOpcode() == Opcodes.PUTSTATIC
                         && put.owner.equals(has.name)) {
-                    if (!made.contains(PREFIX + put.name)) {
+                    last.remove(put.name + put.desc);
+                    if (after && !made.contains(PREFIX + put.name)) {
                         stored.add(put.name + put.desc);
                     }
                     after = false;
@@ -217,7 +224,7 @@ final class ChangedStatics {
         }
         written.removeIf(key -> made.contains(PREFIX + key.substring(0, key.indexOf(':'))));
         Map<String, String> recomputed = new LinkedHashMap<>();
-        if (stored.isEmpty() && written.isEmpty()) {
+        if (stored.isEmpty() && written.isEmpty() && last.isEmpty()) {
             return recomputed;
         }
 
@@ -236,7 +243,15 @@ final class ChangedStatics {
             return true;
         });
         written.forEach(key -> stored.add(key.replace(":", "")));
-        FieldInitializers.findStaticSlices(now.name, now, stored).forEach((field, slice) -> {
+        Map<String, InsnList> slices = FieldInitializers.findStaticSlices(now.name, now, stored);
+
+        slices.keySet().removeAll(last.keySet());
+        last.forEach((field, slice) -> {
+            if (slice != null) {
+                slices.put(field, slice);
+            }
+        });
+        slices.forEach((field, slice) -> {
             AbstractInsnNode store = slice.getLast();
             if (!(store instanceof FieldInsnNode put) || put.getOpcode() != Opcodes.PUTSTATIC) {
                 return;
@@ -371,6 +386,36 @@ final class ChangedStatics {
                     }
                 }
             }
+        }
+    }
+
+    private static void addWrittenBy(ClassNode has, MethodInsnNode call, Set<String> made,
+            Map<String, @Nullable InsnList> into) {
+        Set<String> written = new HashSet<>();
+        addWrites(has, call, written);
+        written.removeIf(key -> made.contains(PREFIX + key.substring(0, key.indexOf(':'))));
+        MethodNode handler = written.isEmpty() ? null : ArgumentInitializers.findMethod(has, call.name, call.desc);
+        if (handler == null) {
+            return;
+        }
+        Set<String> fields = new HashSet<>();
+        written.forEach(key -> fields.add(key.replace(":", "")));
+        boolean branches = false;
+        for (AbstractInsnNode insn : handler.instructions) {
+            branches |= insn instanceof JumpInsnNode || insn instanceof TableSwitchInsnNode
+                    || insn instanceof LookupSwitchInsnNode;
+        }
+        Map<String, InsnList> slices = Map.of();
+        if (!branches) {
+            ClassNode alone = new ClassNode();
+            alone.name = has.name;
+            MethodNode setup = new MethodNode(Opcodes.ACC_STATIC, "<clinit>", "()V", null, null);
+            setup.instructions = handler.instructions;
+            alone.methods.add(setup);
+            slices = FieldInitializers.findStaticSlices(has.name, alone, fields);
+        }
+        for (String field : fields) {
+            into.put(field, slices.get(field));
         }
     }
 

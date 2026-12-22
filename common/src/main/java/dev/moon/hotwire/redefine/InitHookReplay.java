@@ -355,7 +355,10 @@ public final class InitHookReplay {
         Map<String, String> recomputed = new LinkedHashMap<>(values.isEmpty() ? Map.of()
                 : ChangedStatics.add(now, values));
         ClassNode runs = RetainedInitializers.read(running);
-        recomputed.putAll(ChangedStatics.addSwitched(now, findLastMix(previous, runs)));
+        Set<String> runningNow = new HashSet<>(classKeys);
+        runningNow.addAll(earlyClassKeys);
+        runningNow.addAll(lateClassKeys);
+        recomputed.putAll(ChangedStatics.addSwitched(now, findLastMix(previous, runs), runningNow));
         if (original != null) {
             recomputed.putAll(ChangedStatics.addMadeFresh(now, RetainedInitializers.read(original), runs));
         }
@@ -417,7 +420,7 @@ public final class InitHookReplay {
         ClassNode now = ClassNodes.read(mixed, 0);
         ClassNode runs = RetainedInitializers.read(running);
         Map<String, String> recomputed = new LinkedHashMap<>(ChangedStatics.addSwitched(now,
-                findLastMix(previous, runs)));
+                findLastMix(previous, runs), Set.of()));
         if (original != null && ChangedStatics.hasAddedObjectStatics(mixed, original, running)) {
             recomputed.putAll(ChangedStatics.addMadeFresh(now, RetainedInitializers.read(original), runs));
         }
