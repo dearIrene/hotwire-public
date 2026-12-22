@@ -357,9 +357,6 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
 
         Tripwire.closeAll();
         this.units.runGameStopping(off);
-        if (parts != null) {
-            parts.instrumentation().removeTransformer(parts.loadTimeMixer());
-        }
         this.tasks.close();
         this.icons.close();
         LoadedClassBytes.closeDefined();
