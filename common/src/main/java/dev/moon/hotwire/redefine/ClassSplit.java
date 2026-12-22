@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -101,6 +102,10 @@ public final class ClassSplit {
         ClassNode mixed = read(matched);
         if (!running.name.equals(mixed.name)) {
             throw new SplitException(running.name + " was mixed as " + mixed.name);
+        }
+        if (!Objects.equals(running.superName, mixed.superName)) {
+            throw new SplitException(running.name.replace('/', '.') + " has another parent class, which it takes only as"
+                    + " the game starts", true);
         }
         Set<String> runningFields = new HashSet<>();
         running.fields.forEach(f -> runningFields.add(f.name + f.desc));

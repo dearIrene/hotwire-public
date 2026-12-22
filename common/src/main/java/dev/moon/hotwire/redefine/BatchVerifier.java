@@ -139,6 +139,12 @@ final class BatchVerifier {
         return refused != null && refused.endsWith(" did not link: java.lang.NoClassDefFoundError: " + missing);
     }
 
+    private static final Pattern REFUSED_TYPES = Pattern.compile("Type '([^']+)'.* is not assignable to '([^']+)'");
+
+    private static String bare(String type) {
+        return type.replaceAll("\\+0x[0-9a-fA-F]+", "");
+    }
+
     static @Nullable String findJvmProblem(Class<?> type, byte[] bytes) {
         Class<?> above = type.getSuperclass();
         if ((above != null && above.isSealed()) || Arrays.stream(type.getInterfaces()).anyMatch(Class::isSealed)) {
@@ -149,8 +155,9 @@ final class BatchVerifier {
             return null;
         } catch (VerifyError e) {
             String message = String.valueOf(e.getMessage());
-            String own = Type.getInternalName(type) + "+0x";
-            return message.contains("'" + own) || message.contains("[L" + own) ? null
+
+            Matcher refused = REFUSED_TYPES.matcher(message);
+            return refused.find() && bare(refused.group(1)).equals(bare(refused.group(2))) ? null
                     : type.getName() + ": " + message;
         } catch (LinkageError e) {
             return type.getName() + " did not link: " + e;
