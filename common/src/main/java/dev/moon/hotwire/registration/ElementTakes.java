@@ -50,6 +50,10 @@ final class ElementTakes {
 
         abstract void take(String owner);
 
+        boolean isRecordOfStaying(Predicate<String> off) {
+            return false;
+        }
+
         void askAhead() {
         }
 
@@ -133,6 +137,11 @@ final class ElementTakes {
         }
 
         @Override
+        boolean isRecordOfStaying(Predicate<String> off) {
+            return ElementOwners.isRecordOfStaying(null, this.get(), off);
+        }
+
+        @Override
         @SuppressWarnings("unchecked")
         void take(String owner) {
             Object now = this.container.get();
@@ -191,6 +200,11 @@ final class ElementTakes {
             Object oneKey = this.readKey();
             Object oneValue = this.readValue();
             return this.isGone() ? null : askOwner(this.walk, this.small, oneValue, oneKey, true);
+        }
+
+        @Override
+        boolean isRecordOfStaying(Predicate<String> off) {
+            return ElementOwners.isRecordOfStaying(this.readKey(), this.readValue(), off);
         }
 
         @Override

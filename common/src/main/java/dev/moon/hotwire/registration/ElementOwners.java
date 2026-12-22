@@ -9,6 +9,7 @@ import dev.moon.hotwire.seam.Game;
 import dev.moon.hotwire.update.LiveNames;
 import java.lang.reflect.Member;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import net.fabricmc.loader.api.ModContainer;
 import org.jspecify.annotations.Nullable;
 
@@ -296,6 +298,33 @@ final class ElementOwners {
         if (mod != null) {
             found.add(mod);
         }
+    }
+
+    static boolean isRecordOfStaying(@Nullable Object key, @Nullable Object item, Predicate<String> off) {
+        if (item == null) {
+            return false;
+        }
+        String library = Owners.findModOf(item.getClass());
+        if (library == null || !off.test(library)) {
+            return false;
+        }
+        List<@Nullable Object> parts = new ArrayList<>();
+        parts.add(key);
+        Fields.getReferenceFields(item.getClass(), false).forEach(field -> parts.add(CollectionParts.read(field, item)));
+        List<String> named = new ArrayList<>();
+        for (Object part : parts) {
+            if (part instanceof String id) {
+                named.add(id);
+            } else if (part instanceof Class<?> type) {
+                String mod = Owners.findModOf(type);
+                if (mod != null && !off.test(mod)) {
+                    return true;
+                }
+            } else {
+                addRecorded(named, part);
+            }
+        }
+        return named.stream().anyMatch(mod -> !off.test(mod) && Tripwire.getLibrariesOf(mod).contains(library));
     }
 
     @Nullable String findRecordOfAnother(Object item) {

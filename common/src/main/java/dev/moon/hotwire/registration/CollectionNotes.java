@@ -368,9 +368,10 @@ public final class CollectionNotes {
         for (Runnable take : takes) {
             if (all || !(take instanceof ElementTakes.NotedTake filed) || filed.getCandidates() == null
                     || !Collections.disjoint(filed.getCandidates(), mods)) {
-                if (!reachable && take instanceof ElementTakes.NotedTake filed && filed.getCalledThrough() != null
+                if (!reachable && take instanceof ElementTakes.NotedTake filed && ((filed.getCalledThrough() != null
                         && uncalled.computeIfAbsent(filed.getCalledThrough(),
-                                one -> TakeReach.isCallableOnlyByOff(one, off))) {
+                                one -> TakeReach.isCallableOnlyByOff(one, off)))
+                        || filed.isRecordOfStaying(off))) {
                     this.lastLeft++;
                     this.leftIn.add(container);
                     continue;
