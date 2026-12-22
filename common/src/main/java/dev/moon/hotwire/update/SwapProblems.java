@@ -4,8 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class SwapProblems {
-    private static final List<String> MARKS = List.of(" leaves the queue: its new jar is gone",
-            " leaves the queue: the jar it was to replace", " waits: ",
+    private static final List<String> MARKS = List.of(" leaves the queue: its new jar is gone", " waits: ",
             " could not ", "the jars could not be moved");
 
     private SwapProblems() {
