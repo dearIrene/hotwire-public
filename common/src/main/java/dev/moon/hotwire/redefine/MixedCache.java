@@ -416,16 +416,21 @@ final class MixedCache {
             out.writeInt(generated.size());
             for (Map.Entry<String, byte[]> one : generated.entrySet()) {
                 out.writeUTF(one.getKey());
-                this.store.put(findPartKey(key, one.getKey()), one.getValue(), null);
+                this.replace(findPartKey(key, one.getKey()), one.getValue());
             }
         } catch (IOException e) {
             return;
         }
 
-        this.store.put(key, listed.toByteArray(), null);
+        this.replace(key, listed.toByteArray());
         used.add(key);
         byte[] original = originals.get(target);
         this.count(used, key, original == null ? mixed.length : original.length);
+    }
+
+    private void replace(CacheKey key, byte[] value) {
+        this.store.remove(key);
+        this.store.put(key, value, null);
     }
 
     CachedMixes.Sizes findSaved() {
