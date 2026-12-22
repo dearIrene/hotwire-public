@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
@@ -24,6 +25,8 @@ final class OverwriteSites {
 
     static final String NOTHING = "";
     private static final int NOT_A_BODY = Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE | Opcodes.ACC_BRIDGE;
+    private static final Set<String> ACCESSORS = Set.of("Lorg/spongepowered/asm/mixin/gen/Accessor;",
+            "Lorg/spongepowered/asm/mixin/gen/Invoker;");
     private static final Set<String> NEVER_NEUTRAL = Set.of("equals", "hashCode", "toString", "compareTo", "finalize",
             "close");
 
@@ -50,7 +53,7 @@ final class OverwriteSites {
             MethodNode was = findShipped(before, method);
             boolean isStatic = (method.access & Opcodes.ACC_STATIC) != 0;
             if (was == null) {
-                if (isNeutralAnswer(method)) {
+                if (isNeutralAnswer(method) && !isAccessor(method)) {
                     MethodNode inherited = Overrides.findInherited(node, method, HandlerGuards.originals);
                     added.add(copy(method, method.name + BODY, isStatic));
                     if (inherited != null) {
@@ -100,6 +103,17 @@ final class OverwriteSites {
     private static boolean isNeutralAnswer(MethodNode method) {
         int sort = Type.getReturnType(method.desc).getSort();
         return sort != Type.OBJECT && sort != Type.ARRAY && !NEVER_NEUTRAL.contains(method.name);
+    }
+
+    private static boolean isAccessor(MethodNode method) {
+        if (method.visibleAnnotations != null) {
+            for (AnnotationNode annotation : method.visibleAnnotations) {
+                if (ACCESSORS.contains(annotation.desc)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static @Nullable MethodNode findShipped(ClassNode shipped, MethodNode method) {
