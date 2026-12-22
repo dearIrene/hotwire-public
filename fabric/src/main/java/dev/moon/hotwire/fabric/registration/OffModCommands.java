@@ -2,10 +2,12 @@ package dev.moon.hotwire.fabric.registration;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
+import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.mixin.core.brigadier.tree.CommandNodeAccessor;
 import dev.moon.hotwire.fabric.version.CommandTrees;
 import dev.moon.hotwire.plan.ModGraph;
+import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.ClientPacketListenerExtension;
 import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.registration.Owners;
@@ -104,6 +106,9 @@ public final class OffModCommands {
     }
 
     public synchronized boolean takeOutOf(CommandDispatcher<?> dispatcher, boolean client) {
+        if (!LoaderModList.isAnyHidden() && !Tripwire.isAnyOff()) {
+            return false;
+        }
         Predicate<String> off = this.offNow;
         List<String> removedNames = new ArrayList<>();
         for (CommandNode<?> command : List.copyOf(dispatcher.getRoot().getChildren())) {
