@@ -132,6 +132,7 @@ public final class CopyMixer implements Function<Object[], Object[]> {
         long booted = System.nanoTime();
         addConfigs(configs);
         decorate(modIds, levels);
+        LaunchedLists.keep(orders.keySet());
         long added = System.nanoTime();
         IMixinTransformer transformer = prepare(sessionId, first);
         leaveOutExport(transformer);

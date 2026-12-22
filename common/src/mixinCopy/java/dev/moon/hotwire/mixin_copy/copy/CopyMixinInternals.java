@@ -2,6 +2,7 @@ package dev.moon.hotwire.mixin_copy.copy;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.launch.MixinBootstrap;
 import org.spongepowered.asm.mixin.MixinEnvironment;
@@ -31,6 +32,7 @@ final class CopyMixinInternals {
     private static @Nullable Start start;
     private static @Nullable Reset reset;
     private static @Nullable Order order;
+    private static @Nullable List<Field> listed;
     private static @Nullable Field extensionList;
     private static boolean extensionListBound;
 
@@ -92,6 +94,17 @@ final class CopyMixinInternals {
                     getField(processor, "configs"), getField(loadClass(TRANSFORMER + "MixinConfig"), "mixins"),
                     getField(mixin, "className"), getField(mixin, "order"));
             order = bound;
+        }
+        return bound;
+    }
+
+    static synchronized List<Field> listed() {
+        List<Field> bound = listed;
+        if (bound == null) {
+            Class<?> config = loadClass(TRANSFORMER + "MixinConfig");
+            bound = List.of(getField(config, "mixinClasses"), getField(config, "mixinClassesClient"),
+                    getField(config, "mixinClassesServer"));
+            listed = bound;
         }
         return bound;
     }

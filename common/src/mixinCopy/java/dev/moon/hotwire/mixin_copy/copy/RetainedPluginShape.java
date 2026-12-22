@@ -71,7 +71,7 @@ public final class RetainedPluginShape implements IMixinConfigPlugin {
             }
             throw new IllegalStateException("the plugin " + name + " could not be made in the copy", e);
         }
-        this.plugin.onLoad(mixinPackage);
+        LaunchedLists.load(this.plugin, mixinPackage);
     }
 
     static List<String> readList(String text, String key) {
