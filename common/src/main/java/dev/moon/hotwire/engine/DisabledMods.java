@@ -172,6 +172,8 @@ public final class DisabledMods {
                         disabledJar.getFileName());
             } catch (IOException e) {
                 LOGGER.warn("[Hotwire] {} could not be restored for the on", id, e);
+                this.say.accept(Lang.get("hotwire.switch.brought_back_failed", this.installed.nameOf(id),
+                        e.getMessage()), true);
             }
         }
     }
