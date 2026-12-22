@@ -232,6 +232,10 @@ public final class ModChanges {
         }
     }
 
+    CompletableFuture<Boolean> awaitSave(@Nullable Thread saving) {
+        return this.tasks.submit("wait for the world's save", () -> saving == null || hasEnded(saving));
+    }
+
     private static boolean hasEnded(Thread thread) {
         try {
             thread.join(SAVE_WAIT.toMillis());

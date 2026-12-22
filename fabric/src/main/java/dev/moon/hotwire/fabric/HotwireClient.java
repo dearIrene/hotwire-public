@@ -53,6 +53,7 @@ import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.Connection;
 import net.minecraft.resources.Identifier;
@@ -240,6 +241,10 @@ public final class HotwireClient implements ClientModInitializer {
                 HotwireEngine started = engine;
                 if (started != null && !started.isWorldClosedForWork()) {
                     started.getChanges().updateAfterWorld(serverThread.get());
+
+                    if (!(ModViews.openScreen() instanceof ConnectScreen)) {
+                        started.leaveProfile(serverThread.get());
+                    }
                     started.forgetWorld();
                 }
             });

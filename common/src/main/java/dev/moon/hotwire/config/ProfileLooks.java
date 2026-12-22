@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -70,9 +71,9 @@ public final class ProfileLooks {
         this.write();
     }
 
-    synchronized void onSwitch(@Nullable String was, String now) {
+    synchronized void onSwitch(@Nullable String was, @Nullable String now) {
         Side reading = this.side;
-        if (reading == null || now.equals(was)) {
+        if (reading == null || Objects.equals(now, was)) {
             return;
         }
         Map<String, LookEntry> all = this.load().profiles;
@@ -81,7 +82,7 @@ public final class ProfileLooks {
             this.remember(left, left.packs, left.shaders);
             this.write();
         }
-        LookEntry picked = all.get(now);
+        LookEntry picked = now == null ? null : all.get(now);
         if (picked != null && (picked.packList != null || picked.shader != null || picked.shadersOn)) {
             Look look = new Look(picked.packList == null ? List.of() : List.copyOf(picked.packList), picked.shader,
                     picked.shadersOn);

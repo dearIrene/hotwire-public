@@ -8,6 +8,7 @@ import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.config.HotwireSettings;
 import dev.moon.hotwire.config.ProfileLooks;
+import dev.moon.hotwire.config.ProfileReturn;
 import dev.moon.hotwire.config.ProfileStore;
 import dev.moon.hotwire.config.SettingsSection;
 import dev.moon.hotwire.jar.ModManifest;
@@ -115,6 +116,9 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     private static final int MANY_COPIES = 2;
 
     private final Map<String, List<List<String>>> stoppedJoins = new ConcurrentHashMap<>();
+    private final ProfileReturn profileReturn = new ProfileReturn();
+
+    private CompletableFuture<?> goingBack = CompletableFuture.completedFuture(null);
     private final DevControls dev;
     final Tasks tasks = new Tasks(1, Games.getNow()::runOnGame);
     final ApiState api = new ApiState();
@@ -975,7 +979,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         this.applyPlan(plan, SwitchHistory.Cause.PROFILE, name);
     }
 
-    void noteProfile(String name) {
+    void noteProfile(@Nullable String name) {
         try {
             this.profiles.setCurrent(name);
         } catch (IOException e) {
@@ -1009,6 +1013,14 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
 
     @SuppressWarnings("FutureReturnValueIgnored")
     public boolean switchBeforeJoining(String address, Runnable join) {
+        if (!this.goingBack.isDone()) {
+            this.goingBack.whenComplete((any, error) -> Games.getNow().runOnGame(() -> {
+                if (!this.switchBeforeJoining(address, join)) {
+                    join.run();
+                }
+            }));
+            return true;
+        }
         String name = this.profiles.findFor(address);
         ProfileStore.ProfilePlan plan = name == null ? null : this.planProfile(name);
         if (name == null || plan == null || plan.isEmpty() || this.findParts() == null) {
@@ -1023,6 +1035,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         LOGGER.info("[Hotwire] the profile {} is switched to before joining {}: {}", name, address, plan.describe());
         Notices.show(Notice.ofAsk(Lang.get("hotwire.profiles.before_join", name),
                 Lang.get("hotwire.profiles.offer_how", plan.describe())));
+        this.profileReturn.note(this.profiles, name, this.findProfileMods(), this::isOn);
         this.noteProfile(name);
         this.runPlan(plan, SwitchHistory.Cause.PROFILE, name).whenComplete((result, error) ->
                 Games.getNow().runOnGame(() -> {
@@ -1069,7 +1082,36 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         LOGGER.info("[Hotwire] the profile {} is switched to for the server joined: {}", name, plan.describe());
         Notices.show(Notice.ofAsk(Lang.get("hotwire.profiles.offer", name),
                 Lang.get("hotwire.profiles.offer_how", plan.describe())));
+        this.profileReturn.note(this.profiles, name, this.findProfileMods(), this::isOn);
         this.applyProfile(name, plan);
+    }
+
+    public void leaveProfile(@Nullable Thread saving) {
+        if (!this.settings.getSearchSetup().isEmpty() || CloseGuard.isBegun()) {
+            return;
+        }
+        ProfileReturn.Back back = this.profileReturn.take(this.profiles, this.findProfileMods(), this::isOn);
+        if (back == null || !this.settings.isProfileLeft()) {
+            return;
+        }
+        String name = back.profile();
+        ProfileStore.ProfilePlan plan = back.plan();
+        if (plan.isEmpty()) {
+            this.noteProfile(name);
+            return;
+        }
+        this.goingBack = this.changes.awaitSave(saving).thenComposeAsync(ended -> {
+            if (!ended) {
+                return CompletableFuture.failedFuture(new IllegalStateException("the world still saves"));
+            }
+            LOGGER.info("[Hotwire] the server was left, so the mods go back to {}: {}",
+                    name == null ? "how they were" : "the profile " + name, plan.describe());
+            Notices.show(Notice.ofAsk(name == null ? Lang.get("hotwire.profiles.return_none")
+                    : Lang.get("hotwire.profiles.return", name),
+                    Lang.get("hotwire.profiles.offer_how", plan.describe())));
+            this.noteProfile(name);
+            return this.runPlan(plan, SwitchHistory.Cause.PROFILE, name == null ? "" : name);
+        }, Games.getNow()::runOnGame);
     }
 
     @Override

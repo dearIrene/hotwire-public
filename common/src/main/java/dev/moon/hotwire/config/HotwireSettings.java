@@ -26,6 +26,8 @@ public final class HotwireSettings {
 
     public enum KeyAlert { ON, OFF }
 
+    public enum LeaveProfile { STAY, BACK }
+
     public enum SwitchSounds { ON, OFF }
 
     public enum SideBadges { OFF, ON }
@@ -120,6 +122,7 @@ public final class HotwireSettings {
     public static final String WATCHED_FOLDER = "watched-folder";
     static final String PAUSE_GAME = "pause-game";
     static final String KEY_ALERT = "key-alert";
+    static final String LEAVE_PROFILE = "leave-profile";
     static final String SOUNDS = "sounds";
     static final String SIDE_BADGES = "side-badges";
     public static final String ROW_SIZE = "row-size";
@@ -185,6 +188,9 @@ public final class HotwireSettings {
     private static final List<KeyAlert> KEY_ALERT_ORDER = List.of(KeyAlert.OFF, KeyAlert.ON);
     private static final List<String> KEY_ALERT_CHOICES = List.of("hotwire.settings.key_alert.off",
             "hotwire.settings.key_alert.on");
+    private static final List<LeaveProfile> LEAVE_PROFILE_ORDER = List.of(LeaveProfile.STAY, LeaveProfile.BACK);
+    private static final List<String> LEAVE_PROFILE_CHOICES = List.of("hotwire.settings.leave_profile.stay",
+            "hotwire.settings.leave_profile.back");
     private static final List<SwitchSounds> SOUNDS_ORDER = List.of(SwitchSounds.OFF, SwitchSounds.ON);
     private static final List<String> SOUNDS_CHOICES = List.of("hotwire.settings.sounds.off",
             "hotwire.settings.sounds.on");
@@ -277,6 +283,7 @@ public final class HotwireSettings {
         @Nullable NestedJars nestedJars = NestedJars.AUTO;
         @Nullable PauseGame pauseGame = PauseGame.NO;
         @Nullable KeyAlert keyAlert = KeyAlert.ON;
+        @Nullable LeaveProfile leaveProfile = LeaveProfile.STAY;
         @Nullable SwitchSounds sounds = SwitchSounds.ON;
         @Nullable SideBadges sideBadges = SideBadges.ON;
         @Nullable RowSize rowSize = RowSize.LARGE;
@@ -361,6 +368,7 @@ public final class HotwireSettings {
     private volatile NestedJars nestedJars;
     private volatile PauseGame pauseGame;
     private volatile KeyAlert keyAlert;
+    private volatile LeaveProfile leaveProfile;
     private volatile SwitchSounds sounds;
     private volatile SideBadges sideBadges;
     private volatile RowSize rowSize;
@@ -432,6 +440,7 @@ public final class HotwireSettings {
         this.nestedJars = checkKnown(saved.nestedJars, NestedJars.AUTO, "nestedJars");
         this.pauseGame = checkKnown(saved.pauseGame, PauseGame.NO, "pauseGame");
         this.keyAlert = checkKnown(saved.keyAlert, KeyAlert.ON, "keyAlert");
+        this.leaveProfile = checkKnown(saved.leaveProfile, LeaveProfile.STAY, "leaveProfile");
         this.sounds = checkKnown(saved.sounds, SwitchSounds.ON, "sounds");
         this.sideBadges = checkKnown(saved.sideBadges, SideBadges.ON, "sideBadges");
         this.rowSize = checkKnown(saved.rowSize, RowSize.LARGE, "rowSize");
@@ -535,6 +544,10 @@ public final class HotwireSettings {
 
     public boolean isKeyAlertOn() {
         return this.keyAlert == KeyAlert.ON;
+    }
+
+    public boolean isProfileLeft() {
+        return this.leaveProfile == LeaveProfile.BACK;
     }
 
     public boolean isSoundOn() {
@@ -908,6 +921,8 @@ public final class HotwireSettings {
                         makeOption(PAUSE_GAME, "hotwire.settings.pause", PAUSE_CHOICES, PAUSE_ORDER, this.pauseGame),
                         makeOption(KEY_ALERT, "hotwire.settings.key_alert", KEY_ALERT_CHOICES, KEY_ALERT_ORDER,
                                 this.keyAlert),
+                        makeOption(LEAVE_PROFILE, "hotwire.settings.leave_profile", LEAVE_PROFILE_CHOICES,
+                                LEAVE_PROFILE_ORDER, this.leaveProfile),
                         makeOption(SOUNDS, "hotwire.settings.sounds", SOUNDS_CHOICES, SOUNDS_ORDER,
                                 this.sounds),
                         makeOption(STORE_SCROLL, "hotwire.settings.store_scroll", STORE_SCROLL_CHOICES,
@@ -1024,6 +1039,8 @@ public final class HotwireSettings {
         NestedJars nested = NESTED_JARS.equals(option) ? pick(NESTED_ORDER, choice, this.nestedJars) : this.nestedJars;
         PauseGame pause = PAUSE_GAME.equals(option) ? pick(PAUSE_ORDER, choice, this.pauseGame) : this.pauseGame;
         KeyAlert alert = KEY_ALERT.equals(option) ? pick(KEY_ALERT_ORDER, choice, this.keyAlert) : this.keyAlert;
+        LeaveProfile leave = LEAVE_PROFILE.equals(option) ? pick(LEAVE_PROFILE_ORDER, choice, this.leaveProfile)
+                : this.leaveProfile;
         SwitchSounds heard = SOUNDS.equals(option) ? pick(SOUNDS_ORDER, choice, this.sounds) : this.sounds;
         MenuBlur blur = MENU_BLUR.equals(option) ? pick(MENU_BLUR_ORDER, choice, this.menuBlur) : this.menuBlur;
         Stars shown = STARS.equals(option) ? pick(STARS_ORDER, choice, this.stars) : this.stars;
@@ -1069,7 +1086,8 @@ public final class HotwireSettings {
                 : this.devHistory;
         BuildMark mark = DEV_MARK.equals(option) ? pick(DEV_MARK_ORDER, choice, this.devMark) : this.devMark;
         if (world == this.inWorld && nested == this.nestedJars && lasts == this.offLasts && pause == this.pauseGame
-                && alert == this.keyAlert && heard == this.sounds && sides == this.sideBadges && blur == this.menuBlur
+                && alert == this.keyAlert && leave == this.leaveProfile
+                && heard == this.sounds && sides == this.sideBadges && blur == this.menuBlur
                 && size == this.rowSize && details == this.cardDetails && switches == this.switchStyle
                 && paging == this.storeScroll
                 && style == this.uiStyle && tint == this.buttonTint && shown == this.stars
@@ -1108,6 +1126,7 @@ public final class HotwireSettings {
         this.autoFill = fill;
         this.pauseGame = pause;
         this.keyAlert = alert;
+        this.leaveProfile = leave;
         this.sounds = heard;
         this.sideBadges = sides;
         this.rowSize = size;
@@ -1189,6 +1208,7 @@ public final class HotwireSettings {
         saved.nestedJars = this.nestedJars;
         saved.pauseGame = this.pauseGame;
         saved.keyAlert = this.keyAlert;
+        saved.leaveProfile = this.leaveProfile;
         saved.sounds = this.sounds;
         saved.sideBadges = this.sideBadges;
         saved.rowSize = this.rowSize;
