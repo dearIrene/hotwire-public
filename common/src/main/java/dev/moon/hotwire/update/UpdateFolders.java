@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 public record UpdateFolders(Path mods, Path queueFile, Path staging, Path replaced, Path swapper) {
     public static UpdateFolders ofMods(Path mods) {
@@ -40,7 +41,7 @@ public record UpdateFolders(Path mods, Path queueFile, Path staging, Path replac
 
     public List<Path> swapperLibraries() {
         long pid = ProcessHandle.current().pid();
-        return List.of(this.swapper.resolve("gson-" + pid + ".jar"), this.swapper.resolve("slf4j-" + pid + ".jar"));
+        return Stream.of("gson-", "slf4j-", "loader-").map(name -> this.swapper.resolve(name + pid + ".jar")).toList();
     }
 
     public Path swapperFolders() {

@@ -5,6 +5,7 @@ import com.google.common.collect.Sets;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jar.ModManifest;
+import dev.moon.hotwire.jar.VersionRanges;
 import dev.moon.hotwire.plan.KnownUses;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.plan.SwitchPlanner;
@@ -23,7 +24,6 @@ import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.ModDependency;
-import net.fabricmc.loader.api.metadata.version.VersionPredicate;
 import org.jspecify.annotations.Nullable;
 
 public final class ModPolicy {
@@ -113,17 +113,7 @@ public final class ModPolicy {
     }
 
     public static boolean satisfies(String version, List<String> ranges) {
-        try {
-            Version parsed = Version.parse(version);
-            for (String range : ranges) {
-                if (VersionPredicate.parse(range).test(parsed)) {
-                    return true;
-                }
-            }
-            return ranges.isEmpty();
-        } catch (VersionParsingException e) {
-            return true;
-        }
+        return VersionRanges.satisfies(version, ranges);
     }
 
     private static final SwitchPlanner.Versions VERSIONS = new SwitchPlanner.Versions() {
@@ -139,17 +129,7 @@ public final class ModPolicy {
     };
 
     public static boolean isNamedBy(String version, List<String> ranges) {
-        try {
-            Version parsed = Version.parse(version);
-            for (String range : ranges) {
-                if (VersionPredicate.parse(range).test(parsed)) {
-                    return true;
-                }
-            }
-            return ranges.isEmpty();
-        } catch (VersionParsingException e) {
-            return false;
-        }
+        return VersionRanges.isNamedBy(version, ranges);
     }
 
     public static ModManifest.Environment getSide() {

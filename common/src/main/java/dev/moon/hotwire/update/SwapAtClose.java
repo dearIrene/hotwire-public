@@ -26,6 +26,7 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.Version;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -284,20 +285,25 @@ public final class SwapAtClose {
         }
     }
 
-    private String copyClassPath() throws IOException {
+    String copyClassPath() throws IOException {
         List<String> entries = new ArrayList<>();
         entries.add(this.swapperCopy.getFileName().toString());
         List<Path> copies = this.folders.swapperLibraries();
-        List<Class<?>> libraries = List.of(JsonParseException.class, Logger.class);
-        for (int at = 0; at < libraries.size(); at++) {
-            CodeSource source = libraries.get(at).getProtectionDomain().getCodeSource();
-            if (source != null) {
-                Files.copy(Path.of(URI.create(source.getLocation().toString())), copies.get(at),
-                        StandardCopyOption.REPLACE_EXISTING);
-                entries.add(copies.get(at).getFileName().toString());
-            }
+        copyLibrary(JsonParseException.class, copies.get(0), entries);
+        copyLibrary(Logger.class, copies.get(1), entries);
+        try {
+            copyLibrary(Version.class, copies.get(2), entries);
+        } catch (IOException | RuntimeException e) {
         }
         return String.join(File.pathSeparator, entries);
+    }
+
+    private static void copyLibrary(Class<?> of, Path copy, List<String> entries) throws IOException {
+        CodeSource source = of.getProtectionDomain().getCodeSource();
+        if (source != null) {
+            Files.copy(Path.of(URI.create(source.getLocation().toString())), copy, StandardCopyOption.REPLACE_EXISTING);
+            entries.add(copy.getFileName().toString());
+        }
     }
 
     private static List<String> findJavas() {

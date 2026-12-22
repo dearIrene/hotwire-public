@@ -6,13 +6,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipInputStream;
 import org.jspecify.annotations.Nullable;
 
 public final class JarLookup {
@@ -41,6 +44,39 @@ public final class JarLookup {
             return json == null ? null : ModManifestParser.parse(json, String.valueOf(jar.getFileName()));
         } catch (IOException | ModJarException | RuntimeException e) {
             return null;
+        }
+    }
+
+    public static List<ModManifest> findManifests(Path jar) {
+        ModManifest own = findManifest(jar);
+        if (own == null) {
+            return List.of();
+        }
+        List<ModManifest> all = new ArrayList<>(List.of(own));
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            for (String nested : own.nestedJars()) {
+                ZipEntry entry = zip.getEntry(nested);
+                if (entry != null) {
+                    readManifests(zip.getInputStream(entry), nested, 1, all);
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+        }
+        return all;
+    }
+
+    private static void readManifests(InputStream jar, String name, int depth, List<ModManifest> into)
+            throws IOException {
+        ZipInputStream zip = new ZipInputStream(jar);
+        for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+            if (entry.getName().equals(ModJarReader.MANIFEST)) {
+                try {
+                    into.add(ModManifestParser.parse(ZipBytes.readEntry(zip), name));
+                } catch (ModJarException e) {
+                }
+            } else if (entry.getName().endsWith(".jar") && depth < ModJarReader.MAX_DEPTH) {
+                readManifests(zip, entry.getName(), depth + 1, into);
+            }
         }
     }
 

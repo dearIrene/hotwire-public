@@ -1,0 +1,86 @@
+package dev.moon.hotwire.update;
+
+import dev.moon.hotwire.jar.JarLookup;
+import dev.moon.hotwire.jar.ModManifest;
+import dev.moon.hotwire.jar.ModManifest.Relation;
+import dev.moon.hotwire.jar.VersionRanges;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+
+final class SwapTies {
+    private record Jar(List<ModManifest> mods, Map<String, List<String>> versions) {
+        List<String> versionsOf(String id) {
+            return this.versions.getOrDefault(id, List.of());
+        }
+    }
+
+    private record Sides(Jar now, Jar next) {
+    }
+
+    private static final Jar NONE = new Jar(List.of(), Map.of());
+
+    private final Map<String, Sides> sides = new HashMap<>();
+
+    void add(UpdateQueue.Entry entry, @Nullable Path now, @Nullable Path next) {
+        this.sides.put(entry.modId(), next == null ? new Sides(NONE, NONE)
+                : new Sides(now == null ? NONE : read(now, entry.modId(), entry.fromVersion()),
+                        read(next, entry.modId(), entry.toVersion())));
+    }
+
+    private static Jar read(Path jar, String id, String version) {
+        List<ModManifest> mods = JarLookup.findManifests(jar);
+        if (mods.isEmpty()) {
+            return new Jar(mods, Map.of(id, List.of(version)));
+        }
+        Map<String, List<String>> versions = new HashMap<>();
+        for (ModManifest mod : mods) {
+            versions.computeIfAbsent(mod.id(), any -> new ArrayList<>()).add(mod.version());
+            mod.provides().forEach(other -> versions.computeIfAbsent(other, any -> new ArrayList<>())
+                    .add(mod.version()));
+        }
+        return new Jar(mods, versions);
+    }
+
+    void forget(String modId) {
+        this.sides.remove(modId);
+    }
+
+    boolean startsBeside(String going, String staying) {
+        Sides goes = this.sides.get(going);
+        Sides stays = this.sides.get(staying);
+        return goes == null || stays == null || (isMet(goes.next(), stays.now(), stays.next())
+                && isMet(stays.now(), goes.next(), goes.now()));
+    }
+
+    private static boolean isMet(Jar jar, Jar beside, Jar instead) {
+        for (ModManifest mod : jar.mods()) {
+            for (Map.Entry<String, List<String>> needs : mod.getRelation(Relation.DEPENDS).entrySet()) {
+                String id = needs.getKey();
+                boolean asked = !beside.versionsOf(id).isEmpty() || !instead.versionsOf(id).isEmpty();
+                if (asked && !isAny(beside.versionsOf(id), needs.getValue(), true)
+                        && !isAny(jar.versionsOf(id), needs.getValue(), true)) {
+                    return false;
+                }
+            }
+            for (Map.Entry<String, List<String>> breaks : mod.getRelation(Relation.BREAKS).entrySet()) {
+                if (isAny(beside.versionsOf(breaks.getKey()), breaks.getValue(), false)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean isAny(List<String> versions, List<String> ranges, boolean need) {
+        try {
+            return versions.stream().anyMatch(version -> need ? VersionRanges.satisfies(version, ranges)
+                    : VersionRanges.isNamedBy(version, ranges));
+        } catch (LinkageError e) {
+            return !need;
+        }
+    }
+}
