@@ -1323,8 +1323,12 @@ public final class ModAdder {
                         }, () -> {
                             this.engine.showAddStep(4);
                             Games.getNow().drawHoldFrame();
+                            CrashGuard.awaitAssets(ids);
                             this.game.reloadForAssets(parts.values());
-                            this.reloads.runAfterReload(HostLists::buildDuePages);
+                            this.reloads.runAfterReload(() -> {
+                                CrashGuard.onAssetsIn(ids);
+                                HostLists.buildDuePages();
+                            });
                         }, this.reloads::runAfterReload);
                 this.engine.showAddStep(3);
                 Set<String> mixed = parts.values().stream().flatMap(part -> part.jar().manifest().mixinConfigs()

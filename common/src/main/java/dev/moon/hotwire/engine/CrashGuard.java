@@ -58,7 +58,24 @@ public final class CrashGuard {
             Set<String> ownCrashOff) {
     }
 
+    private static final Map<String, Long> AWAITING_ASSETS = new ConcurrentHashMap<>();
+    private static final long ASSETS_NANOS = TimeUnit.SECONDS.toNanos(60);
+
     private CrashGuard() {
+    }
+
+    public static void awaitAssets(Collection<String> mods) {
+        long now = System.nanoTime();
+        mods.forEach(mod -> AWAITING_ASSETS.put(mod, now));
+    }
+
+    public static void onAssetsIn(Collection<String> mods) {
+        AWAITING_ASSETS.keySet().removeAll(Set.copyOf(mods));
+    }
+
+    static boolean isAwaitingAssets(String mod) {
+        Long began = AWAITING_ASSETS.get(mod);
+        return began != null && System.nanoTime() - began < ASSETS_NANOS;
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
@@ -104,6 +121,15 @@ public final class CrashGuard {
                         tell.run();
                     }
                     Notices.show(Lang.get("hotwire.crash.title"), Lang.get("hotwire.crash.during_change", name, name));
+                }
+                made[0].onOffFinished(caught.mod(), true);
+                return;
+            }
+
+            if (isAwaitingAssets(caught.mod())) {
+                if (duringChange.add(caught.mod() + " assets")) {
+                    LOGGER.info("[Hotwire] {} threw at {} before its assets were in; it stays on", caught.mod(),
+                            caught.site(), caught.thrown());
                 }
                 made[0].onOffFinished(caught.mod(), true);
                 return;
