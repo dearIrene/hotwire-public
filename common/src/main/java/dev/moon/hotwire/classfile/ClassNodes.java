@@ -17,7 +17,11 @@ public final class ClassNodes {
 
     public static ClassNode read(byte[] bytes, int flags) {
         ClassNode node = new ClassNode();
-        new ClassReader(bytes).accept(node, flags);
+        try {
+            new ClassReader(bytes).accept(node, flags);
+        } catch (IndexOutOfBoundsException | NullPointerException | NegativeArraySizeException e) {
+            throw new IllegalArgumentException("no class file that can be read", e);
+        }
         return node;
     }
 
