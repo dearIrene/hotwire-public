@@ -9,7 +9,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.resources.ReloadInstance;
-import net.minecraft.server.packs.resources.SimpleReloadInstance;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,11 +35,8 @@ public final class BackgroundReload {
         return this.running != null || this.due != null;
     }
 
-    private static final String RELOAD_TASKS = SimpleReloadInstance.class.getName();
-
     public boolean dropAllButItsTasks(Minecraft game, Queue<Runnable> queue) {
-        ReloadRun now = this.running;
-        if (now == null || now.reload().isDone()) {
+        if (!GameParts.getOngoingReload().isAnyUnderWay()) {
             return false;
         }
         if (WorldReopen.isLeaving()) {
@@ -49,8 +45,8 @@ public final class BackgroundReload {
         }
         int all = queue.size();
         List<String> gone = queue.stream().map(task -> task.getClass().getName())
-                .filter(name -> !name.startsWith(RELOAD_TASKS)).distinct().limit(8).toList();
-        queue.removeIf(task -> !task.getClass().getName().startsWith(RELOAD_TASKS));
+                .filter(name -> !OngoingReload.isReloadTask(name)).distinct().limit(8).toList();
+        queue.removeIf(task -> !OngoingReload.isReloadTask(task.getClass().getName()));
         LOGGER.info("[Hotwire] the world closes with a reload under way: {} of its tasks are kept, {} others go {}",
                 queue.size(), all - queue.size(), gone);
         return true;

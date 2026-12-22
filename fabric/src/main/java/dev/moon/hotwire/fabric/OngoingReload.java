@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.fabric.mixin.core.client.MinecraftAccessor;
 import dev.moon.hotwire.fabric.mixin.core.client.SimpleReloadInstanceAccessor;
+import dev.moon.hotwire.fabric.mixin.core.util.thread.BlockableEventLoopAccessor;
 import dev.moon.hotwire.fabric.registration.GameHold;
 import dev.moon.hotwire.report.ThreadFrames;
 import java.util.ArrayList;
@@ -23,6 +24,7 @@ import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.server.packs.resources.ReloadInstance;
+import net.minecraft.server.packs.resources.SimpleReloadInstance;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +52,8 @@ public final class OngoingReload {
         volatile @Nullable Consumer<Optional<Throwable>> onFinish;
 
         volatile boolean adopted;
+
+        int ticksLost;
 
         Run(ReloadInstance reload) {
             this.reload = reload;
@@ -117,6 +121,49 @@ public final class OngoingReload {
         return ending;
     }
 
+    public static boolean isReloadTask(String className) {
+        return className.startsWith(SimpleReloadInstance.class.getName());
+    }
+
+    boolean isAnyUnderWay() {
+        return this.running.keySet().stream().anyMatch(reload -> !reload.isDone());
+    }
+
+    public static boolean hasOpenStep(ReloadInstance reload) {
+        if (!(reload instanceof SimpleReloadInstanceAccessor steps)) {
+            return false;
+        }
+        //? if >=1.21.5 {
+        return steps.hotwire$getStartedReloads().get() > steps.hotwire$getFinishedReloads().get();
+        //?} else {
+        /*return steps.hotwire$getStartedReloads() > steps.hotwire$getFinishedReloads();
+        *///?}
+    }
+
+    private static boolean hasLostStep(ReloadInstance reload) {
+        return !reload.isDone() && hasOpenStep(reload)
+                && ((BlockableEventLoopAccessor) Minecraft.getInstance()).hotwire$getPending().stream()
+                        .noneMatch(task -> isReloadTask(task.getClass().getName()));
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private void finishLost(Run run) {
+        LOGGER.warn("[Hotwire] a reload lost a step on the game's thread and can never end, so it begins again: {}",
+                describe(run));
+        GameParts.getBackgroundReload().forget(run.reload);
+        Consumer<Optional<Throwable>> onFinish = run.onFinish;
+        if (ModViews.findLoadingOverlay() == run.shownBy) {
+            ModViews.closeOverlay();
+        }
+        if (onFinish != null) {
+            onFinish.accept(Optional.empty());
+        }
+        this.end(run);
+        if (!this.hasWholeEndedSince(run.began)) {
+            ResourceReload.beginWhole();
+        }
+    }
+
     @SuppressWarnings("ReferenceEquality")
     public void tick() {
         this.oldPacks.tick();
@@ -128,6 +175,11 @@ public final class OngoingReload {
         LoadingOverlay shown = null;
         boolean looked = false;
         for (Run run : this.running.values()) {
+            run.ticksLost = hasLostStep(run.reload) ? run.ticksLost + 1 : 0;
+            if (run.ticksLost >= 100) {
+                this.finishLost(run);
+                continue;
+            }
             if (run.shownBy == null || run.adopted || !run.reload.isDone()) {
                 continue;
             }
@@ -244,7 +296,7 @@ public final class OngoingReload {
     }
 
     @SuppressWarnings("ReferenceEquality")
-    @Nullable ReloadInstance findReloadOf(LoadingOverlay overlay) {
+    public @Nullable ReloadInstance findReloadOf(LoadingOverlay overlay) {
         return this.running.values().stream().filter(run -> run.shownBy == overlay).map(run -> run.reload)
                 .findFirst().orElse(null);
     }

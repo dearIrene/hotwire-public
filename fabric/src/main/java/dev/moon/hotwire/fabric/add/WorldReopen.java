@@ -5,6 +5,7 @@ import dev.moon.hotwire.add.TickEnd;
 import dev.moon.hotwire.add.WorldBackups;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.ModViews;
+import dev.moon.hotwire.fabric.OngoingReload;
 import dev.moon.hotwire.fabric.OtherPlayers;
 import dev.moon.hotwire.fabric.ResourceReload;
 import dev.moon.hotwire.fabric.WorldLossWarning;
@@ -513,7 +514,9 @@ public final class WorldReopen {
         if (at == null || at.queue() != queue) {
             return false;
         }
-        queue.removeIf(at.earlier()::contains);
+
+        queue.removeIf(task -> at.earlier().contains(task)
+                && !OngoingReload.isReloadTask(task.getClass().getName()));
         return true;
     }
 

@@ -23,6 +23,20 @@ public interface SimpleReloadInstanceAccessor {
     *///?}
     AtomicInteger hotwire$getFinishedTasks();
 
+    //? if >=1.21.5 {
+    @Accessor("startedReloads")
+    AtomicInteger hotwire$getStartedReloads();
+
+    @Accessor("finishedReloads")
+    AtomicInteger hotwire$getFinishedReloads();
+    //?} else {
+    /*@Accessor("startedReloads")
+    int hotwire$getStartedReloads();
+
+    @Accessor("finishedReloads")
+    int hotwire$getFinishedReloads();
+    *///?}
+
     @Accessor("preparingListeners")
     Set<PreparableReloadListener> hotwire$getPreparingListeners();
 }

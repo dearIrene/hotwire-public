@@ -387,6 +387,10 @@ public final class ResourceReload {
         }
     }
 
+    static void beginWhole() {
+        GameParts.getBackgroundReload().beginAfterHold(() -> startWhole(Minecraft.getInstance(), List.of()));
+    }
+
     static void startUnprofiled(Runnable start) {
         String manager = ReloadableResourceManager.class.getName();
         Level was = LogManager.getLogger(manager).getLevel();
