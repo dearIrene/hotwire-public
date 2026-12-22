@@ -4,6 +4,7 @@ import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.jar.ClassNameSet;
 import dev.moon.hotwire.jar.ModClassTable;
+import dev.moon.hotwire.mixin_copy.MixinClassInfo;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.redefine.SaveHooks;
 import java.util.ArrayList;
@@ -81,8 +82,8 @@ public final class CarriedMixins {
             } else if (this.isSkippedOnUpdate(type, mixin, replacing) && this.isSelfContained(mixin)) {
                 LOGGER.info("[Hotwire] {} drops {}, which Mixin would not apply to the update's new class", type,
                         mixin);
-            } else if (this.game.findLoaded(mixin.replace('.', '/')) != null) {
-                LOGGER.info("[Hotwire] {} drops {}, a loaded class and so not a mixin", type, mixin);
+            } else if (this.isNoMixin(mixin)) {
+                LOGGER.info("[Hotwire] {} drops {}, an interface and not a mixin", type, mixin);
             } else if (this.isOfLiveBackendMod(mixin)) {
                 LOGGER.info("[Hotwire] {} drops {}, of a mod that stays on through the switch", type, mixin);
             } else if (isGaining(type, carriedNow, carried)
@@ -96,6 +97,19 @@ public final class CarriedMixins {
             LOGGER.debug("[Hotwire] {} mixins of mods going off are dropped", ofOffMods[0]);
         }
         return found;
+    }
+
+    private boolean isNoMixin(String name) {
+        String internal = name.replace('.', '/');
+        if (this.game.findLoaded(internal) != null) {
+            return true;
+        }
+        byte[] bytes = this.game.findOriginalBytes(internal);
+        if (bytes == null) {
+            return false;
+        }
+        MixinClassInfo info = MixinClassInfo.read(bytes);
+        return info.types().isEmpty() && info.written().isEmpty();
     }
 
     private boolean isSkippedOnUpdate(String type, String mixin, Set<String> replacing) {
@@ -232,8 +246,8 @@ public final class CarriedMixins {
 
         offMixins.removeAll(this.getMixinsOf(on::contains));
         List<String> found = new ArrayList<>();
-        new TreeMap<>(carried).forEach((type, mixins) -> new TreeSet<>(mixins).stream().filter(offMixins::contains)
-                .forEach(mixin -> found.add(type + " <- " + mixin)));
+        new TreeMap<>(carried).forEach((type, mixins) -> new TreeSet<>(mixins).stream()
+                .filter(mixin -> offMixins.contains(mixin) && !this.isNoMixin(mixin)).forEach(mixin -> found.add(type + " <- " + mixin)));
         return found;
     }
 
