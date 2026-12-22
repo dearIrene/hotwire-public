@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Не обновлены",
   "hotwire.updates.first_in": "Обновлено %d из %d, остальные ещё качаются.",
   "hotwire.updates.all_done": "Обновлено сейчас: %d, при следующем запуске: %d, не обновлено: %d.",
-  "hotwire.updates.only_changed": "Hotwire скачивает только то, что изменилось в моде, поэтому обновления намного меньше и качаются быстрее!",
+  "hotwire.updates.only_changed": "Hotwire скачивает только то, что изменилось в моде, а не весь мод!",
   "hotwire.updates.got": "Всего %s вместо %s!",
   "hotwire.folder.title": "%s лежит в папке mods",
   "hotwire.folder.detail": "Открой Hotwire, чтобы добавить его сейчас. Иначе он запустится вместе с игрой в следующий раз.",

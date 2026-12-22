@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Not updated",
   "hotwire.updates.first_in": "Updated %d of %d, the rest are still downloading.",
   "hotwire.updates.all_done": "%d mods updated now, %d at the next start, %d not updated.",
-  "hotwire.updates.only_changed": "Hotwire only downloads what changed in a mod, so updates are way smaller and faster to get!",
+  "hotwire.updates.only_changed": "Hotwire only downloads what changed in a mod instead of the whole thing!",
   "hotwire.updates.got": "Only %s instead of %s!",
   "hotwire.folder.title": "%s is in your mods folder",
   "hotwire.folder.detail": "Open Hotwire to add it now. If you don't, it starts with the game next time.",

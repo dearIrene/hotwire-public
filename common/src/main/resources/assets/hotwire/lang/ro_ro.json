@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Neactualizate",
   "hotwire.updates.first_in": "Actualizate %d din %d, restul încă se descarcă.",
   "hotwire.updates.all_done": "%d moduri actualizate acum, %d la următoarea pornire, %d neactualizate.",
-  "hotwire.updates.only_changed": "Hotwire descarcă doar ce s-a schimbat într-un mod, așa că actualizările sunt mult mai mici și se descarcă mai repede!",
+  "hotwire.updates.only_changed": "Hotwire descarcă doar ce s-a schimbat într-un mod, nu tot modul!",
   "hotwire.updates.got": "Doar %s în loc de %s!",
   "hotwire.folder.title": "%s e în folderul tău mods",
   "hotwire.folder.detail": "Deschide Hotwire ca să-l adaugi acum. Dacă nu, pornește cu jocul data viitoare.",

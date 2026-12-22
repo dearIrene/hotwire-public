@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Ei päivitetty",
   "hotwire.updates.first_in": "Päivitetty %d/%d, loput latautuvat vielä.",
   "hotwire.updates.all_done": "%d modia päivitetty nyt, %d seuraavalla käynnistyksellä, %d jäi päivittämättä.",
-  "hotwire.updates.only_changed": "Hotwire lataa vain sen, mikä modissa on muuttunut, joten päivitykset ovat paljon pienempiä ja latautuvat nopeammin!",
+  "hotwire.updates.only_changed": "Hotwire lataa vain sen, mikä modissa on muuttunut, ei koko modia!",
   "hotwire.updates.got": "Vain %s, ei %s!",
   "hotwire.folder.title": "%s on mods-kansiossasi",
   "hotwire.folder.detail": "Avaa Hotwire lisätäksesi sen nyt. Jos et avaa, se käynnistyy pelin mukana ensi kerralla.",

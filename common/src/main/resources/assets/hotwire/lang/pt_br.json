@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Não atualizados",
   "hotwire.updates.first_in": "Atualizados %d de %d, o resto ainda está baixando.",
   "hotwire.updates.all_done": "%d mods atualizados agora, %d na próxima abertura, %d não atualizados.",
-  "hotwire.updates.only_changed": "O Hotwire baixa só o que mudou em um mod, então as atualizações são bem menores e baixam mais rápido!",
+  "hotwire.updates.only_changed": "O Hotwire baixa só o que mudou em um mod, não o mod inteiro!",
   "hotwire.updates.got": "Só %s em vez de %s!",
   "hotwire.folder.title": "%s está na sua pasta de mods",
   "hotwire.folder.detail": "Abra o Hotwire pra adicionar agora. Se não, ele carrega com o jogo na próxima vez.",

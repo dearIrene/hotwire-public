@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Δεν ενημερώθηκαν",
   "hotwire.updates.first_in": "Ενημερώθηκαν %d από %d, τα υπόλοιπα κατεβαίνουν ακόμα.",
   "hotwire.updates.all_done": "Ενημερώθηκαν τώρα: %d, στην επόμενη εκκίνηση: %d, δεν ενημερώθηκαν: %d.",
-  "hotwire.updates.only_changed": "Το Hotwire κατεβάζει μόνο ό,τι άλλαξε σε ένα mod, οπότε οι ενημερώσεις είναι πολύ μικρότερες και κατεβαίνουν πιο γρήγορα!",
+  "hotwire.updates.only_changed": "Το Hotwire κατεβάζει μόνο ό,τι άλλαξε σε ένα mod, όχι ολόκληρο το mod!",
   "hotwire.updates.got": "Μόνο %s αντί για %s!",
   "hotwire.folder.title": "Το %s είναι στον φάκελο mods σου",
   "hotwire.folder.detail": "Άνοιξε το Hotwire για να το προσθέσεις τώρα. Αλλιώς θα ξεκινήσει με το παιχνίδι την επόμενη φορά.",

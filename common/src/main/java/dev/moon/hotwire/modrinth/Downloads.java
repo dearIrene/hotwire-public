@@ -50,7 +50,7 @@ public final class Downloads {
         }
 
         public boolean isSaving() {
-            return this.got > 0 && this.got <= this.whole * 0.9;
+            return this.got > 0 && this.got <= this.whole / 2;
         }
     }
 

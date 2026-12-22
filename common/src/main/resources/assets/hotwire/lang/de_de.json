@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Nicht geupdatet",
   "hotwire.updates.first_in": "%d von %d geupdatet, der Rest lädt noch.",
   "hotwire.updates.all_done": "%d Mods jetzt geupdatet, %d beim nächsten Start, %d nicht geupdatet.",
-  "hotwire.updates.only_changed": "Hotwire lädt nur herunter, was sich an einer Mod geändert hat. Updates sind dadurch viel kleiner und schneller geladen!",
+  "hotwire.updates.only_changed": "Hotwire lädt nur herunter, was sich an einer Mod geändert hat, statt der ganzen Mod!",
   "hotwire.updates.got": "Nur %s statt %s!",
   "hotwire.folder.title": "%s ist in deinem Mods-Ordner",
   "hotwire.folder.detail": "Öffne Hotwire, um ihn jetzt hinzuzufügen. Sonst startet er beim nächsten Mal mit dem Spiel.",

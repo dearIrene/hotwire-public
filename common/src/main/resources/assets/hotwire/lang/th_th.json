@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "ไม่ได้อัปเดต",
   "hotwire.updates.first_in": "อัปเดตแล้ว %d จาก %d ที่เหลือยังดาวน์โหลดอยู่",
   "hotwire.updates.all_done": "อัปเดตตอนนี้ %d ม็อด, ตอนเปิดครั้งหน้า %d, ไม่ได้อัปเดต %d",
-  "hotwire.updates.only_changed": "Hotwire ดาวน์โหลดเฉพาะส่วนของม็อดที่เปลี่ยน อัปเดตจึงเล็กลงมากและดาวน์โหลดเร็วขึ้น!",
+  "hotwire.updates.only_changed": "Hotwire ดาวน์โหลดเฉพาะส่วนของม็อดที่เปลี่ยน ไม่ใช่ทั้งม็อด!",
   "hotwire.updates.got": "แค่ %s แทน %s!",
   "hotwire.folder.title": "%s อยู่ในโฟลเดอร์ mods ของคุณ",
   "hotwire.folder.detail": "เปิด Hotwire เพื่อเพิ่มมันตอนนี้ ถ้าไม่ทำ มันจะเริ่มพร้อมเกมครั้งหน้า",

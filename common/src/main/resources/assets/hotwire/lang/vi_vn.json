@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Chưa cập nhật",
   "hotwire.updates.first_in": "Đã cập nhật %d trên %d, phần còn lại vẫn đang tải.",
   "hotwire.updates.all_done": "%d mod đã cập nhật ngay, %d ở lần mở sau, %d chưa cập nhật.",
-  "hotwire.updates.only_changed": "Hotwire chỉ tải phần đã thay đổi của mod, nên bản cập nhật nhỏ hơn nhiều và tải nhanh hơn!",
+  "hotwire.updates.only_changed": "Hotwire chỉ tải phần đã thay đổi của mod chứ không tải lại cả mod!",
   "hotwire.updates.got": "Chỉ %s thay vì %s!",
   "hotwire.folder.title": "%s đang nằm trong thư mục mods",
   "hotwire.folder.detail": "Mở Hotwire để thêm nó ngay. Nếu không, nó sẽ chạy cùng game ở lần sau.",

@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Niezaktualizowane",
   "hotwire.updates.first_in": "Zaktualizowano %d z %d, reszta wciąż się pobiera.",
   "hotwire.updates.all_done": "Zaktualizowane teraz: %d, przy następnym uruchomieniu: %d, niezaktualizowane: %d.",
-  "hotwire.updates.only_changed": "Hotwire pobiera tylko to, co zmieniło się w modzie, więc aktualizacje są dużo mniejsze i pobierają się szybciej!",
+  "hotwire.updates.only_changed": "Hotwire pobiera tylko to, co zmieniło się w modzie, a nie cały mod!",
   "hotwire.updates.got": "Tylko %s zamiast %s!",
   "hotwire.folder.title": "%s jest w twoim folderze modów",
   "hotwire.folder.detail": "Otwórz Hotwire, żeby dodać go teraz. Jeśli tego nie zrobisz, uruchomi się z grą następnym razem.",

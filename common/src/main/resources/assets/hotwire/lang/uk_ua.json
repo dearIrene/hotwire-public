@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Не оновлено",
   "hotwire.updates.first_in": "Оновлено %d з %d, решта ще завантажується.",
   "hotwire.updates.all_done": "Оновлено зараз: %d, під час наступного запуску: %d, не оновлено: %d.",
-  "hotwire.updates.only_changed": "Hotwire завантажує лише те, що змінилося в моді, тож оновлення значно менші й завантажуються швидше!",
+  "hotwire.updates.only_changed": "Hotwire завантажує лише те, що змінилося в моді, а не весь мод!",
   "hotwire.updates.got": "Лише %s замість %s!",
   "hotwire.folder.title": "%s лежить у твоїй теці mods",
   "hotwire.folder.detail": "Відкрий Hotwire, щоб додати його зараз. Якщо ні, він запуститься разом із грою наступного разу.",

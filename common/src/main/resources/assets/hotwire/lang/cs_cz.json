@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Neaktualizováno",
   "hotwire.updates.first_in": "Aktualizováno %d z %d, zbytek se ještě stahuje.",
   "hotwire.updates.all_done": "Aktualizováno teď: %d, při příštím spuštění: %d, neaktualizováno: %d.",
-  "hotwire.updates.only_changed": "Hotwire stahuje jen to, co se v modu změnilo, takže aktualizace jsou mnohem menší a stáhnou se rychleji!",
+  "hotwire.updates.only_changed": "Hotwire stahuje jen to, co se v modu změnilo, ne celý mod!",
   "hotwire.updates.got": "Jen %s místo %s!",
   "hotwire.folder.title": "%s je ve tvé složce s mody",
   "hotwire.folder.detail": "Otevři Hotwire a přidej ho hned. Jestli ne, spustí se s hrou příště.",

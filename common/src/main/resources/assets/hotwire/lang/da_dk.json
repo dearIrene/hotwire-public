@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Ikke opdateret",
   "hotwire.updates.first_in": "Opdaterede %d af %d, resten downloader stadig.",
   "hotwire.updates.all_done": "%d mods opdateret nu, %d ved næste start, %d ikke opdateret.",
-  "hotwire.updates.only_changed": "Hotwire henter kun det, der er ændret i en mod, så opdateringer er meget mindre og hurtigere at hente!",
+  "hotwire.updates.only_changed": "Hotwire henter kun det, der er ændret i en mod, i stedet for det hele!",
   "hotwire.updates.got": "Kun %s i stedet for %s!",
   "hotwire.folder.title": "%s ligger i din mods-mappe",
   "hotwire.folder.detail": "Åbn Hotwire for at tilføje den nu. Hvis du ikke gør, starter den med spillet næste gang.",

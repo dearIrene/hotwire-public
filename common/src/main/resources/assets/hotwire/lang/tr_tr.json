@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Güncellenmedi",
   "hotwire.updates.first_in": "%d / %d güncellendi, geri kalanı hâlâ iniyor.",
   "hotwire.updates.all_done": "Şimdi güncellenen: %d mod, sonraki açılışta: %d, güncellenmeyen: %d.",
-  "hotwire.updates.only_changed": "Hotwire bir modda yalnızca değişen kısmı indirir, bu yüzden güncellemeler çok daha küçük ve daha hızlı iner!",
+  "hotwire.updates.only_changed": "Hotwire bir modun tamamını değil, yalnızca değişen kısmını indirir!",
   "hotwire.updates.got": "%2$s yerine sadece %1$s!",
   "hotwire.folder.title": "%s mods klasöründe",
   "hotwire.folder.detail": "Şimdi eklemek için Hotwire'ı aç. Açmazsan bir dahaki sefere oyunla birlikte başlar.",

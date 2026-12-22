@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "アップデートされなかった",
   "hotwire.updates.first_in": "%d / %d 個をアップデートしました。残りはまだダウンロード中です。",
   "hotwire.updates.all_done": "今 %d 個の Mod をアップデート、次の起動時に %d 個、アップデートされなかったのは %d 個です。",
-  "hotwire.updates.only_changed": "Hotwire は MOD の変わった部分だけをダウンロードするので、アップデートはずっと小さく、早く終わります！",
+  "hotwire.updates.only_changed": "Hotwire は MOD 全体ではなく、変わった部分だけをダウンロードします！",
   "hotwire.updates.got": "%2$s ではなく %1$s だけ！",
   "hotwire.folder.title": "%s が mods フォルダにあります",
   "hotwire.folder.detail": "Hotwire を開けば今すぐ追加できます。そうしなければ、次回ゲームと一緒に起動します。",

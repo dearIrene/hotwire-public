@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "未更新",
   "hotwire.updates.first_in": "已更新 %d / %d，其余仍在下载。",
   "hotwire.updates.all_done": "%d 个模组已立即更新，%d 个下次启动时更新，%d 个未更新。",
-  "hotwire.updates.only_changed": "Hotwire 只下载模组中有变化的部分，所以更新小得多，下载也更快！",
+  "hotwire.updates.only_changed": "Hotwire 只下载模组中有变化的部分，而不是整个模组！",
   "hotwire.updates.got": "只要 %s，而不是 %s！",
   "hotwire.folder.title": "%s 在你的 mods 文件夹里",
   "hotwire.folder.detail": "打开 Hotwire 立即添加它。否则它会在下次启动游戏时加载。",

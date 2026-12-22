@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Niet geüpdatet",
   "hotwire.updates.first_in": "%d van %d geüpdatet, de rest wordt nog gedownload.",
   "hotwire.updates.all_done": "%d mods nu geüpdatet, %d bij de volgende start, %d niet geüpdatet.",
-  "hotwire.updates.only_changed": "Hotwire downloadt alleen wat er in een mod veranderd is, dus updates zijn veel kleiner en sneller binnen!",
+  "hotwire.updates.only_changed": "Hotwire downloadt alleen wat er in een mod veranderd is, niet de hele mod!",
   "hotwire.updates.got": "Maar %s in plaats van %s!",
   "hotwire.folder.title": "%s staat in je modsmap",
   "hotwire.folder.detail": "Open Hotwire om hem nu toe te voegen. Doe je dat niet, dan start hij de volgende keer met het spel mee.",

@@ -268,7 +268,7 @@
   "hotwire.updates.summary.not": "Nincs frissítve",
   "hotwire.updates.first_in": "%d / %d frissítve, a többi még töltődik.",
   "hotwire.updates.all_done": "Most frissítve: %d mod, a következő indításkor: %d, nincs frissítve: %d.",
-  "hotwire.updates.only_changed": "A Hotwire csak azt tölti le, ami egy modban megváltozott, így a frissítések sokkal kisebbek és gyorsabban letöltődnek!",
+  "hotwire.updates.only_changed": "A Hotwire csak azt tölti le, ami egy modban megváltozott, nem az egészet!",
   "hotwire.updates.got": "Csak %s, nem %s!",
   "hotwire.folder.title": "%s a mods mappádban van",
   "hotwire.folder.detail": "Nyisd meg a Hotwire-t, hogy most add hozzá. Ha nem, legközelebb a játékkal együtt indul.",
