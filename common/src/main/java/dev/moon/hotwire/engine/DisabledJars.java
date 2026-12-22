@@ -74,6 +74,11 @@ public final class DisabledJars {
             if (Files.notExists(disabled) && Files.isRegularFile(jar)) {
                 return jar;
             }
+
+            if (Files.isRegularFile(jar) && Files.isRegularFile(disabled) && Files.mismatch(jar, disabled) == -1) {
+                AtomicFiles.delete(disabled);
+                return jar;
+            }
             return AtomicFiles.rename(disabled, jar);
         }
         KnotInternals.renameOnClassPath(disabled, jar);
