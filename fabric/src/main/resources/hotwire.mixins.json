@@ -92,6 +92,7 @@
     "core.client.gui.render.GuiRendererAccessor$Owner",
     "core.client.renderer.entity.LivingEntityRendererAccessor",
     "core.client.renderer.entity.LivingEntityRendererMixin",
+    "core.client.particle.MutableSpriteSetMixin",
     "core.client.KeyMappingAccessor",
     "core.client.KeyMappingCategoryMixin",
     "core.client.MultiPlayerGameModeAccessor",
