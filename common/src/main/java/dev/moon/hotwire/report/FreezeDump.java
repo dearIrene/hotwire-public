@@ -357,13 +357,12 @@ public final class FreezeDump {
     }
 
     private static boolean isResting() {
-        for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(false, false)) {
-            if (thread.getThreadName().equals(RENDER_THREAD)) {
-                return Arrays.stream(thread.getStackTrace())
-                        .anyMatch(frame -> frame.getMethodName().equals("limitDisplayFPS"));
-            }
-        }
-        return false;
+        return Arrays.stream(findRenderStack()).anyMatch(frame -> frame.getMethodName().equals("limitDisplayFPS"));
+    }
+
+    private static StackTraceElement[] findRenderStack() {
+        Thread render = ThreadFrames.findThread(RENDER_THREAD);
+        return render == null ? new StackTraceElement[0] : render.getStackTrace();
     }
 
     private static boolean isStillWaiting(StackTraceElement[] waiting, long frames, long clock) {
@@ -384,13 +383,8 @@ public final class FreezeDump {
         if (closing || Games.getNow().isGamePaused() || !(underWay || shortlyAfter)) {
             return null;
         }
-        for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(false, false)) {
-            if (thread.getThreadName().equals(RENDER_THREAD)) {
-                StackTraceElement[] stack = thread.getStackTrace();
-                return findDriverWait(stack) != null ? stack : null;
-            }
-        }
-        return null;
+        StackTraceElement[] stack = findRenderStack();
+        return findDriverWait(stack) != null ? stack : null;
     }
 
     static long findFrozenFrom(long lastFrame, long switchEnded) {
@@ -501,13 +495,9 @@ public final class FreezeDump {
     }
 
     private static synchronized void lookBefore(long pauseMillis) {
-        for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(false, false)) {
-            if (thread.getThreadName().equals(RENDER_THREAD)) {
-                lookedBefore = "; at " + pauseMillis / 1000 + " s it stood in "
-                        + FreezeBlame.findWhere(thread.getStackTrace());
-                isOwnBefore = FreezeBlame.isInHotwire(thread.getStackTrace());
-            }
-        }
+        StackTraceElement[] stack = findRenderStack();
+        lookedBefore = "; at " + pauseMillis / 1000 + " s it stood in " + FreezeBlame.findWhere(stack);
+        isOwnBefore = FreezeBlame.isInHotwire(stack);
     }
 
     private static synchronized void write(Path file, String heading, long pauseMillis) {
