@@ -72,6 +72,10 @@ final class LoadTimeBridge implements ClassFileTransformer {
         if (redefining != null) {
             return PassThroughMarks.strip(bytes);
         }
+        if (bytes.length == 0) {
+            LOGGER.info("[Hotwire] {} was given to the JVM with no bytes in it", className);
+            return null;
+        }
         if (!MIXING.get().add(className)) {
             LOGGER.error("[Hotwire] {} was asked for while it was being mixed", className,
                     new IllegalStateException(className));
