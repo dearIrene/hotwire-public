@@ -62,6 +62,10 @@ final class DefinedClasses {
         this.jars = jars;
     }
     private @Nullable RandomAccessFile file;
+
+    private @Nullable RandomAccessFile readFrom;
+
+    private long rewrites;
     private @Nullable Path path;
     private boolean closed;
 
@@ -82,6 +86,10 @@ final class DefinedClasses {
 
     @CanIgnoreReturnValue
     boolean put(String name, byte[] bytes) {
+        return this.put(name, bytes, false);
+    }
+
+    private boolean put(String name, byte[] bytes, boolean onlyIfAbsent) {
         if (this.closed || bytes.length > LENGTH_MASK || ASKING.get() != null) {
             return false;
         }
@@ -95,7 +103,10 @@ final class DefinedClasses {
             }
         }
 
-        return this.putFound(name, bytes, jar, jar != null ? -1 : findSum(bytes));
+        long sum = jar != null ? -1 : findSum(bytes);
+        synchronized (this) {
+            return !(onlyIfAbsent && this.has(name)) && this.putFound(name, bytes, jar, sum);
+        }
     }
 
     private synchronized boolean putFound(String name, byte[] bytes, @Nullable Path jar, long sum) {
@@ -120,6 +131,7 @@ final class DefinedClasses {
                 } else {
                     RandomAccessFile into = this.open();
                     into.seek(lay);
+                    this.rewrites++;
                     into.write(flip(bytes.clone(), bytes.length));
                 }
             } else {
@@ -278,6 +290,7 @@ final class DefinedClasses {
             made.toFile().deleteOnExit();
             into = new RandomAccessFile(made.toFile(), "rw");
             this.file = into;
+            this.readFrom = new RandomAccessFile(made.toFile(), "r");
             this.path = made;
         }
         return into;
@@ -294,12 +307,17 @@ final class DefinedClasses {
         this.leftIn = new Path[8];
         this.inGame = new long[8];
         RandomAccessFile into = this.file;
+        RandomAccessFile from = this.readFrom;
         Path made = this.path;
         this.file = null;
+        this.readFrom = null;
         this.path = null;
         try {
             if (into != null) {
                 into.close();
+            }
+            if (from != null) {
+                from.close();
             }
             if (made != null) {
                 Files.deleteIfExists(made);
@@ -528,9 +546,9 @@ final class DefinedClasses {
         return row >= 0 && jar.equals(this.leftIn[row]);
     }
 
-    synchronized void putIfAbsent(String name, byte[] bytes) {
+    void putIfAbsent(String name, byte[] bytes) {
         if (!this.has(name)) {
-            this.put(name, bytes);
+            this.put(name, bytes, true);
         }
     }
 
@@ -587,51 +605,65 @@ final class DefinedClasses {
     }
 
     byte @Nullable [] find(String name) {
-        Path jar;
-        String mod;
-        long sum;
-        synchronized (this) {
-            int row = this.findRow(name, false);
-            jar = row < 0 ? null : this.leftIn[row];
-            if (jar == null || this.jars == null) {
-                return this.findWritten(name, row);
+        while (true) {
+            Path jar;
+            String mod;
+            byte[] bytes;
+            long at;
+            long sum;
+            long had;
+            RandomAccessFile from;
+            synchronized (this) {
+                int row = this.findRow(name, false);
+                jar = row < 0 ? null : this.leftIn[row];
+                if (jar == null && (row < 0 || this.lengths[row] < 0)) {
+                    return null;
+                }
+                mod = this.armedFor[row];
+                sum = (long) this.lengths[row] << 32 | (this.sums[row] & 0xFFFF_FFFFL);
+                bytes = new byte[jar != null ? 0 : this.lengths[row]];
+                at = this.rooms[row] >>> LENGTH_BITS;
+                if (jar == null && at >= this.blockAt && at + bytes.length <= this.blockAt + this.blockLength) {
+                    System.arraycopy(this.findBlock(), (int) (at - this.blockAt), bytes, 0, bytes.length);
+                    return bytes;
+                }
+                had = this.rewrites;
+                from = this.readFrom;
             }
-            mod = this.armedFor[row];
-            sum = mod == null ? -1 : (long) this.lengths[row] << 32 | (this.sums[row] & 0xFFFF_FFFFL);
+            if (jar != null) {
+                return this.readLeft(name, jar, mod, sum);
+            }
+            if (from == null) {
+                return null;
+            }
+            try {
+                synchronized (from) {
+                    from.seek(at);
+                    from.readFully(bytes);
+                }
+            } catch (IOException e) {
+                LOGGER.warn("[Hotwire] the bytes {} was defined with could not be read back", name, e);
+                return null;
+            }
+            synchronized (this) {
+                if (this.rewrites == had) {
+                    return flip(bytes, bytes.length);
+                }
+            }
         }
+    }
+
+    private byte @Nullable [] readLeft(String name, Path jar, @Nullable String mod, long sum) {
+        Jars from = Objects.requireNonNull(this.jars);
         if (mod == null) {
-            return Objects.requireNonNull(this.jars).read(name, jar);
+            return from.read(name, jar);
         }
 
-        byte[] armed = Objects.requireNonNull(this.jars).readArmed(name, jar, mod);
+        byte[] armed = from.readArmed(name, jar, mod);
         if (armed != null && DefinedClasses.findSum(armed) == sum) {
             return armed;
         }
         LOGGER.warn("[Hotwire] {} armed again from {} is not what it loaded with, so it is not known", name, jar);
         return null;
-    }
-
-    private byte @Nullable [] findWritten(String name, int row) {
-        if (row < 0 || this.lengths[row] < 0) {
-            return null;
-        }
-        byte[] bytes = new byte[this.lengths[row]];
-        long at = this.rooms[row] >>> LENGTH_BITS;
-        if (at >= this.blockAt && at + bytes.length <= this.blockAt + this.blockLength) {
-            System.arraycopy(this.findBlock(), (int) (at - this.blockAt), bytes, 0, bytes.length);
-            return bytes;
-        }
-        RandomAccessFile from = this.file;
-        if (from == null) {
-            return null;
-        }
-        try {
-            from.seek(at);
-            from.readFully(bytes);
-            return flip(bytes, bytes.length);
-        } catch (IOException e) {
-            LOGGER.warn("[Hotwire] the bytes {} was defined with could not be read back", name, e);
-            return null;
-        }
     }
 }
