@@ -15,7 +15,7 @@ public final class StartFaults {
     private static final String NOT_STARTED = "Could not initialize class ";
 
     private static final Pattern TOO_LATE = Pattern.compile("\\b(cannot|can't|can not) \\w+.* after\\b|\\bfrozen\\b"
-            + "|\\btoo late\\b", Pattern.CASE_INSENSITIVE);
+            + "|\\btoo late\\b|\\balready been finalized\\b", Pattern.CASE_INSENSITIVE);
 
     private static volatile Predicate<String> changed = type -> true;
 
