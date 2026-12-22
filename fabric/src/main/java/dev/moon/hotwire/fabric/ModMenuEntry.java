@@ -4,10 +4,11 @@ import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import dev.moon.hotwire.jvm.FamilySlices;
 import net.minecraft.client.gui.screens.Screen;
+import org.jspecify.annotations.Nullable;
 
 public final class ModMenuEntry implements ModMenuApi {
     @Override
-    public ConfigScreenFactory<?> getModConfigScreenFactory() {
+    public @Nullable ConfigScreenFactory<?> getModConfigScreenFactory() {
         if (!LaunchSupport.isFabricOwn()) {
             return parent -> null;
         }

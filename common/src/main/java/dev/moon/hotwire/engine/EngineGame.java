@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -59,7 +60,7 @@ public interface EngineGame {
     void runGameStopping(Set<String> off);
 
     SettingsScreens makeSettingsScreens(Predicate<String> isOn, Function<String, String> nameOf,
-            Consumer<String> sayBad);
+            Consumer<String> sayBad, Consumer<Map<String, byte[]>> addClasses);
 
     DevControls makeDevControls(HotwireSettings settings, Tasks tasks, DevSession.Engine engine,
             UnaryOperator<@Nullable Object> settingsScreen);

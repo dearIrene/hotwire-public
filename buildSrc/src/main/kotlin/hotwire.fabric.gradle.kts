@@ -56,6 +56,13 @@ val modMenuApi = sourceSets.create("modmenuApi") {
     compileClasspath += configurations["compileClasspath"]
 }
 sourceSets["main"].compileClasspath += modMenuApi.output
+tasks.named<Jar>("jar") {
+    from(modMenuApi.output.classesDirs) {
+        include("**/*.class")
+        eachFile { path = "hotwire-modmenu/" + name.removeSuffix(".class") + ".bin" }
+        includeEmptyDirs = false
+    }
+}
 
 val harness = sourceSets.create("harness") {
     val main = sourceSets["main"]

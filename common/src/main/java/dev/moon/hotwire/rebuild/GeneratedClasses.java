@@ -94,10 +94,10 @@ public final class GeneratedClasses {
                 this.onPath = true;
             }
             if (!written.isEmpty()) {
-                LOGGER.info("[Hotwire] Mixin's copy generated {} beside the classes it mixed", written);
+                LOGGER.info("[Hotwire] generated {} for the game's class path", written);
             }
         } catch (IOException e) {
-            LOGGER.error("[Hotwire] the classes Mixin's copy generated could not be written to {}: {}", this.folder,
+            LOGGER.error("[Hotwire] the generated classes could not be written to {}: {}", this.folder,
                     classes.keySet(), e);
         }
     }

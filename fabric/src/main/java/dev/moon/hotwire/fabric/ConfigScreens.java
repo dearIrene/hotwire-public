@@ -1,14 +1,19 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.engine.SettingsScreens;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.update.LiveNames;
+import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -18,6 +23,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import net.fabricmc.loader.api.EntrypointException;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 import net.minecraft.client.gui.screens.Screen;
@@ -51,6 +57,13 @@ final class ConfigScreens implements SettingsScreens {
     private final Function<String, String> names;
     private final Consumer<String> sayBad;
 
+    private final Consumer<Map<String, byte[]>> addClasses;
+    private boolean looked;
+
+    private boolean standsIn;
+
+    private final Map<String, Boolean> keepsToItself = new HashMap<>();
+
     private final Set<String> empty = new HashSet<>();
 
     private final Set<String> unreadable = new HashSet<>();
@@ -59,7 +72,9 @@ final class ConfigScreens implements SettingsScreens {
 
     private final Set<String> seen = new HashSet<>();
 
-    ConfigScreens(Predicate<String> on, Function<String, String> names, Consumer<String> sayBad) {
+    ConfigScreens(Predicate<String> on, Function<String, String> names, Consumer<String> sayBad,
+            Consumer<Map<String, byte[]>> addClasses) {
+        this.addClasses = addClasses;
         this.on = on;
         this.names = names;
         this.sayBad = sayBad;
@@ -124,6 +139,7 @@ final class ConfigScreens implements SettingsScreens {
         Method create;
         Method factoryOf;
         Method provides;
+        this.standInForMenu(game);
         try {
             api = LiveNames.findRunning(MENU_API, game);
             create = LiveNames.findRunning(MENU_FACTORY, game).getMethod("create", Screen.class);
@@ -132,10 +148,7 @@ final class ConfigScreens implements SettingsScreens {
         } catch (ClassNotFoundException | NoSuchMethodException | LinkageError e) {
             return;
         }
-        String menu = Owners.findModOrShipper(api);
-        if (menu != null && !this.on.test(menu)) {
-            return;
-        }
+        boolean unasked = this.standsIn && !FabricLoader.getInstance().isModLoaded("modmenu");
         IdentityHashMap<Object, Answers> read = new IdentityHashMap<>();
         boolean cameNew = this.seen.addAll(FabricLoader.getInstance().getAllMods().stream()
                 .map(mod -> mod.getMetadata().getId()).toList());
@@ -145,7 +158,16 @@ final class ConfigScreens implements SettingsScreens {
             if (!this.on.test(id)) {
                 continue;
             }
-            List<String> runs = menu == null ? List.of(id) : List.of(id, menu);
+            List<String> runs = List.of(id);
+
+            if (unasked && this.keepsToItself.computeIfAbsent(entry.getDefinition(), any -> keepsToItself(entry))) {
+                own.putIfAbsent(id, new SettingsScreen(parent -> {
+                    Object made = startEntry(entry);
+                    Object factory = api.isInstance(made) ? factoryOf.invoke(made) : null;
+                    return factory == null ? null : create.invoke(factory, parent);
+                }, runs));
+                continue;
+            }
             try {
                 Object made = entry.getEntrypoint();
                 if (!api.isInstance(made)) {
@@ -180,6 +202,48 @@ final class ConfigScreens implements SettingsScreens {
             }
         }
         this.answered = read;
+    }
+
+    private void standInForMenu(ClassLoader game) {
+        if (this.looked) {
+            return;
+        }
+        this.looked = true;
+        if (game.getResource(MENU_API.replace('.', '/') + ".class") != null) {
+            return;
+        }
+        try {
+            this.addClasses.accept(ModMenuStandIns.read());
+            this.standsIn = true;
+        } catch (IOException e) {
+            LOGGER.warn("[Hotwire] mods' settings screens cannot be found without Mod Menu", e);
+        }
+    }
+
+    private static boolean keepsToItself(EntrypointContainer<Object> entry) {
+        Path file = entry.getProvider().findPath(entry.getDefinition().replace('.', '/') + ".class").orElse(null);
+        if (file == null) {
+            return false;
+        }
+        try {
+            ClassHeader header = ClassHeader.of(Files.readAllBytes(file));
+            return header.findMethod("getModConfigScreenFactory", "()L" + MENU_FACTORY.replace('.', '/') + ";") != null
+                    && header.findMethod("getProvidedConfigScreenFactories", "()Ljava/util/Map;") == null;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static Object startEntry(EntrypointContainer<Object> entry) throws InvocationTargetException {
+        try {
+            return entry.getEntrypoint();
+        } catch (EntrypointException e) {
+            Throwable cause = e;
+            while (cause.getCause() != null) {
+                cause = cause.getCause();
+            }
+            throw new InvocationTargetException(cause);
+        }
     }
 
     private void addOneConfigScreens(ClassLoader game, Map<String, SettingsScreen> into) {

@@ -35,6 +35,7 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BiConsumer;
@@ -151,8 +152,8 @@ final class EngineGameSide implements EngineGame {
 
     @Override
     public SettingsScreens makeSettingsScreens(Predicate<String> isOn, Function<String, String> nameOf,
-            Consumer<String> sayBad) {
-        return new ConfigScreens(isOn, nameOf, sayBad);
+            Consumer<String> sayBad, Consumer<Map<String, byte[]>> addClasses) {
+        return new ConfigScreens(isOn, nameOf, sayBad, addClasses);
     }
 
     @Override

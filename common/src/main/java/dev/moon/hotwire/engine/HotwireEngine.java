@@ -153,7 +153,11 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         this.hostOffers = new HostOffers(this, installed);
         this.installed = installed;
         this.configScreens = units.makeSettingsScreens(this::isOn, this::nameOfMod,
-                text -> this.showMessage(text, true));
+                text -> this.showMessage(text, true), classes -> {
+                    if (bound instanceof Bound.Ready ready) {
+                        ready.parts().adds().getApplier().getRebuilder().getHooks().onGenerated(classes);
+                    }
+                });
         PlayerMessages.setListed(installed::isTopLevel);
         this.icons = icons;
         this.settings = settings;
