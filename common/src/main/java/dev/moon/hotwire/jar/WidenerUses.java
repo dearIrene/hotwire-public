@@ -68,6 +68,10 @@ public final class WidenerUses {
             };
         }
 
+        public boolean isFixableInUpdate() {
+            return this.isFixable() && this.kind != Kind.OVERRIDE && this.kind != Kind.PARENT_CONSTRUCTOR;
+        }
+
         public String describe() {
             String where = this.inClass.replace('/', '.') + (this.method.isEmpty() ? "" : "." + this.method);
             String what = this.owner.replace('/', '.') + (this.name.isEmpty() ? "" : "." + this.name);

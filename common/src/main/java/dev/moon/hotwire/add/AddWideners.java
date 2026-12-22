@@ -131,7 +131,7 @@ final class AddWideners {
         }
         JarUseReader.JarClasses jar = this.readJar(path);
         for (WidenerUses.Use use : JarUseReader.findUsesOf(jar, loaded, this.engine)) {
-            if (!use.isFixable()) {
+            if (!use.isFixableInUpdate()) {
                 return Optional.of(Lang.get("hotwire.update.widener_loaded", name, use.describe()));
             }
         }

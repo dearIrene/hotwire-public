@@ -28,6 +28,8 @@ public record UpdateContext(ModState state, Set<String> loadedClasses, Map<Strin
         ADDED_THIS_SESSION,
         UPDATED_THIS_SESSION,
 
-        NEVER_SWITCHED
+        NEVER_SWITCHED,
+
+        NOT_LOADED
     }
 }

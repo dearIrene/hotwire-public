@@ -1124,7 +1124,8 @@ public final class ModUpdater {
     UpdatePlan withWidenerChecked(UpdatePlan plan, ModJar read, Path jar) {
         Optional<String> refusal = Optional.empty();
         for (UpdatePlan.UpdateNotice notice : plan.notices()) {
-            if (refusal.isEmpty() && notice instanceof UpdatePlan.UpdateNotice.WidenerOpens) {
+            if (refusal.isEmpty() && (notice instanceof UpdatePlan.UpdateNotice.WidenerOpens
+                    || notice instanceof UpdatePlan.UpdateNotice.ChangedBefore)) {
                 refusal = this.wideners.computeIfAbsent(jar + " widener",
                         any -> this.engine.findWidenerRefusal(read, jar));
             } else if (refusal.isEmpty() && notice instanceof UpdatePlan.UpdateNotice.AccessOpens access) {
@@ -1144,7 +1145,8 @@ public final class ModUpdater {
         Path jar = this.unwrap(picked);
         ModManifest manifest = JarLookup.findManifest(jar);
         Path running = manifest == null ? null : this.engine.findRunningJarOf(manifest.id());
-        if (manifest == null || running == null) {
+        if (manifest == null || running == null
+                || this.engine.getStateOf(manifest.id()) == UpdateContext.ModState.NOT_LOADED) {
             return out;
         }
         try {

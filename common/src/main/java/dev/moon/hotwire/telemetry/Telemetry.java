@@ -164,7 +164,7 @@ public final class Telemetry {
     private static final Map<String, Count> COUNTS = new ConcurrentHashMap<>();
 
     private static final Set<String> CHANGED = ConcurrentHashMap.newKeySet();
-    private static final Set<String> CHANGES = Set.of("add", "off", "on");
+    private static final Set<String> CHANGES = Set.of("add", "off", "on", "update");
 
     private static final Set<String> WATCHED = Set.of("freeze", "halt");
 

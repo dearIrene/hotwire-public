@@ -33,6 +33,8 @@ public final class UpdatePlanner {
             case ADDED_THIS_SESSION -> blockers.add(new UpdateBlocker.AddedThisSession());
             case UPDATED_THIS_SESSION -> blockers.add(new UpdateBlocker.UpdatedEarlierThisSession());
             case NEVER_SWITCHED -> blockers.add(new UpdateBlocker.NeverSwitched());
+
+            case NOT_LOADED -> blockers.add(new UpdateBlocker.NotLoaded());
         }
         if (game.versionOrder().compare(now.version(), was.version()) < 0) {
             blockers.add(new UpdateBlocker.Downgrade(was.version(), now.version()));

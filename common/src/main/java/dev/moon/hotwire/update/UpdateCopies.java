@@ -380,8 +380,10 @@ public final class UpdateCopies {
     }
 
     private boolean isSureToWait(Set<String> group, Map<String, Path> given) {
+        Set<String> on = this.engine.on();
         return (this.isOverCap(group) && !Flags.ASK_OVER_CAP) || group.stream()
-                .anyMatch(id -> !ModPolicy.isSwitchable(id) && this.findJarOf(id, given) != null);
+                .anyMatch(id -> (!ModPolicy.isSwitchable(id) || !on.contains(id))
+                        && this.findJarOf(id, given) != null);
     }
 
     public @Nullable String findRestartRefusal(Set<String> group, Map<String, Path> given) {
@@ -397,6 +399,7 @@ public final class UpdateCopies {
 
     public @Nullable String findRefusalUnderCap(Set<String> group, Map<String, Path> given) {
         this.chooseFor(group, given);
+        Set<String> on = this.engine.on();
         Map<String, ModManifest> manifests = new LinkedHashMap<>();
         Map<String, String> coming = new HashMap<>();
         for (String id : group) {
@@ -411,6 +414,10 @@ public final class UpdateCopies {
             }
             if (!ModPolicy.isSwitchable(id)) {
                 return id + " stays on";
+            }
+
+            if (!on.contains(id)) {
+                return id + " is off";
             }
             if (!manifest.id().equals(id)) {
                 return id + " changed its id to " + manifest.id();

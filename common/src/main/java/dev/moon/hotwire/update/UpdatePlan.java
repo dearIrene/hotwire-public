@@ -121,6 +121,7 @@ public record UpdatePlan(String modId, String runningVersion, String incomingVer
                 case DependencyQueued q -> UpdateTier.NEXT_START;
                 case IdChanged i -> UpdateTier.NEXT_START;
                 case ModIsOff o -> UpdateTier.NEXT_START;
+                case NotLoaded o -> UpdateTier.NEXT_START;
                 case AddedThisSession t -> UpdateTier.NEXT_START;
                 case UpdatedEarlierThisSession w -> UpdateTier.NEXT_START;
                 case NeverSwitched n -> UpdateTier.NEXT_START;
@@ -184,6 +185,9 @@ public record UpdatePlan(String modId, String runningVersion, String incomingVer
         }
 
         record ModIsOff() implements UpdateBlocker {
+        }
+
+        record NotLoaded() implements UpdateBlocker {
         }
 
         record AddedThisSession() implements UpdateBlocker {

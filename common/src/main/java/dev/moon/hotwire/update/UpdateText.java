@@ -179,6 +179,7 @@ public final class UpdateText {
             case UpdateBlocker.IdChanged changed -> say.apply("hotwire.update.new_id",
                     new Object[] {changed.from(), changed.to()});
             case UpdateBlocker.ModIsOff off -> say.apply("hotwire.update.blocker.off", new Object[0]);
+            case UpdateBlocker.NotLoaded off -> say.apply("hotwire.update.blocker.off", new Object[0]);
             case UpdateBlocker.AddedThisSession added -> say.apply("hotwire.update.blocker.added", new Object[0]);
             case UpdateBlocker.UpdatedEarlierThisSession updated -> say.apply("hotwire.update.blocker.updated",
                     new Object[0]);

@@ -1,5 +1,6 @@
 package dev.moon.hotwire.update;
 
+import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.engine.CloseGuard;
@@ -28,6 +29,7 @@ import dev.moon.hotwire.switching.ServerRules;
 import dev.moon.hotwire.switching.SwitchApplier;
 import dev.moon.hotwire.switching.SwitchHistory;
 import dev.moon.hotwire.switching.SwitchTimes;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.IconSource;
 import dev.moon.hotwire.update.UpdatePlan.UpdateTier;
@@ -213,8 +215,22 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
             this.reports.onEnded();
         }
         endJournal(journal, result, method);
-        this.reports.onUpdated(result, (System.nanoTime() - start) / 1_000_000);
+        long millis = (System.nanoTime() - start) / 1_000_000;
+        this.reports.onUpdated(result, millis);
+        tellUpdated(List.of(result), millis);
         return result;
+    }
+
+    private static void tellUpdated(List<ModUpdater.Result> results, long millis) {
+        List<String> ids = new ArrayList<>();
+        for (ModUpdater.Result result : results) {
+            if (result instanceof ModUpdater.Result.Updated updated) {
+                ids.add(updated.id());
+            }
+        }
+        if (!ids.isEmpty()) {
+            Telemetry.did("update", ids, "Updated", millis);
+        }
     }
 
     private List<ModUpdater.Result> restartThoseWaiting(List<Path> jars, List<ModUpdater.Result> results) {
@@ -647,6 +663,7 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
                                 .collect(Collectors.joining(", ")));
         long millis = (System.nanoTime() - start) / 1_000_000;
         results.forEach(result -> this.reports.onUpdated(result, millis));
+        tellUpdated(results, millis);
         return results;
     }
 
@@ -744,6 +761,10 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
 
     @Override
     public UpdateContext.ModState getStateOf(String id) {
+        if (LoadedMods.findVersion(id) == null && !LoaderModList.isHidden(id)) {
+            return UpdateContext.ModState.NOT_LOADED;
+        }
+
         if (!ModPolicy.isUpdatedLive(id) || ServerRules.names(id)) {
             return UpdateContext.ModState.NEVER_SWITCHED;
         }
