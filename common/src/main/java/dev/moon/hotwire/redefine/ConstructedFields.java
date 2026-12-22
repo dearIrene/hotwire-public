@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -181,6 +182,19 @@ public final class ConstructedFields {
             }
         }
         return Collections.unmodifiableSet(set);
+    }
+
+    public static List<String> findStoreOrder(byte[] classBytes) {
+        ClassNode node = read(classBytes);
+        Map<String, MethodNode> methods = new HashMap<>();
+        node.methods.forEach(method -> methods.put(method.name + method.desc, method));
+        Map<String, Boolean> stored = new LinkedHashMap<>();
+        for (MethodNode constructor : node.methods) {
+            if (constructor.name.equals("<init>")) {
+                collectLastStores(node.name, constructor, methods, new HashSet<>(), stored);
+            }
+        }
+        return List.copyOf(stored.keySet());
     }
 
     private static @Nullable String findOwnCall(AbstractInsnNode insn, String owner) {

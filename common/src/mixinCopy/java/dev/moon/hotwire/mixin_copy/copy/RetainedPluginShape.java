@@ -27,6 +27,7 @@ public final class RetainedPluginShape implements IMixinConfigPlugin {
     private List<String> unlisted = List.of();
     private boolean afresh;
     private Set<String> kept = Set.of();
+    private Set<String> declined = Set.of();
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -56,6 +57,7 @@ public final class RetainedPluginShape implements IMixinConfigPlugin {
         String name = named.group(1);
         this.afresh = text.contains("\"" + AFRESH + "\"");
         this.kept = Set.copyOf(readList(text, KEPT));
+        this.declined = Set.copyOf(readList(text, LivePluginShape.DECLINED));
         this.plugin = PluginStarts.find(own);
         if (this.plugin != null) {
             return;
@@ -72,7 +74,7 @@ public final class RetainedPluginShape implements IMixinConfigPlugin {
         this.plugin.onLoad(mixinPackage);
     }
 
-    private static List<String> readList(String text, String key) {
+    static List<String> readList(String text, String key) {
         Matcher list = Pattern.compile("\"" + key + "\"\\s*:\\s*\\[([^\\]]*)\\]").matcher(text);
         List<String> names = new ArrayList<>();
         if (list.find()) {
@@ -96,6 +98,9 @@ public final class RetainedPluginShape implements IMixinConfigPlugin {
                     findOwnName(mixinClassName)) || this.kept.contains(mixinClassName);
             CopyMixinService.recordAnswer(targetClassName, mixinClassName, answer);
             return answer;
+        }
+        if (this.declined.contains(mixinClassName + ' ' + targetClassName)) {
+            return false;
         }
         return this.applied.contains(mixinClassName)
                 || (this.plugin != null && this.plugin.shouldApplyMixin(targetClassName, findOwnName(mixinClassName)));

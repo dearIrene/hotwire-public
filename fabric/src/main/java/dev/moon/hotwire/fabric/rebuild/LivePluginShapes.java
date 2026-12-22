@@ -5,19 +5,28 @@ import dev.moon.hotwire.jvm.PrivateField;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.Owners;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.AnnotationNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+import org.spongepowered.asm.util.Annotations;
 
 public final class LivePluginShapes {
     private static final Logger LOGGER = LoggerFactory.getLogger(LivePluginShapes.class);
+
+    private static final Map<String, Boolean> ANSWERED = new ConcurrentHashMap<>();
     private static volatile @Nullable MixinInternals mixin;
 
     static void bind(MixinInternals internals) {
@@ -29,7 +38,7 @@ public final class LivePluginShapes {
         return (found != null && found.getPlugin() != null) || LivePlugins.findPlugin(config) != null;
     }
 
-    public @Nullable Boolean ask(String config, String target, String mixin) {
+    public static @Nullable Boolean ask(String config, String target, String mixin) {
         IMixinConfig found = findConfig(config);
         Object plugin = found != null && found.getPlugin() != null ? found.getPlugin() : LivePlugins.findPlugin(config);
         if (!(plugin instanceof IMixinConfigPlugin live)) {
@@ -37,7 +46,7 @@ public final class LivePluginShapes {
         }
 
         String question = config + ' ' + target + ' ' + mixin;
-        Boolean known = this.answered.get(question);
+        Boolean known = ANSWERED.get(question);
         if (known != null) {
             return known;
         }
@@ -47,14 +56,12 @@ public final class LivePluginShapes {
         }
         try {
             Boolean answer = live.shouldApplyMixin(target, mixin);
-            this.answered.put(question, answer);
+            ANSWERED.put(question, answer);
             return answer;
         } catch (RuntimeException | LinkageError e) {
             return null;
         }
     }
-
-    private final Map<String, Boolean> answered = new ConcurrentHashMap<>();
 
     public void rememberAnswers(Collection<String> mods) {
         for (Object config : findConfigs()) {
@@ -65,19 +72,34 @@ public final class LivePluginShapes {
                     && !Tripwire.isOfOffMod(plugin.getClass()) && mods.contains(owner)) {
                 for (Object listed : PrivateField.of(config.getClass(), "mixins").get(config, List.class)) {
                     if (listed instanceof IMixinInfo info) {
-                        info.getTargetClasses().forEach(target -> this.remember(live.getName(), plugin,
-                                target.replace('/', '.'), info.getClassName()));
+                        findAims(info).forEach(target -> remember(live.getName(), plugin, target,
+                                info.getClassName()));
                     }
                 }
             }
         }
     }
 
-    private void remember(String config, IMixinConfigPlugin plugin, String target, String mixin) {
+    private static Set<String> findAims(IMixinInfo info) {
+        Set<String> aims = new HashSet<>();
+        info.getTargetClasses().forEach(target -> aims.add(target.replace('/', '.')));
+        AnnotationNode named = Annotations.getInvisible(info.getClassNode(ClassReader.SKIP_CODE), Mixin.class);
+        List<Type> types = named == null ? null : Annotations.getValue(named, "value");
+        if (types != null) {
+            types.forEach(type -> aims.add(type.getClassName()));
+        }
+        List<String> names = named == null ? null : Annotations.getValue(named, "targets");
+        if (names != null) {
+            names.forEach(name -> aims.add(name.replace('/', '.')));
+        }
+        return aims;
+    }
+
+    private static void remember(String config, IMixinConfigPlugin plugin, String target, String mixin) {
         String question = config + ' ' + target + ' ' + mixin;
-        if (!this.answered.containsKey(question)) {
+        if (!ANSWERED.containsKey(question)) {
             try {
-                this.answered.put(question, plugin.shouldApplyMixin(target, mixin));
+                ANSWERED.put(question, plugin.shouldApplyMixin(target, mixin));
             } catch (RuntimeException | LinkageError e) {
                 LOGGER.debug("[Hotwire] {} gave no answer for {}: {}", config, mixin, e.toString());
             }

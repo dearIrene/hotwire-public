@@ -10,6 +10,8 @@ import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.jvm.PrivateField;
 import dev.moon.hotwire.rebuild.KnotInternals;
 import dev.moon.hotwire.rebuild.PreMixinReads;
+import dev.moon.hotwire.redefine.ConstructedFields;
+import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.switching.SwitchApplier;
@@ -19,7 +21,9 @@ import java.lang.ref.SoftReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,6 +52,8 @@ import org.spongepowered.asm.service.MixinService;
 
 public final class GameClasses implements SwitchApplier.Game {
     private static final Logger LOGGER = LoggerFactory.getLogger(GameClasses.class);
+
+    private static volatile @Nullable List<String> makingOrder;
 
     private final Map<String, byte[]> updatedConfigs = new ConcurrentHashMap<>();
     private final KnotInternals knot;
@@ -81,6 +87,11 @@ public final class GameClasses implements SwitchApplier.Game {
     @Override
     public boolean hasLivePlugin(String config) {
         return LivePluginShapes.has(config);
+    }
+
+    @Override
+    public @Nullable Boolean askPlugin(String config, String target, String mixin) {
+        return LivePluginShapes.ask(config, target, mixin);
     }
 
     @Override
@@ -452,12 +463,46 @@ public final class GameClasses implements SwitchApplier.Game {
         List<Object> found = new ArrayList<>(List.of(client));
         found.addAll(Fields.findBelow(client, LONG_LIVED_DEPTH,
                 type -> GameNames.isGame(type.getName()) && !isWorldRoot(type)));
+        sortAsMade(client, found);
 
         ClientPacketListener connection = client.getConnection();
         if (connection != null) {
             found.add(connection);
         }
         return found;
+    }
+
+    private static void sortAsMade(Minecraft client, List<Object> found) {
+        List<String> order = getMakingOrder();
+        IdentityHashMap<Object, Integer> places = new IdentityHashMap<>();
+        places.put(client, -1);
+        for (FieldSlots.Slot slot : Fields.getDeclared(Minecraft.class)) {
+            int place = slot.isStatic() ? -1 : order.indexOf(slot.getName());
+            try {
+                Object held = place < 0 ? null : slot.get(client);
+                if (held != null) {
+                    places.putIfAbsent(held, place);
+                }
+            } catch (IllegalAccessException e) {
+                LOGGER.debug("[Hotwire] {} could not be read for its place", slot.getName(), e);
+            }
+        }
+        found.sort(Comparator.comparingInt(object -> places.getOrDefault(object, Integer.MAX_VALUE)));
+    }
+
+    private static List<String> getMakingOrder() {
+        List<String> order = makingOrder;
+        if (order == null) {
+            try (InputStream file = Minecraft.class.getResourceAsStream(
+                    "/" + Minecraft.class.getName().replace('.', '/') + ".class")) {
+                order = file == null ? List.of() : ConstructedFields.findStoreOrder(file.readAllBytes());
+            } catch (IOException e) {
+                LOGGER.debug("[Hotwire] the game's class could not be read for the order it makes things in", e);
+                order = List.of();
+            }
+            makingOrder = order;
+        }
+        return order;
     }
 
     public static List<Object> findHeldByPlayer() {

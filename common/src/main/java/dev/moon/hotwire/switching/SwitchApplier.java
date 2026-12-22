@@ -134,6 +134,10 @@ public final class SwitchApplier {
             return false;
         }
 
+        default @Nullable Boolean askPlugin(String config, String target, String mixin) {
+            return null;
+        }
+
         default @Nullable Set<String> findPluginAnswers(String config) {
             return null;
         }

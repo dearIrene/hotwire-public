@@ -31,6 +31,9 @@ public final class ConfigTrim {
 
     private static final String KEPT = "hotwireKept";
 
+    private static final String DECLINED = "hotwireDeclined";
+    private static final String DECIDES = "hotwireDecides";
+
     private ConfigTrim() {
     }
 
@@ -60,6 +63,18 @@ public final class ConfigTrim {
 
     public static byte[] keep(byte[] json, Set<String> mixins) {
         return mixins.isEmpty() ? json : nameMixins(json, KEPT, mixins);
+    }
+
+    public static byte[] decline(byte[] json, Set<String> pairs) {
+        if (pairs.isEmpty()) {
+            return json;
+        }
+        JsonObject root = JsonParser.parseString(new String(json, StandardCharsets.UTF_8)).getAsJsonObject();
+        if (!isName(root.get("plugin"))) {
+            root.addProperty("plugin", LIVE_PLUGIN);
+            root.addProperty(DECIDES, true);
+        }
+        return nameMixins(root.toString().getBytes(StandardCharsets.UTF_8), DECLINED, pairs);
     }
 
     private static byte[] nameMixins(byte[] json, String key, Set<String> mixins) {

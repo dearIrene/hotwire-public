@@ -216,9 +216,13 @@ final class LaunchDecisions {
             String owner = this.ownerOfConfig.get(config);
             boolean ownerOff = owner != null && !on.test(owner);
             try {
-                trimmed.put(config, this.nameAsked(ConfigTrim.repeatDecisions(bytes, this.game.getSide(), choose,
-                        decided, elsewhere, name -> !ownerOff && this.isPluginRetained(name, bytes, own, decided,
-                                elsewhere, asked, live), name -> live), plugin, on));
+                byte[] repeats = ConfigTrim.repeatDecisions(bytes, this.game.getSide(), choose, decided, elsewhere,
+                        name -> !ownerOff && this.isPluginRetained(name, bytes, own, decided, elsewhere, asked, live),
+                        name -> live);
+                if (plugin != null) {
+                    repeats = ConfigTrim.decline(repeats, this.findDeclined(config, repeats, own, refmap));
+                }
+                trimmed.put(config, this.nameAsked(repeats, plugin, on));
                 repeated++;
                 if (map != null) {
                     trimmed.put(refmapName, map);
@@ -233,6 +237,30 @@ final class LaunchDecisions {
                 + " elsewhere, named by those, come along", appliedByClass.size(), applied.size(), repeated,
                 answered, names.size() - repeated, this.choice.takeElsewhere());
         return new Result(names, trimmed, Set.copyOf(asked));
+    }
+
+    private Set<String> findDeclined(String config, byte[] repeats, Set<String> own, Refmap refmap) {
+        Set<String> declined = new HashSet<>();
+        for (String mixin : ConfigTrim.readListed(repeats, this.game.getSide())) {
+            Set<String> targets = own.contains(mixin) ? this.choice.findTargets(mixin, refmap) : Set.of();
+            if (targets.size() < 2) {
+                continue;
+            }
+            Set<String> no = new HashSet<>();
+            boolean yes = false;
+            for (String target : targets) {
+                String named = target.replace('/', '.');
+                Boolean answer = this.game.askPlugin(config, named, mixin);
+                yes |= Boolean.TRUE.equals(answer);
+                if (Boolean.FALSE.equals(answer)) {
+                    no.add(mixin + ' ' + named);
+                }
+            }
+            if (yes) {
+                declined.addAll(no);
+            }
+        }
+        return declined;
     }
 
     void addStarts(Map<String, byte[]> into, Predicate<String> on) {

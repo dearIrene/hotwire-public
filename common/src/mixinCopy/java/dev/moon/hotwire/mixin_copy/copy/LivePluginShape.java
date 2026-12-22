@@ -1,5 +1,6 @@
 package dev.moon.hotwire.mixin_copy.copy;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -8,12 +9,19 @@ import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 public final class LivePluginShape implements IMixinConfigPlugin {
+    static final String DECLINED = "hotwireDeclined";
+    private static final String DECIDES = "hotwireDecides";
     private @Nullable Object live;
+    private Set<String> declined = Set.of();
 
     @Override
     public void onLoad(String mixinPackage) {
         String own = CopyMixinService.takeShapeConfig();
-        this.live = CopyMixinService.findLivePlugin(own != null ? own : mixinPackage);
+        byte[] config = own != null ? CopyMixinService.findConfig(own) : CopyMixinService.findConfigOf(mixinPackage);
+        String text = config == null ? "" : new String(config, StandardCharsets.UTF_8);
+        this.declined = Set.copyOf(RetainedPluginShape.readList(text, DECLINED));
+        this.live = text.contains("\"" + DECIDES + "\"") ? null
+                : CopyMixinService.findLivePlugin(own != null ? own : mixinPackage);
     }
 
     @Override
@@ -23,7 +31,7 @@ public final class LivePluginShape implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        return true;
+        return !this.declined.contains(mixinClassName + ' ' + targetClassName);
     }
 
     @Override

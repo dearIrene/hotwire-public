@@ -117,6 +117,11 @@ final class MixinChoice {
         return chosen;
     }
 
+    Set<String> findTargets(String mixin, Refmap refmap) {
+        MixinClassInfo read = this.findMixinInfo(mixin);
+        return read == null ? Set.of() : read.getTargets(mixin.replace('.', '/'), refmap);
+    }
+
     private Set<String> findNamed(String mixin) {
         long now = this.version.getAsLong();
         Known<Set<String>> known = this.named.get(mixin);

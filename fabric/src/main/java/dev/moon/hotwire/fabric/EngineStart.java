@@ -221,7 +221,7 @@ final class EngineStart {
         long limit = (long) CacheLimit.read(CacheLimit.findCacheFolder()) << 20;
         LivePluginShapes shapes = new LivePluginShapes();
         CachedMixes mixes = applier.getRebuilder().getCache();
-        mixes.cacheIn(CacheStore.open(CacheLimit.findCacheFolder().resolve("mixed"), "mixed", limit), shapes::ask);
+        mixes.cacheIn(CacheStore.open(CacheLimit.findCacheFolder().resolve("mixed"), "mixed", limit), LivePluginShapes::ask);
         CacheLimit.fitLater(CacheLimit.findCacheFolder(), limit, cap -> {
             mixes.setLimitBytes(cap);
             mixes.trim();
