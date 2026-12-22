@@ -1,14 +1,23 @@
 package dev.moon.hotwire.fabric.version;
 
 import net.minecraft.client.Minecraft;
+//? if >=26.3 {
+import com.mojang.renderpearl.api.GpuFormat;
+//?} else if >=26.2 {
+/*import com.mojang.blaze3d.GpuFormat;
+*///?}
 //? if >=26.2 {
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.moon.hotwire.fabric.mixin.core.blaze3d.systems.CommandEncoderAccessor;
 import dev.moon.hotwire.fabric.mixin.core.client.gui.render.GuiRendererAccessor;
 import dev.moon.hotwire.fabric.mixin.core.client.renderer.StagedVertexBufferAccessor;
+import java.util.Objects;
 import net.minecraft.client.renderer.StagedVertexBuffer;
+import org.joml.Vector4f;
 //?} else if >=26.1 {
 /*import com.mojang.blaze3d.systems.RenderSystem;
 import dev.moon.hotwire.fabric.mixin.core.blaze3d.opengl.GlCommandEncoderAccessor;
@@ -24,7 +33,11 @@ public final class Frames {
 
     public static void endOnSurface(Minecraft game) {
         //? if >=26.2 {
-        GpuTextureView view = game.gameRenderer.mainRenderTarget().getColorTextureView();
+        RenderTarget drawn = game.gameRenderer.mainRenderTarget();
+
+        RenderTarget blank = drawn.getColorTextureView() == null && game.windowSurface().isAcquired() ? makeBlank()
+                : null;
+        GpuTextureView view = (blank == null ? drawn : blank).getColorTextureView();
         if (game.windowSurface().isAcquired() && view != null) {
             try {
                 game.windowSurface().blitFromTexture(RenderSystem.getDevice().createCommandEncoder(), view);
@@ -41,9 +54,25 @@ public final class Frames {
             if (game.windowSurface().isAcquired()) {
                 game.windowSurface().present();
             }
+            if (blank != null) {
+                blank.destroyBuffers();
+            }
         }
         //?}
     }
+
+    //? if >=26.2 {
+    private static RenderTarget makeBlank() {
+        //? if >=26.3 {
+        RenderTarget blank = new TextureTarget("Hotwire blank", 1, 1, GpuFormat.RGBA8_UNORM, null);
+        //?} else {
+        /*RenderTarget blank = new TextureTarget("Hotwire blank", 1, 1, false, GpuFormat.RGBA8_UNORM);
+        *///?}
+        RenderSystem.getDevice().createCommandEncoder().clearColorTexture(
+                Objects.requireNonNull(blank.getColorTexture()), new Vector4f(0, 0, 0, 1));
+        return blank;
+    }
+    //?}
 
     public static void resetStaged(Minecraft game) {
         //? if >=26.2 {
