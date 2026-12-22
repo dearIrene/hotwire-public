@@ -16,7 +16,7 @@ public final class LocalRefs {
 
     public static void prepare() {
         try {
-            Method make = Class.forName(LaunchedExtras.findActivePackage() + GENERATOR).getMethod("getForType",
+            Method make = LaunchedExtras.findClass(LaunchedExtras.findActive(), GENERATOR).getMethod("getForType",
                     Type.class);
             for (Type type : List.of(Type.BOOLEAN_TYPE, Type.BYTE_TYPE, Type.CHAR_TYPE, Type.SHORT_TYPE, Type.INT_TYPE,
                     Type.LONG_TYPE, Type.FLOAT_TYPE, Type.DOUBLE_TYPE, Type.getType(Object.class))) {

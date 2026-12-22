@@ -60,14 +60,20 @@ public final class LaunchedExtras {
         return found == null ? STANDARD : found;
     }
 
+    static Class<?> findClass(@Nullable Object active, String name) throws ClassNotFoundException {
+        String pack = active == null ? null : packageOf(active.getClass().getName());
+        ClassLoader loader = active == null ? null : active.getClass().getClassLoader();
+        return Class.forName((pack == null ? STANDARD : pack) + name, true,
+                loader == null ? LaunchedExtras.class.getClassLoader() : loader);
+    }
+
     public static boolean isNewerThanRunning(String asked) {
         Object active = findActive();
         if (active == null) {
             return false;
         }
         try {
-            Class<?> versions = Class.forName(findActivePackage() + "service.MixinExtrasVersion", false,
-                    active.getClass().getClassLoader());
+            Class<?> versions = findClass(active, "service.MixinExtrasVersion");
             return compareVersions(asked, String.valueOf(versions.getField("LATEST").get(null))) > 0;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             return false;
