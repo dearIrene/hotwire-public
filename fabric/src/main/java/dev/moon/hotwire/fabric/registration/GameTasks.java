@@ -20,6 +20,7 @@ import java.util.Queue;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.util.thread.BlockableEventLoop;
 import org.jspecify.annotations.Nullable;
@@ -70,7 +71,7 @@ public final class GameTasks {
         if (!this.isAnyOff) {
             return false;
         }
-        Runnable task = unwrap(queued);
+        Runnable task = unwrap(loop, queued);
         String mod = this.findOwnerOf(task, findDepthFor(loop));
         if (mod == null || !this.modsOff.contains(mod)) {
             if (LOGGER.isDebugEnabled() && this.said.add(task.getClass())) {
@@ -162,15 +163,16 @@ public final class GameTasks {
         return mod;
     }
 
-    private static Runnable unwrap(Runnable queued) {
-        return queued instanceof TickTask tick ? ((TickTaskAccessor) tick).hotwire$getRunnable() : queued;
+    private static Runnable unwrap(BlockableEventLoop<?> loop, Runnable queued) {
+        return loop instanceof MinecraftServer && queued instanceof TickTask tick
+                ? ((TickTaskAccessor) tick).hotwire$getRunnable() : queued;
     }
 
     private void drain(Collection<String> mods) {
         for (BlockableEventLoop<?> loop : findLoops()) {
             Queue<Runnable> pending = ((BlockableEventLoopAccessor) loop).hotwire$getPending();
             for (Runnable queued : List.copyOf(pending)) {
-                Runnable task = unwrap(queued);
+                Runnable task = unwrap(loop, queued);
                 String mod = this.findOwnerOf(task, findDepthFor(loop));
                 if (mod != null && mods.contains(mod) && pending.remove(queued)) {
                     GameRegistrations.getJournal().addTake(mod, new Removal(loop, task));
