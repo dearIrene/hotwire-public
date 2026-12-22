@@ -286,6 +286,7 @@ final class StoreScreens {
         }, made.getIcons(), made.getLoader(), made.getGameVersion());
     }
 
+    @SuppressWarnings("FutureReturnValueIgnored")
     private void queueFromStore(ModStore made, String projectId, String versionId, String title) {
         if (this.isShowingPacks(made)) {
             this.fetchPack(made, projectId, versionId, title);
@@ -296,13 +297,16 @@ final class StoreScreens {
         }
         made.fetch(projectId, versionId, title, (fetched, projects) -> {
             this.fetching.remove(projectId);
-            this.jars.queueForNextStart(fetched, projects, this.engine::getPendingChanges);
+
+            this.engine.tasks.submit("queue " + projectId, () -> this.jars.prepareForNextStart(fetched),
+                    staged -> this.jars.tellQueued(fetched, projects, staged, this.engine::getPendingChanges));
         }, failure -> {
             this.fetching.remove(projectId);
             this.engine.showMessage(failure, true);
         });
     }
 
+    @SuppressWarnings("FutureReturnValueIgnored")
     private void saveFromStore(ModStore made, String projectId, String versionId, String title) {
         if (!this.fetching.add(projectId)) {
             return;
@@ -310,25 +314,35 @@ final class StoreScreens {
         made.fetch(projectId, versionId, title, (fetched, projects) -> {
             this.fetching.remove(projectId);
             Path folder = StoreApi.findDownloads();
-            try {
-                Files.createDirectories(folder);
-
-                for (Path jar : fetched) {
-                    Path named = folder.resolve(jar.getFileName());
-                    if (Files.exists(named) && Files.mismatch(named, jar) >= 0) {
-                        named = StoreApi.findFree(named);
-                    }
-                    Files.copy(jar, named, StandardCopyOption.REPLACE_EXISTING);
+            this.engine.tasks.submit("save " + projectId, () -> saveInto(folder, fetched), failure -> {
+                if (failure.isEmpty()) {
+                    this.engine.showMessage(Lang.get("hotwire.store.saved", title, folder), false);
+                    Games.getNow().openFolder(folder);
+                } else {
+                    this.engine.showMessage(Lang.get("hotwire.store.download_failed", title, failure), true);
                 }
-                this.engine.showMessage(Lang.get("hotwire.store.saved", title, folder), false);
-                Games.getNow().openFolder(folder);
-            } catch (IOException e) {
-                this.engine.showMessage(Lang.get("hotwire.store.download_failed", title, e.getMessage()), true);
-            }
+            });
         }, failure -> {
             this.fetching.remove(projectId);
             this.engine.showMessage(failure, true);
         });
+    }
+
+    private static String saveInto(Path folder, List<Path> jars) {
+        try {
+            Files.createDirectories(folder);
+
+            for (Path jar : jars) {
+                Path named = folder.resolve(jar.getFileName());
+                if (Files.exists(named) && Files.mismatch(named, jar) >= 0) {
+                    named = StoreApi.findFree(named);
+                }
+                Files.copy(jar, named, StandardCopyOption.REPLACE_EXISTING);
+            }
+            return "";
+        } catch (IOException e) {
+            return e.toString();
+        }
     }
 
     private boolean isShowingPacks(ModStore made) {

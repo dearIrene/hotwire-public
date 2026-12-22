@@ -289,11 +289,6 @@ public final class StoreJars {
         }
     }
 
-    public List<ModAdder.Result> queueForNextStart(List<Path> jars, List<String> projects,
-            Supplier<List<PendingChange>> pending) {
-        return this.tellQueued(jars, projects, this.prepareForNextStart(jars), pending);
-    }
-
     List<ModAdder.Result> prepareForNextStart(List<Path> jars) {
         List<ModAdder.Result> results = new ArrayList<>();
         for (Path jar : jars) {
