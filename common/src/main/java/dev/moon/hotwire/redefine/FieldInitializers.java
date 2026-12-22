@@ -386,9 +386,10 @@ final class FieldInitializers {
                 statements.addAll(earlier);
             }
             statements.add(new AbstractInsnNode[] {from, store});
-            if (from.getOpcode() == Opcodes.NEW) {
-                List<AbstractInsnNode[]> acts = findActsOn(store, at, local, instance, owner, added, setUp, depth,
-                        given, targets);
+            boolean isMadeHere = from.getOpcode() == Opcodes.NEW || isArrayMade(store.getPrevious());
+            if (isMadeHere || store.getOpcode() == Opcodes.ASTORE) {
+                List<AbstractInsnNode[]> acts = findActsOn(store, at, local, isMadeHere, instance, owner, added, setUp,
+                        depth, given, targets);
                 if (acts == null) {
                     return null;
                 }
@@ -409,14 +410,19 @@ final class FieldInitializers {
         return ordered;
     }
 
+    private static boolean isArrayMade(@Nullable AbstractInsnNode insn) {
+        return insn != null && (insn.getOpcode() == Opcodes.ANEWARRAY || insn.getOpcode() == Opcodes.NEWARRAY
+                || insn.getOpcode() == Opcodes.MULTIANEWARRAY);
+    }
+
     private static @Nullable List<AbstractInsnNode[]> findActsOn(AbstractInsnNode store, AbstractInsnNode at,
-            int local, boolean instance, String owner, Set<String> added, @Nullable AbstractInsnNode setUp, int depth,
-            Set<Integer> given, Set<LabelNode> targets) {
+            int local, boolean isMadeHere, boolean instance, String owner, Set<String> added,
+            @Nullable AbstractInsnNode setUp, int depth, Set<Integer> given, Set<LabelNode> targets) {
         List<AbstractInsnNode[]> acts = new ArrayList<>();
         for (AbstractInsnNode from = store.getNext(); from != null && from != at; from = from.getNext()) {
             AbstractInsnNode end = from instanceof VarInsnNode load && load.getOpcode() == Opcodes.ALOAD
                     && load.var == local ? findCallOn(from, at, instance, owner, added, targets) : null;
-            if (end == null) {
+            if (end == null || (!isMadeHere && !isOpening(end))) {
                 continue;
             }
             Set<Integer> more = new HashSet<>(readFirst(from, end.getNext(), instance));
@@ -436,6 +442,11 @@ final class FieldInitializers {
         return acts;
     }
 
+    private static boolean isOpening(AbstractInsnNode insn) {
+        return insn instanceof MethodInsnNode call && call.name.equals("setAccessible")
+                && call.owner.startsWith("java/lang/reflect/");
+    }
+
     private static @Nullable AbstractInsnNode findCallOn(AbstractInsnNode load, AbstractInsnNode at, boolean instance,
             String owner, Set<String> added, Set<LabelNode> targets) {
         int height = 0;
@@ -453,7 +464,8 @@ final class FieldInitializers {
                 boolean dropped = insn.getOpcode() == Opcodes.POP || insn.getOpcode() == Opcodes.POP2;
                 AbstractInsnNode call = dropped ? last : insn;
                 return call != null && (call.getOpcode() == Opcodes.INVOKEVIRTUAL
-                        || call.getOpcode() == Opcodes.INVOKEINTERFACE) ? insn : null;
+                        || call.getOpcode() == Opcodes.INVOKEINTERFACE || (call.getOpcode() >= Opcodes.IASTORE
+                        && call.getOpcode() <= Opcodes.SASTORE)) ? insn : null;
             }
             last = insn;
         }
