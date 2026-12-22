@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.screen;
 
+import dev.moon.hotwire.fabric.registration.WorldContent;
 import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.jvm.ReleasePart;
 import java.io.IOException;
@@ -21,7 +22,8 @@ public final class ScreenPreloader {
     private static final Logger LOGGER = LoggerFactory.getLogger(ScreenPreloader.class);
     private static final long DELAY_SECONDS = 15;
 
-    private static final List<String> FOLDERS = List.of("dev/moon/hotwire/ui", "dev/moon/hotwire/fabric/screen");
+    private static final List<String> FOLDERS = List.of("dev/moon/hotwire/ui", "dev/moon/hotwire/fabric/screen",
+            "dev/moon/hotwire/store", "dev/moon/hotwire/modrinth", "dev/moon/hotwire/fabric/store");
     private static final String LEFT_OUT = "dev/moon/hotwire/ui/dev/";
 
     private ScreenPreloader() {
@@ -36,8 +38,12 @@ public final class ScreenPreloader {
                 int loaded = load();
                 LOGGER.info("[Hotwire] the screen's {} classes were loaded ahead in {} ms", loaded,
                         (System.nanoTime() - began) / 1_000_000);
+
+                WorldContent.findNoted(List.of());
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+            } catch (RuntimeException e) {
+                LOGGER.info("[Hotwire] the registries could not be read ahead: {}", e.toString());
             }
         });
     }
