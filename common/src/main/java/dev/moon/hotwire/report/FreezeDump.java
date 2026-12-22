@@ -559,7 +559,7 @@ public final class FreezeDump {
         }
         long fileMillis = (System.nanoTime() - written) / 1_000_000;
 
-        Telemetry.setStuck(stuck);
+        Telemetry.setStuck(hotwires ? stuck : null);
 
         String gui = where.contains("GuiRenderState") ? guiCensus.get() : "";
         if (noted) {
