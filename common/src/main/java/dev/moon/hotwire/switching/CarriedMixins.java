@@ -75,7 +75,8 @@ public final class CarriedMixins {
                 found.add(type + " <- " + mixin + SAVES_WHILE_OFF);
             } else if (ofOff) {
                 ofOffMods[0]++;
-            } else if (askedAgain.test(mixin) && isSelfContained(this.game, mixin)) {
+            } else if (askedAgain.test(mixin)
+                    && (isSelfContained(this.game, mixin) || this.isBornWithInterfaces(type, mixin))) {
                 LOGGER.info("[Hotwire] {} drops {}, which its own plugin declined with the mods on now", type, mixin);
             } else if (!replacing.isEmpty() && this.findModMaking(mixin, on::contains) == null) {
                 LOGGER.info("[Hotwire] {} drops {}, which no mod staying on makes: the update's own", type, mixin);
@@ -97,6 +98,20 @@ public final class CarriedMixins {
             LOGGER.debug("[Hotwire] {} mixins of mods going off are dropped", ofOffMods[0]);
         }
         return found;
+    }
+
+    private boolean isBornWithInterfaces(String type, String mixin) {
+        Class<?> running = this.game.findLoaded(type);
+        byte[] bytes = running == null ? null : this.game.findOriginalBytes(mixin.replace('.', '/'));
+        if (running == null || bytes == null) {
+            return false;
+        }
+        Set<String> has = new HashSet<>();
+        for (Class<?> one : running.getInterfaces()) {
+            has.add(one.getName().replace('.', '/'));
+        }
+        List<String> given = ClassHeader.of(bytes).interfaces();
+        return !given.isEmpty() && has.containsAll(given);
     }
 
     private boolean isNoMixin(String name) {
