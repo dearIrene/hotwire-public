@@ -238,6 +238,7 @@
   "hotwire.updates.all": "全部更新",
   "hotwire.updates.picked": "更新 %d 个",
   "hotwire.updates.summary": "%d 个更新，%s",
+  "hotwire.updates.summary_one": "1 个更新，%s",
   "hotwire.updates.needed_by": "被 %d 个需要",
   "hotwire.updates.made_for": "%s 是为你现有的版本制作的",
   "hotwire.updates.needs_loader": "需要 Fabric Loader %s",

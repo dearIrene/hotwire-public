@@ -238,6 +238,7 @@
   "hotwire.updates.all": "Ενημέρωση όλων",
   "hotwire.updates.picked": "Ενημέρωση %d",
   "hotwire.updates.summary": "Ενημερώσεις: %d, %s",
+  "hotwire.updates.summary_one": "1 ενημέρωση, %s",
   "hotwire.updates.needed_by": "το χρειάζονται: %d",
   "hotwire.updates.made_for": "Το %s φτιάχτηκε για την έκδοση που έχεις",
   "hotwire.updates.needs_loader": "Χρειάζεται Fabric Loader %s",

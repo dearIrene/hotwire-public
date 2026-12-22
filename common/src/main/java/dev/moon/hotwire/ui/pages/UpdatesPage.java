@@ -236,8 +236,8 @@ public final class UpdatesPage {
         String update = all ? Lang.get("hotwire.updates.all") : Lang.get("hotwire.updates.picked", picked.size());
         this.main.label(this.running ? Lang.get("hotwire.updates.stop") : update)
                 .active(this.running || !picked.isEmpty()).show(!this.offers.isEmpty());
-        this.summary.set(this.running ? this.describeRun() : Lang.get("hotwire.updates.summary", picked.size(),
-                CacheFill.describeBytes(picked.stream().mapToLong(UpdateOffer::size).sum())))
+        this.summary.set(this.running ? this.describeRun() : CacheFill.describeUpdates(picked.size(),
+                picked.stream().mapToLong(UpdateOffer::size).sum()))
                 .show(!this.offers.isEmpty());
     }
 

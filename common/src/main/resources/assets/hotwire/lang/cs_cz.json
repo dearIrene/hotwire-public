@@ -238,6 +238,7 @@
   "hotwire.updates.all": "Aktualizovat vše",
   "hotwire.updates.picked": "Aktualizovat (%d)",
   "hotwire.updates.summary": "Aktualizace: %d, %s",
+  "hotwire.updates.summary_one": "1 aktualizace, %s",
   "hotwire.updates.needed_by": "potřebuje: %d",
   "hotwire.updates.made_for": "%s byl udělaný pro verzi, kterou máš",
   "hotwire.updates.needs_loader": "Potřebuje Fabric Loader %s",

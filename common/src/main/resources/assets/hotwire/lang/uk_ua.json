@@ -238,6 +238,7 @@
   "hotwire.updates.all": "Оновити все",
   "hotwire.updates.picked": "Оновити %d",
   "hotwire.updates.summary": "Оновлень: %d, %s",
+  "hotwire.updates.summary_one": "1 оновлення, %s",
   "hotwire.updates.needed_by": "потрібен для: %d",
   "hotwire.updates.made_for": "%s зроблено для версії, яка в тебе є",
   "hotwire.updates.needs_loader": "Потрібен Fabric Loader %s",

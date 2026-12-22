@@ -238,6 +238,7 @@
   "hotwire.updates.all": "Actualizează tot",
   "hotwire.updates.picked": "Actualizează %d",
   "hotwire.updates.summary": "%d actualizări, %s",
+  "hotwire.updates.summary_one": "1 actualizare, %s",
   "hotwire.updates.needed_by": "necesar pentru %d",
   "hotwire.updates.made_for": "%s a fost făcut pentru versiunea pe care o ai",
   "hotwire.updates.needs_loader": "Are nevoie de Fabric Loader %s",

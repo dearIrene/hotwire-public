@@ -238,6 +238,7 @@
   "hotwire.updates.all": "Perbarui semua",
   "hotwire.updates.picked": "Perbarui %d",
   "hotwire.updates.summary": "%d pembaruan, %s",
+  "hotwire.updates.summary_one": "1 pembaruan, %s",
   "hotwire.updates.needed_by": "dibutuhkan oleh %d",
   "hotwire.updates.made_for": "%s dibuat untuk versi yang kamu punya",
   "hotwire.updates.needs_loader": "Butuh Fabric Loader %s",

@@ -238,6 +238,7 @@
   "hotwire.updates.all": "Päivitä kaikki",
   "hotwire.updates.picked": "Päivitä %d",
   "hotwire.updates.summary": "%d päivitystä, %s",
+  "hotwire.updates.summary_one": "1 päivitys, %s",
   "hotwire.updates.needed_by": "%d tarvitsee",
   "hotwire.updates.made_for": "%s tehtiin sinulla olevalle versiolle",
   "hotwire.updates.needs_loader": "Vaatii Fabric Loaderin %s",

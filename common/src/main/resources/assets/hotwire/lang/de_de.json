@@ -238,6 +238,7 @@
   "hotwire.updates.all": "Alle updaten",
   "hotwire.updates.picked": "%d updaten",
   "hotwire.updates.summary": "%d Updates, %s",
+  "hotwire.updates.summary_one": "1 Update, %s",
   "hotwire.updates.needed_by": "von %d gebraucht",
   "hotwire.updates.made_for": "%s wurde für die Version gemacht, die du hast",
   "hotwire.updates.needs_loader": "Braucht Fabric Loader %s",

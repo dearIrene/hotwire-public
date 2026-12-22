@@ -238,6 +238,7 @@
   "hotwire.updates.all": "Összes frissítése",
   "hotwire.updates.picked": "Frissítés (%d)",
   "hotwire.updates.summary": "%d frissítés, %s",
+  "hotwire.updates.summary_one": "1 frissítés, %s",
   "hotwire.updates.needed_by": "%d modnak kell",
   "hotwire.updates.made_for": "%s a nálad lévő verzióhoz készült",
   "hotwire.updates.needs_loader": "Fabric Loader %s kell hozzá",

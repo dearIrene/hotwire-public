@@ -238,6 +238,7 @@
   "hotwire.updates.all": "すべてアップデート",
   "hotwire.updates.picked": "%d 個をアップデート",
   "hotwire.updates.summary": "%d 件のアップデート、%s",
+  "hotwire.updates.summary_one": "1 件のアップデート、%s",
   "hotwire.updates.needed_by": "%d 個が必要としています",
   "hotwire.updates.made_for": "%s は今のバージョン向けに作られています",
   "hotwire.updates.needs_loader": "Fabric Loader %s が必要です",

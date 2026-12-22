@@ -238,6 +238,7 @@
   "hotwire.updates.all": "อัปเดตทั้งหมด",
   "hotwire.updates.picked": "อัปเดต %d",
   "hotwire.updates.summary": "%d อัปเดต, %s",
+  "hotwire.updates.summary_one": "1 อัปเดต, %s",
   "hotwire.updates.needed_by": "%d ตัวต้องใช้",
   "hotwire.updates.made_for": "%s ถูกทำมาสำหรับเวอร์ชันที่คุณมี",
   "hotwire.updates.needs_loader": "ต้องใช้ Fabric Loader %s",

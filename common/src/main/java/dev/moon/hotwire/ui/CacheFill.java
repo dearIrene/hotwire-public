@@ -21,6 +21,11 @@ public record CacheFill(int done, int of, boolean running, long savedBytes, long
         return String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0));
     }
 
+    public static String describeUpdates(int count, long bytes) {
+        return count == 1 ? Lang.get("hotwire.updates.summary_one", describeBytes(bytes))
+                : Lang.get("hotwire.updates.summary", count, describeBytes(bytes));
+    }
+
     public static String describeGot(String key, Downloads.Got got) {
         return got.isSaving() ? Lang.get(key, describeBytes(got.got()), describeBytes(got.whole())) : "";
     }

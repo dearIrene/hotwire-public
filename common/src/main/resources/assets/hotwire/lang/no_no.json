@@ -238,6 +238,7 @@
   "hotwire.updates.all": "Oppdater alle",
   "hotwire.updates.picked": "Oppdater %d",
   "hotwire.updates.summary": "%d oppdateringer, %s",
+  "hotwire.updates.summary_one": "1 oppdatering, %s",
   "hotwire.updates.needed_by": "trengs av %d",
   "hotwire.updates.made_for": "%s ble laget for versjonen du har",
   "hotwire.updates.needs_loader": "Trenger Fabric Loader %s",

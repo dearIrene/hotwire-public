@@ -238,6 +238,7 @@
   "hotwire.updates.all": "Cập nhật hết",
   "hotwire.updates.picked": "Cập nhật %d",
   "hotwire.updates.summary": "%d bản cập nhật, %s",
+  "hotwire.updates.summary_one": "1 bản cập nhật, %s",
   "hotwire.updates.needed_by": "cần cho %d",
   "hotwire.updates.made_for": "%s được làm cho phiên bản bạn đang có",
   "hotwire.updates.needs_loader": "Cần Fabric Loader %s",

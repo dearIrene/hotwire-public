@@ -238,6 +238,7 @@
   "hotwire.updates.all": "Hepsini güncelle",
   "hotwire.updates.picked": "Güncelle (%d)",
   "hotwire.updates.summary": "%d güncelleme, %s",
+  "hotwire.updates.summary_one": "1 güncelleme, %s",
   "hotwire.updates.needed_by": "%d mod için gerekli",
   "hotwire.updates.made_for": "%s, sendeki sürüm için yapılmıştı",
   "hotwire.updates.needs_loader": "Fabric Loader %s gerekiyor",

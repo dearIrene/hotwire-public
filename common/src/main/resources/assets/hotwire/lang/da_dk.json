@@ -238,6 +238,7 @@
   "hotwire.updates.all": "Opdater alle",
   "hotwire.updates.picked": "Opdater %d",
   "hotwire.updates.summary": "%d opdateringer, %s",
+  "hotwire.updates.summary_one": "1 opdatering, %s",
   "hotwire.updates.needed_by": "krævet af %d",
   "hotwire.updates.made_for": "%s var lavet til den version, du har",
   "hotwire.updates.needs_loader": "Kræver Fabric Loader %s",

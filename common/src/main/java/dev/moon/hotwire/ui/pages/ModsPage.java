@@ -411,8 +411,8 @@ public final class ModsPage implements ProfileMenu.Screen {
     }
 
     public void setUpdates(List<UpdateOffer> offers) {
-        this.updateNote = offers.isEmpty() ? Lang.get("hotwire.updates.check") : Lang.get("hotwire.updates.summary",
-                offers.size(), CacheFill.describeBytes(offers.stream().mapToLong(UpdateOffer::size).sum()));
+        this.updateNote = offers.isEmpty() ? Lang.get("hotwire.updates.check") : CacheFill.describeUpdates(
+                offers.size(), offers.stream().mapToLong(UpdateOffer::size).sum());
         for (Text note : this.updateNotes) {
             if (note != null) {
                 note.set(this.updateNote);
