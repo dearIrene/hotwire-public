@@ -8,6 +8,7 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,9 +28,11 @@ import org.spongepowered.asm.launch.MixinBootstrap;
 import org.spongepowered.asm.mixin.FabricUtil;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.Mixins;
+import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.mixin.injection.invoke.arg.ArgsClassGenerator;
 import org.spongepowered.asm.mixin.throwables.MixinError;
 import org.spongepowered.asm.mixin.throwables.MixinException;
+import org.spongepowered.asm.mixin.transformer.ClassInfo;
 import org.spongepowered.asm.mixin.transformer.Config;
 import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
 import org.spongepowered.asm.mixin.transformer.ext.extensions.ExtensionClassExporter;
@@ -38,6 +41,7 @@ import org.spongepowered.asm.service.MixinService;
 
 public final class CopyMixer implements Function<Object[], Object[]> {
     private static final String ARGS_PREFIX = "org/spongepowered/asm/synthetic/args/Args$";
+    private static final byte[] NOT_MIXED = new byte[0];
     private static final byte[] ARGS_BYTES = ARGS_PREFIX.getBytes(StandardCharsets.UTF_8);
 
     public static final List<String> EXTENSIONS = List.of("com.llamalad7.mixinextras.MixinExtrasBootstrap",
@@ -86,16 +90,17 @@ public final class CopyMixer implements Function<Object[], Object[]> {
         ClassLoader context = thread.getContextClassLoader();
         thread.setContextClassLoader(CopyMixinService.getMods());
         try {
-            return this.mixAll(targets, configs, sessionId, modIds, levels, compatibility, stop, orders);
+            return this.mixAll(targets, (Set<String>) request[21], configs, sessionId, modIds, levels,
+                    compatibility, stop, orders);
         } finally {
             thread.setContextClassLoader(context);
             CopyMixinService.endMix();
         }
     }
 
-    private Object[] mixAll(List<String> targets, List<String> configs, String sessionId, Map<String, String> modIds,
-            Map<String, Integer> levels, @Nullable String compatibility, BooleanSupplier stop,
-            Map<String, Integer> orders) {
+    private Object[] mixAll(List<String> targets, Set<String> whole, List<String> configs, String sessionId,
+            Map<String, String> modIds, Map<String, Integer> levels, @Nullable String compatibility,
+            BooleanSupplier stop, Map<String, Integer> orders) {
         long[] stages = new long[4];
         long start = System.nanoTime();
 
@@ -127,12 +132,20 @@ public final class CopyMixer implements Function<Object[], Object[]> {
         leaveOutExport(transformer);
         orderAsLaunched(transformer, orders);
         long prepared = System.nanoTime();
+        Set<String> asked = new HashSet<>(targets);
+        Map<String, byte[]> done = new HashMap<>();
         Map<String, byte[]> mixed = new LinkedHashMap<>();
         for (String target : targets) {
             if (stop.getAsBoolean()) {
                 break;
             }
-            mixed.put(target, mix(transformer, target));
+            byte[] bytes = done.get(target);
+            if (bytes == null) {
+                mixAbove(transformer, target, asked, whole, hasMixinBelowAnother(target), new HashSet<>(), done);
+                bytes = mix(transformer, target);
+                done.put(target, bytes);
+            }
+            mixed.put(target, bytes);
         }
         stages[0] = booted - start;
         stages[1] = added - booted;
@@ -141,6 +154,63 @@ public final class CopyMixer implements Function<Object[], Object[]> {
         return new Object[] {mixed, stages, collectArgsShapes(transformer, mixed),
                 collectGenerated(transformer, mixed), CopyMixinService.takeAnswers(),
                 CopyMixinService.getMods().getDefined()};
+    }
+
+    private static void mixAbove(IMixinTransformer transformer, String type, Set<String> asked, Set<String> whole,
+            boolean deep, Set<String> seen, Map<String, byte[]> done) {
+        ClassInfo info = findInfo(type);
+        if (info == null) {
+            return;
+        }
+        List<String> above = new ArrayList<>(info.getInterfaces());
+        if (info.getSuperName() != null) {
+            above.addFirst(info.getSuperName());
+        }
+        for (String name : above) {
+            if (name.startsWith("java/") || !seen.add(name)) {
+                continue;
+            }
+            mixAbove(transformer, name, asked, whole, deep, seen, done);
+            if (done.containsKey(name)) {
+                continue;
+            }
+            if (asked.contains(name)) {
+                done.put(name, mix(transformer, name));
+            } else if (deep && (whole.contains(name) || !CopyMixinService.isHanded(name))
+                    && !findMixinsOf(name).isEmpty()) {
+                try {
+                    done.put(name, mix(transformer, name));
+                } catch (IllegalStateException e) {
+                    done.put(name, NOT_MIXED);
+                }
+            }
+        }
+    }
+
+    private static boolean hasMixinBelowAnother(String target) {
+        for (IMixinInfo mixin : findMixinsOf(target)) {
+            ClassInfo own = findInfo(mixin.getClassRef());
+            if (own != null && !"java/lang/Object".equals(own.getSuperName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Set<IMixinInfo> findMixinsOf(String type) {
+        ClassInfo info = findInfo(type);
+        try {
+            return info == null ? Set.of()
+                    : (Set<IMixinInfo>) CopyMixinInternals.reset().classInfoMixins().get(info);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException("Mixin's copy would not say which mixins aim at " + type + ": " + e, e);
+        }
+    }
+
+    private static @Nullable ClassInfo findInfo(String type) {
+        ClassInfo known = ClassInfo.fromCache(type);
+        return known != null || CopyMixinService.findBytesOf(type) == null ? known : ClassInfo.forName(type);
     }
 
     private static Map<String, byte[]> collectGenerated(IMixinTransformer transformer, Map<String, byte[]> mixed) {
@@ -289,9 +359,6 @@ public final class CopyMixer implements Function<Object[], Object[]> {
     }
 
     private static void orderAsLaunched(IMixinTransformer transformer, Map<String, Integer> orders) {
-        if (orders.isEmpty()) {
-            return;
-        }
         CopyMixinInternals.Order bound = CopyMixinInternals.order();
         int after = 1;
         for (int order : orders.values()) {
@@ -300,6 +367,9 @@ public final class CopyMixer implements Function<Object[], Object[]> {
         try {
             Object processor = CopyMixinInternals.start().processor().get(transformer);
             bound.checkSelect().invoke(processor, MixinEnvironment.getCurrentEnvironment());
+            if (orders.isEmpty()) {
+                return;
+            }
             for (Object config : (List<?>) bound.configs().get(processor)) {
                 for (Object mixin : (List<?>) bound.mixins().get(config)) {
                     Integer launched = orders.get((String) bound.className().get(mixin));

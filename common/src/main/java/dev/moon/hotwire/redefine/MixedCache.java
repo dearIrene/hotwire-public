@@ -178,9 +178,9 @@ final class MixedCache {
             StringBuilder trace = KEY_DUMP == null ? null : new StringBuilder();
             Set<String> above = original == null ? Set.of() : this.findAbove(original, classes);
             Set<String> mixedAbove = new TreeSet<>(above);
-            mixedAbove.retainAll(targets);
+            mixedAbove.removeIf(type -> classes.containsKey(type) && !targets.contains(type));
             CacheKey key = original == null ? null : this.findKey(recipe, target, original, configs, byAim,
-                    this.findHandedAbove(original, targets, classes), above, mixedAbove, trace);
+                    this.findHandedAbove(above, targets, classes), above, mixedAbove, trace);
             if (key != null) {
                 keys.put(target, key);
             }
@@ -539,18 +539,13 @@ final class MixedCache {
         return CacheKey.of("mixed part 1").add(key.high()).add(key.low()).add(name).build();
     }
 
-    CacheKey findHandedAbove(byte[] original, Set<String> targets, Map<String, byte[]> classes) {
+    CacheKey findHandedAbove(Set<String> above, Set<String> targets, Map<String, byte[]> classes) {
         CacheKey.Builder handed = CacheKey.of("handed above 1");
-        Set<String> seen = new HashSet<>();
-        List<byte[]> next = new ArrayList<>(List.of(original));
-        while (!next.isEmpty()) {
-            for (String type : ClassHeader.of(next.removeLast()).findAbove()) {
-                byte[] bytes = classes.get(type);
-                if (bytes != null && !targets.contains(type) && seen.add(type)) {
-                    CacheKey shape = this.findShape(bytes);
-                    handed.add(type).add(shape.high()).add(shape.low());
-                    next.add(bytes);
-                }
+        for (String type : above) {
+            byte[] bytes = classes.get(type);
+            if (bytes != null && !targets.contains(type)) {
+                CacheKey shape = this.findShape(bytes);
+                handed.add(type).add(shape.high()).add(shape.low());
             }
         }
         return handed.build();

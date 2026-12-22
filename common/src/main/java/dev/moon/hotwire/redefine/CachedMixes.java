@@ -239,8 +239,8 @@ public final class CachedMixes {
 
             boolean audit = Thread.currentThread().equals(this.auditor);
             if (!readBack.isEmpty() && (audit || Flags.CACHE_VERIFY)) {
-                Map<String, String> differ = verify(readBack, this.copy.mixAll(readBack.keySet(), classes,
-                        resources, configs, stop));
+                Map<String, String> differ = verify(readBack, this.copy.mixAll(readBack.keySet(), targets,
+                        classes, resources, configs, stop));
                 if (audit) {
                     this.audited.addAndGet(readBack.size());
                     this.auditedWrong.addAndGet(differ.size());
@@ -260,7 +260,7 @@ public final class CachedMixes {
         }
         if (!toMix.isEmpty()) {
             long copying = System.nanoTime();
-            List<MixinCopy.MixResult> made = this.mixInLots(toMix, classes, resources, configs, stop);
+            List<MixinCopy.MixResult> made = this.mixInLots(toMix, targets, classes, resources, configs, stop);
             long copied = System.nanoTime();
             this.copyNanos.add(copied - copying);
             Map<String, CacheKey> keysNow = keys;
@@ -292,25 +292,25 @@ public final class CachedMixes {
     }
 
     @SuppressWarnings("ThreadPriorityCheck")
-    private List<MixinCopy.MixResult> mixInLots(Set<String> toMix, Map<String, byte[]> classes,
+    private List<MixinCopy.MixResult> mixInLots(Set<String> toMix, Set<String> whole, Map<String, byte[]> classes,
             Map<String, byte[]> resources, List<String> configs, BooleanSupplier stop) throws MixinCopyException {
         List<Set<String>> lots = toMix.size() < SPLIT_FROM ? List.of(toMix) : MixSplit.split(toMix,
                 name -> classes.containsKey(name) ? classes.get(name) : this.copy.findReadable(name), WAYS);
         if (lots.size() == 1) {
-            return List.of(this.copy.mixAll(toMix, classes, resources, configs, stop));
+            return List.of(this.copy.mixAll(toMix, whole, classes, resources, configs, stop));
         }
         int priority = Thread.currentThread().getPriority();
         List<Future<MixinCopy.MixResult>> others = new ArrayList<>();
         for (Set<String> lot : lots.subList(1, lots.size())) {
             others.add(this.mixers.submit(() -> {
                 Thread.currentThread().setPriority(priority);
-                return this.copy.mixAll(lot, classes, resources, configs, stop);
+                return this.copy.mixAll(lot, whole, classes, resources, configs, stop);
             }));
         }
         List<MixinCopy.MixResult> made = new ArrayList<>();
         MixinCopyException failed = null;
         try {
-            made.add(this.copy.mixAll(lots.getFirst(), classes, resources, configs, stop));
+            made.add(this.copy.mixAll(lots.getFirst(), whole, classes, resources, configs, stop));
         } catch (MixinCopyException e) {
             failed = e;
         }

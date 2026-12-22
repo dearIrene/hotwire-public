@@ -114,7 +114,16 @@ public final class RetainedPluginShape implements IMixinConfigPlugin {
 
     @Override
     public @Nullable List<String> getMixins() {
-        List<String> own = this.plugin == null ? null : this.plugin.getMixins();
+        List<String> own = null;
+        try {
+            own = this.plugin == null ? null : this.plugin.getMixins();
+        } catch (RuntimeException | LinkageError e) {
+            if (this.afresh) {
+                throw e;
+            }
+            System.getLogger("hotwire").log(System.Logger.Level.INFO, "[Hotwire] " + this.plugin.getClass().getName()
+                    + " gave the copy no mixins, so it takes those the game applied: " + e);
+        }
         List<String> all = new ArrayList<>(own == null ? List.of() : own);
         for (String name : this.unlisted) {
             if (!all.contains(name)) {

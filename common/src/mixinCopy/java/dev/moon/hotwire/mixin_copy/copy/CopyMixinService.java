@@ -31,10 +31,8 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
-import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldNode;
-import org.objectweb.asm.tree.FrameNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.spongepowered.asm.launch.platform.container.ContainerHandleVirtual;
 import org.spongepowered.asm.launch.platform.container.IContainerHandle;
@@ -245,13 +243,6 @@ public final class CopyMixinService extends MixinServiceAbstract
 
     static void transformLive(Object plugin, String target, ClassNode node, String mixin) {
         try {
-            for (MethodNode method : node.methods) {
-                for (AbstractInsnNode insn : method.instructions.toArray()) {
-                    if (insn instanceof FrameNode) {
-                        method.instructions.remove(insn);
-                    }
-                }
-            }
             ClassWriter out = new ClassWriter(0);
             node.accept(out);
             Class<?> visitor = live.loadClass("org.objectweb.asm.ClassVisitor");
@@ -262,13 +253,14 @@ public final class CopyMixinService extends MixinServiceAbstract
             Class<?> infoType = live.loadClass("org.spongepowered.asm.mixin.extensibility.IMixinInfo");
             Object theirs = nodeType.getConstructor().newInstance();
             Object reader = readerType.getConstructor(byte[].class).newInstance((Object) out.toByteArray());
-            readerType.getMethod("accept", visitor, int.class).invoke(reader, theirs, 0);
+            readerType.getMethod("accept", visitor, int.class).invoke(reader, theirs, ClassReader.EXPAND_FRAMES);
             pluginType.getMethod("preApply", String.class, nodeType, String.class, infoType).invoke(plugin, target,
                     theirs, mixin, liveMixins.apply(target, mixin));
             Object back = writerType.getConstructor(int.class).newInstance(0);
             nodeType.getMethod("accept", visitor).invoke(theirs, back);
             ClassNode read = new ClassNode();
-            new ClassReader((byte[]) writerType.getMethod("toByteArray").invoke(back)).accept(read, 0);
+            new ClassReader((byte[]) writerType.getMethod("toByteArray").invoke(back)).accept(read,
+                    ClassReader.EXPAND_FRAMES);
             mergeInto(node, read);
         } catch (InvocationTargetException e) {
             throw new IllegalStateException("the game's plugin of " + mixin + " failed on " + target + ": "
@@ -504,6 +496,10 @@ public final class CopyMixinService extends MixinServiceAbstract
     static byte @Nullable [] findBytesOf(String internal) {
         byte[] given = classes.get(internal);
         return given != null ? given : more.apply(internal);
+    }
+
+    static boolean isHanded(String internal) {
+        return classes.containsKey(internal);
     }
 
     private static byte[] fromLoader(String internal) throws ClassNotFoundException {

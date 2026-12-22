@@ -431,6 +431,11 @@ public final class MixinCopy implements AutoCloseable {
 
     public MixResult mixAll(Set<String> targets, Map<String, byte[]> classes, Map<String, byte[]> resources,
             List<String> configs, BooleanSupplier stop) throws MixinCopyException {
+        return this.mixAll(targets, targets, classes, resources, configs, stop);
+    }
+
+    public MixResult mixAll(Set<String> targets, Set<String> whole, Map<String, byte[]> classes,
+            Map<String, byte[]> resources, List<String> configs, BooleanSupplier stop) throws MixinCopyException {
         Set<String> reading = new HashSet<>();
         READ_IN_MIX.set(reading);
         swapProperties();
@@ -452,7 +457,7 @@ public final class MixinCopy implements AutoCloseable {
             }
             long loaded = System.nanoTime();
             REFUSED_CONFIG.remove();
-            Object[] answer = this.mixIn(copy, targets, classes, resources, configs, stop);
+            Object[] answer = this.mixIn(copy, targets, whole, classes, resources, configs, stop);
             String refused = REFUSED_CONFIG.get();
             REFUSED_CONFIG.remove();
             if (reused && refused != null) {
@@ -462,7 +467,7 @@ public final class MixinCopy implements AutoCloseable {
                 this.discard(copy);
                 copy = this.open();
                 reused = false;
-                answer = this.mixIn(copy, targets, classes, resources, configs, stop);
+                answer = this.mixIn(copy, targets, whole, classes, resources, configs, stop);
                 REFUSED_CONFIG.remove();
             }
             if (this.coldOnly) {
@@ -567,7 +572,7 @@ public final class MixinCopy implements AutoCloseable {
         closeLoader(copy.loader());
     }
 
-    private Object[] mixIn(Copy copy, Set<String> targets, Map<String, byte[]> classes,
+    private Object[] mixIn(Copy copy, Set<String> targets, Set<String> whole, Map<String, byte[]> classes,
             Map<String, byte[]> resources, List<String> configs, BooleanSupplier stop) throws MixinCopyException {
         Decorations decorated = this.decorations;
         try {
@@ -578,7 +583,7 @@ public final class MixinCopy implements AutoCloseable {
                     (BiConsumer<String, String>) MixinCopy::log, this.side, decorated.modIds(),
                     decorated.levels(), this.obfuscationContext, this.compatibility, stop, decorated.orders(),
                     this.livePlugins, this.liveMixins, (Function<String, @Nullable InputStream>) this::findLive,
-                    this.extensions, this.running});
+                    this.extensions, this.running, Set.copyOf(whole)});
         } catch (IllegalStateException e) {
             this.discard(copy);
             this.tellUnreadJar(e);
