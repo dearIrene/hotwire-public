@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.add;
 
+import dev.moon.hotwire.add.LibrarySteps;
 import dev.moon.hotwire.jar.ModRoots;
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -33,6 +34,7 @@ public final class OpenLibraryRegistries implements AutoCloseable {
     private static volatile Predicate<Class<?>> initialized = type -> false;
 
     private final IdentityHashMap<Object, Field> opened = new IdentityHashMap<>();
+    private final LibrarySteps steps = new LibrarySteps();
 
     private OpenLibraryRegistries() {
     }
@@ -51,6 +53,10 @@ public final class OpenLibraryRegistries implements AutoCloseable {
                     open.opened.size(), ids);
         }
         return open;
+    }
+
+    LibrarySteps getSteps() {
+        return this.steps;
     }
 
     private static Set<String> findLibraries(Collection<String> ids) {
@@ -77,11 +83,20 @@ public final class OpenLibraryRegistries implements AutoCloseable {
                     Class<?> loaded = findLoaded.apply(name.substring(0, name.length() - ".class".length()));
                     if (loaded != null && initialized.test(loaded)) {
                         this.openStatics(loaded);
+                        this.openSteps(mod.getMetadata().getId(), loaded, file);
                     }
                 });
             } catch (IOException | RuntimeException e) {
                 LOGGER.debug("[Hotwire] the classes of {} could not be listed", mod.getMetadata().getId(), e);
             }
+        }
+    }
+
+    private void openSteps(String library, Class<?> type, Path file) {
+        try {
+            this.steps.open(library, type, Files.readAllBytes(file));
+        } catch (IOException e) {
+            LOGGER.debug("[Hotwire] {} could not be read", file, e);
         }
     }
 

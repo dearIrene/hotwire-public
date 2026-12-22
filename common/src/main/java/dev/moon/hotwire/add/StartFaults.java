@@ -1,14 +1,21 @@
 package dev.moon.hotwire.add;
 
+import dev.moon.hotwire.report.Causes;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 public final class StartFaults {
     private static final String NOT_STARTED = "Could not initialize class ";
+
+    private static final Pattern TOO_LATE = Pattern.compile("\\b(cannot|can't|can not) \\w+.* after\\b|\\bfrozen\\b"
+            + "|\\btoo late\\b", Pattern.CASE_INSENSITIVE);
 
     private static volatile Predicate<String> changed = type -> true;
 
@@ -47,6 +54,28 @@ public final class StartFaults {
                     return mod;
                 }
             }
+        }
+        return null;
+    }
+
+    public static @Nullable String findClosed(Throwable thrown, Set<String> mods,
+            Function<String, @Nullable String> modOfClass) {
+        Throwable root = Causes.findInnermost(thrown);
+        if (!(root instanceof IllegalStateException) || root.getMessage() == null
+                || !TOO_LATE.matcher(root.getMessage()).find()) {
+            return null;
+        }
+        List<String> through = new ArrayList<>();
+        for (StackTraceElement frame : root.getStackTrace()) {
+            String mod = modOfClass.apply(frame.getClassName());
+
+            if (mod == null && through.isEmpty()) {
+                return null;
+            }
+            if (mod != null && mods.contains(mod)) {
+                return through.isEmpty() ? null : through.getFirst();
+            }
+            through.add(mod == null ? "" : mod);
         }
         return null;
     }

@@ -17,6 +17,7 @@ import dev.moon.hotwire.fabric.screen.HoldFrame;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.redefine.ArrivingClasses;
 import dev.moon.hotwire.redefine.HandlerGuards;
+import dev.moon.hotwire.redefine.InitHookRuns;
 import dev.moon.hotwire.redefine.TripwireSites;
 import dev.moon.hotwire.registration.Owners;
 import java.util.ArrayList;
@@ -106,6 +107,7 @@ final class AddStart {
                 return;
             }
             Throwable failed = null;
+            InitHookRuns.takeFailure();
             try {
                 LifecycleListeners.prepareStart(ids);
 
@@ -117,16 +119,19 @@ final class AddStart {
                 }
                 int entryNotSetUp = entry.getAsInt();
 
+                starts.add(libraries.getSteps()::gather);
                 starts.addAll(mains);
                 starts.addAll(collectLate(ids, "main", ModInitializer.class, ModInitializer::onInitialize,
                         mains.size()));
                 starts.addAll(relayedMains);
+                starts.add(libraries.getSteps()::run);
                 starts.addAll(clients);
                 if (side == ModManifest.Environment.CLIENT) {
                     starts.addAll(collectLate(ids, "client", ClientModInitializer.class,
                             ClientModInitializer::onInitializeClient, clients.size()));
                 }
                 starts.addAll(relayedClients);
+                starts.add(libraries.getSteps()::run);
                 starts.addAll(yumi);
                 for (Runnable start : starts) {
                     PixelState.runAsAtStart(start);
@@ -141,8 +146,12 @@ final class AddStart {
                 int notSetUp = entryNotSetUp + catchUp.getAsInt();
 
                 if (notSetUp > 0) {
+                    Throwable hook = InitHookRuns.takeFailure();
                     failed = new IllegalStateException(notSetUp + " objects could not be given the mods' setup"
-                            + (Minecraft.getInstance().level == null ? ". Open a world and add it there." : ""));
+                            + (Minecraft.getInstance().level == null ? ". Open a world and add it there." : ""), hook);
+                    if (hook != null && InitHookRuns.isAnswer(hook)) {
+                        failed = new AddGame.StartOnlyException("minecraft", failed);
+                    }
                 }
 
                 for (Throwable reload : ResourceReload.takeFailedTwice()) {
@@ -165,6 +174,12 @@ final class AddStart {
                 libraries.close();
                 configs.close();
                 grew.addAll(registries.getGrown());
+            }
+            libraries.getSteps().close(failed != null);
+            String closed = failed == null ? null : StartFaults.findClosed(failed, Set.copyOf(ids),
+                    AddStart::findModOfClass);
+            if (closed != null) {
+                failed = new AddGame.StartOnlyException(closed, failed);
             }
             String holder = GameParts.getPayloads().takeClash();
             if (holder != null && !ids.contains(holder)) {

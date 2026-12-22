@@ -9,6 +9,7 @@ import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -21,6 +22,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -50,6 +52,8 @@ public final class InitHookRuns {
     private static volatile boolean saidBefore;
 
     private static volatile boolean joinLeft;
+
+    private static final AtomicReference<@Nullable Throwable> FAILURE = new AtomicReference<>();
 
     public static void setSaidBefore(boolean said) {
         saidBefore = said;
@@ -137,6 +141,14 @@ public final class InitHookRuns {
         boolean left = joinLeft;
         joinLeft = false;
         return left;
+    }
+
+    public static @Nullable Throwable takeFailure() {
+        return FAILURE.getAndSet(null);
+    }
+
+    public static boolean isAnswer(Throwable thrown) {
+        return Causes.findInnermost(thrown).getClass().getName().endsWith(".callback.CancellationException");
     }
 
     public static boolean hasWaiting() {
@@ -386,8 +398,7 @@ public final class InitHookRuns {
                         + " they run as a world is next joined", keys, name, e, Causes.findInnermost(e).toString());
                 return 0;
             }
-            LOGGER.error("[Hotwire] the load hooks {} of {} could not run for the moments they missed",
-                    due.lateOnObjects(), name, e);
+            sayFailed("load hooks", due.lateOnObjects(), name, e);
             return 1;
         }
     }
@@ -567,8 +578,18 @@ public final class InitHookRuns {
             if (cast != null && cast.indexOf('(') > 0) {
                 LOGGER.info("[Hotwire] the hooks' cast failed with the classes {}", cast.substring(cast.indexOf('(')));
             }
-            LOGGER.error("[Hotwire] the hooks {} of {} could not run for the moments they missed", keys, name, e);
+            sayFailed("hooks", keys, name, e);
             return 1;
         }
+    }
+
+    private static void sayFailed(String what, Collection<String> keys, String name, Throwable thrown) {
+        FAILURE.set(thrown);
+        if (saidBefore && isAnswer(thrown)) {
+            LOGGER.info("[Hotwire] the {} {} of {} answer for a moment only a start has: {}", what, keys, name,
+                    Causes.findInnermost(thrown).toString());
+            return;
+        }
+        LOGGER.error("[Hotwire] the {} {} of {} could not run for the moments they missed", what, keys, name, thrown);
     }
 }
