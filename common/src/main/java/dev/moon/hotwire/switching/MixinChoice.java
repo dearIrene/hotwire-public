@@ -46,6 +46,7 @@ final class MixinChoice {
         Set<String> chosen = new HashSet<>();
         Map<String, MixinClassInfo> catalog = new HashMap<>();
         Map<String, MixinClassInfo> aside = new HashMap<>();
+        Map<String, MixinClassInfo> givers = new HashMap<>();
 
         for (String mixin : listed) {
             MixinClassInfo read = this.findMixinInfo(mixin);
@@ -73,14 +74,24 @@ final class MixinChoice {
                     }
                 }
             }
-            if (elsewhere && read.isInterface()) {
-                aside.put(mixin, read);
+            if (elsewhere) {
+                (read.isInterface() ? aside : givers).put(mixin, read);
             }
         }
         for (String mixin : List.copyOf(chosen)) {
             MixinClassInfo at = catalog.get(mixin);
             while (at != null && listed.contains(at.superName()) && chosen.add(at.superName())) {
                 at = catalog.get(at.superName());
+            }
+        }
+        for (String mixin : List.copyOf(chosen)) {
+            MixinClassInfo taker = catalog.get(mixin);
+            if (taker != null && !taker.coerced().isEmpty()) {
+                givers.forEach((giver, read) -> {
+                    if (!Collections.disjoint(read.interfaces(), taker.coerced())) {
+                        chosen.add(giver);
+                    }
+                });
             }
         }
         Deque<String> todo = new ArrayDeque<>(chosen);
@@ -186,7 +197,7 @@ final class MixinChoice {
 
     private static MixinClassInfo interned(MixinClassInfo info) {
         return new MixinClassInfo(interned(info.types()), interned(info.written()), interned(info.interfaces()),
-                info.superName().intern(), info.isInterface());
+                info.superName().intern(), info.isInterface(), interned(info.coerced()));
     }
 
     private static Set<String> interned(Set<String> names) {

@@ -15,23 +15,41 @@ import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
 
 public record MixinClassInfo(Set<String> types, Set<String> written, Set<String> interfaces, String superName,
-        boolean isInterface) {
+        boolean isInterface, Set<String> coerced) {
     private static final String MIXIN = "Lorg/spongepowered/asm/mixin/Mixin;";
+    private static final String COERCE = "Lorg/spongepowered/asm/mixin/injection/Coerce;";
 
     public MixinClassInfo {
         types = Set.copyOf(types);
         written = Set.copyOf(written);
         interfaces = Set.copyOf(interfaces);
+        coerced = Set.copyOf(coerced);
     }
 
     public static MixinClassInfo read(byte[] bytes) {
         Set<String> types = new HashSet<>();
         Set<String> written = new HashSet<>();
+        Set<String> coerced = new HashSet<>();
         ClassReader reader = new ClassReader(bytes);
         reader.accept(new ClassVisitor(Opcodes.ASM9) {
             @Override
             public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                 return MIXIN.equals(descriptor) ? new Targets(types, written) : null;
+            }
+
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String descriptor, @Nullable String signature,
+                    String @Nullable [] exceptions) {
+                return new MethodVisitor(Opcodes.ASM9) {
+                    @Override
+                    public @Nullable AnnotationVisitor visitParameterAnnotation(int at, String annotation,
+                            boolean visible) {
+                        if (COERCE.equals(annotation)) {
+                            coerced.add(Type.getArgumentTypes(descriptor)[at].getClassName());
+                        }
+                        return null;
+                    }
+                };
             }
         }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         Set<String> interfaces = new HashSet<>();
@@ -41,7 +59,7 @@ public record MixinClassInfo(Set<String> types, Set<String> written, Set<String>
 
         String parent = reader.getSuperName();
         return new MixinClassInfo(types, written, interfaces, parent == null ? "java.lang.Object"
-                : parent.replace('/', '.'), (reader.getAccess() & Opcodes.ACC_INTERFACE) != 0);
+                : parent.replace('/', '.'), (reader.getAccess() & Opcodes.ACC_INTERFACE) != 0, coerced);
     }
 
     public Set<String> getTargets(String mixin, Refmap refmap) {
