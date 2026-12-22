@@ -5,6 +5,7 @@ import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.seam.Games;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -77,7 +78,8 @@ public final class InitHookReplay {
             succeeding = Set.copyOf(succeeding);
             onObjects = Set.copyOf(onObjects);
             onClass = Set.copyOf(onClass);
-            statics = Map.copyOf(statics);
+
+            statics = Collections.unmodifiableMap(new LinkedHashMap<>(statics));
             missed = List.copyOf(missed);
             unset = Set.copyOf(unset);
             caughtUp = Set.copyOf(caughtUp);

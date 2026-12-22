@@ -27,6 +27,7 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -35,6 +36,7 @@ import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -55,6 +57,14 @@ final class ChangedStatics {
     private static final int SLICE_SAID = 300;
 
     private static final Pattern MERGED = Pattern.compile("^[A-Za-z]+\\$(?!lambda\\$)[a-z]{3}[0-9a-f]{3}\\$");
+
+    private static final Set<String> PACKET_LISTS = Set.of("net/minecraft/network/protocol/game/GameProtocols",
+            "net/minecraft/network/protocol/configuration/ConfigurationProtocols",
+            "net/minecraft/network/protocol/login/LoginProtocols",
+            "net/minecraft/network/protocol/status/StatusProtocols",
+            "net/minecraft/network/protocol/handshake/HandshakeProtocols",
+            "net/minecraft/class_9095", "net/minecraft/class_9157", "net/minecraft/class_9099",
+            "net/minecraft/class_9103", "net/minecraft/class_9097");
 
     private ChangedStatics() {
     }
@@ -95,11 +105,7 @@ final class ChangedStatics {
             }
             SLICES.put(now.name + "." + put.name, describeSlice("init", now, null, slice));
             addInner(now, put, slice);
-            slice.set(store, new InsnNode(Type.getType(put.desc).getOpcode(Opcodes.IRETURN)));
-            MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC,
-                    PREFIX + put.name, "()" + put.desc, null, null);
-            method.instructions.add(slice);
-            now.methods.add(method);
+            addMaking(now, put, slice);
             recomputed.put(put.name, put.desc);
         });
         return recomputed;
@@ -111,7 +117,61 @@ final class ChangedStatics {
         if (!findSetupHandlerMods(now).equals(findSetupHandlerMods(running))) {
             addEmptied(now, recomputed);
         }
+        if (PACKET_LISTS.contains(now.name)) {
+            addPacketLists(now, running, recomputed);
+        }
         return recomputed;
+    }
+
+    private static void addPacketLists(ClassNode now, ClassNode running, Map<String, String> recomputed) {
+        Map<String, Set<String>> hooks = findHooks(now);
+        Map<String, Set<String>> had = findHooks(running);
+        Set<String> made = new HashSet<>();
+        now.methods.forEach(method -> made.add(method.name));
+        Set<String> statics = new HashSet<>();
+        now.fields.forEach(field -> statics.add(field.name + field.desc));
+        Set<String> again = new HashSet<>();
+        FieldInitializers.findStaticSlices(now.name, now, statics).forEach((field, slice) -> {
+            boolean changed = false;
+            for (AbstractInsnNode insn : slice) {
+                changed |= insn instanceof FieldInsnNode get && get.owner.equals(now.name)
+                        && get.getOpcode() == Opcodes.GETSTATIC && again.contains(get.name + get.desc);
+                if (insn instanceof InvokeDynamicInsnNode lambda) {
+                    for (Object argument : lambda.bsmArgs) {
+                        changed |= argument instanceof Handle handle && handle.getOwner().equals(now.name)
+                                && !hooks.getOrDefault(handle.getName() + handle.getDesc(), Set.of())
+                                        .equals(had.getOrDefault(handle.getName() + handle.getDesc(), Set.of()));
+                    }
+                }
+            }
+            if (changed && slice.getLast() instanceof FieldInsnNode put && !made.contains(PREFIX + put.name)) {
+                again.add(field);
+                addMaking(now, put, slice);
+                recomputed.put(put.name, put.desc);
+            }
+        });
+    }
+
+    private static Map<String, Set<String>> findHooks(ClassNode node) {
+        Map<String, Set<String>> hooks = new HashMap<>();
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof MethodInsnNode call && call.owner.equals(node.name)
+                        && HandlerGuards.findModInHandlerName(call.name) != null) {
+                    hooks.computeIfAbsent(method.name + method.desc, key -> new HashSet<>())
+                            .add(makeKey(call.name) + call.desc);
+                }
+            }
+        }
+        return hooks;
+    }
+
+    private static void addMaking(ClassNode now, FieldInsnNode put, InsnList slice) {
+        slice.set(slice.getLast(), new InsnNode(Type.getType(put.desc).getOpcode(Opcodes.IRETURN)));
+        MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC,
+                PREFIX + put.name, "()" + put.desc, null, null);
+        method.instructions.add(slice);
+        now.methods.add(method);
     }
 
     private static Map<String, String> addAfterMembersOnlyIn(ClassNode has, ClassNode lacks, ClassNode now,
@@ -184,11 +244,7 @@ final class ChangedStatics {
             SLICES.put(now.name + "." + put.name, describeSlice(dropped ? "off" : "on", now, dropped ? has : lacks,
                     slice));
             addInner(now, put, slice);
-            slice.set(store, new InsnNode(Type.getType(put.desc).getOpcode(Opcodes.IRETURN)));
-            MethodNode method = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC,
-                    PREFIX + put.name, "()" + put.desc, null, null);
-            method.instructions.add(slice);
-            now.methods.add(method);
+            addMaking(now, put, slice);
             recomputed.put(put.name, put.desc);
         });
         return recomputed;
