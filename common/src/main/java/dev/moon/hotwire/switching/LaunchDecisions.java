@@ -208,8 +208,7 @@ final class LaunchDecisions {
             Set<String> given = answers != null || plugin == null ? Set.of()
                     : this.choice.chooseUnlisted(this.findUnlisted(config, bytes, elsewhere), appliedByClass, refmap);
             UnaryOperator<Set<String>> chosen = answers != null ? listed -> findAnswered(listed, answers)
-                    : listed -> withGiven(this.choice.choose(listed, appliedByClass, applied, plugin != null, refmap),
-                            given);
+                    : listed -> withGiven(this.choice.choose(listed, appliedByClass, applied, refmap), given);
             UnaryOperator<Set<String>> choose = listed -> withGiven(this.withChildren(chosen.apply(listed), listed,
                     listings.keySet()), parents.isEmpty() ? parents : findAnswered(listed, parents));
             boolean live = plugin != null && this.isRunLive(config, plugin);

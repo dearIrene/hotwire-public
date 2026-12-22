@@ -42,7 +42,7 @@ final class MixinChoice {
     }
 
     Set<String> choose(Set<String> listed, Map<String, Set<String>> appliedByClass, Set<String> carried,
-            boolean declinable, Refmap refmap) {
+            Refmap refmap) {
         Set<String> chosen = new HashSet<>();
         Map<String, MixinClassInfo> catalog = new HashMap<>();
         Map<String, MixinClassInfo> aside = new HashMap<>();
@@ -58,9 +58,6 @@ final class MixinChoice {
                 continue;
             }
             if (read == null) {
-                if (!declinable) {
-                    chosen.add(mixin);
-                }
                 continue;
             }
             catalog.put(mixin, read);
