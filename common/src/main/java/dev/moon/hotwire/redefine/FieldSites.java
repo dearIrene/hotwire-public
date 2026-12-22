@@ -67,8 +67,9 @@ final class FieldSites {
             state.sited = null;
             state.unsited = null;
         }
-        ClassNode original = shipped.get();
-        if (merged.isEmpty() || original == null) {
+
+        ClassNode original = merged.isEmpty() ? null : shipped.get();
+        if (original == null) {
             return;
         }
 
