@@ -85,7 +85,12 @@ public final class ContentScan {
     private static final String FABRIC_RULES = "net/fabricmc/fabric/api/gamerule/";
     private static final Set<String> RULE_HOLDERS = Set.of("net/minecraft/world/level/gamerules/GameRules",
             "net/minecraft/world/level/GameRules", "net/minecraft/class_1928");
-    private static final String RULE = "net/minecraft/world/level/gamerules/GameRule";
+    private static final Set<String> RULES = Set.of("net/minecraft/world/level/gamerules/GameRule",
+            "net/minecraft/class_12279");
+
+    private static final List<String> RULE_CATEGORIES = List.of("Lnet/minecraft/world/level/gamerules/GameRuleCategory;",
+            "Lnet/minecraft/world/level/GameRules$Category;", "Lnet/minecraft/class_1928$class_5198;",
+            "Lnet/minecraft/class_5198;");
 
     private static final List<String> NEVER_REGISTER = List.of("java/", "javax/", "kotlin/", "com/google/",
             "com/mojang/", "net/fabricmc/fabric/api/event/Event", "net/fabricmc/fabric/api/networking/");
@@ -338,7 +343,8 @@ public final class ContentScan {
     private static boolean makesGameRule(ClassNode node) {
         for (MethodNode method : node.methods) {
             for (AbstractInsnNode insn : method.instructions) {
-                if (insn instanceof TypeInsnNode type && type.getOpcode() == Opcodes.NEW && type.desc.equals(RULE)) {
+                if (insn instanceof TypeInsnNode type && type.getOpcode() == Opcodes.NEW
+                        && RULES.contains(type.desc)) {
                     return true;
                 }
                 if (!(insn instanceof MethodInsnNode call)) {
@@ -348,7 +354,10 @@ public final class ContentScan {
 
                 boolean keyed = call.getOpcode() == Opcodes.INVOKESTATIC
                         && call.desc.contains(")Lnet/minecraft/class_1928$");
-                if ((call.owner.startsWith(FABRIC_RULES) && registers)
+                boolean filed = (registers || call.name.startsWith("create")
+                        || RULE_HOLDERS.contains(call.owner))
+                        && RULE_CATEGORIES.stream().anyMatch(call.desc::contains);
+                if (filed || (call.owner.startsWith(FABRIC_RULES) && registers)
                         || (RULE_HOLDERS.contains(call.owner) && (registers || keyed))) {
                     return true;
                 }
