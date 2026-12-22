@@ -78,14 +78,14 @@ final class ShaderPrograms {
             ResourceReload.awaitWhilePaused(game, compiled::isDone);
             Throwable failure = compiled.isDone() ? ReloadFailures.findFailure(compiled) : null;
             if (failure != null || !compiled.isDone()) {
-                LOGGER.warn("[Hotwire] the game's shaders were not compiled again under the hold; the reload after"
+                LOGGER.info("[Hotwire] the game's shaders were not compiled again under the hold; the reload after"
                         + " it compiles them: {}", failure == null ? "it did not end" : failure.toString());
                 return;
             }
             LOGGER.info("[Hotwire] the game's shaders were compiled again without the off mods in {} ms",
                     (System.nanoTime() - began) / 1_000_000);
         } catch (RuntimeException e) {
-            LOGGER.warn("[Hotwire] the game's shaders were not compiled again under the hold; the reload after it"
+            LOGGER.info("[Hotwire] the game's shaders were not compiled again under the hold; the reload after it"
                     + " compiles them", e);
         }
     }
