@@ -13,10 +13,13 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 public final class BrokenModRun implements BrokenModSearchRun {
@@ -68,7 +71,7 @@ public final class BrokenModRun implements BrokenModSearchRun {
         this.game = game;
         this.catalog = game.getCatalog();
         this.mods = List.copyOf(mods);
-        this.search = new BrokenModSearch(mods, id -> findGoingWith(this.catalog, id));
+        this.search = new BrokenModSearch(mods, findGoingWith(this.catalog));
     }
 
     public static @Nullable BrokenModRun getCurrent() {
@@ -116,10 +119,17 @@ public final class BrokenModRun implements BrokenModSearchRun {
         }
     }
 
-    private static Set<String> findGoingWith(ModCatalog catalog, String id) {
-        Set<String> going = new LinkedHashSet<>(catalog.getNeededBy(id));
-        going.addAll(catalog.getContainersOf(id));
-        return going;
+    private static Function<String, Set<String>> findGoingWith(ModCatalog catalog) {
+        Map<String, Set<String>> known = new HashMap<>();
+        return id -> {
+            Set<String> going = known.get(id);
+            if (going == null) {
+                going = new LinkedHashSet<>(catalog.getNeededBy(id));
+                going.addAll(catalog.getContainersOf(id));
+                known.put(id, going);
+            }
+            return going;
+        };
     }
 
     public static BrokenModPlan plan(ModScreenGame game, Collection<String> pinned) {
@@ -127,6 +137,7 @@ public final class BrokenModRun implements BrokenModSearchRun {
         Set<String> restartOnly = game.findRestartOnly();
 
         Set<String> content = game.findWithWorldContent();
+        Function<String, Set<String>> goingWith = findGoingWith(catalog);
         List<String> mods = new ArrayList<>();
         List<BrokenModPlan.Skip> skipped = new ArrayList<>();
         for (ModStatus mod : game.getMods()) {
@@ -135,7 +146,7 @@ public final class BrokenModRun implements BrokenModSearchRun {
                 continue;
             }
             String why = null;
-            for (String other : BrokenModSearch.findAllGoing(id, one -> findGoingWith(catalog, one))) {
+            for (String other : BrokenModSearch.findAllGoing(id, goingWith)) {
                 if (restartOnly.contains(other)) {
                     why = Lang.get("hotwire.find.skip.restart");
                     break;
@@ -165,7 +176,7 @@ public final class BrokenModRun implements BrokenModSearchRun {
     static List<String> findFirstOff(ModScreenGame game, BrokenModPlan plan) {
         ModCatalog catalog = game.getCatalog();
         return plan.tested().size() < 2 ? plan.tested()
-                : new BrokenModSearch(plan.tested(), id -> findGoingWith(catalog, id)).getOff();
+                : new BrokenModSearch(plan.tested(), findGoingWith(catalog)).getOff();
     }
 
     private static String describeSkip(ModCatalog catalog, String id, String other) {
@@ -569,7 +580,7 @@ public final class BrokenModRun implements BrokenModSearchRun {
 
         Set<String> off = new LinkedHashSet<>();
         this.findNamed().forEach(id -> off.addAll(BrokenModSearch.findAllGoing(id,
-                one -> findGoingWith(this.catalog, one))));
+                findGoingWith(this.catalog))));
         this.leftOff = this.mods.stream().filter(off::contains).toList();
         this.restore();
         onChange.run();
