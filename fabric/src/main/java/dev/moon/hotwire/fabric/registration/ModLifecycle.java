@@ -121,13 +121,19 @@ public final class ModLifecycle {
                             ((ServerPlayConnectionEvents.Disconnect) listener).onPlayDisconnect(player.connection,
                                     server));
                 }
-                callEach(id, journal, ServerLifecycleEvents.SERVER_STOPPING, ofServer, listener ->
+                List<String> threw = new ArrayList<>();
+                callEach(id, journal, ServerLifecycleEvents.SERVER_STOPPING, ofServer, threw, listener ->
                         ((ServerLifecycleEvents.ServerStopping) listener).onServerStopping(server), noted);
-                callArchitectury(id, journal, "SERVER_STOPPING", ofServer, new ArrayList<>(), server);
+                callArchitectury(id, journal, "SERVER_STOPPING", ofServer, threw, server);
 
                 for (ServerLevel level : server.getAllLevels()) {
-                    callEach(id, journal, findLevelEvent(false), ofServer, listener ->
+                    callEach(id, journal, findLevelEvent(false), ofServer, threw, listener ->
                             callLevel(listener, server, level, false), noted);
+                }
+
+                if (!threw.isEmpty()) {
+                    LOGGER.info("[Hotwire] {} is not told the server stopped, as its stop threw: {}", id, threw);
+                    return;
                 }
                 callEach(id, journal, ServerLifecycleEvents.SERVER_STOPPED, ofServer, listener ->
                         ((ServerLifecycleEvents.ServerStopped) listener).onServerStopped(server), noted);
