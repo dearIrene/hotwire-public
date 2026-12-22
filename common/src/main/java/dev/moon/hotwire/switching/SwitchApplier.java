@@ -872,18 +872,24 @@ public final class SwitchApplier {
         this.rebuilder.endWatchingLoads();
         List<String> mixedOtherwise = loadedMeanwhile.stream()
                 .filter(name -> !staying.mods().equals(this.rebuilder.findLoadedWith(name))).toList();
-        if (mixedOtherwise.isEmpty()) {
-            return;
+
+        if (!mixedOtherwise.isEmpty()) {
+            Games.getNow().runUnbudgeted(() -> this.rebuildAsBefore(mixedOtherwise, staying));
         }
+    }
+
+    private boolean rebuildAsBefore(List<String> mixedOtherwise, OnState staying) {
         Set<String> movedBefore = Linker.getMoved();
         try {
             this.rebuildLoadedMeanwhile(mixedOtherwise, staying.mods(), Set.of());
 
             DuckRebridge.runAfterSwitch(this.bridged, movedBefore, this.mods, this.game, this.rebuilder);
             mixedOtherwise.forEach(name -> this.rebuilder.rememberLoadedWith(name, staying.mods()));
+            return true;
         } catch (RebuildException | RuntimeException | LinkageError e) {
             LOGGER.error("[Hotwire] {} loaded while a refused switch ran and keep the mix made for it", mixedOtherwise,
                     e);
+            return false;
         }
     }
 
