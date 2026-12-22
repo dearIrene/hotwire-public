@@ -67,21 +67,43 @@ public final class CarriedUpdates {
     public @Nullable List<Library> planBundled(Path incoming, UpdatePlan outer, List<Path> toAdd, ModManifest container,
             List<Path> leftOut) throws ModJarException {
         List<Library> out = new ArrayList<>();
+        int before = toAdd.size();
         for (String path : UpdatePlanner.findNestedPaths(outer)) {
             Path written = this.writeNested(incoming, path);
-            if (written == null) {
-                continue;
-            }
-            ModJar read = this.reads.get(written);
-            if (read == null) {
-                read = ModJarReader.read(written);
-                this.reads.put(written, read);
-            }
-            if (!this.planInto(out, written, read, toAdd, container, leftOut)) {
+            ModJar read = written == null ? null : this.readCarried(written);
+            if (written != null && read != null && !this.planInto(out, written, read, toAdd, container, leftOut)) {
                 return null;
             }
         }
-        return out;
+        List<Path> added = toAdd.subList(before, toAdd.size());
+        return added.isEmpty() || !this.needsNew(added, incoming) ? out : null;
+    }
+
+    private @Nullable ModJar readCarried(Path written) throws ModJarException {
+        ModJar read = this.reads.get(written);
+        if (read == null) {
+            try {
+                read = ModJarReader.read(written);
+            } catch (ModJarException e) {
+                if (e.getReason() != ModJarException.Reason.NOT_A_MOD) {
+                    throw e;
+                }
+                return null;
+            }
+            this.reads.put(written, read);
+        }
+        return read;
+    }
+
+    private boolean needsNew(List<Path> added, Path incoming) throws ModJarException {
+        Map<String, byte[]> entries = UpdateDiffer.readEntries(incoming);
+        try {
+            return !CarriedNeeds.findNeeded(added, Map.of(ModJarReader.read(incoming).manifest().id(),
+                    List.of(incoming)), any -> entries, this.runningOf).isEmpty();
+        } catch (IOException e) {
+            throw new ModJarException(ModJarException.Reason.UNREADABLE, String.valueOf(incoming.getFileName()),
+                    e.toString(), e);
+        }
     }
 
     public @Nullable List<Library> planAlone(Path written, ModJar read, List<Path> toAdd, List<Path> leftOut)
@@ -153,11 +175,12 @@ public final class CarriedUpdates {
         List<Path> out = new ArrayList<>();
         for (String path : UpdatePlanner.findNestedPaths(plan)) {
             Path written = this.writeNested(jar, path);
-            if (written != null && this.versionOf.apply(ModJarReader.read(written).manifest().id()) == null) {
+            ModJar read = written == null ? null : this.readCarried(written);
+            if (written != null && read != null && this.versionOf.apply(read.manifest().id()) == null) {
                 out.add(written);
             }
         }
-        return out;
+        return out.isEmpty() || !this.needsNew(out, jar) ? out : List.of();
     }
 
     public @Nullable Path writeNested(Path jar, String path) throws ModJarException {
