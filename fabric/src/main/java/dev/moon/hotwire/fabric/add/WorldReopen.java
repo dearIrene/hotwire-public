@@ -46,11 +46,13 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.DatapackLoadFailureScreen;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.GenericMessageScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
@@ -68,6 +70,8 @@ public final class WorldReopen {
     private static final Duration SLOW = Duration.ofSeconds(30);
 
     private static final Duration SHUTDOWN_WAIT = Duration.ofMinutes(10);
+
+    private static final Duration GIVEN_UP = Duration.ofSeconds(10);
     private static final Duration RELEASED_GRACE = Duration.ofSeconds(2);
     private static final long MB = 1024 * 1024;
 
@@ -525,7 +529,7 @@ public final class WorldReopen {
     public static void open(Minecraft client, String level) throws InterruptedException {
         try (LoggedThrows said = LoggedThrows.listen()) {
             try {
-                openAndAwait(client, level);
+                openAndAwait(client, level, said);
             } catch (IllegalStateException e) {
                 Throwable why = said.getLast();
                 if (why != null && e.getCause() == null) {
@@ -539,7 +543,7 @@ public final class WorldReopen {
     }
 
     @SuppressWarnings("ReferenceEquality")
-    private static void openAndAwait(Minecraft client, String level) throws InterruptedException {
+    private static void openAndAwait(Minecraft client, String level, LoggedThrows said) throws InterruptedException {
         long deadline = System.nanoTime() + WAIT.toNanos();
 
         while (ModViews.openOverlay() != null || GameParts.getBackgroundReload().isBusy()) {
@@ -556,22 +560,36 @@ public final class WorldReopen {
         }
 
         deadline = System.nanoTime() + WAIT.toNanos();
-        awaitUnlocked(client, level, deadline);
+        if (!awaitUnlocked(client, level, deadline)) {
+            LOGGER.info("[Hotwire] the world {} is not opened by Hotwire: the player is in a world already", level);
+            return;
+        }
         boolean[] refused = new boolean[1];
+        boolean[] asked = new boolean[1];
         Object before = ModViews.openScreen();
 
         showWaitingMenu(client);
-        client.execute(() -> client.createWorldOpenFlows().openWorld(level, () -> refused[0] = true));
-        long said = System.nanoTime();
+        client.execute(() -> {
+            client.createWorldOpenFlows().openWorld(level, () -> refused[0] = true);
+            asked[0] = true;
+        });
+        boolean questioned = false;
+        long atTitle = 0;
+        long told = System.nanoTime();
         while (client.player == null || client.level == null) {
-            if (System.nanoTime() - said > 10_000_000_000L) {
-                said = System.nanoTime();
+            if (System.nanoTime() - told > 10_000_000_000L) {
+                told = System.nanoTime();
                 Object shown = ModViews.openScreen();
                 LOGGER.debug("[Hotwire] the world {} is not open yet; the game shows {}", level,
                         shown == null ? "no screen" : shown.getClass().getName()
                                 + (shown instanceof Screen screen ? " \"" + screen.getTitle().getString() + "\"" : ""));
             }
+            Screen now = ModViews.openScreen();
+            questioned |= now != before && isQuestion(now);
             if (refused[0]) {
+                if (questioned && said.getLast() == null) {
+                    throw new Declined("the world " + level + " was left closed at the game's question");
+                }
                 throw new WorldRefusal("the game would not open the world " + level + " again");
             }
             if (WorldLossWarning.isShown(ModViews.openScreen())) {
@@ -587,12 +605,19 @@ public final class WorldReopen {
             if (ModViews.openScreen() instanceof DisconnectedScreen dropped && dropped != before) {
                 throw new WorldRefusal("the join of the world " + level + " was disconnected");
             }
+
+            boolean isGivenUp = asked[0] && now instanceof TitleScreen && !client.hasSingleplayerServer();
+            atTitle = !isGivenUp ? 0 : atTitle == 0 ? System.nanoTime() : atTitle;
+            if (atTitle != 0 && System.nanoTime() - atTitle > GIVEN_UP.toNanos()) {
+                throw new IllegalStateException("the game went back to the title in place of opening the world "
+                        + level);
+            }
             if (System.nanoTime() > deadline) {
                 Object shown = ModViews.openScreen();
                 String why = "the world " + level + " did not open again in " + WAIT.toSeconds()
                         + " s; the game shows " + (shown == null ? "no screen" : shown.getClass().getName());
 
-                if (shown instanceof Screen screen && !screen.children().isEmpty()) {
+                if (isQuestion(ModViews.openScreen())) {
                     throw new WaitsOnPlayer(why);
                 }
                 throw new IllegalStateException(why);
@@ -601,15 +626,21 @@ public final class WorldReopen {
         }
     }
 
-    private static void awaitUnlocked(Minecraft client, String level, long deadline) throws InterruptedException {
+    private static boolean isQuestion(@Nullable Screen screen) {
+        return screen != null && !(screen instanceof TitleScreen)
+                && screen.children().stream().anyMatch(AbstractButton.class::isInstance);
+    }
+
+    private static boolean awaitUnlocked(Minecraft client, String level, long deadline) throws InterruptedException {
         Path lock = client.getLevelSource().getBaseDir().resolve(level).resolve("session.lock");
-        while (isLocked(lock)) {
+        while (client.level == null && isLocked(lock)) {
             if (System.nanoTime() > deadline) {
                 throw new IllegalStateException("the world " + level + " was still being saved after "
                         + WAIT.toSeconds() + " s");
             }
             Thread.sleep(200);
         }
+        return client.level == null;
     }
 
     private static boolean isLocked(Path lock) {
@@ -636,8 +667,18 @@ public final class WorldReopen {
         }
     }
 
+    static final class Declined extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+
+        Declined(String message) {
+            super(message);
+        }
+    }
+
     private static void tellNotReopened(String level, IllegalStateException e) {
-        if (e instanceof WaitsOnPlayer) {
+        if (e instanceof Declined) {
+            LOGGER.info("[Hotwire] {}", e.getMessage());
+        } else if (e instanceof WaitsOnPlayer) {
             LOGGER.warn("[Hotwire] the world {} waits on the player: {}", level, e.getMessage());
         } else {
             if (e.getCause() != null) {
