@@ -48,6 +48,7 @@ import dev.moon.hotwire.fabric.report.MachineDetails;
 import dev.moon.hotwire.fabric.screen.ModIcons;
 import dev.moon.hotwire.fabric.screen.RootScreen;
 import dev.moon.hotwire.fabric.update.UpdateGameSide;
+import dev.moon.hotwire.fabric.version.LateAtlases;
 import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jvm.JarChannels;
@@ -285,6 +286,7 @@ final class EngineStart {
         ReplacedStatics.swapWith(replaced -> {
             LiveConnections.swap(replaced);
             StaticCopies.swap(replaced);
+            LateAtlases.follow(replaced);
         });
         FinalWrites.writeWith(fieldReferences::writeFinal);
         FieldSlots.readStaticsWhen(fieldReferences::isInitialized);
