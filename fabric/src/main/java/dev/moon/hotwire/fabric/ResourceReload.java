@@ -492,6 +492,7 @@ public final class ResourceReload {
         game.managedBlock(() -> {
             Spellings.replayRenderQueue();
             HoldFrame.drawIfDue();
+            HoldFrame.freeIfDue();
             return done.getAsBoolean() || System.nanoTime() > deadline;
         });
     }
@@ -501,6 +502,8 @@ public final class ResourceReload {
         LOGGER.warn("[Hotwire] the resource reload under the hold failed; it runs again in whole",
                 ReloadFailures.findFailure(failed));
         ReloadedLists.takeOutUnmade(off);
+
+        HoldFrame.freeAll();
         LoadingOverlay overlay = ModViews.findLoadingOverlay();
         ReloadInstance again = overlay == null ? null : GameParts.getReloadFailures().runAgain(game, overlay, off);
         if (again != null) {

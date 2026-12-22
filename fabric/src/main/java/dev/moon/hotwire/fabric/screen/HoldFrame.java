@@ -10,6 +10,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.device.GpuSurface;
 import dev.moon.hotwire.fabric.ModViews;
+import dev.moon.hotwire.fabric.mixin.core.blaze3d.systems.CommandEncoderAccessor;
 import java.lang.reflect.Field;
 import java.util.Locale;
 import java.util.Objects;
@@ -23,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 import com.mojang.blaze3d.systems.GpuSurface;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.moon.hotwire.fabric.ModViews;
+import dev.moon.hotwire.fabric.mixin.core.blaze3d.systems.CommandEncoderAccessor;
 import java.lang.reflect.Field;
 import java.util.Locale;
 import java.util.Objects;
@@ -69,6 +71,9 @@ public final class HoldFrame {
     public static void begin() {
         failed = changed;
         drawnAt = System.nanoTime();
+        //? if >=26.2 {
+        freeFailed = false;
+        //?}
         if (LOGGER.isDebugEnabled()) {
             String at = StackWalker.getInstance().walk(frames -> frames
                     .filter(frame -> !frame.getClassName().startsWith("dev.moon.hotwire.")).limit(8)
@@ -143,7 +148,45 @@ public final class HoldFrame {
         }
     }
 
+    public static void freeIfDue() {
+        //? if >=26.2 {
+        if (!freeFailed && System.nanoTime() - freedAt >= EVERY_NANOS && Minecraft.getInstance().isSameThread()) {
+            free(1);
+        }
+        //?}
+    }
+
+    public static void freeAll() {
+        //? if >=26.2 {
+        free(FREED_AFTER);
+        //?}
+    }
+
     //? if >=26.2 {
+    private static final int FREED_AFTER = 3;
+    private static long freedAt;
+
+    private static boolean freeFailed;
+
+    private static void free(int submits) {
+        if (!isVulkan() || Minecraft.getInstance().windowSurface().isAcquired()) {
+            return;
+        }
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        if (encoder instanceof CommandEncoderAccessor open && open.hotwire$isInRenderPass()) {
+            return;
+        }
+        try {
+            for (int i = 0; i < submits; i++) {
+                encoder.submit();
+            }
+        } catch (RuntimeException | LinkageError e) {
+            freeFailed = true;
+            LOGGER.info("[Hotwire] the card's memory is not freed for the rest of this hold", e);
+        }
+        freedAt = System.nanoTime();
+    }
+
     private static void draw() throws Exception {
         if (!(ModViews.openScreen() instanceof RootScreen screen) || isVulkan()) {
             return;

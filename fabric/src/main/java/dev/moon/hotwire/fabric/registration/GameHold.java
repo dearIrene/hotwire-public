@@ -741,6 +741,9 @@ public final class GameHold {
                 Runnable next = work.poll(drawing ? 15 : 1000, TimeUnit.MILLISECONDS);
                 if (next != null) {
                     next.run();
+                    if (drawing) {
+                        HoldFrame.freeIfDue();
+                    }
                 }
                 if (drawing) {
                     HoldFrame.drawIfDue();
