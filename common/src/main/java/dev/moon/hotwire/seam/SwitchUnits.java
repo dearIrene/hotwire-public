@@ -54,6 +54,8 @@ public interface SwitchUnits {
 
     void takeOutReloadedLists(Collection<String> mods);
 
+    void takeOutOptions(Collection<String> mods);
+
     void chooseCursorAgainFor(Set<String> patched);
 
     void takeOutHuds(Collection<String> mods);

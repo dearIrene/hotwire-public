@@ -210,6 +210,7 @@ public final class SwitchRunner {
                 step(ImageReaders::takeOut),
                 new Step(this.units::takeOutSounds, "first removals"),
                 new Step(this.units::takeOutReloadedLists, "checked lists"),
+                step(this.units::takeOutOptions),
                 new Step(ids -> this.units.chooseCursorAgainFor(this.switcher.findPatchedBy(ids)),
                         "removals: cursor"),
 
@@ -539,6 +540,9 @@ public final class SwitchRunner {
                 this.reloads.endAssetWait();
             }
             this.reports.onEnded();
+            if (result != null) {
+                SodiumSettingsPages.buildAgainFor(this.switcher.findPatchedBy(ids));
+            }
 
             this.switcher.hideProgress();
             this.switcher.setBusy(false);

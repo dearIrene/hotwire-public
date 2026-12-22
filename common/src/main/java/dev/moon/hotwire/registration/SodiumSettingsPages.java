@@ -75,6 +75,27 @@ public final class SodiumSettingsPages {
         }
     }
 
+    public static void buildAgainFor(Set<String> patched) {
+        if (!areSettings(patched)) {
+            return;
+        }
+        Games.getNow().runOnGame(() -> {
+            Class<?> manager = findManager();
+            try {
+                if (manager != null && manager.getField("CONFIG").get(null) != null && buildAgain(Set.of())) {
+                    LOGGER.info("[Hotwire] Sodium's settings were built again, as a mod's change to them came or went");
+                }
+            } catch (ReflectiveOperationException | LinkageError e) {
+                LOGGER.info("[Hotwire] Sodium's settings could not be read: {}", e.toString());
+            }
+        });
+    }
+
+    static boolean areSettings(Set<String> patched) {
+        return patched.stream().anyMatch(name -> name.startsWith("net/caffeinemc/mods/sodium/client/config/")
+                || name.startsWith("net/caffeinemc/mods/sodium/client/gui/"));
+    }
+
     private static @Nullable Class<?> findManager() {
         try {
             return Class.forName(MANAGER, false, SodiumSettingsPages.class.getClassLoader());

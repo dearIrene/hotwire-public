@@ -13,6 +13,7 @@ import dev.moon.hotwire.fabric.registration.ModGameModes;
 import dev.moon.hotwire.fabric.registration.ModelReloadCheck;
 import dev.moon.hotwire.fabric.registration.NetworkHandlers;
 import dev.moon.hotwire.fabric.registration.OneConfigHuds;
+import dev.moon.hotwire.fabric.registration.OptionSwaps;
 import dev.moon.hotwire.fabric.registration.RegistryCheck;
 import dev.moon.hotwire.fabric.registration.ReloadedLists;
 import dev.moon.hotwire.fabric.registration.WorldContent;
@@ -133,6 +134,11 @@ final class GameSwitchUnits implements SwitchUnits {
     @Override
     public void takeOutReloadedLists(Collection<String> mods) {
         ReloadedLists.takeOut(mods);
+    }
+
+    @Override
+    public void takeOutOptions(Collection<String> mods) {
+        OptionSwaps.takeOut(mods);
     }
 
     @Override

@@ -4,6 +4,7 @@ import dev.moon.hotwire.add.AddGame;
 import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.rebuild.MixinConfigs;
+import dev.moon.hotwire.fabric.registration.OptionSwaps;
 import dev.moon.hotwire.fabric.registration.WorldContent;
 import dev.moon.hotwire.jar.ModJar;
 import dev.moon.hotwire.jar.ModManifest;
@@ -54,7 +55,12 @@ public final class AddGameSide implements AddGame {
     public CompletableFuture<Map<String, List<String>>> queueEntrypoints(List<String> ids, List<String> grew,
             CountDownLatch backedOut, ModManifest.Environment side, IntSupplier entry, IntSupplier catchUp,
             Function<String, @Nullable Class<?>> findLoaded, Set<String> mixed) {
-        return AddStart.queue(ids, grew, backedOut, side, entry, catchUp, findLoaded, mixed);
+        return AddStart.queue(ids, grew, backedOut, side, entry, () -> {
+            Runnable swapped = OptionSwaps.watch(ids);
+            int failed = catchUp.getAsInt();
+            swapped.run();
+            return failed;
+        }, findLoaded, mixed);
     }
 
     @Override

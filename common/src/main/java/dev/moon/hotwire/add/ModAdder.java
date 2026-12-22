@@ -27,6 +27,7 @@ import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.TripwireSites;
 import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.registration.Owners;
+import dev.moon.hotwire.registration.SodiumSettingsPages;
 import dev.moon.hotwire.report.StageTimes;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.seam.Reloads;
@@ -1329,6 +1330,7 @@ public final class ModAdder {
                             this.reloads.runAfterReload(() -> {
                                 CrashGuard.onAssetsIn(ids);
                                 HostLists.buildDuePages();
+                                SodiumSettingsPages.buildAgainFor(this.engine.getSwitcher().findPatchedBy(ids));
                             });
                         }, this.reloads::runAfterReload);
                 this.engine.showAddStep(3);
