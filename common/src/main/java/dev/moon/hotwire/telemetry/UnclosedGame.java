@@ -253,7 +253,7 @@ public final class UnclosedGame {
         Path kept = file;
         try {
             if (kept != null) {
-                Files.deleteIfExists(kept);
+                AtomicFiles.deleteIfExists(kept);
             }
         } catch (IOException | RuntimeException e) {
         }
@@ -318,7 +318,7 @@ public final class UnclosedGame {
         }
         try {
             if (event == null) {
-                Files.deleteIfExists(kept);
+                AtomicFiles.deleteIfExists(kept);
                 return;
             }
 
@@ -344,7 +344,7 @@ public final class UnclosedGame {
         file = null;
         try {
             if (kept != null) {
-                Files.deleteIfExists(kept);
+                AtomicFiles.deleteIfExists(kept);
             }
         } catch (IOException | RuntimeException e) {
         }
