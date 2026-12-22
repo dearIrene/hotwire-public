@@ -98,11 +98,13 @@ public final class Lambdas {
         Type[] all = new Type[captured.length + arguments.length];
         System.arraycopy(captured, 0, all, 0, captured.length);
         System.arraycopy(arguments, 0, all, captured.length, arguments.length);
-        Type returned = Type.getReturnType(descriptor);
+
+        Type returned = erased.returnType().isInterface() ? Type.getType(Object.class)
+                : Type.getReturnType(descriptor);
         call.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/invoke/MethodHandle", "invoke",
                 Type.getMethodDescriptor(returned, all), false);
         Type declared = Type.getReturnType(described);
-        if (!declared.equals(returned)) {
+        if (!declared.equals(Type.getReturnType(descriptor))) {
             AccessBridge.makeCast(declared).accept(call);
         }
         call.visitInsn(returned.getOpcode(Opcodes.IRETURN));
