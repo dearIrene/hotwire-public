@@ -686,9 +686,14 @@ public final class FieldReferences {
         this.write(FieldSlots.Slot.of(field), null, value);
     }
 
+    @SuppressWarnings("ReferenceEquality")
     public void writeFinal(Field field, @Nullable Object holder, @Nullable Object value)
             throws IllegalAccessException {
-        this.write(FieldSlots.Slot.of(field), holder, value);
+        FieldSlots.Slot slot = FieldSlots.Slot.of(field);
+        if (!field.getType().isPrimitive() && slot.get(holder) == value) {
+            return;
+        }
+        this.write(slot, holder, value);
         if (this.refreshDue.compareAndSet(false, true)) {
             CompletableFuture.delayedExecutor(REFRESH_DELAY_MILLIS, TimeUnit.MILLISECONDS).execute(() -> {
                 this.refreshDue.set(false);
