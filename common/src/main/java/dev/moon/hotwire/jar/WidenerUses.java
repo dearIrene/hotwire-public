@@ -254,7 +254,9 @@ public final class WidenerUses {
                 finalClasses.add(clause.owner());
             } else if (clause.kind().equals("mutable field") && tokens.size() >= 5) {
                 finalFields.add(clause.owner() + "." + tokens.get(3) + tokens.get(4));
-            } else if (clause.kind().equals("extendable method") && tokens.size() >= 5) {
+            } else if (clause.kind().equals("extendable method") && tokens.size() >= 5
+
+                    && !tokens.get(3).equals("<init>")) {
                 OptionalInt method = game.findModifiers(clause.owner(), tokens.get(3), tokens.get(4));
                 if (method.isPresent() && (Modifier.isFinal(method.getAsInt()) || isShut(method))) {
                     shutMethods.computeIfAbsent(tokens.get(3) + tokens.get(4), key -> new ArrayList<>())
