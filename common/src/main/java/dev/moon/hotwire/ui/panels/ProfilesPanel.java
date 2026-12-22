@@ -13,6 +13,7 @@ import dev.moon.hotwire.ui.widgets.Push;
 import dev.moon.hotwire.ui.widgets.Sheet;
 import dev.moon.hotwire.ui.widgets.TextField;
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -21,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 
 public final class ProfilesPanel extends Sheet {
     private static final int LIST_TALL = 132;
+    private static final int EDIT_TALL = 200;
 
     private interface Change {
         void run() throws IOException;
@@ -52,13 +54,53 @@ public final class ProfilesPanel extends Sheet {
     }
 
     public void present() {
-        this.title.set(Lang.get("hotwire.profiles.title"));
         this.renaming = null;
         this.deleting = null;
         this.address.setText("");
+        this.showProfiles();
+        this.show();
+    }
+
+    private void showProfiles() {
+        this.title.set(Lang.get("hotwire.profiles.title"));
         this.setSub(Lang.get("hotwire.profiles.hint"));
         this.fill();
-        this.show();
+    }
+
+    private void edit(String name) {
+        this.renaming = null;
+        this.deleting = null;
+        this.title.set(Lang.get("hotwire.profiles.edit_title", name));
+        this.setSub(Lang.get("hotwire.profiles.edit_hint"));
+        Set<String> in = new HashSet<>(this.profiles.getModsIn(name));
+        Line list = Kit.column().gap(2);
+        for (String id : this.screen.getRelevantIds()) {
+            Runnable flip = () -> this.setMod(name, id, in);
+            list.with(Kit.row(Kit.check(() -> in.contains(id), flip), Kit.text(this.screen.nameOf(id)).grow(1))
+                    .gap(8).pad(6, 3).cross(Line.Cross.CENTER).press((button, modifiers) -> {
+                        if (button == 0) {
+                            flip.run();
+                        }
+                    }));
+        }
+        this.body.clear().with(Kit.column(Kit.scroll(list).capAt(EDIT_TALL)).pad(4, 4).face(Palette.HAIRLINE));
+        this.buttons.clear().with(Kit.space(), this.setLead(Kit.lead(Lang.get("hotwire.tour.back"),
+                this::showProfiles)));
+    }
+
+    private void setMod(String name, String id, Set<String> in) {
+        boolean add = !in.contains(id);
+        try {
+            this.profiles.setMod(name, id, add);
+            if (add) {
+                in.add(id);
+            } else {
+                in.remove(id);
+            }
+        } catch (IOException e) {
+            this.setSub(Lang.get("hotwire.profiles.failed", String.valueOf(e.getMessage())));
+        }
+        this.screen.refilter();
     }
 
     private void fill() {
@@ -74,8 +116,12 @@ public final class ProfilesPanel extends Sheet {
         } else {
             this.body.with(Kit.column(Kit.scroll(list).capAt(LIST_TALL)).pad(4, 4).face(Palette.HAIRLINE));
         }
-        this.body.with(Kit.row(Kit.push(Lang.get("hotwire.profiles.new"), this::create), Kit.space()));
         String shown = this.picked;
+        Line more = Kit.row(Kit.push(Lang.get("hotwire.profiles.new"), this::create), Kit.space()).gap(6);
+        if (shown != null) {
+            more.with(Kit.push(Lang.get("hotwire.profiles.edit"), () -> this.edit(shown)));
+        }
+        this.body.with(more);
         if (shown != null && this.renaming == null) {
             this.fillServers(shown);
             this.fillLooks(shown);

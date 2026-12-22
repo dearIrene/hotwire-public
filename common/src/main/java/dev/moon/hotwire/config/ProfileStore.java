@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -116,9 +117,9 @@ public final class ProfileStore {
         return this.current != null && this.profiles.containsKey(this.current) ? this.current : null;
     }
 
-    public synchronized void setCurrent(String name) throws IOException {
+    public synchronized void setCurrent(@Nullable String name) throws IOException {
         this.load();
-        if (this.profiles.containsKey(name) && !name.equals(this.current)) {
+        if ((name == null || this.profiles.containsKey(name)) && !Objects.equals(name, this.current)) {
             String was = this.current;
             this.current = name;
             this.write();
@@ -130,6 +131,14 @@ public final class ProfileStore {
         String name = this.getCurrent();
         Set<String> mods = name == null ? null : this.profiles.get(name);
         if (mods != null && (off ? mods.removeAll(switched) : mods.addAll(switched))) {
+            this.write();
+        }
+    }
+
+    public synchronized void setMod(String name, String id, boolean in) throws IOException {
+        this.load();
+        Set<String> mods = this.profiles.get(name);
+        if (mods != null && (in ? mods.add(id) : mods.remove(id))) {
             this.write();
         }
     }

@@ -1110,6 +1110,11 @@ public final class ModsPage implements ProfileMenu.Screen {
     }
 
     @Override
+    public String nameOf(String id) {
+        return this.catalog.name(id);
+    }
+
+    @Override
     public void showMessage(String text, boolean bad) {
         this.screen.showMessage(text, bad);
     }

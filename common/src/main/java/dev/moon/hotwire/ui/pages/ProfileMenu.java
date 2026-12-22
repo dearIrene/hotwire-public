@@ -22,6 +22,8 @@ public final class ProfileMenu {
 
         boolean isOn(String id);
 
+        String nameOf(String id);
+
         void showMessage(String text, boolean bad);
 
         void refilter();
