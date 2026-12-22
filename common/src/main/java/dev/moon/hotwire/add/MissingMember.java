@@ -1,6 +1,7 @@
 package dev.moon.hotwire.add;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.jar.ModJarException;
 import dev.moon.hotwire.jar.ModManifestParser;
 import java.io.IOException;
@@ -184,7 +185,8 @@ final class MissingMember {
         try {
             Class<?> first = Class.forName(owner, false, loader);
             if ("<init>".equals(member)) {
-                return takes != null && !patched.test(first.getName().replace('.', '/'))
+                String name = first.getName().replace('.', '/');
+                return takes != null && (GameNames.isGameInternal(name) || !patched.test(name))
                         && Arrays.stream(first.getDeclaredConstructors()).noneMatch(made -> isTaking(made, takes));
             }
             Deque<Class<?>> left = new ArrayDeque<>();
