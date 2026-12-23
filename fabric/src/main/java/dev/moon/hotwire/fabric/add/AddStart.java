@@ -108,6 +108,7 @@ final class AddStart {
             }
             Throwable failed = null;
             InitHookRuns.takeFailure();
+            LaunchSteps.forgetEarly(ids);
             try {
                 LifecycleListeners.prepareStart(ids);
 

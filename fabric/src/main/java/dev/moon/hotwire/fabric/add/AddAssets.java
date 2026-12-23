@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric.add;
 
 import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.add.ReloadHooks;
+import dev.moon.hotwire.engine.ModShaderFiles;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.ResourceReload;
 import dev.moon.hotwire.fabric.WordsReload;
@@ -49,6 +50,10 @@ public final class AddAssets {
                         .countByKind(part.jar().manifest().id()).containsKey("resource reloader"))
                 && parts.stream().noneMatch(part -> ReloadHooks.isIn(part.path(), AddAssets::isListener));
         List<String> ids = shipping.stream().map(part -> part.jar().manifest().id()).toList();
+
+        if (!wordsAlone && ModShaderFiles.isAnyIn(ids)) {
+            LaunchSteps.runClientStartedFirst(parts.stream().map(part -> part.jar().manifest().id()).toList());
+        }
         ResourceReload.reloadBeforeFrame(ids + " bring assets", wordsAlone, ids, packsOpened);
     }
 
