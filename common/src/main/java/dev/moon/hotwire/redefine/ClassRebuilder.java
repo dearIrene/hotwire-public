@@ -205,6 +205,11 @@ public final class ClassRebuilder {
         return this.runningOf.apply(List.of(name)).get(name);
     }
 
+    private byte @Nullable [] findRunningOrLoading(String name) {
+        byte[] running = this.findRunning(name);
+        return running != null ? running : this.firstDefined.find(name);
+    }
+
     private volatile Function<String, byte @Nullable []> bytesOf = name -> null;
 
     private volatile Predicate<String> loaded = name -> true;
@@ -1065,7 +1070,8 @@ public final class ClassRebuilder {
                 }
                 SyntheticArgs.rename(part.classes(), argsNames)
                         .forEach((name, bytes) -> mixed.put(name,
-                                GeneratedNames.matchReferences(bytes, this::findRunning, Linker::getMovedOf)));
+                                GeneratedNames.matchReferences(bytes, this::findRunningOrLoading,
+                                        Linker::getMovedOf)));
             }
             targets.forEach(target -> mixed.computeIfPresent(target,
                     (name, bytes) -> this.hooks.applyAfterMixin(name, bytes, mods)));
