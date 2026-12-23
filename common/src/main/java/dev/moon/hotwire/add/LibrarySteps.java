@@ -6,7 +6,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -29,11 +31,15 @@ public final class LibrarySteps {
 
     private final List<Step> steps = new ArrayList<>();
     private final List<Method> gatherers = new ArrayList<>();
+    private final List<Remade> remade = new ArrayList<>();
 
     private record Step(String library, Field flag, @Nullable Method step, List<Holder> holders) {
         boolean isGrown() {
             return this.holders.stream().anyMatch(holder -> !holder.had().keySet().containsAll(holder.map().keySet()));
         }
+    }
+
+    private record Remade(Field flag, Field map, Object closed) {
     }
 
     private record Holder(Map<Object, Object> map, Map<Object, Object> had) {
@@ -63,6 +69,9 @@ public final class LibrarySteps {
     private void openStep(String library, Class<?> type, ClassNode node, MethodNode method, String flagName)
             throws ReflectiveOperationException {
         Field flag = open(type.getDeclaredField(flagName));
+        if (flag.getBoolean(null) && this.openRemade(type, node, method, flag)) {
+            return;
+        }
         List<Holder> holders = new ArrayList<>();
         for (AbstractInsnNode insn : method.instructions) {
             if (insn instanceof FieldInsnNode read && read.getOpcode() == Opcodes.GETSTATIC
@@ -82,6 +91,29 @@ public final class LibrarySteps {
         Method step = isRunAtStart ? open(type.getDeclaredMethod(method.name)) : null;
         flag.setBoolean(null, false);
         this.steps.add(new Step(library, flag, step, holders));
+    }
+
+    private boolean openRemade(Class<?> type, ClassNode node, MethodNode method, Field flag)
+            throws ReflectiveOperationException {
+        boolean isOpened = false;
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof FieldInsnNode set && set.getOpcode() == Opcodes.PUTSTATIC
+                    && set.owner.equals(node.name)) {
+                Field field = open(type.getDeclaredField(set.name));
+                if (field.getType() == Map.class && field.get(null) instanceof Map<?, ?> closed) {
+                    Map<Object, Object> filled = new LinkedHashMap<>();
+                    closed.forEach((key, value) -> filled.put(key,
+                            value instanceof Collection<?> all ? new LinkedHashSet<>(all) : value));
+                    field.set(null, filled);
+                    this.remade.add(new Remade(flag, field, closed));
+                    isOpened = true;
+                }
+            }
+        }
+        if (isOpened) {
+            flag.setBoolean(null, false);
+        }
+        return isOpened;
     }
 
     private static <T extends AccessibleObject> T open(T member) {
@@ -170,6 +202,17 @@ public final class LibrarySteps {
                 each.holders().forEach(holder -> holder.map().keySet().retainAll(holder.had().keySet()));
             }
         }
+        if (failed) {
+            for (Remade each : this.remade) {
+                try {
+                    each.map().set(null, each.closed());
+                    each.flag().setBoolean(null, true);
+                } catch (IllegalAccessException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        }
+        this.remade.clear();
         this.steps.clear();
         this.gatherers.clear();
     }
