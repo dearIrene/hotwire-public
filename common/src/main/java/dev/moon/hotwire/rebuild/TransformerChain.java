@@ -29,6 +29,8 @@ public final class TransformerChain {
     private static final String TRANSFORMER = "org.spongepowered.asm.mixin.transformer.IMixinTransformer";
     private static final String CLASS_LOAD_REFUSAL =
             "org.spongepowered.asm.mixin.transformer.throwables.IllegalClassLoadError";
+    private static final String RE_ENTRANT =
+            "org.spongepowered.asm.mixin.transformer.throwables.ReEntrantTransformerError";
 
     private static final ThreadLocal<@Nullable String> ALONE = new ThreadLocal<>();
 
@@ -311,6 +313,14 @@ public final class TransformerChain {
                         && (PASSING.get() || mixedAsItLoads.test((String) args[0]))) {
                     return args[2];
                 }
+                if (next == TransformerChain.this.mixins && transforms && e.getCause() instanceof Error error
+                        && clearLeftDepth(next, error) && error.getClass().getName().equals(RE_ENTRANT)) {
+                    try {
+                        return method.invoke(next, args);
+                    } catch (InvocationTargetException again) {
+                        throw again.getCause();
+                    }
+                }
                 throw e.getCause();
             }
             if (next == TransformerChain.this.mixins && transforms
@@ -328,6 +338,35 @@ public final class TransformerChain {
                 }
             }
             return TransformerChain.this.mixins;
+        }
+    }
+
+    private static boolean clearLeftDepth(Object mixins, Error thrown) {
+        if (!isMixins(mixins)) {
+            return false;
+        }
+        try {
+            Object processor = PrivateField.of(mixins.getClass(), "processor").get(mixins, Object.class);
+            if (Thread.holdsLock(processor)) {
+                return false;
+            }
+            int left;
+            synchronized (processor) {
+                Object lock = PrivateField.of(processor.getClass(), "lock").get(processor, Object.class);
+                PrivateField depth = PrivateField.of(lock.getClass(), "depth");
+                left = depth.get(lock, Integer.class);
+                if (left > 0) {
+                    depth.set(lock, 0);
+                }
+            }
+            if (left > 0) {
+                LOGGER.warn("[Hotwire] Mixin still counted {} loads with none under way; put back to none", left,
+                        thrown);
+            }
+            return left > 0;
+        } catch (RuntimeException e) {
+            LOGGER.debug("[Hotwire] Mixin's count of loads could not be read: {}", e.toString());
+            return false;
         }
     }
 
