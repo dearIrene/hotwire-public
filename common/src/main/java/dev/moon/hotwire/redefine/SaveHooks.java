@@ -147,7 +147,7 @@ public final class SaveHooks {
         return standIn.invokeWithArguments(arguments);
     }
 
-    static void noteRun(String internalName, String mixin) {
+    public static void noteRun(String internalName, String mixin) {
         ClassState.of(internalName).addSaveRun(mixin);
     }
 

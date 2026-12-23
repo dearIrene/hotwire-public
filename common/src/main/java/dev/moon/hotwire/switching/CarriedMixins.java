@@ -6,9 +6,11 @@ import dev.moon.hotwire.jar.ClassNameSet;
 import dev.moon.hotwire.jar.ModClassTable;
 import dev.moon.hotwire.mixin_copy.MixinClassInfo;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
+import dev.moon.hotwire.redefine.BatchRider;
 import dev.moon.hotwire.redefine.SaveHooks;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.ConcurrentModificationException;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,6 +25,7 @@ import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldNode;
@@ -100,6 +103,29 @@ public final class CarriedMixins {
             LOGGER.debug("[Hotwire] {} mixins of mods going off are dropped", ofOffMods[0]);
         }
         return found;
+    }
+
+    List<String> findSavingWhileOff(Map<String, Set<String>> carriedNow, Map<Class<?>, byte[]> originals,
+            Set<String> on) {
+        List<String> found = new ArrayList<>();
+        originals.forEach((type, bytes) -> {
+            String name = Type.getInternalName(type);
+            for (String mixin : carriedNow.getOrDefault(name, Set.of())) {
+                if (SaveHooks.isRunWhileOff(name, mixin) && this.isOfOffMod(mixin, on)
+                        && !isStillImplemented(bytes, mixin) && BatchRider.findUnlinkable(Set.of(type)).isEmpty()) {
+                    found.add(name + " <- " + mixin + SAVES_WHILE_OFF);
+                }
+            }
+        });
+        Collections.sort(found);
+        return found;
+    }
+
+    private boolean isOfOffMod(String mixin, Set<String> on) {
+        String owner = this.findModMaking(mixin, id -> true);
+        String internal = mixin.replace('.', '/');
+        return owner != null && !on.contains(owner) && this.mods.entrySet().stream()
+                .noneMatch(mod -> on.contains(mod.getKey()) && mod.getValue().owns().contains(internal));
     }
 
     private boolean isBornWithInterfaces(String type, String mixin) {

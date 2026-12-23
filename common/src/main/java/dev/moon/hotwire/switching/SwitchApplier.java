@@ -976,15 +976,7 @@ public final class SwitchApplier {
     private ClassRebuilder.PreparedRebuild prepare(Map<Class<?>, byte[]> originals, Map<Class<?>, byte[]> before,
             Map<String, byte[]> classes, List<String> configs, Set<String> on, Set<String> replacing, String what)
             throws RebuildException {
-        return this.prepare(originals, before, classes, configs, on, replacing, what, Set.of());
-    }
-
-    private ClassRebuilder.PreparedRebuild prepare(Map<Class<?>, byte[]> originals, Map<Class<?>, byte[]> before,
-            Map<String, byte[]> classes, List<String> configs, Set<String> on, Set<String> replacing, String what,
-            Set<String> offWithSites) throws RebuildException {
         StopPoint.check();
-        Set<String> mixedFor = new HashSet<>(on);
-        mixedFor.addAll(offWithSites);
         Map<String, byte[]> current = this.rebuilder.getLoadedBytes().readCurrent(originals.keySet());
         SwitchTimes.mark("read back");
         Map<String, Set<String>> carriedNow = new HashMap<>();
@@ -1015,6 +1007,19 @@ public final class SwitchApplier {
                     .forEach(now::add);
             carriedNow.put(name, now);
         });
+
+        List<String> saving = this.carriedMixins.findSavingWhileOff(carriedNow, originals, on);
+        Set<String> offWithSites = this.carriedMixins.findOwnersAmong(saving, id -> !on.contains(id));
+
+        if (!this.canMixOffWithSites(offWithSites, carriedNow, null)) {
+            throw refuseForSaves(what, saving, offWithSites);
+        }
+        if (!offWithSites.isEmpty()) {
+            LOGGER.info("[Hotwire] the {} keeps the mixins of {} behind their sites, as the classes carry them now,"
+                    + " for their save hooks", what, offWithSites);
+        }
+        Set<String> mixedFor = new HashSet<>(on);
+        mixedFor.addAll(offWithSites);
         List<String> patching = this.findPatching(offWithSites.isEmpty() ? configs : this.getConfigsOf(mixedFor),
                 rebuilt);
 
@@ -1054,20 +1059,8 @@ public final class SwitchApplier {
         } finally {
             SwitchTimes.mark("live objects");
         }
-
         if (!lost.isEmpty() && lost.stream().allMatch(entry -> entry.endsWith(CarriedMixins.SAVES_WHILE_OFF))) {
-            Set<String> waiting = this.carriedMixins.findOwnersAmong(lost, id -> !on.contains(id));
-
-            if (offWithSites.isEmpty() && !waiting.isEmpty() && this.canMixOffWithSites(waiting, carriedNow, null)) {
-                ClassRebuilder.PreparedRebuild again = this.prepare(originals, before, classes, configs, on,
-                        replacing, what, waiting);
-                LOGGER.info("[Hotwire] the {} keeps the mixins of {} behind their sites, as the classes carry them now,"
-                        + " for their save hooks", what, waiting);
-                return again;
-            }
-            throw RebuildException.ofRestartOnly("the " + what + " would lose what these save while off: " + lost)
-                    .withBlamed(waiting.stream().map(id -> RebuildException.MOD_MARK + id)
-                            .collect(Collectors.toSet()));
+            throw refuseForSaves(what, lost, this.carriedMixins.findOwnersAmong(lost, id -> !on.contains(id)));
         }
         if (!lost.isEmpty()) {
             this.describeLost(lost, carriedNow, mixed.carried(), decided.configs().keySet(),
@@ -1085,6 +1078,11 @@ public final class SwitchApplier {
         this.rebuilder.checkShapes(prepared);
         SwitchTimes.mark("shape check");
         return prepared;
+    }
+
+    private static RebuildException refuseForSaves(String what, List<String> saving, Set<String> waiting) {
+        return RebuildException.ofRestartOnly("the " + what + " would lose what these save while off: " + saving)
+                .withBlamed(waiting.stream().map(id -> RebuildException.MOD_MARK + id).collect(Collectors.toSet()));
     }
 
     private static boolean isBehindOffSites(String entry) {
