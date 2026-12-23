@@ -2,6 +2,7 @@ package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.jar.ContentScan;
 import dev.moon.hotwire.mixin_copy.AppliedMixins;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.FieldHolders;
@@ -119,7 +120,7 @@ final class LoadTimeMixer {
         SwitchApplier.OnState on = this.applier.getOnState();
         String lateConfig = on.late().get(className);
 
-        if (lateConfig != null && !ClassHeader.of(loaded).isInterface()) {
+        if (lateConfig != null && !(ClassHeader.of(loaded).isInterface() && ContentScan.isMixin(loaded))) {
             return null;
         }
         if (lateConfig != null) {

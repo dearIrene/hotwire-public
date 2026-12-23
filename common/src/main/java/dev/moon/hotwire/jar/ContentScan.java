@@ -240,7 +240,7 @@ public final class ContentScan {
         return target.substring(target.lastIndexOf('/') + 1);
     }
 
-    private static boolean isMixin(byte[] bytes) {
+    public static boolean isMixin(byte[] bytes) {
         boolean[] found = new boolean[1];
         try {
             new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {

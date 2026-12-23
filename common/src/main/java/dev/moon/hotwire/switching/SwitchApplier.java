@@ -457,7 +457,7 @@ public final class SwitchApplier {
         List<String> configs = this.getConfigsOf(mods);
 
         Map<String, String> lateFound = ConfigReads.findLateMixins(this.getConfigsOf(this.mods.keySet()),
-                this.ownerOfConfig, this.onAtLaunch, this.game);
+                this.ownerOfConfig, this.onAtLaunch, this.mods, this.game);
 
         if (!lateFound.isEmpty()) {
             TransformerChain.linkBeforeMixin();

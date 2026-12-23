@@ -3,6 +3,7 @@ package dev.moon.hotwire.update;
 import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.add.NativeLibraries;
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.jar.ContentScan;
 import dev.moon.hotwire.jar.ModJarException;
 import dev.moon.hotwire.jar.ModJarReader;
 import dev.moon.hotwire.jar.ModManifest;
@@ -153,6 +154,10 @@ public final class UpdateDiffer {
         ModManifest now = readManifest(incoming, "the new jar");
         Set<String> paths = new TreeSet<>(running.keySet());
         paths.addAll(incoming.keySet());
+        if (hasOtherMixins(paths, running, incoming)) {
+            now.mixinConfigs().stream().map(ModManifest.MixinConfigRef::config)
+                    .filter(config -> !resources.contains(config)).forEach(resources::add);
+        }
         List<ClassDiff> classes = new ArrayList<>();
         for (String path : paths) {
             if (isClass(path)) {
@@ -169,6 +174,15 @@ public final class UpdateDiffer {
                 ConstructorUses.findChains(refined, running, incoming),
                 startedElsewhere, ReplacedFields.find(refined, running, incoming),
                 StaticSetups.findChanged(refined, running, incoming), findOwnParents(incoming));
+    }
+
+    private static boolean hasOtherMixins(Set<String> paths, Map<String, byte[]> running,
+            Map<String, byte[]> incoming) {
+        return paths.stream().filter(UpdateDiffer::isClass).anyMatch(path -> {
+            byte[] was = running.get(path);
+            byte[] now = incoming.get(path);
+            return was == null ? now != null && ContentScan.isMixin(now) : now == null && ContentScan.isMixin(was);
+        });
     }
 
     static List<String> findOwnParents(Map<String, byte[]> incoming) {

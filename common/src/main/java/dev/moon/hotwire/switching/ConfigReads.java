@@ -21,7 +21,7 @@ final class ConfigReads {
     }
 
     static Map<String, String> findLateMixins(List<String> configs, Map<String, String> ownerOfConfig,
-            Set<String> onAtLaunch, SwitchApplier.Game game) {
+            Set<String> onAtLaunch, Map<String, ModMixins> mods, SwitchApplier.Game game) {
         Map<String, String> late = new HashMap<>();
         for (String config : configs) {
             String owner = ownerOfConfig.get(config);
@@ -31,9 +31,11 @@ final class ConfigReads {
                     ConfigTrim.readListed(bytes, game.getSide()).forEach(mixin -> late.put(mixin.replace('.', '/'),
                             config));
 
-                    Set<String> answered = game.findPluginAnswers(config);
-                    if (answered != null) {
-                        answered.forEach(mixin -> late.put(mixin.replace('.', '/'), config));
+                    ModMixins mixins = mods.get(owner);
+                    String prefix = ConfigTrim.readPackageOf(bytes).replace('.', '/');
+                    if (mixins != null && !prefix.isEmpty() && ConfigTrim.readPluginOf(bytes) != null) {
+                        mixins.owns().stream().filter(name -> name.startsWith(prefix))
+                                .forEach(name -> late.putIfAbsent(name, config));
                     }
                 }
             } catch (JsonParseException | IllegalStateException e) {
