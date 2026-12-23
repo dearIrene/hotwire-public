@@ -1192,6 +1192,7 @@
   "hotwire.crash.left_half_joined.unknown": "Noget crashede, mens din verden åbnede, og crashet siger ikke hvilket mod. Hotwire tog dig ud af verdenen, så dit spil ikke lukkede. Hvis det bliver ved, så lav en rapport fra Hotwires skærm.",
   "hotwire.crash.left_half_joined.patch": "En ændring fra %1$s passede ikke, mens din verden åbnede, og det er sandsynligvis derfor, den ikke åbnede. Som regel har %1$s eller det mod, det ændrer, den forkerte version. Hotwire tog dig ud af verdenen, så spillet ikke lukkede. Opdater %1$s eller slå det fra, og åbn verdenen igen.",
   "hotwire.crash.left_half_joined": "Verdenen kunne ikke åbne helt, så Hotwire tog dig ud af den. Åbn den igen.",
+  "hotwire.crash.closed_screen": "En skærm kunne ikke åbne og blev lukket. Intet blev slået fra.",
   "hotwire.crash.not_turned_off": "%s crashede og kunne ikke slås fra: %s %s",
   "hotwire.crash.turn_off": "Slå %s fra",
   "hotwire.crash.keep_off": "Hold %s slået fra",

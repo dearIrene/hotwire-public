@@ -83,6 +83,7 @@
     "core.client.gui.GuiRendererMixin",
     "core.client.gui.ScissorStackMixin",
     "core.client.gui.GuiNoticeMixin",
+    "core.client.gui.screens.ScreenAccessor",
     "core.client.gui.screens.TitleScreenMixin",
     "core.client.gui.screens.worldselection.WorldOpenFlowsMixin",
     "core.brigadier.CommandDispatcherMixin",

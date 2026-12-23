@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.fabric.mixin.core.client.MultiPlayerGameModeAccessor;
+import dev.moon.hotwire.fabric.mixin.core.client.gui.screens.ScreenAccessor;
 import dev.moon.hotwire.fabric.screen.HotwireScreen;
 import dev.moon.hotwire.fabric.version.Frames;
 import dev.moon.hotwire.fabric.version.Spellings;
@@ -15,6 +16,8 @@ import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notices;
 import java.lang.ref.WeakReference;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -54,7 +57,7 @@ public final class FrameRecovery {
 
         if (isHalfJoined(game)) {
             ENDING.compareAndSet(null, thrown);
-        } else if (!CrashGuard.handle(thrown, CrashPolicy.Site.FRAME) && !closed) {
+        } else if (!closeHalfMade(thrown) && !CrashGuard.handle(thrown, CrashPolicy.Site.FRAME) && !closed) {
             return false;
         }
         //? if >=26.1
@@ -148,6 +151,45 @@ public final class FrameRecovery {
             });
         }
         return true;
+    }
+
+    private static boolean closeHalfMade(Throwable thrown) {
+        Screen screen = ModViews.openScreen();
+        if (!(screen instanceof ScreenAccessor made) || made.hotwire$isInitialized() || !isDrawing(screen, thrown)) {
+            return false;
+        }
+        try {
+            ModViews.show(null);
+        } catch (RuntimeException e) {
+            LOGGER.warn("[Hotwire] the half made screen could not be closed", e);
+            return false;
+        }
+        Screen now = ModViews.openScreen();
+        if (now != null && now.getClass() == screen.getClass()) {
+            return false;
+        }
+        LOGGER.warn("[Hotwire] {} was never set up, as its setup threw, and is closed", screen.getClass().getName(),
+                thrown);
+        Notices.show(Lang.get("hotwire.crash.title"), Lang.get("hotwire.crash.closed_screen"));
+        return true;
+    }
+
+    private static boolean isDrawing(Screen screen, Throwable thrown) {
+        Set<String> own = new HashSet<>();
+        for (Class<?> at = screen.getClass(); at != Object.class; at = at.getSuperclass()) {
+            own.add(at.getName());
+        }
+        boolean through = false;
+        for (Throwable at : Causes.list(thrown)) {
+            for (StackTraceElement frame : at.getStackTrace()) {
+                if (frame.getClassName().equals(Screen.class.getName())
+                        && Spellings.SCREEN_SETUP_METHODS.contains(frame.getMethodName())) {
+                    return false;
+                }
+                through |= own.contains(frame.getClassName());
+            }
+        }
+        return through;
     }
 
     public static boolean closeThrowingScreen(Throwable thrown) {

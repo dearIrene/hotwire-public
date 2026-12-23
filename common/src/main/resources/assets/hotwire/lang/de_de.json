@@ -1192,6 +1192,7 @@
   "hotwire.crash.left_half_joined.unknown": "Beim Öffnen deiner Welt ist etwas abgestürzt, und der Absturz sagt nicht, welcher Mod. Hotwire hat dich aus der Welt geholt, damit dein Spiel nicht schließt. Wenn es wieder passiert, erstell einen Bericht in Hotwires Bildschirm.",
   "hotwire.crash.left_half_joined.patch": "Ein Patch von %1$s hat nicht gepasst, während deine Welt geöffnet wurde, und das ist wahrscheinlich der Grund, warum sie nicht aufging. Meist hat %1$s oder die Mod, die es ändert, die falsche Version. Hotwire hat dich aus der Welt geholt, damit dein Spiel nicht schließt. Aktualisiere %1$s oder schalte es aus und öffne die Welt dann erneut.",
   "hotwire.crash.left_half_joined": "Die Welt konnte nicht fertig geladen werden, deshalb hat Hotwire dich rausgeholt. Öffne sie einfach nochmal.",
+  "hotwire.crash.closed_screen": "Ein Bildschirm ließ sich nicht öffnen und wurde geschlossen. Nichts wurde ausgeschaltet.",
   "hotwire.crash.not_turned_off": "%s ist abgestürzt und konnte nicht ausgeschaltet werden: %s %s",
   "hotwire.crash.turn_off": "%s ausschalten",
   "hotwire.crash.keep_off": "%s aus lassen",

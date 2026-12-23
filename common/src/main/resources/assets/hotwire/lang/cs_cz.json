@@ -1192,6 +1192,7 @@
   "hotwire.crash.left_half_joined.unknown": "Při otevírání tvého světa něco spadlo a pád neříká, který mod. Hotwire tě ze světa vyvedl, aby se hra nezavřela. Pokud se to opakuje, udělej hlášení z obrazovky Hotwire.",
   "hotwire.crash.left_half_joined.patch": "Úprava z %1$s neseděla, když se tvůj svět otevíral, a nejspíš proto se neotevřel. Obvykle má %1$s nebo mod, který mění, špatnou verzi. Hotwire tě ze světa vyvedl, aby se hra nezavřela. Aktualizuj %1$s nebo ho vypni a pak svět otevři znovu.",
   "hotwire.crash.left_half_joined": "Svět se nepodařilo dokončit otevřít, takže tě z něj Hotwire vytáhl. Otevři ho znovu.",
+  "hotwire.crash.closed_screen": "Obrazovka se nepodařila otevřít a zavřela se. Nic se nevypnulo.",
   "hotwire.crash.not_turned_off": "%s spadl a nešel vypnout: %s %s",
   "hotwire.crash.turn_off": "Vypnout %s",
   "hotwire.crash.keep_off": "Nechat %s vypnutý",

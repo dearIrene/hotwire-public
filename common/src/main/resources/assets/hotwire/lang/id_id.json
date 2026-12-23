@@ -1192,6 +1192,7 @@
   "hotwire.crash.left_half_joined.unknown": "Ada yang crash saat dunia kamu dibuka dan crash-nya tidak menyebut mod mana. Hotwire mengeluarkan kamu dari dunia supaya game tidak tertutup. Kalau terus terjadi, buat laporan dari layar Hotwire.",
   "hotwire.crash.left_half_joined.patch": "Sebuah patch dari %1$s tidak cocok saat duniamu dibuka, dan kemungkinan itu sebabnya dunia tidak terbuka. Biasanya %1$s atau mod yang diubahnya salah versi. Hotwire mengeluarkanmu dari dunia supaya game tidak tertutup. Perbarui %1$s atau matikan, lalu buka dunianya lagi.",
   "hotwire.crash.left_half_joined": "Dunia tidak bisa selesai terbuka, jadi Hotwire mengeluarkan kamu darinya. Buka lagi.",
+  "hotwire.crash.closed_screen": "Sebuah layar gagal terbuka dan ditutup. Tidak ada yang dimatikan.",
   "hotwire.crash.not_turned_off": "%s crash dan tidak bisa dimatikan: %s %s",
   "hotwire.crash.turn_off": "Matikan %s",
   "hotwire.crash.keep_off": "Biarkan %s mati",
