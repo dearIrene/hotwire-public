@@ -276,7 +276,11 @@ final class LiveObjects {
             byte[] base = running != null ? running : original;
             Set<String> missing = base == null || game.isWorldObject(type) || !madeWithout ? Set.of()
                     : ConstructedFields.findSetOutsideConstructors(mixed, base);
-            if (!missing.isEmpty()) {
+
+            if (!missing.isEmpty() && game.isNeverMadeByReload(type)) {
+                LOGGER.info("[Hotwire] objects of {} made without {} stay as they are: no reload makes one", name,
+                        missing);
+            } else if (!missing.isEmpty()) {
                 reload.add(name + " " + missing + " " + findLikeNamed(missing, Objects.requireNonNull(base)));
             }
         });

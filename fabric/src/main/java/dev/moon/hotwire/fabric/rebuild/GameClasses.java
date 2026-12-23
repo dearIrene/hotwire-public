@@ -41,14 +41,30 @@ import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.ClientBootstrap;
 //?}
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+//? if >=1.21.10 {
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+//?}
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.Connection;
+import net.minecraft.network.PacketListener;
+import net.minecraft.network.chat.PlayerChatMessage;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.DistanceManager;
 import net.minecraft.server.packs.PackResources;
+import net.minecraft.world.Container;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -452,6 +468,24 @@ public final class GameClasses implements SwitchApplier.Game {
     @Override
     public boolean isMadeByReload(Class<?> type) {
         return Spellings.isCompiledPipeline(type) || PackResources.class.isAssignableFrom(type);
+    }
+
+    private static final class NeverReloaded {
+        private static final List<Class<?>> TYPES = List.of(GuiEventListener.class, Container.class,
+                AbstractContainerMenu.class, CommandSourceStack.class, PlayerChatMessage.class, ItemStack.class,
+                Connection.class, PacketListener.class, Packet.class, Item.Properties.class,
+                BlockBehaviour.Properties.class
+
+                //? if >=1.21.10 {
+                , EntityRenderState.class, BlockEntityRenderState.class, ItemStackRenderState.class,
+                ItemStackRenderState.LayerRenderState.class
+                //?}
+        );
+    }
+
+    @Override
+    public boolean isNeverMadeByReload(Class<?> type) {
+        return NeverReloaded.TYPES.stream().anyMatch(one -> one.isAssignableFrom(type));
     }
 
     public boolean isReachedFromWorld(String mod, List<String> frames) {

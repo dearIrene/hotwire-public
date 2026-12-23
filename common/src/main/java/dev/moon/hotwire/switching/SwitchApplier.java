@@ -127,6 +127,10 @@ public final class SwitchApplier {
             return false;
         }
 
+        default boolean isNeverMadeByReload(Class<?> type) {
+            return false;
+        }
+
         default boolean isRegistryEntry(Object value) {
             return false;
         }
