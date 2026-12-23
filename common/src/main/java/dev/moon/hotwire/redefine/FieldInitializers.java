@@ -400,14 +400,29 @@ final class FieldInitializers {
         IdentityHashMap<AbstractInsnNode, AbstractInsnNode[]> byStart = new IdentityHashMap<>();
         statements.forEach(statement -> byStart.putIfAbsent(statement[0], statement));
         List<AbstractInsnNode[]> ordered = new ArrayList<>();
-        for (AbstractInsnNode back = at.getPrevious(); back != null && ordered.size() < byStart.size();
+        int found = 0;
+        for (AbstractInsnNode back = at.getPrevious(); back != null && found < byStart.size();
                 back = back.getPrevious()) {
             AbstractInsnNode[] statement = byStart.get(back);
             if (statement != null) {
+                found++;
+                ordered.removeIf(later -> isWithin(later[0], statement));
                 ordered.addFirst(statement);
             }
         }
         return ordered;
+    }
+
+    private static boolean isWithin(AbstractInsnNode insn, AbstractInsnNode[] statement) {
+        for (AbstractInsnNode at = statement[0]; at != null; at = at.getNext()) {
+            if (at == insn) {
+                return true;
+            }
+            if (at == statement[1]) {
+                return false;
+            }
+        }
+        return false;
     }
 
     private static boolean isArrayMade(@Nullable AbstractInsnNode insn) {
