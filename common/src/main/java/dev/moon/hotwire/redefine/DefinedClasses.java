@@ -507,6 +507,11 @@ final class DefinedClasses {
         return row < 0 || this.armedFor[row] != null ? null : this.leftIn[row];
     }
 
+    synchronized @Nullable Path findArmedJar(String name) {
+        int row = this.findRow(name, false);
+        return row < 0 || this.armedFor[row] == null ? null : this.leftIn[row];
+    }
+
     @CanIgnoreReturnValue
     boolean putArmed(String name, byte[] unarmed, byte[] armed, String mod) {
         if (this.closed || armed.length > LENGTH_MASK || ASKING.get() != null) {

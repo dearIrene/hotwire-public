@@ -3,7 +3,6 @@ package dev.moon.hotwire.classfile;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 
 public final class FieldTable {
@@ -19,34 +18,31 @@ public final class FieldTable {
     }
 
     public static void read(byte[] bytes, Wanted wanted, Visitor visitor) {
-        ClassReader reader = new ClassReader(bytes);
-        int at = reader.header + 6;
-        at += 2 + 2 * reader.readUnsignedShort(at);
-        int count = reader.readUnsignedShort(at);
+        int[] starts = PoolStarts.take(bytes);
+        int at = starts[0] + 6;
+        at += 2 + 2 * PoolStarts.readShort(bytes, at);
+        int count = PoolStarts.readShort(bytes, at);
         at += 2;
-        char[] text = null;
         for (int field = 0; field < count; field++) {
-            int start = at;
-            int access = reader.readUnsignedShort(at);
+            int access = PoolStarts.readShort(bytes, at);
+            int name = starts[PoolStarts.readShort(bytes, at + 2)];
+            int desc = starts[PoolStarts.readShort(bytes, at + 4)];
 
-            boolean read = wanted.test(access, (char) reader.readByte(reader.getItem(reader.readUnsignedShort(at + 4))
-                    + 2));
-            if (read && text == null) {
-                text = new char[reader.getMaxStringLength()];
-            }
-            int attributes = reader.readUnsignedShort(at + 6);
+            boolean read = wanted.test(access, (char) bytes[desc + 3]);
+            int attributes = PoolStarts.readShort(bytes, at + 6);
             at += 8;
             String signature = null;
             for (int attribute = 0; attribute < attributes; attribute++) {
-                if (read && "Signature".equals(reader.readUTF8(at, text))) {
-                    signature = reader.readUTF8(at + 6, text);
+                if (read && PoolStarts.isText(bytes, starts[PoolStarts.readShort(bytes, at)], "Signature")) {
+                    signature = PoolStarts.readText(bytes, starts[PoolStarts.readShort(bytes, at + 6)]);
                 }
-                at += 6 + reader.readInt(at + 2);
+                at += 6 + (PoolStarts.readShort(bytes, at + 2) << Short.SIZE | PoolStarts.readShort(bytes, at + 4));
             }
             if (read) {
-                visitor.visit(access, reader.readUTF8(start + 2, text), reader.readUTF8(start + 4, text), signature);
+                visitor.visit(access, PoolStarts.readText(bytes, name), PoolStarts.readText(bytes, desc), signature);
             }
         }
+        PoolStarts.giveBack(starts);
     }
 
     public static List<ClassHeader.Member> findFields(byte[] bytes) {

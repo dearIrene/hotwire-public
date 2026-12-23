@@ -4,6 +4,7 @@ import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.concurrent.Pace;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.rebuild.ConstantPools;
+import dev.moon.hotwire.redefine.ClassBytes;
 import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.InitialValues;
@@ -43,12 +44,9 @@ import org.slf4j.LoggerFactory;
 
 final class LoadedCheckAnswers {
     private static final Logger LOGGER = LoggerFactory.getLogger(LoadedCheckAnswers.class);
-    private static final Set<String> ASKS = Set.of("isModLoaded", "isLoaded", "getModContainer");
 
     private static final int HOLDER_STEPS = 3;
     private static final int HOLDER_OBJECTS = 64;
-    private static final Set<String> LOOKUPS = Set.of("forName", "loadClass", "getMethod", "getDeclaredMethod",
-            "getField", "getDeclaredField");
 
     private record ClearedFlag(FieldSlots.Slot field, @Nullable Object holder, Object old, @Nullable Object put,
             boolean made) {
@@ -254,31 +252,27 @@ final class LoadedCheckAnswers {
         return merged;
     }
 
-    private record PoolNames(Class<?> type, boolean asks, boolean looks, boolean listAsks, boolean listsMods) {
-        private static final int ASKS_BIT = 1;
-        private static final int LOOKS_BIT = 2;
-        private static final int LIST_ASKS_BIT = 4;
-        private static final int LISTS_MODS_BIT = 8;
-
+    private record PoolNames(Class<?> type, int bits) {
         static PoolNames read(Class<?> type, ConstantPools pools) {
-            boolean[] found = new boolean[4];
-            pools.readMemberNames(type, name -> {
-                found[0] |= ASKS.contains(name);
-                found[1] |= LOOKUPS.contains(name);
-                found[2] |= name.equals("containsKey") || name.equals("contains");
-                found[3] |= name.equals("getAllMods");
-            });
-            return new PoolNames(type, found[0], found[1], found[2], found[3]);
+            int[] found = new int[1];
+            pools.readMemberNames(type, name -> found[0] |= ClassBytes.findNamed(name));
+            return new PoolNames(type, found[0]);
         }
 
-        static PoolNames of(Class<?> type, int bits) {
-            return new PoolNames(type, (bits & ASKS_BIT) != 0, (bits & LOOKS_BIT) != 0, (bits & LIST_ASKS_BIT) != 0,
-                    (bits & LISTS_MODS_BIT) != 0);
+        boolean asks() {
+            return (this.bits & ClassBytes.ASKS) != 0;
         }
 
-        int bits() {
-            return (this.asks ? ASKS_BIT : 0) | (this.looks ? LOOKS_BIT : 0) | (this.listAsks ? LIST_ASKS_BIT : 0)
-                    | (this.listsMods ? LISTS_MODS_BIT : 0);
+        boolean looks() {
+            return (this.bits & ClassBytes.LOOKS) != 0;
+        }
+
+        boolean listAsks() {
+            return (this.bits & ClassBytes.LIST_ASKS) != 0;
+        }
+
+        boolean listsMods() {
+            return (this.bits & ClassBytes.LISTS_MODS) != 0;
         }
     }
 
@@ -339,9 +333,13 @@ final class LoadedCheckAnswers {
         if (facts == null || facts.isRebuilt(type)) {
             return PoolNames.read(type, pools);
         }
+        int named = Fields.findNamed(type);
+        if (named >= 0) {
+            return new PoolNames(type, named);
+        }
         Integer bits = this.findPoolFacts(facts).find(type, (one, size, crc) -> new ClassFacts.Worked<>(
                 PoolNames.read(one, pools).bits(), true));
-        return bits == null ? PoolNames.read(type, pools) : PoolNames.of(type, bits);
+        return bits == null ? PoolNames.read(type, pools) : new PoolNames(type, bits);
     }
 
     private int findPoolSize(Class<?> type) {
@@ -390,7 +388,7 @@ final class LoadedCheckAnswers {
                 .filter(type -> !type.getName().startsWith("dev.moon.hotwire.")
                         || !GameNames.HOTWIRE.equals(Owners.findModOf(type)))
                 .map(type -> this.readPoolNames(type, pools))
-                .filter(named -> named.asks() || named.looks() || named.listAsks() || named.listsMods())
+                .filter(named -> named.bits() != 0)
                 .toList();
         List<PoolNames> read = looking ? reading.get() : LookWorkers.call(reading);
         Set<String> listing = new HashSet<>();

@@ -203,6 +203,10 @@ public final class ClassFacts {
         return this.defined.findKnown(type) != null;
     }
 
+    byte @Nullable [] findUnarmed(Class<?> type) {
+        return this.defined.findUnarmed(type, Type.getInternalName(type));
+    }
+
     public void endLook() {
         CacheStore open = this.store;
         boolean put = false;

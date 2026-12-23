@@ -12,10 +12,11 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 public final class FieldFacts {
-    private static final ClassFacts.Codec<List<ClassHeader.Member>> CODEC = new ClassFacts.Codec<>() {
+    private static final ClassFacts.Codec<Read> CODEC = new ClassFacts.Codec<>() {
         @Override
-        public void write(DataOutputStream out, List<ClassHeader.Member> fields, ClassFacts.Names names)
-                throws IOException {
+        public void write(DataOutputStream out, Read read, ClassFacts.Names names) throws IOException {
+            List<ClassHeader.Member> fields = read.fields();
+            out.writeByte(read.named());
             out.writeShort(fields.size());
             for (ClassHeader.Member field : fields) {
                 names.write(out, field.name());
@@ -26,7 +27,8 @@ public final class FieldFacts {
         }
 
         @Override
-        public List<ClassHeader.Member> read(DataInputStream in, ClassFacts.Names names) throws IOException {
+        public Read read(DataInputStream in, ClassFacts.Names names) throws IOException {
+            int named = in.readByte();
             int count = in.readUnsignedShort();
             List<ClassHeader.Member> fields = new ArrayList<>(count);
             for (int field = 0; field < count; field++) {
@@ -35,38 +37,56 @@ public final class FieldFacts {
                 int access = in.readUnsignedShort();
                 fields.add(new ClassHeader.Member(name, desc, access, in.readBoolean()));
             }
-            return List.copyOf(fields);
+            return new Read(List.copyOf(fields), named);
         }
     };
 
+    private record Read(List<ClassHeader.Member> fields, int named) {
+    }
+
     private final ClassFacts facts;
-    private final ClassFacts.Kind<List<ClassHeader.Member>> fields;
+    private final ClassFacts.Kind<Read> fields;
     private final ClassFacts.Kind<Set<String>> instanceTypes;
     private final Function<Class<?>, byte @Nullable []> running;
 
     public FieldFacts(ClassFacts facts, Function<Class<?>, byte @Nullable []> running) {
         this.facts = facts;
         this.running = running;
-        this.fields = facts.kind("fields 1", "the field lists", ClassFacts.Source.DEFINED,
+        this.fields = facts.kind("fields 2", "the field lists", ClassFacts.Source.DEFINED,
                 name -> name.startsWith("dev/moon/hotwire/classfile/FieldTable")
+                        || name.startsWith("dev/moon/hotwire/classfile/PoolStarts")
                         || name.startsWith("dev/moon/hotwire/classfile/PlainTypes")
                         || name.startsWith("dev/moon/hotwire/classfile/ClassHeader")
+                        || name.startsWith("dev/moon/hotwire/redefine/ClassBytes")
                         || name.startsWith("dev/moon/hotwire/redefine/FieldFacts"), CODEC);
         this.instanceTypes = facts.kind("instance types 1", "the instance field types", ClassFacts.Source.DEFINED,
                 name -> name.startsWith("dev/moon/hotwire/classfile/FieldTable")
+                        || name.startsWith("dev/moon/hotwire/classfile/PoolStarts")
                         || name.startsWith("dev/moon/hotwire/classfile/ClassHeader")
                         || name.startsWith("dev/moon/hotwire/redefine/FieldFacts"), ClassFacts.NAME_SET);
     }
 
     public @Nullable List<ClassHeader.Member> find(Class<?> type) {
+        Read read = this.read(type);
+        return read == null ? null : read.fields();
+    }
+
+    public int findNamed(Class<?> type) {
+        Read read = this.read(type);
+        return read == null ? -1 : read.named();
+    }
+
+    private @Nullable Read read(Class<?> type) {
         return this.fields.find(type, (one, size, crc) -> {
-            byte[] bytes = this.running.apply(one);
+            byte[] unarmed = this.facts.findUnarmed(one);
+            byte[] bytes = unarmed != null ? unarmed : this.running.apply(one);
 
             if (bytes == null) {
                 return null;
             }
             List<ClassHeader.Member> fields = FieldTable.findFields(bytes);
-            return new ClassFacts.Worked<>(fields, ClassFacts.isOf(bytes, size, crc) && !namesSession(fields));
+            return new ClassFacts.Worked<>(new Read(fields, ClassBytes.findNamed(bytes)),
+                    (unarmed != null || ClassFacts.isOf(bytes, size, crc)) && !namesSession(fields));
         });
     }
 
@@ -93,9 +113,10 @@ public final class FieldFacts {
 
     public @Nullable Set<String> findInstanceTypes(Class<?> type) {
         return this.instanceTypes.find(type, (one, size, crc) -> {
-            byte[] bytes = this.running.apply(one);
+            byte[] unarmed = this.facts.findUnarmed(one);
+            byte[] bytes = unarmed != null ? unarmed : this.running.apply(one);
             return bytes == null ? null : new ClassFacts.Worked<>(Set.copyOf(FieldTable.findInstanceTypes(bytes)),
-                    ClassFacts.isOf(bytes, size, crc));
+                    unarmed != null || ClassFacts.isOf(bytes, size, crc));
         });
     }
 

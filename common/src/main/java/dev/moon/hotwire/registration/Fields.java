@@ -61,6 +61,11 @@ public final class Fields {
         return facts == null ? null : facts.getFacts();
     }
 
+    static int findNamed(Class<?> type) {
+        FieldFacts facts = fieldFacts;
+        return facts == null ? -1 : facts.findNamed(type);
+    }
+
     static boolean isWhole(Class<?> owner) {
         return findList(owner, true).complete();
     }

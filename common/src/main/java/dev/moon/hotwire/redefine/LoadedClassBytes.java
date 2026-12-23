@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.ZipEntry;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Type;
@@ -135,6 +136,19 @@ public final class LoadedClassBytes {
 
     public long findDefinedSum(Class<?> type, String name) {
         return this.isDefinitionKnown(type, name) ? this.definedAs.findSum(name) : -1;
+    }
+
+    byte @Nullable [] findUnarmed(Class<?> type, String name) {
+        Path jar = this.isDefinitionKnown(type, name) ? this.definedAs.findArmedJar(name) : null;
+        if (jar == null) {
+            return null;
+        }
+        ZipEntry listed = ClassPathIndex.findListed(name + ".class", jar);
+        if (listed == null) {
+            return null;
+        }
+        byte[] bytes = ClassPathIndex.read(name + ".class", jar);
+        return bytes != null && ClassFacts.isOf(bytes, listed.getSize(), listed.getCrc()) ? bytes : null;
     }
 
     private boolean isDefinitionKnown(Class<?> type, String name) {
