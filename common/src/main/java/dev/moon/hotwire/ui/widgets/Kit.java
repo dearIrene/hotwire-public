@@ -1,7 +1,6 @@
 package dev.moon.hotwire.ui.widgets;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
@@ -295,11 +294,9 @@ public final class Kit {
     }
 
     static final class Icon extends Part {
-        private static final int LETTER_TALL = 7;
         private static final int[] TILES = {0xFF2B2447, 0xFF2E3A4F, 0xFF4A2F3F, 0xFF3A2F4F, 0xFF2B4549, 0xFF45352B};
         private final @Nullable String pixels;
         private final @Nullable Supplier<Canvas.@Nullable Image> image;
-        private final String letter;
         private final int tile;
         private final int ink;
 
@@ -308,7 +305,6 @@ public final class Kit {
         Icon(@Nullable String pixels, @Nullable Supplier<Canvas.@Nullable Image> image, String name, int ink) {
             this.pixels = pixels;
             this.image = image;
-            this.letter = name.isEmpty() ? "" : name.substring(0, 1).toUpperCase(Locale.ROOT);
             this.tile = TILES[Math.floorMod(name.hashCode(), TILES.length)];
             this.ink = ink;
         }
@@ -334,15 +330,10 @@ public final class Kit {
             int top = Colors.fade(this.tile, alpha);
             int bottom = Colors.fade(Colors.mix(this.tile, 0xFF000000, 0.25f), alpha);
             Shapes.fill(canvas, x, y, x + side, y + side, top, bottom, bottom, top);
-            float cx = x + side / 2f;
-            float cy = y + side / 2f;
-            canvas.pushScale(side >= 24 ? 2 : 1, cx, cy);
 
-            float letterX = cx - (canvas.measureText(this.letter) - 1) / 2f;
-            float letterY = cy - LETTER_TALL / 2f;
-
-            canvas.drawText(this.letter, letterX, letterY, Colors.fade(this.ink, alpha));
-            canvas.popScale();
+            int sign = side >= 24 ? 18 : 9;
+            canvas.drawIcon("package", x + (side - sign) / 2, y + (side - sign) / 2, sign,
+                    Colors.fade(this.ink, alpha));
         }
 
         @Override
