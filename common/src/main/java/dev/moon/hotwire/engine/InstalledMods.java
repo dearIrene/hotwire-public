@@ -125,6 +125,12 @@ public final class InstalledMods {
         return this.jarOf.get(id);
     }
 
+    public @Nullable Path findJarNow(String id) {
+        Path jar = this.findJarOf(id);
+        Path now = jar == null ? null : DisabledJars.findNow(jar);
+        return now == null ? jar : now;
+    }
+
     public synchronized @Nullable Path findFolderJarOf(String id) {
         return this.folderJarOf.get(id);
     }

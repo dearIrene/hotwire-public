@@ -728,7 +728,7 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
 
     @Override
     public @Nullable Path findRunningJarOf(String id) {
-        return this.installed.findJarOf(id);
+        return this.installed.findJarNow(id);
     }
 
     @Override
