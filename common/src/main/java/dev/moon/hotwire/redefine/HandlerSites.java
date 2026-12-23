@@ -98,7 +98,7 @@ final class HandlerSites {
                 }
                 Outcome outcome = classify(internalName, node, method, call, mixin, shipped, nulls);
                 if (SaveHooks.isSaveMethod(method.name, method.desc)) {
-                    noteSaveHook(internalName, mixin, outcome);
+                    noteSaveHook(internalName, mixin, outcome, SaveHooks.mayHoldData(node, method.name, call));
                 }
                 if (outcome.refusal() != null) {
                     HandlerGuards.markUnflippable(internalName, mixin, outcome.refusal());
@@ -199,12 +199,16 @@ final class HandlerSites {
         }
     }
 
-    private static void noteSaveHook(String internalName, String mixin, Outcome outcome) {
+    private static void noteSaveHook(String internalName, String mixin, Outcome outcome, boolean holdsData) {
         InvokeDynamicInsnNode site = outcome.site();
         String refusal = outcome.refusal();
         if (site != null && site.bsm.equals(HandlerGuards.BOOTSTRAP)) {
             site.bsm = HandlerGuards.BOOTSTRAP_SAVING;
-            SaveHooks.noteRun(internalName, mixin);
+            if (holdsData) {
+                SaveHooks.noteRun(internalName, mixin);
+            }
+        } else if (!holdsData) {
+            return;
         } else if (site != null) {
             SaveHooks.noteLost(internalName, mixin, "a redirect");
         } else if (refusal != null) {

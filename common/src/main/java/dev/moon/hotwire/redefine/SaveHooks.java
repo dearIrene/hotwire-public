@@ -4,6 +4,7 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -11,7 +12,14 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -64,6 +72,46 @@ public final class SaveHooks {
             return names(desc, Set.of(copied));
         }
         return SAVE_METHODS.contains(name) && names(desc, SAVED_TYPES);
+    }
+
+    static boolean mayHoldData(ClassNode node, String caller, MethodInsnNode call) {
+        if (COPY_POINTS.containsKey(caller) || Type.getReturnType(call.desc).getSort() != Type.VOID) {
+            return true;
+        }
+        for (MethodNode hook : node.methods) {
+            if (hook.name.equals(call.name) && hook.desc.equals(call.desc)) {
+                return readsMoreThanItself(hook, node.name);
+            }
+        }
+        return true;
+    }
+
+    private static boolean readsMoreThanItself(MethodNode hook, String owner) {
+        Map<Integer, Boolean> objects = new HashMap<>();
+        int slot = 0;
+        if ((hook.access & Opcodes.ACC_STATIC) == 0) {
+            objects.put(slot++, true);
+        }
+        for (Type argument : Type.getArgumentTypes(hook.desc)) {
+            if (argument.getSort() >= Type.ARRAY) {
+                objects.put(slot, argument.getInternalName().equals(owner));
+            }
+            slot += argument.getSize();
+        }
+        int read = -1;
+        for (AbstractInsnNode insn : hook.instructions) {
+            if (insn instanceof MethodInsnNode || insn instanceof InvokeDynamicInsnNode) {
+                return true;
+            }
+            if (insn.getOpcode() == Opcodes.ALOAD && objects.containsKey(((VarInsnNode) insn).var)) {
+                int one = ((VarInsnNode) insn).var;
+                if (!objects.getOrDefault(one, false) || (read >= 0 && read != one)) {
+                    return true;
+                }
+                read = one;
+            }
+        }
+        return false;
     }
 
     private static boolean names(String desc, Set<String> types) {
