@@ -716,7 +716,7 @@ public final class CacheStore {
             ByteArrayOutputStream out = new ByteArrayOutputStream(value.length / 3 + 16);
 
             out.writeBytes(ByteBuffer.allocate(4).putInt(value.length).array());
-            byte[] chunk = new byte[16_384];
+            byte[] chunk = new byte[Math.min(16_384, value.length + 64)];
             while (!deflater.finished()) {
                 out.write(chunk, 0, deflater.deflate(chunk));
             }

@@ -324,19 +324,24 @@ final class MixedCache {
         }
     }
 
-    void save(Map<String, CacheKey> keys, MixinCopy.MixResult made, Map<String, byte[]> classes) {
+    void save(Map<String, CacheKey> keys, MixinCopy.MixResult made, Map<String, byte[]> classes, boolean stopped) {
         int changes = this.copy.findReadChanges();
-        Map<String, byte @Nullable []> read = new TreeMap<>(this.copy.findReadBytes(made.read()));
-        read.keySet().removeIf(this.listed::contains);
+        Map<String, byte @Nullable []> readNow = stopped ? Map.of() : this.findRead(made);
         Map<String, byte[]> originals = new HashMap<>(classes);
-        UnwrittenReads unwrittenReads = new UnwrittenReads(read);
-        keys.forEach((target, key) -> {
-            if (made.classes().containsKey(target)) {
-                this.unwritten.put(key, new Unwritten(made, unwrittenReads));
-            }
-        });
+        if (!stopped) {
+            UnwrittenReads unwrittenReads = new UnwrittenReads(readNow);
+            keys.forEach((target, key) -> {
+                if (made.classes().containsKey(target)) {
+                    this.unwritten.put(key, new Unwritten(made, unwrittenReads));
+                }
+            });
+        }
         this.writer.execute(() -> {
             try {
+                Map<String, byte @Nullable []> read = stopped ? this.findRead(made) : readNow;
+                if (stopped && this.copy.findReadChanges() != changes) {
+                    return;
+                }
                 CacheKey reads = this.saveReads(read, changes);
                 if (reads == null) {
                     return;
@@ -362,6 +367,12 @@ final class MixedCache {
                 this.store.flush();
             });
         }
+    }
+
+    private Map<String, byte @Nullable []> findRead(MixinCopy.MixResult made) {
+        Map<String, byte @Nullable []> read = new TreeMap<>(this.copy.findReadBytes(made.read()));
+        read.keySet().removeIf(this.listed::contains);
+        return read;
     }
 
     private @Nullable CacheKey saveReads(Map<String, byte @Nullable []> read, int changes) {

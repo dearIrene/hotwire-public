@@ -27,8 +27,6 @@ public final class Flags {
 
     public static final boolean FILL_ONE_BY_ONE = Boolean.parseBoolean(System.getProperty("hotwire.fillOneByOne"));
 
-    public static final @Nullable String MIX_WAYS = System.getProperty("hotwire.mixWays");
-
     public static final boolean NO_FINGERPRINTS = System.getProperty("hotwire.noFingerprints") != null;
 
     public static final @Nullable String LOST_HOOK = System.getProperty("hotwire.lostHook");
