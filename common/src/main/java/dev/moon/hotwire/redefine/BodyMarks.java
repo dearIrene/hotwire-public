@@ -82,7 +82,7 @@ final class BodyMarks {
                 InsnList made = new InsnList();
                 made.add(new LdcInsnNode(Type.getObjectType(running.name)));
                 made.add(new VarInsnNode(Opcodes.ALOAD, 0));
-                made.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOLDERS, "markMade",
+                made.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HOLDERS, "markMaking",
                         "(Ljava/lang/Class;Ljava/lang/Object;)V", false));
                 constructor.instructions.insert(call, made);
                 return;

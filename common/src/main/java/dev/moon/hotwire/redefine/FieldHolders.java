@@ -437,6 +437,14 @@ public final class FieldHolders {
         }
     }
 
+    public static void markMaking(Class<?> target, Object instance) {
+        Holder holder = findHolder(target);
+        if (holder != null) {
+            holder.awaiting().remove(instance);
+            holder.instances().putIfAbsent(instance, makeHolder(holder.type()));
+        }
+    }
+
     public static void markMade(Class<?> target, Object instance) {
         Holder holder = findHolder(target);
         if (holder != null) {
