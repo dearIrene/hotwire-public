@@ -368,15 +368,21 @@ public final class Spellings {
         //? if >=26.2 {
         game.levelExtractor.allChanged();
         //?} else {
-        /*int reach = (game.options.getEffectiveRenderDistance() + 1) * 16;
+        /*int reach = game.options.getEffectiveRenderDistance() + 1;
         if (game.player == null) {
             return;
         }
-        int x = game.player.getBlockX();
-        int z = game.player.getBlockZ();
-        int bottom = level.dimensionType().minY();
-        game.levelRenderer.setBlocksDirty(x - reach, bottom, z - reach, x + reach,
-                bottom + level.dimensionType().height() - 1, z + reach);
+        int x = game.player.getBlockX() >> 4;
+        int z = game.player.getBlockZ() >> 4;
+        int bottom = level.dimensionType().minY() >> 4;
+        int sections = level.dimensionType().height() >> 4;
+        for (int dx = -reach; dx <= reach; dx++) {
+            for (int dz = -reach; dz <= reach; dz++) {
+                for (int y = 0; y < sections; y++) {
+                    game.levelRenderer.setSectionDirty(x + dx, bottom + y, z + dz);
+                }
+            }
+        }
         *///?}
     }
 

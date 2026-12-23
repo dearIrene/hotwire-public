@@ -21,11 +21,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.ToLongFunction;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Handle;
@@ -139,7 +141,13 @@ public final class HandlerGuards {
             "terrain", "/mesh");
 
     private static final List<String> CHUNK_MIXINS = List.of("chunk", "blockmodel", "bakedmodel", "blockrender",
-            "blockcolor", "quad", "mesh", "terrain", "fluidrender", "section", "blockstatemodel", "light");
+            "blockcolor", "quad", "mesh", "terrain", "fluidrender", "section", "blockstatemodel", "light",
+            "brightnessgetter");
+
+    private static final Pattern NOT_OF_CHUNKS = Pattern.compile("lightning|flight|highlight|daylight"
+            + "|lightmap|lighttexture|chunkmap|serverchunk|chunkgenerator|chunkstorage|regionfile");
+    private static final List<String> NOT_CHUNK_HOSTS = List.of("net/minecraft/client/model/", "net/minecraft/server/",
+            "net/minecraft/world/entity/", "net/minecraft/network/");
     private static final Object LOCK = new Object();
 
     private static final AtomicLong LINKS = new AtomicLong();
@@ -395,11 +403,15 @@ public final class HandlerGuards {
         return CHUNK_FLIPS.get();
     }
 
-    private static boolean isOfChunks(String mixin, String host) {
+    static boolean isOfChunks(String mixin, String host) {
+        String in = host.replace('.', '/').toLowerCase(Locale.ROOT);
+        if (NOT_CHUNK_HOSTS.stream().anyMatch(in::startsWith)) {
+            return false;
+        }
         String simple = mixin.substring(Math.max(mixin.lastIndexOf('/'), mixin.lastIndexOf('.')) + 1)
                 .toLowerCase(Locale.ROOT);
-        return containsAny(simple, CHUNK_MIXINS)
-                || containsAny(host.replace('.', '/').toLowerCase(Locale.ROOT), CHUNK_HOSTS);
+        return containsAny(NOT_OF_CHUNKS.matcher(simple).replaceAll(" "), CHUNK_MIXINS)
+                || containsAny(NOT_OF_CHUNKS.matcher(in).replaceAll(" "), CHUNK_HOSTS);
     }
 
     public static boolean isSite(Handle bootstrap) {
@@ -806,7 +818,7 @@ public final class HandlerGuards {
         }
         List<MutableCallSite> changed = new ArrayList<>();
         int flags = 0;
-        boolean chunks = false;
+        Set<String> chunks = new TreeSet<>();
         synchronized (LOCK) {
             for (String mixin : mixins) {
                 if (off ? !OFF.add(mixin) : !OFF.remove(mixin)) {
@@ -816,20 +828,25 @@ public final class HandlerGuards {
                 if (flag != null) {
                     flag[0] = off;
                     flags++;
-                    chunks |= HEAD_FLAGS.ofChunks.contains(mixin);
+                    if (HEAD_FLAGS.ofChunks.contains(mixin)) {
+                        chunks.add(mixin);
+                    }
                 }
                 for (Map.Entry<MutableCallSite, Guard> guard : GUARDS.getOrDefault(mixin, Map.of()).entrySet()) {
                     guard.getKey().setTarget(off ? guard.getValue().standIn() : guard.getValue().handler());
                     changed.add(guard.getKey());
-                    chunks |= guard.getValue().ofChunks();
+                    if (guard.getValue().ofChunks()) {
+                        chunks.add(mixin);
+                    }
                 }
             }
         }
         if (!changed.isEmpty()) {
             MutableCallSite.syncAll(changed.toArray(MutableCallSite[]::new));
         }
-        if (chunks) {
+        if (!chunks.isEmpty()) {
             CHUNK_FLIPS.incrementAndGet();
+            LOGGER.info("[Hotwire] the loaded chunks are to be built again for {}", chunks);
         }
         if (!off) {
             Games.getNow().runOnGameAndWait(() -> {
