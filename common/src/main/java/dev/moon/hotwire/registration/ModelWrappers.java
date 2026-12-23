@@ -99,11 +99,11 @@ public final class ModelWrappers {
         }
         try {
             this.visitParts(value, mod, depth);
-        } catch (UnsupportedOperationException | IllegalStateException e) {
+        } catch (RuntimeException e) {
         }
     }
 
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({"unchecked", "ReferenceEquality"})
     private void visitParts(Object value, @Nullable String mod, int depth) {
         switch (value) {
             case Map<?, ?> map when map.size() <= LARGEST -> {
@@ -115,9 +115,14 @@ public final class ModelWrappers {
             }
             case List<?> list when list.size() <= LARGEST -> {
                 List<Object> items = (List<Object>) list;
-                for (int index = 0; index < items.size(); index++) {
+                Object[] held = list.toArray();
+                for (int index = 0; index < held.length; index++) {
                     int at = index;
-                    this.visit(items.get(index), Object.class, inner -> items.set(at, inner), depth + 1);
+                    this.visit(held[index], Object.class, inner -> {
+                        if (at < items.size() && items.get(at) == held[at]) {
+                            items.set(at, inner);
+                        }
+                    }, depth + 1);
                 }
             }
             case Object[] array when array.length <= LARGEST -> {
