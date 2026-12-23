@@ -370,13 +370,7 @@ public final class ClassSplit {
         }
         out.methods = bodies;
         HandlerFallbacks.tellLost(running.name, lost);
-
-        if (out.recordComponents != null) {
-            out.recordComponents.forEach(component -> {
-                component.visibleTypeAnnotations = null;
-                component.invisibleTypeAnnotations = null;
-            });
-        }
+        OldClasses.dropComponentTypes(out);
 
         ClassNode side = new ClassNode();
         side.visit(mixed.version, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SYNTHETIC, split.sidecar, null,

@@ -21,6 +21,7 @@ import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.LookupSwitchInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.RecordComponentNode;
 import org.objectweb.asm.tree.TableSwitchInsnNode;
 
 public final class OldClasses {
@@ -44,13 +45,21 @@ public final class OldClasses {
     static byte[] frameForRedefinition(byte[] bytes, @Nullable ClassLoader loader) {
         try {
             ClassReader reader = new ClassReader(bytes);
-            if (reader.readUnsignedShort(6) < Opcodes.V1_6) {
+
+            if (reader.readUnsignedShort(6) < Opcodes.V1_6
+                    || (!"java/lang/Record".equals(reader.getSuperName()) && hasFrames(reader))) {
                 return bytes;
             }
             ClassNode node = new ClassNode();
             reader.accept(node, 0);
+            boolean dropped = dropComponentTypes(node);
             if (!lacksFrames(node) || usesJsr(node)) {
-                return bytes;
+                if (!dropped) {
+                    return bytes;
+                }
+                ClassWriter same = new ClassWriter(reader, 0);
+                node.accept(same);
+                return same.toByteArray();
             }
             if ((node.version & 0xFFFF) < Opcodes.V1_7) {
                 node.version = Opcodes.V1_7;
@@ -61,6 +70,53 @@ public final class OldClasses {
         } catch (RuntimeException e) {
             return bytes;
         }
+    }
+
+    static boolean dropComponentTypes(ClassNode node) {
+        boolean dropped = false;
+        if (node.recordComponents != null) {
+            for (RecordComponentNode component : node.recordComponents) {
+                dropped |= component.visibleTypeAnnotations != null || component.invisibleTypeAnnotations != null;
+                component.visibleTypeAnnotations = null;
+                component.invisibleTypeAnnotations = null;
+            }
+        }
+        return dropped;
+    }
+
+    private static boolean hasFrames(ClassReader reader) {
+        char[] buffer = new char[reader.getMaxStringLength()];
+
+        int at = reader.header + 8 + 2 * reader.readUnsignedShort(reader.header + 6);
+        for (boolean methods : new boolean[] {false, true}) {
+            int members = reader.readUnsignedShort(at);
+            at += 2;
+            for (; members > 0; members--) {
+                int attributes = reader.readUnsignedShort(at + 6);
+                at += 8;
+                for (; attributes > 0; attributes--) {
+                    if (methods && "Code".equals(reader.readUTF8(at, buffer)) && hasFrames(reader, at + 6, buffer)) {
+                        return true;
+                    }
+                    at += 6 + reader.readInt(at + 2);
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasFrames(ClassReader reader, int code, char[] buffer) {
+        int at = code + 8 + reader.readInt(code + 4);
+        at += 2 + 8 * reader.readUnsignedShort(at);
+        int attributes = reader.readUnsignedShort(at);
+        at += 2;
+        for (; attributes > 0; attributes--) {
+            if ("StackMapTable".equals(reader.readUTF8(at, buffer))) {
+                return true;
+            }
+            at += 6 + reader.readInt(at + 2);
+        }
+        return false;
     }
 
     private static boolean lacksFrames(ClassNode node) {

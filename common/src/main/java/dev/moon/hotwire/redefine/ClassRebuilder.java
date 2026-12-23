@@ -445,7 +445,8 @@ public final class ClassRebuilder {
             }
             try {
                 synchronized (REDEFINING) {
-                    this.instrumentation.redefineClasses(new ClassDefinition(type, running));
+                    this.instrumentation.redefineClasses(new ClassDefinition(type,
+                            OldClasses.frameForRedefinition(running, type.getClassLoader())));
                 }
             } catch (InternalError refused) {
                 failed.add(Type.getInternalName(type));
