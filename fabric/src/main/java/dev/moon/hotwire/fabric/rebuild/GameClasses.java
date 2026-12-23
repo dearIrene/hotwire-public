@@ -480,6 +480,10 @@ public final class GameClasses implements SwitchApplier.Game {
                 , EntityRenderState.class, BlockEntityRenderState.class, ItemStackRenderState.class,
                 ItemStackRenderState.LayerRenderState.class
                 //?}
+
+                //? if <26.2 {
+                /*, net.minecraft.client.renderer.MultiBufferSource.BufferSource.class
+                *///?}
         );
     }
 
