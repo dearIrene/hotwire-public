@@ -181,13 +181,16 @@ final class OffCodeNotice {
             return;
         }
 
-        String clears = Lang.get(fromWorld ? "hotwire.off_code.reopen" : "hotwire.off_code.restart");
+        this.tellRan(engine, installed, mod, fromWorld ? "hotwire.off_code.reopen" : "hotwire.off_code.restart");
+    }
+
+    private void tellRan(HotwireEngine engine, InstalledMods installed, String mod, String clears) {
         String shown = findShownName(installed, mod);
         Long last = this.toldName.put(shown, System.nanoTime());
         if (last == null || System.nanoTime() - last > TOLD_APART) {
             boolean caught = CrashGuard.isOffForOwnCrash(mod);
             engine.showMessage(Lang.get(caught ? "hotwire.off_code.ran.caught" : "hotwire.off_code.ran", shown,
-                    clears), true);
+                    Lang.get(clears)), true);
         }
     }
 
@@ -262,6 +265,8 @@ final class OffCodeNotice {
             } else {
                 LOGGER.warn("[Hotwire] {} is off, its code still runs, and it would not come back on: {}", mod,
                         result.message());
+
+                this.tellRan(engine, installed, mod, "hotwire.off_code.restart");
             }
         });
         return true;
