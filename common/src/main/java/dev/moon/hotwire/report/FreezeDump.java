@@ -308,7 +308,7 @@ public final class FreezeDump {
                             edgeless / 1000, ThreadFrames.findGameAndWorkers());
                 }
 
-                if (now != frames || clockNow != clock || !StartWatch.isReached() || isResting()) {
+                if (now != frames || clockNow != clock || !StartWatch.isReached() || isResting(findRenderStack())) {
                     Telemetry.noteDrawn();
                     long gcNow = countGcMillis(collectors);
                     endFreeze((System.nanoTime() - since) / 1_000_000, gcNow - gcAtFrame, still);
@@ -356,8 +356,9 @@ public final class FreezeDump {
         }
     }
 
-    private static boolean isResting() {
-        return Arrays.stream(findRenderStack()).anyMatch(frame -> frame.getMethodName().equals("limitDisplayFPS"));
+    static boolean isResting(StackTraceElement[] render) {
+        return Arrays.stream(render).anyMatch(frame -> frame.getMethodName().equals("limitDisplayFPS")
+                || frame.getClassName().endsWith(".CrashPopup"));
     }
 
     private static StackTraceElement[] findRenderStack() {
