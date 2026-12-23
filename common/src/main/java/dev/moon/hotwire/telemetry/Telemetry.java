@@ -26,6 +26,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -148,7 +149,7 @@ public final class Telemetry {
     private static final Map<Object, Begun> UNDER_WAY = new ConcurrentHashMap<>();
 
     private static final long STANDING = TimeUnit.SECONDS.toNanos(10);
-    private record Standing(Begun during, @Nullable Throwable frames, long nanos) {
+    private record Standing(@Nullable Begun during, @Nullable Throwable frames, long nanos) {
     }
     private static volatile @Nullable Standing standing;
     private record Begun(String kind, String mods, long nanos) {
@@ -359,15 +360,18 @@ public final class Telemetry {
         Throwable frozen = stuck;
 
         long nowNanos = System.nanoTime();
-        if (frozen == null && during != null && nowNanos - during.nanos() > STANDING) {
+        long ended = lastEndNanos;
+        long drew = drawnNanos;
+        boolean stands = during != null ? nowNanos - during.nanos() > STANDING : ended != 0 && drew != 0
+                && nowNanos - ended < AFTER_CHANGE && nowNanos - Math.max(drew, ended) > STANDING;
+        if (frozen == null && stands) {
             Standing read = standing;
-            if (read == null || !read.during().equals(during) || nowNanos - read.nanos() > STANDING) {
+            if (read == null || !Objects.equals(read.during(), during) || nowNanos - read.nanos() > STANDING) {
                 read = new Standing(during, ThreadFrames.findSwitchStanding(), nowNanos);
                 standing = read;
             }
             frozen = read.frames();
         }
-        long ended = lastEndNanos;
         long since = ended == 0 ? -1 : (System.nanoTime() - ended) / 1_000_000_000L;
         if (during == null && frozen == null && (since < 0 || since * 1_000_000_000L >= AFTER_CHANGE)) {
             return null;
@@ -1278,6 +1282,8 @@ public final class Telemetry {
         started = false;
         stuckDoing = null;
         stuck = null;
+        standing = null;
+        drawnNanos = 0;
         caught = null;
         setup = null;
     }

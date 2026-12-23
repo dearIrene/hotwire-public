@@ -129,7 +129,9 @@ public final class UnclosedGame {
         java.util.List<String> out = new java.util.ArrayList<>();
         for (int at = 0; at < file.size(); at++) {
             String line = file.get(at);
-            if (line.startsWith("#  ") && out.isEmpty()) {
+            if (line.startsWith("# Native memory allocation")) {
+                keep(out, line);
+            } else if (line.startsWith("#  ") && out.isEmpty()) {
                 int pc = line.indexOf(" at pc=");
                 keep(out, pc < 0 ? line : line.substring(0, pc));
             } else if (line.startsWith("# Problematic frame:") && at + 1 < file.size()) {
@@ -232,7 +234,9 @@ public final class UnclosedGame {
                 return library.substring(Math.max(library.lastIndexOf('/'), library.lastIndexOf('\\')) + 1);
             }
         }
-        return "unknown code";
+
+        return lines.stream().anyMatch(line -> line.startsWith("# There is insufficient memory"))
+                ? "the JVM, with no system memory left" : "unknown code";
     }
 
     static void begin() {

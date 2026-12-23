@@ -414,14 +414,14 @@ public final class FreezeDump {
             return null;
         }
         long other = render.getLockOwnerId();
-        Thread switching = switchThread.get();
-        if (other < 0 && switching != null && (underWay || Games.getNow().isGamePaused())) {
-            other = switching.threadId();
-        }
 
         ThreadFrames joined = other < 0 ? ThreadFrames.findWaitChain(RENDER_THREAD) : null;
         if (joined != null && joined.getCause() != null) {
             return joined;
+        }
+        Thread switching = switchThread.get();
+        if (other < 0 && switching != null && (underWay || Games.getNow().isGamePaused())) {
+            other = switching.threadId();
         }
         ThreadFrames waitedOn = null;
         for (ThreadInfo thread : threads) {
@@ -457,7 +457,7 @@ public final class FreezeDump {
         }
         String pkg = where.substring(0, dot + 1);
         for (ThreadInfo thread : threads) {
-            if (thread.getThreadId() != render.getThreadId()
+            if (thread.getThreadId() != render.getThreadId() && thread.getLockOwnerId() != render.getThreadId()
                     && Arrays.stream(thread.getStackTrace()).anyMatch(frame -> frame.getClassName().startsWith(pkg))) {
                 return new ThreadFrames(thread.getStackTrace(), null);
             }

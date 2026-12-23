@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
@@ -182,7 +183,8 @@ public final class GameHold {
         try {
             done.get(1, TimeUnit.SECONDS);
         } catch (TimeoutException slow) {
-            LOGGER.info("[Hotwire] {} waits on the {}, which is at {}", what, thread, getStackOf(thread));
+            LOGGER.info("[Hotwire] {} waits on the {}, which is at {}", what, thread,
+                    new Telemetry.Plain(getPlaceOf(thread)));
             done.get(Math.max(1, seconds - 1), TimeUnit.SECONDS);
         }
     }
@@ -237,6 +239,15 @@ public final class GameHold {
         Thread found = ThreadFrames.findThread(thread);
         return found == null ? "no such thread: it has ended" : Arrays.stream(found.getStackTrace()).limit(40)
                 .map(StackTraceElement::toString).toList();
+    }
+
+    private static String getPlaceOf(String thread) {
+        Thread found = ThreadFrames.findThread(thread);
+        return found == null ? "no such thread: it has ended" : Arrays.stream(found.getStackTrace())
+                .dropWhile(frame -> frame.getClassName().startsWith("java.")
+                        || frame.getClassName().startsWith("jdk."))
+                .limit(6).map(frame -> frame.getClassName() + "." + frame.getMethodName() + ":"
+                        + frame.getLineNumber()).collect(Collectors.joining(" "));
     }
 
     public static void run(RegistrationJournal.Where where, int count, Runnable work) {
@@ -677,14 +688,16 @@ public final class GameHold {
                     boolean running = found != null && found.getState() == Thread.State.RUNNABLE;
                     LOGGER.info("[Hotwire] the {} thread a moment later: {}", thread, new Telemetry.Plain(
                             "the same frames " + same + ", running " + running));
-                    ThreadFrames frames = findFramesOf(name);
+                    List<StackTraceElement[]> stacks = new ArrayList<>(ThreadFrames.findWaitStacks(name));
+                    ThreadFrames frames = ThreadFrames.chain(stacks);
 
                     if (!same && running && frames != null && !isHotwireIn(frames)) {
                         LOGGER.info("[Hotwire] the {} thread did not park in {} s, at work in a mod's own code; {};"
                                 + " it is at {}", thread, REACH.toSeconds(), what, getStackOf(name));
                     } else {
+                        stacks.add(Thread.currentThread().getStackTrace());
                         LOGGER.warn("[Hotwire] the {} thread did not park in {} s; {}; it is at {}", thread,
-                                REACH.toSeconds(), what, getStackOf(name), frames);
+                                REACH.toSeconds(), what, getStackOf(name), ThreadFrames.chain(stacks));
                     }
                 }
                 return false;

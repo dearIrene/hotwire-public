@@ -705,6 +705,11 @@ public final class MixinCopy implements AutoCloseable {
         if (skipped.find()) {
             SKIPPED.add(skipped.group(2).replace('.', '/') + " <- " + skipped.group(1));
         }
+
+        if (message.startsWith("Error loading class")) {
+            LOGGER.debug("[Hotwire] Mixin's copy, {}: {}", level, message);
+            return;
+        }
         LOGGER.info("[Hotwire] Mixin's copy, {}: {}", level, message);
     }
 

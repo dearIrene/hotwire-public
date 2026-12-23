@@ -19,6 +19,7 @@ import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.switching.PlayerMessages;
 import dev.moon.hotwire.switching.ServerRules;
 import dev.moon.hotwire.switching.SwitchHistory;
+import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.ModScreen;
 import dev.moon.hotwire.ui.notices.Notices;
@@ -450,6 +451,7 @@ final class SwitchRequests {
             boolean byPlayer, Function<List<String>, @Nullable CheckedResult> turnOn) throws InterruptedException {
         ActionJournal.Entry journal = ActionJournal.get().begin(off ? ActionJournal.Action.REOPEN_OFF
                 : ActionJournal.Action.REOPEN_ON, ids);
+        long began = System.nanoTime();
         @Nullable CheckedResult result;
         try {
             if (off && !ids.isEmpty() && runner.hasLeavingContent(ids)) {
@@ -468,6 +470,7 @@ final class SwitchRequests {
             throw e;
         }
         if (result == null) {
+            Telemetry.did("reopen", List.of(), "Done", (System.nanoTime() - began) / 1_000_000);
             journal.end(ActionJournal.Outcome.DONE);
         } else {
             journal.endSwitch(result.result(), result.check() instanceof Report.OffCheck.PartlyOff);
