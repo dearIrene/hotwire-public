@@ -22,6 +22,10 @@ public final class DisabledJars {
             return disabled;
         }
         KnotInternals.dropFromClassPath(jar);
+
+        if (Files.notExists(jar) && Files.isRegularFile(disabled)) {
+            return disabled;
+        }
         try {
             AtomicFiles.rename(jar, disabled);
         } catch (IOException e) {
@@ -31,7 +35,7 @@ public final class DisabledJars {
     }
 
     static void makeRoom(Path jar, Path disabled) throws IOException {
-        if (!Files.exists(disabled)) {
+        if (!Files.exists(disabled) || Files.notExists(jar)) {
             return;
         }
         if (Files.mismatch(jar, disabled) == -1) {
