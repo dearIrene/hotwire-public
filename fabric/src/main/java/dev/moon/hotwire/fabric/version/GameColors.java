@@ -19,6 +19,8 @@ import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.world.level.block.Block;
 //?} else {
 /*import dev.moon.hotwire.fabric.mixin.core.core.IdMapperAccessor;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Block;
 *///?}
 
 public final class GameColors {
@@ -140,7 +142,12 @@ public final class GameColors {
         return null;
         //?} else {
         /*Object byNumber = ((IdMapperAccessor) ((BlockColorsAccessor) running).hotwire$getColors()).hotwire$getById();
-        if (container != byNumber || !(place instanceof Integer number)) {
+        int number;
+        if (container == byNumber && place instanceof Integer at) {
+            number = at;
+        } else if (container instanceof Map<?, ?> && place instanceof Block block) {
+            number = BuiltInRegistries.BLOCK.getId(block);
+        } else {
             return null;
         }
         Object one = ((BlockColorsAccessor) made).hotwire$getColors().byId(number);

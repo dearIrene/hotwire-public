@@ -21,6 +21,6 @@ public interface GameTables {
         return false;
     }
 
-    default void redrawChunks() {
+    default void redrawChunks(boolean anew) {
     }
 }

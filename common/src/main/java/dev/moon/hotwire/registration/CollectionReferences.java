@@ -7,6 +7,7 @@ import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.seam.Game;
+import dev.moon.hotwire.seam.GameTables;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.update.LiveNames;
 import java.lang.ref.WeakReference;
@@ -1142,12 +1143,11 @@ final class CollectionReferences implements FixedLists.Walk {
     }
 
     private static void noteChunkTables(List<Removal> changed) {
-        for (Removal one : changed) {
-            Object container = one.container();
-            if (container != null && Games.getNow().getTables().isDrawnIntoChunks(container)) {
-                Games.getNow().getTables().redrawChunks();
-                return;
-            }
+        GameTables tables = Games.getNow().getTables();
+        List<Removal> drawn = changed.stream().filter(one -> one.container() != null
+                && tables.isDrawnIntoChunks(one.container())).toList();
+        if (!drawn.isEmpty()) {
+            tables.redrawChunks(drawn.stream().anyMatch(Removal.InMapValue.class::isInstance));
         }
     }
 
@@ -1491,6 +1491,7 @@ final class CollectionReferences implements FixedLists.Walk {
                 case Map<?, ?> map when sizeOf(map) <= LookRoots.LARGEST -> {
                     Map<Object, Object> entries = (Map<Object, Object>) map;
                     Map<String, List<String>> filed = null;
+                    boolean colors = Games.getNow().getTables().isDrawnIntoChunks(entries);
                     for (Map.Entry<Object, Object> entry : Wrappers.copyEntries(entries)) {
                         this.step();
                         Object key = entry.getKey();
@@ -1510,6 +1511,20 @@ final class CollectionReferences implements FixedLists.Walk {
                                 && !this.isRecordOfAnother(element, mod)) {
                             filed = this.fileUnderOthers(key, element, filed);
                             this.report.countOwnLeft();
+                            continue;
+                        }
+
+                        String placed = mod == null && colors && key != null && element != null
+                                ? this.owners.findOwnerAmong(element) : null;
+                        if (placed != null) {
+                            Object was = element;
+                            this.keptFor = kept;
+                            this.takeOrNote(placed, this.candidates.findForEntry(key, element, this.inSmall,
+                                    this.owners.getNames()), ElementTakes.askWeakEntry(key, was, (oneKey, one) ->
+                                            one == null ? null : this.owners.findOwnerAmong(one)),
+                                    ElementTakes.makeWeakEntry(entries, key, was, (now, oneKey, one, owner) ->
+                                            ElementTakes.takeFromMap(now, oneKey, one, this.getRemovalsOf(owner))),
+                                    was);
                             continue;
                         }
                         Object wrapped = mod == null || element == null ? null

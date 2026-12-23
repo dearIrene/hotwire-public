@@ -178,7 +178,18 @@ public final class GameSide implements Game {
         }
 
         @Override
-        public void redrawChunks() {
+        public void redrawChunks(boolean anew) {
+            //? if <26.1 {
+            /*if (anew) {
+                Minecraft game = Minecraft.getInstance();
+                game.execute(() -> {
+                    if (game.level != null) {
+                        Spellings.markAllChanged(game);
+                    }
+                });
+                return;
+            }
+            *///?}
             ChunkRedraw.run();
         }
     };
