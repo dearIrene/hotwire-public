@@ -291,7 +291,10 @@ public final class ContentScan {
                 kinds.add(own);
             }
             for (MethodNode method : node.methods) {
+                Set<String> handed = new TreeSet<>();
+                boolean registers = false;
                 for (AbstractInsnNode insn : method.instructions) {
+                    registers |= insn instanceof MethodInsnNode call && isRegistering(call);
                     String made = null;
                     if (insn instanceof TypeInsnNode type && type.getOpcode() == Opcodes.NEW) {
                         made = kind.apply(type.desc);
@@ -301,10 +304,16 @@ public final class ContentScan {
                                 made = kind.apply(handle.getOwner());
                             }
                         }
+                        if (made != null) {
+                            handed.add(made);
+                        }
                     }
                     if (made != null && MADE_BY_CONSTRUCTING.contains(made)) {
                         kinds.add(made);
                     }
+                }
+                if (registers) {
+                    registered.addAll(handed);
                 }
             }
         }
