@@ -100,7 +100,6 @@ import dev.moon.hotwire.report.GameReports;
 import dev.moon.hotwire.report.HotwireLog;
 import dev.moon.hotwire.report.LoggedFaults;
 import dev.moon.hotwire.report.StartTimes;
-import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.store.PrismIndex;
 import dev.moon.hotwire.switching.BestTimes;
 import dev.moon.hotwire.switching.ModMixins;
@@ -591,12 +590,11 @@ final class EngineStart {
             AheadWork.runWhenAsked("statics", () -> parts.runner().preloadStatics(parts.instrumentation()));
             laps.endLap("fields");
 
-            parts.runner().getSwitcher().getFiller().watchPlaying(Games.getNow()::isPlaying);
             parts.runner().getSwitcher().getFiller().watchInUse(Root::isInUse);
             WalkCompiles.keepToQuickCompiler();
             AheadWork.runWhenAsked("switch cache", () -> {
                 if (settings.isAutoFillOn()) {
-                    parts.runner().getSwitcher().getFiller().fillAll();
+                    parts.runner().getSwitcher().getFiller().fillAll(false);
                 } else {
                     parts.runner().getSwitcher().getFiller().fillChanged();
                 }

@@ -38,6 +38,10 @@ public final class SwitchCacheFiller {
 
     private static final int SAMPLE = 8;
 
+    private static final long WORK_NANOS = 10_000_000;
+    private static final int REST = 3;
+    private static final long SLICE_MILLIS = 10;
+
     interface Host {
         Object getLock();
 
@@ -85,8 +89,6 @@ public final class SwitchCacheFiller {
     private final AtomicLong bytesDone = new AtomicLong();
     private final AtomicLong nanos = new AtomicLong();
 
-    private volatile BooleanSupplier playing = () -> false;
-
     private volatile BooleanSupplier inUse = () -> false;
 
     private volatile boolean healing;
@@ -95,7 +97,9 @@ public final class SwitchCacheFiller {
 
     private volatile @Nullable Basis basis;
 
-    private volatile boolean asked;
+    private volatile boolean pressed;
+
+    private final ThreadLocal<Long> rested = ThreadLocal.withInitial(System::nanoTime);
     private volatile int sample;
     private volatile @Nullable Thread thread;
 
@@ -137,7 +141,7 @@ public final class SwitchCacheFiller {
         this.steps = List.of();
         this.filledBytes = -1;
         this.healing = false;
-        this.asked = false;
+        this.pressed = false;
         this.joining = true;
         this.start();
     }
@@ -151,10 +155,10 @@ public final class SwitchCacheFiller {
         return holding > 0 && left > 0 && left * 4 <= steps;
     }
 
-    public void fillAll() {
+    public void fillAll(boolean pressed) {
         this.healing = false;
         this.joining = false;
-        this.asked = true;
+        this.pressed = pressed;
         this.paused = false;
         this.start();
     }
@@ -165,10 +169,6 @@ public final class SwitchCacheFiller {
 
     public void hold(boolean held) {
         this.held = held;
-    }
-
-    public void watchPlaying(BooleanSupplier playing) {
-        this.playing = playing;
     }
 
     public void watchInUse(BooleanSupplier inUse) {
@@ -244,6 +244,27 @@ public final class SwitchCacheFiller {
         return this.paused || this.held || this.host.isSwitching();
     }
 
+    private boolean isGentle() {
+        return this.healing || this.joining || (!this.pressed && this.applier.isInWorld());
+    }
+
+    private boolean restOrStop() {
+        long worked = System.nanoTime() - this.rested.get();
+        if (worked >= WORK_NANOS && this.isGentle()) {
+            long began = System.nanoTime();
+            while (!this.isWaiting() && System.nanoTime() - began < worked * REST) {
+                try {
+                    Thread.sleep(SLICE_MILLIS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return true;
+                }
+            }
+            this.rested.set(System.nanoTime());
+        }
+        return this.isWaiting();
+    }
+
     @SuppressWarnings("ThreadPriorityCheck")
     private void fill(int current) throws InterruptedException {
         long began = System.nanoTime();
@@ -281,7 +302,7 @@ public final class SwitchCacheFiller {
             if (current != this.run.get()) {
                 break;
             }
-            long before = this.nanos.get();
+            this.setPace();
             String id = step.id();
             this.applier.getRebuilder().takeConstructorsChanged();
             if (!step.parts().isEmpty()) {
@@ -297,7 +318,6 @@ public final class SwitchCacheFiller {
             this.done.incrementAndGet();
             this.classesDone.addAndGet(step.classes());
             this.bytesDone.addAndGet(step.bytes());
-            this.yieldAfter(this.nanos.get() - before);
         }
         CacheKey filled = this.plan;
         CacheKey filledMods = this.mods;
@@ -551,13 +571,9 @@ public final class SwitchCacheFiller {
     }
 
     @SuppressWarnings("ThreadPriorityCheck")
-    private void yieldAfter(long busyNanos) throws InterruptedException {
-        boolean gently = this.healing || this.joining || (!this.asked && this.playing.getAsBoolean());
-        Thread.currentThread().setPriority(gently ? Thread.MIN_PRIORITY : Thread.NORM_PRIORITY);
-        if (gently) {
-            Thread.sleep(busyNanos / 1_000_000);
-            this.nanos.addAndGet(busyNanos);
-        }
+    private void setPace() {
+        Thread.currentThread().setPriority(this.isGentle() ? Thread.MIN_PRIORITY : Thread.NORM_PRIORITY);
+        this.rested.set(System.nanoTime());
     }
 
     private int fillOff(String id) throws InterruptedException {
@@ -568,7 +584,7 @@ public final class SwitchCacheFiller {
             long began = System.nanoTime();
             boolean stopped;
             synchronized (this.host.getLock()) {
-                this.applier.getRebuilder().stopWhen(this::isWaiting);
+                this.applier.getRebuilder().stopWhen(this::restOrStop);
                 LiveObjects.setAhead(true);
                 ClassRebuilder.mixOnly(true);
                 try {
@@ -602,7 +618,7 @@ public final class SwitchCacheFiller {
             long began = System.nanoTime();
             RebuildException cause;
             synchronized (this.host.getLock()) {
-                this.applier.getRebuilder().stopWhen(this::isWaiting);
+                this.applier.getRebuilder().stopWhen(this::restOrStop);
                 LiveObjects.setAhead(true);
                 ClassRebuilder.mixOnly(true);
                 try {
@@ -638,7 +654,7 @@ public final class SwitchCacheFiller {
             }
             long began = System.nanoTime();
             synchronized (this.host.getLock()) {
-                this.applier.getRebuilder().stopWhen(this::isWaiting);
+                this.applier.getRebuilder().stopWhen(this::restOrStop);
                 LiveObjects.setAhead(true);
                 ClassRebuilder.mixOnly(true);
                 try {
