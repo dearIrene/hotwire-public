@@ -504,6 +504,7 @@ final class EngineStart {
         Path gameDir = loader.getGameDir();
         StartTimes.Laps laps = StartTimes.startLaps("engine start: ");
         HotwireSettings settings = early.settings();
+        settings.writeWith(write -> Thread.ofPlatform().daemon().name("hotwire-settings-save").start(write));
         InstalledMods installed = early.mods().take(loader, settings);
         laps.endLap("read the installed mods");
         Progress progress = new Progress();

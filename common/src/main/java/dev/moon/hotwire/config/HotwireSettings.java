@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -362,6 +364,9 @@ public final class HotwireSettings {
     private final @Nullable JsonFile<AnswersJson> answers;
 
     private volatile String answersWritten = "";
+
+    private final AtomicReference<@Nullable SettingsJson> toWrite = new AtomicReference<>();
+    private volatile Executor writer = Runnable::run;
     private volatile InWorld inWorld;
     private volatile OffLasts offLasts;
     private volatile boolean offsCannotLast;
@@ -1200,8 +1205,16 @@ public final class HotwireSettings {
         }
     }
 
+    public void writeWith(Executor writer) {
+        this.writer = writer;
+    }
+
+    public void finishWriting() {
+        this.writer = Runnable::run;
+        this.write();
+    }
+
     private synchronized void save() {
-        this.saveAnswers();
         SettingsJson saved = new SettingsJson();
         saved.inWorld = this.inWorld;
         saved.offLasts = this.offLasts;
@@ -1262,10 +1275,22 @@ public final class HotwireSettings {
         saved.ignoredUpdates = this.ignoredUpdates.isEmpty() ? null : this.ignoredUpdates;
         saved.modsInColumns = this.modsInColumns ? Boolean.TRUE : null;
         saved.storeLocal = this.storeLocal ? Boolean.TRUE : null;
-        try {
-            this.file.save(saved);
-        } catch (IOException e) {
-            LOGGER.warn("[Hotwire] settings could not be saved; they hold until the game closes", e);
+        this.toWrite.set(saved);
+        this.writer.execute(this::write);
+    }
+
+    private void write() {
+        synchronized (this.file) {
+            SettingsJson saved = this.toWrite.getAndSet(null);
+            if (saved == null) {
+                return;
+            }
+            this.saveAnswers();
+            try {
+                this.file.save(saved);
+            } catch (IOException e) {
+                LOGGER.warn("[Hotwire] settings could not be saved; they hold until the game closes", e);
+            }
         }
     }
 

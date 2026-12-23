@@ -354,6 +354,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     @Override
     public void close() {
         this.units.markClosing();
+        this.settings.finishWriting();
         this.dev.close();
         this.folderJars.close();
         this.watchedJars.close();
