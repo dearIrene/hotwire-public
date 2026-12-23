@@ -142,7 +142,7 @@ final class LoadTimeBridge implements ClassFileTransformer {
         }
 
         byte[] bridged = Adoption.rewrite(AccessBridge.eraseCallSites(ReflectionBridge.rewrite(DuckBridge.rewrite(
-                AccessBridge.rewrite(ShutOverrides.renameOverrides(base), Linker.getOpenings()),
+                AccessBridge.rewrite(ShutOverrides.renameOverrides(className, base), Linker.getOpenings()),
                 Linker.getEverDucks())), Linker.getOpenings()), this.adopted.get());
         bridged = Adoption.rewriteAdded(bridged, Linker.getAddedConstructors());
         if (bridged != base) {

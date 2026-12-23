@@ -19,11 +19,14 @@ final class JdkContracts {
     private static final Set<String> TASKS = Set.of("java/lang/Runnable", "java/util/concurrent/Callable",
             "java/lang/Thread", "java/util/TimerTask", "java/lang/reflect/InvocationHandler",
             "java/lang/Thread$UncaughtExceptionHandler", "java/util/concurrent/Flow$Subscriber",
-            "java/nio/channels/CompletionHandler");
-    private static final Set<String> TASK_ROOTS = Set.of("java/util/EventListener",
-            "java/util/concurrent/ForkJoinTask");
+            "java/nio/channels/CompletionHandler", "java/util/EventListener", "java/util/concurrent/ForkJoinTask");
 
-    private static final Map<String, Set<String>> ASKED = new ConcurrentHashMap<>();
+    private record Contract(boolean task, Set<String> asked, Set<String> tasks) {
+    }
+
+    private static final Contract NONE = new Contract(false, Set.of(), Set.of());
+
+    private static final Map<String, Contract> KNOWN = new ConcurrentHashMap<>();
 
     private JdkContracts() {
     }
@@ -65,92 +68,61 @@ final class JdkContracts {
                 || internal.equals("java/lang/Enum")) {
             return Set.of();
         }
-        Set<String> known = ASKED.get(internal);
-        if (known != null) {
-            return known;
+        return findContract(internal).asked();
+    }
+
+    private static Contract findContract(String type) {
+        Contract known = KNOWN.get(type);
+        if (known == null) {
+            known = read(type);
+            KNOWN.put(type, known);
         }
+        return known;
+    }
+
+    private static Contract read(String type) {
+        if (type.equals("java/lang/Object")) {
+            return NONE;
+        }
+
+        boolean task = TASKS.contains(type)
+                || type.substring(0, type.lastIndexOf('/') + 1).equals("java/util/function/");
         Set<String> asked = new HashSet<>();
         Set<String> tasks = new HashSet<>();
-        collect(internal, asked, tasks, new HashSet<>());
+        try (InputStream in = ClassLoader.getSystemResourceAsStream(type + ".class")) {
+            if (in != null) {
+                ClassReader reader = new ClassReader(in);
+                List<String> above = new ArrayList<>(List.of(reader.getInterfaces()));
+                if (reader.getSuperName() != null) {
+                    above.add(reader.getSuperName());
+                }
+                for (String one : above) {
+                    Contract parent = findContract(one);
+                    task |= parent.task();
+                    asked.addAll(parent.asked());
+                    tasks.addAll(parent.tasks());
+                }
+                (task ? tasks : asked).addAll(findOverridable(reader));
+            }
+        } catch (IOException | RuntimeException e) {
+        }
         asked.removeAll(tasks);
-        Set<String> made = Set.copyOf(asked);
-        ASKED.put(internal, made);
-        return made;
+        return new Contract(task, Set.copyOf(asked), Set.copyOf(tasks));
     }
 
-    private record Read(@Nullable String superName, List<String> interfaces, List<String> methods) {
-    }
-
-    private static @Nullable Read read(String internal) {
-        try (InputStream in = ClassLoader.getSystemResourceAsStream(internal + ".class")) {
-            if (in == null) {
+    private static List<String> findOverridable(ClassReader reader) {
+        List<String> methods = new ArrayList<>();
+        reader.accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public @Nullable MethodVisitor visitMethod(int access, String name, String descriptor,
+                    @Nullable String signature, String @Nullable [] exceptions) {
+                if ((access & (Opcodes.ACC_STATIC | Opcodes.ACC_FINAL)) == 0
+                        && (access & (Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED)) != 0 && !name.startsWith("<")) {
+                    methods.add(name + descriptor);
+                }
                 return null;
             }
-            List<String> interfaces = new ArrayList<>();
-            List<String> methods = new ArrayList<>();
-            @Nullable String[] above = new String[1];
-            new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
-                @Override
-                public void visit(int version, int access, String name, @Nullable String signature,
-                        @Nullable String superName, String @Nullable [] implemented) {
-                    above[0] = superName;
-                    if (implemented != null) {
-                        interfaces.addAll(List.of(implemented));
-                    }
-                }
-
-                @Override
-                public @Nullable MethodVisitor visitMethod(int access, String name, String descriptor,
-                        @Nullable String signature, String @Nullable [] exceptions) {
-                    boolean overridable = (access & (Opcodes.ACC_STATIC | Opcodes.ACC_FINAL)) == 0
-                            && (access & (Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED)) != 0;
-                    if (overridable && !name.startsWith("<")) {
-                        methods.add(name + descriptor);
-                    }
-                    return null;
-                }
-            }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-            return new Read(above[0], interfaces, methods);
-        } catch (IOException | RuntimeException e) {
-            return null;
-        }
-    }
-
-    private static void collect(String type, Set<String> asked, Set<String> tasks, Set<String> seen) {
-        if (type.equals("java/lang/Object") || !seen.add(type)) {
-            return;
-        }
-        Read read = read(type);
-        if (read == null) {
-            return;
-        }
-        boolean task = isTask(type, new HashSet<>());
-        (task ? tasks : asked).addAll(read.methods());
-        if (read.superName() != null) {
-            collect(read.superName(), asked, tasks, seen);
-        }
-        for (String one : read.interfaces()) {
-            collect(one, asked, tasks, seen);
-        }
-    }
-
-    private static boolean isTask(String type, Set<String> seen) {
-        if (TASKS.contains(type) || TASK_ROOTS.contains(type)
-                || type.substring(0, Math.max(0, type.lastIndexOf('/'))).equals("java/util/function")) {
-            return true;
-        }
-        Read read = seen.add(type) ? read(type) : null;
-        if (read == null) {
-            return false;
-        }
-        if (read.superName() != null && isTask(read.superName(), seen)) {
-            return true;
-        }
-        for (String one : read.interfaces()) {
-            if (isTask(one, seen)) {
-                return true;
-            }
-        }
-        return false;
+        }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        return methods;
     }
 }

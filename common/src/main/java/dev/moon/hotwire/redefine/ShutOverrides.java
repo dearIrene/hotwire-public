@@ -1,6 +1,5 @@
 package dev.moon.hotwire.redefine;
 
-import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.jvm.ClassMemo;
 import java.lang.invoke.MethodHandle;
@@ -80,12 +79,8 @@ public final class ShutOverrides {
         return owners;
     }
 
-    public static byte[] renameOverrides(byte[] classBytes) {
-        if (BY_OVERRIDING.isEmpty()) {
-            return classBytes;
-        }
-
-        List<Shut> own = BY_OVERRIDING.get(ClassHeader.of(classBytes).name());
+    public static byte[] renameOverrides(String name, byte[] classBytes) {
+        List<Shut> own = BY_OVERRIDING.get(name);
         if (own == null) {
             return classBytes;
         }

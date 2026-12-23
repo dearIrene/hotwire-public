@@ -1,19 +1,14 @@
 package dev.moon.hotwire.redefine;
 
-import dev.moon.hotwire.classfile.ClassHeader;
+import dev.moon.hotwire.classfile.PoolStarts;
 import java.lang.instrument.ClassFileTransformer;
 import java.security.ProtectionDomain;
-import java.util.HashSet;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.ClassWriter;
-import org.objectweb.asm.FieldVisitor;
 import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.RecordComponentVisitor;
 
 public final class OpenGameClasses implements ClassFileTransformer {
     private static final Set<String> OPENED = ConcurrentHashMap.newKeySet();
@@ -64,33 +59,75 @@ public final class OpenGameClasses implements ClassFileTransformer {
     }
 
     private static byte @Nullable [] markRecord(byte[] bytes) {
-        if ((readShort(bytes, findAccessAt(bytes)) & Opcodes.ACC_FINAL) == 0
-                || !"java/lang/Record".equals(ClassHeader.of(bytes).superName())) {
-            return null;
+        int[] starts = PoolStarts.take(bytes);
+        try {
+            int at = starts[0];
+            if ((readShort(bytes, at) & Opcodes.ACC_FINAL) == 0 || !isRecord(bytes, starts)) {
+                return null;
+            }
+            int fields = at + 8 + 2 * readShort(bytes, at + 6);
+            int components = findComponents(bytes, starts, skipMembers(bytes, skipMembers(bytes, fields)));
+            byte[] marked = null;
+            int field = fields + 2;
+            for (int left = readShort(bytes, fields); left > 0; left--) {
+                int access = readShort(bytes, field);
+                if ((access & (Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC)) == 0
+                        && !isComponent(bytes, starts, components, starts[readShort(bytes, field + 2)])) {
+                    marked = marked == null ? bytes.clone() : marked;
+                    marked[field] = (byte) ((access | Opcodes.ACC_SYNTHETIC) >>> 8);
+                }
+                field = skipAttributes(bytes, field + 6);
+            }
+            return marked;
+        } finally {
+            PoolStarts.giveBack(starts);
         }
-        ClassReader reader = new ClassReader(bytes);
-        ClassWriter writer = new ClassWriter(reader, 0);
-        Set<String> components = new HashSet<>();
-        boolean[] any = {false};
-        reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
-            @Override
-            public RecordComponentVisitor visitRecordComponent(String name, String descriptor,
-                    @Nullable String signature) {
-                components.add(name);
-                return super.visitRecordComponent(name, descriptor, signature);
-            }
+    }
 
-            @Override
-            public FieldVisitor visitField(int access, String name, String descriptor, @Nullable String signature,
-                    @Nullable Object value) {
-                boolean added = (access & (Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC)) == 0
-                        && !components.contains(name);
-                any[0] |= added;
-                return super.visitField(added ? access | Opcodes.ACC_SYNTHETIC : access, name, descriptor, signature,
-                        value);
+    private static boolean isRecord(byte[] bytes, int[] starts) {
+        int parent = readShort(bytes, starts[0] + 4);
+        return parent != 0
+                && PoolStarts.isText(bytes, starts[readShort(bytes, starts[parent] + 1)], "java/lang/Record");
+    }
+
+    private static int findComponents(byte[] bytes, int[] starts, int attributes) {
+        int at = attributes + 2;
+        for (int left = readShort(bytes, attributes); left > 0; left--) {
+            if (PoolStarts.isText(bytes, starts[readShort(bytes, at)], "Record")) {
+                return at + 6;
             }
-        }, 0);
-        return any[0] ? writer.toByteArray() : null;
+            at += 6 + readInt(bytes, at + 2);
+        }
+        return 0;
+    }
+
+    private static boolean isComponent(byte[] bytes, int[] starts, int components, int name) {
+        int at = components + 2;
+        for (int left = components == 0 ? 0 : readShort(bytes, components); left > 0; left--) {
+            int one = starts[readShort(bytes, at)];
+            if (Arrays.equals(bytes, one, one + 3 + readShort(bytes, one + 1),
+                    bytes, name, name + 3 + readShort(bytes, name + 1))) {
+                return true;
+            }
+            at = skipAttributes(bytes, at + 4);
+        }
+        return false;
+    }
+
+    private static int skipMembers(byte[] bytes, int counted) {
+        int at = counted + 2;
+        for (int left = readShort(bytes, counted); left > 0; left--) {
+            at = skipAttributes(bytes, at + 6);
+        }
+        return at;
+    }
+
+    private static int skipAttributes(byte[] bytes, int counted) {
+        int at = counted + 2;
+        for (int left = readShort(bytes, counted); left > 0; left--) {
+            at += 6 + readInt(bytes, at + 2);
+        }
+        return at;
     }
 
     static boolean isGames(String internalName) {
@@ -103,41 +140,29 @@ public final class OpenGameClasses implements ClassFileTransformer {
     }
 
     static byte @Nullable [] open(byte[] bytes) {
-        int at = findAccessAt(bytes);
-        int access = readShort(bytes, at);
-        if ((access & Opcodes.ACC_FINAL) == 0 || (access & Opcodes.ACC_PUBLIC) == 0
-                || (access & Opcodes.ACC_ENUM) != 0
-                || "java/lang/Record".equals(ClassHeader.of(bytes).superName())) {
-            return null;
-        }
-        byte[] opened = bytes.clone();
-        int left = access & ~Opcodes.ACC_FINAL;
-        opened[at] = (byte) (left >>> 8);
-        opened[at + 1] = (byte) left;
-        return opened;
-    }
-
-    private static int findAccessAt(byte[] bytes) {
-        int count = readShort(bytes, 8);
-        int at = 10;
-        int entry = 1;
-        while (entry < count) {
-            switch (bytes[at]) {
-                case 1 -> at += 3 + readShort(bytes, at + 1);
-                case 5, 6 -> {
-                    at += 9;
-                    entry++;
-                }
-                case 7, 8, 16, 19, 20 -> at += 3;
-                case 15 -> at += 4;
-                default -> at += 5;
+        int[] starts = PoolStarts.take(bytes);
+        try {
+            int at = starts[0];
+            int access = readShort(bytes, at);
+            if ((access & Opcodes.ACC_FINAL) == 0 || (access & Opcodes.ACC_PUBLIC) == 0
+                    || (access & Opcodes.ACC_ENUM) != 0 || isRecord(bytes, starts)) {
+                return null;
             }
-            entry++;
+            byte[] opened = bytes.clone();
+            int left = access & ~Opcodes.ACC_FINAL;
+            opened[at] = (byte) (left >>> 8);
+            opened[at + 1] = (byte) left;
+            return opened;
+        } finally {
+            PoolStarts.giveBack(starts);
         }
-        return at;
     }
 
     private static int readShort(byte[] bytes, int at) {
-        return ((bytes[at] & 0xFF) << 8) | (bytes[at + 1] & 0xFF);
+        return PoolStarts.readShort(bytes, at);
+    }
+
+    private static int readInt(byte[] bytes, int at) {
+        return readShort(bytes, at) << Short.SIZE | readShort(bytes, at + 2);
     }
 }

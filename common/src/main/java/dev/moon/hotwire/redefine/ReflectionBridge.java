@@ -1,10 +1,11 @@
 package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.classfile.PoolStarts;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -53,7 +54,7 @@ public final class ReflectionBridge {
             Map.entry(FIELD + ".setBoolean", "(Ljava/lang/reflect/Field;Ljava/lang/Object;Z)V"),
             Map.entry(FIELD + ".setDouble", "(Ljava/lang/reflect/Field;Ljava/lang/Object;D)V"),
             Map.entry(FIELD + ".setFloat", "(Ljava/lang/reflect/Field;Ljava/lang/Object;F)V"));
-    private static final Set<String> OWNERS = Set.of(CLASS, METHOD, FIELD);
+    private static final List<String> OWNERS = List.of(CLASS, METHOD, FIELD, LOOKUP);
 
     private static final Set<String> ASKS = Set.of(CLASS + ".cast", CLASS + ".isInstance",
             CLASS + ".isAssignableFrom");
@@ -68,28 +69,41 @@ public final class ReflectionBridge {
     private ReflectionBridge() {
     }
 
-    static boolean names(byte[] classBytes) {
-        ClassReader reader = new ClassReader(classBytes);
-        char[] buffer = new char[reader.getMaxStringLength()];
-        for (int i = 1; i < reader.getItemCount(); i++) {
-            int offset = reader.getItem(i);
-            if (offset <= 0) {
-                continue;
+    static boolean names(byte[] classBytes, @Nullable Set<String> only) {
+        int[] starts = PoolStarts.take(classBytes);
+        try {
+            int size = PoolStarts.readShort(classBytes, 8);
+            for (int entry = 1; entry < size; entry++) {
+                int tag = classBytes[starts[entry]];
+                if (tag == 5 || tag == 6) {
+                    entry++;
+                } else if (tag == 10 && isBridged(classBytes, starts, starts[entry], only)) {
+                    return true;
+                }
             }
-            int tag = reader.readByte(offset - 1);
-            if (tag == 7 && OWNERS.contains(reader.readUTF8(offset, buffer))) {
-                return true;
-            }
+            return false;
+        } finally {
+            PoolStarts.giveBack(starts);
+        }
+    }
 
-            if (tag == 10 && LOOKUP.equals(reader.readClass(offset, buffer))) {
-                return true;
+    private static boolean isBridged(byte[] bytes, int[] starts, int at, @Nullable Set<String> only) {
+        int owner = starts[PoolStarts.readShort(bytes, starts[PoolStarts.readShort(bytes, at + 1)] + 1)];
+        for (String one : OWNERS) {
+            if (PoolStarts.isText(bytes, owner, one)) {
+                int named = starts[PoolStarts.readShort(bytes, at + 3)];
+                String name = PoolStarts.readText(bytes, starts[PoolStarts.readShort(bytes, named + 1)]);
+                String desc = PoolStarts.readText(bytes, starts[PoolStarts.readShort(bytes, named + 3)]);
+                String bridge = only == null || only.contains(one + "." + name) ? CALLS.get(one + "." + name) : null;
+                return (bridge != null && hasSameArgs(bridge, one, desc))
+                        || (only == null && one.equals(CLASS) && name.equals("forName") && FOR_NAME.containsKey(desc));
             }
         }
         return false;
     }
 
     public static byte[] rewrite(byte[] classBytes) {
-        if (!names(classBytes)) {
+        if (!names(classBytes, null)) {
             return classBytes;
         }
         ClassNode node = ClassNodes.read(classBytes, 0);
@@ -103,6 +117,9 @@ public final class ReflectionBridge {
     }
 
     public static byte[] rewriteAsks(byte[] classBytes) {
+        if (!names(classBytes, ASKS)) {
+            return classBytes;
+        }
         ClassNode node = ClassNodes.read(classBytes, 0);
         if (!rewrite(node, ASKS)) {
             return classBytes;
@@ -126,7 +143,7 @@ public final class ReflectionBridge {
                 if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKEVIRTUAL
                         && (only == null || only.contains(call.owner + "." + call.name))) {
                     String descriptor = CALLS.get(call.owner + "." + call.name);
-                    if (descriptor != null && hasSameArgs(descriptor, call)) {
+                    if (descriptor != null && hasSameArgs(descriptor, call.owner, call.desc)) {
                         method.instructions.set(insn, new MethodInsnNode(Opcodes.INVOKESTATIC, BRIDGE, call.name,
                                 descriptor, false));
                         changed = true;
@@ -147,8 +164,7 @@ public final class ReflectionBridge {
         return changed;
     }
 
-    private static boolean hasSameArgs(String bridge, MethodInsnNode call) {
-        String receiver = "L" + call.owner + ";";
-        return bridge.equals("(" + receiver + call.desc.substring(1));
+    private static boolean hasSameArgs(String bridge, String owner, String desc) {
+        return bridge.equals("(L" + owner + ";" + desc.substring(1));
     }
 }

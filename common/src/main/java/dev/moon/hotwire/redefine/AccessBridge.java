@@ -4,7 +4,6 @@ import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.jar.WidenerUses;
 import java.lang.invoke.MethodHandles;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -456,12 +455,8 @@ public final class AccessBridge {
     }
 
     private static boolean mentionsAny(byte[] classBytes, Set<String> classes) {
-        if (classes.isEmpty()) {
-            return false;
-        }
-        String text = new String(classBytes, StandardCharsets.ISO_8859_1);
         for (String opened : classes) {
-            if (text.contains("L" + opened + ";")) {
+            if (ClassBytes.mentions(classBytes, "L" + opened + ";")) {
                 return true;
             }
         }

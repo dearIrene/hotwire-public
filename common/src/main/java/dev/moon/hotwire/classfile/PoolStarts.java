@@ -42,7 +42,7 @@ public final class PoolStarts {
         return ((bytes[at] & 0xFF) << 8) | (bytes[at + 1] & 0xFF);
     }
 
-    static String readText(byte[] bytes, int start) {
+    public static String readText(byte[] bytes, int start) {
         int length = readShort(bytes, start + 1);
         int from = start + 3;
         for (int at = from; at < from + length; at++) {
@@ -68,7 +68,7 @@ public final class PoolStarts {
         return text.toString();
     }
 
-    static boolean isText(byte[] bytes, int start, String text) {
+    public static boolean isText(byte[] bytes, int start, String text) {
         if (readShort(bytes, start + 1) != text.length()) {
             return false;
         }
