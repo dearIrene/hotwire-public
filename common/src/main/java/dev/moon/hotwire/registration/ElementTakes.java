@@ -715,7 +715,8 @@ final class ElementTakes {
         Class<?>[] faces = value.getClass().getInterfaces();
         Class<?> above = findGameClassAbove(value.getClass());
         Class<?> shape = faces.length == 1 ? faces[0] : above;
-        if (shape == Object.class) {
+
+        if (shape == Object.class || shape == Record.class) {
             return null;
         }
         Object inner = Lambdas.findWrapped(value, shape, mod);
