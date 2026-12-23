@@ -23,6 +23,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
 import net.minecraft.network.Connection;
@@ -41,35 +42,69 @@ public final class ConnectionLambdas {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ConnectionLambdas.class);
 
-    private final Lambdas lambdas;
+    private enum Kind { LEFT, ARRAY, MAP, COLLECTION, OBJECT }
 
-    private final IdentityHashMap<Class<?>, Boolean> merging = new IdentityHashMap<>();
-
-    public ConnectionLambdas(Instrumentation instrumentation) {
-        this.lambdas = new Lambdas(instrumentation);
+    private record Shape(Kind kind, List<FieldSlots.Slot> fields) {
     }
 
-    public synchronized Set<String> findMods() {
+    private static final Shape LEFT = new Shape(Kind.LEFT, List.of());
+
+    private final Lambdas lambdas;
+
+    private final Function<Set<String>, Set<String>> patchedBy;
+    private final Function<String, @Nullable Class<?>> findLoaded;
+    private final IdentityHashMap<Class<?>, Shape> shapes = new IdentityHashMap<>();
+
+    public ConnectionLambdas(Instrumentation instrumentation, Function<Set<String>, Set<String>> patchedBy,
+            Function<String, @Nullable Class<?>> findLoaded) {
+        this.lambdas = new Lambdas(instrumentation);
+        this.patchedBy = patchedBy;
+        this.findLoaded = findLoaded;
+    }
+
+    public synchronized Set<String> findAmong(Set<String> asked) {
         Set<String> mods = new HashSet<>();
-        this.merging.clear();
-        Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         Deque<Object> next = new ArrayDeque<>();
-        for (Channel channel : NetworkHandlers.findChannels()) {
-            for (Map.Entry<String, ChannelHandler> handler : channel.pipeline()) {
-                String owner = Owners.findModOf(handler.getValue().getClass());
-                if (handler.getValue() instanceof Connection connection) {
-                    seen.add(connection);
-                } else if (owner != null && Owners.isRecordedMod(owner)
-                        && (channel instanceof EmbeddedChannel || isWriting(handler.getValue()))) {
-                    if (mods.add(owner)) {
-                        LOGGER.info("[Hotwire] a connection's packets run through {}'s handler {}", owner,
-                                handler.getKey());
+        try {
+            for (Channel channel : NetworkHandlers.findChannels()) {
+                for (Map.Entry<String, ChannelHandler> handler : channel.pipeline()) {
+                    String owner = Owners.findModOf(handler.getValue().getClass());
+                    if (handler.getValue() instanceof Connection) {
+                        continue;
                     }
-                } else {
-                    next.add(handler.getValue());
+                    if (owner != null && asked.contains(owner) && Owners.isRecordedMod(owner)
+                            && (channel instanceof EmbeddedChannel || isWriting(handler.getValue()))) {
+                        if (mods.add(owner)) {
+                            LOGGER.info("[Hotwire] a connection's packets run through {}'s handler {}", owner,
+                                    handler.getKey());
+                        }
+                    } else {
+                        this.offer(handler.getValue(), next);
+                    }
                 }
             }
+            if (!next.isEmpty() && this.patchesListener(asked)) {
+                this.walk(next, mods);
+            }
+        } finally {
+            this.shapes.clear();
         }
+        mods.retainAll(asked);
+        return mods;
+    }
+
+    private boolean patchesListener(Set<String> asked) {
+        for (String name : this.patchedBy.apply(asked)) {
+            Class<?> loaded = this.findLoaded.apply(name);
+            if (loaded != null && PacketListener.class.isAssignableFrom(loaded)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void walk(Deque<Object> next, Set<String> mods) {
+        Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         while (!next.isEmpty() && seen.size() < MOST) {
             Object one = next.poll();
             if (!seen.add(one)) {
@@ -80,42 +115,64 @@ public final class ConnectionLambdas {
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             }
         }
-        return mods;
     }
 
     private void look(Object one, Set<String> mods, Deque<Object> next) throws ReflectiveOperationException {
-        Class<?> type = one.getClass();
-        if (one instanceof Object[] array) {
-            for (Object item : array) {
-                offer(item, next);
-            }
-            return;
-        }
-        if (one instanceof Map<?, ?> map) {
-            map.forEach((key, value) -> {
-                offer(key, next);
-                offer(value, next);
-            });
-            return;
-        }
-        if (one instanceof Collection<?> items) {
-            items.forEach(item -> offer(item, next));
-            return;
-        }
-        if (type.isHidden()) {
-            Class<?> host = type.getNestHost();
-            if (PacketListener.class.isAssignableFrom(host) && (Linker.findSpunBody(type) != null
-                    || this.merging.computeIfAbsent(host, ConnectionLambdas::hasMergedLambdas))) {
-                String mod = this.lambdas.findModOf(type);
-                if (mod != null && mods.add(mod)) {
-                    LOGGER.info("[Hotwire] a connection's packets run through {}'s {}", mod, type.getName());
+        Shape shape = this.shapeOf(one);
+        switch (shape.kind()) {
+            case ARRAY -> {
+                for (Object item : (Object[]) one) {
+                    this.offer(item, next);
                 }
             }
-        } else if (!isFollowed(one)) {
-            return;
+            case MAP -> ((Map<?, ?>) one).forEach((key, value) -> {
+                this.offer(key, next);
+                this.offer(value, next);
+            });
+            case COLLECTION -> ((Collection<?>) one).forEach(item -> this.offer(item, next));
+            case OBJECT -> {
+                if (one.getClass().isHidden()) {
+                    this.tell(one.getClass(), mods);
+                }
+                for (FieldSlots.Slot field : shape.fields()) {
+                    this.offer(field.get(one), next);
+                }
+            }
+            case LEFT -> { }
         }
-        for (FieldSlots.Slot field : Fields.getReferenceFields(type, false)) {
-            offer(field.get(one), next);
+    }
+
+    private void tell(Class<?> type, Set<String> mods) {
+        Class<?> host = type.getNestHost();
+        if (PacketListener.class.isAssignableFrom(host)
+                && (Linker.findSpunBody(type) != null || hasMergedLambdas(host))) {
+            String mod = this.lambdas.findModOf(type);
+            if (mod != null && mods.add(mod)) {
+                LOGGER.info("[Hotwire] a connection's packets run through {}'s {}", mod, type.getName());
+            }
+        }
+    }
+
+    private Shape shapeOf(Object one) {
+        Class<?> type = one.getClass();
+        Shape shape = this.shapes.get(type);
+        if (shape == null) {
+            shape = type.getName().startsWith("java.lang.") ? LEFT
+                    : one instanceof Object[] ? new Shape(Kind.ARRAY, List.of())
+                    : one instanceof Map<?, ?> ? new Shape(Kind.MAP, List.of())
+                    : one instanceof Collection<?> ? new Shape(Kind.COLLECTION, List.of())
+                    : type.isHidden() || isFollowed(one) ? new Shape(Kind.OBJECT,
+                            Fields.getReferenceFields(type, false).stream().filter(field -> !field.isPlainOnly())
+                                    .toList())
+                    : LEFT;
+            this.shapes.put(type, shape);
+        }
+        return shape;
+    }
+
+    private void offer(@Nullable Object value, Deque<Object> next) {
+        if (value != null && this.shapeOf(value).kind() != Kind.LEFT) {
+            next.add(value);
         }
     }
 
@@ -155,12 +212,6 @@ public final class ConnectionLambdas {
             }
         }
         return false;
-    }
-
-    private static void offer(@Nullable Object value, Deque<Object> next) {
-        if (value != null && !value.getClass().getName().startsWith("java.lang.")) {
-            next.add(value);
-        }
     }
 
     private static boolean isFollowed(Object one) {

@@ -224,6 +224,10 @@ public final class ClassRebuilder {
         this.findLoaded = findLoaded;
     }
 
+    public @Nullable Class<?> findLoaded(String internalName) {
+        return this.findLoaded.apply(internalName);
+    }
+
     public void readClassesWith(Function<String, byte @Nullable []> bytesOf) {
         this.bytesOf = bytesOf;
         StoredArguments.readParentsWith(bytesOf);

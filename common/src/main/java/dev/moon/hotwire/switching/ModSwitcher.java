@@ -150,19 +150,17 @@ public final class ModSwitcher {
         }
     }
 
-    public record Checks(Predicate<String> reopenToTurnOn, Supplier<Set<String>> calledByWorld,
+    public record Checks(Predicate<String> reopenToTurnOn, Function<Set<String>, Set<String>> calledByWorld,
             Function<Set<String>, Set<String>> inRegistries, Map<String, String> restartKnown,
             BiConsumer<String, @Nullable String> restartLearned) {
-        public static final Checks NONE = new Checks(id -> false, Set::of, mods -> Set.of(), Map.of(),
+        public static final Checks NONE = new Checks(id -> false, mods -> Set.of(), mods -> Set.of(), Map.of(),
                 (id, why) -> { });
     }
 
     private final Lifecycle lifecycle;
     private final Predicate<String> reopenToTurnOn;
-    private final WorldCalls calledByWorld;
+    private final Function<Set<String>, Set<String>> calledByWorld;
     private final Function<Set<String>, Set<String>> inRegistries;
-
-    final AtomicInteger switches = new AtomicInteger();
 
     public ModSwitcher(ModGraph graph, SwitchPlanner planner, SwitchApplier applier, Progress progress,
             RegistrationJournal registrations) {
@@ -177,7 +175,7 @@ public final class ModSwitcher {
     public ModSwitcher(ModGraph graph, SwitchPlanner planner, SwitchApplier applier, Progress progress,
             RegistrationJournal registrations, Lifecycle lifecycle, Checks checks) {
         this.reopenToTurnOn = checks.reopenToTurnOn();
-        this.calledByWorld = new WorldCalls(checks.calledByWorld());
+        this.calledByWorld = checks.calledByWorld();
         this.inRegistries = checks.inRegistries();
         this.restartOnly.putAll(checks.restartKnown());
         this.restartLearned = checks.restartLearned();
@@ -759,9 +757,6 @@ public final class ModSwitcher {
 
             LiveObjects.setAhead(true);
             try {
-                if (plan.direction() == SwitchPlan.Direction.OFF && this.applier.isInWorld()) {
-                    this.calledByWorld.workOutAhead(this.switches.get());
-                }
                 Result ahead = this.dryRun(plan);
                 if (ahead instanceof Result.Failed failed) {
                     LOGGER.debug("[Hotwire] {} was not worked out ahead: {}", plan.order(), failed.cause().toString());
@@ -926,7 +921,6 @@ public final class ModSwitcher {
     @SuppressWarnings("ThreadPriorityCheck")
     private Result runTold(SwitchPlan plan, Consumer<List<String>> theirs) {
         this.switched = true;
-        this.switches.incrementAndGet();
         if (this.isWorldBound(plan)) {
             return this.runAlone(plan, theirs, true);
         }
@@ -1164,8 +1158,7 @@ public final class ModSwitcher {
         Set<String> switched = Set.copyOf(plan.order());
         try {
             LiveObjects.reopenFirst(switched, onAfter, this.reopenToTurnOn, this.applier.getGame());
-            LiveObjects.reopenFirstOff(switched, onAfter, () -> this.calledByWorld.find(this.switches.get(),
-                    switched, onAfter), this.applier.getGame());
+            LiveObjects.reopenFirstOff(switched, onAfter, this.calledByWorld, this.applier.getGame());
             Set<String> going = new HashSet<>(switched);
             going.removeAll(onAfter);
             Set<String> holding = going.isEmpty() ? Set.of() : this.inRegistries.apply(going);

@@ -420,14 +420,14 @@ final class LiveObjects {
         }
     }
 
-    static void reopenFirstOff(Set<String> switched, Set<String> onAfter, Supplier<Set<String>> calledByWorld,
-            SwitchApplier.Game game) throws RebuildException {
-        List<String> off = switched.stream().filter(id -> !onAfter.contains(id)).toList();
+    static void reopenFirstOff(Set<String> switched, Set<String> onAfter,
+            Function<Set<String>, Set<String>> calledByWorld, SwitchApplier.Game game) throws RebuildException {
+        Set<String> off = new HashSet<>(switched);
+        off.removeAll(onAfter);
         if (off.isEmpty() || !game.isInWorld()) {
             return;
         }
-        Set<String> called = calledByWorld.get();
-        List<String> stay = off.stream().filter(called::contains).toList();
+        Set<String> stay = calledByWorld.apply(off);
         if (!stay.isEmpty()) {
             throw new RebuildException(stay + " left code of theirs in what this world's connection runs for every"
                     + " packet, and only a new connection is made without it: it is the world's, so it changes with"

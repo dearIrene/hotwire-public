@@ -299,7 +299,8 @@ final class EngineStart {
                 applier, progress, GameRegistrations.getJournal(),
                 GameParts.getLifecycle().makeLifecycle(GameRegistrations.getJournal(), Minecraft.getInstance()),
                 new ModSwitcher.Checks(mod -> fieldReferences.hasRemovedFrom(mod)
-                        || NetworkHandlers.hasLostConnection(mod), new ConnectionLambdas(instrumentation)::findMods,
+                        || NetworkHandlers.hasLostConnection(mod), new ConnectionLambdas(instrumentation,
+                                applier::findClassesPatchedBy, classes::findLoaded)::findAmong,
                         new RegistryHolders(instrumentation)::findOwnedBy, restartOnly.findCurrent(),
                         restartOnly::add));
         LifecycleListeners.setIsOn(switcher::isOn);

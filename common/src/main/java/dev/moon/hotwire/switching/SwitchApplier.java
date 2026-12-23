@@ -765,7 +765,7 @@ public final class SwitchApplier {
         return loaded;
     }
 
-    Set<String> findClassesPatchedBy(Set<String> switched) {
+    public Set<String> findClassesPatchedBy(Set<String> switched) {
         return MixinLists.findClassesPatchedBy(this.mods, switched);
     }
 
