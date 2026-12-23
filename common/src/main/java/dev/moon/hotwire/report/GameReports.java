@@ -270,6 +270,19 @@ public final class GameReports {
         return thrown.getClass() == Error.class && String.valueOf(thrown.getMessage()).startsWith(CLOSE_WATCHDOG);
     }
 
+    private static boolean isAskedByLoad(StackTraceElement[] stack) {
+        for (int at = stack.length - 1; at >= 0; at--) {
+            if (stack[at].getClassName().startsWith("dev.moon.hotwire.")) {
+                return false;
+            }
+            if (stack[at].getClassName().equals("java.lang.ClassLoader")
+                    && stack[at].getMethodName().startsWith("defineClass")) {
+                return at > 0;
+            }
+        }
+        return false;
+    }
+
     static CrashSection.Detail describeSlowClose(Throwable watched) {
         List<StackTraceElement> frames = Arrays.stream(watched.getStackTrace())
                 .filter(frame -> !isJdk(frame.getClassName())).toList();
@@ -278,6 +291,11 @@ public final class GameReports {
                     + " game was going down on another crash; that crash's report is the one to read.");
         }
         boolean own = !frames.isEmpty() && frames.getFirst().getClassName().startsWith("dev.moon.hotwire.");
+        if (own && isAskedByLoad(watched.getStackTrace())) {
+            return new CrashSection.Detail("This crash", CrashSection.QUESTION + "UNKNOWN. The window was closed and"
+                    + " the game had not ended 15 seconds later: its thread was loading a class at that moment, which"
+                    + " Hotwire changes as it loads. What took the time is not in the trace.");
+        }
         String stood = "The window was closed and the game had not ended 15 seconds later: its thread stood in "
                 + (frames.isEmpty() ? "no code of its own" : frames.getFirst());
         return new CrashSection.Detail("This crash", CrashSection.QUESTION + (own
