@@ -22,11 +22,18 @@ final class PluginStarts {
     private static List<IExtension> registered = List.of();
     private static Map<String, IMixinConfigPlugin> plugins = Map.of();
 
+    private static boolean again;
+
     private PluginStarts() {
     }
 
+    static void startAgain() {
+        again = true;
+    }
+
     static void begin() {
-        boolean heard = ModsView.begin();
+        boolean heard = ModsView.begin() && !again;
+        again = false;
         List<IExtension> extensions = findExtensions();
         if (extensions == null) {
             if (!heard) {

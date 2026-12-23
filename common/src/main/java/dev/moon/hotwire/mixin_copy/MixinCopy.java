@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -70,7 +71,7 @@ public final class MixinCopy implements AutoCloseable {
 
     private volatile boolean coldOnly;
 
-    private record Copy(URLClassLoader loader, Function<Object[], Object[]> mixer, Runnable reset) {
+    private record Copy(URLClassLoader loader, Function<Object[], Object[]> mixer, Consumer<Boolean> reset) {
     }
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MixinCopy.class);
@@ -141,6 +142,9 @@ public final class MixinCopy implements AutoCloseable {
 
     private final List<Copy> reusable = new ArrayList<>();
     private int generation;
+
+    private int readings;
+    private boolean stale;
 
     private static final int MAX_REUSABLE = 1;
 
@@ -370,6 +374,17 @@ public final class MixinCopy implements AutoCloseable {
         }
     }
 
+    public void readAgain() {
+        this.readChanges.incrementAndGet();
+        this.read.clear();
+        this.missing.clear();
+        this.defaultRefmap = null;
+        synchronized (BOOTING) {
+            this.readings++;
+            this.stale = true;
+        }
+    }
+
     public void bootWith(List<String> extensions, String running) {
         this.extensions = List.copyOf(extensions);
         this.running = running;
@@ -452,12 +467,17 @@ public final class MixinCopy implements AutoCloseable {
         try {
             long start = System.nanoTime();
             int opened;
+            int readings;
+            boolean readAgain;
             Copy copy;
             synchronized (BOOTING) {
                 opened = this.generation;
+                readings = this.readings;
+                readAgain = this.stale;
                 copy = this.coldOnly || this.reusable.isEmpty() ? null : this.reusable.removeLast();
+                this.stale = false;
             }
-            copy = copy == null ? null : this.reset(copy);
+            copy = copy == null ? null : this.reset(copy, readAgain);
             boolean reused = copy != null;
             long reset = System.nanoTime();
             if (copy == null) {
@@ -481,7 +501,7 @@ public final class MixinCopy implements AutoCloseable {
             if (this.coldOnly) {
                 this.discard(copy);
             } else {
-                this.giveBack(copy, opened);
+                this.giveBack(copy, opened, readings);
             }
             @SuppressWarnings("unchecked")
             Map<String, byte[]> mixed = Map.copyOf((Map<String, byte[]>) answer[0]);
@@ -558,9 +578,9 @@ public final class MixinCopy implements AutoCloseable {
         }
     }
 
-    private @Nullable Copy reset(Copy copy) {
+    private @Nullable Copy reset(Copy copy, boolean readAgain) {
         try {
-            copy.reset().run();
+            copy.reset().accept(readAgain);
             return copy;
         } catch (RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] Mixin's copy could not be reset for another mix, so a cold copy mixes instead: {}",
@@ -570,10 +590,11 @@ public final class MixinCopy implements AutoCloseable {
         }
     }
 
-    private void giveBack(Copy copy, int opened) {
+    private void giveBack(Copy copy, int opened, int readings) {
         synchronized (BOOTING) {
             if (opened == this.generation && this.reusable.size() < MAX_REUSABLE) {
                 this.reusable.add(copy);
+                this.stale = readings != this.readings;
                 return;
             }
         }
@@ -701,7 +722,9 @@ public final class MixinCopy implements AutoCloseable {
         try {
             @SuppressWarnings("unchecked")
             Function<Object[], Object[]> mixer = load(loader, "CopyMixer", Function.class);
-            return new Copy(loader, mixer, load(loader, "CopyMixinReset", Runnable.class));
+            @SuppressWarnings("unchecked")
+            Consumer<Boolean> reset = load(loader, "CopyMixinReset", Consumer.class);
+            return new Copy(loader, mixer, reset);
         } catch (MixinCopyException e) {
             closeLoader(loader);
             throw e;

@@ -489,7 +489,7 @@ public final class AddSupport implements ModAdder.Engine {
     @Override
     public void forgetClassReads() {
         this.classes.forgetOriginalBytes();
-        this.applier.getRebuilder().copy().forgetReads();
+        this.applier.getRebuilder().copy().readAgain();
     }
 
     @Override

@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.Mixins;
 import org.spongepowered.asm.mixin.transformer.ClassInfo;
@@ -14,11 +15,11 @@ import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
 import org.spongepowered.asm.mixin.transformer.IMixinTransformerFactory;
 import org.spongepowered.asm.mixin.transformer.ext.IExtension;
 
-public final class CopyMixinReset implements Runnable {
+public final class CopyMixinReset implements Consumer<Boolean> {
     private static final String OBJECT = "java/lang/Object";
 
     @Override
-    public void run() {
+    public void accept(Boolean readAgain) {
         CopyMixinInternals.Reset bound = CopyMixinInternals.reset();
         IMixinTransformer old = CopyMixinService.getTransformer();
         IMixinTransformerFactory factory = CopyMixinService.getFactory();
@@ -33,7 +34,12 @@ public final class CopyMixinReset implements Runnable {
             readCollection(bound.globalMixinList()).clear();
             bound.configOrder().setInt(null, 0);
             bound.mixinOrder().setInt(null, 0);
-            retainUntouched(map(bound.classInfoCache()), bound.classInfoMixins());
+            if (readAgain) {
+                map(bound.classInfoCache()).keySet().removeIf(name -> !OBJECT.equals(name));
+                PluginStarts.startAgain();
+            } else {
+                retainUntouched(map(bound.classInfoCache()), bound.classInfoMixins());
+            }
             readCollection(bound.mapperClasses()).clear();
             map(bound.mapperMethods()).clear();
             map(bound.localVariables()).clear();
