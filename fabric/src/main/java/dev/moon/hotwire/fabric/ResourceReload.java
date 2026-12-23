@@ -551,7 +551,7 @@ public final class ResourceReload {
         try {
             boolean whole = reloadResourcesNow(newlyBuilt, mods, off, packed);
 
-            if (!whole && !hasPackOf(mods)) {
+            if (!whole && !hasPackOf(mods) && OffWords.mayHaveWords(mods)) {
                 OffWords.loadAgain();
             }
         } finally {

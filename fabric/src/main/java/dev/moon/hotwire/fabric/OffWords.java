@@ -5,11 +5,15 @@ import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.fabric.mixin.core.client.resources.language.LanguageManagerAccessor;
 import dev.moon.hotwire.fabric.version.Spellings;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.nio.channels.ClosedChannelException;
 import java.nio.file.ClosedFileSystemException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +23,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Stream;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.ClientLanguage;
 import net.minecraft.client.resources.language.LanguageInfo;
@@ -44,6 +51,34 @@ public final class OffWords {
         }
         List<Resource> left = stack.stream().filter(resource -> !off.contains(resource.sourcePackId())).toList();
         return left.size() == stack.size() ? stack : left;
+    }
+
+    static boolean mayHaveWords(Collection<String> mods) {
+        Map<String, ModContainer> hidden = LoaderModList.getHiddenContainers();
+        return mods.stream().anyMatch(id -> {
+            ModContainer mod = FabricLoader.getInstance().getModContainer(id).orElse(hidden.get(id));
+            return mod == null || mayGiveWords(mod);
+        });
+    }
+
+    private static boolean mayGiveWords(ModContainer mod) {
+        return mod.getRootPaths().stream().anyMatch(OffWords::mayHoldWords)
+                || mod.getContainedMods().stream().anyMatch(OffWords::mayGiveWords);
+    }
+
+    private static boolean mayHoldWords(Path root) {
+        if (Files.isDirectory(root.resolve("resourcepacks"))) {
+            return true;
+        }
+        Path assets = root.resolve("assets");
+        if (!Files.isDirectory(assets)) {
+            return false;
+        }
+        try (Stream<Path> spaces = Files.list(assets)) {
+            return spaces.anyMatch(space -> Files.isDirectory(space.resolve("lang")));
+        } catch (IOException | UncheckedIOException | ClosedFileSystemException e) {
+            return true;
+        }
     }
 
     @SuppressWarnings("ReferenceEquality")
