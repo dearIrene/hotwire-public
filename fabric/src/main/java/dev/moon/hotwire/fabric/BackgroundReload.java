@@ -1,7 +1,6 @@
 package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.fabric.add.WorldReopen;
-import dev.moon.hotwire.fabric.version.Spellings;
 import java.util.List;
 import java.util.Optional;
 import java.util.Queue;
@@ -19,8 +18,6 @@ public final class BackgroundReload {
     private record ReloadRun(ReloadInstance reload, Consumer<Optional<Throwable>> onFinish, long began) {
     }
 
-    private static final long LONGEST_BEFORE_CLOSE = 30_000_000_000L;
-
     private static final long RETRY_GAP_NANOS = 500_000_000L;
     private static final int RETRIES = 20;
     private int retries;
@@ -35,12 +32,11 @@ public final class BackgroundReload {
         return this.running != null || this.due != null;
     }
 
-    public boolean dropAllButItsTasks(Minecraft game, Queue<Runnable> queue) {
+    public boolean dropAllButItsTasks(Queue<Runnable> queue) {
         if (!GameParts.getOngoingReload().isAnyUnderWay()) {
             return false;
         }
         if (WorldReopen.isLeaving()) {
-            this.finishBeforeTasksDrop(game);
             return false;
         }
         int all = queue.size();
@@ -50,23 +46,6 @@ public final class BackgroundReload {
         LOGGER.info("[Hotwire] the world closes with a reload under way: {} of its tasks are kept, {} others go {}",
                 queue.size(), all - queue.size(), gone);
         return true;
-    }
-
-    public void finishBeforeTasksDrop(Minecraft game) {
-        ReloadRun now = this.running;
-        if (now == null || now.reload().isDone()) {
-            return;
-        }
-        long began = System.nanoTime();
-        long until = began + LONGEST_BEFORE_CLOSE;
-
-        game.managedBlock(() -> {
-            Spellings.replayRenderQueue();
-            return now.reload().isDone() || System.nanoTime() > until;
-        });
-        this.finishIfDone();
-        LOGGER.info("[Hotwire] the world's close waited {} ms for the reload with the game drawing to end{}",
-                (System.nanoTime() - began) / 1_000_000, now.reload().isDone() ? "" : ", which did not");
     }
 
     void beginAfterHold(Runnable begin) {

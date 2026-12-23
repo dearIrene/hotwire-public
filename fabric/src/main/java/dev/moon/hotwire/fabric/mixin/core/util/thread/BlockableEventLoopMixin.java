@@ -22,8 +22,8 @@ public abstract class BlockableEventLoopMixin {
     @Group(name = "onDropAll")
     @Inject(method = "dropAllTasks", at = @At("HEAD"), cancellable = true)
     private void hotwire$onDropAll(CallbackInfo ci) {
-        if ((Object) this instanceof Minecraft game
-                && GameParts.getBackgroundReload().dropAllButItsTasks(game, this.pendingRunnables)) {
+        if ((Object) this instanceof Minecraft
+                && GameParts.getBackgroundReload().dropAllButItsTasks(this.pendingRunnables)) {
             ci.cancel();
             return;
         }
