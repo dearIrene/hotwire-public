@@ -249,6 +249,10 @@ public final class ClassSplit {
         }
         moveSuperDefaults(ducks, privatesOf, running.name, mixedMethods.values(), addedMethods, classBytes);
         WrittenFinals.Routes routes = WrittenFinals.find(running, mixed, classBytes);
+
+        if (runningFields.contains(FieldInitializers.DELEGATED)) {
+            routes.throughWriter().add(FieldInitializers.DELEGATED);
+        }
         Set<String> written = routes.inHolder();
         for (FieldNode field : running.fields) {
             if (written.contains(field.name + field.desc)) {

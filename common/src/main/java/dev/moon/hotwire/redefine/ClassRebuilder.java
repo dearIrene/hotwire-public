@@ -903,6 +903,7 @@ public final class ClassRebuilder {
             RebuildEvidence.checkRunsAsGiven(type, split.target(), this.loaded);
         });
         this.mixedNow.putAll(prepared.mixed());
+        redefinedTypes.forEach(type -> SwitchTables.fill(type, prepared.mixed().get(Type.getInternalName(type))));
         long end = System.nanoTime();
         LOGGER.info("[Hotwire] Rebuilt {} classes ({} already so): mix {} ms, split {} ms, sidecars {} ms, "
                 + "redefine {} ms, after {} ms", prepared.splits().size(),
@@ -927,6 +928,8 @@ public final class ClassRebuilder {
         prepared.splits().keySet().forEach(type -> back.put(type,
                 Objects.requireNonNull(prepared.before().get(Type.getInternalName(type)), type.getName())));
         this.redefine(back);
+        back.forEach((type, bytes) -> SwitchTables.fill(type,
+                last.mixedBefore().getOrDefault(Type.getInternalName(type), bytes)));
         last.carried().forEach((type, carried) -> {
             if (carried == null) {
                 this.carrying.remove(type);

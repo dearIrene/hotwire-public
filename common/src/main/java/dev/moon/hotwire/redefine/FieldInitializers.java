@@ -41,6 +41,8 @@ final class FieldInitializers {
     static final String INIT_INSTANCE = "hotwire$initInstance";
     static final String INIT_STATICS = "hotwire$initStatics";
 
+    static final String DELEGATED = "$$delegatedProperties[Lkotlin/reflect/KProperty;";
+
     private FieldInitializers() {
     }
 
@@ -73,7 +75,11 @@ final class FieldInitializers {
     static MethodNode buildStaticInitializer(String target, String holder, ClassNode mixed, Set<String> added)
             throws SplitException {
         MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, INIT_STATICS, "()V", null, null);
-        Map<String, InsnList> slices = findSlices(target, mixed, added, Opcodes.PUTSTATIC, true);
+        Map<String, InsnList> slices = new LinkedHashMap<>();
+        if (!added.contains(DELEGATED)) {
+            slices.putAll(findSlices(target, mixed, Set.of(DELEGATED), Opcodes.PUTSTATIC, true));
+        }
+        slices.putAll(findSlices(target, mixed, added, Opcodes.PUTSTATIC, true));
         Map<InsnList, List<TryCatchBlockNode>> handlers = new HashMap<>();
         Set<String> stored = SliceEnds.findStoredStatics(target, mixed);
         for (FieldNode field : mixed.fields) {
@@ -113,7 +119,8 @@ final class FieldInitializers {
                 method.instructions.add(new FrameNode(Opcodes.F_NEW, 0, new Object[0], 0, new Object[0]));
             }
             for (AbstractInsnNode insn : slice.toArray()) {
-                if (insn instanceof FieldInsnNode store && store.getOpcode() == Opcodes.PUTSTATIC) {
+                if (insn instanceof FieldInsnNode store && store.getOpcode() == Opcodes.PUTSTATIC
+                        && added.contains(store.name + store.desc)) {
                     method.instructions.add(new FieldInsnNode(Opcodes.PUTSTATIC, holder, store.name, store.desc));
                 } else {
                     method.instructions.add(insn.clone(labels));
