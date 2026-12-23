@@ -13,6 +13,7 @@ import dev.moon.hotwire.rebuild.PreMixinReads;
 import dev.moon.hotwire.redefine.ConstructedFields;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.InitHookRuns;
+import dev.moon.hotwire.redefine.StaticCalls;
 import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.switching.SwitchApplier;
@@ -35,6 +36,9 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
+//? if >=1.21.4 {
+import net.minecraft.client.ClientBootstrap;
+//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -56,6 +60,7 @@ public final class GameClasses implements SwitchApplier.Game {
     private static final Logger LOGGER = LoggerFactory.getLogger(GameClasses.class);
 
     private static volatile @Nullable List<String> makingOrder;
+    private static volatile @Nullable Map<String, Set<String>> clientLists;
 
     private final Map<String, byte[]> updatedConfigs = new ConcurrentHashMap<>();
     private final KnotInternals knot;
@@ -538,8 +543,25 @@ public final class GameClasses implements SwitchApplier.Game {
                     Spellings.GAME_LOOP_METHODS);
 
             case Spellings.OPTIONS_CLASS -> Spellings.OPTIONS_LOAD_METHODS;
-            default -> Set.of();
+            default -> getClientLists().getOrDefault(internalName, Set.of());
         };
+    }
+
+    private static Map<String, Set<String>> getClientLists() {
+        Map<String, Set<String>> lists = clientLists;
+        if (lists == null) {
+            lists = Map.of();
+            //? if >=1.21.4 {
+            try (InputStream file = ClientBootstrap.class.getResourceAsStream(
+                    "/" + ClientBootstrap.class.getName().replace('.', '/') + ".class")) {
+                lists = file == null ? Map.of() : StaticCalls.find(file.readAllBytes());
+            } catch (IOException e) {
+                LOGGER.debug("[Hotwire] the client's start could not be read for the lists it fills", e);
+            }
+            //?}
+            clientLists = lists;
+        }
+        return lists;
     }
 
     public static Set<String> getLoadFinishedMethods(String internalName) {
