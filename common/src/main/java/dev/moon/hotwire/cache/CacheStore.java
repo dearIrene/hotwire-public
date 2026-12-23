@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -291,13 +292,7 @@ public final class CacheStore {
         synchronized (this.lock) {
             this.released = true;
             this.places.clear();
-            for (FileChannel pack : this.packs.values()) {
-                try {
-                    pack.close();
-                } catch (IOException e) {
-                    LOGGER.debug("[Hotwire] a {} pack did not close: {}", this.kind, e.toString());
-                }
-            }
+            this.packs.values().forEach(this::close);
             this.packs.clear();
             this.readBuffer = null;
         }
@@ -327,10 +322,8 @@ public final class CacheStore {
                     if (trimming && sumBytes(this.places) <= this.capBytes) {
                         return;
                     }
-                    this.write(false);
-                    this.pending.clear();
-                    this.used = false;
                 }
+                this.write(false);
             } catch (IOException | RuntimeException e) {
                 LOGGER.info("[Hotwire] the {} cache was not written: {}", this.kind, e.toString());
             }
@@ -350,9 +343,8 @@ public final class CacheStore {
                     this.mergeHead();
                     this.places.clear();
                     this.pending.clear();
-                    this.write(true);
-                    this.used = false;
                 }
+                this.write(true);
             } catch (IOException | RuntimeException e) {
                 LOGGER.info("[Hotwire] the {} cache was not cleared: {}", this.kind, e.toString());
             }
@@ -467,10 +459,81 @@ public final class CacheStore {
 
     private void write(boolean empty) throws IOException {
         int next = this.generation + 1;
-        Map<CacheKey, Place> written = new HashMap<>(this.places);
+        Map<CacheKey, Place> written;
+        Map<CacheKey, WaitingEntry> waitingNow;
+        synchronized (this.lock) {
+            written = new HashMap<>(this.places);
+            waitingNow = new TreeMap<>(this.pending);
+            this.used = false;
+        }
+        boolean done = false;
+        try {
+            this.writeFiles(next, empty, written, waitingNow);
+            done = true;
+        } finally {
+            if (!done) {
+                synchronized (this.lock) {
+                    this.used = true;
+                }
+            }
+        }
+        this.generation = next;
+        this.lost = false;
+        this.dropUnused(this.takeWritten(written, waitingNow));
+    }
+
+    private Set<Integer> takeWritten(Map<CacheKey, Place> written, Map<CacheKey, WaitingEntry> waitingThen) {
+        synchronized (this.lock) {
+            Set<Integer> named = new HashSet<>();
+            written.values().forEach(place -> named.add(place.pack()));
+            this.bytes = sumBytes(written);
+            for (Iterator<Map.Entry<CacheKey, Place>> each = written.entrySet().iterator(); each.hasNext(); ) {
+                Map.Entry<CacheKey, Place> entry = each.next();
+                Place now = this.places.get(entry.getKey());
+                Place then = entry.getValue();
+                if (now != null) {
+                    entry.setValue(new Place(then.pack(), then.offset(), then.length(), now.lastUse(), now.user()));
+                } else if (!this.isWaitingAs(entry.getKey(), waitingThen)) {
+                    each.remove();
+
+                    this.used = true;
+                }
+            }
+            this.pending.keySet().removeIf(key -> this.isWaitingAs(key, waitingThen));
+            this.places.clear();
+            if (!this.released) {
+                this.places.putAll(written);
+            }
+            for (Iterator<Map.Entry<Integer, FileChannel>> each = this.packs.entrySet().iterator(); each.hasNext(); ) {
+                Map.Entry<Integer, FileChannel> pack = each.next();
+                if (!named.contains(pack.getKey())) {
+                    each.remove();
+                    this.close(pack.getValue());
+                }
+            }
+            return named;
+        }
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private boolean isWaitingAs(CacheKey key, Map<CacheKey, WaitingEntry> then) {
+        WaitingEntry waiting = this.pending.get(key);
+        return waiting != null && waiting == then.get(key);
+    }
+
+    private void close(FileChannel pack) {
+        try {
+            pack.close();
+        } catch (IOException e) {
+            LOGGER.debug("[Hotwire] a {} pack did not close: {}", this.kind, e.toString());
+        }
+    }
+
+    private void writeFiles(int next, boolean empty, Map<CacheKey, Place> written,
+            Map<CacheKey, WaitingEntry> waitingNow) throws IOException {
         written.values().removeIf(this::isStale);
         long total = sumBytes(written);
-        for (WaitingEntry waiting : this.pending.values()) {
+        for (WaitingEntry waiting : waitingNow.values()) {
             total += waiting.packed().length + 5;
         }
         boolean full = total > this.capBytes;
@@ -480,7 +543,7 @@ public final class CacheStore {
         boolean compact = empty || this.lost || full || named.size() >= MOST_PACKS
                 || dead > Math.max(DEAD_BYTES, total / 4);
         long limit = full ? this.capBytes * 3 / 4 : Long.MAX_VALUE;
-        boolean packed = compact || !this.pending.isEmpty();
+        boolean packed = compact || !waitingNow.isEmpty();
 
         try (OutputStream pack = packed ? new BufferedOutputStream(
                 Files.newOutputStream(this.folder.resolve(this.kind + "." + next + ".pack")), 1 << 16)
@@ -495,7 +558,10 @@ public final class CacheStore {
                 long copied = 0;
                 for (Map.Entry<CacheKey, Place> entry : byUse) {
                     Place place = entry.getValue();
-                    byte[] raw = this.readRaw(place);
+                    byte[] raw;
+                    synchronized (this.lock) {
+                        raw = this.readRaw(place);
+                    }
                     if (raw == null || copied + raw.length > limit) {
                         continue;
                     }
@@ -505,7 +571,7 @@ public final class CacheStore {
                     at += raw.length;
                 }
             }
-            for (Map.Entry<CacheKey, WaitingEntry> entry : this.pending.entrySet()) {
+            for (Map.Entry<CacheKey, WaitingEntry> entry : waitingNow.entrySet()) {
                 WaitingEntry waiting = entry.getValue();
                 byte[] value = waiting.packed();
                 ByteBuffer entryHeader = ByteBuffer.allocate(5)
@@ -536,13 +602,6 @@ public final class CacheStore {
         });
         Path head = this.folder.resolve(this.kind + ".head");
         AtomicFiles.writeString(head, told.toString());
-        int before = this.generation;
-        this.generation = next;
-        this.places.clear();
-        this.places.putAll(written);
-        this.bytes = sumBytes(written);
-        this.lost = false;
-        this.dropUnused(before);
     }
 
     private long sumPackBytes(Set<Integer> named) {
@@ -614,15 +673,12 @@ public final class CacheStore {
         }
     }
 
-    private void dropUnused(int before) {
-        Set<Integer> named = new HashSet<>();
-        this.places.values().forEach(place -> named.add(place.pack()));
+    private void dropUnused(Set<Integer> named) {
         List<Path> listed;
         try (Stream<Path> files = Files.list(this.folder)) {
             listed = files.toList();
         } catch (IOException | RuntimeException e) {
-            LOGGER.debug("[Hotwire] old {} cache files stay until the next flush (from {}): {}", this.kind, before,
-                    e.toString());
+            LOGGER.debug("[Hotwire] old {} cache files stay until the next flush: {}", this.kind, e.toString());
             return;
         }
         for (Path file : listed) {
@@ -634,10 +690,6 @@ public final class CacheStore {
                 boolean oldIndex = name.endsWith(".idx") && !name.equals(this.kind + "." + this.generation + ".idx");
                 boolean deadPack = name.endsWith(".pack") && !named.contains(this.parseGeneration(name));
                 if (oldIndex || deadPack || name.endsWith(".tmp")) {
-                    FileChannel open = deadPack ? this.packs.remove(this.parseGeneration(name)) : null;
-                    if (open != null) {
-                        open.close();
-                    }
                     Files.deleteIfExists(file);
                 }
             } catch (IOException | RuntimeException e) {
