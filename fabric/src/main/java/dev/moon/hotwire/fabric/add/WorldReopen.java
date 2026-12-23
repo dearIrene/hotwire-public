@@ -10,6 +10,7 @@ import dev.moon.hotwire.fabric.OtherPlayers;
 import dev.moon.hotwire.fabric.ResourceReload;
 import dev.moon.hotwire.fabric.WorldLossWarning;
 import dev.moon.hotwire.fabric.mixin.core.client.gui.screens.DatapackLoadFailureScreenAccessor;
+import dev.moon.hotwire.fabric.mixin.core.client.gui.screens.DisconnectedScreenAccessor;
 import dev.moon.hotwire.fabric.mixin.core.server.MinecraftServerStorageAccessor;
 import dev.moon.hotwire.fabric.mixin.core.util.thread.BlockableEventLoopAccessor;
 import dev.moon.hotwire.fabric.mixin.core.world.level.storage.LevelStorageAccessAccessor;
@@ -58,6 +59,7 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.DirectoryLock;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
@@ -627,7 +629,16 @@ public final class WorldReopen {
             }
 
             if (ModViews.openScreen() instanceof DisconnectedScreen dropped && dropped != before) {
-                throw new WorldRefusal("the join of the world " + level + " was disconnected");
+                Component reason = ((DisconnectedScreenAccessor) dropped).hotwire$getDetails().reason();
+                String key = reason.getContents() instanceof TranslatableContents words ? words.getKey() : "no key";
+                String why = "the join of the world " + level + " was disconnected: " + key + ", "
+                        + reason.getString();
+                closeAfterDrop(client, dropped);
+
+                if (key.equals("multiplayer.disconnect.slow_login")) {
+                    throw new IllegalStateException(why);
+                }
+                throw new WorldRefusal(why);
             }
 
             boolean isGivenUp = asked[0] && now instanceof TitleScreen && !client.hasSingleplayerServer();
@@ -648,6 +659,23 @@ public final class WorldReopen {
             }
             Thread.sleep(200);
         }
+    }
+
+    private static void closeAfterDrop(Minecraft client, DisconnectedScreen dropped) throws InterruptedException {
+        IntegratedServer server = client.getSingleplayerServer();
+        if (server == null) {
+            return;
+        }
+        try {
+            if (server.isRunning()) {
+                server.halt(false);
+            }
+            leave(client);
+        } catch (IllegalStateException e) {
+            LOGGER.warn("[Hotwire] the world whose join was dropped did not close", e);
+        }
+        waitingMenu = dropped;
+        showWaitingMenu(client);
     }
 
     private static boolean isQuestion(@Nullable Screen screen) {

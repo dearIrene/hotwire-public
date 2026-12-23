@@ -63,6 +63,7 @@
     "core.client.gui.screens.ConnectScreenMixin",
     "core.client.gui.screens.DatapackLoadFailureScreenAccessor",
     "core.client.gui.screens.DatapackLoadFailureScreenMixin",
+    "core.client.gui.screens.DisconnectedScreenAccessor",
     "core.client.color.block.BlockColorsAccessor",
     "core.client.color.block.BlockColorsMixin",
     "core.client.ReloadableResourceManagerMixin",
