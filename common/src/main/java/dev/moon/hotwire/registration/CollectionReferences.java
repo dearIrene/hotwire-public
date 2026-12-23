@@ -1,6 +1,7 @@
 package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.concurrent.Pace;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.redefine.FieldSlots;
@@ -549,6 +550,7 @@ final class CollectionReferences implements FixedLists.Walk {
         try {
             for (Object holder : read) {
                 ElementLook.stopIfAsked();
+                Pace.rest();
                 long holderBegan = System.nanoTime();
                 this.lookInto(holder);
                 if (wrapped.contains(holder)) {
@@ -591,6 +593,7 @@ final class CollectionReferences implements FixedLists.Walk {
         StaticsTimes times = new StaticsTimes();
         for (Class<?> owner : ordered) {
             ElementLook.stopIfAsked();
+            Pace.rest();
 
             long listsBegan = System.nanoTime();
             List<FieldSlots.Slot> fields = Fields.getReferenceFields(owner, true);

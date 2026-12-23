@@ -1,6 +1,7 @@
 package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.concurrent.Pace;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.ClassFacts;
@@ -379,7 +380,10 @@ final class LoadedCheckAnswers {
 
         boolean looking = ElementLook.isLooking();
         Supplier<List<PoolNames>> reading = () -> (looking ? loaded : loaded.parallel())
-                .peek(type -> ElementLook.stopIfAsked())
+                .peek(type -> {
+                    ElementLook.stopIfAsked();
+                    Pace.rest();
+                })
                 .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden() && !type.isArray()
                         && others.test(type))
 
@@ -403,6 +407,7 @@ final class LoadedCheckAnswers {
         Set<String> wanted = Set.copyOf(mods);
         for (PoolNames named : candidates) {
             ElementLook.stopIfAsked();
+            Pace.rest();
             if (!named.asks() && !named.looks() && !named.listAsks()) {
                 continue;
             }

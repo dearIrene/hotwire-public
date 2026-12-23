@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.concurrent.Pace;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.ClassRebuilder;
@@ -38,6 +39,7 @@ final class FinalReaders {
         ClassLoader game = FinalReaders.class.getClassLoader();
         int read = 0;
         for (Class<?> type : LoadedClassList.of(instrumentation)) {
+            Pace.rest();
             if (isRead(type, game, instrumentation)) {
                 pools.namesField(type, Map.of());
                 read++;

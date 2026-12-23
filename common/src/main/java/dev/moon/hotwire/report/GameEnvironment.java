@@ -2,6 +2,7 @@ package dev.moon.hotwire.report;
 
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.concurrent.AheadWork;
+import dev.moon.hotwire.concurrent.Pace;
 import dev.moon.hotwire.engine.InstalledMods;
 import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.jar.FileHashes;
@@ -19,7 +20,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,10 +47,12 @@ public final class GameEnvironment {
         this.listNanos = System.nanoTime() - began;
     }
 
+    @SuppressWarnings("ThreadPriorityCheck")
     public void hashSoon() {
         CompletableFuture.delayedExecutor(HASH_DELAY_SECONDS, TimeUnit.SECONDS).execute(
-                () -> AheadWork.runWhenAsked("report hashes", () -> ForkJoinPool.commonPool().execute(
-                        () -> this.hashJars("on a thread of the shared pool"))));
+                () -> AheadWork.runWhenAsked("report hashes", () -> Thread.ofPlatform().name("hotwire-hashes").daemon()
+                        .priority(Thread.MIN_PRIORITY)
+                        .start(() -> Pace.run(() -> this.hashJars("on a thread of its own")))));
     }
 
     private void hashJars(String where) {
@@ -61,6 +63,7 @@ public final class GameEnvironment {
         List<Path> all = new ArrayList<>(this.atStart.values());
         all.addAll(this.installed.getJarsByTopLevel().values());
         for (Path jar : all) {
+            Pace.rest();
             try {
                 if (Files.exists(jar) && FileHashes.findHashedSha1(jar) == null) {
                     FileHashes.findSha1(jar);

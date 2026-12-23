@@ -3,6 +3,7 @@ package dev.moon.hotwire.registration;
 import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.FieldTable;
 import dev.moon.hotwire.classfile.PlainTypes;
+import dev.moon.hotwire.concurrent.Pace;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.jvm.LoadedClassList;
@@ -131,13 +132,15 @@ public final class Fields {
 
     @SuppressWarnings("ThreadPriorityCheck")
     public static void preloadStatics(Instrumentation instrumentation, Runnable done) {
-        Thread preloader = new Thread(() -> {
+        Thread preloader = new Thread(() -> Pace.run(() -> {
             StartTimes.Job job = StartTimes.begin("statics preload, own thread");
             long began = System.nanoTime();
             int read = 0;
             try {
                 ClassLoader game = Fields.class.getClassLoader();
                 for (Class<?> type : LoadedClassList.of(instrumentation)) {
+                    Pace.rest();
+
                     if ((Objects.equals(type.getClassLoader(), game) || StaticCopies.isWalked(type.getName()))
                             && !type.isHidden() && !type.isArray() && !type.isPrimitive()
                             && !Owners.isOfOffMod(type)) {
@@ -153,7 +156,7 @@ public final class Fields {
                 LOGGER.info("[Hotwire] the statics preload read {} classes in {} ms", read,
                         (System.nanoTime() - began) / 1_000_000);
             }
-        }, "hotwire-preload-fields");
+        }), "hotwire-preload-fields");
         preloader.setDaemon(true);
         preloader.setPriority(Thread.MIN_PRIORITY);
         preloader.start();

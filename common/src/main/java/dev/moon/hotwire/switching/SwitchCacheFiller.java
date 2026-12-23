@@ -1,6 +1,7 @@
 package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.cache.CacheKey;
+import dev.moon.hotwire.concurrent.Pace;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.redefine.CachedMixes;
@@ -37,10 +38,6 @@ public final class SwitchCacheFiller {
     private static final int ON_BATCH = 1500;
 
     private static final int SAMPLE = 8;
-
-    private static final long WORK_NANOS = 10_000_000;
-    private static final int REST = 3;
-    private static final long SLICE_MILLIS = 10;
 
     interface Host {
         Object getLock();
@@ -245,24 +242,14 @@ public final class SwitchCacheFiller {
     }
 
     private boolean isGentle() {
-        return this.healing || this.joining || (!this.pressed && this.applier.isInWorld());
+        return this.healing || this.joining || (!this.pressed && Pace.isDue());
     }
 
     private boolean restOrStop() {
-        long worked = System.nanoTime() - this.rested.get();
-        if (worked >= WORK_NANOS && this.isGentle()) {
-            long began = System.nanoTime();
-            while (!this.isWaiting() && System.nanoTime() - began < worked * REST) {
-                try {
-                    Thread.sleep(SLICE_MILLIS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return true;
-                }
-            }
+        if (this.isGentle() && Pace.rest(this.rested.get(), () -> !this.isWaiting())) {
             this.rested.set(System.nanoTime());
         }
-        return this.isWaiting();
+        return this.isWaiting() || Thread.currentThread().isInterrupted();
     }
 
     @SuppressWarnings("ThreadPriorityCheck")

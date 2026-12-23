@@ -2,6 +2,7 @@ package dev.moon.hotwire.registration;
 
 import com.google.common.collect.MapMaker;
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.concurrent.Pace;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.seam.Game;
@@ -96,6 +97,10 @@ public final class ElementLook {
                 }
                 if (LOOK_NUMBER.get() != number || looking == null) {
                     return;
+                }
+
+                if (Pace.isDue()) {
+                    continue;
                 }
                 StringBuilder at = new StringBuilder();
                 for (StackTraceElement frame : look.getStackTrace()) {

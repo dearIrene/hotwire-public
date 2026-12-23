@@ -2,6 +2,7 @@ package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.concurrent.AheadWork;
+import dev.moon.hotwire.concurrent.Pace;
 import dev.moon.hotwire.jvm.ThreadCost;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.rebuild.TransformerChain;
@@ -139,6 +140,9 @@ public final class SwitchRunner {
         this.backIn = this.listBackIn();
 
         ElementLook.watchSwitches(switcher::isBusy);
+
+        Pace.watch(() -> !switcher.isBusy() && Games.getNow().getWorld() != null
+                && !Games.getNow().isHotwireShown());
 
         switcher.setAfterStopListeners(() -> {
             Games.getNow().runOnGameAndWait(() -> { });
@@ -420,7 +424,7 @@ public final class SwitchRunner {
     }
 
     public void lookAheadForAll() {
-        this.looking.execute(() -> {
+        this.looking.execute(() -> Pace.run(() -> {
             this.forgetClosedWorld();
             if (this.switcher.isBusy()) {
                 return;
@@ -439,7 +443,7 @@ public final class SwitchRunner {
             ThreadCost owners = new ThreadCost();
             this.tripwire.findOwnersAhead();
             LOGGER.info("[Hotwire] whose each loaded class is was asked ahead in {}", owners);
-        });
+        }));
     }
 
     private static boolean isHeapNearlyFull() {
