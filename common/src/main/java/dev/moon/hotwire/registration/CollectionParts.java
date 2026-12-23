@@ -57,6 +57,31 @@ public final class CollectionParts {
         }
     };
 
+    private static final ClassMemo<List<FieldSlots.Slot>> LAZIES = new ClassMemo<>() {
+        @Override
+        protected List<FieldSlots.Slot> computeValue(Class<?> type) {
+            return Fields.getReferenceFields(type, false).stream()
+                    .filter(field -> field.getType().getName().equals("kotlin.Lazy")).toList();
+        }
+    };
+
+    static boolean isLazy(Class<?> type) {
+        return !LAZIES.get(type).isEmpty();
+    }
+
+    static boolean isUnmade(Object collection) {
+        for (FieldSlots.Slot field : LAZIES.get(collection.getClass())) {
+            try {
+                Object lazy = field.get(collection);
+                if (lazy != null && Boolean.FALSE.equals(field.getType().getMethod("isInitialized").invoke(lazy))) {
+                    return true;
+                }
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            }
+        }
+        return false;
+    }
+
     static boolean holdsPrimitivesOnly(Object container) {
         return PRIMITIVE_ONLY.get(container.getClass());
     }

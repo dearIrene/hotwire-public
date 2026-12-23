@@ -1327,7 +1327,7 @@ final class CollectionReferences implements FixedLists.Walk {
         this.step();
 
         if (CollectionParts.holdsPrimitivesOnly(value) || CollectionParts.holdsNoTake(value)
-                || (!ElementLook.isLooking() && this.owners.findOwnerAmong(value) != null)
+                || CollectionParts.isUnmade(value) || (!ElementLook.isLooking() && this.owners.findOwnerAmong(value) != null)
                 || Owners.isOfOffMod(value.getClass()) || this.depth >= LookRoots.NESTED_STEPS) {
             return;
         }

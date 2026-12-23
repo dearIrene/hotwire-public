@@ -598,7 +598,7 @@ public final class Wrappers {
 
     static void addParts(Object value, List<Object> into) {
         switch (value) {
-            case Collection<?> all -> {
+            case Collection<?> all when !CollectionParts.isUnmade(all) -> {
                 if (!FastutilArrays.forEachObject(all, into::add)) {
                     into.addAll(all);
                 }
