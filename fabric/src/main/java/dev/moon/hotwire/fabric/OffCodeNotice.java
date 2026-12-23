@@ -18,6 +18,7 @@ import dev.moon.hotwire.registration.MergedMembers;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.ActionJournal;
 import dev.moon.hotwire.report.ThreadFrames;
+import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.switching.OffChecker;
 import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
@@ -90,6 +91,11 @@ final class OffCodeNotice {
         if (engine.isOn(mod)) {
             return;
         }
+
+        if (Games.getNow().isServerSaving()) {
+            Tripwire.listenAgain(mod);
+            return;
+        }
         List<String> first = Tripwire.peek(mod).first();
         boolean ran = Tripwire.hasRun(mod);
         if (ran && isOwnThreadAlone(mod, first)) {
@@ -137,6 +143,11 @@ final class OffCodeNotice {
         } else if (ran && engine.getTripwire().answerAsParents(mod, findEntered(mod, first)) > 0) {
             LOGGER.info("[Hotwire] {} is off and an object of it is still held and called; it answers as the class"
                     + " above it from now on: {}", mod, String.join(" < ", first));
+            return;
+        } else if (ran && installed.isDeleted(mod)
+                && (parts == null || !((GameClasses) parts.classes()).isReachedFromWorld(mod, first))) {
+            LOGGER.info("[Hotwire] {} is deleted and its code still ran; the next start is without it: {}", mod,
+                    String.join(" < ", first));
             return;
         } else if (ran && this.comeBackOn(engine, installed, parts, mod, first)) {
             return;
@@ -402,7 +413,7 @@ final class OffCodeNotice {
             } else {
                 return owner;
             }
-            LOGGER.debug("[Hotwire] {} is not taken for {}'s user, as {}: {}", owner, mod, why, frame);
+            LOGGER.info("[Hotwire] {} is not taken for {}'s user, as {}: {}", owner, mod, why, frame);
             return null;
         }
         return null;
@@ -461,6 +472,8 @@ final class OffCodeNotice {
             return -1;
         }
         boolean any = false;
+
+        boolean indirect = false;
         for (MethodNode method : ClassNodes.read(bytes, ClassReader.SKIP_FRAMES).methods) {
             int at = -1;
             for (AbstractInsnNode insn : method.instructions) {
@@ -468,6 +481,7 @@ final class OffCodeNotice {
                     at = number.line;
                 } else if (at == line && insn instanceof MethodInsnNode call) {
                     any = true;
+                    indirect |= call.owner.equals("java/lang/invoke/MethodHandle") && call.name.startsWith("invoke");
                     try {
                         Class<?> called = Class.forName(call.owner.replace('/', '.'), false, loader);
                         if (mod.equals(Owners.findModOrShipper(called))) {
@@ -479,7 +493,7 @@ final class OffCodeNotice {
                 }
             }
         }
-        return any ? 0 : -1;
+        return any && !indirect ? 0 : -1;
     }
 
     private static boolean isDeclaredOutside(Class<?> type, String method, String mod) {
