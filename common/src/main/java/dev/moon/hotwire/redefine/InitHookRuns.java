@@ -39,7 +39,7 @@ public final class InitHookRuns {
     private static final Logger LOGGER = LoggerFactory.getLogger(InitHookRuns.class);
     private static volatile BooleanSupplier isLaterAllowed = () -> false;
     private static volatile Consumer<Runnable> joinsLater = Runnable::run;
-    private static volatile Supplier<List<Object>> heldByPlayer = List::of;
+    private static volatile Supplier<List<Object>> heldByWorld = List::of;
 
     private static volatile @Nullable List<IntSupplier> waitingLate;
     private static volatile Consumer<Runnable> asAtStart = Runnable::run;
@@ -217,7 +217,7 @@ public final class InitHookRuns {
         for (Class<?> type : order) {
             List<Object> ofType = findObjectsOf(type, made);
             if (ofType.isEmpty()) {
-                ofType = findObjectsOf(type, heldByPlayer.get());
+                ofType = findObjectsOf(type, heldByWorld.get());
             }
             objects.put(type, ofType);
             failed += runEarlyOnce(type, Objects.requireNonNull(hooked.get(type)), ofType);
@@ -415,8 +415,8 @@ public final class InitHookRuns {
         isLaterAllowed = noWorld;
     }
 
-    public static void findHeldByPlayerWith(Supplier<List<Object>> held) {
-        heldByPlayer = held;
+    public static void findHeldByWorldWith(Supplier<List<Object>> held) {
+        heldByWorld = held;
     }
 
     public static ConstructedFields.Unmade findUnset(Map<Class<?>, Due> hooked, Predicate<Class<?>> worldObject,

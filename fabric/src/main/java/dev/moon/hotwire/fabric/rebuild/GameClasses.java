@@ -32,6 +32,7 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
@@ -507,10 +508,20 @@ public final class GameClasses implements SwitchApplier.Game {
         return order;
     }
 
-    public static List<Object> findHeldByPlayer() {
-        Object player = Minecraft.getInstance().player;
-        return player == null ? List.of() : Fields.findBelow(player, 2,
-                type -> GameNames.isGame(type.getName()) && !isWorldRoot(type));
+    public static List<Object> findHeldByWorld() {
+        Minecraft client = Minecraft.getInstance();
+        Predicate<Class<?>> isOwn = type -> GameNames.isGame(type.getName()) && !isWorldRoot(type);
+        List<Object> held = new ArrayList<>();
+        Object player = client.player;
+        if (player != null) {
+            held.addAll(Fields.findBelow(player, 2, isOwn));
+        }
+        for (Object root : new @Nullable Object[] {findServer(client), client.getConnection()}) {
+            if (root != null) {
+                held.addAll(Fields.findBelow(root, 1, isOwn));
+            }
+        }
+        return held;
     }
 
     private static boolean isWorldRoot(Class<?> type) {

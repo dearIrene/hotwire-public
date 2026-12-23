@@ -210,7 +210,7 @@ public final class HotwireClient implements ClientModInitializer {
 
         InitHookRuns.catchUpLaterWhile(() -> Minecraft.getInstance().level == null);
         InitHookRuns.runJoinsWith(TickEnd::run);
-        InitHookRuns.findHeldByPlayerWith(GameClasses::findHeldByPlayer);
+        InitHookRuns.findHeldByWorldWith(GameClasses::findHeldByWorld);
         DataPackFaults.onStopped(WorldReopen::showStopped);
 
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> LoadStatusViews.release());
