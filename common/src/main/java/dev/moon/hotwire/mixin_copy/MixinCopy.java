@@ -3,6 +3,7 @@ package dev.moon.hotwire.mixin_copy;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.lang.management.ManagementFactory;
 import java.lang.ref.SoftReference;
@@ -16,6 +17,7 @@ import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -276,9 +278,11 @@ public final class MixinCopy implements AutoCloseable {
         }
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            digest.update(Files.readAllBytes(copyJar()));
+
+            OutputStream into = new DigestOutputStream(OutputStream.nullOutputStream(), digest);
+            Files.copy(copyJar(), into);
             for (Path jar : this.mixinJars) {
-                digest.update(Files.readAllBytes(jar));
+                Files.copy(jar, into);
             }
 
             digest.update(("entry format " + ENTRY_FORMAT).getBytes(StandardCharsets.UTF_8));
