@@ -456,11 +456,20 @@ public final class FieldSlots {
         public Field asField() throws NoSuchFieldException {
             Field made = this.field;
             if (made == null) {
-                made = this.owner.getDeclaredField(this.name);
+                made = findDeclared(this.owner, this.name, this.type);
                 made.setAccessible(true);
                 this.field = made;
             }
             return made;
+        }
+
+        private static Field findDeclared(Class<?> owner, String name, Class<?> type) throws NoSuchFieldException {
+            for (Field one : owner.getDeclaredFields()) {
+                if (one.getName().equals(name) && one.getType() == type) {
+                    return one;
+                }
+            }
+            throw new NoSuchFieldException(owner.getName() + "." + name);
         }
 
         @Override

@@ -8,7 +8,6 @@ import dev.moon.hotwire.redefine.FinalWrites;
 import dev.moon.hotwire.seam.Game;
 import dev.moon.hotwire.seam.Games;
 import java.lang.instrument.Instrumentation;
-import java.lang.reflect.Field;
 import java.lang.reflect.InaccessibleObjectException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -386,9 +385,7 @@ public final class StaticCopies {
 
     public static boolean writeSlot(FieldSlots.Slot slot, @Nullable Object holder, Object value) {
         try {
-            Field field = slot.getDeclaringClass().getDeclaredField(slot.getName());
-            field.trySetAccessible();
-            FinalWrites.write(field, holder, value);
+            FinalWrites.write(slot.asField(), holder, value);
             return true;
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOGGER.warn("[Hotwire] {}.{} keeps a static's old value: {}", slot.getDeclaringClass().getName(),

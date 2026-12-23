@@ -2,6 +2,7 @@ package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.redefine.FieldSlots;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -33,7 +34,8 @@ final class FinalFields {
             type.getMethod(put, Object.class, long.class, kind).invoke(unsafe, base, offset, value);
             return made;
         } catch (ReflectiveOperationException | LinkageError e) {
-            throw new IllegalAccessException(field + " could not be written: " + e);
+            throw new IllegalAccessException(field + " could not be written: "
+                    + (e instanceof InvocationTargetException && e.getCause() != null ? e.getCause() : e));
         }
     }
 }
