@@ -79,7 +79,7 @@ final class OffCodeNotice {
             return client.isSameThread() || (server != null ? server.isSameThread()
                     : Thread.currentThread().getName().equals("Server thread"));
         });
-        Tripwire.setLibraries(mod -> installed.getGraph().getUses(mod));
+        Tripwire.setLibraries(engine::findUses);
         Tripwire.setGameIds(ModPolicy.BUILT_IN);
 
         OffCodeNotice notice = new OffCodeNotice();

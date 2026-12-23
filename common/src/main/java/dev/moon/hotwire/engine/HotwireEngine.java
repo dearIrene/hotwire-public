@@ -345,6 +345,12 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         return this.dev;
     }
 
+    public Set<String> findUses(String mod) {
+        JvmParts parts = this.findParts();
+        return parts == null || this.installed.getGraph().find(mod).isPresent() ? this.installed.getGraph().getUses(mod)
+                : parts.runner().getSwitcher().findUses(mod);
+    }
+
     @Override
     public void close() {
         this.units.markClosing();

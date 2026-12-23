@@ -297,6 +297,10 @@ public final class ModSwitcher {
         this.planner = planner;
     }
 
+    public Set<String> findUses(String mod) {
+        return this.graph.getUses(mod);
+    }
+
     public synchronized Runnable learn(ModGraph graph, SwitchPlanner planner, Collection<String> addedIds) {
         ModGraph graphBefore = this.graph;
         SwitchPlanner plannerBefore = this.planner;
