@@ -15,7 +15,9 @@ public final class StartFaults {
     private static final String NOT_STARTED = "Could not initialize class ";
 
     private static final Pattern TOO_LATE = Pattern.compile("\\b(cannot|can't|can not) \\w+.* after\\b|\\bfrozen\\b"
-            + "|\\btoo late\\b|\\balready been finalized\\b", Pattern.CASE_INSENSITIVE);
+            + "|\\btoo late\\b|\\balready been (finalized|initiali[sz]ed)\\b", Pattern.CASE_INSENSITIVE);
+
+    private static final String OPTIONS_MADE = "GameOptions has already been initialised";
 
     private static volatile Predicate<String> changed = type -> true;
 
@@ -73,7 +75,10 @@ public final class StartFaults {
                 return null;
             }
             if (mod != null && mods.contains(mod)) {
-                return through.isEmpty() ? null : through.getFirst();
+                if (through.isEmpty()) {
+                    return root.getMessage().equals(OPTIONS_MADE) ? "minecraft" : null;
+                }
+                return through.getFirst();
             }
             through.add(mod == null ? "" : mod);
         }
