@@ -54,6 +54,11 @@ final class CommandRegistration implements Registration {
     }
 
     @Override
+    public boolean isHolderGone() {
+        return this.addedTo.get() == null;
+    }
+
+    @Override
     @SuppressWarnings("ReferenceEquality")
     public void remove() {
         CommandDispatcher<?> dispatcher = findActiveDispatcher(this.client);

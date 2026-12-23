@@ -129,8 +129,24 @@ public final class RegistrationJournal {
 
     synchronized int dropStale() {
         int before = this.entries.size();
+        this.dropReplaced();
         this.entries.removeIf(entry -> !this.removed.contains(entry) && !entry.registration().isInGame());
         return before - this.entries.size();
+    }
+
+    private void dropReplaced() {
+        Set<List<String>> newer = new HashSet<>();
+        for (int at = this.entries.size() - 1; at >= 0; at--) {
+            Entry entry = this.entries.get(at);
+            Registration registration = entry.registration();
+            if (this.removed.contains(entry)) {
+                continue;
+            }
+            boolean replaced = !newer.add(List.of(entry.owner(), registration.getKind(), registration.describe()));
+            if (replaced && registration.isHolderGone()) {
+                this.entries.remove(at);
+            }
+        }
     }
 
     public boolean isRestoring() {

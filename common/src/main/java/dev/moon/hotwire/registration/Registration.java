@@ -12,4 +12,8 @@ public interface Registration {
     default boolean isInGame() {
         return true;
     }
+
+    default boolean isHolderGone() {
+        return false;
+    }
 }
