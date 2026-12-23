@@ -537,15 +537,21 @@ public final class Wrappers {
                 (key, value) -> pairs.add(new AbstractMap.SimpleEntry<>(key, value)))) {
             return pairs;
         }
-        for (Map.Entry<Object, Object> entry : map.entrySet()) {
-            Object value = null;
-            if (!makesValues) {
-                try {
-                    value = entry.getValue();
-                } catch (RuntimeException e) {
+        try {
+            for (Map.Entry<Object, Object> entry : map.entrySet()) {
+                Object value = null;
+                if (!makesValues) {
+                    try {
+                        value = entry.getValue();
+                    } catch (RuntimeException e) {
+                    }
                 }
+                pairs.add(new AbstractMap.SimpleEntry<>(entry.getKey(), value));
             }
-            pairs.add(new AbstractMap.SimpleEntry<>(entry.getKey(), value));
+        } catch (RuntimeException e) {
+            if (!makesValues) {
+                throw e;
+            }
         }
         return pairs;
     }
