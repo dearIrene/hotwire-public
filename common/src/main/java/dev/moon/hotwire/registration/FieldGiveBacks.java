@@ -83,7 +83,7 @@ final class FieldGiveBacks {
                 } catch (RuntimeException e) {
                     LOGGER.info("[Hotwire] {}.{} keeps {}'s object: its setup cannot run again ({})",
                             declaring.getName(), field.getName(), mod, e.toString());
-                    retained.add(new FieldReferences.RemainingReference(field, holder, value));
+                    retained.add(new FieldReferences.RemainingReference(field, holder, value, false));
                     continue;
                 } finally {
                     Tripwire.markHotwireWork(before);
@@ -93,12 +93,9 @@ final class FieldGiveBacks {
                     own = StandIns.tryOf(field.getType());
                 }
                 if (own.isEmpty() || mod.equals(Owners.findModOf(own.get().getClass()))) {
-                    Object shaped = GameShapes.make(value, field.getType());
-                    if (shaped == null) {
-                        retained.add(new FieldReferences.RemainingReference(field, holder, value));
-                        continue;
-                    }
-                    own = Optional.of(shaped);
+                    retained.add(new FieldReferences.RemainingReference(field, holder, value,
+                            GameShapes.findKind(value, field.getType()) != null));
+                    continue;
                 }
                 mine.add(new FieldReferences.Replacement(field, holder, value, own.get()));
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -127,14 +124,16 @@ final class FieldGiveBacks {
     static void checkSameAsGiven(List<FieldReferences.RemainingReference> retained,
             List<FieldReferences.Replacement> mine) {
         for (FieldReferences.RemainingReference one : retained) {
-            FieldReferences.Replacement given = mine.stream().filter(removed -> removed.modsValue() == one.value(
-                    )).findFirst()
-                    .orElse(null);
-            if (given == null) {
+            FieldReferences.Replacement given = mine.stream().filter(removed -> removed.modsValue() == one.value()
+                    && (removed.put() == null ? !one.shapes() : one.field().getType().isInstance(removed.put())))
+                    .findFirst().orElse(null);
+            Object put = given != null ? given.put()
+                    : one.shapes() ? GameShapes.make(one.value(), one.field().getType()) : null;
+            if (given == null && put == null) {
                 LOGGER.info("[Hotwire] {}.{} keeps the mod's object: its class sets nothing plain there",
                         one.field().getDeclaringClass().getName(), one.field().getName());
             } else {
-                mine.add(new FieldReferences.Replacement(one.field(), one.holder(), one.value(), given.put()));
+                mine.add(new FieldReferences.Replacement(one.field(), one.holder(), one.value(), put));
             }
         }
     }

@@ -58,7 +58,7 @@ public final class FieldReferences {
     record Replacement(FieldSlots.Slot field, @Nullable Object holder, Object modsValue, @Nullable Object put) {
     }
 
-    record RemainingReference(FieldSlots.Slot field, @Nullable Object holder, Object value) {
+    record RemainingReference(FieldSlots.Slot field, @Nullable Object holder, Object value, boolean shapes) {
     }
 
     private final Instrumentation instrumentation;
@@ -283,7 +283,7 @@ public final class FieldReferences {
     private void readThroughWrappers(String mod, List<RemainingReference> retained) {
         Set<Class<?>> holders = new LinkedHashSet<>();
         retained.removeIf(one -> {
-            FieldSlots.Slot inner = one.holder() == null ? null : findOneWrapped(one, mod);
+            FieldSlots.Slot inner = one.holder() == null || one.shapes() ? null : findOneWrapped(one, mod);
             if (inner == null) {
                 return false;
             }

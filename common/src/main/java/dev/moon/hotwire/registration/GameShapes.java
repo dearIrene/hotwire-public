@@ -18,12 +18,8 @@ public final class GameShapes {
 
     @SuppressWarnings("checkstyle:IllegalCatch")
     public static @Nullable Object make(Object value, Class<?> type) {
-        Class<?> game = value.getClass().getSuperclass();
-        while (game != null && game != Object.class && !(GameNames.isMinecraft(game.getName())
-                && type.isAssignableFrom(game) && !Modifier.isAbstract(game.getModifiers()))) {
-            game = game.getSuperclass();
-        }
-        if (game == null || game == Object.class) {
+        Class<?> game = findKind(value, type);
+        if (game == null) {
             return null;
         }
         try {
@@ -47,5 +43,14 @@ public final class GameShapes {
                     value.getClass().getName(), e.toString());
             return null;
         }
+    }
+
+    static @Nullable Class<?> findKind(Object value, Class<?> type) {
+        Class<?> game = value.getClass().getSuperclass();
+        while (game != null && !(GameNames.isMinecraft(game.getName())
+                && type.isAssignableFrom(game) && !Modifier.isAbstract(game.getModifiers()))) {
+            game = game.getSuperclass();
+        }
+        return game;
     }
 }
