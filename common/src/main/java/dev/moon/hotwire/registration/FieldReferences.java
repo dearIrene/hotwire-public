@@ -137,18 +137,19 @@ public final class FieldReferences {
         SwitchTimes.mark("field references: statics");
         this.loadedChecks.match(mods, true, this.lambdas.open(), getOthers(mods, on), this.arrivals.peek());
         SwitchTimes.mark("field references: loaded checks");
-        this.refreshFinalReaders();
+        this.refreshFinalReaders(mods);
     }
 
     public int readPoolsAhead() {
         return FinalReaders.readAhead(this.instrumentation, this.lambdas.open());
     }
 
-    private void refreshFinalReaders() {
+    private void refreshFinalReaders(Collection<String> leaving) {
         Set<Field> written = Set.copyOf(this.finalsWritten);
 
         this.finalsWritten.removeAll(written);
-        FinalReaders.refresh(this.instrumentation, this.lambdas.open(), written, this.refusedReaders);
+        FinalReaders.refresh(this.instrumentation, this.lambdas.open(), written, this.refusedReaders,
+                leaving);
     }
 
     private List<StaticRecomputer.Recomputation> recomputeStatics(String mod, Map<String, Class<?>> loaded,
@@ -257,7 +258,7 @@ public final class FieldReferences {
         } finally {
             hold.run();
 
-            this.refreshFinalReaders();
+            this.refreshFinalReaders(Set.of());
         }
     }
 
@@ -697,7 +698,7 @@ public final class FieldReferences {
         if (this.refreshDue.compareAndSet(false, true)) {
             CompletableFuture.delayedExecutor(REFRESH_DELAY_MILLIS, TimeUnit.MILLISECONDS).execute(() -> {
                 this.refreshDue.set(false);
-                this.refreshFinalReaders();
+                this.refreshFinalReaders(Set.of());
             });
         }
     }
@@ -782,7 +783,7 @@ public final class FieldReferences {
         }));
         this.loadedChecks.match(mods, false, this.lambdas.open(), getOthers(Set.of(), id -> true),
                 this.arrivals.peek());
-        this.refreshFinalReaders();
+        this.refreshFinalReaders(Set.of());
     }
 
     private Map<String, List<Replacement>> plan(Collection<String> mods, Predicate<String> on, LoadedClasses scan) {

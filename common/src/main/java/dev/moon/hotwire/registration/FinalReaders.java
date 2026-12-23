@@ -8,6 +8,7 @@ import java.lang.instrument.UnmodifiableClassException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -61,7 +62,7 @@ final class FinalReaders {
     }
 
     static void refresh(Instrumentation instrumentation, @Nullable ConstantPools pools, Set<Field> written,
-            Set<Class<?>> refused) {
+            Set<Class<?>> refused, Collection<String> leaving) {
         if (written.isEmpty()) {
             return;
         }
@@ -86,9 +87,15 @@ final class FinalReaders {
         }
         long found = System.nanoTime();
         readers.removeAll(refused);
+        readers.removeIf(type -> isOf(type, leaving));
         readBack(instrumentation, List.copyOf(readers), refused);
         LOGGER.info("[Hotwire] {} classes reading {} statics made again were read anew in {} ms (found in {} ms)",
                 readers.size(), written.size(), (System.nanoTime() - began) / 1_000_000, (found - began) / 1_000_000);
+    }
+
+    private static boolean isOf(Class<?> type, Collection<String> mods) {
+        String mod = mods.isEmpty() ? null : Owners.findModOrShipper(type);
+        return mod != null && mods.contains(mod);
     }
 
     private static void readBack(Instrumentation instrumentation, List<Class<?>> readers, Set<Class<?>> refused) {
