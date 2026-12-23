@@ -13,7 +13,9 @@ import dev.moon.hotwire.fabric.registration.ReloadedLists;
 import dev.moon.hotwire.fabric.screen.HoldFrame;
 import dev.moon.hotwire.fabric.version.LatePipelines;
 import dev.moon.hotwire.fabric.version.Spellings;
+import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Tripwire;
+import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.FreezeDump;
 import dev.moon.hotwire.telemetry.Telemetry;
@@ -44,6 +46,13 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.particle.Particle;
+import net.minecraft.client.renderer.GameRenderer;
+//? if >=26.1 {
+import net.minecraft.client.renderer.Lightmap;
+import net.minecraft.client.renderer.LightmapRenderStateExtractor;
+//?} else if >=1.21.5 {
+/*import net.minecraft.client.renderer.LightTexture;
+*///?}
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 //? if >=1.21.4 {
@@ -103,6 +112,14 @@ public final class ResourceReload {
     *///?}
 
     private static final List<Class<?>> SHORT_LIVED = List.of(Screen.class, Particle.class, SoundInstance.class);
+
+    private static final List<Class<?>> LIGHTS = List.of(
+            //? if >=26.1 {
+            Lightmap.class
+            //?} else if >=1.21.5 {
+            /*LightTexture.class
+            *///?}
+    );
     private static final List<Class<?>> RESOURCES = List.of(FontSet.class, FontTexture.class, Spellings.TEXTURE_CLASS,
             ModelManager.class);
     private static final List<Class<?>> LANGUAGE = List.of(LanguageManager.class, ClientLanguage.class);
@@ -162,8 +179,9 @@ public final class ResourceReload {
         String unitsOf = rebuilt.stream().filter(name -> name.endsWith("/GlStateManager")).findFirst()
                 .orElse(null);
         boolean pipelines = LatePipelines.isBuilderIn(rebuilt);
+        boolean lights = hasAny(types, LIGHTS);
         if (!renderers && !screens && !particles && !sounds && !language && !reload && !world && unitsOf == null
-                && !pipelines) {
+                && !pipelines && !lights) {
             return;
         }
         Minecraft game = Minecraft.getInstance();
@@ -175,6 +193,10 @@ public final class ResourceReload {
             }, () -> {
                 if (pipelines) {
                     LatePipelines.follow();
+                }
+            }, () -> {
+                if (lights) {
+                    remakeLights();
                 }
             }, () -> {
                 GameParts.getOngoingReload().awaitBegun(game);
@@ -223,6 +245,9 @@ public final class ResourceReload {
             if (pipelines) {
                 made.add("render pipelines");
             }
+            if (lights) {
+                made.add("the light texture");
+            }
             if (world) {
                 made.add("the world's renderer");
             }
@@ -248,6 +273,34 @@ public final class ResourceReload {
         } catch (ExecutionException | TimeoutException e) {
             LOGGER.warn("[Hotwire] part of what the switch makes again could not be; F3+T makes the renderers", e);
         }
+    }
+
+    private static void remakeLights() {
+        //? if >=1.21.5 {
+        GameRenderer renderer = Minecraft.getInstance().gameRenderer;
+        try {
+            for (FieldSlots.Slot field : Fields.getDeclared(GameRenderer.class)) {
+                Object held = field.isStatic() ? null : field.get(renderer);
+                //? if >=26.1 {
+                if (held instanceof Lightmap old) {
+                    field.set(renderer, new Lightmap());
+                    old.close();
+                } else if (held instanceof LightmapRenderStateExtractor light) {
+                    light.tick();
+                }
+                //?} else {
+                /*if (held instanceof LightTexture old) {
+                    LightTexture made = new LightTexture(renderer, Minecraft.getInstance());
+                    field.set(renderer, made);
+                    old.close();
+                    made.tick();
+                }
+                *///?}
+            }
+        } catch (IllegalAccessException | RuntimeException e) {
+            LOGGER.warn("[Hotwire] the light texture stays as it was made", e);
+        }
+        //?}
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")
