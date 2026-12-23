@@ -2,7 +2,9 @@ package dev.moon.hotwire.registration;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,10 +16,16 @@ public final class RecorderSupport {
     private RecorderSupport() {
     }
 
+    @SuppressWarnings("StreamToIterable")
     public static CallerOwner.@Nullable Owner findOwner() {
-        List<CallerOwner.Frame> stack = STACK.walk(frames -> frames.<CallerOwner.Frame>map(frame ->
-                new CallerOwner.Frame(frame.getDeclaringClass(), frame.getMethodName())).toList());
-        return Owners.getCallers().findFrames(stack);
+        CallerOwner owners = Owners.getCallers();
+
+        Optional<CallerOwner.Owner> found = STACK.walk(frames -> {
+            Stream<CallerOwner.Frame> made = frames.map(frame ->
+                    new CallerOwner.Frame(frame.getDeclaringClass(), frame.getMethodName()));
+            return Optional.ofNullable(owners.findFrames(made::iterator));
+        });
+        return found.orElse(null);
     }
 
     public static boolean isFirst(Object key) {

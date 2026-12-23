@@ -44,13 +44,6 @@ public record DevMod(String id, String name, List<Path> folders) {
     }
 
     private static List<DevMod> findAll() {
-        Set<Path> owned = new HashSet<>();
-        for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
-            ModRoots.of(mod).stream().filter(DevMod::isFolder).map(DevMod::normalize).forEach(owned::add);
-            if (mod.getOrigin().getKind() == ModOrigin.Kind.PATH) {
-                mod.getOrigin().getPaths().stream().map(DevMod::normalize).forEach(owned::add);
-            }
-        }
         Map<String, ModContainer> containers = new LinkedHashMap<>();
         Map<String, Set<Path>> folders = new LinkedHashMap<>();
         for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
@@ -65,6 +58,17 @@ public record DevMod(String id, String name, List<Path> folders) {
             Set<Path> own = new LinkedHashSet<>();
             ModRoots.of(mod).stream().filter(DevMod::isFolder).map(DevMod::normalize).forEach(own::add);
             folders.put(id, own);
+        }
+
+        if (containers.isEmpty()) {
+            return List.of();
+        }
+        Set<Path> owned = new HashSet<>();
+        for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
+            ModRoots.of(mod).stream().filter(DevMod::isFolder).map(DevMod::normalize).forEach(owned::add);
+            if (mod.getOrigin().getKind() == ModOrigin.Kind.PATH) {
+                mod.getOrigin().getPaths().stream().map(DevMod::normalize).forEach(owned::add);
+            }
         }
 
         for (Path loose : findLoose(owned)) {

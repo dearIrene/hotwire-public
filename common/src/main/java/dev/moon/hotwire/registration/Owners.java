@@ -82,6 +82,8 @@ public final class Owners {
         };
 
         Jars(FabricLoader loader, Set<String> nestedOwned) {
+            Map<Path, Path> realFolders = new HashMap<>();
+
             for (DevMod dev : DevMod.find()) {
                 for (Path folder : dev.folders()) {
                     for (Path key : JarPaths.findKeysOf(folder)) {
@@ -92,7 +94,7 @@ public final class Owners {
             for (ModContainer mod : loader.getAllMods()) {
                 if (mod.getOrigin().getKind() == ModOrigin.Kind.PATH) {
                     for (Path path : mod.getOrigin().getPaths()) {
-                        for (Path key : JarPaths.findKeysOf(path)) {
+                        for (Path key : JarPaths.findKeysOf(path, realFolders)) {
                             this.byJar.putIfAbsent(key, mod.getMetadata().getId());
                         }
                     }
@@ -107,7 +109,7 @@ public final class Owners {
                 }
                 for (Path root : top.equals(mod) ? List.<Path>of() : ModRoots.of(mod)) {
                     Path jar = findJarOf(root);
-                    for (Path key : jar == null ? List.<Path>of() : JarPaths.findKeysOf(jar)) {
+                    for (Path key : jar == null ? List.<Path>of() : JarPaths.findKeysOf(jar, realFolders)) {
                         this.shipperOf.put(key, top.getMetadata().getId());
                         this.nestedOf.put(key, mod.getMetadata().getId());
                     }
@@ -116,7 +118,7 @@ public final class Owners {
                 for (Path root : nestedOwned.contains(mod.getMetadata().getId()) ? ModRoots.of(mod)
                         : List.<Path>of()) {
                     Path jar = findJarOf(root);
-                    for (Path key : jar == null ? List.<Path>of() : JarPaths.findKeysOf(jar)) {
+                    for (Path key : jar == null ? List.<Path>of() : JarPaths.findKeysOf(jar, realFolders)) {
                         this.byJar.putIfAbsent(key, mod.getMetadata().getId());
                     }
                 }

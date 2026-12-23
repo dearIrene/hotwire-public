@@ -44,7 +44,7 @@ public final class CallerOwner {
         return this.findFrames(stack.stream().map(type -> new Frame(type, "")).toList());
     }
 
-    public @Nullable Owner findFrames(List<Frame> stack) {
+    public @Nullable Owner findFrames(Iterable<Frame> stack) {
         String firstLibrary = null;
         Frame inner = null;
         for (Frame frame : stack) {
