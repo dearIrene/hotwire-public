@@ -88,6 +88,10 @@ public final class ModViews {
 
     public static @Nullable LoadingOverlay findLoadingOverlay() {
         Object holder = Spellings.getScreenHolder();
+
+        if (holder == null) {
+            return null;
+        }
         for (FieldSlots.Slot field : Fields.getDeclared(holder.getClass())) {
             try {
                 if (!field.isStatic() && Overlay.class.isAssignableFrom(field.getType())) {

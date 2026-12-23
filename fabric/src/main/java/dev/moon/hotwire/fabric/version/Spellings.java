@@ -142,7 +142,7 @@ public final class Spellings {
         *///?}
     }
 
-    public static Object getScreenHolder() {
+    public static @Nullable Object getScreenHolder() {
         //? if >=26.2 {
         return Minecraft.getInstance().gui;
         //?} else {
