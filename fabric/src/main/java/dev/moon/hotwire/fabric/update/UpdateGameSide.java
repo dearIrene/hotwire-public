@@ -5,6 +5,7 @@ import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.add.AddAssets;
 import dev.moon.hotwire.fabric.add.LaunchSteps;
 import dev.moon.hotwire.fabric.registration.RegisteredContent;
+import dev.moon.hotwire.fabric.registration.OldSavedData;
 import dev.moon.hotwire.fabric.registration.RegistryEntries;
 import dev.moon.hotwire.update.UpdateGame;
 import java.nio.file.Path;
@@ -41,6 +42,11 @@ public final class UpdateGameSide implements UpdateGame {
     @Override
     public Runnable takeOutOldPayloads(Set<String> mods) {
         return GameParts.getPayloads().takeOut(mods);
+    }
+
+    @Override
+    public Runnable takeOutOldSavedData(Set<String> mods) {
+        return OldSavedData.takeOut(mods);
     }
 
     @Override

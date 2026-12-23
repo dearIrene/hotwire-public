@@ -23,6 +23,7 @@
     "core.world.level.block.entity.BlockEntityMixin",
     "core.world.level.chunk.storage.SerializableChunkDataMixin",
     "core.world.level.saveddata.SavedDataMixin",
+    "core.world.level.storage.SavedDataStorageAccessor",
     "core.world.level.storage.SavedDataStorageMixin",
     "core.world.level.levelgen.placement.PlacedFeatureMixin",
     "core.world.level.levelgen.structure.StructureMixin",

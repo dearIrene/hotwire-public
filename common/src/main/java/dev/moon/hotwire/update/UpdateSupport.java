@@ -527,9 +527,11 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
         wentOff[0] = true;
         noteInHistory(offs, true);
         Runnable payloadsBack = this.game.takeOutOldPayloads(offs);
+        Runnable savedDataBack = this.game.takeOutOldSavedData(offs);
         Runnable staticsBack = this.oldStatics.apply(leaving);
         this.oldPayloadsBack = () -> {
             payloadsBack.run();
+            savedDataBack.run();
             staticsBack.run();
         };
         this.noteRebuilt(off, "turned off for their copies");
