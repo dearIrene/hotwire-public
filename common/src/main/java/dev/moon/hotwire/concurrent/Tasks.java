@@ -7,7 +7,10 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -27,6 +30,15 @@ public final class Tasks implements AutoCloseable {
                 LOGGER.warn("[Hotwire] a task left on the stopped server threw", e);
             }
         }
+    }
+
+    @SuppressWarnings("ThreadPriorityCheck")
+    public static ThreadPoolExecutor makeQuiet(String name, int threads) {
+        ThreadPoolExecutor made = new ThreadPoolExecutor(threads, threads, 30, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(), Thread.ofPlatform().name(name, 0).daemon()
+                        .priority(Thread.MIN_PRIORITY).factory());
+        made.allowCoreThreadTimeOut(true);
+        return made;
     }
 
     private final ExecutorService workers;

@@ -100,7 +100,11 @@ public final class HotwireScreen extends RootScreen {
 
     @Override
     public void onClose() {
-        this.findScreen().leave(() -> super.onClose());
+        ModScreen closing = this.findScreen();
+        closing.leave(() -> {
+            super.onClose();
+            closing.onClosed();
+        });
     }
 
     @Override

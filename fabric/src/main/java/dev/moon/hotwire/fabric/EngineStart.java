@@ -545,7 +545,7 @@ final class EngineStart {
 
         ModIcons icons = new ModIcons(installed,
                 () -> settings.isSmallRows() ? IconPixels.SMALL_LIST_BOX : IconPixels.LIST_BOX);
-        AheadWork.runWhenAsked("icons", () -> icons.readAhead(installed.getGraph().getIds()));
+        AheadWork.runWhenAsked("icons", () -> icons.readAhead(installed.getTopLevel()));
         laps.endLap("settings, folders, icons");
         HotwireEngine engine;
         try {

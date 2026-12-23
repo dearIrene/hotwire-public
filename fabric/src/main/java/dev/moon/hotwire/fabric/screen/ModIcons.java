@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric.screen;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.moon.hotwire.add.LoaderModList;
+import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.engine.CacheLimit;
 import dev.moon.hotwire.engine.InstalledMods;
 import dev.moon.hotwire.jar.JarLookup;
@@ -31,9 +32,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 import java.util.function.IntSupplier;
 import java.util.stream.Stream;
 import java.util.zip.DeflaterOutputStream;
@@ -211,13 +210,7 @@ public final class ModIcons implements AutoCloseable, IconSource {
         }
     }
 
-    private static final ThreadPoolExecutor DECODER = makeWorker("hotwire-icon-decode");
-
-    @SuppressWarnings("ThreadPriorityCheck")
-    static ThreadPoolExecutor makeWorker(String name) {
-        return new ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
-                Thread.ofPlatform().name(name).daemon().priority(Thread.MIN_PRIORITY).factory());
-    }
+    private static final ThreadPoolExecutor DECODER = Tasks.makeQuiet("hotwire-icon-decode-", 1);
 
     private static Optional<Icon> makeIcon(String name, String path, byte[] encoded, int box) {
         IconPixels decoded = decode(path, encoded);
@@ -258,6 +251,7 @@ public final class ModIcons implements AutoCloseable, IconSource {
         return decodePng(bytes);
     }
 
+    @SuppressWarnings("NullAway")
     static Identifier makeTexture(String path, int width, int height, int[] argb) {
         NativeImage image = new NativeImage(width, height, false);
         for (int y = 0; y < height; y++) {
@@ -285,6 +279,12 @@ public final class ModIcons implements AutoCloseable, IconSource {
         /*DynamicTexture texture = new DynamicTexture(image);
         *///?}
         Minecraft.getInstance().getTextureManager().register(id, texture);
+
+        //? if >=26.1 {
+        /*texture.getPixels().close();
+        *///?} else if >=1.21.5 {
+        texture.setPixels(null);
+        //?}
         return id;
         //?}
     }
@@ -293,7 +293,7 @@ public final class ModIcons implements AutoCloseable, IconSource {
     private final Map<String, Source> sources = new ConcurrentHashMap<>();
     private final Map<Source, CompletableFuture<Optional<Icon>>> icons = new ConcurrentHashMap<>();
 
-    private final ThreadPoolExecutor reader = makeWorker("hotwire-icons");
+    private final ThreadPoolExecutor reader = Tasks.makeQuiet("hotwire-icons-", 1);
 
     public ModIcons(InstalledMods installed, IntSupplier listBox) {
         this.installed = installed;

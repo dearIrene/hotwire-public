@@ -592,6 +592,10 @@ public final class ModScreen implements JarHost {
         this.leave(this.game::onDone);
     }
 
+    public void onClosed() {
+        this.game.onClosed();
+    }
+
     private void refreshRail() {
         boolean idle = this.isIdle();
         CacheFill fill = this.game.getCaches().getCacheFill();

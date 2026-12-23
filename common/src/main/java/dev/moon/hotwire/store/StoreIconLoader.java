@@ -1,5 +1,6 @@
 package dev.moon.hotwire.store;
 
+import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.modrinth.StoreCache;
 import dev.moon.hotwire.modrinth.StoreModel;
 import dev.moon.hotwire.ui.widgets.Canvas;
@@ -12,7 +13,6 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -30,9 +30,7 @@ public final class StoreIconLoader implements StoreIcons {
     private final StoreCache cache;
 
     private final Function<String, Canvas.@Nullable Image> local;
-    @SuppressWarnings("ThreadPriorityCheck")
-    private final ExecutorService fetchers = Executors.newFixedThreadPool(FETCHERS, Thread.ofPlatform()
-            .name("hotwire-store-icons-", 0).daemon().priority(Thread.MIN_PRIORITY).factory());
+    private final ExecutorService fetchers = Tasks.makeQuiet("hotwire-store-icons-", FETCHERS);
     private final ImageDecoder decoder;
     private final Map<String, CompletableFuture<Optional<Canvas.Image>>> icons = new ConcurrentHashMap<>();
 

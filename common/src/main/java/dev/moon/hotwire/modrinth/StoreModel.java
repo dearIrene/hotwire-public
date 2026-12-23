@@ -1,5 +1,6 @@
 package dev.moon.hotwire.modrinth;
 
+import dev.moon.hotwire.concurrent.Tasks;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -13,7 +14,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -92,9 +92,7 @@ public final class StoreModel implements AutoCloseable {
     private final StoreCache cache;
     private final Predicate<String> isInstalled;
     private final Runnable onChanged;
-    @SuppressWarnings("ThreadPriorityCheck")
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofPlatform()
-            .name("hotwire-store").daemon().priority(Thread.MIN_PRIORITY).factory());
+    private final ExecutorService worker = Tasks.makeQuiet("hotwire-store-", 1);
     private final AtomicInteger asked = new AtomicInteger();
 
     private final Map<String, Answer> answers = new LinkedHashMap<>(MOST_ANSWERS, 0.75f, true);

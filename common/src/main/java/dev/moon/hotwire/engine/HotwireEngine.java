@@ -1317,14 +1317,26 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
             return;
         }
         Object back = this.under;
+        this.forgetScreen();
+        this.storeJars.clear();
+        this.stores.dropMany();
+        this.showBack(back);
+    }
+
+    @Override
+    public void onClosed() {
+        if (!this.progress.isWorldClosed() && !this.progress.isBusy() && !this.tasks.isBusy()
+                && !this.storeJars.isOffering() && !this.stores.hasMany() && !BrokenModRun.isUnderWay()) {
+            this.forgetScreen();
+        }
+    }
+
+    private void forgetScreen() {
         if (this.screen != null) {
             this.lastPlace = this.screen.findPlace();
         }
         this.screen = null;
         this.under = null;
-        this.storeJars.clear();
-        this.stores.dropMany();
-        this.showBack(back);
     }
 
     void showBack(@Nullable Object back) {

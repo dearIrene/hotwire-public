@@ -322,6 +322,10 @@ public final class StoreJars {
         return !this.queued.isEmpty() || this.moreComing.getAsBoolean();
     }
 
+    boolean isOffering() {
+        return this.hasQueued() || this.reopenWait || !this.later.isEmpty();
+    }
+
     public void waitForReopen() {
         this.reopenWait = true;
     }

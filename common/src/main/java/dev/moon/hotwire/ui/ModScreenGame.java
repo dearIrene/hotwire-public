@@ -154,6 +154,9 @@ public interface ModScreenGame {
 
     void onDone();
 
+    default void onClosed() {
+    }
+
     default String describeOthers() {
         return "";
     }

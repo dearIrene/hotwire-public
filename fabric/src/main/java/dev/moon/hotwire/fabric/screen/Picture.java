@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.screen;
 
+import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.modrinth.WebpLossless;
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.IconPixels;
@@ -17,7 +18,7 @@ import org.slf4j.LoggerFactory;
 public final class Picture implements Canvas.Image {
     private static final Logger LOGGER = LoggerFactory.getLogger(Picture.class);
 
-    private static final ThreadPoolExecutor FITTER = ModIcons.makeWorker("hotwire-pictures");
+    private static final ThreadPoolExecutor FITTER = Tasks.makeQuiet("hotwire-pictures-", 1);
 
     private final String name;
     private final IconPixels pixels;
