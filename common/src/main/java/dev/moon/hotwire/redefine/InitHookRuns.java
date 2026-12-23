@@ -327,6 +327,12 @@ public final class InitHookRuns {
         return isJoinsAlone(Type.getInternalName(type), keys);
     }
 
+    private static boolean isJoinsMissed(String name, List<String> missed) {
+        Set<String> joins = Games.getNow().getJoinMethods(name);
+        return missed.stream().allMatch(line -> joins.stream().anyMatch(
+                join -> line.startsWith(name + "." + join + " ran before ")));
+    }
+
     private static boolean isJoinsAlone(String name, Set<String> keys) {
         for (String key : keys) {
             if (!InitHookReplay.JOINS.contains(name + " " + key)) {
@@ -544,6 +550,12 @@ public final class InitHookRuns {
             } else if (saidBefore) {
                 LOGGER.info("[Hotwire] {} objects of {} made before them go without hooks that read their moment's"
                         + " arguments, as the add's window said: {}", without.size(), name, due.missed());
+            } else if (isJoinsMissed(name, due.missed())) {
+                if (waitingLate == null) {
+                    joinLeft = true;
+                }
+                LOGGER.info("[Hotwire] {} was joined without the hooks {}; they run as a world is next joined", name,
+                        due.missed());
             } else {
                 LOGGER.warn("[Hotwire] {} objects of {} made before them go without hooks that read their moment's"
                         + " arguments: {}", without.size(), name, due.missed());
