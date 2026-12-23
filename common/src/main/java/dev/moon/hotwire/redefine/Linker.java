@@ -186,15 +186,15 @@ public final class Linker {
         Link linked = link(target);
         MethodHandles.Lookup before = linked.sidecar;
         linked.sidecar = side;
-        SidecarCallSites.rebind(target, side);
-        if (fieldHolder != null && startStatics) {
-            FieldHolders.startStatics(target);
-        }
         if (before != null) {
             linked.earlier.addFirst(before);
             while (linked.earlier.size() > EARLIER_LIMIT) {
                 linked.earlier.removeLast();
             }
+        }
+        SidecarCallSites.rebind(target, side);
+        if (fieldHolder != null && startStatics) {
+            FieldHolders.startStatics(target);
         }
         INSTANCE_METHODS.put(side.lookupClass(), Set.copyOf(instanceMethods));
         linked.moved = Set.copyOf(moved);

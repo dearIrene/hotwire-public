@@ -109,7 +109,7 @@ final class SidecarCallSites {
             if (!isCallback(type) || name.startsWith(AddedOverrides.INHERITED)) {
                 return false;
             }
-            MethodHandle renamed = findRenamed(side, name, type);
+            MethodHandle renamed = findRenamed(target, side, name, type);
             site.setTarget(renamed != null ? renamed : MethodHandles.empty(type));
             if (renamed == null) {
                 String mod = HandlerGuards.findModInHandlerName(name);
@@ -120,26 +120,43 @@ final class SidecarCallSites {
         }
     }
 
-    static @Nullable MethodHandle findRenamed(MethodHandles.Lookup side, String name, MethodType type) {
-        String key = stripNumber(name);
-        if (key == null) {
-            return null;
-        }
-        Method found = null;
-        for (Method method : side.lookupClass().getDeclaredMethods()) {
-            if (Modifier.isStatic(method.getModifiers()) && key.equals(stripNumber(method.getName()))
-                    && type.equals(MethodType.methodType(method.getReturnType(), method.getParameterTypes()))) {
-                if (found != null) {
-                    return null;
+    static @Nullable MethodHandle findRenamed(Class<?> target, MethodHandles.Lookup side, String name,
+            MethodType type) {
+        List<String> fitting = listNumbered(side, name, type);
+        int place = 0;
+        if (fitting.size() > 1) {
+            place = -1;
+            for (MethodHandles.Lookup earlier : Linker.findEarlier(target)) {
+                List<String> then = listNumbered(earlier, name, type);
+                if (then.contains(name)) {
+                    place = then.size() == fitting.size() ? then.indexOf(name) : -1;
+                    break;
                 }
-                found = method;
             }
         }
-        try {
-            return found == null ? null : side.unreflect(found);
-        } catch (IllegalAccessException e) {
+        if (place < 0 || fitting.isEmpty()) {
             return null;
         }
+        try {
+            return side.findStatic(side.lookupClass(), fitting.get(place), type);
+        } catch (NoSuchMethodException | IllegalAccessException e) {
+            return null;
+        }
+    }
+
+    private static List<String> listNumbered(MethodHandles.Lookup side, String name, MethodType type) {
+        String key = stripNumber(name);
+        List<String> found = new ArrayList<>();
+        if (key != null) {
+            for (Method method : side.lookupClass().getDeclaredMethods()) {
+                if (Modifier.isStatic(method.getModifiers()) && key.equals(stripNumber(method.getName()))
+                        && type.equals(MethodType.methodType(method.getReturnType(), method.getParameterTypes()))) {
+                    found.add(method.getName());
+                }
+            }
+        }
+        found.sort(null);
+        return found;
     }
 
     static @Nullable String stripNumber(String name) {
@@ -147,7 +164,7 @@ final class SidecarCallSites {
         if (first <= 0 || !MixinUid.isAt(name, first + 1)) {
             return null;
         }
-        return name.substring(0, first + 1) + name.substring(first + 4);
+        return name.substring(0, first + 1) + name.substring(first + 7);
     }
 
     static boolean isCallback(MethodType type) {

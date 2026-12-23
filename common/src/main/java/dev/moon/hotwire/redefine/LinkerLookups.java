@@ -79,7 +79,8 @@ final class LinkerLookups {
             return side.findStatic(side.lookupClass(), name, type);
         } catch (NoSuchMethodException missing) {
             if (SidecarCallSites.isCallback(type)) {
-                MethodHandle renamed = SidecarCallSites.findRenamed(side, name, type);
+                MethodHandle renamed = SidecarCallSites.findRenamed(Linker.getHostOf(caller), side, name,
+                        type);
                 if (renamed != null) {
                     return renamed;
                 }
