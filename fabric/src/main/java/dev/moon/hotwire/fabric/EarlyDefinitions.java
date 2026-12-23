@@ -52,6 +52,7 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.jar.JarEntry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
@@ -288,14 +289,8 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             List<String> told = new ArrayList<>();
 
             Set<Path> own = findOwnJars();
-            ClassLoader game = EarlyDefinitions.class.getClassLoader();
-            long code = SiteCode.hash(name -> {
-                try (InputStream in = game.getResourceAsStream(name + ".class")) {
-                    return in == null ? null : in.readAllBytes();
-                } catch (IOException e) {
-                    return null;
-                }
-            });
+            Path folder = CacheLimit.findCacheFolder().resolve("sites");
+            long code = findSiteCode(own, folder.resolve("sites.code"));
             stamp.add(code);
             told.add("Hotwire's site code " + Long.toHexString(code));
             for (URL url : path) {
@@ -316,13 +311,41 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                 stamp.add(file.size()).add(content);
                 told.add(jar.getFileName() + " " + file.size() + " " + Long.toHexString(content));
             }
-            Path folder = CacheLimit.findCacheFolder().resolve("sites");
             tellChanged(folder.resolve("sites.jars"), told);
             SiteCache.open(CacheStore.open(folder, "sites", SITES_CAP), stamp.build(), code,
                     folder.resolve("sites.distrust"));
         } catch (IOException | URISyntaxException | RuntimeException e) {
             LOGGER.debug("[Hotwire] call sites are made as classes load: {}", e.toString());
         }
+    }
+
+    private static long findSiteCode(Set<Path> own, Path file) throws IOException {
+        StringBuilder holds = new StringBuilder("1");
+        for (Path jar : new TreeSet<>(own)) {
+            if (!Files.isRegularFile(jar)) {
+                return hashSiteCode();
+            }
+            holds.append(' ').append(Files.size(jar)).append(' ').append(ZipBytes.findDirectoryCrc(jar));
+        }
+        List<String> kept = Files.isRegularFile(file) ? Files.readAllLines(file) : List.of();
+        if (kept.size() == 2 && kept.getFirst().contentEquals(holds) && kept.getLast().matches("[0-9a-f]{1,16}")) {
+            return Long.parseUnsignedLong(kept.getLast(), 16);
+        }
+        long code = hashSiteCode();
+        Files.createDirectories(file.getParent());
+        AtomicFiles.write(file, (holds + "\n" + Long.toHexString(code)).getBytes(StandardCharsets.UTF_8));
+        return code;
+    }
+
+    private static long hashSiteCode() {
+        ClassLoader game = EarlyDefinitions.class.getClassLoader();
+        return SiteCode.hash(name -> {
+            try (InputStream in = game.getResourceAsStream(name + ".class")) {
+                return in == null ? null : in.readAllBytes();
+            } catch (IOException e) {
+                return null;
+            }
+        });
     }
 
     private static Set<Path> findOwnJars() {

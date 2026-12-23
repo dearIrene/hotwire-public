@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 
 public final class AccessWidenerText {
     public record Clause(int line, String kind, String owner, String text) {
@@ -25,12 +26,17 @@ public final class AccessWidenerText {
 
     private final String path;
     private final byte[] bytes;
-    private final List<Clause> clauses;
 
-    private AccessWidenerText(String path, byte[] bytes, List<Clause> clauses) {
+    private final @Nullable List<Clause> clauses;
+
+    private AccessWidenerText(String path, byte[] bytes, @Nullable List<Clause> clauses) {
         this.path = path;
         this.bytes = bytes.clone();
-        this.clauses = List.copyOf(clauses);
+        this.clauses = clauses == null ? null : List.copyOf(clauses);
+    }
+
+    static AccessWidenerText ofKept(String path, byte[] bytes) {
+        return new AccessWidenerText(path, bytes, null);
     }
 
     public String getPath() {
@@ -42,7 +48,8 @@ public final class AccessWidenerText {
     }
 
     public List<Clause> getClauses() {
-        return this.clauses;
+        List<Clause> known = this.clauses;
+        return known != null ? known : parse(this.path, this.bytes).getClauses();
     }
 
     public static AccessWidenerText ofLines(String path, String namespace, List<String> lines) {
@@ -150,7 +157,7 @@ public final class AccessWidenerText {
 
     public List<Clause> getClausesOnLoadedClasses(Predicate<String> isLoaded) {
         List<Clause> loaded = new ArrayList<>();
-        for (Clause clause : this.clauses) {
+        for (Clause clause : this.getClauses()) {
             if (isLoaded.test(clause.owner())) {
                 loaded.add(clause);
             }
@@ -171,7 +178,7 @@ public final class AccessWidenerText {
 
     List<String> getOwners() {
         List<String> owners = new ArrayList<>();
-        for (Clause clause : this.clauses) {
+        for (Clause clause : this.getClauses()) {
             if (!owners.contains(clause.owner())) {
                 owners.add(clause.owner());
             }

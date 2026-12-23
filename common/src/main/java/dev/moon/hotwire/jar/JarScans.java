@@ -192,7 +192,7 @@ public final class JarScans {
         Optional<AccessWidenerText> widener = Optional.empty();
         if (in.readBoolean()) {
             String path = manifest.accessWidener().orElseThrow(() -> new IOException("its manifest names no widener"));
-            widener = Optional.of(AccessWidenerText.parse(path, readBytes(in)));
+            widener = Optional.of(AccessWidenerText.ofKept(path, readBytes(in)));
         }
         return new ModJar(name, manifest, patches, nested, notMods, widener);
     }
