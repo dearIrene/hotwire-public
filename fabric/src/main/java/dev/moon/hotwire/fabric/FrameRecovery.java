@@ -25,6 +25,12 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+//? if >=26.1 {
+import dev.moon.hotwire.fabric.mixin.core.util.thread.BlockableEventLoopAccessor;
+import java.util.function.Supplier;
+import net.minecraft.CrashReport;
+import net.minecraft.ReportedException;
+//?}
 
 public final class FrameRecovery {
     private static final Logger LOGGER = LoggerFactory.getLogger(FrameRecovery.class);
@@ -51,9 +57,21 @@ public final class FrameRecovery {
         } else if (!CrashGuard.handle(thrown, CrashPolicy.Site.FRAME) && !closed) {
             return false;
         }
+        //? if >=26.1
+        dropDelayed(thrown);
         end(game);
         return true;
     }
+
+    //? if >=26.1 {
+    @SuppressWarnings("ReferenceEquality")
+    private static void dropDelayed(Throwable kept) {
+        Supplier<CrashReport> delayed = BlockableEventLoopAccessor.hotwire$getDelayedCrash();
+        if (delayed != null && kept instanceof ReportedException reported && reported.getReport() == delayed.get()) {
+            BlockableEventLoopAccessor.hotwire$setDelayedCrash(null);
+        }
+    }
+    //?}
 
     private static boolean isDrawingNothing(Throwable thrown) {
         boolean mayEnd = ActionJournal.get().isAnyUnderWay() || GameParts.getBackgroundReload().isBusy()
