@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.PackType;
@@ -43,18 +44,19 @@ public final class AddAssets {
         if (shipping.isEmpty()) {
             return;
         }
+        BooleanSupplier listens = () -> parts.stream().anyMatch(part -> GameRegistrations.getJournal()
+                .countByKind(part.jar().manifest().id()).containsKey("resource reloader"))
+                || parts.stream().anyMatch(part -> ReloadHooks.isIn(part.path(), AddAssets::isListener));
 
         boolean wordsAlone = layers.isEmpty()
                 && shipping.stream().allMatch(part -> WordsReload.isWordsAlone(part.path()))
-                && parts.stream().noneMatch(part -> GameRegistrations.getJournal()
-                        .countByKind(part.jar().manifest().id()).containsKey("resource reloader"))
-                && parts.stream().noneMatch(part -> ReloadHooks.isIn(part.path(), AddAssets::isListener));
+                && !listens.getAsBoolean();
         List<String> ids = shipping.stream().map(part -> part.jar().manifest().id()).toList();
 
         if (!wordsAlone && ModShaderFiles.isAnyIn(ids)) {
             LaunchSteps.runClientStartedFirst(parts.stream().map(part -> part.jar().manifest().id()).toList());
         }
-        ResourceReload.reloadBeforeFrame(ids + " bring assets", wordsAlone, ids, packsOpened);
+        ResourceReload.reloadBeforeFrame(ids + " bring assets", wordsAlone, ids, listens, packsOpened);
     }
 
     private static boolean isListener(String type) {
@@ -108,7 +110,8 @@ public final class AddAssets {
             boolean wordsAlone = listening.isEmpty() && shipping.stream().allMatch(entry
                     -> changed.getOrDefault(entry.getKey(), EVERY_ASSET).stream().allMatch(WordsReload::isWords));
             List<String> ids = shipping.stream().map(Map.Entry::getKey).toList();
-            ResourceReload.reloadBeforeFrame(ids + " bring new assets", wordsAlone, ids);
+            ResourceReload.reloadBeforeFrame(ids + " bring new assets", wordsAlone, ids, () -> !listening.isEmpty()
+                    || jars.values().stream().anyMatch(jar -> ReloadHooks.isIn(jar, AddAssets::isListener)));
             GameParts.getBackgroundReload().runAfterReload(then);
         });
     }

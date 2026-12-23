@@ -276,11 +276,13 @@ public final class ResourceReload {
         });
     }
 
-    public static void reloadBeforeFrame(String why, boolean wordsAlone, List<String> adding) {
-        reloadBeforeFrame(why, wordsAlone, adding, Long.MIN_VALUE);
+    public static void reloadBeforeFrame(String why, boolean wordsAlone, List<String> adding,
+            BooleanSupplier listens) {
+        reloadBeforeFrame(why, wordsAlone, adding, listens, Long.MIN_VALUE);
     }
 
-    public static void reloadBeforeFrame(String why, boolean wordsAlone, List<String> adding, long since) {
+    public static void reloadBeforeFrame(String why, boolean wordsAlone, List<String> adding,
+            BooleanSupplier listens, long since) {
         Minecraft game = Minecraft.getInstance();
         added = List.copyOf(adding);
         if (reloadedWhilePaused) {
@@ -300,7 +302,8 @@ public final class ResourceReload {
         LOGGER.info("[Hotwire] {}; the game reloads its resources before its next frame", why);
         noteBroughtBy(adding, "a reload of its own");
 
-        reloadWhilePaused(game, false, false, ModShaderFiles.isAnyIn(adding));
+        reloadWhilePaused(game, false, false, ModShaderFiles.isAnyIn(adding)
+                && (listens.getAsBoolean() || !ShaderPrograms.compileWithAdded(game)));
     }
 
     private static final int NOTED = 8;

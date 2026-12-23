@@ -61,14 +61,22 @@ final class ShaderPrograms {
             return;
         }
         madeThisSwitch = true;
+        compile(game, "without the off mods");
+    }
+
+    static boolean compileWithAdded(Minecraft game) {
+        return compile(game, "with the added mods'");
+    }
+
+    private static boolean compile(Minecraft game, String how) {
         PreparableReloadListener shaders = ReloadBands.findShaderListener(game);
         if (shaders == null) {
             LOGGER.debug("[Hotwire] the shaders of {} are compiled again by the reload after the hold", game);
-            return;
+            return false;
         }
 
         if (!Flags.SHADERS_AGAIN) {
-            return;
+            return false;
         }
         long began = System.nanoTime();
         try {
@@ -80,13 +88,15 @@ final class ShaderPrograms {
             if (failure != null || !compiled.isDone()) {
                 LOGGER.info("[Hotwire] the game's shaders were not compiled again under the hold; the reload after"
                         + " it compiles them: {}", failure == null ? "it did not end" : failure.toString());
-                return;
+                return false;
             }
-            LOGGER.info("[Hotwire] the game's shaders were compiled again without the off mods in {} ms",
+            LOGGER.info("[Hotwire] the game's shaders were compiled again {} in {} ms", how,
                     (System.nanoTime() - began) / 1_000_000);
+            return true;
         } catch (RuntimeException e) {
             LOGGER.info("[Hotwire] the game's shaders were not compiled again under the hold; the reload after it"
                     + " compiles them", e);
+            return false;
         }
     }
 }
