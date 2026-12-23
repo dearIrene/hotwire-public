@@ -51,6 +51,7 @@ import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.storage.LevelResource;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -158,6 +159,11 @@ public final class ModLifecycle {
         MinecraftServer server = GameClasses.findServer(client);
         LastStop before = this.lastStops.remove(id);
         LastStop last = before != null && before.isOf(server) ? before : EVERYTHING;
+
+        if (server != null ? server.isRunning() : client.level != null) {
+            HostLists.openServerConfigs(server == null ? null
+                    : server.getWorldPath(LevelResource.ROOT).resolve("serverconfig"));
+        }
 
         if (server != null && server.isRunning() && listensTo(id, journal, ServerLifecycleEvents.SERVER_STARTING,
                 ServerLifecycleEvents.SERVER_STARTED, ServerPlayConnectionEvents.JOIN, findLevelEvent(true),

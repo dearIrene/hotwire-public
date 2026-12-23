@@ -44,6 +44,7 @@ public final class HostLists {
     private static final String LIBJF_CONFIG = "dev.jfronny.libjf.config.api.v2.JfCustomConfig";
     private static final String LIBJF_NAMINGS = "dev.jfronny.libjf.config.impl.io.Namings";
     private static final String ICEBERG_CONFIGS = "com.anthonyhilyard.iceberg.fabric.config.ConfigTracker";
+    private static final String PORT_CONFIGS = "net.neoforged.fml.config.ConfigTracker";
     private static final String LIBJF_NAMING = "dev.jfronny.libjf.config.api.v2.Naming$Custom";
     private static final String WALKSY = "main.walksy.lib.core.WalksyLib";
     private static final String WALKSY_API = "main.walksy.lib.api.WalksyLibApi";
@@ -220,6 +221,44 @@ public final class HostLists {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] Iceberg's configs registered since the start could not be loaded", e);
         }
+    }
+
+    public static void openServerConfigs(@Nullable Path ofWorld) {
+        if (!FabricLoader.getInstance().isModLoaded("forgeconfigapiport")) {
+            return;
+        }
+        try {
+            int opened = openUnopened(Class.forName(PORT_CONFIGS, true, HostLists.class.getClassLoader()),
+                    FabricLoader.getInstance().getConfigDir(), ofWorld);
+            if (opened > 0) {
+                LOGGER.info("[Hotwire] {} configs registered since the world opened are opened", opened);
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            LOGGER.warn("[Hotwire] the configs registered since the world opened could not be opened", e);
+        }
+    }
+
+    static int openUnopened(Class<?> tracker, Path configs, @Nullable Path ofWorld)
+            throws ReflectiveOperationException {
+        Field files = tracker.getDeclaredField("fileMap");
+        files.setAccessible(true);
+        List<Object> unopened = new ArrayList<>();
+        for (Object config : ((Map<?, ?>) files.get(tracker.getField("INSTANCE").get(null))).values()) {
+            if (config == null) {
+                continue;
+            }
+            Field loaded = config.getClass().getDeclaredField("loadedConfig");
+            loaded.setAccessible(true);
+            if (loaded.get(config) == null) {
+                unopened.add(config);
+            }
+        }
+        for (Object config : unopened) {
+            Method open = tracker.getDeclaredMethod("openConfig", config.getClass(), Path.class, Path.class);
+            open.setAccessible(true);
+            open.invoke(null, config, configs, ofWorld);
+        }
+        return unopened.size();
     }
 
     private static void addVoicePlugins(ClassLoader game, String id) {
