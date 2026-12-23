@@ -24,6 +24,8 @@ public final class ReplacedStatics {
     private static final int GAVE_UP = 2;
     private static volatile Consumer<IdentityHashMap<Object, Object>> swap = replaced -> { };
 
+    private static volatile Consumer<IdentityHashMap<Object, Object>> follow = replaced -> { };
+
     private record Change(Field field, Object old, Object made, Map<Field, Object> state,
             IdentityHashMap<Object, Object> parts, InitHookReplay.StaticWriter writer, Set<String> mods) {
     }
@@ -47,6 +49,16 @@ public final class ReplacedStatics {
 
     public static void swapWith(Consumer<IdentityHashMap<Object, Object>> by) {
         swap = by;
+    }
+
+    public static void followWith(Consumer<IdentityHashMap<Object, Object>> by) {
+        follow = by;
+    }
+
+    static void follow(IdentityHashMap<Object, Object> replaced) {
+        if (!replaced.isEmpty()) {
+            follow.accept(replaced);
+        }
     }
 
     public static synchronized void beginSwitch(Collection<String> switched, Collection<String> onAfter) {
@@ -144,6 +156,7 @@ public final class ReplacedStatics {
             pending.putAll(replaced);
         } else if (!replaced.isEmpty()) {
             swap.accept(replaced);
+            follow.accept(replaced);
         }
     }
 

@@ -8,11 +8,14 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -488,6 +491,38 @@ public final class InitHookRuns {
         return run(type, due, objects, onObjects, false);
     }
 
+    private static Map<Field, Object> readLists(Class<?> type) throws IllegalAccessException {
+        Map<Field, Object> lists = new LinkedHashMap<>();
+        Map<String, Object> own = new HashMap<>();
+        Class<?> holder = FieldHolders.findHolderClassOf(type);
+        for (Class<?> declaring : holder == null ? List.of(type) : List.of(type, holder)) {
+            for (Field field : declaring.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) && List.class.isAssignableFrom(field.getType())
+                        && field.trySetAccessible()) {
+                    Object list = field.get(null);
+                    list = list == null ? own.get(field.getName()) : list;
+                    if (list != null) {
+                        own.put(field.getName(), list);
+                        lists.put(field, list);
+                    }
+                }
+            }
+        }
+        return lists;
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    private static void followLists(Map<Field, Object> before) throws IllegalAccessException {
+        IdentityHashMap<Object, Object> replaced = new IdentityHashMap<>();
+        for (Map.Entry<Field, Object> entry : before.entrySet()) {
+            Object now = entry.getKey().get(null);
+            if (now != null && now != entry.getValue()) {
+                replaced.put(entry.getValue(), now);
+            }
+        }
+        ReplacedStatics.follow(replaced);
+    }
+
     private static int run(Class<?> type, Due due, List<Object> objects, boolean onObjects, boolean early) {
         String name = Type.getInternalName(type);
         Set<String> keys = early ? (onObjects ? due.earlyOnObjects() : due.earlyOnClass())
@@ -560,9 +595,11 @@ public final class InitHookRuns {
                 LOGGER.info("[Hotwire] {} is not set up yet; its own setup runs the hooks {}", name, keys);
                 return 0;
             } else {
+                Map<Field, Object> before = readLists(type);
                 MethodHandleProxies.asInterfaceInstance(Runnable.class, side.findStatic(side.lookupClass(),
                         early ? InitHookReplay.EARLY_ON_CLASS : InitHookReplay.ON_CLASS,
                         MethodType.methodType(void.class))).run();
+                followLists(before);
             }
             keys.forEach(key -> InitHookReplay.RUN.add(name + " " + key));
             LOGGER.info("[Hotwire] {} ran the hooks it missed {}: {}", name, onObjects ? "on " + objects.size()
