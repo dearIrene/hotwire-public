@@ -4,6 +4,7 @@ import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.ClassSplit;
 import dev.moon.hotwire.redefine.ConstructedFields;
+import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.HandlerSetups;
 import dev.moon.hotwire.redefine.HeapCensus;
 import dev.moon.hotwire.redefine.InitHookReplay;
@@ -58,7 +59,19 @@ final class LiveObjects {
 
     static Predicate<Class<?>> makeAliveCheck(Supplier<Class<?>[]> loaded, Predicate<Class<?>> knownAlive) {
         boolean ahead = AHEAD.get();
-        return type -> ahead || knownAlive.test(type) || HeapCensus.hasObjectsOf(type, loaded);
+        return type -> ahead || knownAlive.test(type) || holdsItsOwn(type) || HeapCensus.hasObjectsOf(type, loaded);
+    }
+
+    private static boolean holdsItsOwn(Class<?> type) {
+        for (FieldSlots.Slot field : Fields.getReferenceFields(type, true)) {
+            try {
+                if (type.isInstance(field.get(null))) {
+                    return true;
+                }
+            } catch (IllegalAccessException e) {
+            }
+        }
+        return false;
     }
 
     static ClassRebuilder.PreparedRebuild check(ClassRebuilder.PreparedRebuild prepared, Map<String, byte[]> current,
