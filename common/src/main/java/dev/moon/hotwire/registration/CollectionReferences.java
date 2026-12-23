@@ -45,12 +45,14 @@ final class CollectionReferences implements FixedLists.Walk {
 
     public static List<Object> findTakenOutOfComingOn() {
         CollectionReferences now = running;
-        if (now == null) {
+        Set<String> coming = Tripwire.getComingOn();
+
+        if (now == null || coming.isEmpty()) {
             return List.of();
         }
         List<Object> out = new ArrayList<>();
         synchronized (now) {
-            for (String mod : Tripwire.getComingOn()) {
+            for (String mod : coming) {
                 for (Removal one : now.removals.getOrDefault(mod, List.of())) {
                     if (one instanceof Removal.InCollection taken) {
                         out.add(taken.element());
