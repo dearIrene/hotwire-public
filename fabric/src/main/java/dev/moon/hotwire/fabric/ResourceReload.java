@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.concurrent.Steps;
+import dev.moon.hotwire.engine.CrashGuard;
 import dev.moon.hotwire.engine.ModShaderFiles;
 import dev.moon.hotwire.engine.ModSoundFiles;
 import dev.moon.hotwire.fabric.add.WorldReopen;
@@ -727,6 +728,7 @@ public final class ResourceReload {
 
     public static void awaitAssets(List<String> mods) {
         awaitingAssets = List.copyOf(mods);
+        CrashGuard.awaitAssets(awaitingAssets);
     }
 
     @SuppressWarnings("ReferenceEquality")
@@ -736,6 +738,7 @@ public final class ResourceReload {
         Minecraft.getInstance().execute(() -> GameParts.getBackgroundReload().runAfterReload(() -> {
             if (awaitingAssets == ending) {
                 awaitingAssets = List.of();
+                CrashGuard.onAssetsIn(ending);
             }
         }));
     }
