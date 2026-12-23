@@ -154,8 +154,12 @@ public final class CachedMixes {
 
     List<MixinCopy.MixResult> mix(Set<String> allTargets, Map<String, byte[]> classes, Map<String, byte[]> resources,
             List<String> configs, BooleanSupplier stop) throws MixinCopyException {
-        Map<String, byte[]> asTheyAre = findInMixinPackages(allTargets, classes, resources, configs);
+        Set<String> listed = findListed(resources, configs);
+        Map<String, byte[]> asTheyAre = findInMixinPackages(allTargets, classes, resources, configs, listed);
+
         Set<String> targets = new LinkedHashSet<>(allTargets);
+        targets.retainAll(listed);
+        targets.addAll(allTargets);
         targets.removeAll(asTheyAre.keySet());
         if (targets.isEmpty()) {
             return List.of(new MixinCopy.MixResult(asTheyAre, Map.of(), Map.of(), Set.of()));
@@ -168,22 +172,29 @@ public final class CachedMixes {
         return mixed;
     }
 
-    private static Map<String, byte[]> findInMixinPackages(Set<String> targets, Map<String, byte[]> classes,
-            Map<String, byte[]> resources, List<String> configs) {
-        Set<String> prefixes = new HashSet<>();
-
+    private static Set<String> findListed(Map<String, byte[]> resources, List<String> configs) {
         Set<String> listed = new HashSet<>();
+        for (String config : configs) {
+            byte[] json = resources.get(config);
+            if (json != null) {
+                ConfigTrim.readListed(json, "CLIENT").forEach(name -> listed.add(name.replace('.', '/')));
+                ConfigTrim.readListed(json, "SERVER").forEach(name -> listed.add(name.replace('.', '/')));
+            }
+        }
+        return listed;
+    }
+
+    private static Map<String, byte[]> findInMixinPackages(Set<String> targets, Map<String, byte[]> classes,
+            Map<String, byte[]> resources, List<String> configs, Set<String> listed) {
+        Set<String> prefixes = new HashSet<>();
         for (String config : configs) {
             byte[] json = resources.get(config);
             String prefix = json == null ? "" : ConfigTrim.readPackageOf(json);
             if (!prefix.isEmpty()) {
                 prefixes.add(prefix.replace('.', '/'));
             }
-            if (json != null) {
-                ConfigTrim.readListed(json, "CLIENT").forEach(name -> listed.add(name.replace('.', '/')));
-                ConfigTrim.readListed(json, "SERVER").forEach(name -> listed.add(name.replace('.', '/')));
-            }
         }
+
         Map<String, byte[]> found = new HashMap<>();
         for (String target : targets) {
             byte[] bytes = classes.get(target);
