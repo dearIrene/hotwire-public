@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.Supplier;
 import javax.imageio.spi.IIORegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +28,17 @@ public final class ImageReaders {
     }
 
     public static void takeOut(Collection<String> mods) {
-        IIORegistry registry = IIORegistry.getDefaultInstance();
+        takeOut(mods, IIORegistry::getDefaultInstance);
+    }
+
+    static void takeOut(Collection<String> mods, Supplier<IIORegistry> readers) {
+        IIORegistry registry;
+        try {
+            registry = readers.get();
+        } catch (LinkageError e) {
+            LOGGER.debug("[Hotwire] this Java's image registry would not start: {}", e.toString());
+            return;
+        }
         for (Iterator<Class<?>> categories = registry.getCategories(); categories.hasNext(); ) {
             Class<?> category = categories.next();
             List<Object> providers = new ArrayList<>();
