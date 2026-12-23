@@ -51,6 +51,8 @@ import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.screens.AlertScreen;
+import net.minecraft.client.gui.screens.BackupConfirmScreen;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.DatapackLoadFailureScreen;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.GenericMessageScreen;
@@ -585,12 +587,20 @@ public final class WorldReopen {
             return;
         }
         boolean[] refused = new boolean[1];
+        boolean[] declined = new boolean[1];
         boolean[] asked = new boolean[1];
         Object before = ModViews.openScreen();
 
         showWaitingMenu(client);
         client.execute(() -> {
-            client.createWorldOpenFlows().openWorld(level, () -> refused[0] = true);
+            Screen menu = ModViews.openScreen();
+            client.createWorldOpenFlows().openWorld(level, () -> {
+                Screen question = ModViews.openScreen();
+
+                declined[0] = question instanceof BackupConfirmScreen || question instanceof ConfirmScreen;
+                refused[0] = true;
+                ModViews.show(menu instanceof GenericMessageScreen ? null : menu);
+            });
             asked[0] = true;
         });
         boolean questioned = false;
@@ -613,7 +623,7 @@ public final class WorldReopen {
             if (refused[0]) {
                 LOGGER.info("[Hotwire] the game refused the world {} after the screens {}", level, screens);
 
-                if (questioned && said.getLast() == null) {
+                if (declined[0] || (questioned && said.getLast() == null)) {
                     throw new Declined("the world " + level + " was left closed at the game's question");
                 }
                 throw new WorldRefusal("the game would not open the world " + level + " again");
