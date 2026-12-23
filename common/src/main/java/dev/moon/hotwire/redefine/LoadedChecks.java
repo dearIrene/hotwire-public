@@ -3,7 +3,6 @@ package dev.moon.hotwire.redefine;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,14 +19,14 @@ import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TryCatchBlockNode;
 
 public final class LoadedChecks {
-    private static final Set<String> ASKS = Set.of("isModLoaded", "isLoaded", "getModContainer");
+    static final Set<String> ASKS = Set.of("isModLoaded", "isLoaded", "getModContainer");
 
     public static final String CLASS = "class:";
 
-    private static final int REACH = 6;
+    static final int REACH = 6;
 
     private static final int CHAIN = 3;
-    private static final java.util.regex.Pattern MOD_ID = java.util.regex.Pattern.compile("[a-z][a-z0-9_-]{1,63}");
+    static final java.util.regex.Pattern MOD_ID = java.util.regex.Pattern.compile("[a-z][a-z0-9_-]{1,63}");
 
     private static final int BRANCH = 40;
 
@@ -50,7 +49,10 @@ public final class LoadedChecks {
     }
 
     public static List<Ask> find(byte[] bytes, Set<String> mods) {
-        ClassNode node = RetainedInitializers.read(bytes);
+        return find(RetainedInitializers.read(bytes), mods);
+    }
+
+    private static List<Ask> find(ClassNode node, Set<String> mods) {
         Map<String, Ask> found = new LinkedHashMap<>();
 
         boolean byClass = false;
@@ -99,20 +101,14 @@ public final class LoadedChecks {
     }
 
     public static Map<String, List<Ask>> findAll(byte[] bytes) {
-        Set<String> asked = new LinkedHashSet<>();
-        for (MethodNode method : RetainedInitializers.read(bytes).methods) {
-            for (AbstractInsnNode insn : method.instructions) {
-                if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String id) {
-                    MethodInsnNode ask = findAskWithin(insn);
-                    if (ask != null) {
-                        asked.add(isLookup(ask) ? CLASS + id : id);
-                    }
-                }
-            }
+        Set<String> asked = AskedIds.find(bytes);
+        if (asked.isEmpty()) {
+            return Map.of();
         }
+        ClassNode node = RetainedInitializers.read(bytes);
         Map<String, List<Ask>> all = new LinkedHashMap<>();
         for (String id : asked) {
-            List<Ask> asks = find(bytes, Set.of(id));
+            List<Ask> asks = find(node, Set.of(id));
             if (!asks.isEmpty()) {
                 all.put(id, asks);
             }
