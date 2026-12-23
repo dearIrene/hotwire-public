@@ -11,7 +11,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.zip.ZipFile;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.impl.metadata.EntrypointMetadata;
@@ -31,6 +33,7 @@ final class StartOnlyKeys {
     private static final Set<String> START_METHODS = Set.of("onInitialize", "onInitializeClient",
             "onInitializeServer", "onPreLaunch");
     private static final String LOADER = "net/fabricmc/loader/api/FabricLoader";
+    private static final String KIWI = "kiwi";
 
     private StartOnlyKeys() {
     }
@@ -49,6 +52,19 @@ final class StartOnlyKeys {
             }
         }
         return null;
+    }
+
+    static @Nullable String findKiwi(Map<String, Path> added) {
+        return !added.containsKey(KIWI) && FabricLoader.getInstance().isModLoaded(KIWI)
+                && added.entrySet().stream().anyMatch(mod -> hasKiwiFile(mod.getValue(), mod.getKey())) ? KIWI : null;
+    }
+
+    static boolean hasKiwiFile(Path jar, String id) {
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            return zip.getEntry(id + ".kiwi.yaml") != null;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private static boolean readsOnlyAtStart(String host, String key) {
