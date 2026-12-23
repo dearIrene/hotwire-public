@@ -19,15 +19,29 @@ public final class RegistryCheck {
     private boolean told;
 
     public synchronized void takeKeysOnce() {
-        if (!this.keys.isEmpty()) {
+        if (this.keys.isEmpty()) {
+            for (Registry<?> registry : BuiltInRegistries.REGISTRY) {
+                this.keys.put(registry, new ArrayList<>(registry.registryKeySet()));
+            }
             return;
         }
-        for (Registry<?> registry : BuiltInRegistries.REGISTRY) {
-            this.keys.put(registry, List.copyOf(registry.registryKeySet()));
+        int[] left = {0};
+        this.keys.forEach((registry, keys) -> keys.removeIf(key -> {
+            boolean gone = isGone(registry, key);
+            left[0] += gone ? 1 : 0;
+            return gone;
+        }));
+        if (left[0] > 0) {
+            LOGGER.info("[Hotwire] {} registry entries left between two switches", left[0]);
         }
     }
 
     @SuppressWarnings("unchecked")
+    private static boolean isGone(Registry<?> registry, ResourceKey<?> key) {
+        return !((Registry<Object>) registry).containsKey((ResourceKey<Object>) key)
+                && !ContentRemovals.isEntryOut(key);
+    }
+
     public synchronized void checkAfter(Set<String> switched) {
         if (this.told || this.keys.isEmpty()) {
             return;
@@ -37,9 +51,8 @@ public final class RegistryCheck {
         Map<String, Integer> byNamespace = new TreeMap<>();
         int count = 0;
         for (Map.Entry<Registry<?>, List<ResourceKey<?>>> entry : this.keys.entrySet()) {
-            Registry<Object> registry = (Registry<Object>) entry.getKey();
             for (ResourceKey<?> key : entry.getValue()) {
-                if (!registry.containsKey((ResourceKey<Object>) key) && !ContentRemovals.isEntryOut(key)) {
+                if (isGone(entry.getKey(), key)) {
                     count++;
                     byNamespace.merge(Spellings.getKeyId(key).getNamespace(), 1, Integer::sum);
                     if (gone.size() < 8) {
