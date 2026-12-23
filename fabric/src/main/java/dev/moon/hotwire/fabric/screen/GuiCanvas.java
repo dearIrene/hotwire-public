@@ -88,6 +88,9 @@ public final class GuiCanvas implements Canvas {
     private long making;
     //? if >=1.21.6 {
     private @Nullable QuadsState pending;
+
+    private QuadsState.@Nullable Store quads;
+    private int expected = 16;
     //?}
 
     //? if >=26.1 {
@@ -114,8 +117,19 @@ public final class GuiCanvas implements Canvas {
         //?}
     }
 
-    public void finish() {
+    public void expectQuads(int count) {
+        //? if >=1.21.6 {
+        this.expected = Math.max(this.expected, count + count / 8);
+        //?}
+    }
+
+    public int finish() {
         this.flush();
+        //? if >=1.21.6 {
+        return this.quads == null ? 0 : this.quads.getCount();
+        //?} else {
+        /*return 0;
+        *///?}
     }
 
     //? if >=1.21.9 {
@@ -348,15 +362,18 @@ public final class GuiCanvas implements Canvas {
             slicedTall = height;
         }
         List<int[]> columns = columnSlices;
+        int[] under = this.tintEdge(pose, x, y, columns, alpha);
         for (int[] row : rowSlices) {
             float top = y + row[0];
             float bottom = top + row[1];
-            for (int[] column : columns) {
+            int[] above = under;
+            under = this.tintEdge(pose, x, bottom, columns, alpha);
+            for (int i = 0; i < columns.size(); i++) {
+                int[] column = columns.get(i);
                 float left = x + column[0];
                 float right = left + column[1];
                 this.quad(true, texture, pose, left, top, left, bottom, right, bottom, right, top,
-                        this.tintAt(pose, left, top, alpha), this.tintAt(pose, left, bottom, alpha),
-                        this.tintAt(pose, right, bottom, alpha), this.tintAt(pose, right, top, alpha),
+                        above[i], under[i], under[i + 1], above[i + 1],
                         column[2] / (float) BUTTON_WIDE, row[2] / (float) BUTTON_TALL,
                         (column[2] + column[1]) / (float) BUTTON_WIDE, (row[2] + row[1]) / (float) BUTTON_TALL);
             }
@@ -392,16 +409,17 @@ public final class GuiCanvas implements Canvas {
         float boxRight = Math.max(left, right);
         float boxBottom = Math.max(top, bottom);
 
-        ScreenRectangle clip = this.clips.peekLast();
-        TextureSetup plain = TextureSetup.noTexture();
-        QuadsState held = this.pending;
-        if (held == null || !held.takes(plain, clip)) {
-            this.flush();
-            held = new QuadsState(false, plain, clip);
-            this.pending = held;
-        }
-        QuadsState into = held;
+        QuadsState into = this.findElement(false, TextureSetup.noTexture());
         Starfield.paint(boxLeft, boxTop, boxRight, boxBottom, this.getGuiScale(), alpha, into::addOnScreen);
+    }
+
+    private int[] tintEdge(Matrix3x2f pose, float x, float y, List<int[]> columns, float alpha) {
+        int[] tints = new int[columns.size() + 1];
+        tints[0] = this.tintAt(pose, x, y, alpha);
+        for (int i = 0; i < columns.size(); i++) {
+            tints[i + 1] = this.tintAt(pose, x + columns.get(i)[0] + columns.get(i)[1], y, alpha);
+        }
+        return tints;
     }
 
     private int tintAt(Matrix3x2f pose, float x, float y, float alpha) {
@@ -525,14 +543,25 @@ public final class GuiCanvas implements Canvas {
     private void quad(boolean textured, TextureSetup texture, Matrix3x2f pose, float x1, float y1, float x2, float y2,
             float x3, float y3, float x4, float y4, int col1, int col2, int col3, int col4, float u0, float v0,
             float u1, float v1) {
+        this.findElement(textured, texture).add(pose, x1, y1, x2, y2, x3, y3, x4, y4, col1, col2, col3, col4, u0, v0,
+                u1, v1);
+    }
+
+    private QuadsState findElement(boolean textured, TextureSetup texture) {
         ScreenRectangle clip = this.clips.peekLast();
-        QuadsState into = this.pending;
-        if (into == null || !into.takes(texture, clip)) {
-            this.flush();
-            into = new QuadsState(textured, texture, clip);
-            this.pending = into;
+        QuadsState held = this.pending;
+        if (held != null && held.takes(texture, clip)) {
+            return held;
         }
-        into.add(pose, x1, y1, x2, y2, x3, y3, x4, y4, col1, col2, col3, col4, u0, v0, u1, v1);
+        this.flush();
+        QuadsState.Store store = this.quads;
+        if (store == null) {
+            store = new QuadsState.Store(this.expected);
+            this.quads = store;
+        }
+        held = new QuadsState(store, textured, texture, clip);
+        this.pending = held;
+        return held;
     }
 
     @Override
