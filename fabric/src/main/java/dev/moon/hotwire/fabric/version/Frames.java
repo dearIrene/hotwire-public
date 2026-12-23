@@ -22,9 +22,11 @@ import org.joml.Vector4f;
 /*import com.mojang.blaze3d.systems.RenderSystem;
 import dev.moon.hotwire.fabric.mixin.core.blaze3d.opengl.GlCommandEncoderAccessor;
 import dev.moon.hotwire.fabric.mixin.core.blaze3d.systems.CommandEncoderAccessor;
+import org.lwjgl.opengl.GL11C;
 *///?} else if >=1.21.5 {
 /*import com.mojang.blaze3d.systems.RenderSystem;
 import dev.moon.hotwire.fabric.mixin.core.blaze3d.opengl.GlCommandEncoderAccessor;
+import org.lwjgl.opengl.GL11C;
 *///?}
 
 public final class Frames {
@@ -105,14 +107,19 @@ public final class Frames {
             encoder.hotwire$submitRenderPass();
         }
         //?} else if >=1.21.5 && <26.1 {
-        /*if (RenderSystem.getDevice().createCommandEncoder() instanceof GlCommandEncoderAccessor encoder
-                && encoder.hotwire$isInRenderPass()) {
-            encoder.hotwire$finishRenderPass();
+        /*if (RenderSystem.getDevice().createCommandEncoder() instanceof GlCommandEncoderAccessor encoder) {
+            if (encoder.hotwire$isInRenderPass()) {
+                encoder.hotwire$finishRenderPass();
+            }
+            GL11C.glFlush();
         }
         *///?} else if >=26.1 && <26.2 {
         /*if (((CommandEncoderAccessor) RenderSystem.getDevice().createCommandEncoder()).hotwire$getBackend()
-                instanceof GlCommandEncoderAccessor encoder && encoder.hotwire$isInRenderPass()) {
-            encoder.hotwire$finishRenderPass();
+                instanceof GlCommandEncoderAccessor encoder) {
+            if (encoder.hotwire$isInRenderPass()) {
+                encoder.hotwire$finishRenderPass();
+            }
+            GL11C.glFlush();
         }
         *///?}
     }
