@@ -1,5 +1,6 @@
 package dev.moon.hotwire.ui.widgets;
 
+import java.util.Arrays;
 import org.jspecify.annotations.Nullable;
 
 public final class IconPixels {
@@ -26,7 +27,7 @@ public final class IconPixels {
             return null;
         }
         int block = block(width, height, argb);
-        IconPixels retained = block == 1 ? new IconPixels(width, height, argb.clone())
+        IconPixels retained = block == 1 ? new IconPixels(width, height, argb)
                 : reduce(width, height, argb, block);
         int side = Math.max(retained.width, retained.height);
         return side <= MAX_SIZE ? retained
@@ -37,7 +38,7 @@ public final class IconPixels {
         if (width <= 0 || height <= 0 || argb.length < width * height) {
             return null;
         }
-        IconPixels whole = new IconPixels(width, height, argb.clone());
+        IconPixels whole = new IconPixels(width, height, argb);
         int side = Math.max(width, height);
         return side <= PICTURE_SIZE ? whole
                 : whole.scale(fit(width, side, PICTURE_SIZE), fit(height, side, PICTURE_SIZE));
@@ -116,53 +117,69 @@ public final class IconPixels {
         if (toWidth == this.width && toHeight == this.height) {
             return this;
         }
-
-        float[] from = new float[this.width * this.height * 4];
-        for (int i = 0; i < this.width * this.height; i++) {
-            int pixel = this.argb[i];
-            float alpha = (pixel >>> 24) / 255f;
-            from[i * 4] = alpha;
-            from[i * 4 + 1] = ((pixel >>> 16) & 0xFF) * alpha;
-            from[i * 4 + 2] = ((pixel >>> 8) & 0xFF) * alpha;
-            from[i * 4 + 3] = (pixel & 0xFF) * alpha;
-        }
-        float[] across = pass(from, this.width, this.height, toWidth, true);
-        float[] both = pass(across, toWidth, this.height, toHeight, false);
         int[] out = new int[toWidth * toHeight];
-        for (int i = 0; i < out.length; i++) {
-            float alpha = both[i * 4];
-            if (alpha * 255 < 0.5f) {
-                continue;
+
+        float[] row = new float[this.width * 4];
+        float[] across = new float[toWidth * 4];
+        float[] both = new float[toWidth * 4];
+
+        int held = -1;
+        double step = (double) this.height / toHeight;
+        for (int y = 0; y < toHeight; y++) {
+            Arrays.fill(both, 0);
+            double start = y * step;
+            double end = start + step;
+            for (int j = (int) start; j < end && j < this.height; j++) {
+                float weight = findWeight(start, end, step, j);
+                if (weight <= 0) {
+                    continue;
+                }
+                if (held != j) {
+                    held = j;
+                    this.scaleRow(j, row, across, toWidth);
+                }
+                for (int i = 0; i < both.length; i++) {
+                    both[i] += across[i] * weight;
+                }
             }
-            out[i] = (toChannel(alpha * 255) << 24) | (toChannel(both[i * 4 + 1] / alpha) << 16)
-                    | (toChannel(both[i * 4 + 2] / alpha) << 8) | toChannel(both[i * 4 + 3] / alpha);
+            for (int x = 0; x < toWidth; x++) {
+                float alpha = both[x * 4];
+                if (alpha * 255 >= 0.5f) {
+                    out[y * toWidth + x] = (toChannel(alpha * 255) << 24) | (toChannel(both[x * 4 + 1] / alpha) << 16)
+                            | (toChannel(both[x * 4 + 2] / alpha) << 8) | toChannel(both[x * 4 + 3] / alpha);
+                }
+            }
         }
         return new IconPixels(toWidth, toHeight, out);
     }
 
-    private static float[] pass(float[] from, int width, int height, int to, boolean across) {
-        int length = across ? width : height;
-        int lines = across ? height : width;
-        float[] out = new float[(across ? to * height : width * to) * 4];
-        double step = (double) length / to;
+    private void scaleRow(int y, float[] row, float[] across, int to) {
+        for (int x = 0; x < this.width; x++) {
+            int pixel = this.argb[y * this.width + x];
+            float alpha = (pixel >>> 24) / 255f;
+            row[x * 4] = alpha;
+            row[x * 4 + 1] = ((pixel >>> 16) & 0xFF) * alpha;
+            row[x * 4 + 2] = ((pixel >>> 8) & 0xFF) * alpha;
+            row[x * 4 + 3] = (pixel & 0xFF) * alpha;
+        }
+        Arrays.fill(across, 0);
+        double step = (double) this.width / to;
         for (int i = 0; i < to; i++) {
             double start = i * step;
             double end = start + step;
-            for (int j = (int) start; j < end && j < length; j++) {
-                float weight = (float) ((Math.min(end, j + 1) - Math.max(start, j)) / step);
-                if (weight <= 0) {
-                    continue;
-                }
-                for (int line = 0; line < lines; line++) {
-                    int source = (across ? line * width + j : j * width + line) * 4;
-                    int target = (across ? line * to + i : i * width + line) * 4;
+            for (int j = (int) start; j < end && j < this.width; j++) {
+                float weight = findWeight(start, end, step, j);
+                if (weight > 0) {
                     for (int c = 0; c < 4; c++) {
-                        out[target + c] += from[source + c] * weight;
+                        across[i * 4 + c] += row[j * 4 + c] * weight;
                     }
                 }
             }
         }
-        return out;
+    }
+
+    private static float findWeight(double start, double end, double step, int j) {
+        return (float) ((Math.min(end, j + 1) - Math.max(start, j)) / step);
     }
 
     private static int toChannel(float value) {
