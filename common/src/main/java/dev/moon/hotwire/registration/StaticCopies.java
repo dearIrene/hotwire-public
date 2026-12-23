@@ -202,7 +202,7 @@ public final class StaticCopies {
                 Object made = value == null ? null : this.replaced.get(value);
                 if (made == null) {
                     this.follow(value, next);
-                } else if (this.write(slot, holder, made)) {
+                } else if (slot.getType().isInstance(made) && this.write(slot, holder, made)) {
                     swapped++;
                     StaticRecomputer.Writer writer = this.writer;
                     if (this.undo != null && writer != null) {
@@ -230,6 +230,9 @@ public final class StaticCopies {
                 Object made = old == null ? null : this.replaced.get(old);
                 if (made == null) {
                     this.follow(old, next);
+                    continue;
+                }
+                if (!array.getClass().getComponentType().isInstance(made)) {
                     continue;
                 }
                 array[at] = made;
