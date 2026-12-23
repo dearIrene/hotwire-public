@@ -128,6 +128,9 @@ public final class UpdateCopies {
 
     private Set<String> findUsersOf(Set<String> group) {
         Set<String> leaving = this.findLeavingClasses(group);
+        if (leaving.isEmpty()) {
+            return Set.of();
+        }
         Set<String> users = new ConcurrentSkipListSet<>();
 
         Parallel.runEachBeside(List.copyOf(this.engine.on()), id -> {

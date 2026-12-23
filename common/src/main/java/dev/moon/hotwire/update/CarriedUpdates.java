@@ -98,7 +98,7 @@ public final class CarriedUpdates {
     private boolean needsNew(List<Path> added, Path incoming) throws ModJarException {
         Map<String, byte[]> entries = UpdateDiffer.readEntries(incoming);
         try {
-            return !CarriedNeeds.findNeeded(added, Map.of(ModJarReader.read(incoming).manifest().id(),
+            return !CarriedNeeds.findNeeded(added, Map.of(JarLookup.getManifest(incoming).id(),
                     List.of(incoming)), any -> entries, this.runningOf).isEmpty();
         } catch (IOException e) {
             throw new ModJarException(ModJarException.Reason.UNREADABLE, String.valueOf(incoming.getFileName()),

@@ -212,7 +212,7 @@ public final class AddSupport implements ModAdder.Engine {
         }
         try {
             Path target = mods.resolve(String.valueOf(jar.getFileName()));
-            ModManifest manifest = ModJarReader.read(jar).manifest();
+            ModManifest manifest = JarLookup.getManifest(jar);
 
             if (OwnedFiles.isOwned(manifest.id())) {
                 return "";
@@ -282,7 +282,7 @@ public final class AddSupport implements ModAdder.Engine {
     }
 
     private ModManifest queueJar(Path jar) throws ModJarException, IOException {
-        ModManifest manifest = ModJarReader.read(jar).manifest();
+        ModManifest manifest = JarLookup.getManifest(jar);
         Path staged = UpdateQueue.putInStaging(this.folders.staging(), jar, false);
 
         Path running = this.findRunningJar(manifest.id());
@@ -317,16 +317,11 @@ public final class AddSupport implements ModAdder.Engine {
     }
 
     public ModAdder.@Nullable Result restoreDeleted(Path jar, Function<List<String>, ModSwitcher.Result> turnOn) {
-        ModManifest manifest;
-        try {
-            manifest = ModJarReader.read(jar).manifest();
-        } catch (ModJarException e) {
+        ModManifest manifest = JarLookup.findManifest(jar);
+        if (manifest == null || !this.installed.isDeleted(manifest.id())) {
             return null;
         }
         String id = manifest.id();
-        if (!this.installed.isDeleted(id)) {
-            return null;
-        }
 
         if (!this.installed.find(id).map(ModManifest::version).orElse("").equals(manifest.version())) {
             return this.queue(jar);

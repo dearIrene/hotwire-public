@@ -35,14 +35,32 @@ public final class JarLookup {
         } catch (IOException e) {
             return null;
         }
-        return MANIFESTS.computeIfAbsent(stamp, any -> Optional.ofNullable(readManifest(jar))).orElse(null);
+        Optional<ModManifest> known = MANIFESTS.get(stamp);
+        if (known == null) {
+            try {
+                known = Optional.ofNullable(readManifest(jar));
+            } catch (IOException e) {
+                return null;
+            }
+            MANIFESTS.put(stamp, known);
+        }
+        return known.orElse(null);
     }
 
-    private static @Nullable ModManifest readManifest(Path jar) {
+    public static ModManifest getManifest(Path jar) throws ModJarException {
+        ModManifest manifest = findManifest(jar);
+        if (manifest == null) {
+            throw new ModJarException(ModJarException.Reason.UNREADABLE, String.valueOf(jar.getFileName()),
+                    "it has no " + ModJarReader.MANIFEST + " that can be read");
+        }
+        return manifest;
+    }
+
+    private static @Nullable ModManifest readManifest(Path jar) throws IOException {
         try {
             byte[] json = readEntry(jar, ModJarReader.MANIFEST);
             return json == null ? null : ModManifestParser.parse(json, String.valueOf(jar.getFileName()));
-        } catch (IOException | ModJarException | RuntimeException e) {
+        } catch (ModJarException | RuntimeException e) {
             return null;
         }
     }

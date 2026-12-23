@@ -5,8 +5,6 @@ import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.engine.CacheLimit;
 import dev.moon.hotwire.engine.InstalledMods;
 import dev.moon.hotwire.jar.JarLookup;
-import dev.moon.hotwire.jar.ModJarException;
-import dev.moon.hotwire.jar.ModJarReader;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.modrinth.StoreCache;
 import dev.moon.hotwire.modrinth.WebpLossless;
@@ -334,10 +332,8 @@ public final class ModIcons implements AutoCloseable, IconSource {
 
     @Override
     public Canvas.@Nullable Image ofJar(Path jar) {
-        ModManifest manifest;
-        try {
-            manifest = ModJarReader.read(jar).manifest();
-        } catch (ModJarException e) {
+        ModManifest manifest = JarLookup.findManifest(jar);
+        if (manifest == null) {
             return null;
         }
         return this.read(new Source(manifest.id(), jar, getIconPath(manifest.id(), manifest.icon()))).join()

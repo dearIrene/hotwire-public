@@ -9,6 +9,7 @@ import dev.moon.hotwire.jar.ModJar;
 import dev.moon.hotwire.jar.ModJarException;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jar.ZipBytes;
+import dev.moon.hotwire.mixin_copy.ConfigTrim;
 import dev.moon.hotwire.redefine.ConstructedFields;
 import dev.moon.hotwire.redefine.InitHookRuns;
 import dev.moon.hotwire.redefine.Linker;
@@ -134,7 +135,7 @@ public final class LiveUpdates implements ModUpdater.Live {
 
     private Ready read(ModUpdater.SortResult.Planned planned) throws ModJarException {
         UpdatePlan plan = planned.whole().plan();
-        Map<String, byte[]> entries = UpdateDiffer.readEntries(planned.jar());
+        Map<String, byte[]> entries = readTaken(planned.jar(), planned.read(), plan, planned.whole().adoptsConfigs());
         Map<String, byte[]> changed = new LinkedHashMap<>();
         List<String> ids = new ArrayList<>(List.of(planned.manifest().id()));
         collectChanged(entries, plan, changed);
@@ -142,13 +143,38 @@ public final class LiveUpdates implements ModUpdater.Live {
         this.collectOpening(plan, planned.read(), opening);
         Map<String, Map<String, byte[]>> carriedEntries = new HashMap<>();
         for (CarriedUpdates.Library carried : planned.whole().bundled()) {
-            Map<String, byte[]> own = UpdateDiffer.readEntries(carried.incoming());
+            Map<String, byte[]> own = readTaken(carried.incoming(), carried.read(), carried.plan(),
+                    carried.adoptsConfigs());
             collectChanged(own, carried.plan(), changed);
             ids.add(carried.manifest().id());
             carriedEntries.put(carried.manifest().id(), own);
             this.collectOpening(carried.plan(), carried.read(), opening);
         }
         return new Ready(planned, entries, changed, ids, opening, carriedEntries);
+    }
+
+    private static Map<String, byte[]> readTaken(Path jar, ModJar read, UpdatePlan plan, boolean adoptsConfigs)
+            throws ModJarException {
+        Set<String> wanted = new HashSet<>();
+        plan.actions().forEach(action -> wanted.add(action.className() + ".class"));
+        List<String> configs = adoptsConfigs ? ModMixins.of(read, ModPolicy.getSide()).configs() : List.of();
+        wanted.addAll(configs);
+        Map<String, byte[]> entries = UpdateDiffer.readEntries(jar, wanted::contains);
+        Set<String> refmaps = new HashSet<>();
+        for (String config : configs) {
+            byte[] bytes = entries.get(config);
+            try {
+                String refmap = bytes == null ? null : ConfigTrim.readRefmapOf(bytes);
+                if (refmap != null) {
+                    refmaps.add(refmap);
+                }
+            } catch (RuntimeException broken) {
+            }
+        }
+        if (!refmaps.isEmpty()) {
+            entries.putAll(UpdateDiffer.readEntries(jar, refmaps::contains));
+        }
+        return entries;
     }
 
     private Set<String> findChained(List<String> lines) {

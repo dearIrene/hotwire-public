@@ -15,14 +15,11 @@ import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 
 public final class JarNames {
-    private static final String KEYS = "jar names 1";
+    private static final String KEYS = "jar names 2";
     private static final String CLASS_SUFFIX = ".class";
     private static final String JAR_SUFFIX = ".jar";
     private static final int CLASS_ITEM = 7;
     private static volatile JarNames current = new JarNames(null);
-
-    public record Names(Set<String> named, Set<String> withNested) {
-    }
 
     private final @Nullable CacheStore store;
 
@@ -39,8 +36,7 @@ public final class JarNames {
     }
 
     public Set<String> findNamedOf(Path jar, Set<String> of, boolean nested) throws IOException {
-        Names names = this.find(jar);
-        Set<String> all = nested ? names.withNested() : names.named();
+        Set<String> all = this.find(jar, nested);
         Set<String> found = new HashSet<>();
 
         if (of.size() < all.size()) {
@@ -51,22 +47,21 @@ public final class JarNames {
         return found;
     }
 
-    public Names find(Path jar) throws IOException {
+    private Set<String> find(Path jar, boolean nested) throws IOException {
         CacheStore records = this.store;
-        CacheKey key = records == null ? null : findKey(jar);
+        CacheKey key = records == null ? null : findKey(jar, nested);
         byte[] stored = records == null || key == null ? null : records.get(key, null);
         if (stored != null) {
             try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(stored))) {
-                return new Names(readSet(in), readSet(in));
+                return readSet(in);
             } catch (IOException | IllegalArgumentException unreadable) {
             }
         }
-        Names names = read(jar);
+        Set<String> names = read(jar, nested);
         if (records != null && key != null) {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (DataOutputStream out = new DataOutputStream(bytes)) {
-                JarScans.writeAll(out, names.named());
-                JarScans.writeAll(out, names.withNested());
+                JarScans.writeAll(out, names);
             }
             records.put(key, bytes.toByteArray(), null);
         }
@@ -80,36 +75,31 @@ public final class JarNames {
         }
     }
 
-    private static CacheKey findKey(Path jar) throws IOException {
-        CacheKey.Builder key = CacheKey.of(KEYS);
+    private static CacheKey findKey(Path jar, boolean nested) throws IOException {
+        CacheKey.Builder key = CacheKey.of(nested ? KEYS + " with nested" : KEYS);
         try (ZipFile zip = new ZipFile(jar.toFile())) {
             zip.stream().forEach(entry -> key.add(entry.getName()).add(entry.getSize()).add(entry.getCrc()));
         }
         return key.build();
     }
 
-    static Names read(Path jar) throws IOException {
+    static Set<String> read(Path jar, boolean nested) throws IOException {
         Set<String> named = new HashSet<>();
         Set<String> own = new HashSet<>();
-        Set<String> namedNested = new HashSet<>();
-        Set<String> ownNested = new HashSet<>();
 
-        JarWalk.walk(jar, (name, depth) -> name.endsWith(JAR_SUFFIX), new ZipBudget(), (name, depth, bytes) -> {
-            if (name.endsWith(CLASS_SUFFIX)) {
-                (depth == 0 ? own : ownNested).add(name.substring(0, name.length() - CLASS_SUFFIX.length()));
-                try {
-                    (depth == 0 ? named : namedNested).addAll(readClassesNamed(bytes.read()));
-                } catch (RuntimeException unreadable) {
-                }
-            }
-            return false;
-        });
-        Set<String> withNested = new HashSet<>(named);
-        withNested.addAll(namedNested);
-        withNested.removeAll(own);
-        withNested.removeAll(ownNested);
+        JarWalk.walk(jar, (name, depth) -> nested && name.endsWith(JAR_SUFFIX), new ZipBudget(),
+                (name, depth, bytes) -> {
+                    if (name.endsWith(CLASS_SUFFIX)) {
+                        own.add(name.substring(0, name.length() - CLASS_SUFFIX.length()));
+                        try {
+                            named.addAll(readClassesNamed(bytes.read()));
+                        } catch (RuntimeException unreadable) {
+                        }
+                    }
+                    return false;
+                });
         named.removeAll(own);
-        return new Names(Set.copyOf(named), Set.copyOf(withNested));
+        return named;
     }
 
     public static Set<String> readClassesNamed(byte[] bytes) {

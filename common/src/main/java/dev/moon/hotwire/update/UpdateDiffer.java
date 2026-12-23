@@ -27,6 +27,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -59,8 +60,8 @@ public final class UpdateDiffer {
                 }
             }
             resources.addAll(findNestedNatives(before, after, List.copyOf(resources)));
-            return compare(readEntries(before, UpdateDiffer::isLookedInto),
-                    readEntries(after, UpdateDiffer::isLookedInto), resources);
+            Map<String, byte[]> incomingFiles = readEntries(after, UpdateDiffer::isLookedInto);
+            return compare(readBeside(before, incomingFiles), incomingFiles, resources);
         } catch (IOException e) {
             throw new ModJarException(ModJarException.Reason.UNREADABLE, String.valueOf(incoming.getFileName()),
                     "it could not be read as a jar", e);
@@ -112,26 +113,29 @@ public final class UpdateDiffer {
         return path.endsWith(CLASS_SUFFIX) || path.equals(ModJarReader.MANIFEST);
     }
 
-    private static boolean isSame(ZipFile before, ZipFile after, String path) throws IOException {
+    private static boolean isSame(ZipFile before, ZipFile after, String path) {
         ZipEntry was = before.getEntry(path);
         ZipEntry now = after.getEntry(path);
-        if (was == null || now == null || was.getSize() != now.getSize() || was.getCrc() != now.getCrc()) {
-            return false;
-        }
-        byte[] one = new byte[1 << 16];
-        byte[] other = new byte[1 << 16];
-        try (InputStream first = before.getInputStream(was); InputStream second = after.getInputStream(now)) {
-            while (true) {
-                int read = first.readNBytes(one, 0, one.length);
-                int also = second.readNBytes(other, 0, other.length);
-                if (!Arrays.equals(one, 0, read, other, 0, also)) {
-                    return false;
-                }
-                if (read < one.length) {
-                    return true;
-                }
+        return was != null && now != null && was.getSize() == now.getSize() && was.getCrc() == now.getCrc();
+    }
+
+    private static Map<String, byte[]> readBeside(ZipFile before, Map<String, byte[]> incoming) throws IOException {
+        Map<String, byte[]> same = new HashMap<>();
+        incoming.forEach((path, bytes) -> {
+            ZipEntry was = before.getEntry(path);
+            if (was != null && was.getSize() == bytes.length && was.getCrc() == findChecksum(bytes)) {
+                same.put(path, bytes);
             }
-        }
+        });
+        Map<String, byte[]> running = readEntries(before, path -> isLookedInto(path) && !same.containsKey(path));
+        running.putAll(same);
+        return running;
+    }
+
+    private static long findChecksum(byte[] bytes) {
+        CRC32 sum = new CRC32();
+        sum.update(bytes);
+        return sum.getValue();
     }
 
     public static JarDiff compare(Map<String, byte[]> running, Map<String, byte[]> incoming)
