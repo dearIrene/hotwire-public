@@ -3,6 +3,7 @@ package dev.moon.hotwire.jvm;
 import dev.moon.hotwire.jvm.JvmAccessException.Reason;
 import java.io.IOException;
 import java.lang.instrument.Instrumentation;
+import java.lang.instrument.UnmodifiableClassException;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodHandles;
@@ -105,8 +106,20 @@ public final class JvmAccess {
         if (!running.isRedefineClassesSupported()) {
             throw new JvmAccessException(Reason.NO_REDEFINITION, "this JVM cannot redefine classes", null);
         }
+        flushCompiledCodeNow(running);
         current = running;
         return running;
+    }
+
+    private static void flushCompiledCodeNow(Instrumentation running) {
+        if (Runtime.version().feature() >= 23) {
+            return;
+        }
+        try {
+            running.retransformClasses(Class.forName(AGENT, false, ClassLoader.getSystemClassLoader()));
+        } catch (ClassNotFoundException | UnmodifiableClassException | RuntimeException | LinkageError
+                | InternalError e) {
+        }
     }
 
     @SuppressWarnings("unchecked")
