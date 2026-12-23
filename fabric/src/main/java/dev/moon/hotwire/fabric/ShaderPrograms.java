@@ -2,6 +2,7 @@ package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.fabric.version.ReloadBands;
+import dev.moon.hotwire.fabric.version.ShaderTexts;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +25,8 @@ final class ShaderPrograms {
 
     private static @Nullable Boolean changedThisSwitch;
 
+    private static @Nullable ShaderTexts textsBefore;
+
     private static final Set<String> GAME_SOURCES = ReloadBands.SHADER_SOURCES.stream()
             .map(type -> Type.getInternalName(type)).collect(Collectors.toUnmodifiableSet());
 
@@ -37,6 +40,24 @@ final class ShaderPrograms {
         boolean changed = patched.stream().anyMatch(ShaderPrograms::isCompiledFrom);
         changedThisSwitch = changed;
         return changed;
+    }
+
+    static void readTextsBefore(Collection<String> patched) {
+        textsBefore = isOfTextsAlone(patched) ? ShaderTexts.read(Minecraft.getInstance()) : null;
+    }
+
+    private static boolean isOfTextsAlone(Collection<String> patched) {
+        List<String> compiledFrom = patched.stream().filter(ShaderPrograms::isCompiledFrom).toList();
+        return !compiledFrom.isEmpty() && compiledFrom.stream().allMatch(ReloadBands::isOfShaderManager);
+    }
+
+    static boolean followTexts(Collection<String> patched) {
+        ShaderTexts before = textsBefore;
+        if (before == null || !isOfTextsAlone(patched) || !before.follow(Minecraft.getInstance())) {
+            return false;
+        }
+        changedThisSwitch = false;
+        return true;
     }
 
     private static boolean isCompiledFrom(String name) {
@@ -54,6 +75,7 @@ final class ShaderPrograms {
     static void forget() {
         madeThisSwitch = false;
         changedThisSwitch = null;
+        textsBefore = null;
     }
 
     static void compileAgain(Minecraft game) {

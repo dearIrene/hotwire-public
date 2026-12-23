@@ -94,6 +94,8 @@ public interface SwitchUnits {
 
     void putBackTakes(Collection<String> mods, Predicate<String> on);
 
+    void readShadersBefore(Collection<String> changed);
+
     void compileShadersAgainFor(Collection<String> changed);
 
     void rebuildPipelinesHolding(Collection<String> mods);

@@ -677,6 +677,7 @@ public final class SwitchRunner {
         AtomicReference<List<String>> out = new AtomicReference<>();
         Tripwire.beginOff(wired);
         this.units.readModelsAheadUnlessStanding(wired);
+        this.units.readShadersBefore(this.switcher.findChangedBy(wired));
         this.reloads.onGoingOff(wired);
         try {
             result = this.switcher.turnOff(ids, order -> {

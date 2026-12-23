@@ -530,15 +530,17 @@ final class PatchScanner {
                         beyondCallbacks[0] |= annotation.startsWith(INJECTORS)
                                 && !KNOWN_INJECTORS.contains(annotation);
                         adds[0] |= ADDS.contains(annotation);
-                        changes[0] |= !ADDS.contains(annotation)
-                                && annotation.toLowerCase(Locale.ROOT).contains("mixin");
-                        return null;
+                        if (ADDS.contains(annotation) || !annotation.toLowerCase(Locale.ROOT).contains("mixin")) {
+                            return null;
+                        }
+                        adds[0] = true;
+                        return new Methods(() -> changes[0] = true);
                     }
 
                     @Override
                     public void visitEnd() {
-                        changes[0] |= name.equals("<clinit>") || (!adds[0] && !name.equals("<init>")
-                                && (access & Opcodes.ACC_SYNTHETIC) == 0 && name.indexOf('$') < 0);
+                        changes[0] |= !adds[0] && !name.startsWith("<")
+                                && (access & Opcodes.ACC_SYNTHETIC) == 0 && name.indexOf('$') < 0;
                     }
                 };
             }
@@ -566,6 +568,37 @@ final class PatchScanner {
             }
         }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         return sets[0];
+    }
+
+    private static final class Methods extends AnnotationVisitor {
+        private final Runnable changes;
+        private boolean inSetupAlone;
+
+        Methods(Runnable changes) {
+            super(Opcodes.ASM9);
+            this.changes = changes;
+        }
+
+        @Override
+        public @Nullable AnnotationVisitor visitArray(String name) {
+            if (!"method".equals(name)) {
+                return null;
+            }
+            this.inSetupAlone = true;
+            return new AnnotationVisitor(Opcodes.ASM9) {
+                @Override
+                public void visit(@Nullable String unnamed, Object value) {
+                    Methods.this.inSetupAlone &= value instanceof String method && method.contains("<clinit>");
+                }
+            };
+        }
+
+        @Override
+        public void visitEnd() {
+            if (!this.inSetupAlone) {
+                this.changes.run();
+            }
+        }
     }
 
     private static final class Targets extends AnnotationVisitor {

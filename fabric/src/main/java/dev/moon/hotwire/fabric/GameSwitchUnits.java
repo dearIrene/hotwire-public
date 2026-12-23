@@ -237,9 +237,17 @@ final class GameSwitchUnits implements SwitchUnits {
     }
 
     @Override
+    public void readShadersBefore(Collection<String> changed) {
+        ShaderPrograms.readTextsBefore(changed);
+    }
+
+    @Override
     public void compileShadersAgainFor(Collection<String> changed) {
         if (ShaderPrograms.isChangedBy(changed)) {
             GameHold.onGameAndWait(() -> {
+                if (ShaderPrograms.followTexts(changed)) {
+                    return;
+                }
                 if (LatePipelines.isBuilderIn(changed)) {
                     LatePipelines.follow();
                 }
