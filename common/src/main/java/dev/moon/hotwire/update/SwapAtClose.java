@@ -44,6 +44,8 @@ public final class SwapAtClose {
     private final Path swapperCopy;
     private boolean started;
 
+    private boolean placesNow = ANDROID;
+
     private boolean inProcess;
 
     private static final long STARTED_MILLIS = 1500;
@@ -81,7 +83,7 @@ public final class SwapAtClose {
     }
 
     private synchronized void start() {
-        if (ANDROID) {
+        if (this.placesNow) {
             this.placeNewJarsNow();
         }
         List<UpdateQueue.Entry> entries = this.queue.getEntries();
@@ -179,7 +181,12 @@ public final class SwapAtClose {
     }
 
     private void swapInProcess() {
-        if (this.inProcess || System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows")) {
+        if (this.inProcess) {
+            return;
+        }
+        if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows")) {
+            this.placesNow = true;
+            this.placeNewJarsNow();
             return;
         }
         this.inProcess = true;
@@ -190,9 +197,7 @@ public final class SwapAtClose {
                 return;
             }
             try {
-                JarSwapper.swap(this.queue, JarSwapper.findLasting(this.folders.mods()), this.folders.replaced());
-                JarSwapper.revert(this.queue, JarSwapper.findLasting(this.folders.mods()), this.folders.replaced());
-                LOGGER.info("[Hotwire] the queued jars were put in place as the game closed");
+                swapHere(this.queue, this.folders);
             } catch (IOException | RuntimeException e) {
                 LOGGER.error("[Hotwire] the queued jars could not be put in place as the game closed", e);
             }
@@ -206,6 +211,12 @@ public final class SwapAtClose {
         } catch (IllegalStateException closing) {
             swap.run();
         }
+    }
+
+    static void swapHere(UpdateQueue queue, UpdateFolders folders) throws IOException {
+        List<String> left = JarSwapper.moveInRounds(queue, folders.mods(), folders.replaced(), () -> false);
+        LOGGER.info("[Hotwire] the queued jars were put in place as the game closed{}", left.isEmpty() ? ""
+                : ", but not " + left);
     }
 
     public static void onGameStop() {
