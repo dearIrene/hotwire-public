@@ -116,7 +116,7 @@ public final class HostLists {
                 Map<String, Object> listed = readMap(menu, "MODS");
                 Map<String, Object> roots = readMap(menu, "ROOT_MODS");
                 Collection<?> children = getChildren(menu, loader);
-                Method getId = Class.forName(MENU_ENTRY, true, loader).getMethod("getId");
+                Method getId = LiveNames.findRunning(MENU_ENTRY, loader).getMethod("getId");
                 List<Object> all = new ArrayList<>(listed.values());
                 all.addAll(roots.values());
                 all.addAll(children);
@@ -172,7 +172,7 @@ public final class HostLists {
                     continue;
                 }
                 SCREENS_DUE.remove(id);
-                Class<?> api = Class.forName(MENU_API, true, game);
+                Class<?> api = LiveNames.findRunning(MENU_API, game);
 
                 if (!addScreens(menu, api, findNoScreen(game), id, makeEntrypoints("modmenu", id, api))) {
                     readMap(menu, "configScreenFactories").remove(id);
@@ -201,7 +201,7 @@ public final class HostLists {
             return;
         }
         try {
-            Class<?> tracker = Class.forName(ICEBERG_CONFIGS, true, game);
+            Class<?> tracker = LiveNames.findRunning(ICEBERG_CONFIGS, game);
             Object instance = tracker.getField("INSTANCE").get(null);
             Field files = tracker.getDeclaredField("fileMap");
             files.setAccessible(true);
@@ -228,7 +228,7 @@ public final class HostLists {
             return;
         }
         try {
-            int opened = openUnopened(Class.forName(PORT_CONFIGS, true, HostLists.class.getClassLoader()),
+            int opened = openUnopened(LiveNames.findRunning(PORT_CONFIGS, HostLists.class.getClassLoader()),
                     FabricLoader.getInstance().getConfigDir(), ofWorld);
             if (opened > 0) {
                 LOGGER.info("[Hotwire] {} configs registered since the world opened are opened", opened);
@@ -267,7 +267,7 @@ public final class HostLists {
             return;
         }
         try {
-            Class<?> manager = Class.forName(VOICE_PLUGINS, true, game);
+            Class<?> manager = LiveNames.findRunning(VOICE_PLUGINS, game);
             Object plugins = read(manager, "instance");
             Field list = manager.getDeclaredField("plugins");
             list.setAccessible(true);
@@ -275,9 +275,9 @@ public final class HostLists {
                 return;
             }
             List<Object> now = new ArrayList<>(started);
-            Method initialize = Class.forName(VOICE_PLUGIN, true, game).getMethod("initialize",
-                    Class.forName(VOICE_API, true, game));
-            Object api = Class.forName(VOICE_SERVER_API, true, game).getField("INSTANCE").get(null);
+            Method initialize = LiveNames.findRunning(VOICE_PLUGIN, game).getMethod("initialize",
+                    LiveNames.findRunning(VOICE_API, game));
+            Object api = LiveNames.findRunning(VOICE_SERVER_API, game).getField("INSTANCE").get(null);
             for (EntrypointContainer<Object> entry : entries) {
                 Object plugin = entry.getEntrypoint();
                 if (!now.contains(plugin)) {
@@ -303,17 +303,18 @@ public final class HostLists {
             return;
         }
         try {
-            Class<?> library = Class.forName(WALKSY, true, game);
+            Class<?> library = LiveNames.findRunning(WALKSY, game);
             Object lib = library.getMethod("getInstance").invoke(null);
             Object list = library.getMethod("getModEntryPointList").invoke(lib);
 
             if ((boolean) list.getClass().getMethod("contains", String.class).invoke(list, id)) {
                 return;
             }
-            Class<?> config = Class.forName(WALKSY_CONFIG, true, game);
-            Class<?> mod = Class.forName(WALKSY_MOD, true, game);
+            Class<?> config = LiveNames.findRunning(WALKSY_CONFIG, game);
+            Class<?> mod = LiveNames.findRunning(WALKSY_MOD, game);
             for (EntrypointContainer<Object> entry : entries) {
-                Object its = Class.forName(WALKSY_API, true, game).getMethod("getConfig").invoke(entry.getEntrypoint());
+                Object its = LiveNames.findRunning(WALKSY_API, game).getMethod("getConfig")
+                        .invoke(entry.getEntrypoint());
                 Object listed = mod.getConstructor(ModContainer.class, config).newInstance(entry.getProvider(), its);
                 ((List<Object>) list.getClass().getMethod("getMods").invoke(list)).add(listed);
                 call(library, lib, "serverOptOuts", "register", mod, listed);
@@ -350,19 +351,19 @@ public final class HostLists {
         }
         try {
             for (EntrypointContainer<Object> entry : findEntrypoints("libjf:config", id)) {
-                if (((Set<String>) Class.forName(LIBJF_REGISTERED, true, game).getField("REGISTERED_MODS").get(null))
+                if (((Set<String>) LiveNames.findRunning(LIBJF_REGISTERED, game).getField("REGISTERED_MODS").get(null))
                         .add(id)) {
-                    Class<?> dsl = Class.forName(LIBJF_DSL, true, game);
-                    Class.forName(LIBJF_CONFIG, true, game).getMethod("register", Class.forName(LIBJF_DSL
-                            + "$Defaulted", true, game)).invoke(entry.getEntrypoint(), dsl.getMethod("create",
+                    Class<?> dsl = LiveNames.findRunning(LIBJF_DSL, game);
+                    LiveNames.findRunning(LIBJF_CONFIG, game).getMethod("register", LiveNames.findRunning(LIBJF_DSL
+                            + "$Defaulted", game)).invoke(entry.getEntrypoint(), dsl.getMethod("create",
                             String.class).invoke(null, id));
                     LOGGER.info("[Hotwire] {}'s config is registered with LibJF", id);
                 }
             }
             for (EntrypointContainer<Object> entry : findEntrypoints("libjf:config_naming", id)) {
                 Object naming = entry.getEntrypoint();
-                Object name = Class.forName(LIBJF_NAMING, true, game).getMethod("getId").invoke(naming);
-                ((Map<Object, Object>) read(Class.forName(LIBJF_NAMINGS, true, game), "NAMINGS")).put(name, naming);
+                Object name = LiveNames.findRunning(LIBJF_NAMING, game).getMethod("getId").invoke(naming);
+                ((Map<Object, Object>) read(LiveNames.findRunning(LIBJF_NAMINGS, game), "NAMINGS")).put(name, naming);
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] {}'s LibJF config could not be registered; it is there after a restart", id, e);
@@ -379,7 +380,7 @@ public final class HostLists {
             if (mods.containsKey(id)) {
                 return;
             }
-            Object mod = Class.forName(MENU_MOD, true, game).getConstructor(ModContainer.class, Set.class)
+            Object mod = LiveNames.findRunning(MENU_MOD, game).getConstructor(ModContainer.class, Set.class)
                     .newInstance(container, Set.of());
             mods.put(id, mod);
             Object parentId = mod.getClass().getMethod("getParent").invoke(mod);
@@ -389,10 +390,10 @@ public final class HostLists {
             if (parent == null) {
                 readMap(menu, "ROOT_MODS").put(id, mod);
             } else {
-                Class.forName(MULTIMAP, true, game).getMethod("put", Object.class, Object.class)
+                LiveNames.findRunning(MULTIMAP, game).getMethod("put", Object.class, Object.class)
                         .invoke(read(menu, "PARENT_MAP"), parent, mod);
             }
-            Class<?> api = Class.forName(MENU_API, true, game);
+            Class<?> api = LiveNames.findRunning(MENU_API, game);
             boolean screen = addScreens(menu, api, findNoScreen(game), id, makeEntrypoints("modmenu", id, api));
             menu.getMethod("clearModCountCache").invoke(null);
             LOGGER.info("[Hotwire] {} is listed in Mod Menu{}", id, screen ? ", with its config screen" : "");
@@ -402,7 +403,7 @@ public final class HostLists {
     }
 
     private static Collection<?> getChildren(Class<?> menu, ClassLoader game) throws ReflectiveOperationException {
-        return (Collection<?>) Class.forName(MULTIMAP, true, game).getMethod("values")
+        return (Collection<?>) LiveNames.findRunning(MULTIMAP, game).getMethod("values")
                 .invoke(read(menu, "PARENT_MAP"));
     }
 
@@ -419,7 +420,7 @@ public final class HostLists {
                 FabricLoader.getInstance()::isModLoaded);
         if (parent != null) {
             roots.remove(id);
-            Class.forName(MULTIMAP, true, game).getMethod("put", Object.class, Object.class)
+            LiveNames.findRunning(MULTIMAP, game).getMethod("put", Object.class, Object.class)
                     .invoke(read(menu, "PARENT_MAP"), parent, mod);
         }
     }
@@ -437,7 +438,7 @@ public final class HostLists {
 
     private static @Nullable Class<?> findNoScreen(ClassLoader game) {
         try {
-            return Class.forName(MENU_NO_SCREEN, false, game);
+            return LiveNames.findRunning(MENU_NO_SCREEN, game);
         } catch (ClassNotFoundException | LinkageError e) {
             return null;
         }
@@ -549,7 +550,7 @@ public final class HostLists {
             return null;
         }
         try {
-            return Class.forName(name, true, game);
+            return LiveNames.findRunning(name, game);
         } catch (ClassNotFoundException | LinkageError e) {
             return null;
         }
