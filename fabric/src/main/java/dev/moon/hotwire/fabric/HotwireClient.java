@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.add.TickEnd;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.config.Flags;
@@ -299,7 +300,9 @@ public final class HotwireClient implements ClientModInitializer {
                 started.offerProfileHere();
             }
 
-            GameParts.getCommands().takeOut(id -> !started.isOn(id));
+            if (LoaderModList.isAnyHidden() || Tripwire.isAnyOff()) {
+                GameParts.getCommands().takeOut(id -> !started.isOn(id));
+            }
         }
     }
 
