@@ -43,7 +43,6 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -73,7 +72,7 @@ public final class AddSupport implements ModAdder.Engine {
     private final Function<List<String>, ModSwitcher.Result> takeOut;
     private final Function<List<String>, ModSwitcher.Result> takeBack;
     private final Map<String, PendingChange.Copied> copied = new ConcurrentHashMap<>();
-    private volatile Consumer<List<String>> beforeOn = order -> { };
+    private volatile @Nullable Function<List<String>, ModSwitcher.Result> turnOn;
 
     private final Map<String, String> copiedSha = new ConcurrentHashMap<>();
 
@@ -424,12 +423,13 @@ public final class AddSupport implements ModAdder.Engine {
     }
 
     @Override
-    public void restoreJars(List<String> order) {
-        this.beforeOn.accept(order);
+    public ModSwitcher.Result turnOnNeeded(List<String> ids) {
+        Function<List<String>, ModSwitcher.Result> on = this.turnOn;
+        return on == null ? this.switcher.turnOn(ids) : on.apply(ids);
     }
 
-    public void setBeforeOn(Consumer<List<String>> restore) {
-        this.beforeOn = restore;
+    public void turnOnWith(Function<List<String>, ModSwitcher.Result> on) {
+        this.turnOn = on;
     }
 
     @Override

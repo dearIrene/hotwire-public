@@ -667,7 +667,7 @@ final class EngineStart {
                 started.checkQueueAfterOff();
             });
             ready.runner().setBeforeOn(started.getDisabled()::restore);
-            ready.adds().setBeforeOn(started.getDisabled()::restore);
+            ready.adds().turnOnWith(ids -> ready.runner().turnOn(ids).result());
         }
         CrashReports.watch(engine.getTasks(), engine.getZips());
         engine.getTasks().run("Prism's notes", PrismIndex::putBackUnused);

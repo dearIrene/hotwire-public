@@ -131,7 +131,8 @@ public final class ModAdder {
             return false;
         }
 
-        default void restoreJars(List<String> order) {
+        default ModSwitcher.Result turnOnNeeded(List<String> ids) {
+            return this.getSwitcher().turnOn(ids);
         }
 
         default Set<String> findQueuedIds() {
@@ -1176,9 +1177,18 @@ public final class ModAdder {
         }
         ModGraph graph = this.engine.makeGraphWith(jars);
         SwitchPlanner planner = this.engine.makePlannerFor(graph, true, findIds(jars));
-        Optional<String> missing = AddDependencies.describe(AddDependencies.planOn(planner, jars, offThen), nameOf);
+        SwitchPlan coming = AddDependencies.planOn(planner, jars, offThen);
+        Optional<String> missing = AddDependencies.describe(coming, nameOf);
         if (missing.isPresent()) {
             return new Result.Refused(missing.get());
+        }
+
+        List<String> needed = coming.order().stream().filter(this.engine.getSwitcher().getOff()::contains).toList();
+        if (!needed.isEmpty()) {
+            ModSwitcher.Result on = this.engine.turnOnNeeded(needed);
+            if (PlayerMessages.isBad(on)) {
+                return new Result.Refused(PlayerMessages.describe(on, nameOf));
+            }
         }
         AddUndo undo = new AddUndo();
         parts.values().forEach(part -> ArrivingClasses.add(part.path()));
@@ -1292,11 +1302,6 @@ public final class ModAdder {
                 this.engine.getApplier().holdRedefinitionWith(hold::begin);
                 try {
                     this.engine.showAddStep(2);
-
-                    SwitchPlan coming = this.engine.getSwitcher().planOn(ids);
-                    if (!coming.isRefused()) {
-                        this.engine.restoreJars(coming.order().stream().filter(id -> !ids.contains(id)).toList());
-                    }
                     switched = this.engine.getSwitcher().turnOn(ids);
                     SwitchTimes.mark("add: switch on");
                 } finally {
