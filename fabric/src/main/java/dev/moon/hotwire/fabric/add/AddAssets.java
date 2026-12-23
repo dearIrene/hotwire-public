@@ -7,6 +7,7 @@ import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.ResourceReload;
 import dev.moon.hotwire.fabric.WordsReload;
 import dev.moon.hotwire.fabric.mixin.core.client.ReloadableResourceManagerAccessor;
+import dev.moon.hotwire.fabric.registration.EntityRendererProviders;
 import dev.moon.hotwire.fabric.registration.ReloadedLists;
 import dev.moon.hotwire.fabric.version.ReloadBands;
 
@@ -15,6 +16,7 @@ import dev.moon.hotwire.registration.GameRegistrations;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,10 +39,11 @@ public final class AddAssets {
     }
 
     static void reloadForAssets(Collection<ModAdder.Part> parts) {
-        Set<String> layers = ReloadedLists.findLayerMakers(parts.stream().map(part -> part.jar().manifest().id())
-                .toList());
+        List<String> all = parts.stream().map(part -> part.jar().manifest().id()).toList();
+        Set<String> makers = new HashSet<>(ReloadedLists.findLayerMakers(all));
+        makers.addAll(EntityRendererProviders.findMakers(all));
         List<ModAdder.Part> shipping = parts.stream().filter(part -> ZipBytes.shipsAssets(part.path())
-                || layers.contains(part.jar().manifest().id())).toList();
+                || makers.contains(part.jar().manifest().id())).toList();
         if (shipping.isEmpty()) {
             return;
         }
@@ -48,7 +51,7 @@ public final class AddAssets {
                 .countByKind(part.jar().manifest().id()).containsKey("resource reloader"))
                 || parts.stream().anyMatch(part -> ReloadHooks.isIn(part.path(), AddAssets::isListener));
 
-        boolean wordsAlone = layers.isEmpty()
+        boolean wordsAlone = makers.isEmpty()
                 && shipping.stream().allMatch(part -> WordsReload.isWordsAlone(part.path()))
                 && !listens.getAsBoolean();
         List<String> ids = shipping.stream().map(part -> part.jar().manifest().id()).toList();

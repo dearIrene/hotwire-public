@@ -5,7 +5,9 @@ import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.RegistrationJournal;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.NoopRenderer;
@@ -46,6 +48,17 @@ public final class EntityRendererProviders {
         if (any) {
             this.changed.set(true);
         }
+    }
+
+    public static Set<String> findMakers(Collection<String> mods) {
+        Set<String> makers = new HashSet<>();
+        for (EntityRendererProvider<?> provider : EntityRendererSlots.read().values()) {
+            String mod = provider == null ? null : Owners.findModOf(provider.getClass());
+            if (mod != null && mods.contains(mod)) {
+                makers.add(mod);
+            }
+        }
+        return makers;
     }
 
     public boolean takeChanged() {
