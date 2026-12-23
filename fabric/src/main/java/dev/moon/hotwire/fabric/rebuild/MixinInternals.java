@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.rebuild;
 
+import dev.moon.hotwire.classfile.MixinTargets;
 import dev.moon.hotwire.jvm.PrivateField;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.rebuild.LaunchedExtras;
@@ -165,9 +166,12 @@ public final class MixinInternals {
 
     private final Map<String, Integer> orderOf;
 
+    private final Map<String, List<String>> aimedAlso;
+
     private MixinInternals(String sessionId, List<String> configs, Map<String, String> modIdOf,
-            Map<String, Integer> levelOf, Map<String, Integer> orderOf, Object argsGenerator, IMixinInfo anyMixin,
-            Object generated, Object processor) {
+            Map<String, Integer> levelOf, Map<String, Integer> orderOf,
+            Map<String, List<String>> aimedAlso, Object argsGenerator, IMixinInfo anyMixin, Object generated,
+            Object processor) {
         this.sessionId = sessionId;
         this.generated = generated;
         this.processor = processor;
@@ -177,6 +181,7 @@ public final class MixinInternals {
         this.modIdOf = Map.copyOf(modIdOf);
         this.levelOf = Map.copyOf(levelOf);
         this.orderOf = Map.copyOf(orderOf);
+        this.aimedAlso = Map.copyOf(aimedAlso);
     }
 
     public static MixinInternals bind() {
@@ -193,6 +198,7 @@ public final class MixinInternals {
         Map<String, String> modIdOf = new HashMap<>();
         Map<String, Integer> levelOf = new HashMap<>();
         Map<String, Integer> orderOf = new HashMap<>();
+        Map<String, List<String>> aimedAlso = new HashMap<>();
         List<?> configs = PrivateField.of(processor.getClass(), "configs").get(processor, List.class);
         for (Object config : configs) {
             for (Object mixin : PrivateField.of(Objects.requireNonNull(config).getClass(), "mixins")
@@ -200,6 +206,12 @@ public final class MixinInternals {
                 if (mixin instanceof IMixinInfo made) {
                     orderOf.put(made.getClassName(), PrivateField.of(mixin.getClass(), "order")
                             .get(mixin, Integer.class));
+                    List<String> more = findAimedAlso(made);
+                    if (!more.isEmpty()) {
+                        aimedAlso.put(made.getClassName().replace('.', '/'), more);
+                        LOGGER.info("[Hotwire] {} is aimed at {} classes its annotation does not name: {}",
+                                made.getClassName(), more.size(), more);
+                    }
                 }
             }
             if (config instanceof IMixinConfig mixinConfig) {
@@ -213,8 +225,28 @@ public final class MixinInternals {
             }
         }
         Object generated = PrivateField.of(mixins.getClass(), "syntheticClassRegistry").get(mixins, Object.class);
-        return new MixinInternals(session, names, modIdOf, levelOf, orderOf, findArgsGenerator(mixins),
-                findAnyMixin(configs), generated, processor);
+        return new MixinInternals(session, names, modIdOf, levelOf, orderOf, aimedAlso,
+                findArgsGenerator(mixins), findAnyMixin(configs), generated, processor);
+    }
+
+    private static List<String> findAimedAlso(IMixinInfo mixin) {
+        List<String> all = mixin.getTargetClasses();
+        List<?> declared = PrivateField.of(mixin.getClass(), "declaredTargets").get(mixin, List.class);
+        if (all.size() <= declared.size()) {
+            return List.of();
+        }
+        Set<String> more = new TreeSet<>();
+        all.forEach(name -> more.add(name.replace('/', '.')));
+        for (Object one : declared) {
+            String name = PrivateField.of(Objects.requireNonNull(one).getClass(), "name").get(one, String.class);
+            more.remove(name.replace('/', '.'));
+        }
+        return List.copyOf(more);
+    }
+
+    public byte[] withAimedAlso(String internal, byte[] bytes) {
+        List<String> more = this.aimedAlso.get(internal);
+        return more == null ? bytes : MixinTargets.add(bytes, more);
     }
 
     private static Object findArgsGenerator(Object transformer) {

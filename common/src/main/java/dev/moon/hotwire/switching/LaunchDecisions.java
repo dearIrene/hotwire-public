@@ -23,6 +23,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +51,8 @@ final class LaunchDecisions {
     private final Map<String, Set<String>> askedAtStart = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> asked = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> unlisted = new ConcurrentHashMap<>();
+
+    private final Map<String, Set<String>> unmarked = new ConcurrentHashMap<>();
 
     private final Map<String, String> packages = new ConcurrentHashMap<>();
     private final Map<String, Refmap> refmaps = new ConcurrentHashMap<>();
@@ -92,6 +95,7 @@ final class LaunchDecisions {
         this.askedAtStart.clear();
         this.asked.clear();
         this.unlisted.clear();
+        this.unmarked.clear();
         this.packages.clear();
         this.refmaps.clear();
     }
@@ -205,13 +209,14 @@ final class LaunchDecisions {
             String refmapName = ConfigTrim.readRefmapOf(bytes);
             byte[] map = refmapName == null ? null : this.findBytes(refmapName);
             Refmap refmap = this.refmaps.computeIfAbsent(config, key -> new Refmap(map));
+            boolean live = plugin != null && this.isRunLive(config, plugin);
             Set<String> given = answers != null || plugin == null ? Set.of()
-                    : this.choice.chooseUnlisted(this.findUnlisted(config, bytes, elsewhere), appliedByClass, refmap);
+                    : withGiven(this.choice.chooseUnlisted(this.findUnlisted(config, bytes, elsewhere), appliedByClass,
+                            refmap), live ? this.findUnmarked(config, own, appliedByClass.keySet()) : Set.of());
             UnaryOperator<Set<String>> chosen = answers != null ? listed -> findAnswered(listed, answers)
                     : listed -> withGiven(this.choice.choose(listed, appliedByClass, applied, refmap), given);
             UnaryOperator<Set<String>> choose = listed -> withGiven(this.withChildren(chosen.apply(listed), listed,
                     listings.keySet()), parents.isEmpty() ? parents : findAnswered(listed, parents));
-            boolean live = plugin != null && this.isRunLive(config, plugin);
             String owner = this.ownerOfConfig.get(config);
             boolean ownerOff = owner != null && !on.test(owner);
             try {
@@ -415,6 +420,22 @@ final class LaunchDecisions {
     private boolean isRunLive(String config, String plugin) {
         return this.game.hasLivePlugin(config) && this.firstOnly.computeIfAbsent(plugin,
                 name -> PluginShape.isReshapingFirstOnly(name, this::readClass));
+    }
+
+    private Set<String> findUnmarked(String config, Set<String> listed, Set<String> classes) {
+        Set<String> candidates = this.unmarked.computeIfAbsent(config, key -> listed.stream()
+                .filter(this.choice::leavesNoMark).collect(Collectors.toUnmodifiableSet()));
+        if (candidates.isEmpty()) {
+            return Set.of();
+        }
+        Set<String> found = new HashSet<>();
+        for (String target : classes) {
+            Set<String> applied = this.game.findLaunchMixinsOf(config, target);
+            if (applied != null) {
+                applied.stream().filter(candidates::contains).forEach(found::add);
+            }
+        }
+        return found;
     }
 
     private Set<String> findListedOutside(String config) {

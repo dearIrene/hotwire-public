@@ -203,7 +203,8 @@ final class EngineStart {
             TripwireSites.packClasses();
         }
         laps.endLap("read the mixin configs, call sites");
-        GameClasses classes = new GameClasses(knot, HotwireEngine.class.getClassLoader(), mixin::findMadeClass);
+        GameClasses classes = new GameClasses(knot, HotwireEngine.class.getClassLoader(), mixin::findMadeClass,
+                mixin::withAimedAlso);
 
         HandlerGuards.readOriginalsWith(classes::readOriginalBytes);
         SwitchApplier applier = new SwitchApplier(

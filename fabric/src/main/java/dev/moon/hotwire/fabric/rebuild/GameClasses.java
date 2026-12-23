@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.fabricmc.loader.api.FabricLoader;
@@ -67,14 +68,18 @@ public final class GameClasses implements SwitchApplier.Game {
     private final ClassLoader game;
 
     private final Function<String, byte @Nullable []> made;
+
+    private final BiFunction<String, byte[], byte[]> aimed;
     private final Map<String, SoftReference<byte[]>> originals = new ConcurrentHashMap<>();
 
     private final AtomicLong forgets = new AtomicLong();
 
-    public GameClasses(KnotInternals knot, ClassLoader game, Function<String, byte @Nullable []> made) {
+    public GameClasses(KnotInternals knot, ClassLoader game, Function<String, byte @Nullable []> made,
+            BiFunction<String, byte[], byte[]> aimed) {
         this.knot = knot;
         this.game = game;
         this.made = made;
+        this.aimed = aimed;
     }
 
     @Override
@@ -159,6 +164,11 @@ public final class GameClasses implements SwitchApplier.Game {
     }
 
     private byte @Nullable [] readFresh(String internalName) {
+        byte[] read = this.readSource(internalName);
+        return read == null || read.length == 0 ? read : this.aimed.apply(internalName, read);
+    }
+
+    private byte @Nullable [] readSource(String internalName) {
         byte[] loader = this.knot.findPreMixinBytes(internalName, this.findLoaded(internalName));
         if (loader != null && loader.length > 0) {
             return loader;

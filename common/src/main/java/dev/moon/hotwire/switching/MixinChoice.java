@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.classfile.Refmap;
 import dev.moon.hotwire.mixin_copy.MixinClassInfo;
 import java.util.ArrayDeque;
@@ -16,6 +17,8 @@ import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.tree.ClassNode;
 
 final class MixinChoice {
     private final Function<String, byte @Nullable []> original;
@@ -123,6 +126,16 @@ final class MixinChoice {
             }
         }
         return chosen;
+    }
+
+    boolean leavesNoMark(String mixin) {
+        byte[] bytes = this.original.apply(mixin.replace('.', '/'));
+        if (bytes == null) {
+            return false;
+        }
+        ClassNode node = ClassNodes.read(bytes, ClassReader.SKIP_CODE);
+        return node.interfaces.isEmpty() && node.fields.isEmpty()
+                && node.methods.stream().allMatch(method -> method.name.equals("<init>"));
     }
 
     Set<String> findTargets(String mixin, Refmap refmap) {
