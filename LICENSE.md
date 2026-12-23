@@ -15,8 +15,8 @@ or launcher, copy it, rewrite it, or study, decompile or reverse engineer it to 
 company, project or product that gives players its own modified Minecraft client or client launcher with its own
 features, such as Lunar Client, Badlion Client, Feather Client, LabyMod and Dawn Client. This also covers the people
 who make, run or work on one. Launchers that only install the mods and modpacks a player picks, such as Prism,
-MultiMC, the Modrinth App and CurseForge, are not clients. A client may only use Hotwire with the licensor's written
-permission, on the licensor's terms.
+MultiMC and the Modrinth App, are not clients. A client may only use Hotwire with the licensor's written permission, on
+the licensor's terms.
 
 # PolyForm Strict License 1.0.0
 

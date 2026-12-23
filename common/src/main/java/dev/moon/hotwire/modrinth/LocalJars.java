@@ -53,7 +53,6 @@ public final class LocalJars {
         out.add(data.resolve("ModrinthApp").resolve("profiles"));
         out.add(data.resolve("PrismLauncher").resolve("instances"));
         out.add(data.resolve("ATLauncher").resolve("instances"));
-        out.add(Path.of(home, "curseforge", "minecraft", "Instances"));
         if (appData != null) {
             out.add(data.resolve(".minecraft"));
         } else {
