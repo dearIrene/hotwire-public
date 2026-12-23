@@ -333,6 +333,21 @@ public final class GameReports {
                     name -> findModOf(name, game) != null, frames, nearThrow);
             messages.add(at.toString());
         }
+        return keep(decide(crash, frames, nearThrow, messages, game), frames, messages);
+    }
+
+    private static CrashSection.Detail keep(CrashSection.Detail decided, Collection<String> frames,
+            Collection<String> messages) {
+        GameReports reports = current;
+        if (reports != null) {
+            reports.note(frames, messages, GameReports.class.getClassLoader());
+            reports.lastDecision = decided.value();
+        }
+        return decided;
+    }
+
+    private static CrashSection.Detail decide(Throwable crash, Set<String> frames, Set<String> nearThrow,
+            List<String> messages, ClassLoader game) {
         GameReports reports = current;
         String read = reports == null ? null : reports.findEmptiedRead(crash, game);
         Throwable innermost = Causes.findInnermost(crash);
@@ -552,7 +567,7 @@ public final class GameReports {
 
     public static CrashSection.Detail describeTrace(Collection<String> frames, Collection<String> nearThrow,
             Collection<String> messages) {
-        return describeTrace(frames, nearThrow, messages, null, List.of());
+        return keep(describeTrace(frames, nearThrow, messages, null, List.of()), frames, messages);
     }
 
     private static CrashSection.Detail describeTrace(Collection<String> frames, Collection<String> nearThrow,
@@ -570,16 +585,12 @@ public final class GameReports {
         Set<String> switched = new HashSet<>(reports.off);
         switched.addAll(reports.added);
         ClassLoader game = GameReports.class.getClassLoader();
-        reports.note(frames, messages, game);
         CrashSection.Detail trace = CrashSection.describeTrace(frames, nearThrow, messages, reports.rebuiltBy::get,
                 switched, name -> findModOf(name, game), reports.nameOf);
 
         String now = crashOffUnderWay ? null : reports.underWay;
-        CrashSection.Detail decided = CrashBlame.withFirst(CrashBlame.decide(trace, new CrashBlame.Session(now,
-                proof, ties, journal.getLastChange(), journal.countSecondsSinceChange(), journal.hasCaught(), first)),
-                what);
-        reports.lastDecision = decided.value();
-        return decided;
+        return CrashBlame.withFirst(CrashBlame.decide(trace, new CrashBlame.Session(now, proof, ties,
+                journal.getLastChange(), journal.countSecondsSinceChange(), journal.hasCaught(), first)), what);
     }
 
     private String describeSpan() {
