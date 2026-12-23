@@ -80,6 +80,8 @@ public final class GameHold {
     private boolean hotwireWorkBefore;
     private volatile boolean screenAfterStart;
 
+    private volatile boolean gameAlone;
+
     private GameHold(boolean owner, boolean refuses) {
         this.owner = owner;
         this.refuses = refuses;
@@ -525,6 +527,8 @@ public final class GameHold {
     }
 
     public boolean pauseGame(Minecraft client) {
+        this.endServingGame();
+
         if (!client.isSameThread() && !stoppedByStart) {
             CountDownLatch paused = new CountDownLatch(1);
             CountDownLatch latch = this.pause();
@@ -578,19 +582,46 @@ public final class GameHold {
         PAUSED_WORK.add(() -> {
             try {
                 while (!decided.get()) {
-                    boolean ran = false;
-                    for (ServerLevel level : server.getAllLevels()) {
-                        ran |= level.getChunkSource().pollTask();
-                    }
-                    if (!ran) {
-                        LockSupport.parkNanos(1_000_000L);
-                    }
+                    runChunkTasks(server);
                 }
             } finally {
                 served.countDown();
             }
         });
         return served;
+    }
+
+    private static void runChunkTasks(MinecraftServer server) {
+        boolean ran = false;
+        for (ServerLevel level : server.getAllLevels()) {
+            ran |= level.getChunkSource().pollTask();
+        }
+        if (!ran) {
+            LockSupport.parkNanos(1_000_000L);
+        }
+    }
+
+    private void serveGame(MinecraftServer server, Thread game) {
+        if (!this.gameAlone || !isServerPaused) {
+            return;
+        }
+        if (game.getState() == Thread.State.WAITING && isInChunkWait(game.getStackTrace())) {
+            runChunkTasks(server);
+        } else {
+            LockSupport.parkNanos(5_000_000L);
+        }
+        PAUSED_WORK.add(() -> this.serveGame(server, game));
+    }
+
+    private void endServingGame() {
+        if (!this.gameAlone) {
+            return;
+        }
+        this.gameAlone = false;
+        CountDownLatch served = new CountDownLatch(1);
+        if (runOnPausedServer(served::countDown) != null) {
+            awaitServed(served);
+        }
     }
 
     private static boolean isInChunkWait(StackTraceElement[] stack) {
@@ -623,10 +654,17 @@ public final class GameHold {
             PAUSED_GAME_WORK.add(GameHold::unblock);
 
             pausedSince = 0;
+            MinecraftServer parked = GameClasses.findServer(Minecraft.getInstance());
+            Thread drawing = ThreadFrames.findThread("Render thread");
+            if (isServerPaused && parked != null && drawing != null) {
+                this.gameAlone = true;
+                PAUSED_WORK.add(() -> this.serveGame(parked, drawing));
+            }
         }
     }
 
     public void release() {
+        this.gameAlone = false;
         for (CountDownLatch latch : this.released) {
             latch.countDown();
         }
