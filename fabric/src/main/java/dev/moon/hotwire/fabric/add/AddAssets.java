@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric.add;
 
 import dev.moon.hotwire.add.ModAdder;
+import dev.moon.hotwire.add.ReloadHooks;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.ResourceReload;
 import dev.moon.hotwire.fabric.WordsReload;
@@ -23,6 +24,7 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.resources.CloseableResourceManager;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import org.jspecify.annotations.Nullable;
 
@@ -44,9 +46,19 @@ public final class AddAssets {
         boolean wordsAlone = layers.isEmpty()
                 && shipping.stream().allMatch(part -> WordsReload.isWordsAlone(part.path()))
                 && parts.stream().noneMatch(part -> GameRegistrations.getJournal()
-                        .countByKind(part.jar().manifest().id()).containsKey("resource reloader"));
+                        .countByKind(part.jar().manifest().id()).containsKey("resource reloader"))
+                && parts.stream().noneMatch(part -> ReloadHooks.isIn(part.path(), AddAssets::isListener));
         List<String> ids = shipping.stream().map(part -> part.jar().manifest().id()).toList();
         ResourceReload.reloadBeforeFrame(ids + " bring assets", wordsAlone, ids, packsOpened);
+    }
+
+    private static boolean isListener(String type) {
+        try {
+            return PreparableReloadListener.class.isAssignableFrom(Class.forName(type, false,
+                    AddAssets.class.getClassLoader()));
+        } catch (ClassNotFoundException | LinkageError absent) {
+            return false;
+        }
     }
 
     static void openPacks(Collection<ModAdder.Part> parts) {
