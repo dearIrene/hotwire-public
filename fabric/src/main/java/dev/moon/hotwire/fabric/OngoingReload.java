@@ -4,6 +4,7 @@ import dev.moon.hotwire.fabric.mixin.core.client.MinecraftAccessor;
 import dev.moon.hotwire.fabric.mixin.core.client.SimpleReloadInstanceAccessor;
 import dev.moon.hotwire.fabric.mixin.core.util.thread.BlockableEventLoopAccessor;
 import dev.moon.hotwire.fabric.registration.GameHold;
+import dev.moon.hotwire.jar.ZipListings;
 import dev.moon.hotwire.redefine.MissedDressings;
 import dev.moon.hotwire.report.ThreadFrames;
 import java.util.ArrayList;
@@ -169,6 +170,7 @@ public final class OngoingReload {
     @SuppressWarnings("ReferenceEquality")
     public void tick() {
         this.oldPacks.tick();
+        ZipListings.dropIdle();
         Object pending = ((MinecraftAccessor) Minecraft.getInstance()).hotwire$getPendingReload();
         if (pending != this.pendingSeen) {
             this.pendingSeen = pending;
