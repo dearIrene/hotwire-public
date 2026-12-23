@@ -39,6 +39,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -509,6 +510,8 @@ public final class CrashGuard {
         if (owner != null) {
             return owner.mod();
         }
+        List<String> types = Arrays.stream(Causes.findInnermost(thrown).getStackTrace())
+                .map(at -> GameReports.findNamedClass(at.getClassName())).distinct().toList();
 
         for (CallerOwner.Frame frame : frames) {
             GameReports.LastRebuild last = GameReports.findLastRebuild(frame.type().getName());
@@ -518,7 +521,7 @@ public final class CrashGuard {
                             + " through {}, which that switch redefined, with no mod in the trace: taken as that"
                             + " switch's", last.ids(), frame.type().getName(), thrown));
                 }
-                return last.ids().getFirst();
+                return chooseOf(last.ids(), types);
             }
         }
         List<String> recent = lastSwitched;
@@ -529,9 +532,27 @@ public final class CrashGuard {
                         + " a class a switch redefined and with no mod in the trace: taken as that switch's", recent,
                         thrown));
             }
-            return recent.getFirst();
+            return chooseOf(recent, types);
         }
         return null;
+    }
+
+    private static String chooseOf(List<String> ids, List<String> types) {
+        Guard now = guard;
+        return now == null ? ids.getFirst() : chooseOf(ids, types, type -> now.installed().getGraph()
+                .findPatchersOf(Set.of(type.replace('.', '/'))));
+    }
+
+    static String chooseOf(List<String> ids, List<String> types, Function<String, ? extends Set<String>> patchersOf) {
+        for (String type : types) {
+            Set<String> patchers = patchersOf.apply(type);
+            for (String id : ids) {
+                if (patchers.contains(id)) {
+                    return id;
+                }
+            }
+        }
+        return ids.getFirst();
     }
 
     private static volatile String saidBlame = "";

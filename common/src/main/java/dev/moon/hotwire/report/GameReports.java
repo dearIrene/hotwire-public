@@ -660,7 +660,9 @@ public final class GameReports {
             } + (report.faults().isEmpty() ? "" : ", with faults");
         }
         this.story.add(line);
-        LastRebuild last = new LastRebuild(List.copyOf(order), System.nanoTime());
+
+        LastRebuild last = new LastRebuild(List.copyOf(report.operation() == Report.Operation.ADD ? order.reversed()
+                : order), System.nanoTime());
         String span = this.describeSpan();
         for (String rebuilt : report.rebuilt()) {
             this.rebuiltBy.putIfAbsent(rebuilt, line);

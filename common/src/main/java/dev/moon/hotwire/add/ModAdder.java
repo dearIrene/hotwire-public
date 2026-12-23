@@ -1298,7 +1298,7 @@ public final class ModAdder {
             CompletableFuture<Map<String, List<String>>> started = null;
             boolean tookBack = false;
             try {
-                CrashGuard.onSwitched(ids);
+                CrashGuard.onSwitched(ids.reversed());
                 this.engine.getApplier().getCatchUps().hold(true);
                 Supplier<Runnable> before = this.engine.getApplier().getRedefinitionHold();
                 this.engine.getApplier().holdRedefinitionWith(hold::begin);
