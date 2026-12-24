@@ -68,6 +68,7 @@ public final class CarriedUpdates {
             List<Path> leftOut) throws ModJarException {
         List<Library> out = new ArrayList<>();
         int before = toAdd.size();
+        int left = leftOut.size();
         for (String path : UpdatePlanner.findNestedPaths(outer)) {
             Path written = this.writeNested(incoming, path);
             ModJar read = written == null ? null : this.readCarried(written);
@@ -76,6 +77,12 @@ public final class CarriedUpdates {
             }
         }
         List<Path> added = toAdd.subList(before, toAdd.size());
+        List<Path> goingIn = new ArrayList<>(added);
+        goingIn.add(incoming);
+        out.forEach(library -> goingIn.add(library.incoming()));
+        if (this.needsAny(goingIn, leftOut.subList(left, leftOut.size()))) {
+            return null;
+        }
         return added.isEmpty() || !this.needsNew(added, incoming) ? out : null;
     }
 
@@ -104,6 +111,22 @@ public final class CarriedUpdates {
             throw new ModJarException(ModJarException.Reason.UNREADABLE, String.valueOf(incoming.getFileName()),
                     e.toString(), e);
         }
+    }
+
+    private boolean needsAny(List<Path> goingIn, List<Path> leftOut) throws ModJarException {
+        for (Path library : leftOut) {
+            Map<String, byte[]> entries = UpdateDiffer.readEntries(library);
+            try {
+                if (!CarriedNeeds.findNeeded(goingIn, Map.of(JarLookup.getManifest(library).id(), List.of(library)),
+                        any -> entries, this.runningOf).isEmpty()) {
+                    return true;
+                }
+            } catch (IOException e) {
+                throw new ModJarException(ModJarException.Reason.UNREADABLE, String.valueOf(library.getFileName()),
+                        e.toString(), e);
+            }
+        }
+        return false;
     }
 
     public @Nullable List<Library> planAlone(Path written, ModJar read, List<Path> toAdd, List<Path> leftOut)
