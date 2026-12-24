@@ -113,6 +113,8 @@ public final class HostLists {
         if (!FabricLoader.getInstance().isModLoaded("modmenu")) {
             return;
         }
+
+        Set<String> hidden = LoaderModList.getHidden();
         game.execute(() -> {
             ClassLoader loader = HostLists.class.getClassLoader();
             Class<?> menu = find(loader, MENU);
@@ -129,7 +131,8 @@ public final class HostLists {
                 all.addAll(children);
                 List<Object> left = new ArrayList<>();
                 for (Object mod : all) {
-                    if (LoaderModList.isHidden(String.valueOf(getId.invoke(mod)))) {
+                    String id = String.valueOf(getId.invoke(mod));
+                    if (hidden.contains(id) && !FabricLoader.getInstance().isModLoaded(id)) {
                         left.add(mod);
                     }
                 }
