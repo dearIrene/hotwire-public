@@ -48,12 +48,14 @@ public final class StaticCopies {
         Class<?>[] types = LoadedClassList.of(reader);
 
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        Predicate<String> ofNetwork = name -> name.startsWith("net.minecraft.network.");
+
+        Predicate<Class<?>> ofNetwork = type -> type.getName().startsWith("net.minecraft.network.")
+                || (type.getName().startsWith("net.minecraft.class_") && ClassKinds.isClass(type, Game.NETWORK));
         CopyHolders holders = new CopyHolders(replaced.keySet());
         Swaps swaps = new Swaps(replaced, StaticCopies::isFollowed, null, null);
         int swapped = walk(types, swaps, NETWORK_STEPS, ofNetwork, seen, holders);
         long network = System.nanoTime();
-        swapped += walk(types, swaps, STEPS, ofNetwork.negate().and(StaticCopies::isWalked), seen, holders);
+        swapped += walk(types, swaps, STEPS, ofNetwork.negate().and(type -> isWalked(type.getName())), seen, holders);
         LOGGER.info("[Hotwire] {} copies of statics made again took the new ones ({} ms, {} of it the network's; {}"
                 + " objects at the last step left unread by their type)", swapped,
                 (System.nanoTime() - began) / 1_000_000, (network - began) / 1_000_000, holders.left);
@@ -122,7 +124,7 @@ public final class StaticCopies {
         }
     }
 
-    private static int walk(Class<?>[] types, Swaps swaps, int steps, Predicate<String> walked, Set<Object> seen,
+    private static int walk(Class<?>[] types, Swaps swaps, int steps, Predicate<Class<?>> walked, Set<Object> seen,
             CopyHolders holders) {
         int most = seen.size() + MOST;
         long began = System.nanoTime();

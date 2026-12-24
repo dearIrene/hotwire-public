@@ -38,6 +38,14 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
+import net.minecraft.network.protocol.game.GameProtocols;
+import net.minecraft.network.protocol.handshake.HandshakeProtocols;
+import net.minecraft.network.protocol.login.LoginProtocols;
+import net.minecraft.network.protocol.status.StatusProtocols;
+import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -47,6 +55,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.StateHolder;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.transformer.ClassInfo;
 
@@ -54,6 +63,8 @@ public final class GameSide implements Game {
     private static final StackWalker STACK = StackWalker.getInstance();
 
     private static final String RELOAD_TASKS = SimpleReloadInstance.class.getName();
+    private static final Set<Class<?>> NETWORK_TABLES = Set.of(HandshakeProtocols.class, StatusProtocols.class,
+            LoginProtocols.class, ConfigurationProtocols.class, GameProtocols.class, EntityDataSerializers.class);
     private final GameReloads reloads = new GameReloads();
     @Override
     public int findBitsOf(Class<?> type) {
@@ -78,10 +89,15 @@ public final class GameSide implements Game {
         if (type == CreativeModeTab.class) {
             bits |= CREATIVE_TAB;
         }
+
         if (Level.class.isAssignableFrom(type) || Entity.class.isAssignableFrom(type)
-                || Minecraft.class.isAssignableFrom(type) || GameClasses.isServer(type)
+                || StateHolder.class.isAssignableFrom(type) || Minecraft.class.isAssignableFrom(type) || GameClasses.isServer(type)
                 || Channel.class.isAssignableFrom(type)) {
             bits |= NOT_ENTERED;
+        }
+        if (Packet.class.isAssignableFrom(type) || CustomPacketPayload.class.isAssignableFrom(type)
+                || NETWORK_TABLES.contains(type)) {
+            bits |= NETWORK;
         }
         return bits;
     }

@@ -20,6 +20,8 @@ public interface Game {
 
     int NOT_ENTERED = 64;
 
+    int NETWORK = 128;
+
     int findBitsOf(Class<?> type);
 
     @Nullable String findNamespaceOf(Object named);
