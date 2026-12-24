@@ -546,7 +546,8 @@ public final class SwitchRunner {
             }
             this.reports.onEnded();
             if (result != null) {
-                SodiumSettingsPages.buildAgainFor(this.switcher.findPatchedBy(ids));
+                SodiumSettingsPages.buildAgainFor(this.switcher.findPatchedBy(
+                        result.result() instanceof ModSwitcher.Result.Done done ? done.plan().order() : ids));
             }
 
             this.switcher.hideProgress();
