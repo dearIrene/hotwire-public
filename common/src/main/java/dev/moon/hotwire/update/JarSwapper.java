@@ -301,10 +301,9 @@ public final class JarSwapper {
     }
 
     private static boolean isAppProfile(Path mods) {
-        Path profile = mods.toAbsolutePath().getParent();
+        Path profile = mods.toAbsolutePath().normalize().getParent();
         Path profiles = profile == null ? null : profile.getParent();
-        return profiles != null && profiles.getParent() != null && profiles.endsWith("profiles")
-                && Files.isRegularFile(profiles.resolveSibling("app.db"));
+        return profiles != null && profiles.endsWith("profiles");
     }
 
     private static String findChange(UpdateQueue.Entry entry, Path mods) throws IOException {
