@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "Nó đã được gỡ ra lại: các patch và mọi thứ nó đã đăng ký đều đã biến mất.",
   "hotwire.add.list_failed": "%s không vào được danh sách mod: %s",
   "hotwire.add.widener_loaded": "Không thêm được %s: %s, và game đã tải class đó rồi, nên quyền truy cập của nó không đổi được.",
+  "hotwire.add.damaged": "%s bị hỏng hoặc chưa tải xong. Hãy tải lại rồi thêm vào.",
   "hotwire.add.not_a_jar": "%s không phải file mod! Mod là file .jar.",
   "hotwire.add.nested_unwritable": "Không thêm được %s. Một jar bên trong nó không giải nén được: %s",
   "hotwire.add.needs_it": "%s cần %s.",

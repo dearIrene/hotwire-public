@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "Ele foi tirado de volta: os patches dele e tudo que ele registrou sumiram.",
   "hotwire.add.list_failed": "%s não conseguiu entrar na lista de mods: %s",
   "hotwire.add.widener_loaded": "Não dá pra adicionar %s: %s, e o jogo já carregou essa classe, então o acesso dela não pode mudar.",
+  "hotwire.add.damaged": "%s está corrompido ou não terminou de baixar. Baixe de novo e depois adicione.",
   "hotwire.add.not_a_jar": "%s não é um arquivo de mod! Mods são arquivos .jar.",
   "hotwire.add.nested_unwritable": "Não dá pra adicionar %s. Não deu pra extrair um jar que está dentro dele: %s",
   "hotwire.add.needs_it": "%s precisa de %s.",

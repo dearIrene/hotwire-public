@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "Den togs ut igen: dess patchar och allt den registrerade är borta.",
   "hotwire.add.list_failed": "%s kunde inte komma med i modlistan: %s",
   "hotwire.add.widener_loaded": "%s kan inte läggas till: %s, och spelet har redan laddat den klassen, så dess åtkomst kan inte ändras.",
+  "hotwire.add.damaged": "%s är skadad eller laddades inte ner klart. Ladda ner den igen och lägg sedan till den.",
   "hotwire.add.not_a_jar": "%s är inte en modfil! Moddar är .jar-filer.",
   "hotwire.add.nested_unwritable": "%s kan inte läggas till. En jar-fil inuti den kunde inte packas upp: %s",
   "hotwire.add.needs_it": "%s behöver %s.",

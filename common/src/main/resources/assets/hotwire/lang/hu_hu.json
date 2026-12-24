@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "Ki lett véve: a patchei és minden, amit regisztrált, eltűnt.",
   "hotwire.add.list_failed": "%s nem tudott csatlakozni a modlistához: %s",
   "hotwire.add.widener_loaded": "%s nem adható hozzá: %s, és a játék már betöltötte azt az osztályt, így a hozzáférése nem változhat.",
+  "hotwire.add.damaged": "A(z) %s sérült, vagy nem töltődött le teljesen. Töltsd le újra, majd add hozzá.",
   "hotwire.add.not_a_jar": "%s nem modfájl! A modok .jar fájlok.",
   "hotwire.add.nested_unwritable": "%s nem adható hozzá. Egy benne lévő jart nem sikerült kicsomagolni: %s",
   "hotwire.add.needs_it": "%s igényli ezt: %s.",

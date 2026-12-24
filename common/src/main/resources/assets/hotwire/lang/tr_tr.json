@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "Geri çıkarıldı: yamaları ve kaydettiği her şey gitti.",
   "hotwire.add.list_failed": "%s mod listesine katılamadı: %s",
   "hotwire.add.widener_loaded": "%s eklenemiyor: %s, oyun o sınıfı zaten yükledi, bu yüzden erişimi değişemez.",
+  "hotwire.add.damaged": "%s bozuk ya da indirmesi tamamlanmamış. Yeniden indir, sonra ekle.",
   "hotwire.add.not_a_jar": "%s bir mod dosyası değil! Modlar .jar dosyalarıdır.",
   "hotwire.add.nested_unwritable": "%s eklenemiyor. İçindeki bir jar açılamadı: %s",
   "hotwire.add.needs_it": "%s için %s gerekiyor.",

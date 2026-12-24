@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "A fost scos înapoi: patch-urile lui și tot ce a înregistrat au dispărut.",
   "hotwire.add.list_failed": "%s nu a putut intra în lista de moduri: %s",
   "hotwire.add.widener_loaded": "%s nu poate fi adăugat: %s, iar jocul a încărcat deja clasa aia, așa că accesul ei nu se poate schimba.",
+  "hotwire.add.damaged": "%s este deteriorat sau nu s-a descărcat complet. Descarcă-l din nou, apoi adaugă-l.",
   "hotwire.add.not_a_jar": "%s nu e un fișier de mod! Modurile sunt fișiere .jar.",
   "hotwire.add.nested_unwritable": "%s nu poate fi adăugat. Un jar din el nu a putut fi despachetat: %s",
   "hotwire.add.needs_it": "%s are nevoie de %s.",

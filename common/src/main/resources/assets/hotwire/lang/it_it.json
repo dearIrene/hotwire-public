@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "È stata tolta: le sue patch e tutto quello che aveva registrato non ci sono più.",
   "hotwire.add.list_failed": "%s non è potuta entrare nell'elenco delle mod: %s",
   "hotwire.add.widener_loaded": "%s non si può aggiungere: %s, e il gioco ha già caricato quella classe, quindi il suo accesso non può cambiare.",
+  "hotwire.add.damaged": "%s è danneggiato o non è stato scaricato del tutto. Scaricalo di nuovo, poi aggiungilo.",
   "hotwire.add.not_a_jar": "%s non è un file di una mod! Le mod sono file .jar.",
   "hotwire.add.nested_unwritable": "%s non si può aggiungere. Non è stato possibile estrarre un jar al suo interno: %s",
   "hotwire.add.needs_it": "A %s serve %s.",

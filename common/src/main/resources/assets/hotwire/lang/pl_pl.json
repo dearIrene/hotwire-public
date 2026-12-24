@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "Został wyjęty z powrotem: jego patche i wszystko, co zarejestrował, zniknęły.",
   "hotwire.add.list_failed": "%s nie mógł dołączyć do listy modów: %s",
   "hotwire.add.widener_loaded": "Nie można dodać %s: %s, a gra już wczytała tę klasę, więc jej dostęp nie może się zmienić.",
+  "hotwire.add.damaged": "Plik %s jest uszkodzony lub nie pobrał się do końca. Pobierz go ponownie, a potem dodaj.",
   "hotwire.add.not_a_jar": "%s to nie plik moda! Mody to pliki .jar.",
   "hotwire.add.nested_unwritable": "Nie można dodać %s. Nie dało się rozpakować pliku jar w środku: %s",
   "hotwire.add.needs_it": "%s potrzebuje %s.",

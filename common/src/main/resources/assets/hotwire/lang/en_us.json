@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "It was taken back out: its patches and everything it registered are gone.",
   "hotwire.add.list_failed": "%s could not join the mod list: %s",
   "hotwire.add.widener_loaded": "%s cannot be added: %s, and the game has loaded that class already, so its access cannot change.",
+  "hotwire.add.damaged": "%s is damaged or didn't finish downloading. Download it again, then add it.",
   "hotwire.add.not_a_jar": "%s isn't a mod file! Mods are .jar files.",
   "hotwire.add.nested_unwritable": "%s can't be added. A jar inside it couldn't be unpacked: %s",
   "hotwire.add.needs_it": "%s needs %s.",

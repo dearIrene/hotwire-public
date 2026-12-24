@@ -17,6 +17,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -56,7 +57,9 @@ public final class AddFirstLook {
             case SHADER_PACK -> Lang.get("hotwire.add.shader_pack", name);
             case DATA_PACK -> Lang.get("hotwire.add.data_pack", name);
             case NOT_A_MOD -> Lang.get("hotwire.add.not_a_mod", name);
-            case NOT_A_ZIP -> Lang.get("hotwire.add.not_a_jar", name);
+
+            case NOT_A_ZIP -> Lang.get(String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT).endsWith(".jar")
+                    ? "hotwire.add.damaged" : "hotwire.add.not_a_jar", name);
         };
         if (other != null) {
             return Optional.of(other);

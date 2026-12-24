@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "Byl zase vyndán: jeho patche a všechno, co zaregistroval, jsou pryč.",
   "hotwire.add.list_failed": "%s se nemohl připojit do seznamu modů: %s",
   "hotwire.add.widener_loaded": "%s nejde přidat: %s, a hra už tu třídu načetla, takže se její přístup nemůže změnit.",
+  "hotwire.add.damaged": "Soubor %s je poškozený nebo se nestáhl celý. Stáhni ho znovu a pak ho přidej.",
   "hotwire.add.not_a_jar": "%s není soubor modu! Mody jsou soubory .jar.",
   "hotwire.add.nested_unwritable": "%s nejde přidat. Jar uvnitř nešel rozbalit: %s",
   "hotwire.add.needs_it": "%s potřebuje %s.",

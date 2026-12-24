@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "它已經被拿出來了：它的修補和註冊的所有東西都沒了。",
   "hotwire.add.list_failed": "%s 無法加入模組清單：%s",
   "hotwire.add.widener_loaded": "無法新增 %s：%s，而遊戲已經載入那個類別了，所以它的存取權不能改。",
+  "hotwire.add.damaged": "%s 已損毀或沒有下載完整。請重新下載，然後再加入。",
   "hotwire.add.not_a_jar": "%s 不是模組檔案！模組是 .jar 檔。",
   "hotwire.add.nested_unwritable": "無法新增 %s。它裡面的一個 jar 無法解開：%s",
   "hotwire.add.needs_it": "%s 需要 %s。",

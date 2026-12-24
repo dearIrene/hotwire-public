@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "Il a été retiré : ses patchs et tout ce qu'il a enregistré ont disparu.",
   "hotwire.add.list_failed": "%s n'a pas pu rejoindre la liste des mods : %s",
   "hotwire.add.widener_loaded": "Impossible d'ajouter %s : %s, et le jeu a déjà chargé cette classe, donc son accès ne peut pas changer.",
+  "hotwire.add.damaged": "%s est endommagé ou son téléchargement n'est pas terminé. Téléchargez-le à nouveau, puis ajoutez-le.",
   "hotwire.add.not_a_jar": "%s n'est pas un fichier de mod ! Les mods sont des fichiers .jar.",
   "hotwire.add.nested_unwritable": "Impossible d'ajouter %s. Un jar à l'intérieur n'a pas pu être extrait : %s",
   "hotwire.add.needs_it": "%s a besoin de %s.",

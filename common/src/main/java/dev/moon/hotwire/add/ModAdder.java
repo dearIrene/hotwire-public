@@ -891,6 +891,9 @@ public final class ModAdder {
                 this.collect(jarPath, parts, jarPaths);
             } catch (ModJarException e) {
                 LOGGER.warn("[Hotwire] reading {} for the add failed", jarPath, e);
+                if (e.getReason() == ModJarException.Reason.UNREADABLE) {
+                    return new AddDecision.Refused(Lang.get("hotwire.add.damaged", jarPath.getFileName()));
+                }
                 return new AddDecision.Refused(Lang.get("hotwire.add.read_failed", jarPath.getFileName(),
                         e.getMessage()));
             } catch (IOException e) {

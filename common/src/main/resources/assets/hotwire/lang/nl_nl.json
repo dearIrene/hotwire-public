@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "Hij is er weer uit gehaald: zijn patches en alles wat hij registreerde zijn weg.",
   "hotwire.add.list_failed": "%s kon niet bij de modlijst: %s",
   "hotwire.add.widener_loaded": "%s kan niet toegevoegd worden: %s, en het spel heeft die class al geladen, dus de toegang kan niet veranderen.",
+  "hotwire.add.damaged": "%s is beschadigd of niet volledig gedownload. Download het opnieuw en voeg het dan toe.",
   "hotwire.add.not_a_jar": "%s is geen modbestand! Mods zijn .jar-bestanden.",
   "hotwire.add.nested_unwritable": "%s kan niet toegevoegd worden. Een jar erin kon niet uitgepakt worden: %s",
   "hotwire.add.needs_it": "%s heeft %s nodig.",

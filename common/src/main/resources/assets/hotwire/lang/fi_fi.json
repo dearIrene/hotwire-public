@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "Se otettiin takaisin pois: sen patchit ja kaikki, mitä se rekisteröi, ovat poissa.",
   "hotwire.add.list_failed": "%s ei päässyt modilistalle: %s",
   "hotwire.add.widener_loaded": "Modia %s ei voi lisätä: %s, ja peli on jo ladannut sen luokan, joten sen käyttöoikeutta ei voi muuttaa.",
+  "hotwire.add.damaged": "%s on vioittunut tai sen lataus jäi kesken. Lataa se uudelleen ja lisää se sitten.",
   "hotwire.add.not_a_jar": "%s ei ole modtiedosto! Modit ovat .jar-tiedostoja.",
   "hotwire.add.nested_unwritable": "Modia %s ei voi lisätä. Sen sisällä olevaa jar-tiedostoa ei voitu purkaa: %s",
   "hotwire.add.needs_it": "%s tarvitsee tämän: %s.",

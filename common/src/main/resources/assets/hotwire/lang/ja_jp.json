@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "取り出しました: パッチも登録したものもすべて消えています。",
   "hotwire.add.list_failed": "%s は Mod の一覧に加われませんでした: %s",
   "hotwire.add.widener_loaded": "%s は追加できません: %s。ゲームがそのクラスをもう読み込んでいるので、アクセスを変えられません。",
+  "hotwire.add.damaged": "%s は壊れているか、ダウンロードが途中で終わっています。もう一度ダウンロードしてから追加してください。",
   "hotwire.add.not_a_jar": "%s は Mod のファイルではありません！ Mod は .jar ファイルです。",
   "hotwire.add.nested_unwritable": "%s は追加できません。中の jar を展開できませんでした: %s",
   "hotwire.add.needs_it": "%s には %s が必要です。",

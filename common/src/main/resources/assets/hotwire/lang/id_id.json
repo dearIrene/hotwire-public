@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "Mod ini sudah dikeluarkan lagi: patch-nya dan semua yang didaftarkannya sudah hilang.",
   "hotwire.add.list_failed": "%s tidak bisa masuk ke daftar mod: %s",
   "hotwire.add.widener_loaded": "%s tidak bisa ditambahkan: %s, dan game sudah memuat class itu, jadi aksesnya tidak bisa berubah.",
+  "hotwire.add.damaged": "%s rusak atau belum selesai diunduh. Unduh lagi, lalu tambahkan.",
   "hotwire.add.not_a_jar": "%s bukan file mod! Mod itu file .jar.",
   "hotwire.add.nested_unwritable": "%s tidak bisa ditambahkan. Sebuah jar di dalamnya tidak bisa dibongkar: %s",
   "hotwire.add.needs_it": "%s butuh %s.",

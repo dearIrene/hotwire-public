@@ -1035,6 +1035,7 @@
   "hotwire.add.start_failed_out": "它已被移除：它的补丁和注册的所有内容都没了。",
   "hotwire.add.list_failed": "%s 无法加入模组列表：%s",
   "hotwire.add.widener_loaded": "无法添加 %s：%s，而游戏已经加载了这个类，所以它的访问权限无法改变。",
+  "hotwire.add.damaged": "%s 已损坏或没有下载完整。请重新下载，然后再添加。",
   "hotwire.add.not_a_jar": "%s 不是模组文件！模组是 .jar 文件。",
   "hotwire.add.nested_unwritable": "无法添加 %s。它里面的一个 jar 无法解压：%s",
   "hotwire.add.needs_it": "%s 需要 %s。",
