@@ -123,8 +123,7 @@ public final class WorldReopen {
     }
 
     public static Optional<String> findRefusal() {
-        IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
-        if (server == null) {
+        if (findOwnServer() == null) {
             return Optional.of(Lang.get("hotwire.reopen.single_player_only"));
         }
         return Optional.empty();
@@ -132,7 +131,12 @@ public final class WorldReopen {
 
     public static boolean isLeftOnly() {
         Minecraft client = Minecraft.getInstance();
-        return client.level != null && client.getSingleplayerServer() == null;
+        return (client.level != null || client.getSingleplayerServer() != null) && findOwnServer() == null;
+    }
+
+    private static @Nullable IntegratedServer findOwnServer() {
+        IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
+        return server != null && server.getClass() == IntegratedServer.class ? server : null;
     }
 
     private static volatile boolean backupWanted = true;

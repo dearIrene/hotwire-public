@@ -22,6 +22,7 @@ import dev.moon.hotwire.registration.GeneratedWrappers;
 import dev.moon.hotwire.registration.ImageReaders;
 import dev.moon.hotwire.registration.LogAppenders;
 import dev.moon.hotwire.registration.OneConfigModCards;
+import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.SodiumSettingsPages;
 import dev.moon.hotwire.registration.UncaughtHandlers;
 import dev.moon.hotwire.report.ActionJournal;
@@ -612,6 +613,15 @@ public final class SwitchRunner {
         if (onWire != null) {
             String why = "the connection to the server reads its packets through " + onWire
                     + "'s handler. The server is left, and joined again without it";
+            LOGGER.info("[Hotwire] the off of {} takes a reopen: {}", ids, why);
+            return new CheckedResult(new ModSwitcher.Result.Failed(plan, RebuildException.ofWorldBuilt(why)),
+                    new Report.OffCheck.NotRun(), List.of());
+        }
+
+        Object server = Games.getNow().findWorldServer();
+        String serving = server == null ? null : Owners.findModOf(server.getClass());
+        if (serving != null && wired.contains(serving)) {
+            String why = "the open world runs on " + serving + "'s own server. The world is left first";
             LOGGER.info("[Hotwire] the off of {} takes a reopen: {}", ids, why);
             return new CheckedResult(new ModSwitcher.Result.Failed(plan, RebuildException.ofWorldBuilt(why)),
                     new Report.OffCheck.NotRun(), List.of());
