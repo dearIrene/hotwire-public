@@ -190,6 +190,10 @@ public final class InitHookRuns {
         return saidBefore;
     }
 
+    static boolean isBringingIn() {
+        return isAdding() && !comingOn.isEmpty();
+    }
+
     private static int runNow(Map<Class<?>, Due> hooked) {
         if (hooked.isEmpty()) {
             return 0;

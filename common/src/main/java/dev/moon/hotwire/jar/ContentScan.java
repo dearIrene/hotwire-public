@@ -633,7 +633,7 @@ public final class ContentScan {
                             BOOTSTRAP_HOSTS.contains(target.replace('.', '/')))) {
                         return "bootstrap";
                     }
-                    if (network && name.equals("<clinit>")
+                    if (network && name.equals("<clinit>") && !isListHook(method)
                             && !isCallOnlyChatHook(classes, targets, method)) {
                         return "codecs";
                     }
@@ -700,6 +700,11 @@ public final class ContentScan {
             slot += arguments[index].getSize();
         }
         return true;
+    }
+
+    private static boolean isListHook(MethodNode handler) {
+        String made = Type.getReturnType(handler.desc).getDescriptor();
+        return made.startsWith("Ljava/util/") && !made.startsWith("Ljava/util/function/");
     }
 
     private static boolean isCallOnlyChatHook(Classes classes, List<String> targets, MethodNode handler) {

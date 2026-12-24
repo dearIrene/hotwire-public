@@ -506,6 +506,12 @@ final class ChangedStatics {
                             + " holds it sees it too", type.getName(), entry.getKey(), old.getClass().getName());
                     continue;
                 }
+                if (old != null && !old.equals(made) && isWireCodec(field.getType().getName())
+                        && InitHookRuns.isBringingIn()) {
+                    throw new IllegalStateException("the game's packet types keep the old codec, a "
+                            + old.getClass().getName() + " that cannot take the state of a "
+                            + (made == null ? null : made.getClass().getName()));
+                }
                 writer.write(field, made);
                 if (old != null) {
                     ReplacedStatics.noteWritten(field, old, made, writer);
@@ -643,8 +649,12 @@ final class ChangedStatics {
         return false;
     }
 
+    static boolean isWireCodec(String type) {
+        return type.equals("net.minecraft.network.codec.StreamCodec") || type.equals("net.minecraft.class_9139");
+    }
+
     @SuppressWarnings("ReferenceEquality")
-    private static boolean takeStateOf(Field holder, @Nullable Object old, @Nullable Object made,
+    static boolean takeStateOf(Field holder, @Nullable Object old, @Nullable Object made,
             IdentityHashMap<Object, Object> replaced) throws IllegalAccessException {
         if (old == null || made == null || old == made || old.getClass() != made.getClass()
                 || old.getClass().isArray() || old.getClass().isHidden()) {
