@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Queue;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -92,7 +93,7 @@ final class ChangedStatics {
         if (stored.isEmpty()) {
             return recomputed;
         }
-        FieldInitializers.findStaticSlices(now.name, now, stored).forEach((field, slice) -> {
+        findSlices(now, stored).forEach((field, slice) -> {
             if (!callsAny(slice, now.name, fresh)) {
                 return;
             }
@@ -148,6 +149,21 @@ final class ChangedStatics {
                 recomputed.put(put.name, put.desc);
             }
         });
+    }
+
+    private static Map<String, InsnList> findSlices(ClassNode node, Set<String> statics) {
+        Map<String, InsnList> slices = FieldInitializers.findStaticSlices(node.name, node, statics);
+        Set<String> unread = Set.of();
+        if (!slices.keySet().containsAll(statics)) {
+            unread = new TreeSet<>(statics);
+            unread.removeAll(slices.keySet());
+            unread.retainAll(StaticRecomputation.findStored(node));
+        }
+        if (!unread.isEmpty()) {
+            LOGGER.info("[Hotwire] {} keeps {} as they are: how its setup makes them could not be read", node.name,
+                    unread);
+        }
+        return slices;
     }
 
     private static Map<String, Set<String>> findHooks(ClassNode node) {
@@ -223,7 +239,7 @@ final class ChangedStatics {
             return recomputed;
         }
 
-        Map<String, InsnList> slicesOfHas = FieldInitializers.findStaticSlices(has.name, has, stored);
+        Map<String, InsnList> slicesOfHas = findSlices(has, stored);
         stored.removeIf(key -> {
             InsnList slice = slicesOfHas.get(key);
             if (slice == null) {
@@ -238,7 +254,7 @@ final class ChangedStatics {
             return true;
         });
         written.forEach(key -> stored.add(key.replace(":", "")));
-        Map<String, InsnList> slices = FieldInitializers.findStaticSlices(now.name, now, stored);
+        Map<String, InsnList> slices = findSlices(now, stored);
 
         slices.keySet().removeAll(last.keySet());
         last.forEach((field, slice) -> {
@@ -303,7 +319,7 @@ final class ChangedStatics {
         if (fresh.isEmpty()) {
             return recomputed;
         }
-        FieldInitializers.findStaticSlices(now.name, now, fresh).forEach((field, slice) -> {
+        findSlices(now, fresh).forEach((field, slice) -> {
             AbstractInsnNode store = slice.getLast();
             if (!(store instanceof FieldInsnNode put) || put.getOpcode() != Opcodes.PUTSTATIC) {
                 return;

@@ -872,7 +872,7 @@ public final class ClassRebuilder {
                     LOGGER.info("[Hotwire] no class's own mix fails for want of {}: the split's sidecar did", why);
                 }
             }
-            if (e instanceof InternalError && why != null && why.contains("invalid class")) {
+            if (e instanceof InternalError) {
                 named = this.findFailedSetups(definitions);
                 why = named.isEmpty() ? why : "the JVM changes no class whose own setup failed: " + named;
             }

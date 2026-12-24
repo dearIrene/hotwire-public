@@ -23,6 +23,8 @@ public final class SkippedConstructorCalls {
     private static final MethodHandle RECORD;
     private static final Map<String, List<Call>> CALLS = new ConcurrentHashMap<>();
 
+    private static final Set<String> FULL = ConcurrentHashMap.newKeySet();
+
     static {
         try {
             RECORD = MethodHandles.lookup().findStatic(SkippedConstructorCalls.class, "record",
@@ -66,6 +68,10 @@ public final class SkippedConstructorCalls {
                 return isRecorded(mixin, handler, arguments);
             }
             if (calls.size() >= CAP) {
+                if (FULL.add(mixin)) {
+                    LOGGER.warn("[Hotwire] {} skipped more constructors than are kept: at its on the objects made from"
+                            + " here on go without its setup", mixin);
+                }
                 return true;
             }
 

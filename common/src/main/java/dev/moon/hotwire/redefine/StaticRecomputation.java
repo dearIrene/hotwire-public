@@ -2,9 +2,11 @@ package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
@@ -74,29 +76,44 @@ public final class StaticRecomputation {
         }
         List<String> caches = new ArrayList<>();
         for (MethodNode method : node.methods) {
-            if (method.name.equals("<clinit>") || !readsThrough(node.name, method, readers)) {
+            if (method.name.equals("<clinit>")) {
                 continue;
             }
             Set<String> gotten = new HashSet<>();
             Set<String> put = new HashSet<>();
             boolean tests = false;
+            boolean lambdaReads = false;
+
+            boolean ofTwo = false;
+            boolean mapLoaded = false;
             String last = null;
             for (AbstractInsnNode insn : method.instructions) {
                 if (insn instanceof FieldInsnNode get && get.getOpcode() == Opcodes.GETSTATIC
                         && get.owner.equals(node.name) && !get.name.equals(field)) {
+                    boolean ofMap = get.desc.contains("Map");
+                    ofTwo |= mapLoaded && ofMap;
+                    mapLoaded |= ofMap;
                     last = get.name;
                 } else if (insn instanceof MethodInsnNode call && last != null && call.owner.contains("Map")) {
                     if (call.name.equals("get")) {
                         gotten.add(last);
                     } else if (call.name.equals("put") || call.name.equals("putIfAbsent")) {
                         put.add(last);
+                    } else if (lambdaReads && !ofTwo && call.name.startsWith("compute") && call.name.contains("IfAbsent")
+                            && !caches.contains(last)) {
+                        caches.add(last);
                     }
                     last = null;
+                    lambdaReads = false;
+                    ofTwo = false;
+                    mapLoaded = false;
+                } else if (insn instanceof InvokeDynamicInsnNode made) {
+                    lambdaReads = findLambda(node, made).anyMatch(body -> readsThrough(node.name, body, readers));
                 } else if (insn.getOpcode() == Opcodes.IFNULL || insn.getOpcode() == Opcodes.IFNONNULL) {
                     tests = true;
                 }
             }
-            if (!tests) {
+            if (!tests || !readsThrough(node.name, method, readers)) {
                 continue;
             }
             for (String name : gotten) {
@@ -106,6 +123,13 @@ public final class StaticRecomputation {
             }
         }
         return caches;
+    }
+
+    private static Stream<MethodNode> findLambda(ClassNode node, InvokeDynamicInsnNode made) {
+        return Arrays.stream(made.bsmArgs).filter(Handle.class::isInstance).map(Handle.class::cast)
+                .filter(run -> run.getOwner().equals(node.name))
+                .flatMap(run -> node.methods.stream().filter(method -> method.name.equals(run.getName())
+                        && method.desc.equals(run.getDesc())));
     }
 
     private static boolean readsThrough(String owner, MethodNode method, Set<String> readers) {
@@ -182,7 +206,7 @@ public final class StaticRecomputation {
         return found[0];
     }
 
-    private static List<String> findStored(ClassNode node) {
+    static List<String> findStored(ClassNode node) {
         MethodNode setup = null;
         for (MethodNode method : node.methods) {
             if (method.name.equals("<clinit>")) {
