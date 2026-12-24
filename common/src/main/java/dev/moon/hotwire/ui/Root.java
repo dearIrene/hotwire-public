@@ -48,6 +48,8 @@ public final class Root {
     private boolean dragScrolling;
     private @Nullable Element focus;
 
+    private @Nullable TextField typed;
+
     public Element getBase() {
         return this.base;
     }
@@ -135,6 +137,7 @@ public final class Root {
     public boolean click(double x, double y, int button, int modifiers) {
         boolean taken = this.pressAt(x, y, button, modifiers);
         TextField.notePress(this.pressed);
+        this.typed = this.pressed instanceof TextField field ? field : null;
         return taken;
     }
 
@@ -213,13 +216,19 @@ public final class Root {
             this.focus.setFocused(false);
         }
         this.focus = element;
+        this.typed = null;
         if (element != null) {
             element.setFocused(true);
         }
     }
 
     public boolean isTyping() {
-        return this.focus != null && this.focus.open();
+        return this.findTyped() != null || (this.focus != null && this.focus.open());
+    }
+
+    private @Nullable TextField findTyped() {
+        TextField field = this.typed;
+        return field != null && field.open() && field.isTyping() ? field : null;
     }
 
     public boolean pressKey(int key, int modifiers) {
@@ -230,6 +239,11 @@ public final class Root {
 
         if (key == TextField.ESCAPE && this.isMenuOpen()) {
             this.menus.getChildren().stream().filter(Element::open).toList().forEach(Element::dismiss);
+            this.typed = null;
+            return true;
+        }
+        TextField field = this.findTyped();
+        if (field != null && field.onKey(key, modifiers)) {
             return true;
         }
         if (this.focus != null && this.focus.open() && this.focus.onKey(key, modifiers)) {
@@ -242,6 +256,10 @@ public final class Root {
         markUsed();
         if (this.isModalOpen()) {
             return this.modal.typeChar(codePoint);
+        }
+        TextField field = this.findTyped();
+        if (field != null && field.onTyped(codePoint)) {
+            return true;
         }
         if (this.focus != null && this.focus.open() && this.focus.onTyped(codePoint)) {
             return true;

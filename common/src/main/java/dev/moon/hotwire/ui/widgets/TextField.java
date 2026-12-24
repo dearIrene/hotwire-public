@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 public final class TextField extends Element {
     public static final int ENTER = 257;
     public static final int ESCAPE = 256;
-    static final int BACKSPACE = 259;
+    public static final int BACKSPACE = 259;
     static final int DELETE = 261;
     static final int RIGHT = 262;
     static final int LEFT = 263;
