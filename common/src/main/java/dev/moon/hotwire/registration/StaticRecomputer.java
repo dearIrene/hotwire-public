@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import com.google.common.collect.Sets;
 import dev.moon.hotwire.concurrent.Parallel;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.rebuild.ConstantPools;
@@ -160,34 +161,42 @@ final class StaticRecomputer {
 
     List<Class<?>> findHolders(Set<String> statics, @Nullable ConstantPools pools, Instrumentation instrumentation,
             Predicate<Class<?>> initialized) {
+        return this.findHolders(statics, pools, instrumentation, initialized, Set.of());
+    }
+
+    List<Class<?>> findHolders(Set<String> statics, @Nullable ConstantPools pools, Instrumentation instrumentation,
+            Predicate<Class<?>> initialized, Set<String> rebuilt) {
         List<Class<?>> holders = new ArrayList<>();
-        if (pools == null) {
+        if (pools == null || statics.isEmpty()) {
             return holders;
         }
         ClassLoader game = StaticRecomputer.class.getClassLoader();
         Set<Class<?>> known = new HashSet<>();
         Set<String> names = statics;
         StringBuilder steps = new StringBuilder();
+        List<Class<?>> classes = Arrays.<Class<?>>stream(LoadedClassList.of(instrumentation))
+                .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden() && !type.isArray())
+                .toList();
+        Predicate<Class<?>> passing = type -> !rebuilt.isEmpty() && rebuilt.contains(Type.getInternalName(type));
 
         Set<Set<String>> askedSets = new HashSet<>();
         for (int depth = 0; depth < 6 && !names.isEmpty() && askedSets.add(names); depth++) {
             long began = System.nanoTime();
             Set<String> asked = names;
             Scan scan = this.scans.computeIfAbsent(asked, any -> new Scan());
-            List<Class<?>> unread = Arrays.<Class<?>>stream(LoadedClassList.of(instrumentation))
-                    .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden()
-                            && !type.isArray() && !scan.looked.contains(type)).toList();
+            List<Class<?>> unread = classes.stream().filter(type -> !scan.looked.contains(type)).toList();
             long listed = System.nanoTime();
             List<Class<?>> naming = depth == 0 ? findNaming(unread, asked, pools) : findCalling(unread, asked, pools);
             long scanned = System.nanoTime();
-            scan.looked.addAll(unread);
-            scan.readers.addAll(naming);
-            if (!naming.isEmpty()) {
-                scan.handing = scan.readers.size() > MOST_READERS_FOLLOWED ? Set.of()
-                        : this.findMethodsHandingOn(scan.readers, asked);
+            unread.stream().filter(passing.negate()).forEach(scan.looked::add);
+            List<Class<?>> staying = naming.stream().filter(passing.negate()).toList();
+            scan.readers.addAll(staying);
+            if (!staying.isEmpty()) {
+                scan.handing = this.findHandedOn(scan.readers, asked);
             }
             scan.readers.stream().filter(initialized).filter(known::add).forEach(holders::add);
-            names = scan.handing;
+            names = staying.size() == naming.size() ? scan.handing
+                    : this.findHandedOn(Sets.union(Set.copyOf(scan.readers), Set.copyOf(naming)), asked);
             steps.append(depth == 0 ? "" : "; ").append(asked.size()).append(" asked of ").append(unread.size())
                     .append(", ").append(naming.size()).append(" naming, ").append(names.size())
                     .append(" handed on, ").append((listed - began) / 1_000_000).append('+')
@@ -266,7 +275,11 @@ final class StaticRecomputer {
         private Set<String> handing = Set.of();
     }
 
-    private Set<String> findMethodsHandingOn(List<Class<?>> readers, Set<String> names) {
+    private Set<String> findHandedOn(Collection<Class<?>> readers, Set<String> names) {
+        if (readers.size() > MOST_READERS_FOLLOWED) {
+            return Set.of();
+        }
+
         LoadedClassBytes loaded = this.rebuilder.getLoadedBytes();
         try {
             loaded.read(readers.stream().filter(reader -> loaded.findKnown(reader) == null).toList(),

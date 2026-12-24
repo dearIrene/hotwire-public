@@ -32,8 +32,12 @@ public final class ReplacedStatics {
         Set<Field> find(Set<Field> tables, Map<String, byte[]> mixed);
     }
 
+    public interface ReadAhead {
+        void read(Set<Field> remade, Set<String> rebuilt);
+    }
+
     private static volatile KeptAsk findKept = (tables, mixed) -> Set.of();
-    private static volatile Runnable readAhead = () -> { };
+    private static volatile ReadAhead readAhead = (remade, rebuilt) -> { };
 
     private static volatile Set<Field> kept = Set.of();
     private static final Set<Object> UNCOPIED = Collections.synchronizedSet(
@@ -72,12 +76,12 @@ public final class ReplacedStatics {
         findKept = by;
     }
 
-    public static void readAheadWith(Runnable by) {
+    public static void readAheadWith(ReadAhead by) {
         readAhead = by;
     }
 
     public static void readAhead() {
-        readAhead.run();
+        readAhead.read(Set.of(), Set.of());
     }
 
     public static void findKept(Map<Class<?>, InitHookReplay.Due> hooked, Map<String, byte[]> mixed,
@@ -92,7 +96,9 @@ public final class ReplacedStatics {
                 }
             }
         });
+        Set<Field> remade = new HashSet<>();
         synchronized (ReplacedStatics.class) {
+            remade.addAll(goingOff.isEmpty() ? Set.of() : due);
             CHANGES.stream().filter(change -> onAfter.containsAll(change.mods()))
                     .forEach(change -> {
                         due.add(change.field());
@@ -105,7 +111,8 @@ public final class ReplacedStatics {
             findKept(tables, mixed);
         }
         if (!kept.containsAll(due)) {
-            readAhead();
+            remade.removeAll(kept);
+            readAhead.read(remade, mixed.keySet());
         }
     }
 

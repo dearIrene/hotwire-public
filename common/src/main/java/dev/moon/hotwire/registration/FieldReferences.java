@@ -1,6 +1,7 @@
 package dev.moon.hotwire.registration;
 
 import com.google.common.collect.MapMaker;
+import com.google.common.collect.Sets;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jvm.LoadedClassList;
@@ -44,6 +45,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
@@ -655,6 +657,8 @@ public final class FieldReferences {
         return this.initializedCheck;
     }
 
+    private volatile Set<String> askedAhead = Set.of();
+
     public Set<Field> findKept(Set<Field> tables, Map<String, byte[]> mixed) {
         try {
             return this.recomputer.findKept(tables, mixed, this.lambdas.open(), this.instrumentation);
@@ -662,6 +666,19 @@ public final class FieldReferences {
             LOGGER.info("[Hotwire] whether statics to be made again have copies could not be told: {}", e.toString());
             return Set.of();
         }
+    }
+
+    public void readAhead(Set<Field> remade, Set<String> rebuilt) {
+        StaticCopies.readAhead();
+        this.askedAhead = remade.stream().map(FieldReferences::nameOf).collect(Collectors.toUnmodifiableSet());
+        long began = System.nanoTime();
+        this.recomputer.findHolders(this.askedAhead, this.lambdas.open(), this.instrumentation, type -> false, rebuilt);
+        LOGGER.info("[Hotwire] the classes naming {} statics to be made again were found before the hold in {} ms",
+                this.askedAhead.size(), (System.nanoTime() - began) / 1_000_000);
+    }
+
+    private static String nameOf(Field field) {
+        return Type.getInternalName(field.getDeclaringClass()) + "." + field.getName();
     }
 
     private void followRecomputedStatics(List<StaticRecomputer.Recomputation> recomputations, Collection<String> mods,
@@ -674,15 +691,20 @@ public final class FieldReferences {
         }
         for (ReplacedStatics.StaticWrite one : ReplacedStatics.takeWritten()) {
             replaced.put(one.old(), one.made());
-            names.add(Type.getInternalName(one.field().getDeclaringClass()) + "." + one.field().getName());
+            names.add(nameOf(one.field()));
         }
         if (replaced.isEmpty()) {
             return;
         }
         long began = System.nanoTime();
         Predicate<Class<?>> initialized = this::isInitialized;
-        List<Class<?>> holders = this.recomputer.findHolders(names, this.lambdas.open(), this.instrumentation,
-                initialized.and(others));
+        Set<Class<?>> holders = new LinkedHashSet<>();
+        Set<String> ahead = this.askedAhead;
+        for (Set<String> asked : Collections.disjoint(names, ahead) ? List.of(names)
+                : List.of(ahead, Sets.difference(names, ahead).immutableCopy())) {
+            holders.addAll(this.recomputer.findHolders(asked, this.lambdas.open(), this.instrumentation,
+                    initialized.and(others)));
+        }
         long found = System.nanoTime();
         List<Runnable> undo = StaticCopies.swapUnder(holders, replaced, this::write);
         if (!undo.isEmpty()) {
