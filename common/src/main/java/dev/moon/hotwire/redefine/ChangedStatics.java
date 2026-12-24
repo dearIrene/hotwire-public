@@ -488,6 +488,10 @@ final class ChangedStatics {
                 }
                 field.setAccessible(true);
                 Object old = field.get(null);
+
+                if (old != null && ReplacedStatics.isGoingBack(field, old)) {
+                    continue;
+                }
                 boolean changed = hasMethodOf(side, PREFIX + entry.getKey(), field.getType());
                 if (changed && old != null && takeInner(side, field, old, replaced)) {
                     LOGGER.info("[Hotwire] {}.{} keeps its object; what it holds took what the setup the mods give"

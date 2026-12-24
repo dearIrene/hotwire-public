@@ -90,7 +90,7 @@ public final class ReplacedStatics {
 
         Set<Field> inPlace = new HashSet<>();
         hooked.forEach((type, hooks) -> {
-            for (Field field : type.getDeclaredFields()) {
+            for (Field field : hooks.statics().isEmpty() ? new Field[0] : listFields(type)) {
                 if (Modifier.isStatic(field.getModifiers()) && hooks.statics().containsKey(field.getName())) {
                     due.add(field);
                 }
@@ -162,6 +162,21 @@ public final class ReplacedStatics {
         List<StaticWrite> written = List.copyOf(UNFOLLOWED);
         UNFOLLOWED.clear();
         return written;
+    }
+
+    static Field[] listFields(Class<?> type) {
+        try {
+            return type.getDeclaredFields();
+        } catch (LinkageError e) {
+            LOGGER.info("[Hotwire] the fields of {} cannot be listed: {}", type.getName(), e.toString());
+            return new Field[0];
+        }
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    static synchronized boolean isGoingBack(Field field, Object now) {
+        return CHANGES.stream().anyMatch(change -> change.field().equals(field) && change.made() == now
+                && onAfterSwitch.containsAll(change.mods()));
     }
 
     public static synchronized void noteUndo(Set<String> mods, List<Runnable> steps) {

@@ -506,7 +506,7 @@ public final class InitHookRuns {
         Map<String, Object> own = new HashMap<>();
         Class<?> holder = FieldHolders.findHolderClassOf(type);
         for (Class<?> declaring : holder == null ? List.of(type) : List.of(type, holder)) {
-            for (Field field : declaring.getDeclaredFields()) {
+            for (Field field : ReplacedStatics.listFields(declaring)) {
                 if (Modifier.isStatic(field.getModifiers()) && List.class.isAssignableFrom(field.getType())
                         && field.trySetAccessible()) {
                     Object list = field.get(null);
