@@ -74,6 +74,8 @@ public record JarDiff(ModManifest running, ModManifest incoming, List<ClassDiff>
 
         STATIC_SET_ELSEWHERE(false),
 
+        STATIC_UNFINISHED(false),
+
         ENUM_CONSTANT_ADDED(false),
         FIELD_REMOVED(true),
         FIELD_ORDER(true),

@@ -248,6 +248,9 @@ public final class UpdateDiffer {
         if (ConstructorUses.hasStaticSetElsewhere(was, now)) {
             shape.add(ShapeChange.STATIC_SET_ELSEWHERE);
         }
+        if (UnfinishedStatics.hasAny(was, now)) {
+            shape.add(ShapeChange.STATIC_UNFINISHED);
+        }
         Set<String> constants = new HashSet<>();
         was.fields.forEach(field -> constants.add(field.name));
         if (now.fields.stream().anyMatch(field -> (field.access & Opcodes.ACC_ENUM) != 0
