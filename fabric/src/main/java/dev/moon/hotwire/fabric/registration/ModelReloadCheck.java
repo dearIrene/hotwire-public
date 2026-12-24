@@ -12,13 +12,13 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.ConcurrentModificationException;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -110,14 +110,13 @@ public final class ModelReloadCheck {
         Set<String> wanted = Set.copyOf(mods);
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         seen.add(manager);
-        Map<Class<?>, @Nullable String> owners = new HashMap<>();
 
         for (Class<?> at = manager.getClass(); at != null && at != Object.class; at = at.getSuperclass()) {
             for (FieldSlots.Slot field : Fields.getDeclared(at)) {
                 int access = field.getModifiers();
                 if (!Modifier.isStatic(access) && !field.getType().isPrimitive()) {
-                    List<String> path = new ArrayList<>(List.of(at.getSimpleName() + "." + field.getName()));
-                    look(CollectionParts.read(field, manager), wanted, found, seen, owners, path, 1, DEPTH);
+                    List<Object> path = new ArrayList<>(List.of(field));
+                    look(CollectionParts.read(field, manager), wanted, found, seen, path, 1, DEPTH);
                 }
             }
         }
@@ -136,7 +135,7 @@ public final class ModelReloadCheck {
 
     public static Set<String> findFontOwners(Object fonts, Collection<String> mods) {
         Set<String> found = new HashSet<>();
-        look(fonts, Set.copyOf(mods), found, Collections.newSetFromMap(new IdentityHashMap<>()), new HashMap<>(),
+        look(fonts, Set.copyOf(mods), found, Collections.newSetFromMap(new IdentityHashMap<>()),
                 new ArrayList<>(), 0, FONT_DEPTH);
         return found;
     }
@@ -179,15 +178,15 @@ public final class ModelReloadCheck {
     }
 
     private static void look(@Nullable Object value, Set<String> mods, Set<String> found, Set<Object> seen,
-            Map<Class<?>, @Nullable String> owners, List<String> path, int depth, int most) {
+            List<Object> path, int depth, int most) {
         if (value == null || !seen.add(value) || found.containsAll(mods)) {
             return;
         }
-        String owner = owners.computeIfAbsent(value.getClass(), Owners::findModOf);
+        String owner = Owners.findModOf(value.getClass());
         if (owner != null && mods.contains(owner)) {
             if (found.add(owner)) {
                 LOGGER.info("[Hotwire] the game's models hold {}'s {} at {}", owner, value.getClass().getName(),
-                        String.join(" > ", path));
+                        describe(path));
             }
             return;
         }
@@ -195,8 +194,8 @@ public final class ModelReloadCheck {
             return;
         }
         if (value instanceof Map<?, ?> map) {
-            path.add(value.getClass().getSimpleName() + " values");
-            look(Wrappers.readValuesBut(map, ContentRemovals::isGone), mods, found, seen, owners, path, depth, most);
+            path.add(value.getClass());
+            look(Wrappers.readValuesBut(map, ContentRemovals::isGone), mods, found, seen, path, depth, most);
             path.removeLast();
             return;
         }
@@ -217,16 +216,16 @@ public final class ModelReloadCheck {
                     if (at++ >= limit) {
                         break;
                     }
-                    String of = owners.computeIfAbsent(item.getClass(), Owners::findModOf);
+                    String of = Owners.findModOf(item.getClass());
                     if (of != null && mods.contains(of)) {
                         if (found.add(of)) {
-                            LOGGER.info("[Hotwire] the game's models hold {}'s {} at {} > {}", of,
-                                    item.getClass().getName(), String.join(" > ", path),
-                                    value.getClass().getSimpleName() + "[" + (at - 1) + "]");
+                            LOGGER.info("[Hotwire] the game's models hold {}'s {} at {} > {}[{}]", of,
+                                    item.getClass().getName(), describe(path), value.getClass().getSimpleName(),
+                                    at - 1);
                         }
                     } else if (depth < most && !item.getClass().getName().startsWith("java.")) {
-                        path.add(value.getClass().getSimpleName() + "[" + (at - 1) + "]");
-                        look(item, mods, found, seen, owners, path, depth + 1, most);
+                        path.add(value.getClass());
+                        look(item, mods, found, seen, path, depth + 1, most);
                         path.removeLast();
                     }
                 }
@@ -245,11 +244,17 @@ public final class ModelReloadCheck {
                 if (field.isStatic() || field.getType().isPrimitive() || next > most) {
                     continue;
                 }
-                path.add(at.getSimpleName() + "." + field.getName());
-                look(CollectionParts.read(field, value), mods, found, seen, owners, path, next, most);
+                path.add(field);
+                look(CollectionParts.read(field, value), mods, found, seen, path, next, most);
                 path.removeLast();
             }
         }
+    }
+
+    private static String describe(List<Object> path) {
+        return path.stream().map(step -> step instanceof FieldSlots.Slot field
+                ? field.getDeclaringClass().getSimpleName() + "." + field.getName()
+                : ((Class<?>) step).getSimpleName()).collect(Collectors.joining(" > "));
     }
 
     private static boolean isWrapped(FieldSlots.Slot field, Object holder) {
