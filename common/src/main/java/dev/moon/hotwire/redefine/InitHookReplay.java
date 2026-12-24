@@ -355,6 +355,7 @@ public final class InitHookReplay {
             Set<String> statics = handler == null ? Set.of() : findStaticWrites(handler);
             if (handler != null && site.moment().equals("<init>")
                     && Type.getReturnType(handler.desc).getSort() != Type.VOID
+                    && !Type.getReturnType(handler.desc).getClassName().startsWith("java.time.")
                     && !ClassNodes.returnsArgument(handler)) {
                 builtWith.add(key);
             }
