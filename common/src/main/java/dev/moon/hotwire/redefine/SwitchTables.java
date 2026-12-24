@@ -32,6 +32,7 @@ final class SwitchTables {
                     System.arraycopy(now, 0, table, 0, Math.min(now.length, table.length));
                 }
             }
+            LOGGER.debug("[Hotwire] the switches of {} take the numbers of their new code", type.getName());
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] The switches of {} keep the numbers of their old code", type.getName(), e);
         }

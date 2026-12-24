@@ -185,10 +185,10 @@ public final class InitHookReplay {
             fresh.removeAll(findKeys(running, name, method -> true));
         }
         if (first != null && !fresh.isEmpty()) {
-            fresh.removeAll(findKeys(first, name, once));
+            fresh.removeAll(findKeys(first, name, method -> true));
         }
         if (previous != null && !fresh.isEmpty()) {
-            fresh.removeAll(findKeys(previous, name, once));
+            fresh.removeAll(findKeys(previous, name, method -> true));
         }
         fresh.removeIf(key -> RUN.contains(name + " " + key));
 
@@ -203,6 +203,14 @@ public final class InitHookReplay {
         }
         if (fresh.isEmpty() && elsewhere.isEmpty() && atSetup.isEmpty()) {
             return addStaticsOnly(mixed, original, running, previous);
+        }
+        if (!fresh.isEmpty()) {
+            LOGGER.info("[Hotwire] {} hooks of {} count as missed; of its hooks at those moments the mix has {}, the"
+                    + " running class {} ({} anywhere), the first {}, the last mix {}", fresh.size(), name,
+                    findKeys(mixed, name, once).size(), findKeys(running, name, once).size(),
+                    findKeys(running, name, method -> true).size(),
+                    first == null ? -1 : findKeys(first, name, once).size(),
+                    previous == null ? -1 : findKeys(previous, name, once).size());
         }
 
         Set<String> succeeding = new TreeSet<>();
