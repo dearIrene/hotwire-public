@@ -1,6 +1,8 @@
 package dev.moon.hotwire.add;
 
+import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.engine.LifecycleListeners;
+import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.SodiumSettingsPages;
 import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.update.LiveNames;
@@ -21,6 +23,11 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.MethodNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,7 +51,7 @@ public final class HostLists {
     private static final String LIBJF_CONFIG = "jfronny.libjf.config.api.v2.JfCustomConfig";
     private static final String LIBJF_NAMINGS = "jfronny.libjf.config.impl.io.Namings";
     private static final String ICEBERG_CONFIGS = "com.anthonyhilyard.iceberg.fabric.config.ConfigTracker";
-    private static final String PORT_CONFIGS = "net.neoforged.fml.config.ConfigTracker";
+    private static final String PORT_START = "fuzs.forgeconfigapiport.fabric.impl.handler.ServerLifecycleHandler";
     private static final String LIBJF_NAMING = "jfronny.libjf.config.api.v2.Naming$Custom";
     private static final String WALKSY = "main.walksy.lib.core.WalksyLib";
     private static final String WALKSY_API = "main.walksy.lib.api.WalksyLibApi";
@@ -223,19 +230,44 @@ public final class HostLists {
         }
     }
 
-    public static void openServerConfigs(@Nullable Path ofWorld) {
+    public static void openServerConfigs(@Nullable Object server) {
         if (!FabricLoader.getInstance().isModLoaded("forgeconfigapiport")) {
             return;
         }
         try {
-            int opened = openUnopened(LiveNames.findRunning(PORT_CONFIGS, HostLists.class.getClassLoader()),
-                    FabricLoader.getInstance().getConfigDir(), ofWorld);
+            Class<?> start = LiveNames.findRunning(PORT_START, HostLists.class.getClassLoader());
+            int opened = openUnopened(findTracker(start, Fields.findClassBytes(start)),
+                    FabricLoader.getInstance().getConfigDir(), server == null ? null : askConfigFolder(start, server));
             if (opened > 0) {
                 LOGGER.info("[Hotwire] {} configs registered since the world opened are opened", opened);
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] the configs registered since the world opened could not be opened", e);
         }
+    }
+
+    static Path askConfigFolder(Class<?> start, Object server) throws ReflectiveOperationException {
+        for (Method method : start.getDeclaredMethods()) {
+            if (method.getName().equals("getServerConfigPath") && method.getParameterCount() == 1) {
+                method.setAccessible(true);
+                return (Path) method.invoke(null, server);
+            }
+        }
+        throw new NoSuchMethodException(start.getName() + ".getServerConfigPath");
+    }
+
+    static Class<?> findTracker(Class<?> start, byte @Nullable [] bytes) throws ReflectiveOperationException {
+        if (bytes != null) {
+            for (MethodNode method : ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES).methods) {
+                for (AbstractInsnNode insn : method.instructions) {
+                    if (method.name.equals("onServerStarting") && insn.getOpcode() == Opcodes.GETSTATIC
+                            && ((FieldInsnNode) insn).name.equals("INSTANCE")) {
+                        return LiveNames.findBeside(((FieldInsnNode) insn).owner.replace('/', '.'), start);
+                    }
+                }
+            }
+        }
+        throw new NoSuchFieldException(start.getName() + ".onServerStarting reads no INSTANCE");
     }
 
     static int openUnopened(Class<?> tracker, Path configs, @Nullable Path ofWorld)
