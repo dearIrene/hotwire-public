@@ -21,7 +21,9 @@ public final class ExtensionFolder {
     private static final Pattern RELOCATED = Pattern.compile("^(.+/)mixinextras/(.*)$");
 
     private static final String MARK = "mixinextras/";
-    private static final byte[] MARK_BYTES = MARK.getBytes(StandardCharsets.UTF_8);
+
+    private static final Pattern NAMED = Pattern.compile("^((?:\\w+\\.)+)mixinextras\\.((?:\\w+\\.)*[A-Z][\\w$]*)$");
+    private static final byte[] MARK_BYTES = "mixinextras".getBytes(StandardCharsets.UTF_8);
 
     private final String game;
     private final Set<String> launched;
@@ -78,6 +80,12 @@ public final class ExtensionFolder {
                 }
                 names[0] = true;
                 return ExtensionFolder.this.game + found.group(2);
+            }
+
+            @Override
+            public Object mapValue(Object value) {
+                return value instanceof String text && NAMED.matcher(text).matches()
+                        ? this.map(text.replace('.', '/')).replace('/', '.') : super.mapValue(value);
             }
         };
         ClassWriter writer = new ClassWriter(0);

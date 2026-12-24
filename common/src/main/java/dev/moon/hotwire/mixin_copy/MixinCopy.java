@@ -21,10 +21,12 @@ import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.ServiceConfigurationError;
 import java.util.Set;
@@ -70,6 +72,8 @@ public final class MixinCopy implements AutoCloseable {
     private static final Pattern SKIPPED_MIXIN = Pattern.compile(
             "^Mixin \\S+ for mod \\S+ failed [^:\\s]+:(\\S+) from mod \\S+ -> (\\S+): ");
     private static final Set<String> SKIPPED = ConcurrentHashMap.newKeySet();
+
+    private static final Map<String, String> REFUSED = new ConcurrentHashMap<>();
 
     private static final Pattern REDIRECTED = Pattern.compile(
             "Skipping (\\S+:\\S+) from mod \\S+->.* already redirected by \\S+ from mod ([^\\s>]+)->");
@@ -306,7 +310,7 @@ public final class MixinCopy implements AutoCloseable {
         return known;
     }
 
-    static final int ENTRY_FORMAT = 3;
+    static final int ENTRY_FORMAT = 4;
 
     static boolean isEntryCode(String name) {
         return name.startsWith("dev/moon/hotwire/mixin_copy/") || name.startsWith("dev/moon/hotwire/cache/")
@@ -494,6 +498,7 @@ public final class MixinCopy implements AutoCloseable {
             }
             long loaded = System.nanoTime();
             REFUSED_CONFIG.remove();
+            configs.forEach(REFUSED::remove);
             Object[] answer = this.mixIn(copy, targets, whole, classes, resources, configs, stop);
             String refused = REFUSED_CONFIG.get();
             REFUSED_CONFIG.remove();
@@ -504,6 +509,7 @@ public final class MixinCopy implements AutoCloseable {
                 this.discard(copy);
                 copy = this.open();
                 reused = false;
+                configs.forEach(REFUSED::remove);
                 answer = this.mixIn(copy, targets, whole, classes, resources, configs, stop);
                 REFUSED_CONFIG.remove();
             }
@@ -704,7 +710,9 @@ public final class MixinCopy implements AutoCloseable {
 
     static void log(String level, String message) {
         if (message.startsWith(REFUSED_PREFIX)) {
-            REFUSED_CONFIG.set(message.substring(REFUSED_PREFIX.length()));
+            String refused = message.substring(REFUSED_PREFIX.length());
+            REFUSED_CONFIG.set(refused);
+            REFUSED.put(refused.substring(0, Math.max(0, refused.indexOf(':'))), refused);
         }
         Matcher skipped = SKIPPED_MIXIN.matcher(message);
         if (skipped.find()) {
@@ -729,6 +737,10 @@ public final class MixinCopy implements AutoCloseable {
             }
         }
         return null;
+    }
+
+    public static @Nullable String findRefused(Collection<String> configs) {
+        return configs.stream().map(REFUSED::get).filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     public static boolean isSkippedByMixin(String type, String mixin) {

@@ -276,7 +276,9 @@ public final class CachedMixes {
                 }
                 toSave.keySet().retainAll(made.classes().keySet());
                 toSave.keySet().retainAll(toMix);
-                if (!toSave.isEmpty()) {
+
+                boolean refused = InitHookRuns.isAdding() && MixinCopy.findRefused(configs) != null;
+                if (!refused && !toSave.isEmpty()) {
                     known.save(toSave, made, classes, stop.getAsBoolean());
                 }
             }

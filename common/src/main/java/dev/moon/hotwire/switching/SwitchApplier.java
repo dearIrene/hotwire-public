@@ -1,6 +1,7 @@
 package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.mixin_copy.ConfigTrim;
+import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.rebuild.TransformerChain;
 import dev.moon.hotwire.redefine.AddedOverrides;
 import dev.moon.hotwire.redefine.BatchRider;
@@ -1042,6 +1043,11 @@ public final class SwitchApplier {
                 decided.configs(),
                 decided.names(), mixedFor::contains);
         SwitchTimes.mark("mix");
+
+        String refused = InitHookRuns.isAdding() ? MixinCopy.findRefused(this.getConfigsOf(comingOn)) : null;
+        if (refused != null) {
+            throw new RebuildException("the " + what + " would go in without its patches: " + refused);
+        }
 
         Set<String> staying = new HashSet<>(on);
         staying.removeAll(replacing);
