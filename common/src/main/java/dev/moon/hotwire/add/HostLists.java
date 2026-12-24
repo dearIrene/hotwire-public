@@ -39,13 +39,13 @@ public final class HostLists {
     private static final String VOICE_PLUGIN = "de.maxhenkel.voicechat.api.VoicechatPlugin";
     private static final String VOICE_API = "de.maxhenkel.voicechat.api.VoicechatApi";
     private static final String VOICE_SERVER_API = "de.maxhenkel.voicechat.plugins.impl.VoicechatServerApiImpl";
-    private static final String LIBJF_REGISTERED = "dev.jfronny.libjf.config.impl.entrypoint.JfConfigSafe";
-    private static final String LIBJF_DSL = "dev.jfronny.libjf.config.api.v2.dsl.DSL";
-    private static final String LIBJF_CONFIG = "dev.jfronny.libjf.config.api.v2.JfCustomConfig";
-    private static final String LIBJF_NAMINGS = "dev.jfronny.libjf.config.impl.io.Namings";
+    private static final String LIBJF_REGISTERED = "jfronny.libjf.config.impl.entrypoint.JfConfigSafe";
+    private static final String LIBJF_DSL = "jfronny.libjf.config.api.v2.dsl.DSL";
+    private static final String LIBJF_CONFIG = "jfronny.libjf.config.api.v2.JfCustomConfig";
+    private static final String LIBJF_NAMINGS = "jfronny.libjf.config.impl.io.Namings";
     private static final String ICEBERG_CONFIGS = "com.anthonyhilyard.iceberg.fabric.config.ConfigTracker";
     private static final String PORT_CONFIGS = "net.neoforged.fml.config.ConfigTracker";
-    private static final String LIBJF_NAMING = "dev.jfronny.libjf.config.api.v2.Naming$Custom";
+    private static final String LIBJF_NAMING = "jfronny.libjf.config.api.v2.Naming$Custom";
     private static final String WALKSY = "main.walksy.lib.core.WalksyLib";
     private static final String WALKSY_API = "main.walksy.lib.api.WalksyLibApi";
     private static final String WALKSY_CONFIG = "main.walksy.lib.api.config.Config";
@@ -344,6 +344,14 @@ public final class HostLists {
         return field.get(holder);
     }
 
+    static Class<?> findLibJf(String name, ClassLoader game) throws ClassNotFoundException {
+        try {
+            return LiveNames.findRunning("dev." + name, game);
+        } catch (ClassNotFoundException e) {
+            return LiveNames.findRunning("io.gitlab." + name, game);
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static void addLibJfConfigs(ClassLoader game, String id) {
         if (!FabricLoader.getInstance().isModLoaded("libjf-config-core-v2")) {
@@ -351,10 +359,10 @@ public final class HostLists {
         }
         try {
             for (EntrypointContainer<Object> entry : findEntrypoints("libjf:config", id)) {
-                if (((Set<String>) LiveNames.findRunning(LIBJF_REGISTERED, game).getField("REGISTERED_MODS").get(null))
+                if (((Set<String>) findLibJf(LIBJF_REGISTERED, game).getField("REGISTERED_MODS").get(null))
                         .add(id)) {
-                    Class<?> dsl = LiveNames.findRunning(LIBJF_DSL, game);
-                    LiveNames.findRunning(LIBJF_CONFIG, game).getMethod("register", LiveNames.findRunning(LIBJF_DSL
+                    Class<?> dsl = findLibJf(LIBJF_DSL, game);
+                    findLibJf(LIBJF_CONFIG, game).getMethod("register", findLibJf(LIBJF_DSL
                             + "$Defaulted", game)).invoke(entry.getEntrypoint(), dsl.getMethod("create",
                             String.class).invoke(null, id));
                     LOGGER.info("[Hotwire] {}'s config is registered with LibJF", id);
@@ -362,8 +370,8 @@ public final class HostLists {
             }
             for (EntrypointContainer<Object> entry : findEntrypoints("libjf:config_naming", id)) {
                 Object naming = entry.getEntrypoint();
-                Object name = LiveNames.findRunning(LIBJF_NAMING, game).getMethod("getId").invoke(naming);
-                ((Map<Object, Object>) read(LiveNames.findRunning(LIBJF_NAMINGS, game), "NAMINGS")).put(name, naming);
+                Object name = findLibJf(LIBJF_NAMING, game).getMethod("getId").invoke(naming);
+                ((Map<Object, Object>) read(findLibJf(LIBJF_NAMINGS, game), "NAMINGS")).put(name, naming);
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] {}'s LibJF config could not be registered; it is there after a restart", id, e);
