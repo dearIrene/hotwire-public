@@ -22,7 +22,8 @@ public final class MixedNames {
     private static final Pattern UNIQUE = Pattern.compile("([mf]d)[0-9a-f]{6}\\$(.*)\\$[0-9a-f]+");
     private static final Pattern UNIQUE_AFTER = Pattern.compile("(.*_\\$md)\\$[0-9a-f]{6}\\$[0-9a-f]+");
 
-    private static final Pattern HANDLER = Pattern.compile("\\$(?!lambda)[a-z]{3}([0-9a-f]{3})\\$");
+    private static final Pattern HANDLER = Pattern.compile(
+            "\\$(?=" + MixinUid.PATTERN + ")[a-z]{3,4}?([0-9a-f]{3})\\$");
     private static final int UTF8 = 1;
 
     private final byte[] bytes;

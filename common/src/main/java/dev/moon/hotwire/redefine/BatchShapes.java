@@ -2,6 +2,7 @@ package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.classfile.MixinUid;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -43,7 +44,7 @@ final class BatchShapes {
     private static final Pattern MERGED = Pattern.compile("\\b(?:md|fd)[0-9a-f]{6}\\$");
 
     private static final Pattern SESSION = Pattern.compile("_\\$(md|fd)\\$[0-9a-f]{6}\\$[0-9a-f]+");
-    private static final Pattern HANDLER = Pattern.compile("\\$(?!lambda\\$)[a-z]{3}[0-9a-f]{3}\\$");
+    private static final Pattern HANDLER = Pattern.compile("\\$" + MixinUid.PATTERN + "\\$");
 
     private static final Pattern ARGS = Pattern.compile("Args\\$\\p{Nd}+");
     private static final Pattern COUNTED = Pattern.compile("(md#\\$[^\\s(;]*\\$(?:#|\\d+))\\$[0-9a-f]+");

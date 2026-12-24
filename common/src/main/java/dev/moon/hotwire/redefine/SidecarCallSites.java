@@ -161,10 +161,8 @@ final class SidecarCallSites {
 
     static @Nullable String stripNumber(String name) {
         int first = name.indexOf('$');
-        if (first <= 0 || !MixinUid.isAt(name, first + 1)) {
-            return null;
-        }
-        return name.substring(0, first + 1) + name.substring(first + 7);
+        int end = first <= 0 ? -1 : MixinUid.findEnd(name, first + 1);
+        return end < 0 ? null : name.substring(0, first + 1) + name.substring(end);
     }
 
     static boolean isCallback(MethodType type) {

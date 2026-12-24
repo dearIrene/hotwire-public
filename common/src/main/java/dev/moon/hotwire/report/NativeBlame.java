@@ -1,5 +1,6 @@
 package dev.moon.hotwire.report;
 
+import dev.moon.hotwire.classfile.MixinUid;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -22,7 +23,7 @@ public final class NativeBlame {
             "aticfx", "amdvlk", "amdxc", "vulkan-1", "libvulkan", "opengl32", "libgl", "libegl", "libgallium",
             "radeonsi", "iris_dri", "mesa", "moltenvk", "libmoltenvk");
 
-    private static final Pattern HANDLER = Pattern.compile("\\$(?!lambda)[a-z]{3}[0-9a-f]{3}\\$([a-z0-9_-]+)\\$");
+    private static final Pattern HANDLER = Pattern.compile("\\$" + MixinUid.PATTERN + "\\$([a-z0-9_-]+)\\$");
 
     public enum Part {
         HOTWIRE, UNKNOWN, NOT_HOTWIRE

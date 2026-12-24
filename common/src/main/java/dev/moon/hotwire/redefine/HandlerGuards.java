@@ -2,6 +2,7 @@ package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.classfile.MixinUid;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jar.ClassNameSet;
 import dev.moon.hotwire.report.Causes;
@@ -233,7 +234,7 @@ public final class HandlerGuards {
 
     public static boolean isHandlerName(String name) {
         int first = name.indexOf('$');
-        if (first < 0 || name.indexOf('$', first + 1) != first + 7) {
+        if (first < 0 || !MixinUid.isAt(name, first + 1)) {
             return false;
         }
         String kind = name.substring(0, first);

@@ -2,6 +2,7 @@ package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.classfile.MixinUid;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodHandles;
@@ -59,7 +60,7 @@ final class ChangedStatics {
     private static final Map<String, String> SLICES = new ConcurrentHashMap<>();
     private static final int SLICE_SAID = 300;
 
-    private static final Pattern MERGED = Pattern.compile("^[A-Za-z]+\\$(?!lambda\\$)[a-z]{3}[0-9a-f]{3}\\$");
+    private static final Pattern MERGED = Pattern.compile("^[A-Za-z]+\\$" + MixinUid.PATTERN + "\\$");
 
     private static final Set<String> PACKET_LISTS = Set.of("net/minecraft/network/protocol/game/GameProtocols",
             "net/minecraft/network/protocol/configuration/ConfigurationProtocols",

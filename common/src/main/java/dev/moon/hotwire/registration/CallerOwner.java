@@ -1,17 +1,15 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.classfile.MixinUid;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 public final class CallerOwner {
     public record Owner(String mod) {
     }
-
-    private static final Pattern MIXIN_UID = Pattern.compile("(?!lambda)[a-z]{3}[0-9a-f]{3}");
 
     private static final Set<String> ENTRYPOINTS = Set.of("onInitialize", "onInitializeClient",
             "onInitializeServer", "onPreLaunch");
@@ -95,7 +93,7 @@ public final class CallerOwner {
         int first = method.indexOf('$');
         int second = first < 0 ? -1 : method.indexOf('$', first + 1);
         int third = second < 0 ? -1 : method.indexOf('$', second + 1);
-        if (third <= second + 1 || !MIXIN_UID.matcher(method.substring(first + 1, second)).matches()) {
+        if (third <= second + 1 || !MixinUid.isAt(method, first + 1)) {
             return null;
         }
         return method.substring(second + 1, third);

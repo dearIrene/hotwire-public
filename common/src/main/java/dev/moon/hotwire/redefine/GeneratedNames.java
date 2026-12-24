@@ -1,6 +1,7 @@
 package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.classfile.MixinUid;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -30,7 +31,7 @@ import org.objectweb.asm.tree.MethodNode;
 
 final class GeneratedNames {
     private static final Pattern SESSION = Pattern.compile(
-            "\\$(?<=_\\$(?:md|fd)\\$)[0-9a-f]{6}(?=\\$)|\\$(?<!_\\$(?:md|fd)\\$)(?!lambda\\$)[a-z]{3}[0-9a-f]{3}\\$"
+            "\\$(?<=_\\$(?:md|fd)\\$)[0-9a-f]{6}(?=\\$)|\\$(?<!_\\$(?:md|fd)\\$)" + MixinUid.PATTERN + "\\$"
             + "|^(?:md|fd)[0-9a-f]{6}(?=\\$)|\\$(?<=mixinextras\\$(?:bridge|wrapped)\\$)\\d+");
 
     private static final String AFTER_COUNT = "(?:\\$site\\$\\w+)?$";
