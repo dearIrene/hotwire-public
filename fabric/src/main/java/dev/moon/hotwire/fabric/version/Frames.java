@@ -7,6 +7,7 @@ import com.mojang.renderpearl.api.GpuFormat;
 /*import com.mojang.blaze3d.GpuFormat;
 *///?}
 //? if >=26.2 {
+import com.mojang.blaze3d.pipeline.MainTarget;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -16,8 +17,10 @@ import dev.moon.hotwire.fabric.mixin.core.blaze3d.systems.CommandEncoderAccessor
 import dev.moon.hotwire.fabric.mixin.core.client.gui.render.GuiRendererAccessor;
 import dev.moon.hotwire.fabric.mixin.core.client.renderer.StagedVertexBufferAccessor;
 import java.util.Objects;
+import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.StagedVertexBuffer;
 import org.joml.Vector4f;
+import org.jspecify.annotations.Nullable;
 //?} else if >=26.1 {
 /*import com.mojang.blaze3d.systems.RenderSystem;
 import dev.moon.hotwire.fabric.mixin.core.blaze3d.opengl.GlCommandEncoderAccessor;
@@ -28,9 +31,40 @@ import org.lwjgl.opengl.GL11C;
 import dev.moon.hotwire.fabric.mixin.core.blaze3d.opengl.GlCommandEncoderAccessor;
 import org.lwjgl.opengl.GL11C;
 *///?}
+//? if >=1.21.6 && <26.2 {
+/*import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import dev.moon.hotwire.fabric.mixin.core.client.gui.render.GuiRendererAccessor;
+*///?}
 
 public final class Frames {
+    //? if >=26.2 {
+    private static @Nullable RenderTarget ownTarget;
+    private static boolean leftIn;
+    //?}
+
     private Frames() {
+    }
+
+    public static void noteTarget(Minecraft game) {
+        //? if >=26.2 {
+        RenderTarget now = game.gameRenderer.mainRenderTarget();
+        leftIn = !(now instanceof MainTarget);
+        if (!leftIn) {
+            ownTarget = now;
+        }
+        //?}
+    }
+
+    public static boolean putTargetBack(Minecraft game) {
+        //? if >=26.2 {
+        if (ownTarget == null || game.gameRenderer.mainRenderTarget() instanceof MainTarget) {
+            return false;
+        }
+        ((GuiRendererAccessor.Owner) game.gameRenderer).hotwire$setMainRenderTarget(ownTarget);
+        return leftIn;
+        //?} else {
+        /*return false;
+        *///?}
     }
 
     public static void endOnSurface(Minecraft game) {
@@ -79,9 +113,18 @@ public final class Frames {
     public static void resetStaged(Minecraft game) {
         //? if >=26.2 {
         resetStaged(game.gameRenderer.renderBuffers().stagedVertexBuffer());
-        resetStaged(((StagedVertexBufferAccessor.Gui) ((GuiRendererAccessor.Owner) game.gameRenderer)
-                .hotwire$getGuiRenderer()).hotwire$getVertexBuffer());
-        //?}
+        GuiRenderer gui = ((GuiRendererAccessor.Owner) game.gameRenderer).hotwire$getGuiRenderer();
+        resetStaged(((StagedVertexBufferAccessor.Gui) gui).hotwire$getVertexBuffer());
+        ((GuiRendererAccessor) gui).hotwire$getDraws().clear();
+        ((GuiRendererAccessor) gui).hotwire$getRenderState().reset();
+        //?} else if >=1.21.6 {
+        /*GuiRendererAccessor gui = (GuiRendererAccessor) ((GuiRendererAccessor.Owner) game.gameRenderer)
+                .hotwire$getGuiRenderer();
+        gui.hotwire$getDraws().clear();
+        gui.hotwire$getMeshes().clear();
+        gui.hotwire$getRenderState().reset();
+        empty(gui.hotwire$getMeshBytes());
+        *///?}
     }
 
     //? if >=26.2 {
@@ -90,8 +133,12 @@ public final class Frames {
         staged.endDraw();
         parts.hotwire$setLastVertexBuilder(null);
         parts.hotwire$setLastBuildingDraw(null);
-        ByteBufferBuilder bytes = parts.hotwire$getStagingBuffer();
+        empty(parts.hotwire$getStagingBuffer());
+    }
+    //?}
 
+    //? if >=1.21.6 {
+    private static void empty(ByteBufferBuilder bytes) {
         bytes.discard();
         ByteBufferBuilder.Result unbuilt = bytes.build();
         if (unbuilt != null) {

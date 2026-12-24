@@ -53,11 +53,17 @@ public final class FrameRecovery {
             return false;
         }
         Frames.endRenderPass();
+        boolean leftIn = Frames.putTargetBack(game);
+        if (leftIn) {
+            LOGGER.warn("[Hotwire] an earlier frame had left a mod's render target in place of the game's, whose own is"
+                    + " back", thrown);
+        }
         boolean closed = closeThrowingScreen(thrown);
 
         if (isHalfJoined(game)) {
             ENDING.compareAndSet(null, thrown);
-        } else if (!closeHalfMade(thrown) && !CrashGuard.handle(thrown, CrashPolicy.Site.FRAME) && !closed) {
+        } else if (!closeHalfMade(thrown) && !CrashGuard.handle(thrown, CrashPolicy.Site.FRAME) && !closed
+                && !leftIn) {
             return false;
         }
         //? if >=26.1
