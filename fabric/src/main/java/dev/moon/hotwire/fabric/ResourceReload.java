@@ -220,7 +220,7 @@ public final class ResourceReload {
                     } else {
                         boolean madeWithout = reloadAsked && !packsAlone;
                         long changed = System.nanoTime();
-                        reloadWhilePaused(game, renderersOnly, packsAlone, madeWithout);
+                        reloadWhilePaused(game, renderersOnly, packsAlone, madeWithout, false);
                         if (madeWithout) {
                             LeftAtlases.uploadAgain(changed);
                         }
@@ -330,7 +330,7 @@ public final class ResourceReload {
         }
         GameHold.onGameAndWait(() -> {
             GameParts.getOngoingReload().awaitBegun(game);
-            reloadWhilePaused(game, false, false, false);
+            reloadWhilePaused(game, false, false, false, false);
         });
     }
 
@@ -360,8 +360,9 @@ public final class ResourceReload {
         LOGGER.info("[Hotwire] {}; the game reloads its resources before its next frame", why);
         noteBroughtBy(adding, "a reload of its own");
 
-        reloadWhilePaused(game, false, false, ModShaderFiles.isAnyIn(adding)
-                && (listens.getAsBoolean() || !ShaderPrograms.compileWithAdded(game)));
+        boolean shaders = ModShaderFiles.isAnyIn(adding);
+        boolean compiled = shaders && !listens.getAsBoolean() && ShaderPrograms.compileWithAdded(game);
+        reloadWhilePaused(game, false, false, shaders && !compiled, compiled);
     }
 
     private static final int NOTED = 8;
@@ -477,7 +478,7 @@ public final class ResourceReload {
     @SuppressWarnings("FutureReturnValueIgnored")
 
     private static void reloadWhilePaused(Minecraft game, boolean renderersOnly, boolean packsAlone,
-            boolean madeWithout) {
+            boolean madeWithout, boolean compiled) {
         long began = System.nanoTime();
         if (!renderersOnly && !packsAlone) {
             waitingReload = null;
@@ -494,7 +495,7 @@ public final class ResourceReload {
         if (comingOn.isEmpty() && !madeWithout) {
             reloadedWhilePaused = true;
 
-            if (awaitingAssets.isEmpty()) {
+            if (awaitingAssets.isEmpty() && !compiled) {
                 ShaderPrograms.compileAgain(game);
             }
             if (leavingReload) {
