@@ -151,6 +151,9 @@ public final class HeapCensus {
                 out.put(row.group(2), Long.parseLong(row.group(1)));
             }
         });
+        if (!out.containsKey(String.class.getName())) {
+            throw new IllegalStateException("its table of objects is not one Hotwire can read");
+        }
         return out;
     }
 }
