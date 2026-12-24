@@ -3,6 +3,7 @@ package dev.moon.hotwire.redefine;
 import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.classfile.MixinUid;
+import dev.moon.hotwire.seam.Games;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodHandles;
@@ -62,14 +63,6 @@ final class ChangedStatics {
 
     private static final Pattern MERGED = Pattern.compile("^[A-Za-z]+\\$" + MixinUid.PATTERN + "\\$");
 
-    private static final Set<String> PACKET_LISTS = Set.of("net/minecraft/network/protocol/game/GameProtocols",
-            "net/minecraft/network/protocol/configuration/ConfigurationProtocols",
-            "net/minecraft/network/protocol/login/LoginProtocols",
-            "net/minecraft/network/protocol/status/StatusProtocols",
-            "net/minecraft/network/protocol/handshake/HandshakeProtocols",
-            "net/minecraft/class_9095", "net/minecraft/class_9157", "net/minecraft/class_9099",
-            "net/minecraft/class_9103", "net/minecraft/class_9097");
-
     private ChangedStatics() {
     }
 
@@ -121,7 +114,8 @@ final class ChangedStatics {
         if (!findSetupHandlerMods(now).equals(findSetupHandlerMods(running))) {
             addEmptied(now, recomputed);
         }
-        if (PACKET_LISTS.contains(now.name)) {
+
+        if (Games.isStarted() && Games.getNow().getTables().isPacketList(now.name)) {
             addPacketLists(now, running, recomputed);
         }
         return recomputed;

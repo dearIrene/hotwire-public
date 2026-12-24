@@ -57,15 +57,17 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.StateHolder;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.Type;
 import org.spongepowered.asm.mixin.transformer.ClassInfo;
 
 public final class GameSide implements Game {
     private static final StackWalker STACK = StackWalker.getInstance();
 
     private static final String RELOAD_TASKS = SimpleReloadInstance.class.getName();
-    private static final Set<Class<?>> NETWORK_TABLES = Set.of(HandshakeProtocols.class, StatusProtocols.class,
-            LoginProtocols.class, ConfigurationProtocols.class, GameProtocols.class, EntityDataSerializers.class);
+    private static final Set<Class<?>> PACKET_LISTS = Set.of(HandshakeProtocols.class, StatusProtocols.class,
+            LoginProtocols.class, ConfigurationProtocols.class, GameProtocols.class);
     private final GameReloads reloads = new GameReloads();
+
     @Override
     public int findBitsOf(Class<?> type) {
         int bits = 0;
@@ -96,7 +98,8 @@ public final class GameSide implements Game {
             bits |= NOT_ENTERED;
         }
         if (Packet.class.isAssignableFrom(type) || CustomPacketPayload.class.isAssignableFrom(type)
-                || NETWORK_TABLES.contains(type)) {
+                || PACKET_LISTS.contains(type)
+                || type == EntityDataSerializers.class) {
             bits |= NETWORK;
         }
         return bits;
@@ -172,6 +175,11 @@ public final class GameSide implements Game {
     }
 
     private static final GameTables TABLES = new GameTables() {
+        @Override
+        public boolean isPacketList(String className) {
+            return PACKET_LISTS.stream().anyMatch(type -> Type.getInternalName(type).equals(className));
+        }
+
         @Override
         public @Nullable Object findGameDefault(Object container, Object place) {
             Object color = GameColors.findDefault(container, place);

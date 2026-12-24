@@ -21,6 +21,10 @@ public interface GameTables {
         return false;
     }
 
+    default boolean isPacketList(String className) {
+        return false;
+    }
+
     default void redrawChunks(boolean anew) {
     }
 }
