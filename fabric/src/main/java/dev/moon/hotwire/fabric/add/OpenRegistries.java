@@ -24,6 +24,7 @@ public final class OpenRegistries implements AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger(OpenRegistries.class);
 
     private static final String REMAP_COPY = "fabric_prevEntries";
+    private static boolean copyMissed;
 
     private static int depth;
 
@@ -216,6 +217,11 @@ public final class OpenRegistries implements AutoCloseable {
                 LOGGER.warn("[Hotwire] Fabric's copy of {} could not be read: {}", nameOf(registry), e.toString());
                 return null;
             }
+        }
+        if (!copyMissed) {
+            copyMissed = true;
+            LOGGER.warn("[Hotwire] Fabric keeps its copy of a registry under a name this Hotwire does not know; what is"
+                    + " added on a server may lose its name as the player leaves");
         }
         return null;
     }

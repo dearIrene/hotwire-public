@@ -61,7 +61,7 @@ public final class EventShape {
 
     public static @Nullable String findFault() {
         if (find("ArrayBackedEvent") == null) {
-            return null;
+            return "Fabric API's events are not where this Hotwire looks for them";
         }
         boolean arrays = LISTENERS != null && REBUILD != null;
         return arrays || isCounted() ? null : "Fabric API's events are kept in a way this Hotwire does not know (its"

@@ -19,6 +19,7 @@ public final class WorldTintCaches {
     private static final Logger LOGGER = LoggerFactory.getLogger(WorldTintCaches.class);
     private static FieldSlots.@Nullable Slot caches;
     private static boolean looked;
+    private static boolean gone;
 
     private static WeakReference<@Nullable ClientLevel> ticked = new WeakReference<>(null);
     private static int counted;
@@ -26,8 +27,20 @@ public final class WorldTintCaches {
     private WorldTintCaches() {
     }
 
-    @SuppressWarnings("unchecked")
     public static void tick(Minecraft game) {
+        if (gone) {
+            return;
+        }
+        try {
+            follow(game);
+        } catch (LinkageError e) {
+            gone = true;
+            LOGGER.warn("[Hotwire] the open world's tint caches cannot follow this Fabric API's color resolvers", e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void follow(Minecraft game) {
         ClientLevel level = game.level;
         if (level == null) {
             return;

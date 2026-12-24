@@ -180,7 +180,7 @@ public final class EntityAttachments {
                     CollectionParts.leaveWhole(field.get(null));
                 }
             }
-        } catch (ReflectiveOperationException | RuntimeException e) {
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] Fabric's attachment types could not be read; an off may take a mod's own", e);
         }
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> giveBack(entity, mod -> !Tripwire.isWatched(mod),
