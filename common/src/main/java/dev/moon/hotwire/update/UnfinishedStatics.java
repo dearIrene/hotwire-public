@@ -40,13 +40,26 @@ final class UnfinishedStatics {
             }
         });
         for (MethodNode method : now.methods) {
-            if (!gained.isEmpty() && method.name.equals("<clinit>") && method.instructions.size() <= LONGEST) {
+            if (!gained.isEmpty() && method.name.equals("<clinit>")) {
+                if (method.instructions.size() > LONGEST) {
+                    return stores(method, now.name, gained);
+                }
                 try {
                     return new UnfinishedStatics(method, new Analyzer<>(new SourceInterpreter())
                             .analyze(now.name, method)).goesOnWithOne(now.name, gained);
                 } catch (AnalyzerException | RuntimeException e) {
-                    return false;
+                    return stores(method, now.name, gained);
                 }
+            }
+        }
+        return false;
+    }
+
+    private static boolean stores(MethodNode setup, String owner, Set<String> gained) {
+        for (AbstractInsnNode insn : setup.instructions) {
+            if (insn instanceof FieldInsnNode store && store.getOpcode() == Opcodes.PUTSTATIC
+                    && store.owner.equals(owner) && gained.contains(store.name + store.desc)) {
+                return true;
             }
         }
         return false;
