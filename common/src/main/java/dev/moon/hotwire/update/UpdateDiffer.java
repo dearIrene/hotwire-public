@@ -173,6 +173,7 @@ public final class UpdateDiffer {
                 ConstructorUses.classifyChanges(classes, running, incoming), incoming);
         List<String> startedElsewhere = new ArrayList<>(StaticReads.findStartedElsewhere(refined, incoming));
         startedElsewhere.addAll(StartFilled.find(refined, running, incoming, now));
+        startedElsewhere.addAll(StartFilled.findNamedLater(refined, running, incoming, now));
         return new JarDiff(was, now, refined, resources, OpenedAccess.find(running, incoming, refined),
                 ConstructorUses.findAbstractsGained(refined, running, incoming),
                 ConstructorUses.findChains(refined, running, incoming),
