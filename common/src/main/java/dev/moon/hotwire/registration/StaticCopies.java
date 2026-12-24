@@ -61,6 +61,26 @@ public final class StaticCopies {
                 (System.nanoTime() - began) / 1_000_000, (network - began) / 1_000_000, holders.left);
     }
 
+    public static void readAhead() {
+        Instrumentation reader = JvmAccess.findCurrent();
+        if (reader == null) {
+            return;
+        }
+        long began = System.nanoTime();
+        for (Class<?> type : LoadedClassList.of(reader)) {
+            if (hasStatics(type) && isWalked(type.getName())) {
+                Fields.getReferenceFields(type, true).forEach(FieldSlots.Slot::prepareHandle);
+            }
+        }
+        Fields.endPreload();
+        LOGGER.info("[Hotwire] copies: the classes' statics made readable before the hold in {} ms",
+                (System.nanoTime() - began) / 1_000_000);
+    }
+
+    private static boolean hasStatics(Class<?> type) {
+        return !type.isArray() && !type.isPrimitive() && !type.isHidden();
+    }
+
     static List<Runnable> swapUnder(Collection<Class<?>> holders, IdentityHashMap<Object, Object> replaced,
             StaticRecomputer.Writer writer) {
         List<Runnable> undo = new ArrayList<>();
@@ -132,7 +152,7 @@ public final class StaticCopies {
         int swapped = 0;
         int count = 0;
         for (Class<?> type : types) {
-            if (type.isArray() || type.isPrimitive() || type.isHidden() || !walked.test(type.getName())) {
+            if (!hasStatics(type) || !walked.test(type)) {
                 continue;
             }
             swapped += swaps.swapFields(type, null, step);

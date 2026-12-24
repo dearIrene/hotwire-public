@@ -33,6 +33,7 @@ public final class ReplacedStatics {
     }
 
     private static volatile KeptAsk findKept = (tables, mixed) -> Set.of();
+    private static volatile Runnable readAhead = () -> { };
 
     private static volatile Set<Field> kept = Set.of();
     private static final Set<Object> UNCOPIED = Collections.synchronizedSet(
@@ -71,24 +72,44 @@ public final class ReplacedStatics {
         findKept = by;
     }
 
+    public static void readAheadWith(Runnable by) {
+        readAhead = by;
+    }
+
+    public static void readAhead() {
+        readAhead.run();
+    }
+
     public static void findKept(Map<Class<?>, InitHookReplay.Due> hooked, Map<String, byte[]> mixed,
             Set<String> onAfter) {
-        Set<Field> tables = new HashSet<>();
-        hooked.forEach((type, due) -> {
+        Set<Field> due = new HashSet<>();
+
+        Set<Field> inPlace = new HashSet<>();
+        hooked.forEach((type, hooks) -> {
             for (Field field : type.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) && due.statics().containsKey(field.getName())) {
-                    tables.add(field);
+                if (Modifier.isStatic(field.getModifiers()) && hooks.statics().containsKey(field.getName())) {
+                    due.add(field);
                 }
             }
         });
         synchronized (ReplacedStatics.class) {
-            CHANGES.stream().filter(change -> change.state().isEmpty() && onAfter.containsAll(change.mods()))
-                    .forEach(change -> tables.add(change.field()));
+            CHANGES.stream().filter(change -> onAfter.containsAll(change.mods()))
+                    .forEach(change -> {
+                        due.add(change.field());
+                        inPlace.addAll(change.state().isEmpty() ? Set.of() : Set.of(change.field()));
+                    });
         }
-        tables.removeIf(field -> !KeptStatics.isTable(field.getType()));
-        if (tables.isEmpty()) {
-            return;
+        Set<Field> tables = new HashSet<>(due);
+        tables.removeIf(field -> !KeptStatics.isTable(field.getType()) || inPlace.contains(field));
+        if (!tables.isEmpty()) {
+            findKept(tables, mixed);
         }
+        if (!kept.containsAll(due)) {
+            readAhead();
+        }
+    }
+
+    private static void findKept(Set<Field> tables, Map<String, byte[]> mixed) {
         long began = System.nanoTime();
         Set<Field> found = findKept.find(tables, mixed);
         LOGGER.info("[Hotwire] of {} statics to be made again or put back, these are read where they are and have no"

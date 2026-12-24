@@ -167,7 +167,7 @@ public final class Fields {
         preloader.start();
     }
 
-    private static void endPreload() {
+    static void endPreload() {
         FieldFacts facts = fieldFacts;
         if (facts != null && notLoaded == null) {
             facts.endLook();

@@ -626,6 +626,9 @@ public final class SwitchApplier {
             this.rebuilder.copy().endReplacing();
         }
         Set<String> movedBefore = Linker.getMoved();
+        if (!LiveObjects.findHooked(prepared, type -> true).isEmpty()) {
+            ReplacedStatics.readAhead();
+        }
         try {
             this.applyWhilePaused(prepared, served, joined, Set.of(), true);
         } catch (RebuildException e) {
