@@ -78,10 +78,17 @@ public final class ClassSplit {
 
     private final List<FieldNode> runningFields;
 
+    private final @Nullable String superName;
+    private final Function<String, byte @Nullable []> classBytes;
+    private @Nullable Set<String> protectedStatics;
+
     private ClassSplit(String target, Set<String> addedFields, Function<String, Set<String>> addedElsewhere,
             Map<String, MethodNode> addedMethods, Set<String> declared, Set<String> stillFinal,
-            Set<String> writtenFinals, Set<String> writtenInPlace, List<FieldNode> runningFields) {
+            Set<String> writtenFinals, Set<String> writtenInPlace, List<FieldNode> runningFields,
+            @Nullable String superName, Function<String, byte @Nullable []> classBytes) {
         this.runningFields = runningFields;
+        this.superName = superName;
+        this.classBytes = classBytes;
         this.target = target;
         this.sidecar = target + "$hotwire";
         this.addedFields = addedFields;
@@ -263,7 +270,8 @@ public final class ClassSplit {
         Set<String> declared = new HashSet<>(runningFields);
         declared.addAll(runningMethods);
         ClassSplit split = new ClassSplit(running.name, addedFields, addedElsewhere, addedMethods, declared,
-                findStillFinal(running), written, routes.throughWriter(), running.fields);
+                findStillFinal(running), written, routes.throughWriter(), running.fields,
+                running.superName, classBytes);
 
         ClassNode out = new ClassNode();
         running.accept(out);
@@ -519,13 +527,21 @@ public final class ClassSplit {
     }
 
     private boolean fromElsewhere(String owner) {
-        return !owner.equals(this.target) && !getPackageOf(owner).equals(getPackageOf(this.target))
+        return !owner.equals(this.target)
+                && !InheritedMethods.getPackageOf(owner).equals(InheritedMethods.getPackageOf(this.target))
                 && !owner.startsWith("java/") && !owner.startsWith("[");
     }
 
-    private static String getPackageOf(String internalName) {
-        int slash = internalName.lastIndexOf('/');
-        return slash < 0 ? "" : internalName.substring(0, slash);
+    private boolean isProtectedStatic(String owner, String member) {
+        if (!this.isReachedAsInherited(owner, member)) {
+            return false;
+        }
+        Set<String> found = this.protectedStatics;
+        if (found == null) {
+            found = InheritedMethods.findProtectedStatics(this.target, this.superName, this.classBytes);
+            this.protectedStatics = found;
+        }
+        return found.contains(owner + "." + member);
     }
 
     String makeStaticDescriptor(MethodNode method) {
@@ -620,6 +636,14 @@ public final class ClassSplit {
                                 get ? "(" + owner + ")" + field.desc : "(" + owner + field.desc + ")V",
                                         ClassSplit.INHERITED,
                                 Type.getObjectType(field.owner), get ? Linker.GET_FIELD : Linker.PUT_FIELD));
+                    } else if (inSidecar
+                            && (field.getOpcode() == Opcodes.GETSTATIC || field.getOpcode() == Opcodes.PUTSTATIC)
+                            && !this.isBridged(field.owner, field.name, field.desc)
+                            && this.isProtectedStatic(field.owner, field.name + field.desc)) {
+                        boolean get = field.getOpcode() == Opcodes.GETSTATIC;
+                        method.instructions.set(field, new InvokeDynamicInsnNode(field.name,
+                                get ? "()" + field.desc : "(" + field.desc + ")V", ClassSplit.INHERITED,
+                                Type.getObjectType(field.owner), get ? Linker.GET_STATIC : Linker.PUT_STATIC));
                     }
                 }
                 case MethodInsnNode call -> {
@@ -630,6 +654,12 @@ public final class ClassSplit {
                         method.instructions.set(call, new InvokeDynamicInsnNode(call.name,
                                 "(L" + call.owner + ";" + call.desc.substring(1), ClassSplit.INHERITED,
                                 Type.getObjectType(call.owner), Linker.VIRTUAL));
+                    } else if (inSidecar && call.getOpcode() == Opcodes.INVOKESTATIC
+                            && !this.isBridged(call.owner, call.name, call.desc)
+                            && !this.addedMethods.containsKey(call.name + call.desc)
+                            && this.isProtectedStatic(call.owner, call.name + call.desc)) {
+                        method.instructions.set(call, new InvokeDynamicInsnNode(call.name, call.desc,
+                                ClassSplit.INHERITED, Type.getObjectType(call.owner), Linker.CALL_STATIC));
                     } else if (call.owner.equals(this.target)) {
                         this.rewriteCall(method, call, inSidecar);
                     } else if (inSidecar && call.getOpcode() == Opcodes.INVOKESPECIAL && !call.name.equals("<init>")) {

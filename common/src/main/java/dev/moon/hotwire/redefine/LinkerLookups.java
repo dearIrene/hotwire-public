@@ -121,6 +121,9 @@ final class LinkerLookups {
             case Linker.GET_FIELD -> lookup.findGetter(owner, name, type.returnType());
 
             case Linker.PUT_FIELD -> OpenedMembers.findSetter(lookup, owner, name, type.parameterType(1), false);
+            case Linker.GET_STATIC -> lookup.findStaticGetter(owner, name, type.returnType());
+            case Linker.PUT_STATIC -> lookup.findStaticSetter(owner, name, type.parameterType(0));
+            case Linker.CALL_STATIC -> lookup.findStatic(owner, name, type);
             default -> throw new IllegalArgumentException("kind " + kind);
         };
     }

@@ -38,6 +38,7 @@ public final class Linker {
     static final int PUT_STATIC = 3;
     static final int VIRTUAL = 4;
     static final int PUT_FINAL = 5;
+    static final int CALL_STATIC = 6;
 
     static final class Link {
         volatile MethodHandles.@Nullable Lookup sidecar;
