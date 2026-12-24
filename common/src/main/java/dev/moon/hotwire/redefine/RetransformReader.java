@@ -1,5 +1,6 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.classfile.RecordCounts;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.lang.instrument.UnmodifiableClassException;
@@ -40,11 +41,12 @@ final class RetransformReader {
                     ending.reached = true;
                     return new byte[4];
                 }
+                byte[] repaired = redefining.isRecord() ? RecordCounts.repair(bytes) : null;
                 if (name != null && byName.get(name) == redefining) {
-                    current.put(name, bytes.clone());
+                    current.put(name, repaired != null ? repaired : bytes.clone());
                     handed.add(name);
                 }
-                return null;
+                return repaired;
             }
         };
         instrumentation.addTransformer(capture, true);

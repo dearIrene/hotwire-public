@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.classfile.RecordCounts;
 import dev.moon.hotwire.concurrent.Pace;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.rebuild.ConstantPools;
@@ -90,7 +91,12 @@ final class FinalReaders {
         long found = System.nanoTime();
         readers.removeAll(refused);
         readers.removeIf(type -> isOf(type, leaving));
-        readBack(instrumentation, List.copyOf(readers), refused);
+        instrumentation.addTransformer(RecordCounts.TRANSFORMER, true);
+        try {
+            readBack(instrumentation, List.copyOf(readers), refused);
+        } finally {
+            instrumentation.removeTransformer(RecordCounts.TRANSFORMER);
+        }
         LOGGER.info("[Hotwire] {} classes reading {} statics made again were read anew in {} ms (found in {} ms)",
                 readers.size(), written.size(), (System.nanoTime() - began) / 1_000_000, (found - began) / 1_000_000);
     }
@@ -117,13 +123,8 @@ final class FinalReaders {
             }
             Class<?> reader = readers.get(0);
             refused.add(reader);
-
-            if (e instanceof ClassFormatError && reader.isRecord()) {
-                LOGGER.info("[Hotwire] the JVM cannot read {} back: {}", reader.getName(), e.toString());
-            } else {
-                LOGGER.warn("[Hotwire] {} keeps the old value of a static it reads compiled in: {}", reader.getName(),
-                        e.toString());
-            }
+            LOGGER.warn("[Hotwire] {} keeps the old value of a static it reads compiled in: {}", reader.getName(),
+                    e.toString());
         }
     }
 }
