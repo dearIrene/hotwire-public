@@ -30,17 +30,21 @@ final class GuardFlips {
     private final BiPredicate<String, String> mixedWith;
 
     private final Predicate<Class<?>> setupToRun;
+
+    private final BiPredicate<String, Set<String>> missedJoin;
     private final Set<String> flipped = ConcurrentHashMap.newKeySet();
 
     private Set<String> flippedBefore = Set.of();
 
     GuardFlips(Map<String, ModMixins> mods, SwitchApplier.Game game, Set<String> onAtLaunch,
-            BiPredicate<String, String> mixedWith, Predicate<Class<?>> setupToRun) {
+            BiPredicate<String, String> mixedWith, Predicate<Class<?>> setupToRun,
+            BiPredicate<String, Set<String>> missedJoin) {
         this.mods = mods;
         this.game = game;
         this.onAtLaunch = onAtLaunch;
         this.mixedWith = mixedWith;
         this.setupToRun = setupToRun;
+        this.missedJoin = missedJoin;
     }
 
     boolean isFlipped(String id) {
@@ -166,6 +170,8 @@ final class GuardFlips {
 
         UNDRESSED("objects a reload made without it"),
 
+        JOIN_MISSED("a world joined without it"),
+
         NOT_WRITTEN("not written as it loaded"),
         NOT_IN_IT("mixins not in it"),
 
@@ -194,6 +200,9 @@ final class GuardFlips {
         }
         if (onAfter.contains(id) && MissedDressings.isMissedBy(target, mixins.owns())) {
             return Why.UNDRESSED;
+        }
+        if (onAfter.contains(id) && this.missedJoin.test(target, mixins.owns())) {
+            return Why.JOIN_MISSED;
         }
         if (!HandlerGuards.isWritten(target)) {
             return Why.NOT_WRITTEN;

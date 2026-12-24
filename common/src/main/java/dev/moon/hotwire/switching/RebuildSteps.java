@@ -2,6 +2,7 @@ package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.MissedDressings;
+import dev.moon.hotwire.redefine.MissedJoins;
 import dev.moon.hotwire.redefine.OffWindowObjects;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.Tripwire;
@@ -66,6 +67,7 @@ final class RebuildSteps {
 
             prepared.pausedReloads().forEach(OffWindowObjects::forget);
             MissedDressings.forget(prepared.pausedReloads());
+            MissedJoins.forgetRun(rebuilt);
             LiveObjects.noteReloaded(prepared, rebuilder);
         };
         if (catchUpLater == null) {

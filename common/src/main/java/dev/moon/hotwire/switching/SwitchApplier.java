@@ -312,7 +312,7 @@ public final class SwitchApplier {
         this.carriedMixins = new CarriedMixins(this.mods, game);
         this.guardFlips = new GuardFlips(this.mods, game, this.onAtLaunch,
                 (target, mod) -> rebuilder.isMixedWith(target, mod, this.onAtLaunch.contains(mod)),
-                rebuilder::isSetupToRun);
+                rebuilder::isSetupToRun, rebuilder::hasMissedJoin);
         this.mods.forEach((id, mixins) -> mixins.configs()
                 .forEach(config -> this.ownerOfConfig.putIfAbsent(config, id)));
         this.onAtLaunch.addAll(onAtLaunch);

@@ -35,6 +35,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
@@ -980,6 +981,16 @@ public final class ClassRebuilder {
 
     public @Nullable Set<String> findLoadedWith(String internalName) {
         return this.loadedWith.get(internalName);
+    }
+
+    public boolean hasMissedJoin(String internalName, Set<String> owns) {
+        if (!MissedJoins.isAnyOff(internalName, owns)) {
+            return false;
+        }
+        return Stream.of(MissedJoins.find(internalName, this.findRunning(internalName)),
+                MissedJoins.find(internalName, this.mixedNow.get(internalName)))
+                .anyMatch(missed -> missed.values().stream()
+                        .anyMatch(mixin -> owns.contains(mixin.replace('.', '/'))));
     }
 
     public boolean isMixedWith(String internalName, String mod, boolean onAtLaunch) {

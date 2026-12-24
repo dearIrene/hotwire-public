@@ -16,10 +16,12 @@ public final class StartArguments {
 
     public static void save(String moment, Object... arguments) {
         BY_MOMENT.put(moment, arguments.clone());
+        MissedJoins.note(moment);
     }
 
     public static void forget(String moment) {
         BY_MOMENT.remove(moment);
+        MissedJoins.forget(moment);
     }
 
     public static void saveOf(Object made, String moment, Object... arguments) {

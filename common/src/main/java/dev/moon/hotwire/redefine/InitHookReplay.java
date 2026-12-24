@@ -194,10 +194,12 @@ public final class InitHookReplay {
 
         if (!joins.isEmpty()) {
             Set<String> again = findKeysIn(mixed, name, joins);
-            again.removeAll(findKeysIn(running, name, joins));
-            if (previous != null && !again.isEmpty()) {
-                again.removeAll(findKeysIn(previous, name, joins));
+            Set<String> had = findKeysIn(running, name, joins);
+            if (previous != null) {
+                had.addAll(findKeysIn(previous, name, joins));
             }
+            had.removeAll(MissedJoins.find(name, mixed).keySet());
+            again.removeAll(had);
             again.forEach(key -> JOINS.add(name + " " + key));
             fresh.addAll(again);
         }
@@ -463,7 +465,7 @@ public final class InitHookReplay {
         return read;
     }
 
-    private static String findMoment(String method) {
+    static String findMoment(String method) {
         int wrapped = method.indexOf("$mixinextras$wrapped$");
         return wrapped < 0 ? method : method.substring(0, wrapped);
     }
@@ -932,7 +934,7 @@ public final class InitHookReplay {
         return written;
     }
 
-    private static boolean isHandler(String descriptor) {
+    static boolean isHandler(String descriptor) {
         return descriptor.contains("L" + CALLBACK) && descriptor.endsWith(")V");
     }
 

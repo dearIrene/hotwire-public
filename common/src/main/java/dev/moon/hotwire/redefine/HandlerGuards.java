@@ -860,6 +860,12 @@ public final class HandlerGuards {
         return changed.size() + flags;
     }
 
+    static Set<String> getOff() {
+        synchronized (LOCK) {
+            return Set.copyOf(OFF);
+        }
+    }
+
     public static boolean isOff(String mixin) {
         synchronized (LOCK) {
             return OFF.contains(mixin);
