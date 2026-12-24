@@ -59,24 +59,25 @@ public final class CrashGuard {
             Set<String> ownCrashOff) {
     }
 
-    private static final Map<String, Long> AWAITING_ASSETS = new ConcurrentHashMap<>();
-    private static final long ASSETS_NANOS = TimeUnit.SECONDS.toNanos(60);
+    private static final Set<String> AWAITING_ASSETS = ConcurrentHashMap.newKeySet();
 
     private CrashGuard() {
     }
 
     public static void awaitAssets(Collection<String> mods) {
-        long now = System.nanoTime();
-        mods.forEach(mod -> AWAITING_ASSETS.put(mod, now));
+        AWAITING_ASSETS.addAll(mods);
     }
 
     public static void onAssetsIn(Collection<String> mods) {
-        AWAITING_ASSETS.keySet().removeAll(Set.copyOf(mods));
+        AWAITING_ASSETS.removeAll(Set.copyOf(mods));
+    }
+
+    public static void onWaitEnded(Collection<String> mods, Collection<String> now) {
+        onAssetsIn(mods.stream().filter(mod -> !now.contains(mod)).toList());
     }
 
     static boolean isAwaitingAssets(String mod) {
-        Long began = AWAITING_ASSETS.get(mod);
-        return began != null && System.nanoTime() - began < ASSETS_NANOS;
+        return AWAITING_ASSETS.contains(mod);
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")

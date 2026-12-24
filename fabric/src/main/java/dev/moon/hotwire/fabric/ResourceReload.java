@@ -799,8 +799,8 @@ public final class ResourceReload {
         Minecraft.getInstance().execute(() -> GameParts.getBackgroundReload().runAfterReload(() -> {
             if (awaitingAssets == ending) {
                 awaitingAssets = List.of();
-                CrashGuard.onAssetsIn(ending);
             }
+            CrashGuard.onWaitEnded(ending, awaitingAssets);
         }));
     }
 

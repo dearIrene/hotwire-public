@@ -1352,6 +1352,7 @@ public final class ModAdder {
                     }
                 }
             } catch (ExecutionException | TimeoutException | RuntimeException e) {
+                CrashGuard.onAssetsIn(ids);
                 Throwable cause = e instanceof ExecutionException && e.getCause() != null ? e.getCause() : e;
 
                 if (!(e instanceof ExecutionException) && !hold.pauseGame()) {
