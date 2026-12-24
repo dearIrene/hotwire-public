@@ -29,6 +29,8 @@ import org.objectweb.asm.tree.MethodNode;
 final class StartOnlyKeys {
     private static final Set<String> GIVEN = Set.of("modmenu", "voicechat", "libjf:config", "libjf:config_naming",
             "sodium:config_api_user", "mm:early_risers");
+
+    private static final Set<String> TOOLS = Set.of("fabric-datagen", "fabric-gametest", "fabric-client-gametest");
     private static final Set<String> START_KINDS = Set.of("main", "client", "server", "preLaunch");
     private static final Set<String> START_METHODS = Set.of("onInitialize", "onInitializeClient",
             "onInitializeServer", "onPreLaunch");
@@ -36,6 +38,11 @@ final class StartOnlyKeys {
     private static final String KIWI = "kiwi";
 
     private StartOnlyKeys() {
+    }
+
+    static boolean mayBeStartedBy(Set<String> keys) {
+        return keys.stream().anyMatch(key -> !START_KINDS.contains(key) && !GIVEN.contains(key)
+                && !TOOLS.contains(key));
     }
 
     static @Nullable String findHost(List<ModManifest> manifests, Set<String> adding, Set<String> starts) {

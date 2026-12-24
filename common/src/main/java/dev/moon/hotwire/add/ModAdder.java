@@ -768,7 +768,7 @@ public final class ModAdder {
                 LOGGER.info("[Hotwire] {} starts through {}: it goes in at the next start", manifest.id(), served);
                 return part;
             }
-            if (keys.isEmpty() || keys.stream().anyMatch(STARTS::contains)) {
+            if (keys.stream().anyMatch(STARTS::contains) || !StartOnlyKeys.mayBeStartedBy(keys)) {
                 continue;
             }
             boolean hostComes = parts.values().stream().anyMatch(other -> !other.equals(part)
