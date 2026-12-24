@@ -7,6 +7,7 @@ import java.util.Queue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.resources.ReloadInstance;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -30,6 +31,19 @@ public final class BackgroundReload {
 
     public boolean isBusy() {
         return this.running != null || this.due != null;
+    }
+
+    public boolean mayMakeHere() {
+        ReloadRun now = this.running;
+        if (now == null && this.due == null) {
+            return false;
+        }
+        Minecraft game = Minecraft.getInstance();
+        if (game.isSameThread()) {
+            return now == null || OngoingReload.hasOpenStep(now.reload());
+        }
+        MinecraftServer server = game.getSingleplayerServer();
+        return now != null && (server == null || !server.isSameThread());
     }
 
     public boolean dropAllButItsTasks(Queue<Runnable> queue) {

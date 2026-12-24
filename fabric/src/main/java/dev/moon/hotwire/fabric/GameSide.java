@@ -465,7 +465,7 @@ public final class GameSide implements Game {
 
     @Override
     public boolean isReloadMaking() {
-        return (GameParts.getBackgroundReload().isBusy() || ModViews.findLoadingOverlay() != null)
+        return (GameParts.getBackgroundReload().mayMakeHere() || ModViews.findLoadingOverlay() != null)
                 && STACK.walk(frames -> frames.anyMatch(frame -> frame.getClassName().startsWith(RELOAD_TASKS)));
     }
 
