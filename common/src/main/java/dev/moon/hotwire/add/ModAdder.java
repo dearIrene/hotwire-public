@@ -1120,9 +1120,14 @@ public final class ModAdder {
     public Result add(List<Path> jarPaths, Function<String, String> nameOf, Set<String> leaving,
             Function<Set<String>, @Nullable String> beforeOn) {
         InitHookRuns.setSaidBefore(true);
+        this.turnedOn = List.of();
         try {
             long began = System.nanoTime();
             Result result = this.addJars(jarPaths, nameOf, leaving, beforeOn);
+            if (!(result instanceof Result.Added) && !this.turnedOn.isEmpty()) {
+                LOGGER.info("[Hotwire] {} came on for an add that did not go in, and goes off again", this.turnedOn);
+                this.engine.takeOut(this.turnedOn);
+            }
 
             Telemetry.did("add", result instanceof Result.Added added ? added.ids() : List.of(),
                     result.getClass().getSimpleName(), (System.nanoTime() - began) / 1_000_000);
@@ -1135,6 +1140,8 @@ public final class ModAdder {
             this.forgetReads();
         }
     }
+
+    private List<String> turnedOn = List.of();
 
     private Result addJars(List<Path> jarPaths, Function<String, String> nameOf, Set<String> leaving,
             Function<Set<String>, @Nullable String> beforeOn) {
@@ -1174,9 +1181,13 @@ public final class ModAdder {
         List<String> needed = coming.order().stream().filter(this.engine.getSwitcher().getOff()::contains).toList();
         if (!needed.isEmpty()) {
             ModSwitcher.Result on = this.engine.turnOnNeeded(needed);
+            if (on instanceof ModSwitcher.Result.Failed failed) {
+                return new Result.Failed(PlayerMessages.describe(on, nameOf), failed.cause());
+            }
             if (PlayerMessages.isBad(on)) {
                 return new Result.Refused(PlayerMessages.describe(on, nameOf));
             }
+            this.turnedOn = needed;
         }
         AddUndo undo = new AddUndo();
         parts.values().forEach(part -> ArrivingClasses.add(part.path()));
