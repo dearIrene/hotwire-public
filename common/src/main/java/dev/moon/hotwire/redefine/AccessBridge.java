@@ -415,7 +415,7 @@ public final class AccessBridge {
                 if (insn instanceof InvokeDynamicInsnNode site && names(site, openings)) {
                     Type returned = Type.getReturnType(site.desc);
                     site.desc = erase(site.desc, openings);
-                    LambdaSites.describe(site, openings::mentions);
+                    LambdaSites.describe(site, returned, openings::mentions);
                     for (int i = 0; i < site.bsmArgs.length; i++) {
                         site.bsmArgs[i] = eraseArgument(site.bsmArgs[i], node, openings, bodies, fields);
                     }

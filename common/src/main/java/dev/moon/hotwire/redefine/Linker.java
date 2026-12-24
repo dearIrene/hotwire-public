@@ -785,6 +785,10 @@ public final class Linker {
         return Lambdas.findBody(type);
     }
 
+    public static @Nullable Class<?> findSpunMaker(Class<?> type) {
+        return Lambdas.findMaker(type);
+    }
+
     static boolean standsForInstanceMethod(Class<?> sidecar, String nameAndDescriptor) {
         return INSTANCE_METHODS.getOrDefault(sidecar, Set.of()).contains(nameAndDescriptor);
     }

@@ -31,7 +31,29 @@ public final class Lambdas {
 
     private static final Map<Class<?>, Body> BODIES = Collections.synchronizedMap(new WeakHashMap<>());
 
+    private static final Map<Class<?>, WeakReference<Class<?>>> MAKERS = Collections.synchronizedMap(
+            new WeakHashMap<>());
+
     private Lambdas() {
+    }
+
+    static @Nullable Class<?> findMaker(Class<?> spun) {
+        WeakReference<Class<?>> maker = MAKERS.get(spun);
+        return maker == null ? null : maker.get();
+    }
+
+    static CallSite spinOpened(MethodHandles.Lookup side, String method, MethodType factory, MethodType erased,
+            MethodHandle body, String described, String opened) throws ReflectiveOperationException {
+        Class<?> face = Class.forName(opened.replace('/', '.'), false, side.lookupClass().getClassLoader());
+        MethodType loose = factory.changeReturnType(face);
+        for (int i = 0; i < loose.parameterCount(); i++) {
+            if (!loose.parameterType(i).isPrimitive()) {
+                loose = loose.changeParameterType(i, Object.class);
+            }
+        }
+        CallSite made = spin(side, MethodHandles.privateLookupIn(face, MethodHandles.lookup()), method, loose, erased,
+                body, described);
+        return new ConstantCallSite(made.getTarget().asType(factory));
     }
 
     static @Nullable Method findBody(Class<?> spun) {
@@ -54,8 +76,14 @@ public final class Lambdas {
 
     static CallSite spin(MethodHandles.Lookup side, String method, MethodType factory, MethodType erased,
             MethodHandle body, String described) throws ReflectiveOperationException {
+        return spin(side, side, method, factory, erased, body, described);
+    }
+
+    private static CallSite spin(MethodHandles.Lookup side, MethodHandles.Lookup beside, String method,
+            MethodType factory, MethodType erased, MethodHandle body, String described)
+            throws ReflectiveOperationException {
         Class<?> face = factory.returnType();
-        String name = side.lookupClass().getPackageName().replace('.', '/') + "/Lambda$hotwire";
+        String name = beside.lookupClass().getPackageName().replace('.', '/') + "/Lambda$hotwire";
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         writer.visit(Opcodes.V17, Opcodes.ACC_FINAL | Opcodes.ACC_SYNTHETIC, name, null, "java/lang/Object",
                 new String[] {Type.getInternalName(face)});
@@ -112,8 +140,11 @@ public final class Lambdas {
         call.visitEnd();
         writer.visitEnd();
 
-        MethodHandles.Lookup made = side.defineHiddenClassWithClassData(writer.toByteArray(), DuckCalls.loosen(body),
-                true);
+        MethodHandles.Lookup made = beside.defineHiddenClassWithClassData(writer.toByteArray(),
+                DuckCalls.loosen(body), true);
+        if (!beside.equals(side)) {
+            MAKERS.put(made.lookupClass(), new WeakReference<>(side.lookupClass()));
+        }
         try {
             Method called = side.revealDirect(body).reflectAs(Method.class, side);
             BODIES.put(made.lookupClass(), new Body(new WeakReference<>(called.getDeclaringClass()),

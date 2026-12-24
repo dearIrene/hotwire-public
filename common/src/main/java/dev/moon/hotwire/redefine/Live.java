@@ -91,6 +91,12 @@ public final class Live {
         return LambdaSites.linkDescribed(caller, name, factory, erased, body, instantiated, described);
     }
 
+    public static CallSite linkOpened(MethodHandles.Lookup caller, String name, MethodType factory, MethodType erased,
+            MethodHandle body, MethodType instantiated, String described, String opened)
+            throws LambdaConversionException {
+        return LambdaSites.linkOpened(caller, name, factory, erased, body, instantiated, described, opened);
+    }
+
     public static CallSite linkMoved(MethodHandles.Lookup caller, String name, MethodType type, String owner,
             String method, String descriptor, int isStatic) throws ReflectiveOperationException {
         return Linker.bootstrapMoved(caller, name, type, owner, method, descriptor, isStatic);

@@ -444,6 +444,7 @@ public final class WidenerUses {
                 }
                 case InvokeDynamicInsnNode site -> {
                     if (site.bsm.getOwner().equals("java/lang/invoke/LambdaMetafactory")
+                            && !site.bsm.getName().equals("metafactory")
                             && Type.getReturnType(site.desc).getSort() == Type.OBJECT
                             && openings.classes.contains(Type.getReturnType(site.desc).getInternalName())) {
                         uses.add(new Use(node.name, method.name, Kind.LAMBDA_INTERFACE,
@@ -484,7 +485,7 @@ public final class WidenerUses {
                 || tag == Opcodes.H_INVOKEINTERFACE || tag == Opcodes.H_NEWINVOKESPECIAL;
         boolean opened = openings.classes.contains(handle.getOwner()) || openings.mentions(handle.getDesc())
                 || openings.opens(handle.getOwner(), handle.getName(), handle.getDesc());
-        return method && opened && !openings.mentions(Type.getReturnType(site.desc).getDescriptor());
+        return method && opened;
     }
 
     private static boolean isUncarried(Handle handle, ClassNode node, Openings openings,

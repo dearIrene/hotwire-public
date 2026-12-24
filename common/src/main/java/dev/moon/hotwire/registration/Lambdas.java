@@ -43,6 +43,11 @@ public final class Lambdas {
     }
 
     private @Nullable String tell(Class<?> type) {
+        Class<?> maker = type.isHidden() ? Linker.findSpunMaker(type) : null;
+        String made = maker == null ? null : Owners.findModOf(maker);
+        if (made != null) {
+            return made;
+        }
         Method spun = type.isHidden() ? Linker.findSpunBody(type) : null;
         if (spun != null) {
             return MergedMembers.findMergedMod(spun);
