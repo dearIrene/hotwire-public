@@ -33,6 +33,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -75,6 +76,8 @@ public final class Tripwire {
 
         final AtomicLong runs = new AtomicLong();
         volatile boolean tellNextRun;
+
+        final AtomicLong looked = new AtomicLong();
 
         volatile int ons;
 
@@ -242,9 +245,51 @@ public final class Tripwire {
         return at != null && at[0] == watch.ons;
     }
 
+    private static final ThreadLocal<Set<String>> RUNNING = ThreadLocal.withInitial(HashSet::new);
+    private static final long LOOKED_FREE_NANOS = 20_000_000L;
+
+    private static boolean isPartOfARun(String mod, ModWatch watch) {
+        Set<String> running = RUNNING.get();
+        long began = System.nanoTime();
+        if (!running.contains(mod)
+                || (watch.looked.get() - LOOKED_FREE_NANOS) * JUDGED_SHARE > began - watch.since) {
+            return false;
+        }
+        if (WALKER.walk(frames -> isAskedByAnother(mod, frames))) {
+            return true;
+        }
+        running.remove(mod);
+        watch.looked.addAndGet(System.nanoTime() - began);
+        return false;
+    }
+
+    private static boolean isAskedByAnother(String mod, Stream<StackWalker.StackFrame> frames) {
+        int mine = 0;
+        for (StackWalker.StackFrame frame : (Iterable<StackWalker.StackFrame>) frames::iterator) {
+            Class<?> type = frame.getDeclaringClass();
+            if (isLinker(type) || isJdk(type)) {
+                continue;
+            }
+            String of = owner.apply(type);
+            Class<?> host = type.isHidden() ? type.getNestHost() : type;
+            if (mod.equals(of) || mod.equals(TripwireSites.findModOfClass(Type.getInternalName(host)))) {
+                mine++;
+            } else if (!HOTWIRE.equals(of) && (of != null || !isLoaderLayer(type))) {
+                return mine > 1 && of != null && !game.contains(of) && !isHolding(of)
+                        && !getLibrariesOf(mod).contains(of);
+            }
+        }
+        return false;
+    }
+
     private static boolean hitOnce(String mod, boolean runs) {
         ModWatch watch = MODS.get(mod);
         if (watch == null || isAsked(mod, watch) || watch.stopping.get() > 0) {
+            return false;
+        }
+        if (runs) {
+            RUNNING.get().add(mod);
+        } else if (isPartOfARun(mod, watch)) {
             return false;
         }
         CountDownLatch gate = watch.gate;
@@ -1023,6 +1068,7 @@ public final class Tripwire {
             watch.first = null;
             watch.ran.set(false);
             watch.runs.set(0);
+            watch.looked.set(0);
             watch.tellNextRun = false;
             watch.firstLoad = null;
             watch.loaders.clear();
