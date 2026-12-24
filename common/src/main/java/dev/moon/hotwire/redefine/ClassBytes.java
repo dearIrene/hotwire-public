@@ -85,9 +85,13 @@ public final class ClassBytes {
     }
 
     public static boolean mentions(byte[] bytes, byte[] wanted) {
+        return find(bytes, wanted, 0) >= 0;
+    }
+
+    public static int find(byte[] bytes, byte[] wanted, int from) {
         int last = wanted.length - 1;
         if (last < 0) {
-            return true;
+            return from;
         }
         int[] step = STEPS.get();
         if (step == null) {
@@ -98,15 +102,15 @@ public final class ClassBytes {
         for (int in = 0; in < last; in++) {
             step[wanted[in] & 0xFF] = last - in;
         }
-        for (int at = 0; at + last < bytes.length; at += step[bytes[at + last] & 0xFF]) {
+        for (int at = from; at + last < bytes.length; at += step[bytes[at + last] & 0xFF]) {
             int in = last;
             while (in >= 0 && bytes[at + in] == wanted[in]) {
                 in--;
             }
             if (in < 0) {
-                return true;
+                return at;
             }
         }
-        return false;
+        return -1;
     }
 }

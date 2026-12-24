@@ -654,7 +654,7 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
             LOGGER.error("[Hotwire] the updates that wait could not be tried as copies", e);
         } finally {
             HeapCensus.setInBatch(false);
-            this.adder.forgetReadsAhead();
+            this.adder.forgetReads();
         }
         long now = results.stream().filter(ModUpdater.Result.Updated.class::isInstance).count();
         long later = results.stream().filter(ModUpdater.Result.Queued.class::isInstance).count();

@@ -7,14 +7,12 @@ import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.ContentScan;
 import dev.moon.hotwire.jar.JarLookup;
+import dev.moon.hotwire.jar.JarView;
 import dev.moon.hotwire.jar.ModJar;
 import dev.moon.hotwire.jar.ModJarException;
-import dev.moon.hotwire.jar.ModJarReader;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jar.WidenerUses;
 import dev.moon.hotwire.jar.WorldData;
-import dev.moon.hotwire.jar.ZipBudget;
-import dev.moon.hotwire.jar.ZipBytes;
 import dev.moon.hotwire.mixin_copy.ConfigTrim;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.plan.SwitchPlan;
@@ -184,12 +182,10 @@ public final class ModAdder {
         List<Path> findNeeded(List<Path> users, Map<String, List<Path>> carried);
     }
 
-    private final Map<Path, ModJar> readsAhead = new ConcurrentHashMap<>();
+    private record Read(String stamp, JarView jar) {
+    }
 
-    private final Map<Path, String> readStamps = new ConcurrentHashMap<>();
-
-    private final Map<Path, ContentScan.Classes> scans = new ConcurrentHashMap<>();
-    private final Map<Path, ContentScan.Classes> ownScans = new ConcurrentHashMap<>();
+    private final Map<Path, Read> reads = new ConcurrentHashMap<>();
 
     private final Set<Path> unread = ConcurrentHashMap.newKeySet();
 
@@ -199,7 +195,6 @@ public final class ModAdder {
 
     private final Map<String, List<Path>> setAside = new ConcurrentHashMap<>();
     private @Nullable CarriedLibraries carriedLibraries;
-    private boolean savingReads;
 
     private static final int MOST_NESTED_NAMED = 3;
     private static final Logger LOGGER = LoggerFactory.getLogger(ModAdder.class);
@@ -230,7 +225,7 @@ public final class ModAdder {
     public ModAdder(Engine engine, AddGame game) {
         this.engine = engine;
         this.game = game;
-        this.addWideners = new AddWideners(engine);
+        this.addWideners = new AddWideners(engine, this::readUses);
     }
 
     public void setCarriedLibraries(CarriedLibraries libraries) {
@@ -322,16 +317,11 @@ public final class ModAdder {
     AddPreview preview(Path jarPath, List<Path> with) {
         StageTimes times = new StageTimes();
         AddPreview preview = null;
-        this.forgetReadsAhead();
-        this.savingReads = true;
+        this.forgetReads();
         try {
             preview = this.preview(jarPath, with, times);
             return preview;
         } finally {
-            this.savingReads = false;
-
-            this.stampReads();
-
             LOGGER.info("[Hotwire] the dry run of {} took {}{}", jarPath.getFileName(), times,
                     preview == null || preview.mode() == AddMode.NOW ? ""
                             : "; " + preview.mode() + ": " + String.join(" ", preview.lines()));
@@ -456,27 +446,37 @@ public final class ModAdder {
     }
 
     private ContentScan.Classes scan(Path jarPath) {
-        return this.scans.computeIfAbsent(jarPath, path -> {
-            try {
-                return ContentScan.readClasses(path, new ZipBudget());
-            } catch (IOException e) {
-                this.unread.add(path);
-                LOGGER.warn("[Hotwire] the classes of {} could not be read for what they hook and make", path, e);
-                return new ContentScan.Classes(Map.of(), Set.of());
-            }
-        });
+        return this.readClasses(jarPath, true);
     }
 
     private ContentScan.Classes scanOwn(Path jarPath) {
-        return this.ownScans.computeIfAbsent(jarPath, path -> {
-            try {
-                return ContentScan.readOwnClasses(path, new ZipBudget());
-            } catch (IOException e) {
-                this.unread.add(path);
-                LOGGER.warn("[Hotwire] the classes of {} could not be read for what they hook", path, e);
-                return new ContentScan.Classes(Map.of(), Set.of());
+        return this.readClasses(jarPath, false);
+    }
+
+    private ContentScan.Classes readClasses(Path jarPath, boolean inside) {
+        JarView jar = this.open(jarPath);
+        try {
+            return inside ? jar.getClasses() : jar.getOwnClasses();
+        } catch (IOException e) {
+            if (this.unread.add(jarPath)) {
+                LOGGER.warn("[Hotwire] the classes of {} could not be read for what they hook and make", jarPath, e);
             }
-        });
+            return new ContentScan.Classes(Map.of(), Set.of());
+        }
+    }
+
+    private JarUseReader.@Nullable JarClasses readUses(Path jarPath) {
+        ContentScan.Classes own = this.scanOwn(jarPath);
+        return this.unread.contains(jarPath) ? null : new JarUseReader.JarClasses(own.bytes(), jarPath);
+    }
+
+    private JarView open(Path jarPath) {
+        return this.reads.computeIfAbsent(jarPath, path -> new Read(stampOf(path), new JarView(path))).jar();
+    }
+
+    private void onWritten(JarView jar, Path written) {
+        jar.onWritten(written);
+        this.reads.putIfAbsent(written, new Read(stampOf(written), jar));
     }
 
     private String describeBecause(String asked, Path jar, String key) {
@@ -721,13 +721,7 @@ public final class ModAdder {
         Map<String, Part> parts = new LinkedHashMap<>();
         Set<String> off = new HashSet<>(this.engine.getSwitcher().getOff());
         off.addAll(leaving);
-        AddDecision decision;
-        this.savingReads = true;
-        try {
-            decision = this.decideForAdd(jarPaths, parts, off, nameOf);
-        } finally {
-            this.savingReads = false;
-        }
+        AddDecision decision = this.decide(jarPaths, parts, off, nameOf);
         Result refused = this.refuse(decision, parts);
         return Optional.ofNullable(refused == null ? null
                 : refused instanceof Result.Refused plain ? plain.reason() : String.valueOf(refused));
@@ -876,17 +870,6 @@ public final class ModAdder {
                 && !this.engine.isDeleted(manifest.id());
     }
 
-    private AddDecision decideForAdd(List<Path> jarPaths, Map<String, Part> parts, Set<String> off,
-            Function<String, String> nameOf) {
-        try {
-            return this.decide(jarPaths, parts, off, nameOf);
-        } finally {
-            if (!this.savingReads) {
-                this.forgetScans();
-            }
-        }
-    }
-
     private AddDecision decide(List<Path> jarPaths, Map<String, Part> parts, Set<String> off,
             Function<String, String> nameOf) {
         this.dropChanged();
@@ -899,7 +882,7 @@ public final class ModAdder {
             });
         }
         for (Path jarPath : jarPaths) {
-            Optional<String> plain = AddFirstLook.findRefusal(jarPath);
+            Optional<String> plain = AddFirstLook.findRefusal(jarPath, this.open(jarPath));
             if (plain.isPresent()) {
                 return new AddDecision.Refused(plain.get());
             }
@@ -1149,7 +1132,7 @@ public final class ModAdder {
             ArrivingClasses.clear();
             InitHookRuns.setSaidBefore(false);
 
-            this.forgetReadsAhead();
+            this.forgetReads();
         }
     }
 
@@ -1159,7 +1142,7 @@ public final class ModAdder {
         Map<String, Part> parts = new LinkedHashMap<>();
         Set<String> offThen = new HashSet<>(this.engine.getSwitcher().getOff());
         offThen.addAll(leaving);
-        AddDecision decision = this.decideForAdd(jarPaths, parts, offThen, nameOf);
+        AddDecision decision = this.decide(jarPaths, parts, offThen, nameOf);
         if (!(decision instanceof AddDecision.Ready ready)) {
             return Objects.requireNonNull(this.refuse(decision, parts));
         }
@@ -1168,7 +1151,9 @@ public final class ModAdder {
 
         for (Map.Entry<String, Part> one : parts.entrySet()) {
             Part part = one.getValue();
-            one.setValue(new Part(this.findRunCopy(part.path()), part.jar()));
+            Path copy = this.findRunCopy(part.path());
+            this.onWritten(this.open(part.path()), copy);
+            one.setValue(new Part(copy, part.jar()));
         }
         this.engine.showAddStep(1);
         CarriedLibraries asked = this.carriedLibraries;
@@ -1513,39 +1498,18 @@ public final class ModAdder {
         }
     }
 
-    public void forgetReadsAhead() {
-        this.readsAhead.clear();
-        this.readStamps.clear();
-        this.addWideners.forgetAll();
-        this.forgetScans();
-    }
-
-    private void forgetScans() {
-        this.scans.clear();
-        this.ownScans.clear();
+    public void forgetReads() {
+        this.reads.clear();
         this.unread.clear();
         this.contents.clear();
     }
 
-    private void stampReads() {
-        Set<Path> read = new HashSet<>(this.readsAhead.keySet());
-        read.addAll(this.scans.keySet());
-        read.addAll(this.ownScans.keySet());
-        read.addAll(this.contents.keySet());
-        for (Path path : read) {
-            this.readStamps.put(path, stampOf(path));
-        }
-    }
-
-    private void dropChanged() {
-        this.readStamps.forEach((path, stamp) -> {
-            if (!stampOf(path).equals(stamp)) {
-                this.readStamps.remove(path);
-                this.readsAhead.remove(path);
-                this.scans.remove(path);
-                this.ownScans.remove(path);
+    void dropChanged() {
+        this.reads.forEach((path, read) -> {
+            if (!stampOf(path).equals(read.stamp())) {
+                this.reads.remove(path);
+                this.unread.remove(path);
                 this.contents.remove(path);
-                this.addWideners.forget(path);
             }
         });
     }
@@ -1560,15 +1524,7 @@ public final class ModAdder {
     }
 
     public ModJar readJar(Path path) throws ModJarException {
-        ModJar known = this.readsAhead.get(path);
-        if (known != null) {
-            return known;
-        }
-        ModJar read = ModJarReader.read(path);
-        if (this.savingReads) {
-            this.readsAhead.put(path, read);
-        }
-        return read;
+        return this.open(path).getJar(String.valueOf(path.getFileName()));
     }
 
     private Optional<String> findRefusalTogether(List<Path> jarPaths, Map<String, Part> parts) {
@@ -1595,35 +1551,41 @@ public final class ModAdder {
 
     private void collect(Path path, Map<String, Part> into, List<Path> asked) throws ModJarException, IOException {
         ModJar jar = this.readJar(path);
+        JarView read = this.open(path);
         List<String> nestedPaths = new ArrayList<>(jar.manifest().nestedJars());
-        try (ZipFile zip = new ZipFile(path.toFile())) {
-            zip.stream().map(ZipEntry::getName)
-                    .filter(name -> name.endsWith(".jar") && !name.contains("/") && !nestedPaths.contains(name))
-                    .forEach(nestedPaths::add);
-            for (String nestedPath : nestedPaths) {
-                ZipEntry entry = zip.getEntry(nestedPath);
-                if (entry == null) {
+        read.getNames().stream()
+                .filter(name -> name.endsWith(".jar") && !name.contains("/") && !nestedPaths.contains(name))
+                .forEach(nestedPaths::add);
+        for (String nestedPath : nestedPaths) {
+            JarView nested = read.getInside(nestedPath);
+            Path written = nested == null ? null : nested.getFile();
+
+            if (written == null || !this.reads.containsKey(written)) {
+                byte[] bytes = read.read(nestedPath);
+                if (bytes == null) {
                     continue;
                 }
-                String name = Path.of(nestedPath).getFileName().toString();
-                Path written = this.engine.getAddedJarsFolder().resolve(name);
-                Files.createDirectories(written.getParent());
-                byte[] bytes;
-                try (InputStream in = zip.getInputStream(entry)) {
-                    bytes = ZipBytes.readEntry(in);
+                written = this.writeNested(Path.of(nestedPath).getFileName().toString(), bytes);
+                if (nested != null) {
+                    this.onWritten(nested, written);
                 }
-
-                for (int number = 2; Files.exists(written) && !Arrays.equals(Files.readAllBytes(written), bytes);
-                        number++) {
-                    written = written.resolveSibling(number + "-" + name);
-                }
-                if (!Files.exists(written)) {
-                    Files.write(written, bytes);
-                }
-                this.collectWritten(written, into, asked);
             }
+            this.collectWritten(written, into, asked);
         }
         into.put(jar.manifest().id(), new Part(path, jar));
+    }
+
+    private Path writeNested(String name, byte[] bytes) throws IOException {
+        Path written = this.engine.getAddedJarsFolder().resolve(name);
+        Files.createDirectories(written.getParent());
+
+        for (int number = 2; Files.exists(written) && !Arrays.equals(Files.readAllBytes(written), bytes); number++) {
+            written = written.resolveSibling(number + "-" + name);
+        }
+        if (!Files.exists(written)) {
+            Files.write(written, bytes);
+        }
+        return written;
     }
 
     static boolean isToCollect(ModManifest nested, @Nullable Part held, List<Path> asked) {

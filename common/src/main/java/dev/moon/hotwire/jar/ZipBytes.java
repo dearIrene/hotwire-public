@@ -188,6 +188,11 @@ public final class ZipBytes {
         return this.entries.keySet();
     }
 
+    long getSize(String name) {
+        Entry entry = this.entries.get(name);
+        return entry == null ? -1 : entry.size();
+    }
+
     public byte @Nullable [] read(String name) throws IOException {
         return this.read(name, new ZipBudget());
     }

@@ -78,6 +78,15 @@ public final class ModJarReader {
         }
     }
 
+    static JarScans.Scan read(JarView jar, String name, int depth, ZipBudget budget, Scratch scratch)
+            throws ModJarException {
+        try {
+            return build(name, depth, jar.getNames(), jar, budget, scratch);
+        } catch (IOException | RuntimeException e) {
+            throw new ModJarException(Reason.UNREADABLE, name, "it could not be read as a jar", e);
+        }
+    }
+
     private static JarScans.Scan readNested(byte[] jar, String name, int depth, ZipBudget budget, Scratch scratch)
             throws ModJarException {
         if (depth > MAX_DEPTH) {
@@ -156,7 +165,8 @@ public final class ModJarReader {
         List<String> notMods = new ArrayList<>();
         for (Map.Entry<String, byte[]> nested : declared.entrySet()) {
             try {
-                mods.add(readNested(nested.getValue(), name + "!/" + nested.getKey(), depth + 1, budget, scratch));
+                mods.add(entries.scanInside(nested.getKey(), nested.getValue(), name + "!/" + nested.getKey(),
+                        depth + 1, budget, scratch));
             } catch (ModJarException e) {
                 if (e.getReason() != Reason.NOT_A_MOD) {
                     throw e;
@@ -261,6 +271,11 @@ public final class ModJarReader {
 
         default byte @Nullable [] readPassing(String entry) throws IOException {
             return this.read(entry);
+        }
+
+        default JarScans.Scan scanInside(String path, byte[] bytes, String name, int depth, ZipBudget budget,
+                Scratch scratch) throws ModJarException {
+            return readNested(bytes, name, depth, budget, scratch);
         }
     }
 }

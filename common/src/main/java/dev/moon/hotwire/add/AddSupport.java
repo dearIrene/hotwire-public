@@ -362,9 +362,10 @@ public final class AddSupport implements ModAdder.Engine {
         this.reports.onBegun(Report.Operation.ADD, names);
 
         Map<Path, ModJar> reads = new LinkedHashMap<>();
+        this.adder.dropChanged();
         for (Path jar : jars) {
             try {
-                reads.put(jar, ModJarReader.read(jar));
+                reads.put(jar, this.adder.readJar(jar));
             } catch (ModJarException e) {
                 LOGGER.info("[Hotwire] {} could not be read before its add: {}", jar.getFileName(), e.toString());
             }

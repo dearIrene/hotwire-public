@@ -4,15 +4,16 @@ import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.JarKind;
 import dev.moon.hotwire.jar.JarLookup;
+import dev.moon.hotwire.jar.JarView;
 import dev.moon.hotwire.jar.ModManifest;
+import dev.moon.hotwire.redefine.ClassBytes;
 import dev.moon.hotwire.ui.Lang;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -23,8 +24,6 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.Version;
@@ -34,12 +33,18 @@ import org.jspecify.annotations.Nullable;
 
 public final class AddFirstLook {
     private static final Pattern VERSION = Pattern.compile("\\d+\\.\\d+(?:\\.\\d+)?");
+    private static final byte[] GAME = "net/minecraft/".getBytes(StandardCharsets.ISO_8859_1);
+    private static final byte[] INTERMEDIARY = "class_".getBytes(StandardCharsets.ISO_8859_1);
     private static final Pattern GAME_CLASS = Pattern.compile("net/minecraft/(?:(class_\\d+)|[a-z_]+/[A-Za-z_$/]*)");
 
     private AddFirstLook() {
     }
 
     public static Optional<String> findRefusal(Path file) {
+        return findRefusal(file, new JarView(file));
+    }
+
+    static Optional<String> findRefusal(Path file, JarView jar) {
         String name = String.valueOf(file.getFileName()).replaceFirst("(?i)\\.(jar|zip)$", "");
         JarKind kind = JarKind.of(file);
         @Nullable String other = switch (kind) {
@@ -62,7 +67,7 @@ public final class AddFirstLook {
         }
         Optional<String> refused = findForThisGame(manifest);
         if (refused.isEmpty()) {
-            refused = findOtherNames(file, manifest);
+            refused = findOtherNames(jar, manifest);
         }
         int running = Runtime.version().feature();
         int needed = refused.isPresent() ? 0 : NewerJava.find(file, manifest, running);
@@ -70,12 +75,18 @@ public final class AddFirstLook {
                 : refused;
     }
 
-    static Optional<String> findOtherNames(Path file, ModManifest manifest) {
+    private static Optional<String> findOtherNames(JarView jar, ModManifest manifest) {
         boolean intermediary = "intermediary".equals(
                 FabricLoader.getInstance().getMappingResolver().getCurrentRuntimeNamespace());
 
         ClassLoader game = AddFirstLook.class.getClassLoader();
-        Names names = readNames(file, name -> intermediary && game.getResource(name + ".class") != null);
+        Names names;
+        try {
+            names = readNames(jar.getOwnClasses().bytes().values(),
+                    name -> intermediary && game.getResource(name + ".class") != null);
+        } catch (IOException e) {
+            return Optional.empty();
+        }
         if (intermediary && names == Names.OWN) {
             return Optional.of(Lang.get("hotwire.add.other_names", manifest.name(), "26.1 or newer"));
         }
@@ -91,41 +102,42 @@ public final class AddFirstLook {
         BOTH_OR_NONE
     }
 
-    static Names readNames(Path file, Predicate<String> isHere) {
+    static Names readNames(Collection<byte[]> classes, Predicate<String> isHere) {
         Map<String, Boolean> here = new HashMap<>();
-        boolean own = false;
-        boolean intermediary = false;
-        try (ZipFile zip = new ZipFile(file.toFile())) {
-            for (ZipEntry entry : Collections.list(zip.entries())) {
-                if (own && intermediary) {
-                    break;
-                }
-                if (!entry.getName().endsWith(".class")) {
+        Names found = Names.BOTH_OR_NONE;
+        for (byte[] bytes : classes) {
+            for (int at = ClassBytes.find(bytes, GAME, 0); at >= 0; at = ClassBytes.find(bytes, GAME, at + 1)) {
+                Names one = isIntermediary(bytes, at + GAME.length) ? Names.INTERMEDIARY : Names.OWN;
+
+                if (one == found || (one == Names.OWN && !isOwnName(bytes, at, here, isHere))) {
                     continue;
                 }
-                String text;
-                try (InputStream in = zip.getInputStream(entry)) {
-                    text = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+                if (found != Names.BOTH_OR_NONE) {
+                    return Names.BOTH_OR_NONE;
                 }
-                Matcher found = GAME_CLASS.matcher(text);
-                while (!(own && intermediary) && found.find()) {
-                    if (found.group(1) != null) {
-                        intermediary = true;
-                    } else if (!found.group().startsWith("net/minecraft/client/main/")
-                            && !found.group().startsWith("net/minecraft/server/Main")
-                            && !found.group().startsWith("net/minecraft/bundler/")
-                            && !here.computeIfAbsent(found.group().replaceFirst("[$].*", ""), isHere::test)) {
-                        own = true;
-                    }
-                }
+                found = one;
             }
-        } catch (IOException e) {
-            return Names.BOTH_OR_NONE;
         }
-        if (own == intermediary) {
-            return Names.BOTH_OR_NONE;
+        return found;
+    }
+
+    private static boolean isIntermediary(byte[] bytes, int at) {
+        int digit = at + INTERMEDIARY.length;
+        return digit < bytes.length && bytes[digit] >= '0' && bytes[digit] <= '9'
+                && Arrays.equals(bytes, at, digit, INTERMEDIARY, 0, INTERMEDIARY.length);
+    }
+
+    private static boolean isOwnName(byte[] bytes, int at, Map<String, Boolean> here, Predicate<String> isHere) {
+        int end = at + GAME.length;
+        while (end < bytes.length && (Character.isLetter(bytes[end]) || bytes[end] == '_' || bytes[end] == '$'
+                || bytes[end] == '/')) {
+            end++;
         }
-        return own ? Names.OWN : Names.INTERMEDIARY;
+        Matcher name = GAME_CLASS.matcher(new String(bytes, at, end - at, StandardCharsets.ISO_8859_1));
+        return name.lookingAt() && !name.group().startsWith("net/minecraft/client/main/")
+                && !name.group().startsWith("net/minecraft/server/Main")
+                && !name.group().startsWith("net/minecraft/bundler/")
+                && !here.computeIfAbsent(name.group().replaceFirst("[$].*", ""), isHere::test);
     }
 
     private static Optional<String> findForThisGame(ModManifest manifest) {

@@ -3,10 +3,8 @@ package dev.moon.hotwire.jar;
 import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.ClassNodes;
 import dev.moon.hotwire.classfile.GameNames;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -24,8 +22,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
@@ -802,61 +798,38 @@ public final class ContentScan {
     }
 
     public static Classes readClasses(Path jar) throws IOException {
-        return readClasses(jar, new ZipBudget());
-    }
-
-    public static Classes readClasses(Path jar, ZipBudget budget) throws IOException {
-        return readClasses(jar, 0, budget);
+        return new JarView(jar).getClasses();
     }
 
     public static Classes readOwnClasses(Path jar) throws IOException {
-        return readOwnClasses(jar, new ZipBudget());
+        return new JarView(jar).getOwnClasses();
     }
 
-    public static Classes readOwnClasses(Path jar, ZipBudget budget) throws IOException {
-        return readClasses(jar, ModJarReader.MAX_DEPTH, budget);
-    }
-
-    private static Classes readClasses(Path jar, int depth, ZipBudget budget) throws IOException {
-        Map<String, byte[]> classes = new HashMap<>();
+    static Classes readClasses(JarView jar, boolean inside) throws IOException {
+        Map<String, byte[]> classes = new LinkedHashMap<>();
         Set<String> entrypoints = new HashSet<>();
-        collect(Files.readAllBytes(jar), classes, entrypoints, depth, budget);
+        collect(jar, inside, classes, entrypoints);
         return new Classes(classes, entrypoints);
     }
 
-    private static void collect(byte[] jar, Map<String, byte[]> into, Set<String> entrypoints, int depth,
-            ZipBudget budget) throws IOException {
-        ZipBytes zip;
-        try {
-            zip = new ZipBytes(jar);
-        } catch (ZipBytes.Zip64Exception tooLarge) {
-            collectStream(new ZipInputStream(new ByteArrayInputStream(jar)), into, entrypoints, depth, budget);
-            return;
-        }
-        for (String name : List.copyOf(zip.getNames())) {
-            if (isRead(name, depth)) {
-                take(name, zip.read(name, budget), into, entrypoints, depth, budget);
+    private static void collect(JarView jar, boolean inside, Map<String, byte[]> into, Set<String> entrypoints)
+            throws IOException {
+        for (String name : jar.getNames()) {
+            if (name.endsWith(".jar")) {
+                JarView one = inside ? jar.getInside(name) : null;
+                if (one != null) {
+                    collect(one, true, into, entrypoints);
+                } else if (inside) {
+                    jar.read(name);
+                }
+            } else if (name.endsWith(".class") ? !name.startsWith("META-INF/") : name.equals("fabric.mod.json")
+                    || (name.startsWith("META-INF/services/") && !name.endsWith("/"))) {
+                take(name, jar.read(name), into, entrypoints);
             }
         }
     }
 
-    private static void collectStream(ZipInputStream zip, Map<String, byte[]> into, Set<String> entrypoints,
-            int depth, ZipBudget budget) throws IOException {
-        for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
-            if (isRead(entry.getName(), depth)) {
-                take(entry.getName(), budget.read(zip, entry.getSize()), into, entrypoints, depth, budget);
-            }
-        }
-    }
-
-    private static boolean isRead(String name, int depth) {
-        return (name.endsWith(".class") && !name.startsWith("META-INF/")) || name.equals("fabric.mod.json")
-                || (name.startsWith("META-INF/services/") && !name.endsWith("/"))
-                || (name.endsWith(".jar") && depth < ModJarReader.MAX_DEPTH);
-    }
-
-    private static void take(String name, byte @Nullable [] bytes, Map<String, byte[]> into, Set<String> entrypoints,
-            int depth, ZipBudget budget) throws IOException {
+    private static void take(String name, byte @Nullable [] bytes, Map<String, byte[]> into, Set<String> entrypoints) {
         if (bytes == null) {
             return;
         }
@@ -864,7 +837,7 @@ public final class ContentScan {
             into.putIfAbsent(name.substring(0, name.length() - ".class".length()), bytes);
         } else if (name.equals("fabric.mod.json")) {
             addEntrypoints(bytes, entrypoints);
-        } else if (name.startsWith("META-INF/services/")) {
+        } else {
             for (String line : new String(bytes, StandardCharsets.UTF_8).lines().toList()) {
                 int comment = line.indexOf('#');
                 String provider = (comment < 0 ? line : line.substring(0, comment)).strip();
@@ -872,8 +845,6 @@ public final class ContentScan {
                     entrypoints.add(provider.replace('.', '/'));
                 }
             }
-        } else {
-            collect(bytes, into, entrypoints, depth + 1, budget);
         }
     }
 

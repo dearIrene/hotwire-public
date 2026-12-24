@@ -9,7 +9,6 @@ import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -25,29 +24,17 @@ public final class JarUseReader {
     private JarUseReader() {
     }
 
-    public record JarClasses(Map<String, byte[]> classes, String texts) {
+    public record JarClasses(Map<String, byte[]> classes, Path jar) {
     }
 
-    public static @Nullable JarClasses readJar(@Nullable Path path) {
-        if (path == null) {
-            return null;
-        }
+    private static @Nullable String readTexts(Path jar) {
         try {
-            Map<String, byte[]> classes = new LinkedHashMap<>();
             StringBuilder texts = new StringBuilder();
-
-            Map<String, byte[]> read = UpdateDiffer.readEntries(path,
-                    entry -> entry.endsWith(".class") || entry.endsWith(".json"));
-            read.forEach((entry, bytes) -> {
-                if (entry.endsWith(".class")) {
-                    classes.put(entry.substring(0, entry.length() - ".class".length()), bytes);
-                } else if (entry.endsWith(".json")) {
-                    texts.append(new String(bytes, StandardCharsets.UTF_8)).append('\n');
-                }
-            });
-            return new JarClasses(classes, texts.toString());
+            UpdateDiffer.readEntries(jar, entry -> entry.endsWith(".json")).values()
+                    .forEach(bytes -> texts.append(new String(bytes, StandardCharsets.UTF_8)).append('\n'));
+            return texts.toString();
         } catch (ModJarException e) {
-            LOGGER.warn("[Hotwire] {} could not be read for its widener's uses", path, e);
+            LOGGER.warn("[Hotwire] {} could not be read for its widener's uses", jar, e);
             return null;
         }
     }
@@ -85,7 +72,11 @@ public final class JarUseReader {
         if (jar == null || !packagePrivateParent || (game.getModifiers(use.owner()) & Opcodes.ACC_FINAL) != 0) {
             return false;
         }
-        String blocker = Relocations.findBlocker(use.inClass(), jar.classes(), jar.texts());
+        String texts = readTexts(jar.jar());
+        if (texts == null) {
+            return false;
+        }
+        String blocker = Relocations.findBlocker(use.inClass(), jar.classes(), texts);
         if (blocker != null && logged) {
             LOGGER.info("[Hotwire] {} cannot move beside {}: {}", use.inClass(), use.owner(), blocker);
         }

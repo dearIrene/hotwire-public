@@ -20,7 +20,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
@@ -34,33 +34,15 @@ final class AddWideners {
     private final Set<Class<?>> accessible = Collections.synchronizedSet(
             Collections.newSetFromMap(new WeakHashMap<>()));
 
-    private final Map<Path, JarUseReader.JarClasses> reads = new ConcurrentHashMap<>();
+    private final Function<Path, JarUseReader.@Nullable JarClasses> reads;
 
-    AddWideners(ModAdder.Engine engine) {
+    AddWideners(ModAdder.Engine engine, Function<Path, JarUseReader.@Nullable JarClasses> reads) {
         this.engine = engine;
+        this.reads = reads;
     }
 
     private JarUseReader.@Nullable JarClasses readJar(@Nullable Path path) {
-        if (path == null) {
-            return null;
-        }
-        JarUseReader.JarClasses known = this.reads.get(path);
-        if (known != null) {
-            return known;
-        }
-        JarUseReader.JarClasses read = JarUseReader.readJar(path);
-        if (read != null) {
-            this.reads.put(path, read);
-        }
-        return read;
-    }
-
-    void forget(Path path) {
-        this.reads.remove(path);
-    }
-
-    void forgetAll() {
-        this.reads.clear();
+        return path == null ? null : this.reads.apply(path);
     }
 
     private void openAccessor(Class<?> type) {
@@ -116,7 +98,7 @@ final class AddWideners {
                 under.put(name, bytes);
             }
         });
-        return under.isEmpty() ? List.of() : JarUseReader.findUsesOf(new JarUseReader.JarClasses(under, jar.texts()),
+        return under.isEmpty() ? List.of() : JarUseReader.findUsesOf(new JarUseReader.JarClasses(under, jar.jar()),
                 List.copyOf(beside.values()), this.engine);
     }
 
