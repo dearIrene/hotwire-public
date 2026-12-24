@@ -7,9 +7,16 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
 import net.minecraft.client.renderer.ShaderManager;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.profiling.InactiveProfiler;
@@ -20,18 +27,26 @@ import org.slf4j.LoggerFactory;
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
-import java.util.Objects;
-import java.util.Set;
 //?}
 //? if >=26.4 {
 /*import com.mojang.blaze3d.pipeline.PipelineBuilder;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.VertexFormat;
 *///?} else if >=26.3 {
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-//?}
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+//?} else if >=26.1 {
+/*import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.VertexFormat;
+*///?} else if >=1.21.5 {
+/*import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.VertexFormat;
+*///?}
 
 public final class ShaderTexts {
     //? if >=1.21.5 {
@@ -40,9 +55,13 @@ public final class ShaderTexts {
     private final ShaderManager.Configs compiled;
     private final Map<Object, @Nullable Object> given;
 
-    private ShaderTexts(ShaderManager.Configs compiled, Map<Object, @Nullable Object> given) {
+    private final IdentityHashMap<RenderPipeline, Map<String, @Nullable Object>> described;
+
+    private ShaderTexts(ShaderManager.Configs compiled, Map<Object, @Nullable Object> given,
+            IdentityHashMap<RenderPipeline, Map<String, @Nullable Object>> described) {
         this.compiled = compiled;
         this.given = given;
+        this.described = described;
     }
     //?} else {
     /*private ShaderTexts() {
@@ -54,7 +73,14 @@ public final class ShaderTexts {
         try {
             ShaderManager manager = game.getShaderManager();
             ShaderManager.Configs compiled = findCompiled(manager);
-            return compiled == null ? null : new ShaderTexts(compiled, askEach(manager, compiled));
+            if (compiled == null) {
+                return null;
+            }
+            IdentityHashMap<RenderPipeline, Map<String, @Nullable Object>> described = new IdentityHashMap<>();
+            for (RenderPipeline pipeline : findPipelines()) {
+                described.put(pipeline, describe(pipeline));
+            }
+            return new ShaderTexts(compiled, askEach(manager, compiled), described);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.info("[Hotwire] the texts of the game's shaders cannot be told: {}", e.toString());
             return null;
@@ -78,8 +104,8 @@ public final class ShaderTexts {
             //? if >=26.3 {
             boolean used = false;
             try {
-                Set<Object> changed = findChanged(this.given, askEach(manager, now));
-                if (!now.postChains().equals(this.compiled.postChains())) {
+                Set<Object> changed = this.findChanged(manager, now);
+                if (changed == null) {
                     return false;
                 }
                 if (!changed.isEmpty()) {
@@ -92,15 +118,16 @@ public final class ShaderTexts {
                 }
             }
             //?} else {
-            /*if (!now.equals(this.compiled) || !askEach(manager, this.compiled).equals(this.given)) {
+            /*Set<Object> changed = this.findChanged(manager, now);
+            if (changed == null || !changed.isEmpty()) {
                 return false;
             }
             *///?}
             if (compiledAgain < 0) {
                 return false;
             }
-            LOGGER.info("[Hotwire] the game's shaders read as before without the off mods, but {} pipelines' that were"
-                    + " compiled again: {} ms", compiledAgain, (System.nanoTime() - began) / 1_000_000);
+            LOGGER.info("[Hotwire] the game's shaders were kept, {} pipelines compiled again, in {} ms", compiledAgain,
+                    (System.nanoTime() - began) / 1_000_000);
             return true;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOGGER.info("[Hotwire] the texts of the game's shaders cannot be told: {}", e.toString());
@@ -111,22 +138,31 @@ public final class ShaderTexts {
         *///?}
     }
 
-    //? if >=26.3 {
-    private static Set<Object> findChanged(Map<Object, @Nullable Object> before, Map<Object, @Nullable Object> now)
+    //? if >=1.21.5 {
+    private @Nullable Set<Object> findChanged(ShaderManager manager, ShaderManager.Configs now)
             throws ReflectiveOperationException {
-        Set<Object> keys = new HashSet<>(before.keySet());
-        keys.addAll(now.keySet());
+        if (!this.compiled.postChains().entrySet().containsAll(now.postChains().entrySet())) {
+            return null;
+        }
         Set<Object> changed = new HashSet<>();
-        for (Object key : keys) {
-            if (!Objects.equals(before.get(key), now.get(key))) {
-                Method name = key.getClass().getRecordComponents()[0].getAccessor();
+
+        for (RenderPipeline pipeline : findPipelines()) {
+            if (!describe(pipeline).equals(this.described.get(pipeline))) {
+                changed.add(pipeline);
+            }
+        }
+        for (Map.Entry<Object, @Nullable Object> one : askEach(manager, now).entrySet()) {
+            if (!Objects.equals(this.given.get(one.getKey()), one.getValue())) {
+                Method name = one.getKey().getClass().getRecordComponents()[0].getAccessor();
                 name.setAccessible(true);
-                changed.add(name.invoke(key));
+                changed.add(name.invoke(one.getKey()));
             }
         }
         return changed;
     }
+    //?}
 
+    //? if >=26.3 {
     private static int compileOf(Set<Object> changed, ShaderManager.Configs texts) throws ReflectiveOperationException {
         PipelineCache old = (PipelineCache) read(RenderSystem.class, "currentPipelineCache", null);
         //? if >=26.4 {
@@ -145,9 +181,10 @@ public final class ShaderTexts {
         //?}
         kept.forEach((key, program) -> {
             //? if >=26.4 {
-            /*boolean stays = Collections.disjoint(key.pipeline().getShaders().values(), changed);
+            /*boolean stays = !changed.contains(key.pipeline())
+                    && Collections.disjoint(key.pipeline().getShaders().values(), changed);
             *///?} else {
-            boolean stays = Collections.disjoint(key.getShaders().values(), changed);
+            boolean stays = !changed.contains(key) && Collections.disjoint(key.getShaders().values(), changed);
             //?}
             if (stays) {
                 made.insert(key, program);
@@ -165,7 +202,9 @@ public final class ShaderTexts {
         }
         return whole ? again.size() : -1;
     }
+    //?}
 
+    //? if >=26.1 {
     private static Object read(Class<?> type, String name, @Nullable Object of) throws ReflectiveOperationException {
         Field field = type.getDeclaredField(name);
         field.setAccessible(true);
@@ -174,6 +213,71 @@ public final class ShaderTexts {
     //?}
 
     //? if >=1.21.5 {
+    private static List<RenderPipeline> findPipelines() throws ReflectiveOperationException {
+        //? if >=26.3 {
+        Map<?, ?> kept = (Map<?, ?>) read(PipelineCache.class, "cache",
+                read(RenderSystem.class, "currentPipelineCache", null));
+        //?} else if >=26.1 {
+        /*Map<?, ?> kept = findCache(read(GpuDevice.class, "backend", RenderSystem.getDevice()));
+        *///?} else {
+        /*Map<?, ?> kept = findCache(RenderSystem.getDevice());
+        *///?}
+        List<RenderPipeline> pipelines = new ArrayList<>();
+        for (Object key : kept.keySet()) {
+            //? if >=26.4 {
+            /*pipelines.add(((PipelineCache.Key) Objects.requireNonNull(key)).pipeline());
+            *///?} else {
+            pipelines.add((RenderPipeline) key);
+            //?}
+        }
+        return pipelines;
+    }
+
+    //? if <26.3 {
+    /*private static Map<?, ?> findCache(Object device) throws ReflectiveOperationException {
+        for (Field field : device.getClass().getDeclaredFields()) {
+            if (!Modifier.isStatic(field.getModifiers()) && Map.class.isAssignableFrom(field.getType())) {
+                field.setAccessible(true);
+                if (field.get(device) instanceof Map<?, ?> map && !map.isEmpty()
+                        && map.keySet().iterator().next() instanceof RenderPipeline) {
+                    return map;
+                }
+            }
+        }
+        throw new NoSuchFieldException("the programs of " + device.getClass().getName());
+    }
+    *///?}
+
+    private static Map<String, @Nullable Object> describe(Object one) throws ReflectiveOperationException {
+        Map<String, @Nullable Object> answers = new TreeMap<>();
+        for (Method method : one.getClass().getDeclaredMethods()) {
+            String name = method.getName();
+            if (Modifier.isPublic(method.getModifiers()) && !Modifier.isStatic(method.getModifiers())
+                    && method.getParameterCount() == 0 && (name.startsWith("get") || name.startsWith("is"))
+                    && name.indexOf('$') < 0) {
+                answers.put(name, describeAnswer(method.invoke(one)));
+            }
+        }
+        return answers;
+    }
+
+    private static @Nullable Object describeAnswer(@Nullable Object answer) throws ReflectiveOperationException {
+        if (answer instanceof VertexFormat) {
+            return describe(answer);
+        }
+        if (answer instanceof Object[] many) {
+            return describeAnswer(Arrays.asList(many));
+        }
+        if (answer instanceof List<?> many) {
+            List<@Nullable Object> each = new ArrayList<>();
+            for (Object of : many) {
+                each.add(describeAnswer(of));
+            }
+            return each;
+        }
+        return answer;
+    }
+
     private static ShaderManager.@Nullable Configs findCompiled(ShaderManager manager) throws IllegalAccessException {
         for (Field cache : ShaderManager.class.getDeclaredFields()) {
             if (Modifier.isStatic(cache.getModifiers()) || cache.getType().getNestHost() != ShaderManager.class) {

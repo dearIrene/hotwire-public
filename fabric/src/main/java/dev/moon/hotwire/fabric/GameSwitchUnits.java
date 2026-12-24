@@ -245,13 +245,12 @@ final class GameSwitchUnits implements SwitchUnits {
     public void compileShadersAgainFor(Collection<String> changed) {
         if (ShaderPrograms.isChangedBy(changed)) {
             GameHold.onGameAndWait(() -> {
-                if (ShaderPrograms.followTexts(changed)) {
-                    return;
-                }
                 if (LatePipelines.isBuilderIn(changed)) {
                     LatePipelines.follow();
                 }
-                ShaderPrograms.compileAgain(Minecraft.getInstance());
+                if (!ShaderPrograms.followTexts(changed)) {
+                    ShaderPrograms.compileAgain(Minecraft.getInstance());
+                }
             });
         }
     }

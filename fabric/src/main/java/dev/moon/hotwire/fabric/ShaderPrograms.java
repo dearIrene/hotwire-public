@@ -30,6 +30,12 @@ final class ShaderPrograms {
     private static final Set<String> GAME_SOURCES = ReloadBands.SHADER_SOURCES.stream()
             .map(type -> Type.getInternalName(type)).collect(Collectors.toUnmodifiableSet());
 
+    private static final Set<String> GAME_COMPILERS = ReloadBands.SHADER_COMPILERS.stream()
+            .map(type -> Type.getInternalName(type)).collect(Collectors.toUnmodifiableSet());
+
+    private static final Set<String> GIVERS = Set.of("RenderPipeline", "VertexFormat", "VertexFormatElement",
+            "DefaultVertexFormat");
+
     private static final List<String> COMPILE_WORDS = List.of("Pipeline", "Shader", "Program", "Glsl", "SPIRV",
             "Preprocessor", "VertexFormat", "Device", "GlStateManager");
 
@@ -43,17 +49,25 @@ final class ShaderPrograms {
     }
 
     static void readTextsBefore(Collection<String> patched) {
-        textsBefore = isOfTextsAlone(patched) ? ShaderTexts.read(Minecraft.getInstance()) : null;
+        textsBefore = isBeforeCompilers(patched) ? ShaderTexts.read(Minecraft.getInstance()) : null;
     }
 
-    private static boolean isOfTextsAlone(Collection<String> patched) {
+    private static boolean isBeforeCompilers(Collection<String> patched) {
         List<String> compiledFrom = patched.stream().filter(ShaderPrograms::isCompiledFrom).toList();
-        return !compiledFrom.isEmpty() && compiledFrom.stream().allMatch(ReloadBands::isOfShaderManager);
+        return !compiledFrom.isEmpty() && compiledFrom.stream().map(ShaderPrograms::findOutermost)
+                .allMatch(type -> GAME_SOURCES.contains(type)
+                        || GIVERS.contains(type.substring(type.lastIndexOf('/') + 1)))
+                && patched.stream().map(ShaderPrograms::findOutermost).noneMatch(GAME_COMPILERS::contains);
+    }
+
+    private static String findOutermost(String name) {
+        int nest = name.indexOf('$');
+        return nest < 0 ? name : name.substring(0, nest);
     }
 
     static boolean followTexts(Collection<String> patched) {
         ShaderTexts before = textsBefore;
-        if (before == null || !isOfTextsAlone(patched) || !before.follow(Minecraft.getInstance())) {
+        if (before == null || !isBeforeCompilers(patched) || !before.follow(Minecraft.getInstance())) {
             return false;
         }
         changedThisSwitch = false;
@@ -61,8 +75,7 @@ final class ShaderPrograms {
     }
 
     private static boolean isCompiledFrom(String name) {
-        int nest = name.indexOf('$');
-        if (GAME_SOURCES.contains(nest < 0 ? name : name.substring(0, nest))) {
+        if (GAME_SOURCES.contains(findOutermost(name))) {
             return true;
         }
         if (!name.startsWith("com/mojang/blaze3d/") && !name.startsWith("com/mojang/renderpearl/")) {

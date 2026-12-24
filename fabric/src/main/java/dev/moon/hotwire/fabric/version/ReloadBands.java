@@ -9,9 +9,13 @@ import net.minecraft.client.resources.language.LanguageManager;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import org.jspecify.annotations.Nullable;
-//? if >=1.21.5 {
-import org.objectweb.asm.Type;
-//?}
+//? if >=1.21.5 && <26.1 {
+/*import com.mojang.blaze3d.opengl.GlDevice;
+import com.mojang.blaze3d.opengl.GlProgram;
+import com.mojang.blaze3d.opengl.GlRenderPipeline;
+import com.mojang.blaze3d.opengl.GlShaderModule;
+import com.mojang.blaze3d.preprocessor.GlslPreprocessor;
+*///?}
 //? if >=26.3 {
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -69,7 +73,6 @@ public final class ReloadBands {
     public static final List<Class<?>> SHADER_SOURCES = List.of(ShaderManager.class, ShaderDefines.class,
             RenderPipelines.class);
     public static final boolean SHADERS_READ_LATE = true;
-    private static final String SHADER_MANAGER = Type.getInternalName(ShaderManager.class);
     //?} else if >=1.21.2 {
     /*public static final List<Class<?>> SHADER_SOURCES = List.of(ShaderManager.class, ShaderDefines.class,
             ShaderProgram.class, CompiledShaderProgram.class, CoreShaders.class, ShaderProgramConfig.class);
@@ -78,6 +81,13 @@ public final class ReloadBands {
     /*public static final List<Class<?>> SHADER_SOURCES = List.of();
     public static final boolean SHADERS_READ_LATE = false;
     *///?}
+
+    //? if >=1.21.5 && <26.1 {
+    /*public static final List<Class<?>> SHADER_COMPILERS = List.of(GlDevice.class, GlProgram.class,
+            GlRenderPipeline.class, GlShaderModule.class, GlslPreprocessor.class);
+    *///?} else {
+    public static final List<Class<?>> SHADER_COMPILERS = List.of();
+    //?}
 
     private ReloadBands() {
     }
@@ -110,14 +120,6 @@ public final class ReloadBands {
             LOGGER.warn("[Hotwire] the shaders of the packs open now are not read for a first draw: {}", e.toString());
         }
         //?}
-    }
-
-    public static boolean isOfShaderManager(String type) {
-        //? if >=1.21.5 {
-        return type.equals(SHADER_MANAGER) || type.startsWith(SHADER_MANAGER + "$");
-        //?} else {
-        /*return false;
-        *///?}
     }
 
     public static @Nullable PreparableReloadListener findShaderListener(Minecraft game) {
