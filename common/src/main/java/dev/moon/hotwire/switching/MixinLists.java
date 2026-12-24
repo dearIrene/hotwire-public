@@ -71,6 +71,25 @@ final class MixinLists {
         return Set.copyOf(targets);
     }
 
+    static Set<String> findAimedAtUnseen(Map<String, ModMixins> mods, Set<String> started) {
+        List<Set<String>> came = new ArrayList<>();
+        mods.forEach((id, mixins) -> {
+            if (!started.contains(id)) {
+                came.add(mixins.owns());
+            }
+        });
+        Set<String> aimedAt = new HashSet<>();
+        if (!came.isEmpty()) {
+            mods.forEach((id, mixins) -> {
+                if (started.contains(id)) {
+                    mixins.targets().stream().filter(target -> came.stream().anyMatch(owns -> owns.contains(target)))
+                            .forEach(aimedAt::add);
+                }
+            });
+        }
+        return aimedAt;
+    }
+
     static Set<String> findClassesPatchedBy(Map<String, ModMixins> mods, Set<String> switched) {
         Set<String> targets = new TreeSet<>();
         for (String id : switched) {

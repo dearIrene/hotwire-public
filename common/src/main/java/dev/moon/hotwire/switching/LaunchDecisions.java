@@ -243,6 +243,53 @@ final class LaunchDecisions {
         return new Result(names, trimmed, Set.copyOf(asked));
     }
 
+    Map<String, String> findUnmade(List<String> configs, Set<String> unseen, Predicate<String> exists) {
+        Map<String, String> found = new HashMap<>();
+        for (String config : configs) {
+            byte[] bytes = this.onAtLaunch.contains(this.ownerOfConfig.getOrDefault(config, ""))
+                    ? this.findBytes(config) : null;
+            if (bytes == null) {
+                continue;
+            }
+            Refmap refmap = this.findRefmap(config, bytes);
+            for (String mixin : this.readListed(config)) {
+                Set<String> targets = this.choice.findTargets(mixin, refmap);
+                if (!Collections.disjoint(targets, unseen)
+                        && targets.stream().allMatch(target -> unseen.contains(target) || !exists.test(target))) {
+                    found.put(mixin.replace('.', '/'), config);
+                }
+            }
+        }
+        return found;
+    }
+
+    private Refmap findRefmap(String config, byte[] bytes) {
+        return this.refmaps.computeIfAbsent(config, key -> {
+            String name = ConfigTrim.readRefmapOf(this.withPluginRefmap(config, bytes));
+            return new Refmap(name == null ? null : this.findBytes(name));
+        });
+    }
+
+    Set<String> findAimedAt(String className, List<String> configs) {
+        Set<String> found = new HashSet<>();
+        String named = className.replace('/', '.');
+        for (String config : configs) {
+            byte[] read = this.onAtLaunch.contains(this.ownerOfConfig.getOrDefault(config, ""))
+                    ? this.findBytes(config) : null;
+            if (read == null) {
+                continue;
+            }
+            Refmap refmap = this.findRefmap(config, read);
+            for (String mixin : this.readListed(config)) {
+                if (this.choice.findTargets(mixin, refmap).contains(className)
+                        && !Boolean.FALSE.equals(this.game.askPlugin(config, named, mixin))) {
+                    found.add(mixin);
+                }
+            }
+        }
+        return found;
+    }
+
     private Set<String> findDeclined(String config, byte[] repeats, Set<String> own, Refmap refmap) {
         Set<String> declined = new HashSet<>();
         for (String mixin : ConfigTrim.readListed(repeats, this.game.getSide())) {

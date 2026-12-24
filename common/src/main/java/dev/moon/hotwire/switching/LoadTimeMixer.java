@@ -149,7 +149,8 @@ final class LoadTimeMixer {
         asOn.addAll(includedOff);
         List<String> configs = this.applier.findPatching(includedOff.isEmpty() ? on.configs()
                 : this.applier.getConfigsOf(asOn), Set.of(className));
-        Set<String> launch = AppliedMixins.of(loaded, original);
+        Set<String> launch = new HashSet<>(AppliedMixins.of(loaded, original));
+        launch.addAll(this.applier.findDroppedAtLaunch(className, configs));
         try {
             rebuilder.rememberLaunch(className, launch);
             LaunchDecisions.Result decided = this.applier.decideAsLaunched(configs, className, launch, asOn::contains);

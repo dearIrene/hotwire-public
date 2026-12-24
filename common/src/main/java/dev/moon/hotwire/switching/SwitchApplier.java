@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import com.google.common.collect.Sets;
 import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.mixin_copy.ConfigTrim;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
@@ -184,6 +185,8 @@ public final class SwitchApplier {
     private final DuckRebridge.Ride duckRide;
 
     final Set<String> onAtLaunch = ConcurrentHashMap.newKeySet();
+
+    private final Set<String> started;
     private final MixinChoice choice = new MixinChoice(this::readOriginal, this::getOriginalsVersion);
     private final ShippedClasses shipped = new ShippedClasses(this::readOriginal, this::getOriginalsVersion);
     private final LaunchDecisions decisions;
@@ -322,6 +325,7 @@ public final class SwitchApplier {
         this.mods.forEach((id, mixins) -> mixins.configs()
                 .forEach(config -> this.ownerOfConfig.putIfAbsent(config, id)));
         this.onAtLaunch.addAll(onAtLaunch);
+        this.started = Set.copyOf(onAtLaunch);
         this.decisions = new LaunchDecisions(game, this.ownerOfConfig, this.onAtLaunch, this.choice, id -> {
             ModMixins mod = this.mods.get(id);
             return mod == null ? Set.of() : mod.owns();
@@ -466,13 +470,22 @@ public final class SwitchApplier {
     private OnState makeOnState(Set<String> mods) {
         List<String> configs = this.getConfigsOf(mods);
 
-        Map<String, String> lateFound = ConfigReads.findLateMixins(this.getConfigsOf(this.mods.keySet()),
+        List<String> every = this.getConfigsOf(this.mods.keySet());
+        Map<String, String> lateFound = ConfigReads.findLateMixins(every,
                 this.ownerOfConfig, this.onAtLaunch, this.mods, this.game);
+        Set<String> unseen = MixinLists.findAimedAtUnseen(this.mods, this.started);
+        if (!unseen.isEmpty()) {
+            Map<String, String> all = new HashMap<>(this.decisions.findUnmade(every, unseen,
+                    name -> this.findOriginal(name) != null));
+            all.putAll(lateFound);
+            lateFound = Map.copyOf(all);
+        }
 
         if (!lateFound.isEmpty()) {
             TransformerChain.linkBeforeMixin();
         }
-        return new OnState(configs, Set.copyOf(mods), this.findDifferingFromLaunch(mods), lateFound);
+        return new OnState(configs, Set.copyOf(mods), Sets.union(this.findDifferingFromLaunch(mods), unseen)
+                .immutableCopy(), lateFound);
     }
 
     DryRun dryRunAsSwitched(List<Set<String>> switches, Set<String> switched, Set<String> onAfter)
@@ -1170,5 +1183,11 @@ public final class SwitchApplier {
     private Set<String> findDifferingFromLaunch(Set<String> on) {
         return MixinLists.findDifferingFromLaunch(this.mods, this.onAtLaunch, on,
                 this.guardFlips::isFlipped);
+    }
+
+    Set<String> findDroppedAtLaunch(String className, List<String> configs) {
+        return this.mods.entrySet().stream().anyMatch(mod -> !this.started.contains(mod.getKey())
+                && mod.getValue().owns().contains(className)) ? this.decisions.findAimedAt(className, configs)
+                : Set.of();
     }
 }
