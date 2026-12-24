@@ -70,6 +70,7 @@ import dev.moon.hotwire.update.UpdateQueue;
 import dev.moon.hotwire.update.UrgentUpdate;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -266,7 +267,8 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
                     missed, lastLine);
         } else {
             LOGGER.warn("[Hotwire] the last close did not put everything in place: {}; never tried: {}; its log"
-                    + " ended: {}", problems, missed, new Telemetry.Plain(String.valueOf(lastLine)));
+                    + " ended: {}", new Telemetry.Plain(SwapProblems.tellWithoutFolders(problems)), missed,
+                    new Telemetry.Plain(String.valueOf(lastLine)));
         }
         String what = missed.isEmpty() ? Lang.get("hotwire.swap.failed_detail")
                 : Lang.get("hotwire.swap.missed_detail", String.join(", ", missed));
@@ -285,6 +287,9 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
             tellSwapProblems(hotwire.resolve("logs").resolve(SwapAtClose.LAST_LOGS), this.updateQueue.getEntries());
             this.pending.cleanAtStart(hotwire.resolve("store"), hotwire.resolve("added"),
                     this.getSettings().isOldJarsKept());
+        } catch (AccessDeniedException e) {
+            LOGGER.info("[Hotwire] the update folders under {} could not be cleaned: {}", this.updateFolders.staging(),
+                    e.toString());
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("[Hotwire] the update folders under {} could not be cleaned", this.updateFolders.staging(), e);
         }

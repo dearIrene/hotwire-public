@@ -42,6 +42,7 @@
     "features.compat.oneconfig.event.OneConfigEventMixin",
     "core.network.PacketEncodingMixin",
     "core.network.OffPayloadMixin",
+    "core.network.ConnectionMixin",
     "core.network.PacketHandlingMixin",
     "core.server.level.ServerPlayerGameModeMixin",
     "core.server.level.ServerPlayerMixin",

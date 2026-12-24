@@ -88,8 +88,14 @@ public final class FrameRecovery {
         if (!THROWING.isTooLong(GameParts.getHoldWork().countFrames(), System.nanoTime(), mayEnd)) {
             return false;
         }
-        LOGGER.warn("[Hotwire] every frame has thrown for ten seconds and none was drawn, with no change under way to"
-                + " end it: the throw goes back to the game", thrown);
+        Runnable tell = () -> LOGGER.warn("[Hotwire] every frame has thrown for ten seconds and none was drawn, with no"
+                + " change under way to end it: the throw goes back to the game", thrown);
+
+        if (CrashGuard.isKnownOwn(thrown)) {
+            Telemetry.runUnsent(tell);
+        } else {
+            tell.run();
+        }
         return true;
     }
 

@@ -68,6 +68,10 @@ public final class Telemetry {
 
     private static final int CONSTANT_FRAMES = 3;
     private static final int ITEMS = 24;
+
+    private static final int STRING_CONSTANT = 8;
+
+    private static final Pattern SENTENCE_GAP = Pattern.compile("[\\x01\\x02]|%[0-9$.,+-]*[a-zA-Z]|\\{[0-9]*}");
     private static final String BLANK = "\u2026";
     private static final Pattern LOADER_ADDRESS = Pattern.compile("' @[0-9a-f]+");
     private static final Pattern JVM_NULL = Pattern.compile(
@@ -114,7 +118,7 @@ public final class Telemetry {
             "reparse", "request", "root", "running", "sharing", "specified", "supported", "sync", "syntax", "system",
             "used", "valid", "violation", "volume", "write",
 
-            "abstract", "final", "implementing", "inherit", "interface", "subclass", "superclass");
+            "abstract", "final", "implementing", "inherit", "interface", "native", "subclass", "superclass");
 
     private static final Pattern VERSION = Pattern.compile("[0-9]+(\\.[0-9]+){1,2}([-+][a-z0-9.]{1,24})?");
 
@@ -137,6 +141,9 @@ public final class Telemetry {
 
     private static final Pattern DOTTED_METHOD = Pattern.compile("([a-z][a-z0-9_]*\\.){2,}" + LAST
             + "\\.[a-z]+[A-Z][A-Za-z0-9_$]*");
+
+    private static final Pattern FRAME = Pattern.compile("([a-z.]+/)?(java|jdk|sun|org\\.lwjgl|net\\.minecraft"
+            + "|com\\.mojang|dev\\.moon)\\.([a-z0-9_]+\\.)*[A-Z][A-Za-z0-9_$]*\\.[A-Za-z0-9_$<>]+");
 
     private static final Pattern SLASHED = Pattern.compile(
             "L?(net|com|org|dev|io|me|ca|de|gg|java|javax|jdk|sun|it|eu|fr|uk|team|xyz|tv)/([a-z][a-z0-9_]*/)+"
@@ -173,6 +180,9 @@ public final class Telemetry {
 
     private static volatile Function<Class<?>, byte @Nullable []> runningBytes = type -> null;
     private static volatile Predicate<String> asLaunched = name -> true;
+
+    private static final Pattern MADE_NUMBERS = Pattern.compile(
+            "(?<=\\$)[a-z]{3}[0-9a-z]{3}\\$|\\$[0-9]+(?=\\$|$)|/0x[0-9a-f]+");
     private static final Pattern LIVE_COPY = Pattern.compile("([a-z0-9_.-]+?)_live[0-9]+");
     private static final Pattern CAST = Pattern.compile("class ([\\w.$]+) cannot be cast to class ([\\w.$]+)");
     private static final Pattern OWN_CLASS = Pattern.compile("(dev\\.moon\\.hotwire\\.[\\w.$]+)");
@@ -180,7 +190,7 @@ public final class Telemetry {
     private static final Pattern FIELD_OWNER = Pattern.compile("Class ([\\w.$]+) does not have");
     private static final String MIXIN_MERGED = "Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;";
     private static final List<String> OWN_WORDS = List.of("Hotwire caused this crash", "ended without closing",
-            "is off, yet its code ran");
+            "is off, yet its code ran", "the world closed with an error");
 
     private static volatile long lastEndNanos;
 
@@ -190,6 +200,10 @@ public final class Telemetry {
     private static volatile boolean started;
 
     private record Doing(Throwable threads, String doing) {
+        @SuppressWarnings("ReferenceEquality")
+        boolean isOf(Throwable frozen) {
+            return this.threads == frozen;
+        }
     }
     private static volatile @Nullable Doing stuckDoing;
     private static final long AFTER_CHANGE = 60_000_000_000L;
@@ -285,6 +299,17 @@ public final class Telemetry {
         }
     }
 
+    private static final ThreadLocal<String> VERDICT = ThreadLocal.withInitial(() -> "");
+
+    public static void runJudged(String verdict, Runnable logging) {
+        VERDICT.set(verdict);
+        try {
+            logging.run();
+        } finally {
+            VERDICT.remove();
+        }
+    }
+
     public static void begin(Object entry, String kind, Collection<String> mods) {
         CHANGED.addAll(mods);
         UNDER_WAY.put(entry, new Begun(kind, String.join(",", mods), System.nanoTime()));
@@ -373,12 +398,17 @@ public final class Telemetry {
             frozen = read.frames();
         }
         long since = ended == 0 ? -1 : (System.nanoTime() - ended) / 1_000_000_000L;
-        if (during == null && frozen == null && (since < 0 || since * 1_000_000_000L >= AFTER_CHANGE)) {
+        boolean over = during == null && (since < 0 || since * 1_000_000_000L >= AFTER_CHANGE);
+
+        Doing then = stuckDoing;
+        boolean idle = then == null || !then.isOf(frozen) || then.doing().equals("nothing");
+        if (over && (frozen == null || (idle && !hasOwnFrame(frozen)))) {
             return null;
         }
         String kind = "[Hotwire] the last game ended without closing, "
                 + (during != null ? "during " + (during.kind() + ' ' + during.mods()).strip() : "after " + what);
-        return write(now, "dev.moon.hotwire.telemetry.UnclosedGame", "ERROR", kind, kind, List.of(), frozen, 1,
+        return write(now, "dev.moon.hotwire.telemetry.UnclosedGame", "ERROR", kind, kind, List.of(), frozen,
+                during != null ? "during" : "soon after", 1,
                 during != null ? 0 : Math.max(since, 0));
     }
 
@@ -471,7 +501,7 @@ public final class Telemetry {
 
     private static boolean isSafe(Setup now, String word) {
         if (NUMBER.matcher(word).matches() || MADE_NAME.matcher(word).matches() || DOTTED.matcher(word).matches()
-                || DOTTED_METHOD.matcher(word).matches()
+                || DOTTED_METHOD.matcher(word).matches() || FRAME.matcher(word).matches()
                 || SLASHED.matcher(word).matches() || VERSION.matcher(word).matches() || JAR.matcher(word).matches()
                 || WORDS.contains(word.toLowerCase(Locale.ROOT)) || now.versionOf().apply(word) != null) {
             return true;
@@ -497,7 +527,7 @@ public final class Telemetry {
                 && !(thrown instanceof UnsatisfiedLinkError) && !(thrown instanceof ExceptionInInitializerError))
                 || (thrown instanceof NullPointerException && message != null && isJvmNull(message))
                 || (isMixins(thrown) && message != null && !FOLDER.matcher(message).find())
-                || (message != null && isGames(thrown) && isConstantOfFrames(message, thrown.getStackTrace()))
+                || (message != null && isConstantOfFrames(message, thrown.getStackTrace()))
                 || thrown instanceof ThreadFrames;
         return jvms && message != null ? new Plain(LOADER_ADDRESS.matcher(message).replaceAll("'")) : message;
     }
@@ -534,10 +564,77 @@ public final class Telemetry {
         }
     }
 
-    static boolean isGames(Throwable thrown) {
-        StackTraceElement[] frames = thrown.getStackTrace();
-        return frames.length > 0 && (frames[0].getClassName().startsWith("net.minecraft.")
-                || frames[0].getClassName().startsWith("com.mojang."));
+    private static String tellMessage(Setup now, Throwable thrown) {
+        if (thrown.getMessage() == null) {
+            return "no message";
+        }
+        String told = tidy(now, findSendableMessage(thrown));
+        if (told.contains(BLANK)) {
+            String filled = fillSentence(now, thrown.getMessage(), thrown.getStackTrace());
+            return filled == null ? told : filled;
+        }
+        return told;
+    }
+
+    private static @Nullable String fillSentence(Setup now, String message, StackTraceElement[] frames) {
+        ClassLoader loader = Telemetry.class.getClassLoader();
+        if (loader == null || message.length() > VALUE) {
+            return null;
+        }
+        String best = null;
+        int most = 0;
+        for (int at = 0; at < Math.min(frames.length, CONSTANT_FRAMES); at++) {
+            for (String sentence : readSentences(loader, frames[at].getClassName().replace('.', '/') + ".class")) {
+                String[] parts = SENTENCE_GAP.split(sentence, -1);
+                int own = String.join("", parts).strip().length();
+                String filled = own > most && String.join("", parts).strip().indexOf(' ') > 0
+                        ? fillGaps(now, message, parts) : null;
+                if (filled != null) {
+                    best = filled;
+                    most = own;
+                }
+            }
+        }
+        return best;
+    }
+
+    private static @Nullable String fillGaps(Setup now, String message, String[] parts) {
+        if (!message.startsWith(parts[0])) {
+            return null;
+        }
+        StringBuilder out = new StringBuilder(parts[0]);
+        int at = parts[0].length();
+        for (int part = 1; part < parts.length; part++) {
+            boolean last = part == parts.length - 1;
+            int found = last ? message.length() - parts[part].length() : message.indexOf(parts[part], at);
+            if (found < at || !message.startsWith(parts[part], found)) {
+                return null;
+            }
+            out.append(tidy(now, message.substring(at, found))).append(parts[part]);
+            at = found + parts[part].length();
+        }
+        return at == message.length() ? out.toString() : null;
+    }
+
+    private static List<String> readSentences(ClassLoader loader, String file) {
+        List<String> found = new ArrayList<>();
+        try (InputStream in = loader.getResourceAsStream(file)) {
+            if (in == null) {
+                return found;
+            }
+            ClassReader reader = new ClassReader(in);
+            char[] buffer = new char[reader.getMaxStringLength()];
+            for (int item = 1; item < reader.getItemCount(); item++) {
+                int offset = reader.getItem(item);
+                if (offset > 0 && reader.readByte(offset - 1) == STRING_CONSTANT
+                        && reader.readConst(item, buffer) instanceof String text && text.indexOf(' ') >= 0) {
+                    found.add(text);
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            return found;
+        }
+        return found;
     }
 
     static boolean isMixins(Throwable thrown) {
@@ -622,7 +719,7 @@ public final class Telemetry {
     }
 
     static @Nullable String describeChangedFrames(@Nullable Throwable thrown) {
-        if (!(thrown instanceof ThreadFrames)) {
+        if (thrown == null) {
             return null;
         }
         Set<String> found = new LinkedHashSet<>();
@@ -854,34 +951,93 @@ public final class Telemetry {
             "would not come back on", "decides afresh");
 
     static boolean isOurs(@Nullable String pattern, Object @Nullable [] values, @Nullable Throwable thrown) {
+        return findWhyOurs(pattern, values, thrown) != null;
+    }
+
+    static @Nullable String findWhyOurs(@Nullable String pattern, Object @Nullable [] values,
+            @Nullable Throwable thrown) {
         for (Throwable at = thrown; at != null; at = at.getCause()) {
             if (at instanceof UnsupportedClassVersionError) {
-                return false;
+                return null;
             }
         }
-        long ended = lastEndNanos;
-        if (thrown == null || !UNDER_WAY.isEmpty() || (ended != 0 && System.nanoTime() - ended < AFTER_CHANGE)
-                || (pattern != null && OWN_WORDS.stream().anyMatch(pattern::contains))) {
-            return true;
+        if (thrown == null) {
+            return "said";
+        }
+        if (pattern != null && OWN_WORDS.stream().anyMatch(pattern::contains)) {
+            return "own word";
+        }
+        if (hasOwnFrame(thrown)) {
+            return "own code";
+        }
+
+        if (isMissingAtLaunchToo(thrown) && !findKind(pattern, thrown).equals("refusal")) {
+            return null;
+        }
+        if (!UNDER_WAY.isEmpty()) {
+            return "during";
         }
         if (!CHANGED.isEmpty()) {
-            if (values != null) {
+            if (values != null && !isDump(thrown)) {
                 for (Object value : values) {
                     Object kept = keep(value);
                     if (kept instanceof String words
                             && PARTS.splitAsStream(words).anyMatch(CHANGED::contains)) {
-                        return true;
+                        return "changed mod";
                     }
                 }
             }
             for (Throwable at = thrown; at != null; at = at.getCause()) {
                 if (at instanceof LinkageError || at instanceof ClassCastException) {
-                    return true;
+                    return "link";
                 }
             }
         }
+        long ended = lastEndNanos;
+        return ended != 0 && System.nanoTime() - ended < AFTER_CHANGE ? "soon after" : null;
+    }
+
+    private static boolean isDump(Throwable thrown) {
+        return thrown.getClass().getName().endsWith(".ThreadFrames");
+    }
+
+    static boolean isMissingAtLaunchToo(Throwable thrown) {
         for (Throwable at = thrown; at != null; at = at.getCause()) {
-            boolean dump = at.getClass().getName().endsWith(".ThreadFrames");
+            String message = String.valueOf(at.getMessage());
+            Matcher owner = at instanceof NoSuchMethodError ? METHOD_OWNER.matcher(message)
+                    : at instanceof NoSuchFieldError ? FIELD_OWNER.matcher(message) : null;
+            if (owner != null && owner.find()) {
+                String name = owner.group(1);
+                String caller = findThrowing(at, false);
+                return isGames(name) && !isGames(caller) && !caller.isEmpty() && !caller.contains("hotwire")
+                        && !message.contains("$md") && loadedClasses.apply(name) != null
+                        && asLaunched.test(name.replace('.', '/')) && asLaunched.test(caller.replace('.', '/'));
+            }
+        }
+        return false;
+    }
+
+    private static boolean isGames(String className) {
+        return className.startsWith("net.minecraft.") || className.startsWith("com.mojang.");
+    }
+
+    static String findThrowing(Throwable thrown, boolean method) {
+        for (StackTraceElement frame : thrown.getStackTrace()) {
+            if (!isJdk(frame)) {
+                return method ? cutNumbers(frame.getClassName()) + "." + cutNumbers(frame.getMethodName())
+                        : frame.getClassName();
+            }
+        }
+        return "";
+    }
+
+    private static String cutNumbers(String name) {
+        return MADE_NUMBERS.matcher(name).replaceAll("");
+    }
+
+    private static boolean hasOwnFrame(Throwable thrown) {
+        for (Throwable at = thrown; at != null; at = at.getCause()) {
+            boolean dump = isDump(at);
             StackTraceElement[] frames = at.getStackTrace();
             for (int index = 0; index < (dump ? Math.min(DUMP_TOP, frames.length) : frames.length); index++) {
                 StackTraceElement frame = frames[index];
@@ -914,8 +1070,12 @@ public final class Telemetry {
             @Nullable Throwable thrown) {
         Setup now = setup;
         if (now == null || UNSENT.get() || isNetworkFault(thrown) || isDeviceLostUnchanged(thrown)
-                || isDiskFull(thrown, values, FULL_DISK) || isGameClassMissing(thrown, Telemetry.class.getClassLoader())
-                || !isOurs(pattern, values, thrown)) {
+                || isDiskFull(thrown, values, FULL_DISK)
+                || isGameClassMissing(thrown, Telemetry.class.getClassLoader())) {
+            return;
+        }
+        String why = findWhyOurs(pattern, values, thrown);
+        if (why == null) {
             return;
         }
         String kind = pattern == null ? "a line without a pattern" : pattern;
@@ -926,7 +1086,7 @@ public final class Telemetry {
             return;
         }
         now.to().accept(write(now, logger, level, kind, pattern == null ? kind : fill(now, pattern, values, 0),
-                findMods(now, values), thrown, calls,
+                findMods(now, values), thrown, why, calls,
                 (System.nanoTime() - count.firstNanos()) / 1_000_000_000L));
     }
 
@@ -975,7 +1135,7 @@ public final class Telemetry {
 
     @SuppressWarnings("ReferenceEquality")
     private static String write(Setup now, String logger, String level, String kind, String said, List<String> mods,
-            @Nullable Throwable thrown, long calls, long seconds) {
+            @Nullable Throwable thrown, String why, long calls, long seconds) {
         StringBuilder json = new StringBuilder(1024);
         Doing then = stuckDoing;
         String doing = then != null && then.threads() == thrown ? then.doing() : findDoing();
@@ -1001,6 +1161,11 @@ public final class Telemetry {
             json.append(',');
             quote(json, root.getClass().getName());
 
+            if (!(thrown instanceof Grouped)) {
+                json.append(',');
+                quote(json, findThrowing(root, true));
+            }
+
             boolean freeze = STALL_WORDS.stream().anyMatch(kind::contains);
             String where = thrown instanceof Grouped grouped ? grouped.getGroup() : "";
             if (thrown instanceof Grouped) {
@@ -1021,6 +1186,13 @@ public final class Telemetry {
         });
         json.append("\"doing\":");
         quote(json, doing);
+        json.append(",\"why\":");
+        quote(json, why);
+        String verdict = VERDICT.get();
+        if (!verdict.isEmpty()) {
+            json.append(",\"verdict\":");
+            quote(json, verdict);
+        }
         if (thrown instanceof Grouped grouped && !grouped.getGroup().isEmpty()) {
             String where = grouped.getGroup();
             json.append(",\"where\":");
@@ -1154,7 +1326,7 @@ public final class Telemetry {
             json.append("{\"type\":");
             quote(json, chain.get(cause).getClass().getName());
             json.append(",\"value\":");
-            quote(json, tidy(now, findSendableMessage(chain.get(cause))));
+            quote(json, tellMessage(now, chain.get(cause)));
             json.append(",\"stacktrace\":{\"frames\":[");
             StackTraceElement[] frames = chain.get(cause).getStackTrace();
 

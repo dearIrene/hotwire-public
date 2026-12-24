@@ -5,6 +5,7 @@ import dev.moon.hotwire.jvm.ClassPathIndex;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
 import dev.moon.hotwire.jvm.PrivateField;
+import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
 import java.lang.invoke.MethodHandle;
@@ -30,12 +31,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.jar.JarFile;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 import net.fabricmc.loader.impl.launch.FabricLauncher;
 import net.fabricmc.loader.impl.launch.FabricLauncherBase;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 
 public final class KnotInternals {
     private static final Logger LOGGER = LoggerFactory.getLogger(KnotInternals.class);
@@ -413,8 +416,9 @@ public final class KnotInternals {
         try {
             return this.preMixin.apply(internal.replace('/', '.'));
         } catch (RuntimeException e) {
-            LOGGER.warn("[Hotwire] {} could not be read from its jar: {}{}", internal.replace('/', '.'), e,
-                    e.getCause() == null ? "" : ", met as " + e.getCause());
+            boolean damaged = e.getCause() instanceof ZipException || e.getCause() instanceof EOFException;
+            LOGGER.atLevel(damaged ? Level.INFO : Level.WARN).log("[Hotwire] {} could not be read from its jar: {}{}",
+                    internal.replace('/', '.'), e, e.getCause() == null ? "" : ", met as " + e.getCause());
             return null;
         }
     }

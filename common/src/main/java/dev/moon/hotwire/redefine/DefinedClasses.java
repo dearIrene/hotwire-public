@@ -668,7 +668,7 @@ final class DefinedClasses {
         if (armed != null && DefinedClasses.findSum(armed) == sum) {
             return armed;
         }
-        LOGGER.warn("[Hotwire] {} armed again from {} is not what it loaded with, so it is not known", name, jar);
+        LOGGER.info("[Hotwire] {} armed again from {} is not what it loaded with, so it is not known", name, jar);
         return null;
     }
 }

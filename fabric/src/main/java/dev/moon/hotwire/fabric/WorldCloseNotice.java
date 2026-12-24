@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,16 +33,29 @@ public final class WorldCloseNotice {
         return ERROR_WORDS.stream().anyMatch(lower::contains) && NETWORK_WORDS.stream().noneMatch(lower::contains);
     }
 
+    private record Threw(Throwable thrown, long nanos) {
+    }
+
+    private static final AtomicReference<@Nullable Threw> THREW = new AtomicReference<>();
+    private static final long THREW_FOR_IT = 10_000_000_000L;
+
+    public static void noteThrown(Throwable thrown) {
+        THREW.set(new Threw(thrown, System.nanoTime()));
+    }
+
     @SuppressWarnings("FutureReturnValueIgnored")
     public static void onDisconnect(String reason) {
+        Threw threw = THREW.getAndSet(null);
         if (!isError(reason) || !TOLD.add(reason)) {
             return;
         }
         HotwireEngine engine = HotwireClient.findEngine();
 
         long since = ActionJournal.get().countSecondsSinceChange();
-        if (UnclosedGame.isKept() && (ActionJournal.get().isChangeUnderWay() || (since >= 0 && since < 120))) {
-            LOGGER.warn("[Hotwire] the world closed with an error: {}", reason);
+
+        if (threw != null && System.nanoTime() - threw.nanos() < THREW_FOR_IT
+                && UnclosedGame.isKept() && (ActionJournal.get().isChangeUnderWay() || (since >= 0 && since < 120))) {
+            LOGGER.warn("[Hotwire] the world closed with an error: {}", reason, threw.thrown());
         } else {
             LOGGER.info("[Hotwire] the world closed with an error: {}", reason);
         }

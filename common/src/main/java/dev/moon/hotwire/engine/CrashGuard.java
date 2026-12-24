@@ -142,7 +142,7 @@ public final class CrashGuard {
             if (isOwnThrow(caught.mod(), isUnsent(decision, caught.thrown()), caught.thrown())) {
                 Telemetry.runUnsent(tell);
             } else {
-                tell.run();
+                Telemetry.runJudged(CrashBlame.answerOf(decision).name(), tell);
             }
             if (said.size() >= MOST_CAUGHT) {
                 said.remove(0);
@@ -221,6 +221,11 @@ public final class CrashGuard {
             return true;
         }
         return OWN_THROWS.getOrDefault(mod, Set.of()).contains(told);
+    }
+
+    public static boolean isKnownOwn(Throwable thrown) {
+        String told = describeThrow(thrown);
+        return OWN_THROWS.values().stream().anyMatch(throwsOf -> throwsOf.contains(told));
     }
 
     static void noteThrown(Set<String> caught, String mod, Throwable thrown) {

@@ -12,6 +12,8 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 public final class UnclosedGame {
@@ -44,7 +46,7 @@ public final class UnclosedGame {
                             Path.of("").toAbsolutePath(), Path.of(System.getProperty("java.io.tmpdir"))));
 
             if (!event.isEmpty() && !isAskedCrash(left)
-                    && !(left.how().isEmpty() && event.contains(ENDED + "after close begun"))) {
+                    && !(left.how().isEmpty() && (event.contains(ENDED + "after close begun") || isStopped(event)))) {
                 String said = ENDED.substring(0, ENDED.length() - 2) + " (" + left.how() + "),";
                 AtomicFiles.writeUnforced(findReady(kept),
                         addLines(left.how().isEmpty() ? event : event.replace(ENDED, said), left.lines()));
@@ -75,6 +77,18 @@ public final class UnclosedGame {
 
     record Left(String how, java.util.List<String> lines) {
     }
+
+    static boolean isStopped(String event) {
+        if (!event.contains("\"underway\":[]") || event.contains("\"exception\":{")) {
+            return false;
+        }
+        Matcher seconds = SECONDS.matcher(event);
+        return (seconds.find() && Long.parseLong(seconds.group(1)) >= STOPPED_AFTER) || REFUSED.matcher(event).find();
+    }
+
+    private static final long STOPPED_AFTER = 10;
+    private static final Pattern SECONDS = Pattern.compile("\"seconds\":(\\d{1,9})");
+    private static final Pattern REFUSED = Pattern.compile(ENDED + "after \\S+ Refused");
 
     static boolean isAskedCrash(Left left) {
         return !left.lines().isEmpty() && left.lines().get(0).contains("Manually triggered debug crash");

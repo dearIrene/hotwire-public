@@ -51,7 +51,7 @@ public final class WorldLeaks {
                 classes.get().forEach((mod, loaded) -> {
                     String path = findPath(loaded, still);
                     if (path != null) {
-                        LOGGER.warn("[Hotwire] {} still holds the world that was left: {}", mod, path);
+                        LOGGER.info("[Hotwire] {} still holds the world that was left: {}", mod, path);
                         found.accept(new Holder(mod, path));
                     }
                 });

@@ -106,7 +106,7 @@ public final class ReloadedLists {
             }
         }
         if (!found.isEmpty()) {
-            LOGGER.warn("[Hotwire] {} of the game's checked lists cannot be made from the resources it has now; they"
+            LOGGER.info("[Hotwire] {} of the game's checked lists cannot be made from the resources it has now; they"
                     + " are out until {} are on", found, off);
         }
         return !found.isEmpty();
