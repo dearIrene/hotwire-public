@@ -202,7 +202,9 @@ final class HandlerSites {
     private static void noteSaveHook(String internalName, String mixin, Outcome outcome, boolean holdsData) {
         InvokeDynamicInsnNode site = outcome.site();
         String refusal = outcome.refusal();
-        if (site != null && site.bsm.equals(HandlerGuards.BOOTSTRAP)) {
+
+        if (site != null && (site.bsm.equals(HandlerGuards.BOOTSTRAP)
+                || site.bsm.equals(HandlerGuards.BOOTSTRAP_DRESSING))) {
             site.bsm = HandlerGuards.BOOTSTRAP_SAVING;
             if (holdsData) {
                 SaveHooks.noteRun(internalName, mixin);
