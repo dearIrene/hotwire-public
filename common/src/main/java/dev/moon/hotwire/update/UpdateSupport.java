@@ -449,7 +449,7 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
                 if (++this.refusedAdds >= MOST_REFUSED_ADDS) {
                     this.copyTriesLeft = 0;
                 }
-                this.oldPayloadsBack.run();
+                this.putOldPayloadsBack();
                 this.noteRebuilt(this.wholeOn.apply(List.copyOf(offs)), "turned on again after their copies");
                 noteInHistory(offs, false);
             }
@@ -457,6 +457,8 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
             return added instanceof ModAdder.Result.Failed failed ? String.valueOf(failed.cause().getMessage())
                     : String.valueOf(added);
         }
+
+        this.oldPayloadsBack = () -> { };
         this.reloads.runWaitingReload();
         offs.forEach(this.installed::onRunningFromCopy);
         noteInHistory(offs, false);
@@ -544,11 +546,17 @@ public final class UpdateSupport implements ModUpdater.Engine, ModAdder.CarriedL
         List<String> back = new ArrayList<>(tookAlong);
         back.addAll(offs);
         this.copyTriesLeft = 0;
-        this.oldPayloadsBack.run();
+        this.putOldPayloadsBack();
         this.noteRebuilt(this.wholeOn.apply(back), "turned on again after their copies");
         noteInHistory(offs, false);
         wentOff[0] = false;
         return "their off takes " + tookAlong + " along";
+    }
+
+    private void putOldPayloadsBack() {
+        Runnable back = this.oldPayloadsBack;
+        this.oldPayloadsBack = () -> { };
+        back.run();
     }
 
     private static void noteInHistory(Set<String> mods, boolean off) {
