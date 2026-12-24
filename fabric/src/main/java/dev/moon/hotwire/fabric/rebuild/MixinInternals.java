@@ -29,6 +29,7 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.mixin.injection.invoke.arg.ArgsClassGenerator;
+import org.spongepowered.asm.mixin.transformer.ClassInfo;
 import org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException;
 import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.ISyntheticClassInfo;
@@ -241,6 +242,14 @@ public final class MixinInternals {
             String name = PrivateField.of(Objects.requireNonNull(one).getClass(), "name").get(one, String.class);
             more.remove(name.replace('/', '.'));
         }
+
+        Object type = PrivateField.of(mixin.getClass(), "type").get(mixin, Object.class);
+        boolean interfaces = PrivateField.of(type.getClass().getSuperclass(), "targetMustBeInterface")
+                .get(type, Boolean.class);
+        more.removeIf(name -> {
+            ClassInfo target = ClassInfo.forName(name);
+            return target != null && target.isInterface() != interfaces;
+        });
         return List.copyOf(more);
     }
 
