@@ -71,6 +71,11 @@ public final class MixinCopy implements AutoCloseable {
             "^Mixin \\S+ for mod \\S+ failed [^:\\s]+:(\\S+) from mod \\S+ -> (\\S+): ");
     private static final Set<String> SKIPPED = ConcurrentHashMap.newKeySet();
 
+    private static final Pattern REDIRECTED = Pattern.compile(
+            "Skipping (\\S+:\\S+) from mod \\S+->.* already redirected by \\S+ from mod ([^\\s>]+)->");
+
+    private static final Map<String, String> REDIRECTED_BY = new ConcurrentHashMap<>();
+
     private volatile boolean coldOnly;
 
     private record Copy(URLClassLoader loader, Function<Object[], Object[]> mixer, Consumer<Boolean> reset) {
@@ -697,7 +702,7 @@ public final class MixinCopy implements AutoCloseable {
         }
     }
 
-    private static void log(String level, String message) {
+    static void log(String level, String message) {
         if (message.startsWith(REFUSED_PREFIX)) {
             REFUSED_CONFIG.set(message.substring(REFUSED_PREFIX.length()));
         }
@@ -705,12 +710,25 @@ public final class MixinCopy implements AutoCloseable {
         if (skipped.find()) {
             SKIPPED.add(skipped.group(2).replace('.', '/') + " <- " + skipped.group(1));
         }
+        Matcher redirected = REDIRECTED.matcher(message);
+        if (redirected.find()) {
+            REDIRECTED_BY.put(redirected.group(1), redirected.group(2));
+        }
 
         if (message.startsWith("Error loading class")) {
             LOGGER.debug("[Hotwire] Mixin's copy, {}: {}", level, message);
             return;
         }
         LOGGER.info("[Hotwire] Mixin's copy, {}: {}", level, message);
+    }
+
+    public static @Nullable String findRedirectedBy(String failure) {
+        for (Map.Entry<String, String> one : REDIRECTED_BY.entrySet()) {
+            if (failure.contains(" in " + one.getKey() + " ")) {
+                return one.getValue();
+            }
+        }
+        return null;
     }
 
     public static boolean isSkippedByMixin(String type, String mixin) {

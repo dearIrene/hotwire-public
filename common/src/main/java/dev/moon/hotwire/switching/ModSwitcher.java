@@ -3,6 +3,7 @@ package dev.moon.hotwire.switching;
 import dev.moon.hotwire.engine.CloseGuard;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.jar.ModManifest;
+import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.plan.SwitchPlan;
 import dev.moon.hotwire.plan.SwitchPlanner;
@@ -828,6 +829,12 @@ public final class ModSwitcher {
     }
 
     private List<String> findClashing(RebuildException e, SwitchPlan plan) {
+        for (Throwable at = e; at != null; at = at.getCause()) {
+            String taker = MixinCopy.findRedirectedBy(String.valueOf(at.getMessage()));
+            if (taker != null && !plan.order().contains(taker) && this.isOn(taker) && ModPolicy.isSwitchable(taker)) {
+                return List.of(taker);
+            }
+        }
         for (Throwable at = e; at != null; at = at.getCause()) {
             Matcher refused = MIX_REFUSED.matcher(String.valueOf(at.getMessage()));
             if (refused.find()) {
