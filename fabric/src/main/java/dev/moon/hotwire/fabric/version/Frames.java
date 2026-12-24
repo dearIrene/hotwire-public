@@ -94,7 +94,11 @@ public final class Frames {
                 blank.destroyBuffers();
             }
         }
-        //?}
+        //?} else if >=26.1 {
+        /*RenderSystem.flipFrame(null);
+        *///?} else if >=1.21.11 {
+        /*RenderSystem.flipFrame(game.getWindow(), null);
+        *///?}
     }
 
     //? if >=26.2 {
