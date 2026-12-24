@@ -557,6 +557,8 @@ public final class SwitchApplier {
             Set<String> targets, Runnable joined) throws RebuildException {
         Map<String, byte[]> classes = LambdaNames.keepAll(incoming, this::readOriginal);
         this.changes.incrementAndGet();
+
+        ReplacedStatics.beginSwitch(Set.of(), on);
         TransformerChain.linkBeforeMixin();
         this.decisions.forget();
         Map<String, byte[]> servedBefore = new HashMap<>();
