@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.mixin_copy.ConfigTrim;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.rebuild.TransformerChain;
@@ -547,7 +548,7 @@ public final class SwitchApplier {
 
         List<String> leftBehind = prepared == null ? List.of()
                 : this.carriedMixins.findLeftBehind(prepared.carried(), onAfter).stream()
-                        .filter(entry -> !isBehindOffSites(entry)).toList();
+                        .filter(entry -> !this.isBehindOffSites(entry)).toList();
         if (!leftBehind.isEmpty()) {
             LOGGER.error("[Hotwire] Mods that are off would still patch: {}", leftBehind);
         }
@@ -1101,12 +1102,18 @@ public final class SwitchApplier {
                 .withBlamed(waiting.stream().map(id -> RebuildException.MOD_MARK + id).collect(Collectors.toSet()));
     }
 
-    private static boolean isBehindOffSites(String entry) {
+    boolean isBehindOffSites(String entry) {
         int at = entry.indexOf(" <- ");
         String type = entry.substring(0, at);
         String mixin = entry.substring(at + " <- ".length());
         return HandlerGuards.isOff(mixin) && !HandlerGuards.findUnflippableAt(type).contains(mixin)
-                && HandlerGuards.getGuardedMixins(type).contains(mixin);
+                && (HandlerGuards.getGuardedMixins(type).contains(mixin)
+                        || (this.isInterface(mixin.replace('.', '/')) && !this.isInterface(type)));
+    }
+
+    private boolean isInterface(String internalName) {
+        byte[] bytes = this.game.findOriginalBytes(internalName);
+        return bytes != null && ClassHeader.of(bytes).isInterface();
     }
 
     private boolean canMixOffWithSites(Set<String> mods, Map<String, Set<String>> carriedNow,
