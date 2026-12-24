@@ -168,7 +168,8 @@ public final class SwapAtClose {
 
     private void placeNewJarsNow() {
         List<UpdateQueue.Entry> entries = this.queue.getEntries();
-        if (entries.isEmpty() || !entries.stream().allMatch(entry -> entry.runningJar().isEmpty())) {
+        if (entries.isEmpty() || !entries.stream().allMatch(entry -> entry.runningJar().isEmpty()
+                || this.queue.isPlacedEarly(entry.modId()))) {
             return;
         }
         entries.forEach(entry -> this.queue.markPlacedEarly(entry.modId()));

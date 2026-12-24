@@ -2,6 +2,7 @@ package dev.moon.hotwire.update;
 
 import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.config.JsonFile;
+import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.ModManifest;
 import java.io.IOException;
@@ -52,6 +53,26 @@ public final class UpdateQueue {
         List<ReplacedJar> replaced = new ArrayList<>();
         List<AppliedJar> applied = new ArrayList<>();
         List<AppliedJar> reverts = new ArrayList<>();
+
+        Entry over(Entry entry) {
+            if (!entry.runningJar().isEmpty()) {
+                return entry;
+            }
+            for (AppliedJar one : this.applied) {
+                if (one.modId().equals(entry.modId()) && one.mods() != null) {
+                    Path there = Path.of(one.mods()).resolve(one.file());
+                    try {
+                        if (Files.isRegularFile(there) && FileHashes.findSha256(there).equals(one.sha256())) {
+                            return new Entry(entry.modId(), entry.name(), one.toVersion(), entry.toVersion(),
+                                    placeOf(there), one.sha256(), entry.stagedJar(), entry.stagedSha256(),
+                                    entry.reason(), entry.queuedAtMillis());
+                        }
+                    } catch (IOException e) {
+                    }
+                }
+            }
+            return entry;
+        }
 
         List<String> offs = new ArrayList<>();
         List<String> removals = new ArrayList<>();
@@ -139,7 +160,7 @@ public final class UpdateQueue {
         synchronized (this) {
             QueueFile queued = this.load();
             queued.entries.removeIf(other -> other.modId().equals(entry.modId()));
-            queued.entries.add(entry);
+            queued.entries.add(queued.over(entry));
             this.file.save(queued);
         }
         this.onAdded.run();
