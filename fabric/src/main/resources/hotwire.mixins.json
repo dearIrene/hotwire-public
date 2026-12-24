@@ -98,6 +98,8 @@
     "core.client.gui.render.GuiRendererAccessor$Owner",
     "core.client.renderer.entity.LivingEntityRendererAccessor",
     "core.client.renderer.entity.LivingEntityRendererMixin",
+    "core.client.renderer.texture.TextureAtlasAccessor",
+    "core.client.renderer.texture.TextureAtlasMixin",
     "core.client.particle.MutableSpriteSetMixin",
     "core.client.KeyMappingAccessor",
     "core.client.KeyMappingCategoryMixin",

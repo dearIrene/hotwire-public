@@ -218,7 +218,12 @@ public final class ResourceReload {
                             }
                         });
                     } else {
-                        reloadWhilePaused(game, renderersOnly, packsAlone, reloadAsked && !packsAlone);
+                        boolean madeWithout = reloadAsked && !packsAlone;
+                        long changed = System.nanoTime();
+                        reloadWhilePaused(game, renderersOnly, packsAlone, madeWithout);
+                        if (madeWithout) {
+                            LeftAtlases.uploadAgain(changed);
+                        }
                     }
                 }
             }, () -> {
