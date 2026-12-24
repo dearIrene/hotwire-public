@@ -793,6 +793,7 @@ public final class SwitchApplier {
         GuardFlips.Sites sites = this.guardFlips.new Sites(plan, switched, onAfter);
         if (plan != null && plan.isSitesAlone()) {
             try {
+                ReplacedStatics.findKept(Map.of(), Map.of(), onAfter);
                 beforeHold.run();
                 return this.guardFlips.flip(plan, switched, onAfter, this.holdGameOrRefuse(),
                         whilePaused);
@@ -808,8 +809,11 @@ public final class SwitchApplier {
         try {
             dryRun = this.dryRun(switched, onAfter, true, plan == null ? null : plan.rebuild());
             SwitchTimes.mark("mixins retained");
-            beforeHold.run();
             ClassRebuilder.PreparedRebuild prepared = dryRun.prepared();
+            ReplacedStatics.findKept(prepared == null ? Map.of() : LiveObjects.findHooked(prepared, type -> true),
+                    prepared == null ? Map.of() : prepared.mixed(), onAfter);
+            SwitchTimes.mark("statics asked");
+            beforeHold.run();
 
             Runnable beforeChange = Collections.disjoint(switched, onAfter) ? sites::set : () -> { };
             if (prepared != null) {

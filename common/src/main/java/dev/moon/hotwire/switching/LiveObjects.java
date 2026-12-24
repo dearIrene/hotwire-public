@@ -410,7 +410,7 @@ final class LiveObjects {
         return failed.get();
     }
 
-    private static Map<Class<?>, InitHookReplay.Due> findHooked(ClassRebuilder.PreparedRebuild prepared,
+    static Map<Class<?>, InitHookReplay.Due> findHooked(ClassRebuilder.PreparedRebuild prepared,
             Predicate<Class<?>> which) {
         Map<Class<?>, InitHookReplay.Due> hooked = new LinkedHashMap<>();
         prepared.splits().keySet().stream().filter(which).forEach(type -> Optional.ofNullable(prepared.hooked()

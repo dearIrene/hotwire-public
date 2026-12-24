@@ -125,6 +125,10 @@ public final class ClassRebuilder {
         return this.mixedNow.get(internalName);
     }
 
+    public Collection<byte[]> getMixedNow() {
+        return List.copyOf(this.mixedNow.values());
+    }
+
     public byte @Nullable [] findLaunchBytes(String internalName) {
         return this.launch.find(internalName);
     }

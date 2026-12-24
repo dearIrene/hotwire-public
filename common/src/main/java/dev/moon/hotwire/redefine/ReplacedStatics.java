@@ -1,6 +1,8 @@
 package dev.moon.hotwire.redefine;
 
+import dev.moon.hotwire.config.Flags;
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -25,6 +27,16 @@ public final class ReplacedStatics {
     private static volatile Consumer<IdentityHashMap<Object, Object>> swap = replaced -> { };
 
     private static volatile Consumer<IdentityHashMap<Object, Object>> follow = replaced -> { };
+
+    public interface KeptAsk {
+        Set<Field> find(Set<Field> tables, Map<String, byte[]> mixed);
+    }
+
+    private static volatile KeptAsk findKept = (tables, mixed) -> Set.of();
+
+    private static volatile Set<Field> kept = Set.of();
+    private static final Set<Object> UNCOPIED = Collections.synchronizedSet(
+            Collections.newSetFromMap(new IdentityHashMap<>()));
 
     private record Change(Field field, Object old, Object made, Map<Field, Object> state,
             IdentityHashMap<Object, Object> parts, InitHookReplay.StaticWriter writer, Set<String> mods) {
@@ -55,6 +67,38 @@ public final class ReplacedStatics {
         follow = by;
     }
 
+    public static void findKeptWith(KeptAsk by) {
+        findKept = by;
+    }
+
+    public static void findKept(Map<Class<?>, InitHookReplay.Due> hooked, Map<String, byte[]> mixed,
+            Set<String> onAfter) {
+        Set<Field> tables = new HashSet<>();
+        hooked.forEach((type, due) -> {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) && due.statics().containsKey(field.getName())) {
+                    tables.add(field);
+                }
+            }
+        });
+        synchronized (ReplacedStatics.class) {
+            CHANGES.stream().filter(change -> change.state().isEmpty() && onAfter.containsAll(change.mods()))
+                    .forEach(change -> tables.add(change.field()));
+        }
+        tables.removeIf(field -> !KeptStatics.isTable(field.getType()));
+        if (tables.isEmpty()) {
+            return;
+        }
+        long began = System.nanoTime();
+        Set<Field> found = findKept.find(tables, mixed);
+        LOGGER.info("[Hotwire] of {} statics to be made again or put back, these are read where they are and have no"
+                + " copy to look for: {} ({} ms)", tables.size(), found.stream()
+                .map(field -> field.getDeclaringClass().getName() + "." + field.getName()).sorted().toList(),
+                (System.nanoTime() - began) / 1_000_000);
+
+        kept = Flags.VERIFY_STATICS ? Set.of() : Set.copyOf(found);
+    }
+
     static void follow(IdentityHashMap<Object, Object> replaced) {
         if (!replaced.isEmpty()) {
             follow.accept(replaced);
@@ -70,6 +114,7 @@ public final class ReplacedStatics {
         }
         goingOff = Set.copyOf(off);
         onAfterSwitch = Set.copyOf(onAfter);
+        kept = Set.of();
     }
 
     static synchronized boolean isOnAfterSwitch(String mod) {
@@ -78,7 +123,9 @@ public final class ReplacedStatics {
 
     static synchronized void noteWritten(Field field, Object old, Object made, InitHookReplay.StaticWriter writer) {
         note(new Change(field, old, made, Map.of(), new IdentityHashMap<>(), writer, goingOff));
-        if (!goingOff.isEmpty()) {
+        if (kept.contains(field)) {
+            UNCOPIED.add(old);
+        } else if (!goingOff.isEmpty()) {
             UNFOLLOWED.add(new StaticWrite(field, old, made));
         }
     }
@@ -139,6 +186,9 @@ public final class ReplacedStatics {
                 } else {
                     change.writer().write(change.field(), change.old());
                     back.put(change.made(), change.old());
+                    if (kept.contains(change.field())) {
+                        UNCOPIED.add(change.made());
+                    }
                 }
             } catch (ReflectiveOperationException | RuntimeException e) {
                 LOGGER.warn("[Hotwire] {}.{} could not go back to what it held before {} went off: {}",
@@ -155,7 +205,12 @@ public final class ReplacedStatics {
         if (pending != null) {
             pending.putAll(replaced);
         } else if (!replaced.isEmpty()) {
-            swap.accept(replaced);
+            IdentityHashMap<Object, Object> copied = new IdentityHashMap<>(replaced);
+            replaced.keySet().stream().filter(UNCOPIED::contains).forEach(copied::remove);
+            UNCOPIED.clear();
+            if (!copied.isEmpty()) {
+                swap.accept(copied);
+            }
             follow.accept(replaced);
         }
     }

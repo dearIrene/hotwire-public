@@ -287,6 +287,7 @@ final class EngineStart {
             LiveConnections.swap(replaced);
             StaticCopies.swap(replaced);
         });
+        ReplacedStatics.findKeptWith(fieldReferences::findKept);
         ReplacedStatics.followWith(LateAtlases::follow);
         FinalWrites.writeWith(fieldReferences::writeFinal);
         FieldSlots.readStaticsWhen(fieldReferences::isInitialized);

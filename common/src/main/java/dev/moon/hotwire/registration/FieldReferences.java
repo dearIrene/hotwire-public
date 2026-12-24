@@ -10,6 +10,7 @@ import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.FieldHolders;
 import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.ReplacedStatics;
 import dev.moon.hotwire.redefine.SetupHandlerStatics;
 import dev.moon.hotwire.redefine.WrappedReads;
@@ -652,6 +653,15 @@ public final class FieldReferences {
             }
         }
         return this.initializedCheck;
+    }
+
+    public Set<Field> findKept(Set<Field> tables, Map<String, byte[]> mixed) {
+        try {
+            return this.recomputer.findKept(tables, mixed, this.lambdas.open(), this.instrumentation);
+        } catch (RebuildException | RuntimeException | LinkageError e) {
+            LOGGER.info("[Hotwire] whether statics to be made again have copies could not be told: {}", e.toString());
+            return Set.of();
+        }
     }
 
     private void followRecomputedStatics(List<StaticRecomputer.Recomputation> recomputations, Collection<String> mods,

@@ -6,10 +6,13 @@ import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.InitialValues;
+import dev.moon.hotwire.redefine.KeptStatics;
 import dev.moon.hotwire.redefine.LoadedClassBytes;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.StaticRecomputation;
 import java.lang.instrument.Instrumentation;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -175,14 +178,7 @@ final class StaticRecomputer {
                     .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden()
                             && !type.isArray() && !scan.looked.contains(type)).toList();
             long listed = System.nanoTime();
-
-            Set<String> owners = new HashSet<>();
-            asked.forEach(name -> owners.add(name.substring(0, name.lastIndexOf('.'))));
-            Set<String> loadedNames = new HashSet<>();
-            owners.forEach(owner -> loadedNames.add(owner.replace('/', '.')));
-            List<Class<?>> naming = Parallel.filter(unread, type -> pools.names(type, owners::contains,
-                    loaded -> loadedNames.contains(loaded.getName())) && pools.getMembers(type).stream()
-                    .anyMatch(member -> asked.contains(member[0] + "." + member[1])));
+            List<Class<?>> naming = depth == 0 ? findNaming(unread, asked, pools) : findCalling(unread, asked, pools);
             long scanned = System.nanoTime();
             scan.looked.addAll(unread);
             scan.readers.addAll(naming);
@@ -200,6 +196,68 @@ final class StaticRecomputer {
         }
         LOGGER.debug("[Hotwire] the classes naming statics made again, by depth: {}", steps);
         return holders;
+    }
+
+    private static List<Class<?>> findNaming(List<Class<?>> among, Set<String> fields, ConstantPools pools) {
+        Map<String, Set<String>> byOwner = new HashMap<>();
+        for (String field : fields) {
+            int at = field.lastIndexOf('.');
+            byOwner.computeIfAbsent(field.substring(0, at), any -> new HashSet<>()).add(field.substring(at + 1));
+        }
+        ConstantPools.Asked asked = pools.ask(byOwner);
+        return Parallel.filter(among, type -> pools.namesField(type, asked));
+    }
+
+    private static List<Class<?>> findCalling(List<Class<?>> among, Set<String> methods, ConstantPools pools) {
+        Set<String> owners = new HashSet<>();
+        methods.forEach(name -> owners.add(name.substring(0, name.lastIndexOf('.'))));
+        Set<String> loadedNames = new HashSet<>();
+        owners.forEach(owner -> loadedNames.add(owner.replace('/', '.')));
+        return Parallel.filter(among, type -> pools.names(type, owners::contains,
+                loaded -> loadedNames.contains(loaded.getName())) && pools.getMembers(type).stream()
+                .anyMatch(member -> methods.contains(member[0] + "." + member[1])));
+    }
+
+    Set<Field> findKept(Set<Field> tables, Map<String, byte[]> mixed, @Nullable ConstantPools pools,
+            Instrumentation instrumentation) throws RebuildException {
+        List<Class<?>> classes = Arrays.<Class<?>>stream(LoadedClassList.of(instrumentation)).filter(type ->
+                !type.isArray() && !type.isHidden() && type.getClassLoader() != null
+                        && !Objects.equals(type.getClassLoader(), ClassLoader.getPlatformClassLoader())).toList();
+        Set<String> open = new HashSet<>();
+        tables.stream().filter(field -> !Modifier.isPrivate(field.getModifiers())).forEach(field ->
+                open.add(Type.getInternalName(field.getDeclaringClass()) + "." + field.getName()));
+        List<Class<?>> naming = open.isEmpty() || pools == null ? List.of() : findNaming(classes, open, pools);
+        Set<Class<?>> above = new HashSet<>();
+        classes.forEach(type -> above.add(type.getSuperclass()));
+        LoadedClassBytes loaded = this.rebuilder.getLoadedBytes();
+        Set<Field> kept = new HashSet<>();
+        for (Field field : tables) {
+            Class<?> owner = field.getDeclaringClass();
+            boolean closed = Modifier.isPrivate(field.getModifiers());
+
+            if (!closed && (pools == null || owner.isInterface() || above.contains(owner))) {
+                continue;
+            }
+            String outer = owner.getName().split("\\$", 2)[0];
+            List<Class<?>> readers = closed ? classes.stream().filter(type -> type.getName().equals(outer)
+                    || type.getName().startsWith(outer + "$")).toList() : naming;
+            loaded.read(readers.stream().filter(type -> loaded.findKnown(type) == null).toList(), new ArrayList<>());
+            List<byte @Nullable []> codes = new ArrayList<>(mixed.values());
+            codes.addAll(this.rebuilder.getMixedNow());
+            for (Class<?> reader : readers) {
+                codes.add(this.rebuilder.findLaunchBytes(Type.getInternalName(reader)));
+            }
+            if (readers.stream().allMatch(type -> isKept(loaded.findKnown(type), field))
+                    && codes.stream().allMatch(bytes -> bytes == null || isKept(bytes, field))) {
+                kept.add(field);
+            }
+        }
+        return kept;
+    }
+
+    private static boolean isKept(byte @Nullable [] bytes, Field field) {
+        return bytes != null
+                && KeptStatics.isKept(bytes, Type.getInternalName(field.getDeclaringClass()), field.getName());
     }
 
     private static final class Scan {
