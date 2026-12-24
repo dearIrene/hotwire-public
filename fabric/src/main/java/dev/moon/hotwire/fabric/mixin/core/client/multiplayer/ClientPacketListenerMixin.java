@@ -47,7 +47,7 @@ public abstract class ClientPacketListenerMixin implements ClientPacketListenerE
     private void hotwire$tellDisconnectOnGameThread(CallbackInfo ci) {
         GameParts.getDisconnects().tellAtLeave(Minecraft.getInstance());
 
-        StartArguments.forget(WorldSetMoment.KEY);
+        WorldSetMoment.forget();
         StartArguments.forget(LoginMoment.KEY);
     }
 

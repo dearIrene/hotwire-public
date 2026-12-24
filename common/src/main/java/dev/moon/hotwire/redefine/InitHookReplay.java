@@ -249,8 +249,9 @@ public final class InitHookReplay {
             });
         }
 
-        Set<String> late = new HashSet<>(Games.getNow().getLoadFinishedMethods(name));
-        late.addAll(joins);
+        Set<String> late = new HashSet<>(joins);
+        late.removeAll(Games.getNow().getStartupMethods(name));
+        late.addAll(Games.getNow().getLoadFinishedMethods(name));
         List<String> missed = new ArrayList<>();
         Set<String> unset = new TreeSet<>();
         Set<String> caughtUp = new TreeSet<>();

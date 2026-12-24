@@ -591,8 +591,15 @@ public final class GameClasses implements SwitchApplier.Game {
                     Spellings.GAME_LOOP_METHODS);
 
             case Spellings.OPTIONS_CLASS -> Spellings.OPTIONS_LOAD_METHODS;
-            default -> getClientLists().getOrDefault(internalName, Set.of());
+            default -> {
+                Set<String> lists = getClientLists().getOrDefault(internalName, Set.of());
+                yield lists.isEmpty() ? getWorldHandedOn(internalName) : lists;
+            }
         };
+    }
+
+    private static Set<String> getWorldHandedOn(String internalName) {
+        return Minecraft.getInstance().level == null ? Set.of() : WorldSetMoment.getHandedOn(internalName);
     }
 
     private static Map<String, Set<String>> getClientLists() {
@@ -628,7 +635,8 @@ public final class GameClasses implements SwitchApplier.Game {
         if (internalName.equals(Spellings.MINECRAFT_CLASS)) {
             return client.level == null ? Set.of() : Set.of(WorldSetMoment.NAME);
         }
-        return internalName.equals(Spellings.PACKET_LISTENER_CLASS) ? Spellings.JOIN_METHODS : Set.of();
+        return internalName.equals(Spellings.PACKET_LISTENER_CLASS) ? Spellings.JOIN_METHODS
+                : getWorldHandedOn(internalName);
     }
 
     @Override

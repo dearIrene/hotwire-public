@@ -46,7 +46,7 @@ public abstract class MinecraftMixin {
     @org.spongepowered.asm.mixin.injection.Group(name = "saveLevel")
     @Inject(method = "updateLevelInEngines(Lnet/minecraft/client/multiplayer/ClientLevel;)V", at = @At("HEAD"))
     private void hotwire$saveLevel(ClientLevel level, CallbackInfo ci) {
-        StartArguments.save(WorldSetMoment.KEY, level);
+        WorldSetMoment.save(level);
     }
 
     @Inject(method = "run", at = @At("RETURN"), require = 0)
