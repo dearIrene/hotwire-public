@@ -1189,6 +1189,7 @@
   "hotwire.crash.title": "Hotwire nappasi kaatumisen",
   "hotwire.crash.off_held": "%s on pois päältä, mutta pelillä yhä ollut pala siitä kaatui. Hotwire piti pelin käynnissä. Käynnistä peli uudelleen siivotaksesi sen. %s",
   "hotwire.crash.turned_off": "%s kaatui, joten Hotwire kytki sen pois. Peli jatkuu. %s",
+  "hotwire.crash.world_stopped": "Maailmasi pysähtyi kaatumisen jälkeen, joten Hotwire vei sinut pois sieltä. Avaa se uudelleen.",
   "hotwire.crash.left_half_joined.title": "Maailmasi ei avautunut",
   "hotwire.crash.left_half_joined.unknown": "Jokin kaatui maailmasi avautuessa, eikä kaatuminen kerro, mikä modi. Hotwire otti sinut pois maailmasta, jotta peli ei sulkeutunut. Jos tätä tapahtuu toistuvasti, tee raportti Hotwiren näkymästä.",
   "hotwire.crash.left_half_joined.patch": "Modin %1$s muutos ei sopinut, kun maailmasi oli avautumassa, ja se on todennäköinen syy siihen, ettei maailma auennut. Yleensä %1$s tai sen muuttama modi on väärää versiota. Hotwire otti sinut pois maailmasta, jotta peli ei sulkeutunut. Päivitä %1$s tai sammuta se ja avaa maailma uudelleen.",

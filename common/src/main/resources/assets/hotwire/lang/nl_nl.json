@@ -1189,6 +1189,7 @@
   "hotwire.crash.title": "Hotwire heeft een crash opgevangen",
   "hotwire.crash.off_held": "%s staat uit, maar een stukje ervan dat het spel nog had is gecrasht. Hotwire hield het spel draaiende. Herstart het spel om het op te ruimen. %s",
   "hotwire.crash.turned_off": "%s is gecrasht, dus Hotwire heeft hem uitgezet. Het spel gaat gewoon door. %s",
+  "hotwire.crash.world_stopped": "Je wereld is gestopt na een crash, dus Hotwire heeft je eruit gehaald. Open hem opnieuw.",
   "hotwire.crash.left_half_joined.title": "Je wereld ging niet open",
   "hotwire.crash.left_half_joined.unknown": "Er crashte iets terwijl je wereld openging en de crash zegt niet welke mod. Hotwire heeft je uit de wereld gehaald zodat je spel niet sloot. Als het blijft gebeuren, maak dan een rapport vanuit het scherm van Hotwire.",
   "hotwire.crash.left_half_joined.patch": "Een patch van %1$s paste niet terwijl je wereld openging, en dat is waarschijnlijk waarom hij niet openging. Meestal heeft %1$s of de mod die het aanpast de verkeerde versie. Hotwire haalde je uit de wereld zodat je spel niet afsloot. Werk %1$s bij of zet het uit en open de wereld opnieuw.",

@@ -1189,6 +1189,7 @@
   "hotwire.crash.title": "Hotwire hat einen Absturz abgefangen",
   "hotwire.crash.off_held": "%s ist aus, aber ein Stück davon, das das Spiel noch hatte, ist abgestürzt. Hotwire hat das Spiel am Laufen gehalten. Starte das Spiel neu, um es zu beseitigen. %s",
   "hotwire.crash.turned_off": "%s ist abgestürzt, also hat Hotwire ihn ausgeschaltet. Das Spiel läuft weiter. %s",
+  "hotwire.crash.world_stopped": "Deine Welt wurde nach einem Absturz angehalten, deshalb hat Hotwire dich herausgeholt. Öffne sie erneut.",
   "hotwire.crash.left_half_joined.title": "Deine Welt hat sich nicht geöffnet",
   "hotwire.crash.left_half_joined.unknown": "Beim Öffnen deiner Welt ist etwas abgestürzt, und der Absturz sagt nicht, welcher Mod. Hotwire hat dich aus der Welt geholt, damit dein Spiel nicht schließt. Wenn es wieder passiert, erstell einen Bericht in Hotwires Bildschirm.",
   "hotwire.crash.left_half_joined.patch": "Ein Patch von %1$s hat nicht gepasst, während deine Welt geöffnet wurde, und das ist wahrscheinlich der Grund, warum sie nicht aufging. Meist hat %1$s oder die Mod, die es ändert, die falsche Version. Hotwire hat dich aus der Welt geholt, damit dein Spiel nicht schließt. Aktualisiere %1$s oder schalte es aus und öffne die Welt dann erneut.",

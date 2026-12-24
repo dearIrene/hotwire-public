@@ -40,6 +40,9 @@ public final class FrameRecovery {
 
     private static WeakReference<Object> told = new WeakReference<>(null);
 
+    private static final AtomicReference<WeakReference<@Nullable IntegratedServer>> CRASHED =
+            new AtomicReference<>(new WeakReference<>(null));
+
     private static final AtomicReference<@Nullable Throwable> ENDING = new AtomicReference<>();
     private static final ThrowingFrames THROWING = new ThrowingFrames();
 
@@ -78,6 +81,7 @@ public final class FrameRecovery {
         Supplier<CrashReport> delayed = BlockableEventLoopAccessor.hotwire$getDelayedCrash();
         if (delayed != null && kept instanceof ReportedException reported && reported.getReport() == delayed.get()) {
             BlockableEventLoopAccessor.hotwire$setDelayedCrash(null);
+            CRASHED.set(new WeakReference<>(Minecraft.getInstance().getSingleplayerServer()));
         }
     }
     //?}
@@ -103,23 +107,32 @@ public final class FrameRecovery {
         return game.player == null && (game.level != null || game.gameMode != null);
     }
 
+    @SuppressWarnings("ReferenceEquality")
+    private static @Nullable IntegratedServer findEnded(Minecraft game) {
+        IntegratedServer server = game.getSingleplayerServer();
+        return server != null && CRASHED.get().get() == server && !server.getRunningThread().isAlive() ? server : null;
+    }
+
     private static final long PATCH_NANOS = 60_000_000_000L;
 
     @SuppressWarnings("ReferenceEquality")
     public static boolean leaveIfHalfJoined(Minecraft game) {
-        if (!isHalfJoined(game)) {
+        IntegratedServer ended = findEnded(game);
+        if (ended == null && !isHalfJoined(game)) {
             return false;
         }
-        Object joined = game.level != null ? game.level : game.gameMode;
+        boolean played = ended != null && game.player != null;
+        Object joined = ended != null ? ended : game.level != null ? game.level : game.gameMode;
         boolean again = told.get() == joined;
         told = new WeakReference<>(joined);
         Throwable threw = ENDING.getAndSet(null);
 
         if (!again) {
-            LOGGER.info("[Hotwire] a throw the crash net kept ended the world's join part way, so the world is left");
+            LOGGER.info("[Hotwire] a throw the crash net kept ended {}, so the world is left", ended != null
+                    ? "the world's server" : "the world's join part way");
         }
         try {
-            if (game.level == null && game.gameMode != null) {
+            if (ended == null && game.level == null && game.gameMode != null) {
                 ((MultiPlayerGameModeAccessor) game.gameMode).hotwire$getConnection().getConnection()
                         .disconnect(Component.translatable("disconnect.quitting"));
                 IntegratedServer server = game.getSingleplayerServer();
@@ -136,9 +149,10 @@ public final class FrameRecovery {
         if (again) {
             return true;
         }
-        Notices.show(Lang.get("hotwire.crash.title"), Lang.get("hotwire.crash.left_half_joined"));
+        Notices.show(Lang.get("hotwire.crash.title"), Lang.get(played ? "hotwire.crash.world_stopped"
+                : "hotwire.crash.left_half_joined"));
 
-        if (!CrashGuard.onWorldLeft()) {
+        if (!CrashGuard.onWorldLeft() && !played) {
             if (threw != null) {
                 Runnable tell = () -> LOGGER.error("[Hotwire] this throw ended the world's join", threw);
                 if (CrashGuard.isUnsent(GameReports.describeTrace(threw).value(), threw)) {

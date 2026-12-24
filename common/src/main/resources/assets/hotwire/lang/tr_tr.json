@@ -1189,6 +1189,7 @@
   "hotwire.crash.title": "Hotwire bir çökme yakaladı",
   "hotwire.crash.off_held": "%s kapalı ama oyunun hâlâ tuttuğu bir parçası çöktü. Hotwire oyunu devam ettirdi. Temizlemek için oyunu yeniden başlat. %s",
   "hotwire.crash.turned_off": "%s çöktü, bu yüzden Hotwire onu kapattı. Oyun devam edecek. %s",
+  "hotwire.crash.world_stopped": "Dünyan bir çökmeden sonra durdu, bu yüzden Hotwire seni oradan çıkardı. Yeniden aç.",
   "hotwire.crash.left_half_joined.title": "Dünyan açılmadı",
   "hotwire.crash.left_half_joined.unknown": "Dünyan açılırken bir şey çöktü ve çökme hangi mod olduğunu söylemiyor. Hotwire oyunun kapanmaması için seni dünyadan çıkardı. Tekrar olursa Hotwire ekranından bir rapor oluştur.",
   "hotwire.crash.left_half_joined.patch": "Dünyan açılırken %1$s modunun bir yaması uymadı ve dünya büyük olasılıkla bu yüzden açılmadı. Genelde %1$s ya da değiştirdiği mod yanlış sürümdedir. Oyunun kapanmaması için Hotwire seni dünyadan çıkardı. %1$s modunu güncelle ya da kapat, sonra dünyayı yeniden aç.",

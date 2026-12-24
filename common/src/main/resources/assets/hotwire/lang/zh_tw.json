@@ -1189,6 +1189,7 @@
   "hotwire.crash.title": "Hotwire 接住了一次崩潰",
   "hotwire.crash.off_held": "%s 已關閉，但遊戲還留著的它的一部分崩潰了。Hotwire 讓遊戲繼續運作。重新啟動遊戲就能清掉。%s",
   "hotwire.crash.turned_off": "%s 崩潰了，所以 Hotwire 把它關掉了。遊戲會繼續。%s",
+  "hotwire.crash.world_stopped": "你的世界在一次當機後停止了，所以 Hotwire 讓你離開了它。請重新開啟。",
   "hotwire.crash.left_half_joined.title": "你的世界沒有開啟",
   "hotwire.crash.left_half_joined.unknown": "開啟你的世界時有東西崩潰了，崩潰資訊沒有說明是哪個模組。Hotwire 把你帶出了世界，讓遊戲沒有關閉。如果一直發生，請在 Hotwire 畫面中產生報告。",
   "hotwire.crash.left_half_joined.patch": "在開啟你的世界時，%1$s 的一個修補沒能套用，這很可能就是世界沒開啟的原因。通常是 %1$s 或它修改的模組版本不對。Hotwire 把你帶出了世界，遊戲才沒有關閉。請更新 %1$s 或把它關掉，然後重新開啟世界。",

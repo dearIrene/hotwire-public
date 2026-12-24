@@ -1189,6 +1189,7 @@
   "hotwire.crash.title": "Hotwire 拦下了一次崩溃",
   "hotwire.crash.off_held": "%s 已关闭，但游戏里还留着的它的一部分崩溃了。Hotwire 让游戏继续运行。重启游戏来清除。%s",
   "hotwire.crash.turned_off": "%s 崩溃了，所以 Hotwire 关闭了它。游戏会继续运行。%s",
+  "hotwire.crash.world_stopped": "你的世界在一次崩溃后停止了，所以 Hotwire 让你退出了它。请重新打开。",
   "hotwire.crash.left_half_joined.title": "你的世界没有打开",
   "hotwire.crash.left_half_joined.unknown": "打开你的世界时有东西崩溃了，崩溃信息没有说明是哪个模组。Hotwire 把你带出了世界，让游戏没有关闭。如果一直发生，请在 Hotwire 界面中生成报告。",
   "hotwire.crash.left_half_joined.patch": "在打开你的世界时，%1$s 的一个补丁没能装上，这很可能就是世界没打开的原因。通常是 %1$s 或它修改的模组版本不对。Hotwire 把你带出了世界，游戏才没有关闭。请更新 %1$s 或把它关掉，然后重新打开世界。",

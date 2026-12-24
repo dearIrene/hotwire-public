@@ -1189,6 +1189,7 @@
   "hotwire.crash.title": "Hotwire chytil pád",
   "hotwire.crash.off_held": "%s je vypnutý, ale spadl jeho kousek, který hra pořád měla. Hotwire udržel hru v chodu. Restartuj hru, aby se to vyčistilo. %s",
   "hotwire.crash.turned_off": "%s spadl, takže ho Hotwire vypnul. Hra pokračuje. %s",
+  "hotwire.crash.world_stopped": "Tvůj svět se po pádu zastavil, takže tě z něj Hotwire dostal ven. Otevři ho znovu.",
   "hotwire.crash.left_half_joined.title": "Tvůj svět se neotevřel",
   "hotwire.crash.left_half_joined.unknown": "Při otevírání tvého světa něco spadlo a pád neříká, který mod. Hotwire tě ze světa vyvedl, aby se hra nezavřela. Pokud se to opakuje, udělej hlášení z obrazovky Hotwire.",
   "hotwire.crash.left_half_joined.patch": "Úprava z %1$s neseděla, když se tvůj svět otevíral, a nejspíš proto se neotevřel. Obvykle má %1$s nebo mod, který mění, špatnou verzi. Hotwire tě ze světa vyvedl, aby se hra nezavřela. Aktualizuj %1$s nebo ho vypni a pak svět otevři znovu.",

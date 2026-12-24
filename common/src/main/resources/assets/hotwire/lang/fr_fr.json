@@ -1189,6 +1189,7 @@
   "hotwire.crash.title": "Hotwire a rattrapé un crash",
   "hotwire.crash.off_held": "%s est désactivé, mais un morceau que le jeu avait encore a crashé. Hotwire a gardé le jeu en marche. Redémarre le jeu pour nettoyer ça. %s",
   "hotwire.crash.turned_off": "%s a crashé, donc Hotwire l'a désactivé. Le jeu continue. %s",
+  "hotwire.crash.world_stopped": "Votre monde s'est arrêté après un plantage, alors Hotwire vous en a fait sortir. Ouvrez-le à nouveau.",
   "hotwire.crash.left_half_joined.title": "Ton monde ne s'est pas ouvert",
   "hotwire.crash.left_half_joined.unknown": "Quelque chose a planté pendant l'ouverture de ton monde et le crash ne dit pas quel mod. Hotwire t'a sorti du monde pour que ton jeu ne se ferme pas. Si ça se reproduit, fais un rapport depuis l'écran de Hotwire.",
   "hotwire.crash.left_half_joined.patch": "Un patch de %1$s ne s'est pas appliqué pendant l'ouverture de ton monde, et c'est probablement pour ça qu'il ne s'est pas ouvert. En général, %1$s ou le mod qu'il modifie n'est pas à la bonne version. Hotwire t'a sorti du monde pour que ton jeu ne se ferme pas. Mets %1$s à jour ou désactive-le, puis rouvre le monde.",

@@ -1189,6 +1189,7 @@
   "hotwire.crash.title": "Hotwire がクラッシュを受け止めました",
   "hotwire.crash.off_held": "%s はオフですが、ゲームがまだ持っていたその一部がクラッシュしました。Hotwire がゲームを続けさせました。消すにはゲームを再起動してください。%s",
   "hotwire.crash.turned_off": "%s がクラッシュしたので、Hotwire がオフにしました。ゲームは続きます。%s",
+  "hotwire.crash.world_stopped": "クラッシュのあとワールドが止まったため、Hotwire がワールドから出しました。もう一度開いてください。",
   "hotwire.crash.left_half_joined.title": "ワールドが開きませんでした",
   "hotwire.crash.left_half_joined.unknown": "ワールドを開いている間に何かがクラッシュしましたが、どの MOD かはわかりません。ゲームが閉じないように Hotwire がワールドから出しました。何度も起きる場合は、Hotwire の画面からレポートを作成してください。",
   "hotwire.crash.left_half_joined.patch": "ワールドを開いている間に %1$s のパッチが合わず、おそらくそれが原因でワールドが開きませんでした。たいていは %1$s か、それが変更する Mod のバージョンが合っていません。ゲームが閉じないように Hotwire がワールドから出しました。%1$s を更新するかオフにして、もう一度ワールドを開いてください。",

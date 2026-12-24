@@ -1189,6 +1189,7 @@
   "hotwire.crash.title": "Hotwire a prins un crash",
   "hotwire.crash.off_held": "%s e oprit, dar o bucată din el pe care jocul încă o avea a crăpat. Hotwire a ținut jocul în viață. Repornește jocul ca să cureți. %s",
   "hotwire.crash.turned_off": "%s a crăpat, așa că Hotwire l-a oprit. Jocul merge mai departe. %s",
+  "hotwire.crash.world_stopped": "Lumea ta s-a oprit după o eroare, așa că Hotwire te-a scos din ea. Deschide-o din nou.",
   "hotwire.crash.left_half_joined.title": "Lumea ta nu s-a deschis",
   "hotwire.crash.left_half_joined.unknown": "Ceva a dat crash în timp ce lumea ta se deschidea, iar crash-ul nu spune ce mod. Hotwire te-a scos din lume ca jocul să nu se închidă. Dacă se tot întâmplă, fă un raport din ecranul Hotwire.",
   "hotwire.crash.left_half_joined.patch": "Un patch din %1$s nu s-a potrivit în timp ce lumea ta se deschidea, și probabil de asta nu s-a deschis. De obicei %1$s sau modul pe care îl modifică are versiunea greșită. Hotwire te-a scos din lume ca jocul să nu se închidă. Actualizează %1$s sau oprește-l, apoi deschide lumea din nou.",
