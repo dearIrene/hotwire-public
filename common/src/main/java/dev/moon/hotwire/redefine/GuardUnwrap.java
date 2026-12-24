@@ -549,7 +549,7 @@ final class GuardUnwrap {
         return null;
     }
 
-    private static @Nullable AbstractInsnNode findNext(AbstractInsnNode insn) {
+    static @Nullable AbstractInsnNode findNext(AbstractInsnNode insn) {
         AbstractInsnNode next = insn.getNext();
         while (next != null && next.getOpcode() < 0) {
             next = next.getNext();

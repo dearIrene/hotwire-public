@@ -42,7 +42,7 @@ final class StaleFields {
 
         Map<String, List<Reset>> resets = new LinkedHashMap<>();
         for (FieldNode field : before.fields) {
-            if (fieldsNow.contains(field.name + field.desc)) {
+            if (fieldsNow.contains(field.name + field.desc) || !mayBeMissing(before, field)) {
                 continue;
             }
             Set<String> sites = findSites(before, field, methodsNow);
@@ -107,7 +107,8 @@ final class StaleFields {
         ClassNode now = RetainedInitializers.read(mixed);
         Set<String> records = new HashSet<>();
         for (FieldNode field : now.fields) {
-            if (!fieldsBefore.contains(field.name + field.desc) && !findSites(now, field, methodsBefore).isEmpty()) {
+            if (!fieldsBefore.contains(field.name + field.desc) && mayBeMissing(now, field)
+                    && !findSites(now, field, methodsBefore).isEmpty()) {
                 records.add(field.name + field.desc);
             }
         }
@@ -176,6 +177,59 @@ final class StaleFields {
             }
         }
         return false;
+    }
+
+    private static boolean mayBeMissing(ClassNode node, FieldNode field) {
+        if (!field.desc.startsWith("L") && !field.desc.startsWith("[")) {
+            return true;
+        }
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof FieldInsnNode load && isLoadOf(load, node.name, field)
+                        && (isCompared(insn) || isComparedAsLocal(method, insn))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isComparedAsLocal(MethodNode method, AbstractInsnNode load) {
+        AbstractInsnNode next = GuardUnwrap.findNext(load);
+        if (next != null && next.getOpcode() == Opcodes.DUP) {
+            next = GuardUnwrap.findNext(next);
+        }
+        if (!(next instanceof VarInsnNode store) || store.getOpcode() != Opcodes.ASTORE) {
+            return next != null && isCheck(next);
+        }
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof VarInsnNode read && read.getOpcode() == Opcodes.ALOAD && read.var == store.var
+                    && isCompared(insn)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isCompared(AbstractInsnNode load) {
+        AbstractInsnNode next = GuardUnwrap.findNext(load);
+        if (next instanceof VarInsnNode other && other.getOpcode() == Opcodes.ALOAD) {
+            AbstractInsnNode after = GuardUnwrap.findNext(next);
+            return after != null && (after.getOpcode() == Opcodes.IF_ACMPEQ || after.getOpcode() == Opcodes.IF_ACMPNE);
+        }
+        return next != null && isCheck(next);
+    }
+
+    private static boolean isCheck(AbstractInsnNode insn) {
+        return switch (insn.getOpcode()) {
+            case Opcodes.IFNULL, Opcodes.IFNONNULL, Opcodes.IF_ACMPEQ, Opcodes.IF_ACMPNE, Opcodes.INSTANCEOF -> true;
+            default -> false;
+        };
+    }
+
+    private static boolean isLoadOf(FieldInsnNode load, String owner, FieldNode field) {
+        return load.getOpcode() == (isShared(field) ? Opcodes.GETSTATIC : Opcodes.GETFIELD)
+                && load.owner.equals(owner) && load.name.equals(field.name) && load.desc.equals(field.desc);
     }
 
     private static boolean isShared(FieldNode field) {
