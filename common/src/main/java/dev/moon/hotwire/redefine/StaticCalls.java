@@ -17,12 +17,20 @@ public final class StaticCalls {
     }
 
     public static Map<String, Set<String>> find(byte[] classBytes) {
+        return find(classBytes, "()V", true);
+    }
+
+    public static Map<String, Set<String>> findGiven(byte[] classBytes, String desc) {
+        return find(classBytes, desc, false);
+    }
+
+    private static Map<String, Set<String>> find(byte[] classBytes, String desc, boolean isStatic) {
         ClassNode node = ClassNodes.read(classBytes, ClassReader.SKIP_DEBUG);
         Map<String, Set<String>> found = new HashMap<>();
         for (MethodNode method : node.methods) {
             for (AbstractInsnNode insn : method.instructions) {
-                if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESTATIC
-                        && call.desc.equals("()V") && !call.owner.equals(node.name)) {
+                if (insn instanceof MethodInsnNode call && (call.getOpcode() == Opcodes.INVOKESTATIC) == isStatic
+                        && call.desc.equals(desc) && !call.owner.equals(node.name)) {
                     found.computeIfAbsent(call.owner, owner -> new HashSet<>()).add(call.name);
                 }
             }

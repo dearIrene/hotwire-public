@@ -1,20 +1,16 @@
 package dev.moon.hotwire.fabric.registration;
 
 import dev.moon.hotwire.redefine.StartArguments;
-import java.util.LinkedHashMap;
-import java.util.List;
+import dev.moon.hotwire.redefine.StaticCalls;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.ParticleEngine;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.LevelRenderer;
-//? if >=26.2 {
-import net.minecraft.client.renderer.extract.LevelExtractor;
-//?}
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import org.slf4j.LoggerFactory;
 
 public final class WorldSetMoment {
     private static final String DESC = Type.getMethodDescriptor(Type.VOID_TYPE, Type.getType(ClientLevel.class));
@@ -22,34 +18,37 @@ public final class WorldSetMoment {
 
     private static final String KEY = Type.getInternalName(Minecraft.class) + "." + NAME + DESC;
 
-    private static final Map<String, String> HANDED_ON = findHandedOn();
+    private static final Map<String, Set<String>> HANDED_ON = findHandedOn();
 
     private WorldSetMoment() {
     }
 
     public static void save(ClientLevel level) {
         StartArguments.save(KEY, level);
-        HANDED_ON.forEach((owner, name) -> StartArguments.save(owner + "." + name + DESC, level));
+        HANDED_ON.forEach((owner, names) -> names.forEach(name -> StartArguments.save(owner + "." + name + DESC,
+                level)));
     }
 
     public static void forget() {
         StartArguments.forget(KEY);
-        HANDED_ON.forEach((owner, name) -> StartArguments.forget(owner + "." + name + DESC));
+        HANDED_ON.forEach((owner, names) -> names.forEach(name -> StartArguments.forget(owner + "." + name + DESC)));
     }
 
     public static Set<String> getHandedOn(String owner) {
-        String name = HANDED_ON.get(owner);
-        return name == null ? Set.of() : Set.of(name);
+        return HANDED_ON.getOrDefault(owner, Set.of());
     }
 
-    private static Map<String, String> findHandedOn() {
-        Map<String, String> found = new LinkedHashMap<>();
-        for (Class<?> owner : List.of(LevelRenderer.class, GameRenderer.class, ParticleEngine.class
-                //? if >=26.2 {
-                , LevelExtractor.class
-                //?}
-                )) {
-            found.put(Type.getInternalName(owner), MethodNames.find(owner, DESC, 0, "setLevel"));
+    private static Map<String, Set<String>> findHandedOn() {
+        Map<String, Set<String>> found = Map.of();
+        try (InputStream file = Minecraft.class.getResourceAsStream(
+                "/" + Minecraft.class.getName().replace('.', '/') + ".class")) {
+            found = file == null ? found : StaticCalls.findGiven(file.readAllBytes(), DESC);
+        } catch (IOException e) {
+            LoggerFactory.getLogger(WorldSetMoment.class).debug("[Hotwire] the game's class could not be read", e);
+        }
+        if (found.isEmpty()) {
+            LoggerFactory.getLogger(WorldSetMoment.class).warn("[Hotwire] nothing is known to take the world as it is"
+                    + " set: a mod turned on in a world misses what its hooks there make");
         }
         return found;
     }
