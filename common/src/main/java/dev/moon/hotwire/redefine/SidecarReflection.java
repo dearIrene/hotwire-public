@@ -45,7 +45,8 @@ public final class SidecarReflection {
             return Class.forName(name, initialize, loader);
         }
 
-        if (ArrivingClasses.isArriving(name) && !ArrivingClasses.isArriving(caller.getName())
+        if (!ArrivingClasses.isIn() && ArrivingClasses.isArriving(name)
+                && !ArrivingClasses.isArriving(caller.getName())
                 && !ArrivingClasses.isStarting() && !isArrivingBelow()) {
             throw new ClassNotFoundException(name);
         }

@@ -1145,6 +1145,7 @@ public final class ModAdder {
                     result.getClass().getSimpleName(), (System.nanoTime() - began) / 1_000_000);
             return result;
         } finally {
+            LoaderModList.endArriving();
             ArrivingClasses.clear();
             InitHookRuns.setSaidBefore(false);
 
@@ -1326,6 +1327,7 @@ public final class ModAdder {
 
                 IntSupplier setUp = () -> InitHookRuns.runLoadFinishedAfter(
                         () -> {
+                            ArrivingClasses.markIn();
                             this.game.openPacks(parts.values());
                             Games.getNow().drawHoldFrame();
                             return this.engine.getApplier().getCatchUps().run();

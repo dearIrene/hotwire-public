@@ -20,6 +20,8 @@ public final class ArrivingClasses {
     private static final Set<String> NAMES = ConcurrentHashMap.newKeySet();
     private static volatile boolean any;
 
+    private static volatile boolean in;
+
     private static final ThreadLocal<Boolean> STARTING = ThreadLocal.withInitial(() -> false);
 
     private ArrivingClasses() {
@@ -33,6 +35,7 @@ public final class ArrivingClasses {
                     NAMES.add(name.substring(0, name.length() - ".class".length()).replace('/', '.'));
                 }
             }
+            in = false;
             any = true;
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] {} could not be listed, so other mods may find its classes before its add ends",
@@ -43,6 +46,14 @@ public final class ArrivingClasses {
     public static void clear() {
         any = false;
         NAMES.clear();
+    }
+
+    public static void markIn() {
+        in = true;
+    }
+
+    public static boolean isIn() {
+        return in;
     }
 
     public static boolean isAny() {

@@ -2,6 +2,7 @@ package dev.moon.hotwire.add;
 
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jvm.PrivateField;
+import dev.moon.hotwire.redefine.ArrivingClasses;
 import dev.moon.hotwire.redefine.FinalWrites;
 import java.io.IOException;
 import java.io.InputStream;
@@ -121,6 +122,37 @@ public final class LoaderModList {
     }
 
     @SuppressWarnings("unchecked")
+    private static Map<String, ModContainerImpl> openArriving(FabricLoaderImpl loader, ModContainerImpl mod) {
+        Map<String, ModContainerImpl> all = Internals.MOD_MAP.get(loader, Map.class);
+        if (all instanceof ArrivingMods<ModContainerImpl> open) {
+            open.add(mod);
+            return open;
+        }
+        ArrivingMods<ModContainerImpl> seen = new ArrivingMods<>(all);
+        seen.add(mod);
+        return setModMap(loader, seen) ? seen : all;
+    }
+
+    public static void endArriving() {
+        FabricLoaderImpl loader = FabricLoaderImpl.INSTANCE;
+        if (Internals.MOD_MAP.get(loader, Map.class) instanceof ArrivingMods<?> seen) {
+            setModMap(loader, seen.delegate());
+        }
+    }
+
+    static boolean setModMap(FabricLoaderImpl loader, Map<?, ?> map) {
+        try {
+            Field field = FabricLoaderImpl.class.getDeclaredField("modMap");
+            field.setAccessible(true);
+            FinalWrites.write(field, loader, map);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOGGER.warn("[Hotwire] the loader's mods by id could not be set, so others see a mod before it is in", e);
+            return false;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
     public static ModContainerImpl register(Path jar, Collection<String> children) {
         FabricLoaderImpl loader = FabricLoaderImpl.INSTANCE;
         LoaderModMetadata metadata = parse(jar, loader);
@@ -128,7 +160,8 @@ public final class LoaderModList {
         setChildren(container, children);
 
         List<ModContainerImpl> mods = new ArrayList<>(Internals.MODS.get(loader, List.class));
-        Map<String, ModContainerImpl> byId = Internals.MOD_MAP.get(loader, Map.class);
+        Map<String, ModContainerImpl> byId = ArrivingClasses.isAny() ? openArriving(loader, container)
+                : Internals.MOD_MAP.get(loader, Map.class);
         EntrypointStorage entrypoints = Internals.ENTRYPOINT_STORAGE.get(loader, EntrypointStorage.class);
         Map<String, LanguageAdapter> adapters = Internals.ADAPTERS.get(loader, Map.class);
         synchronized (loader) {
