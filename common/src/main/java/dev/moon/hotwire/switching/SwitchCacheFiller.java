@@ -86,6 +86,8 @@ public final class SwitchCacheFiller {
     private final AtomicLong bytesDone = new AtomicLong();
     private final AtomicLong nanos = new AtomicLong();
 
+    private final AtomicLong restNanos = new AtomicLong();
+
     private volatile BooleanSupplier inUse = () -> false;
 
     private volatile boolean healing;
@@ -246,8 +248,15 @@ public final class SwitchCacheFiller {
     }
 
     private boolean restOrStop() {
-        if (this.isGentle() && Pace.rest(this.rested.get(), () -> !this.isWaiting())) {
-            this.rested.set(System.nanoTime());
+        long began = System.nanoTime();
+        if (!this.isGentle()) {
+            this.rested.set(began);
+        } else if (Pace.rest(this.rested.get(), () -> !this.isWaiting() && this.isGentle())) {
+            long ended = System.nanoTime();
+            this.rested.set(ended);
+            if (Thread.currentThread().equals(this.thread)) {
+                this.restNanos.addAndGet(ended - began);
+            }
         }
         return this.isWaiting() || Thread.currentThread().isInterrupted();
     }
@@ -571,6 +580,7 @@ public final class SwitchCacheFiller {
             long began = System.nanoTime();
             boolean stopped;
             synchronized (this.host.getLock()) {
+                this.rested.set(System.nanoTime());
                 this.applier.getRebuilder().stopWhen(this::restOrStop);
                 LiveObjects.setAhead(true);
                 ClassRebuilder.mixOnly(true);
@@ -587,7 +597,7 @@ public final class SwitchCacheFiller {
                     ClassRebuilder.mixOnly(false);
                     LiveObjects.setAhead(false);
                     this.applier.getRebuilder().stopWhen(() -> false);
-                    this.nanos.addAndGet(System.nanoTime() - began);
+                    this.nanos.addAndGet(System.nanoTime() - began - this.restNanos.getAndSet(0));
                 }
             }
             if (!stopped || !this.isWaiting()) {
@@ -605,6 +615,7 @@ public final class SwitchCacheFiller {
             long began = System.nanoTime();
             RebuildException cause;
             synchronized (this.host.getLock()) {
+                this.rested.set(System.nanoTime());
                 this.applier.getRebuilder().stopWhen(this::restOrStop);
                 LiveObjects.setAhead(true);
                 ClassRebuilder.mixOnly(true);
@@ -617,7 +628,7 @@ public final class SwitchCacheFiller {
                     ClassRebuilder.mixOnly(false);
                     LiveObjects.setAhead(false);
                     this.applier.getRebuilder().stopWhen(() -> false);
-                    this.nanos.addAndGet(System.nanoTime() - began);
+                    this.nanos.addAndGet(System.nanoTime() - began - this.restNanos.getAndSet(0));
                 }
             }
             if (cause == null || !this.isWaiting()) {
@@ -641,6 +652,7 @@ public final class SwitchCacheFiller {
             }
             long began = System.nanoTime();
             synchronized (this.host.getLock()) {
+                this.rested.set(System.nanoTime());
                 this.applier.getRebuilder().stopWhen(this::restOrStop);
                 LiveObjects.setAhead(true);
                 ClassRebuilder.mixOnly(true);
@@ -656,7 +668,7 @@ public final class SwitchCacheFiller {
                     ClassRebuilder.mixOnly(false);
                     LiveObjects.setAhead(false);
                     this.applier.getRebuilder().stopWhen(() -> false);
-                    this.nanos.addAndGet(System.nanoTime() - began);
+                    this.nanos.addAndGet(System.nanoTime() - began - this.restNanos.getAndSet(0));
                 }
             }
             if (!this.isWaiting()) {
