@@ -124,8 +124,11 @@ public final class BackgroundReload {
         Runnable begin = this.due;
         if (begin != null && this.running == null && System.nanoTime() >= this.retryAt) {
             boolean again = false;
+            boolean begun = false;
             try {
-                if (!this.begin(begin)) {
+                boolean ours = this.begin(begin);
+                begun = true;
+                if (!ours) {
                     LOGGER.info("[Hotwire] the whole reload after the switch runs under its loading screen");
                     Minecraft game = Minecraft.getInstance();
                     GameParts.getOngoingReload().awaitIdleLater(game).thenRunAsync(this::runAfter, game);
@@ -143,6 +146,9 @@ public final class BackgroundReload {
                 if (!again) {
                     this.due = null;
                     this.retries = 0;
+                    if (!begun) {
+                        this.runAfter();
+                    }
                 }
                 GameParts.getOngoingReload().markChanged();
             }
@@ -162,9 +168,10 @@ public final class BackgroundReload {
             now.onFinish().accept(Optional.empty());
         } catch (RuntimeException e) {
             now.onFinish().accept(Optional.of(e));
+        } finally {
+            LOGGER.info("[Hotwire] the resources were reloaded with the game drawing in {} ms",
+                    (System.nanoTime() - now.began()) / 1_000_000);
+            this.runAfter();
         }
-        LOGGER.info("[Hotwire] the resources were reloaded with the game drawing in {} ms",
-                (System.nanoTime() - now.began()) / 1_000_000);
-        this.runAfter();
     }
 }
