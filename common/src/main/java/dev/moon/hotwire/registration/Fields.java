@@ -93,7 +93,7 @@ public final class Fields {
     private static final ClassMemo<List<FieldSlots.Slot>> RECORD_PARTS = new ClassMemo<>() {
         @Override
         protected List<FieldSlots.Slot> computeValue(Class<?> type) {
-            if (!type.isRecord()) {
+            if (!type.isRecord() || isOfHiddenLoader(type)) {
                 return List.of();
             }
             List<FieldSlots.Slot> out = new ArrayList<>();
@@ -182,7 +182,10 @@ public final class Fields {
     private static FieldSlots.Read readOf(Class<?> type) {
         FieldCache cache = Owners.findFields(type);
         FieldSlots.Read read = cache.read;
-        if (read == null) {
+        if (read == null && isOfHiddenLoader(type)) {
+            read = new FieldSlots.Read(List.of(), Set.of());
+            cache.read = read;
+        } else if (read == null) {
             List<ClassHeader.Member> fields = findFields(type);
             byte[] early = fields == null && fieldFacts == null ? earlyBytesOf.apply(type) : null;
             read = fields != null ? FieldSlots.readFields(type, fields, typeOf)
@@ -194,6 +197,11 @@ public final class Fields {
             cache.read = read;
         }
         return read;
+    }
+
+    private static boolean isOfHiddenLoader(Class<?> type) {
+        ClassLoader loader = type.getClassLoader();
+        return loader != null && loader.getClass().isHidden();
     }
 
     private static @Nullable List<ClassHeader.Member> findFields(Class<?> type) {
