@@ -261,7 +261,7 @@ public final class SwitchApplier {
     }
 
     void applyWhilePaused(ClassRebuilder.PreparedRebuild prepared, Runnable beforeChange, Runnable afterChange,
-            Runnable whilePaused, Set<String> flipped, boolean refusable) throws RebuildException {
+            Runnable whilePaused, Runnable undo, Set<String> flipped, boolean refusable) throws RebuildException {
         if (!prepared.newlyBuilt().isEmpty() || !prepared.pausedReloads().isEmpty()) {
             Games.getNow().getReloads().awaitIdle();
         }
@@ -293,6 +293,9 @@ public final class SwitchApplier {
             SwitchTimes.mark("paused: removals");
             rebuildObjects.run();
             SwitchTimes.mark("rebuild objects");
+        } catch (RebuildException | RuntimeException | LinkageError e) {
+            undo.run();
+            throw e;
         } finally {
             release.run();
 
@@ -633,7 +636,7 @@ public final class SwitchApplier {
             ReplacedStatics.readAhead();
         }
         try {
-            this.applyWhilePaused(prepared, served, () -> { }, joined, Set.of(), true);
+            this.applyWhilePaused(prepared, served, () -> { }, joined, () -> { }, Set.of(), true);
         } catch (RebuildException e) {
             classes.keySet().forEach(this.replaced::remove);
             this.replaced.putAll(servedBefore);
@@ -825,7 +828,7 @@ public final class SwitchApplier {
 
             Runnable beforeChange = Collections.disjoint(switched, onAfter) ? sites::set : () -> { };
             if (prepared != null) {
-                this.applyWhilePaused(prepared, beforeChange, sites::set, whilePaused,
+                this.applyWhilePaused(prepared, beforeChange, sites::set, whilePaused, sites::restore,
                         plan == null ? Set.of() : plan.flipped(), true);
             } else {
                 Runnable release = this.holdGameOrRefuse();
@@ -947,7 +950,7 @@ public final class SwitchApplier {
                 .map(Class::getName).toList());
         this.applyWhilePaused(this.prepare(originals, originals, Map.of(),
                 this.on.configs(), onAfter, replacing,
-                "rebuild"), () -> { }, () -> { }, () -> { }, Set.of(), false);
+                "rebuild"), () -> { }, () -> { }, () -> { }, () -> { }, Set.of(), false);
     }
 
     private Map<String, byte[]> findRunningBytes(Collection<String> internalNames) {

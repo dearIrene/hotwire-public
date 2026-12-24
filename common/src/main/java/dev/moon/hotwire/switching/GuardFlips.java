@@ -306,6 +306,7 @@ final class GuardFlips {
         void restore() {
             if (this.set) {
                 GuardFlips.this.restoreSites(this.plan, this.onAfter);
+                this.set = false;
             }
             GuardFlips.this.restoreFlipped();
         }
