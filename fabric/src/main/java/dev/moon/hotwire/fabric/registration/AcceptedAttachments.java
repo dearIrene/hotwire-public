@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric.registration;
 import java.lang.reflect.Field;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
@@ -11,6 +12,7 @@ import org.slf4j.LoggerFactory;
 
 final class AcceptedAttachments {
     private static final Logger LOGGER = LoggerFactory.getLogger(AcceptedAttachments.class);
+    private static final AtomicBoolean SAID = new AtomicBoolean();
     private static final String SYNC = "net.fabricmc.fabric.impl.attachment.sync.";
     private static final String HOLDER = SYNC + "SupportedAttachmentsClientConnection";
 
@@ -29,7 +31,7 @@ final class AcceptedAttachments {
             }
             return removed;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            LOGGER.debug("[Hotwire] the attachment types {} accepts cannot be changed: {}", player, e.toString());
+            sayShut(e);
             return Set.of();
         }
     }
@@ -41,7 +43,18 @@ final class AcceptedAttachments {
                 write(player, more);
             }
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            LOGGER.debug("[Hotwire] the attachment types {} accepts cannot be changed: {}", player, e.toString());
+            sayShut(e);
+        }
+    }
+
+    private static void sayShut(Throwable why) {
+        if (!SAID.compareAndSet(false, true)) {
+            return;
+        }
+        if (AcceptedAttachments.class.getResource("/" + SYNC.replace('.', '/') + "AttachmentSync.class") == null) {
+            LOGGER.info("[Hotwire] this Fabric API keeps no attachment types a player accepts: {}", why.toString());
+        } else {
+            LOGGER.warn("[Hotwire] the attachment types a player accepts cannot be changed", why);
         }
     }
 

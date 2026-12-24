@@ -44,7 +44,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.fabricmc.fabric.impl.command.client.ClientCommandInternals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.commands.CommandBuildContext;
@@ -202,7 +201,7 @@ public final class ModLifecycle {
             if (connection == null) {
                 return;
             }
-            CommandDispatcher<FabricClientCommandSource> commands = ClientCommandInternals.getActiveDispatcher();
+            CommandDispatcher<FabricClientCommandSource> commands = CommandRegistration.findClientDispatcher();
             if (commands != null) {
                 CommandBuildContext context = CommandTrees.makeBuildContext(connection);
                 int already = ran.size();

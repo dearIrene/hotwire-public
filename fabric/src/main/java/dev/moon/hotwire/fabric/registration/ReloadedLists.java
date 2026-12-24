@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelLayers;
@@ -33,6 +34,7 @@ public final class ReloadedLists {
     private static final List<String> LAYER_REGISTRIES = List.of(
             "net.fabricmc.fabric.impl.client.rendering.ModelLayerImpl",
             "net.fabricmc.fabric.impl.client.rendering.EntityModelLayerImpl");
+    private static final AtomicBoolean LAYERS_UNKNOWN = new AtomicBoolean();
 
     private record Removal(Object list, Object entry, @Nullable Object value, Set<String> needs)
             implements RegistrationJournal.Take {
@@ -242,6 +244,7 @@ public final class ReloadedLists {
 
     private static List<Map<?, ?>> findLayerRegistries() {
         List<Map<?, ?>> registries = new ArrayList<>();
+        boolean known = false;
         for (String name : LAYER_REGISTRIES) {
             Class<?> registry;
             try {
@@ -251,12 +254,17 @@ public final class ReloadedLists {
             }
             for (FieldSlots.Slot field : Fields.getDeclared(registry)) {
                 try {
+                    known |= field.isStatic() && Map.class.isAssignableFrom(field.getType());
                     if (field.isStatic() && field.get(null) instanceof Map<?, ?> map) {
                         registries.add(map);
                     }
                 } catch (IllegalAccessException e) {
                 }
             }
+        }
+        if (!known && LAYERS_UNKNOWN.compareAndSet(false, true)) {
+            LOGGER.warn("[Hotwire] Fabric API keeps its model layers under none of {}: an off mod's stay in every"
+                    + " reload", LAYER_REGISTRIES);
         }
         return registries;
     }

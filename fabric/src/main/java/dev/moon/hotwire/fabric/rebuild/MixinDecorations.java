@@ -17,6 +17,7 @@ import net.fabricmc.loader.api.metadata.ModDependency;
 import net.fabricmc.loader.api.metadata.version.VersionInterval;
 import net.fabricmc.loader.impl.launch.FabricMixinVersions;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.FabricUtil;
 
 public final class MixinDecorations {
@@ -27,7 +28,14 @@ public final class MixinDecorations {
     }
 
     static Map<String, Integer> readCompatibilityByMod(FabricLoader loader) {
-        List<Entry> table = readTable();
+        List<Entry> table;
+        try {
+            table = readTable();
+        } catch (LinkageError | IllegalStateException e) {
+            LoggerFactory.getLogger(MixinDecorations.class).warn("[Hotwire] this Fabric Loader's Mixin levels cannot"
+                    + " be read", e);
+            return Map.of();
+        }
         Map<String, Integer> levels = new HashMap<>();
         for (ModContainer mod : loader.getAllMods()) {
             levels.put(mod.getMetadata().getId(), findCompatibilityOf(mod, table));

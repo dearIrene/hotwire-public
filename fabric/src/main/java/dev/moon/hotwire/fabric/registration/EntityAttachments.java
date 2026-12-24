@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
@@ -38,6 +39,7 @@ import org.slf4j.LoggerFactory;
 
 public final class EntityAttachments {
     private static final Logger LOGGER = LoggerFactory.getLogger(EntityAttachments.class);
+    private static final AtomicBoolean SAID = new AtomicBoolean();
     private static final Codec<Tag> SAVED = Codec.PASSTHROUGH.xmap(read -> read.convert(NbtOps.INSTANCE).getValue(),
             tag -> new Dynamic<>(NbtOps.INSTANCE, tag));
 
@@ -107,7 +109,19 @@ public final class EntityAttachments {
 
     @SuppressWarnings("ReferenceEquality")
     public static boolean isAttachedTo(Object entity, Object holder) {
-        return entity instanceof AttachmentTargetImpl target && target.fabric_getAttachments() == holder;
+        return holder instanceof Map<?, ?> && findAttached(entity) == holder;
+    }
+
+    private static @Nullable Map<AttachmentType<?>, ?> findAttached(Object entity) {
+        try {
+            return entity instanceof AttachmentTargetImpl target ? target.fabric_getAttachments() : null;
+        } catch (LinkageError e) {
+            if (SAID.compareAndSet(false, true)) {
+                LOGGER.warn("[Hotwire] this Fabric API's attachments cannot be read; an off mod's stay on the world's"
+                        + " entities", e);
+            }
+            return null;
+        }
     }
 
     public static synchronized void takeOut(Collection<String> mods) {
@@ -128,8 +142,7 @@ public final class EntityAttachments {
     private static void stopSync(MinecraftServer server, List<Entity> entities, Collection<String> mods) {
         Map<String, Set<Identifier>> types = new HashMap<>();
         for (Entity entity : entities) {
-            Map<AttachmentType<?>, ?> attached = entity instanceof AttachmentTargetImpl target
-                    ? target.fabric_getAttachments() : null;
+            Map<AttachmentType<?>, ?> attached = findAttached(entity);
             if (attached == null) {
                 continue;
             }
@@ -152,10 +165,7 @@ public final class EntityAttachments {
 
     private static void detach(List<Entity> entities, Collection<String> mods, Map<String, Integer> counts) {
         for (Entity entity : entities) {
-            if (!(entity instanceof AttachmentTargetImpl target)) {
-                continue;
-            }
-            Map<AttachmentType<?>, ?> attached = target.fabric_getAttachments();
+            Map<AttachmentType<?>, ?> attached = findAttached(entity);
             if (attached == null || attached.isEmpty()) {
                 continue;
             }

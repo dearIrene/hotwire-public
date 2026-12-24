@@ -21,7 +21,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
-import net.fabricmc.fabric.impl.command.client.ClientCommandInternals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import org.jspecify.annotations.Nullable;
@@ -78,7 +77,7 @@ public final class CommandRecorder {
         if (owner != null && !Tripwire.isWatched(owner) && !GameParts.getCommands().isGoingOff(owner)) {
             LOGGER.debug("[Hotwire] /{} journaled as {}'s, registered on {}", node.getName(), owner,
                     Thread.currentThread().getName());
-            CommandDispatcher<?> client = ClientCommandInternals.getActiveDispatcher();
+            CommandDispatcher<?> client = CommandRegistration.findClientDispatcher();
             RecorderSupport.recordAs(owner, node, new CommandRegistration(root, node.getName(), owner,
                     client != null && client.getRoot() == root));
         }

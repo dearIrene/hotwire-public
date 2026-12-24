@@ -115,7 +115,7 @@ public final class RegistrationJournal {
                     this.removed.add(entry);
                 }
                 count++;
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | LinkageError e) {
                 LOGGER.error("[Hotwire] Could not remove {} {} of {}", entry.registration().getKind(),
                         entry.registration().describe(), mod, e);
             }

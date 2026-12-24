@@ -8,6 +8,8 @@ import dev.moon.hotwire.fabric.mixin.core.brigadier.tree.CommandNodeAccessor;
 import dev.moon.hotwire.fabric.version.CommandTrees;
 import dev.moon.hotwire.registration.Registration;
 import java.lang.ref.WeakReference;
+import java.util.concurrent.atomic.AtomicBoolean;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.impl.command.client.ClientCommandInternals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
@@ -17,6 +19,7 @@ import org.slf4j.LoggerFactory;
 
 final class CommandRegistration implements Registration {
     private static final Logger LOGGER = LoggerFactory.getLogger(CommandRegistration.class);
+    private static final AtomicBoolean SAID = new AtomicBoolean();
 
     private final WeakReference<RootCommandNode<?>> addedTo;
     private final String name;
@@ -115,9 +118,20 @@ final class CommandRegistration implements Registration {
         dispatcher.getRoot().addChild((CommandNode<S>) node);
     }
 
+    static @Nullable CommandDispatcher<FabricClientCommandSource> findClientDispatcher() {
+        try {
+            return ClientCommandInternals.getActiveDispatcher();
+        } catch (LinkageError e) {
+            if (SAID.compareAndSet(false, true)) {
+                LOGGER.warn("[Hotwire] this Fabric API's client commands cannot be read; an off mod's stay", e);
+            }
+            return null;
+        }
+    }
+
     static @Nullable CommandDispatcher<?> findActiveDispatcher(boolean client) {
         if (client) {
-            return ClientCommandInternals.getActiveDispatcher();
+            return findClientDispatcher();
         }
         IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
         return server == null ? null : CommandTrees.findServerTree(server);
