@@ -149,7 +149,7 @@ final class ConstructorUses {
                     String key = field.name + field.desc;
                     if (field.getOpcode() == Opcodes.PUTSTATIC) {
                         (method.name.equals("<clinit>") ? started : setLater).add(key);
-                    } else if (isTestedForNull(field)) {
+                    } else if (isTestedForNull(field) && StaticReads.takesNull(field)) {
                         tested.add(key);
                     }
                 }
