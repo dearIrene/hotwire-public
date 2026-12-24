@@ -36,6 +36,8 @@ import org.slf4j.LoggerFactory;
 public final class ModViews {
     private static final Logger LOGGER = LoggerFactory.getLogger(ModViews.class);
 
+    private static volatile FieldSlots.@Nullable Slot overlayField;
+
     private ModViews() {
     }
 
@@ -92,16 +94,27 @@ public final class ModViews {
         if (holder == null) {
             return null;
         }
-        for (FieldSlots.Slot field : Fields.getDeclared(holder.getClass())) {
-            try {
-                if (!field.isStatic() && Overlay.class.isAssignableFrom(field.getType())) {
-                    return field.get(holder) instanceof LoadingOverlay loading ? loading : null;
-                }
-            } catch (IllegalAccessException e) {
-                return openOverlay() instanceof LoadingOverlay loading ? loading : null;
+        FieldSlots.Slot field = overlayField;
+        if (field == null) {
+            field = findOverlayField(holder.getClass());
+            overlayField = field;
+        }
+        try {
+            if (field != null) {
+                return field.get(holder) instanceof LoadingOverlay loading ? loading : null;
             }
+        } catch (IllegalAccessException e) {
         }
         return openOverlay() instanceof LoadingOverlay loading ? loading : null;
+    }
+
+    private static FieldSlots.@Nullable Slot findOverlayField(Class<?> holder) {
+        for (FieldSlots.Slot field : Fields.getDeclared(holder)) {
+            if (!field.isStatic() && Overlay.class.isAssignableFrom(field.getType())) {
+                return field;
+            }
+        }
+        return null;
     }
 
     public static void closeOverlay() {
@@ -225,8 +238,13 @@ public final class ModViews {
     }
 
     private static boolean isShownBy(Object shown, Collection<String> ids) {
-        String owner = Owners.findModOf(shown.getClass());
-        return owner != null && ids.contains(owner);
+        for (Class<?> type = shown.getClass(); type != null; type = type.getSuperclass()) {
+            String owner = Owners.findModOf(type);
+            if (owner != null && ids.contains(owner)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void runSoon(Runnable opening) {
