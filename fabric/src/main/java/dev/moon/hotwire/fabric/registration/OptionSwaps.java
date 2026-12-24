@@ -25,6 +25,11 @@ public final class OptionSwaps {
 
     private static final Map<String, List<Swap>> SWAPS = new ConcurrentHashMap<>();
 
+    private static final Map<String, Kept> KEPT = new ConcurrentHashMap<>();
+
+    private record Kept(String mod, Object value, Object given) {
+    }
+
     private record Swap(FieldSlots.Slot field, OptionInstance<?> game, OptionInstance<?> theirs) {
         @SuppressWarnings("ReferenceEquality")
         boolean put(OptionInstance<?> going, OptionInstance<?> coming) {
@@ -45,9 +50,12 @@ public final class OptionSwaps {
     private record SwapTake(String mod, Swap swap, Object given) implements RegistrationJournal.Take {
         @Override
         public void restore() {
-            if (this.swap.put(this.swap.game(), this.swap.theirs())
-                    && !Objects.equals(this.given, this.swap.game().get())) {
-                carry(this.swap.game(), this.swap.theirs());
+            if (this.swap.put(this.swap.game(), this.swap.theirs())) {
+                KEPT.remove(this.swap.field().getName());
+                note(this.mod, this.swap);
+                if (!Objects.equals(this.given, this.swap.game().get())) {
+                    carry(this.swap.game().get(), this.swap.theirs());
+                }
             }
         }
 
@@ -73,14 +81,22 @@ public final class OptionSwaps {
             if (was == null || was == now) {
                 return;
             }
-            carry(was, now);
             String owner = findOwner(ids, now);
+            Kept kept = KEPT.remove(field.getName());
+            carry(kept != null && kept.mod().equals(owner) && kept.given().equals(was.get()) ? kept.value()
+                    : was.get(), now);
             if (owner != null) {
-                SWAPS.computeIfAbsent(owner, any -> new ArrayList<>()).add(new Swap(field, was, now));
+                note(owner, new Swap(field, was, now));
             }
             LOGGER.info("[Hotwire] the option {} is {}'s now, with the player's value", field.getName(),
                     owner == null ? ids : owner);
         });
+    }
+
+    private static void note(String mod, Swap swap) {
+        List<Swap> swaps = SWAPS.computeIfAbsent(mod, any -> new ArrayList<>());
+        swaps.removeIf(other -> other.field().getName().equals(swap.field().getName()));
+        swaps.add(swap);
     }
 
     public static void takeOut(Collection<String> mods) {
@@ -91,7 +107,12 @@ public final class OptionSwaps {
             for (String mod : mods) {
                 for (Swap swap : SWAPS.getOrDefault(mod, List.of())) {
                     if (swap.put(swap.theirs(), swap.game())) {
-                        carry(swap.theirs(), swap.game());
+                        Object value = swap.theirs().get();
+                        carry(value, swap.game());
+
+                        if (Owners.findModOf(value.getClass()) == null) {
+                            KEPT.put(swap.field().getName(), new Kept(mod, value, swap.game().get()));
+                        }
                         GameRegistrations.getJournal().addTake(mod, new SwapTake(mod, swap, swap.game().get()));
                     }
                 }
@@ -123,9 +144,9 @@ public final class OptionSwaps {
     }
 
     @SuppressWarnings("unchecked")
-    private static void carry(OptionInstance<?> from, OptionInstance<?> to) {
+    private static void carry(Object value, OptionInstance<?> to) {
         try {
-            ((OptionInstance<Object>) to).set(from.get());
+            ((OptionInstance<Object>) to).set(value);
         } catch (RuntimeException e) {
             LOGGER.info("[Hotwire] an option keeps its own value, as the one before it was of another kind: {}",
                     e.toString());
