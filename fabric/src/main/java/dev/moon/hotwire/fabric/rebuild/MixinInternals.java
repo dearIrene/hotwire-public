@@ -385,8 +385,7 @@ public final class MixinInternals {
 
     private static @Nullable Object findInnerTransformer(Object wrapper) {
         Field field = TransformerChain.findInnerField(wrapper);
-        return field == null ? null : PrivateField.of(field.getDeclaringClass(), field.getName()).get(wrapper,
-                Object.class);
+        return field == null ? null : TransformerChain.read(field, wrapper);
     }
 
     @Nullable String findObfuscationContext() {

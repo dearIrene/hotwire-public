@@ -399,15 +399,22 @@ public final class TransformerChain {
         for (Class<?> at = wrapper.getClass(); at != null; at = at.getSuperclass()) {
             for (Field field : at.getDeclaredFields()) {
                 if (!Modifier.isStatic(field.getModifiers()) && isTransformer(field.getType())) {
-                    Object inner = PrivateField.of(at, field.getName()).get(wrapper, Object.class);
-                    if (inner != wrapper) {
-                        field.setAccessible(true);
+                    field.setAccessible(true);
+                    if (read(field, wrapper) != wrapper) {
                         return field;
                     }
                 }
             }
         }
         return null;
+    }
+
+    public static @Nullable Object read(Field opened, Object wrapper) {
+        try {
+            return opened.get(wrapper);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException("[Hotwire] cannot read " + opened, e);
+        }
     }
 
     public static boolean isTransformer(Class<?> type) {

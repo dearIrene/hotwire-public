@@ -2,6 +2,7 @@ package dev.moon.hotwire.redefine;
 
 import com.google.common.collect.MapMaker;
 import dev.moon.hotwire.classfile.ClassHeader;
+import dev.moon.hotwire.jvm.PrivateField;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -499,7 +500,7 @@ public final class FieldHolders {
         }
         return NOW.computeIfAbsent(field, old -> {
             try {
-                Field same = now.type().getDeclaredField(old.getName());
+                Field same = PrivateField.find(now.type(), old.getName(), old.getType());
                 same.setAccessible(true);
                 return same;
             } catch (NoSuchFieldException gone) {
@@ -722,14 +723,12 @@ public final class FieldHolders {
                 continue;
             }
             try {
-                Field old = from.getDeclaredField(field.getName());
-                if (old.getType() == field.getType()) {
-                    old.setAccessible(true);
-                    field.setAccessible(true);
+                Field old = PrivateField.find(from, field.getName(), field.getType());
+                old.setAccessible(true);
+                field.setAccessible(true);
 
-                    moves.add(MethodHandles.filterArguments(MethodHandles.lookup().unreflectSetter(field), 1,
-                            MethodHandles.lookup().unreflectGetter(old)).asType(TWO_OBJECTS));
-                }
+                moves.add(MethodHandles.filterArguments(MethodHandles.lookup().unreflectSetter(field), 1,
+                        MethodHandles.lookup().unreflectGetter(old)).asType(TWO_OBJECTS));
             } catch (ReflectiveOperationException absent) {
             }
         }
@@ -755,8 +754,8 @@ public final class FieldHolders {
                 continue;
             }
             try {
-                Field old = from.getDeclaredField(field.getName());
-                if (Modifier.isStatic(old.getModifiers()) && old.getType() == field.getType()) {
+                Field old = PrivateField.find(from, field.getName(), field.getType());
+                if (Modifier.isStatic(old.getModifiers())) {
                     move(old, null, field, null);
                 }
             } catch (ReflectiveOperationException absent) {

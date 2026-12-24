@@ -24,6 +24,15 @@ public final class PrivateField {
         }
     }
 
+    public static Field find(Class<?> owner, String name, Class<?> type) throws NoSuchFieldException {
+        for (Field field : owner.getDeclaredFields()) {
+            if (field.getName().equals(name) && field.getType() == type) {
+                return field;
+            }
+        }
+        throw new NoSuchFieldException(owner.getName() + "." + name + " of " + type.getName());
+    }
+
     public <T> T get(Object owner, Class<T> type) {
         Object value = this.handle.get(owner);
         if (!type.isInstance(value)) {
