@@ -27,6 +27,7 @@ import net.minecraft.network.PacketListener;
 import net.minecraft.server.network.ServerConnectionListener;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.StateHolder;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -189,6 +190,7 @@ public final class LiveConnections {
             return !Object[].class.isAssignableFrom(type) && !Map.class.isAssignableFrom(type)
                     && !PacketListener.class.isAssignableFrom(type) && !Level.class.isAssignableFrom(type)
                     && !Entity.class.isAssignableFrom(type) && !Minecraft.class.isAssignableFrom(type)
+                    && !StateHolder.class.isAssignableFrom(type)
                     && !GameClasses.isServer(type) && !Channel.class.isAssignableFrom(type)
                     && (GameNames.isGame(name) || name.startsWith("net.fabricmc."));
         }
