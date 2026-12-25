@@ -157,6 +157,8 @@ public final class MixinCopy implements AutoCloseable {
     private int readings;
     private boolean stale;
 
+    private volatile boolean modJar;
+
     private static final int MAX_REUSABLE = 1;
 
     public MixinCopy(List<Path> mixinJars, ClassLoader live, List<String> sharedPackages, String sessionId,
@@ -198,6 +200,7 @@ public final class MixinCopy implements AutoCloseable {
             synchronized (BOOTING) {
                 List<Path> jars = new ArrayList<>(this.mixinJars);
                 jars.add(jar);
+                this.modJar = true;
                 this.mixinJars = List.copyOf(jars);
 
                 if (!this.extensions.isEmpty()) {
@@ -310,7 +313,7 @@ public final class MixinCopy implements AutoCloseable {
         return known;
     }
 
-    static final int ENTRY_FORMAT = 4;
+    static final int ENTRY_FORMAT = 5;
 
     static boolean isEntryCode(String name) {
         return name.startsWith("dev/moon/hotwire/mixin_copy/") || name.startsWith("dev/moon/hotwire/cache/")
@@ -366,9 +369,7 @@ public final class MixinCopy implements AutoCloseable {
 
         this.readChanges.incrementAndGet();
         this.defaultRefmap = null;
-        synchronized (BOOTING) {
-            this.discard();
-        }
+        this.markStale();
     }
 
     public void restore(Set<String> names, Map<String, byte[]> before) {
@@ -376,26 +377,26 @@ public final class MixinCopy implements AutoCloseable {
         this.replace(before);
     }
 
-    public void forgetReads() {
-        this.readChanges.incrementAndGet();
-        this.read.clear();
-        this.missing.clear();
-        this.defaultRefmap = null;
-
-        synchronized (BOOTING) {
-            this.discard();
-        }
-    }
-
     public void readAgain() {
         this.readChanges.incrementAndGet();
         this.read.clear();
         this.missing.clear();
         this.defaultRefmap = null;
+        this.markStale();
+    }
+
+    private void markStale() {
         synchronized (BOOTING) {
             this.readings++;
             this.stale = true;
+            if (this.modJar) {
+                this.discard();
+            }
         }
+    }
+
+    public void holdModJar() {
+        this.modJar = true;
     }
 
     public void bootWith(List<String> extensions, String running) {
@@ -483,10 +484,12 @@ public final class MixinCopy implements AutoCloseable {
             int readings;
             boolean readAgain;
             Copy copy;
+
+            boolean replacing = REPLACING.get() != null;
             synchronized (BOOTING) {
                 opened = this.generation;
-                readings = this.readings;
-                readAgain = this.stale;
+                readings = replacing ? -1 : this.readings;
+                readAgain = this.stale || replacing;
                 copy = this.coldOnly || this.reusable.isEmpty() ? null : this.reusable.removeLast();
                 this.stale = false;
             }

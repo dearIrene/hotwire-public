@@ -4,6 +4,8 @@ import com.google.common.collect.ImmutableList;
 import com.google.gson.Gson;
 import dev.moon.hotwire.add.FailedAddJars;
 import dev.moon.hotwire.add.LoaderView;
+import dev.moon.hotwire.engine.ModsFolder;
+import dev.moon.hotwire.jvm.WalkCompiles;
 import dev.moon.hotwire.mixin_copy.ExtensionFolder;
 import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.rebuild.LaunchedExtras;
@@ -39,6 +41,10 @@ public final class GameMixinCopy {
             "xyz.bluspring.kilt.loader.remap.KiltEnhancedRemapper", "xyz.bluspring.kilt.loader.asm.EnumExtensionLoader",
             "kotlin.", "it.unimi.dsi.fastutil.", "net.minecraftforge.fart.", "net.minecraftforge.srgutils.");
 
+    private static final List<String> MIXING = List.of("org/objectweb/asm/", "org/spongepowered/asm/mixin/transformer/",
+            "org/spongepowered/asm/mixin/injection/struct/", "org/spongepowered/asm/mixin/injection/code/",
+            "org/spongepowered/asm/mixin/refmap/", "org/spongepowered/asm/util/");
+
     private static List<String> findShared() {
         if (!FabricLoader.getInstance().isModLoaded(MixinCopy.KILT)) {
             return SHARED;
@@ -54,7 +60,8 @@ public final class GameMixinCopy {
             Function<String, byte @Nullable []> originalOf) {
         ClassLoader game = GameMixinCopy.class.getClassLoader();
 
-        MixinCopy copy = new MixinCopy(findJars(), game, findShared(), mixin.getSessionId(),
+        List<Path> jars = findJars();
+        MixinCopy copy = new MixinCopy(jars, game, findShared(), mixin.getSessionId(),
                 internal -> {
                     if (FailedAddJars.isHiding(internal)) {
                         return null;
@@ -71,6 +78,12 @@ public final class GameMixinCopy {
         String running = LaunchedExtras.findActivePackage();
         copy.bootWith(bootstraps, running);
         copy.viewLoaderBy(LoaderView::new);
+        FabricLoader loader = FabricLoader.getInstance();
+        WalkCompiles.keep(loader.getGameDir().resolve("hotwire"), MIXING);
+        Path mods = ModsFolder.find(loader);
+        if (jars.stream().anyMatch(jar -> jar.toAbsolutePath().normalize().startsWith(mods))) {
+            copy.holdModJar();
+        }
         LOGGER.info("[Hotwire] the game's MixinExtras is {}; Mixin's copy starts {}", running, bootstraps);
         copy.foldInto(new ExtensionFolder(running.replace('.', '/'), findLaunchedExtensions()));
         LivePluginShapes.bind(mixin);
