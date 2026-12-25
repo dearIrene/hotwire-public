@@ -5,10 +5,12 @@ import com.google.common.collect.Sets;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.rebuild.ConstantPools;
+import dev.moon.hotwire.redefine.BuiltCodecs;
 import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.FieldHolders;
 import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.redefine.LoadedClassBytes;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.ReplacedStatics;
 import dev.moon.hotwire.redefine.SetupHandlerStatics;
@@ -48,7 +50,7 @@ import org.objectweb.asm.Type;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public final class FieldReferences {
+public final class FieldReferences implements BuiltCodecs.Loaded {
     private final FieldGiveBacks fieldGiveBacks = new FieldGiveBacks(this);
 
     private static final long REFRESH_DELAY_MILLIS = 200;
@@ -522,6 +524,31 @@ public final class FieldReferences {
     }
 
     private volatile Set<String> askedAhead = Set.of();
+
+    @Override
+    public List<Class<?>> findSetUp(Collection<Class<?>> own, Set<String> methods) {
+        ClassLoader game = FieldReferences.class.getClassLoader();
+        ConstantPools pools = methods.isEmpty() ? null : this.lambdas.open();
+        Set<Class<?>> found = new LinkedHashSet<>(own);
+        if (pools != null) {
+            found.addAll(StaticRecomputer.findCalling(Arrays.<Class<?>>stream(LoadedClassList.of(this.instrumentation))
+                    .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden() && !type.isArray())
+                    .toList(), methods, pools));
+        }
+        List<Class<?>> setUp = found.stream().filter(this::isInitialized).toList();
+        LoadedClassBytes bytes = this.rebuilder.getLoadedBytes();
+        try {
+            bytes.read(setUp.stream().filter(type -> bytes.findKnown(type) == null).toList(), new ArrayList<>());
+        } catch (RebuildException e) {
+            LOGGER.info("[Hotwire] some classes that built codecs could not be read: {}", e.toString());
+        }
+        return setUp;
+    }
+
+    @Override
+    public byte @Nullable [] findBytes(Class<?> type) {
+        return this.rebuilder.getLoadedBytes().findKnown(type);
+    }
 
     public Set<Field> findKept(Set<Field> tables, Map<String, byte[]> mixed) {
         try {

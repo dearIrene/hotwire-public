@@ -32,6 +32,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -57,6 +58,8 @@ import org.slf4j.LoggerFactory;
 public final class ModLifecycle {
     private static final Logger LOGGER = LoggerFactory.getLogger(ModLifecycle.class);
     private static final Duration WAIT = Duration.ofSeconds(10);
+    private static final int JOIN_ASKS = 100;
+    private static final int JOIN_ASK_MILLIS = 50;
 
     private final Map<String, CompletableFuture<?>> stuck = new ConcurrentHashMap<>();
 
@@ -188,9 +191,19 @@ public final class ModLifecycle {
                 }
                 for (ServerPlayer player : last.ofPlayers() ? List.copyOf(server.getPlayerList().getPlayers())
                         : List.<ServerPlayer>of()) {
-                    callEach(id, journal, ServerPlayConnectionEvents.JOIN, ran, threw, listener ->
-                            ((ServerPlayConnectionEvents.Join) listener).onPlayReady(player.connection,
+                    boolean known = client.player == null || !client.player.getUUID().equals(player.getUUID())
+                            || isTold(player);
+
+                    List<String> joined = known ? ran : new ArrayList<>();
+                    List<String> failed = known ? threw : new ArrayList<>();
+                    Runnable join = () -> callEach(id, journal, ServerPlayConnectionEvents.JOIN, joined, failed,
+                            listener -> ((ServerPlayConnectionEvents.Join) listener).onPlayReady(player.connection,
                                     ServerPlayNetworking.getSender(player), server), listener -> true);
+                    if (known) {
+                        join.run();
+                    } else {
+                        joinOnceTold(server, player, join, JOIN_ASKS);
+                    }
                 }
             }, "server", false);
         }
@@ -219,6 +232,24 @@ public final class ModLifecycle {
                             ClientPlayNetworking.getSender(), client), listener -> true);
         }, "client", false);
         return ran;
+    }
+
+    private static void joinOnceTold(MinecraftServer server, ServerPlayer player, Runnable join, int asksLeft) {
+        if (asksLeft == 0 || isTold(player)) {
+            LOGGER.debug("[Hotwire] the join listeners run after {} asks", JOIN_ASKS - asksLeft);
+            join.run();
+        } else {
+            CompletableFuture.delayedExecutor(JOIN_ASK_MILLIS, TimeUnit.MILLISECONDS).execute(() ->
+                    server.execute(() -> {
+                        if (!player.hasDisconnected()) {
+                            joinOnceTold(server, player, join, asksLeft - 1);
+                        }
+                    }));
+        }
+    }
+
+    private static boolean isTold(ServerPlayer player) {
+        return ServerPlayNetworking.getSendable(player).containsAll(ClientPlayNetworking.getGlobalReceivers());
     }
 
     public List<String> startAdded(String id, RegistrationJournal journal, Minecraft client) {

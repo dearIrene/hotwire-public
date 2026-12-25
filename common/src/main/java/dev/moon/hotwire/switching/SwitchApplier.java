@@ -7,6 +7,7 @@ import dev.moon.hotwire.mixin_copy.MixinCopy;
 import dev.moon.hotwire.rebuild.TransformerChain;
 import dev.moon.hotwire.redefine.AddedOverrides;
 import dev.moon.hotwire.redefine.BatchRider;
+import dev.moon.hotwire.redefine.BuiltCodecs;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.HeapCensus;
@@ -479,7 +480,7 @@ public final class SwitchApplier {
             lateFound = Map.copyOf(all);
         }
 
-        if (!lateFound.isEmpty()) {
+        if (!lateFound.isEmpty() || !mods.containsAll(this.onAtLaunch)) {
             TransformerChain.linkBeforeMixin();
         }
         return new OnState(configs, Set.copyOf(mods), Sets.union(this.findDifferingFromLaunch(mods), unseen)
@@ -578,6 +579,7 @@ public final class SwitchApplier {
         this.changes.incrementAndGet();
 
         ReplacedStatics.beginSwitch(Set.of(), on);
+        BuiltCodecs.findDue(null);
         TransformerChain.linkBeforeMixin();
         this.decisions.forget();
         Map<String, byte[]> servedBefore = new HashMap<>();
@@ -755,6 +757,10 @@ public final class SwitchApplier {
                 || now.late().containsKey(internalName);
     }
 
+    public boolean isOffSinceLaunch(String mod) {
+        return this.onAtLaunch.contains(mod) && !this.isOn(mod);
+    }
+
     boolean isOn(String mod) {
         return this.on.mods().contains(mod);
     }
@@ -809,6 +815,7 @@ public final class SwitchApplier {
     private ApplyResult applyNow(Set<String> switched, Set<String> onAfter, Runnable beforeHold,
             Runnable inPause) throws RebuildException {
         ReplacedStatics.beginSwitch(switched, onAfter);
+        BuiltCodecs.findDue(null);
         InitHookRuns.beginSwitch(switched, onAfter, id -> {
             ModMixins mixins = this.mods.get(id);
             return mixins == null ? Set.of() : mixins.targets();
@@ -845,6 +852,7 @@ public final class SwitchApplier {
             ClassRebuilder.PreparedRebuild prepared = dryRun.prepared();
             ReplacedStatics.findKept(prepared == null ? Map.of() : LiveObjects.findHooked(prepared, type -> true),
                     prepared == null ? Map.of() : prepared.mixed(), onAfter);
+            BuiltCodecs.findDue(prepared);
             SwitchTimes.mark("statics asked");
             beforeHold.run();
 

@@ -1,6 +1,7 @@
 package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.classfile.ClassHeader;
+import dev.moon.hotwire.redefine.BuiltCodecs;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.ClassSplit;
 import dev.moon.hotwire.redefine.ConstructedFields;
@@ -364,7 +365,7 @@ final class LiveObjects {
 
     static int replay(ClassRebuilder.PreparedRebuild prepared, Consumer<Runnable> onGameThread,
             Predicate<Class<?>> which) {
-        if (prepared.replayed().isEmpty() && prepared.hooked().isEmpty()) {
+        if (prepared.replayed().isEmpty() && prepared.hooked().isEmpty() && !BuiltCodecs.isAnyDue()) {
             return 0;
         }
         Map<Class<?>, InitHookReplay.Due> hooked = findHooked(prepared, which);
@@ -377,6 +378,7 @@ final class LiveObjects {
         ReplacedStatics.runInOneWalk(onGameThread, () -> {
             Runnable close = hooked.isEmpty() ? () -> { } : Games.getNow().openRegistries();
             try {
+                BuiltCodecs.buildDue();
                 failed.addAndGet(InitHookRuns.run(hooked));
             } finally {
                 close.run();

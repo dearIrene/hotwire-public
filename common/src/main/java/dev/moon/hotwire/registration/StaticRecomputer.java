@@ -217,7 +217,7 @@ final class StaticRecomputer {
         return Parallel.filter(among, type -> pools.namesField(type, asked));
     }
 
-    private static List<Class<?>> findCalling(List<Class<?>> among, Set<String> methods, ConstantPools pools) {
+    static List<Class<?>> findCalling(List<Class<?>> among, Set<String> methods, ConstantPools pools) {
         Set<String> owners = new HashSet<>();
         methods.forEach(name -> owners.add(name.substring(0, name.lastIndexOf('.'))));
         Set<String> loadedNames = new HashSet<>();

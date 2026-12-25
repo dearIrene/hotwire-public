@@ -670,19 +670,40 @@ final class ChangedStatics {
     @SuppressWarnings("ReferenceEquality")
     static boolean takeStateOf(Field holder, @Nullable Object old, @Nullable Object made,
             IdentityHashMap<Object, Object> replaced) throws IllegalAccessException {
+        Map<Field, Object> before = giveState(old, made);
+        if (old == null || before == null) {
+            return false;
+        }
+        IdentityHashMap<Object, Object> parts = new IdentityHashMap<>();
+        for (Map.Entry<Field, Object> entry : before.entrySet()) {
+            Object was = entry.getValue();
+            Object now = entry.getKey().get(old);
+
+            if (was != null && now != null && was != now && Tripwire.isOfOffMod(was.getClass())) {
+                replaced.put(was, now);
+                parts.put(was, now);
+            }
+        }
+        ReplacedStatics.noteInPlace(holder, old, before, parts);
+        return true;
+    }
+
+    @SuppressWarnings("ReferenceEquality")
+    static @Nullable Map<Field, Object> giveState(@Nullable Object old, @Nullable Object made)
+            throws IllegalAccessException {
         if (old == null || made == null || old == made || old.getClass() != made.getClass()
                 || old.getClass().isArray() || old.getClass().isHidden()) {
-            return false;
+            return null;
         }
         List<Field> fields = new ArrayList<>();
         for (Class<?> at = old.getClass(); at != Object.class; at = at.getSuperclass()) {
             if (at.getName().startsWith("java.") || at.getName().startsWith("jdk.")) {
-                return false;
+                return null;
             }
             for (Field field : at.getDeclaredFields()) {
                 if (!Modifier.isStatic(field.getModifiers())) {
                     if (!field.trySetAccessible()) {
-                        return false;
+                        return null;
                     }
                     fields.add(field);
                 }
@@ -692,19 +713,10 @@ final class ChangedStatics {
         for (Field field : fields) {
             before.put(field, field.get(old));
         }
-        IdentityHashMap<Object, Object> parts = new IdentityHashMap<>();
         for (Field field : fields) {
-            Object was = before.get(field);
-            Object now = field.get(made);
-            FinalWrites.write(field, old, now);
-
-            if (was != null && now != null && was != now && Tripwire.isOfOffMod(was.getClass())) {
-                replaced.put(was, now);
-                parts.put(was, now);
-            }
+            FinalWrites.write(field, old, field.get(made));
         }
-        ReplacedStatics.noteInPlace(holder, old, before, parts);
-        return true;
+        return before;
     }
 
     @SuppressWarnings("ReferenceEquality")

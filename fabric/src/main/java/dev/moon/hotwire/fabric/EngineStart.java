@@ -63,6 +63,7 @@ import dev.moon.hotwire.rebuild.GeneratedClasses;
 import dev.moon.hotwire.rebuild.KnotInternals;
 import dev.moon.hotwire.rebuild.LocalRefs;
 import dev.moon.hotwire.rebuild.TransformerChain;
+import dev.moon.hotwire.redefine.BuiltCodecs;
 import dev.moon.hotwire.redefine.CachedMixes;
 import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.ClassRebuilder;
@@ -235,6 +236,21 @@ final class EngineStart {
         laps.endLap("clear the generated classes");
         ClassFileTransformer loadTimeMixer = applier.makeLoadTimeMixer();
         TransformerChain.setMixedAsItLoads(name -> applier.isMixedAsItLoads(name.replace('.', '/')));
+        TransformerChain.dropOfOffWith(thrown -> {
+            try {
+                String mod = MixinInternals.findUnappliedOwner(thrown);
+                boolean dropped = mod != null && applier.isOffSinceLaunch(mod)
+                        && MixinInternals.dropUnapplied(thrown);
+                if (dropped) {
+                    LOGGER.info("[Hotwire] a mixin of {}, which is off, could not apply to a class that loads; the"
+                            + " class loads without it", mod);
+                }
+                return dropped;
+            } catch (RuntimeException | LinkageError e) {
+                LOGGER.debug("[Hotwire] whose mixin could not apply was not told: {}", e.toString());
+                return false;
+            }
+        });
         InitHookReplay.nameSucceededWith(LiveNames::findOwnKeys);
         GameParts.getCommands().readUsesFrom(installed::getGraph);
         GameParts.getPacks().readContainersWith(id -> installed.getGraph().getContainers(id));
@@ -290,6 +306,7 @@ final class EngineStart {
             StaticCopies.swap(replaced);
         });
         ReplacedStatics.findKeptWith(fieldReferences::findKept);
+        BuiltCodecs.readWith(fieldReferences);
         ReplacedStatics.readAheadWith(fieldReferences::readAhead);
         ReplacedStatics.followWith(LateAtlases::follow);
         FinalWrites.writeWith(fieldReferences::writeFinal);

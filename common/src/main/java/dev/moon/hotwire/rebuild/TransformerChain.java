@@ -36,6 +36,8 @@ public final class TransformerChain {
 
     private static volatile Predicate<String> mixedAsItLoads = name -> false;
 
+    private static volatile Predicate<Throwable> dropOfOff = thrown -> false;
+
     private static volatile @Nullable Runnable linkUnwrapped;
 
     private static volatile Set<String> unpassable = Set.of();
@@ -61,6 +63,10 @@ public final class TransformerChain {
 
     public static void setMixedAsItLoads(Predicate<String> mixed) {
         mixedAsItLoads = mixed;
+    }
+
+    public static void dropOfOffWith(Predicate<Throwable> drop) {
+        dropOfOff = drop;
     }
 
     public static void passRefusals(boolean pass) {
@@ -320,6 +326,10 @@ public final class TransformerChain {
                     } catch (InvocationTargetException again) {
                         throw again.getCause();
                     }
+                }
+
+                if (next == TransformerChain.this.mixins && transforms && dropOfOff.test(e.getCause())) {
+                    return this.invoke(proxy, method, args);
                 }
                 throw e.getCause();
             }
