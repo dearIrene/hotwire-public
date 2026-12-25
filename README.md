@@ -65,7 +65,9 @@ a separate copy of Mixin in its own class loader whilst preserving the game's Mi
 
 ```java
 // common/src/main/java/dev/moon/hotwire/mixin_copy/MixinCopy.java
-URLClassLoader loader = new URLClassLoader(path.toArray(URL[]::new), ClassLoader.getPlatformClassLoader());
+static final class CopyLoader extends URLClassLoader {
+    CopyLoader(URL[] path, ClassLoader game, boolean launcher) {
+        super(path, ClassLoader.getPlatformClassLoader());
 ```
 
 ### Fitting the rebuilt class
@@ -142,9 +144,9 @@ The whole API is in [API.md](API.md).
 
 ## Servers
 
-A server can tell Hotwire which mods it doesn't allow. Hotwire turns those off while you're on that server, and turns them back on when you leave. There's nothing extra to install for the player.
+If you run a server and there are mods you don't want people using, your server can just tell Hotwire. It turns them off while the player is on your server and they can't turn them back on until they leave, then everything comes back on its own. Players don't have to install anything else.
 
-If you run a server, how to set it up is in [SERVER-OWNERS.md](SERVER-OWNERS.md).
+How to set it up is in [SERVER-OWNERS.md](SERVER-OWNERS.md).
 
 ## Developer mode
 
