@@ -63,10 +63,7 @@ public final class WorldContent {
         Set<String> noted = new LinkedHashSet<>(find(mods).keySet());
         List<Registry<?>> registries = List.of(BuiltInRegistries.MOB_EFFECT, BuiltInRegistries.POTION,
                 BuiltInRegistries.ATTRIBUTE, BuiltInRegistries.VILLAGER_PROFESSION);
-        long size = 0;
-        for (Registry<?> registry : registries) {
-            size = size * 31 + registry.size();
-        }
+        long size = findSizes(registries);
         if (size != foundMoreAt) {
             Map<String, SortedSet<String>> index = new HashMap<>();
             Map<Class<?>, Optional<String>> owners = new HashMap<>();
@@ -120,15 +117,20 @@ public final class WorldContent {
                 .map(one -> one.getMetadata().getCustomValue("cardinal-components")).isPresent();
     }
 
+    private static long findSizes(List<Registry<?>> registries) {
+        long size = ContentRemovals.getChanges();
+        for (Registry<?> registry : registries) {
+            size = size * 31 + registry.size();
+        }
+        return size;
+    }
+
     private static Map<String, SortedSet<String>> findIndex() {
         List<Registry<?>> registries = List.of(BuiltInRegistries.BLOCK, BuiltInRegistries.ITEM,
                 BuiltInRegistries.ENTITY_TYPE, BuiltInRegistries.BLOCK_ENTITY_TYPE, BuiltInRegistries.FLUID,
                 BuiltInRegistries.DATA_COMPONENT_TYPE);
         List<String> kinds = List.of("blocks", "items", "entities", "block entities", "fluids", "item data");
-        long size = 0;
-        for (Registry<?> registry : registries) {
-            size = size * 31 + registry.size();
-        }
+        long size = findSizes(registries);
         if (size == foundAt) {
             return found;
         }
