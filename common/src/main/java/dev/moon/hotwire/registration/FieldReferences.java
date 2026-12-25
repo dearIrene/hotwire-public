@@ -147,6 +147,12 @@ public final class FieldReferences {
         return FinalReaders.readAhead(this.instrumentation, this.lambdas.open());
     }
 
+    public Runnable findPipelineTables(Collection<String> mods) {
+        Set<String> patched = new HashSet<>();
+        mods.forEach(mod -> patched.addAll(this.mixinTargets.apply(mod)));
+        return PipelineTables.findFor(this.rebuilder, patched, mods);
+    }
+
     private void refreshFinalReaders(Collection<String> leaving) {
         Set<Field> written = Set.copyOf(this.finalsWritten);
 

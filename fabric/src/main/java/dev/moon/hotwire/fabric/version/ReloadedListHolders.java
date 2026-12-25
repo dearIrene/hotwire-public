@@ -36,12 +36,17 @@ import net.minecraft.resources.FileToIdConverter;
 *///?}
 import net.minecraft.client.renderer.texture.atlas.SpriteSources;
 import net.minecraft.server.packs.resources.ResourceManager;
+import org.jspecify.annotations.Nullable;
 
 public final class ReloadedListHolders {
     //? if >=26.3 {
     public static final List<Class<?>> HOLDERS = List.of(ModelLayers.class, RenderPipelines.class, ItemModels.class,
             ConditionalItemModelProperties.class, RangeSelectItemModelProperties.class, SelectItemModelProperties.class,
             ItemTintSources.class, SpecialModelRenderers.class, SpriteSources.class);
+
+    public static @Nullable Class<?> findPipelineType() {
+        return RenderPipeline.class;
+    }
 
     public static boolean canBeMade(Object made, ResourceManager resources) {
         if (made instanceof RenderPipeline pipeline) {
@@ -62,6 +67,10 @@ public final class ReloadedListHolders {
             ConditionalItemModelProperties.class, RangeSelectItemModelProperties.class, SelectItemModelProperties.class,
             ItemTintSources.class, SpecialModelRenderers.class, SpriteSources.class);
 
+    public static @Nullable Class<?> findPipelineType() {
+        return RenderPipeline.class;
+    }
+
     public static boolean canBeMade(Object made, ResourceManager resources) {
         if (made instanceof RenderPipeline pipeline) {
             return resources.getResource(ShaderType.VERTEX.idConverter().idToFile(pipeline.getVertexShader()))
@@ -75,6 +84,10 @@ public final class ReloadedListHolders {
             ConditionalItemModelProperties.class, RangeSelectItemModelProperties.class, SelectItemModelProperties.class,
             ItemTintSources.class, SpecialModelRenderers.class, SpriteSources.class);
 
+    public static @Nullable Class<?> findPipelineType() {
+        return null;
+    }
+
     public static boolean canBeMade(Object made, ResourceManager resources) {
         if (made instanceof ShaderProgram program) {
             return resources.getResource(FileToIdConverter.json("shaders").idToFile(program.configId())).isPresent();
@@ -83,6 +96,10 @@ public final class ReloadedListHolders {
     }
     *///?} else {
     /*public static final List<Class<?>> HOLDERS = List.of(ModelLayers.class, SpriteSources.class);
+
+    public static @Nullable Class<?> findPipelineType() {
+        return null;
+    }
 
     @SuppressWarnings("UnusedVariable") // the same question as later versions ask
     public static boolean canBeMade(Object made, ResourceManager resources) {

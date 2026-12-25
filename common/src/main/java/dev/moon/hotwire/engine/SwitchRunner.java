@@ -546,8 +546,14 @@ public final class SwitchRunner {
             }
             this.reports.onEnded();
             if (result != null) {
-                SodiumSettingsPages.buildAgainFor(this.switcher.findPatchedBy(
-                        result.result() instanceof ModSwitcher.Result.Done done ? done.plan().order() : ids));
+                List<String> changed = result.result() instanceof ModSwitcher.Result.Done done ? done.plan().order()
+                        : List.copyOf(ids);
+                if (!off) {
+                    this.reloads.runAfterReload(() -> Games.getNow().runOnGameAndWait(
+                            () -> this.fieldReferences.findPipelineTables(changed).run()));
+                }
+
+                SodiumSettingsPages.buildAgainFor(this.switcher.findPatchedBy(changed));
             }
 
             this.switcher.hideProgress();
@@ -694,12 +700,14 @@ public final class SwitchRunner {
         this.units.readModelsAheadUnlessStanding(wired);
         this.units.readShadersBefore(this.switcher.findChangedBy(wired));
         this.reloads.onGoingOff(wired);
+        Runnable emptyPipelines = this.fieldReferences.findPipelineTables(wired);
         try {
             result = this.switcher.turnOff(ids, order -> {
                 out.set(order);
                 Runnable release = Games.getNow().hold();
                 try {
                     this.takeOut(order);
+                    emptyPipelines.run();
 
                     this.units.compileShadersAgainFor(this.switcher.findChangedBy(order));
                     this.units.rebuildPipelinesHolding(order);

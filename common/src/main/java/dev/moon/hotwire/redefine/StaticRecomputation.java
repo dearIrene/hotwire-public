@@ -65,6 +65,26 @@ public final class StaticRecomputation {
 
     public static List<String> findCachesBuiltFrom(byte[] running, String field) {
         ClassNode node = ClassNodes.read(running, ClassReader.SKIP_FRAMES);
+        return findCachesFilledBy(node, findReaders(node, field), field);
+    }
+
+    public static List<String> findCachesMadeThrough(byte[] bytes, String mod) {
+        ClassNode node = ClassNodes.read(bytes, ClassReader.SKIP_FRAMES);
+        String merged = "$" + mod + "$";
+        Set<String> through = new HashSet<>();
+        for (MethodNode method : node.methods) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if ((insn instanceof MethodInsnNode call && call.name.contains(merged))
+                        || (insn instanceof InvokeDynamicInsnNode made && (made.name.contains(merged)
+                                || Arrays.toString(made.bsmArgs).contains(merged)))) {
+                    through.add(method.name + method.desc);
+                }
+            }
+        }
+        return through.isEmpty() ? List.of() : findCachesFilledBy(node, through, "");
+    }
+
+    private static Set<String> findReaders(ClassNode node, String field) {
         Set<String> readers = new HashSet<>();
         for (MethodNode method : node.methods) {
             for (AbstractInsnNode insn : method.instructions) {
@@ -74,6 +94,10 @@ public final class StaticRecomputation {
                 }
             }
         }
+        return readers;
+    }
+
+    private static List<String> findCachesFilledBy(ClassNode node, Set<String> readers, String field) {
         List<String> caches = new ArrayList<>();
         for (MethodNode method : node.methods) {
             if (method.name.equals("<clinit>")) {
