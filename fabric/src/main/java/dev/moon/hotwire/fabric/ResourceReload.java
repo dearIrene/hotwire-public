@@ -688,6 +688,9 @@ public final class ResourceReload {
             List<String> soundsFrom = findSwitched();
             GameParts.getBackgroundReload().beginAfterHold(() -> startWhole(Minecraft.getInstance(), soundsFrom));
             return true;
+        } else if (models && !off && !GameHold.isHeldByStart()) {
+            runDrawing(mods + " bake their models in again");
+            return true;
         } else if (models) {
             run(off ? "the game's baked models held " + mods + "'s" : mods + " bake their models in again");
             return true;
@@ -894,6 +897,27 @@ public final class ResourceReload {
             LOGGER.warn("[Hotwire] the resource reload ({}) did not begin in {} s", why, WAIT.toSeconds(), e);
             logReloadThreads();
         }
+    }
+
+    private static void runDrawing(String why) {
+        waitingReload = null;
+        Minecraft game = Minecraft.getInstance();
+        if (GameParts.getOngoingReload().awaitIdle(game)) {
+            LOGGER.info("[Hotwire] {}: a reload already under way brought them", why);
+            return;
+        }
+        LOGGER.info("[Hotwire] {}, with the game drawing", why);
+        GameParts.getReloadFailures().forgetFailure();
+        Set<String> chosen = getChosenPacks();
+        List<String> soundsFrom = findSwitched();
+        long began = System.nanoTime();
+        GameParts.getBackgroundReload().beginAfterHold(() -> startWhole(game, soundsFrom));
+        GameParts.getOngoingReload().awaitIdle(game);
+        if (!GameParts.getOngoingReload().hasWholeEndedSince(began)) {
+            reportFailed(why, chosen);
+            return;
+        }
+        game.execute(ResourceReload::layOutChat);
     }
 
     private static volatile boolean workersLogged;
