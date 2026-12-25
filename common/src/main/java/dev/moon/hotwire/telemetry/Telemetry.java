@@ -163,6 +163,8 @@ public final class Telemetry {
     }
 
     private static final Deque<Object[]> SAID = new ArrayDeque<>();
+
+    private static volatile List<String> lastMods = List.of();
     private static final Deque<String> GRAPHICS_SAID = new ArrayDeque<>();
     private static final int GRAPHICS_LINES = 4;
 
@@ -452,11 +454,11 @@ public final class Telemetry {
         if (setup == null) {
             return;
         }
-        Object[] line = new Object[2 + (values == null ? 0 : values.length)];
+        Object[] line = new Object[3 + (values == null ? 0 : values.length)];
         line[0] = level;
         line[1] = pattern;
-        for (int at = 2; at < line.length; at++) {
-            line[at] = keep(values[at - 2]);
+        for (int at = 3; at < line.length; at++) {
+            line[at] = keep(values[at - 3]);
         }
         synchronized (SAID) {
             if (SAID.size() == TRAIL) {
@@ -501,10 +503,11 @@ public final class Telemetry {
     }
 
     private static boolean isSafe(Setup now, String word) {
-        if (NUMBER.matcher(word).matches() || MADE_NAME.matcher(word).matches() || DOTTED.matcher(word).matches()
+        if (WORDS.contains(word.toLowerCase(Locale.ROOT))
+                || NUMBER.matcher(word).matches() || MADE_NAME.matcher(word).matches() || DOTTED.matcher(word).matches()
                 || DOTTED_METHOD.matcher(word).matches() || FRAME.matcher(word).matches()
                 || SLASHED.matcher(word).matches() || VERSION.matcher(word).matches() || JAR.matcher(word).matches()
-                || WORDS.contains(word.toLowerCase(Locale.ROOT)) || now.versionOf().apply(word) != null) {
+                || now.versionOf().apply(word) != null) {
             return true;
         }
 
@@ -856,13 +859,32 @@ public final class Telemetry {
 
             Matcher end = END.matcher(word);
             String core = end.find() && end.start() > 0 ? word.substring(0, end.start()) : word;
-            boolean safe = isSafe(now, core) || isSafe(now, word);
+            boolean safe = isSafe(now, core) || (core.length() < word.length() && isSafe(now, word));
             if (safe || !blanked) {
                 out.append(out.isEmpty() ? "" : " ").append(safe ? word : BLANK);
             }
             blanked = !safe;
         }
         return out.toString();
+    }
+
+    private static List<String> tellTrail(Setup now, List<String> mods) {
+        boolean others = !mods.equals(lastMods);
+        lastMods = mods;
+        List<Object[]> said;
+        synchronized (SAID) {
+            said = List.copyOf(SAID);
+        }
+        List<String> told = new ArrayList<>(said.size());
+        for (Object[] line : said) {
+            String words = (String) line[2];
+            if (words == null || (others && words.contains(BLANK))) {
+                words = line[0] + " " + fill(now, (String) line[1], line, 3);
+                line[2] = words;
+            }
+            told.add(words);
+        }
+        return told;
     }
 
     private static String fill(Setup now, String pattern, Object @Nullable [] values, int from) {
@@ -1260,14 +1282,9 @@ public final class Telemetry {
             json.append(",\"add_natives\":");
             writeList(json, natives);
         }
-        List<String> trail = new ArrayList<>();
-        synchronized (SAID) {
-            for (Object[] line : SAID) {
-                trail.add(line[0] + " " + fill(now, (String) line[1], line, 2));
-            }
-        }
+        List<String> installed = now.allMods().get();
         json.append(",\"trail\":");
-        writeList(json, trail);
+        writeList(json, tellTrail(now, installed));
         if (isPipelineFailure(thrown)) {
             List<String> gameSaid = new ArrayList<>();
             synchronized (GRAPHICS_SAID) {
@@ -1277,7 +1294,7 @@ public final class Telemetry {
             writeList(json, gameSaid);
         }
         json.append(",\"modlist\":");
-        writeList(json, now.allMods().get());
+        writeList(json, installed);
         json.append('}');
         if (thrown != null) {
             json.append(",\"exception\":{\"values\":[");
@@ -1447,6 +1464,7 @@ public final class Telemetry {
         synchronized (SAID) {
             SAID.clear();
         }
+        lastMods = List.of();
         UnclosedGame.reset();
         UNDER_WAY.clear();
         CHANGED.clear();
