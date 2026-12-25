@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.MinecraftServer;
@@ -50,16 +52,16 @@ public final class GameTasks {
 
     private static final int MOST = 1000;
 
-    private final Set<String> modsOff = new HashSet<>();
+    private volatile Set<String> modsOff = Set.of();
+
     private final Map<String, Integer> waiting = new HashMap<>();
 
-    private final Set<Class<?>> said = new HashSet<>();
-
-    private volatile boolean isAnyOff;
+    private final Set<Class<?>> said = ConcurrentHashMap.newKeySet();
 
     public synchronized void takeOut(Collection<String> mods) {
-        this.modsOff.addAll(mods);
-        this.isAnyOff = true;
+        Set<String> off = new HashSet<>(this.modsOff);
+        off.addAll(mods);
+        this.modsOff = Set.copyOf(off);
         this.drain(mods);
     }
 
@@ -68,7 +70,7 @@ public final class GameTasks {
     }
 
     public boolean isSetAside(BlockableEventLoop<?> loop, Runnable queued) {
-        if (!this.isAnyOff) {
+        if (this.modsOff.isEmpty()) {
             return false;
         }
         Runnable task = unwrap(loop, queued);
@@ -189,9 +191,9 @@ public final class GameTasks {
     }
 
     public synchronized void onBack(Collection<String> mods) {
-        this.modsOff.removeAll(mods);
+        this.modsOff = this.modsOff.stream().filter(mod -> !mods.contains(mod))
+                .collect(Collectors.toUnmodifiableSet());
         mods.forEach(this.waiting::remove);
-        this.isAnyOff = !this.modsOff.isEmpty();
     }
 
     private static List<BlockableEventLoop<?>> findLoops() {
