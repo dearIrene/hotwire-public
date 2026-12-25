@@ -35,15 +35,25 @@ public final class OpenGameClasses implements ClassFileTransformer {
     public static byte[] reopen(String internalName, byte[] bytes) {
         byte[] opened = OPENED.contains(internalName) ? open(bytes)
                 : MARKED.contains(internalName) ? markRecord(bytes) : null;
-        return opened == null ? bytes : opened;
+        byte[] given = opened == null ? bytes : opened;
+        byte[] fields = OpenFinals.open(internalName, given, true);
+        return fields == null ? given : fields;
     }
 
     @Override
     @SuppressWarnings("ReferenceEquality")
     public byte @Nullable [] transform(@Nullable ClassLoader loader, @Nullable String name,
             @Nullable Class<?> redefining, @Nullable ProtectionDomain domain, byte[] bytes) {
-        if (name == null || loader != this.game || name.startsWith(OWN)
-                || (redefining != null && !OPENED.contains(name) && !MARKED.contains(name))) {
+        if (name == null || loader != this.game || name.startsWith(OWN)) {
+            return null;
+        }
+        byte[] fields = OpenFinals.open(name, bytes, redefining != null);
+        byte[] opened = this.openClass(name, redefining, fields == null ? bytes : fields);
+        return opened == null ? fields : opened;
+    }
+
+    private byte @Nullable [] openClass(String name, @Nullable Class<?> redefining, byte[] bytes) {
+        if (redefining != null && !OPENED.contains(name) && !MARKED.contains(name)) {
             return null;
         }
         byte[] opened = isGames(name) ? open(bytes) : null;
@@ -122,7 +132,7 @@ public final class OpenGameClasses implements ClassFileTransformer {
         return at;
     }
 
-    private static int skipAttributes(byte[] bytes, int counted) {
+    static int skipAttributes(byte[] bytes, int counted) {
         int at = counted + 2;
         for (int left = readShort(bytes, counted); left > 0; left--) {
             at += 6 + readInt(bytes, at + 2);
