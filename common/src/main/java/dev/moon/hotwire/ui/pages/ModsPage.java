@@ -72,7 +72,7 @@ public final class ModsPage implements ProfileMenu.Screen {
     record ModRow(ModStatus mod, boolean child, String note, boolean deleted) {
     }
 
-    record ModTiles(List<ModRow> mods, int columns) {
+    record ModTiles(List<ModRow> mods, int columns, int at) {
     }
 
     public final ModListModel model;
@@ -86,6 +86,15 @@ public final class ModsPage implements ProfileMenu.Screen {
 
     private final Map<String, float[]> tileAt = new HashMap<>();
     private static final float TILE_GLIDE = 14;
+    private static final int TILE_RISE = 6;
+
+    private static final long TILES_COME_NANOS = 150_000_000L;
+    private long tilesChangedAt;
+
+    private String soughtLast = "";
+    private boolean gridFromTop;
+
+    private boolean tilesSearched;
 
     private final HoverMark tileMark;
     private boolean tiled;
@@ -156,7 +165,8 @@ public final class ModsPage implements ProfileMenu.Screen {
         this.detailsOnHover = game.isDetailsOnHover();
         this.sliders = Palette.isSliders();
         this.titleInset.width(this.findIconInset());
-        this.grid = new Rows<ModTiles>(line -> line.mods().get(0).mod().id() + "/" + line.columns(),
+
+        this.grid = new Rows<ModTiles>(line -> line.at() + "/" + line.columns(),
                 this::makeTiles, this.findRowTall(), this.findRowGap()).hideMark().across();
         this.tileMark = new HoverMark(this.grid);
         this.grid.under(this.tileMark);
@@ -238,7 +248,7 @@ public final class ModsPage implements ProfileMenu.Screen {
             this.id = id;
             this.inner = this.add(inner);
             this.lit = ModsPage.this.tileLit.computeIfAbsent(id, made -> EasedValue.ofSpeed(16));
-            this.at = ModsPage.this.tileAt.computeIfAbsent(id, made -> new float[] {Float.NaN, 0, 0, 0});
+            this.at = ModsPage.this.tileAt.computeIfAbsent(id, made -> new float[] {Float.NaN, 0, 0, 0, 1});
         }
 
         @Override
@@ -259,10 +269,12 @@ public final class ModsPage implements ProfileMenu.Screen {
             this.lit.step(dt);
             ModsPage.this.tileMark.note(this);
 
-            if (ModsPage.this.tiles.get(this.id) == this && !Float.isNaN(this.at[0])) {
+            if (this.isNewest() && !Float.isNaN(this.at[0])) {
                 float k = EasedValue.computeFactor(TILE_GLIDE, dt);
                 this.at[0] += (this.at[2] - this.at[0]) * k;
                 this.at[1] += (this.at[3] - this.at[1]) * k;
+                this.at[4] += (1 - this.at[4]) * k;
+                this.inner.setAlpha(this.at[4]);
             }
             super.step(dt);
         }
@@ -276,24 +288,48 @@ public final class ModsPage implements ProfileMenu.Screen {
             float lit = this.lit.getValue();
             float goingX = x;
             float goingY = y + ModsPage.this.grid.getScrolledRounded();
-            if (Float.isNaN(this.at[0])) {
-                this.at[0] = goingX;
-                this.at[1] = goingY;
-            }
-            this.at[2] = goingX;
-            this.at[3] = goingY;
 
-            canvas.pushShift(this.at[0] - goingX, this.at[1] - goingY);
+            boolean newest = this.isNewest();
+            if (newest && (Float.isNaN(this.at[0]) || Math.abs(goingX - this.at[2]) > 1
+                    || Math.abs(goingY - this.at[3]) > 1)) {
+                this.arrive(goingX, goingY);
+            }
+            if (newest) {
+                this.at[2] = goingX;
+                this.at[3] = goingY;
+            }
+
+            canvas.pushShift(newest ? this.at[0] - goingX : 0,
+                    newest ? this.at[1] - goingY + (1 - this.at[4]) * TILE_RISE : 0);
+            float in = newest ? alpha * this.at[4] : alpha;
 
             canvas.pushShift(this.inner.getWobbleX(), this.inner.getWobbleY());
             if (Palette.textured) {
                 Palette.card(canvas, x, y, right, bottom, Math.max(lit, this.getHoverGlow()), this.inner.getHeldGlow(),
-                        alpha);
+                        in);
             }
             if (lit > 0.01f) {
-                Palette.picked(canvas, x, y, right, bottom, alpha * lit);
+                Palette.picked(canvas, x, y, right, bottom, in * lit);
             }
             canvas.popShift();
+        }
+
+        private boolean isNewest() {
+            return ModsPage.this.tiles.get(this.id) == this;
+        }
+
+        private void arrive(float goingX, float goingY) {
+            boolean changed = System.nanoTime() - ModsPage.this.tilesChangedAt < TILES_COME_NANOS;
+            float across = Math.abs(this.at[0] - goingX);
+            float down = Math.abs(this.at[1] - goingY);
+            boolean near = Math.min(across, down) < 1
+                    && down < this.getHeight() * (ModsPage.this.tilesSearched ? 0.6f : 1.5f);
+            if (!changed || !near) {
+                this.at[4] = changed ? 0 : Float.isNaN(this.at[0]) ? 1 : this.at[4];
+                this.at[0] = goingX;
+                this.at[1] = goingY;
+                this.inner.setAlpha(this.at[4]);
+            }
         }
 
         @Override
@@ -372,9 +408,14 @@ public final class ModsPage implements ProfileMenu.Screen {
         this.columns = across;
         List<ModTiles> lines = new ArrayList<>();
         for (int at = 0; at < this.shown.size(); at += across) {
-            lines.add(new ModTiles(this.shown.subList(at, Math.min(this.shown.size(), at + across)), across));
+            lines.add(new ModTiles(this.shown.subList(at, Math.min(this.shown.size(), at + across)), across,
+                    lines.size()));
         }
-        this.grid.set(lines);
+
+        this.tilesChangedAt = this.tileAt.isEmpty() ? 0 : System.nanoTime();
+        this.grid.set(lines, this.gridFromTop);
+        this.tilesSearched = this.gridFromTop;
+        this.gridFromTop = false;
     }
 
     private void headFindRows() {
@@ -997,8 +1038,6 @@ public final class ModsPage implements ProfileMenu.Screen {
 
     private void onSearched(String text) {
         if (this.model.setFilter(text)) {
-            this.grid.scrollToTop();
-            this.rows.scrollToTop();
             this.refilter();
         }
     }
@@ -1164,8 +1203,12 @@ public final class ModsPage implements ProfileMenu.Screen {
         }
         this.shown = now;
         this.filled++;
-        this.rows.set(now);
         String filter = this.search.getText();
+
+        boolean searched = !filter.equals(this.soughtLast);
+        this.soughtLast = filter;
+        this.gridFromTop |= searched;
+        this.rows.set(now, searched);
         this.empty.set(filter.isEmpty() ? Lang.get("hotwire.list.nothing") : Lang.get("hotwire.list.no_match", filter))
                 .show(now.isEmpty());
         this.profiles.refresh(relevant, this.catalog::isOn);

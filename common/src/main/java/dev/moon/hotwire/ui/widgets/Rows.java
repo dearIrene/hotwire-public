@@ -14,6 +14,9 @@ public final class Rows<T> extends Part {
     private static final int MARGIN = Scroll.GUTTER;
     private static final int UNPLACED = Integer.MIN_VALUE;
 
+    private static final float GLIDES = 1.01f;
+    private static final float HELD_BACK = 0.5f;
+
     private static final class Entry<T> {
         private final EasedValue slot = EasedValue.ofSpeed(14);
         private final EasedValue shown = EasedValue.ofSpeed(12);
@@ -59,6 +62,7 @@ public final class Rows<T> extends Part {
 
     private float resumeAt = -1;
     private int count;
+    private boolean filled;
     private final Bar bar = new Bar();
 
     private @Nullable T pointed;
@@ -94,6 +98,14 @@ public final class Rows<T> extends Part {
     }
 
     public void set(List<T> items) {
+        this.set(items, false);
+    }
+
+    public void set(List<T> items, boolean fromTop) {
+        float scrolled = this.scroll.getValue();
+
+        boolean first = !this.filled;
+        this.filled |= !items.isEmpty();
         Map<String, Entry<T>> gone = new HashMap<>(this.live);
         List<Entry<T>> now = new ArrayList<>();
         this.live.clear();
@@ -103,13 +115,13 @@ public final class Rows<T> extends Part {
             if (entry == null) {
                 entry = new Entry<>(item);
                 entry.slot.snap(now.size());
+                entry.shown.snap(first ? 1 : 0);
+                entry.shown.to(1);
             } else if (!entry.item.equals(item)) {
                 this.drop(entry);
                 entry.item = item;
                 entry.placedY = UNPLACED;
             }
-            entry.slot.to(now.size());
-            entry.shown.to(1);
             this.live.put(name, entry);
             now.add(entry);
         }
@@ -122,7 +134,39 @@ public final class Rows<T> extends Part {
             }
         }
         this.entries = now;
+        float at = this.glide.get();
         this.glide.limit(this.findMost());
+        if (fromTop) {
+            this.scrollToTop();
+        } else if (this.glide.get() != at) {
+            this.scroll.snap(this.glide.get());
+        }
+        float jumped = (this.scroll.getValue() - scrolled) / this.pitch;
+        for (int slot = 0; slot < now.size(); slot++) {
+            Entry<T> entry = now.get(slot);
+            if (entry.leaving) {
+                entry.slot.shift(jumped);
+            } else {
+                move(entry, slot, jumped, fromTop ? 0.5f : GLIDES);
+            }
+        }
+    }
+
+    private static void move(Entry<?> entry, int slot, float jumped, float glides) {
+        float off = entry.slot.getValue() + jumped - slot;
+        if (Math.abs(off) > glides) {
+            entry.slot.snap(slot);
+            entry.shown.snap(0);
+        } else {
+            entry.slot.snap(slot + off);
+            entry.slot.to(slot);
+        }
+        entry.shown.to(1);
+    }
+
+    private static float findAlpha(Entry<?> entry) {
+        float shown = entry.shown.getValue();
+        return entry.leaving ? shown * shown * shown : Math.max(0, (shown - HELD_BACK) / (1 - HELD_BACK));
     }
 
     public Rows<T> head(Part part, BooleanSupplier wanted) {
@@ -156,6 +200,7 @@ public final class Rows<T> extends Part {
         this.entries = List.of();
         this.live.clear();
         this.count = 0;
+        this.filled = false;
         markChanged();
     }
 
@@ -387,8 +432,9 @@ public final class Rows<T> extends Part {
             float in = this.rowClock < 0 ? 1 : Entrance.ease((this.rowClock - row * Entrance.ROW_GAP)
                     / Entrance.ROW_IN);
             row++;
-            part.setAlpha(entry.shown.getValue() * in);
-            float lift = (this.rowClock >= 0 ? (1 - in) * ROW_RISE : 0) + exact - at;
+            float shown = findAlpha(entry) * in;
+            part.setAlpha(shown);
+            float lift = (entry.leaving ? 0 : (1 - shown) * ROW_RISE) + exact - at;
             part.setLift(lift);
             entry.lit.to(!entry.leaving && this.lit.test(entry.item) ? 1 : 0);
 
@@ -396,9 +442,9 @@ public final class Rows<T> extends Part {
             if (Palette.textured && this.pointing) {
                 Palette.card(canvas, x, at, x + width, at + this.tall,
                         Math.max(entry.hot.getValue(), entry.lit.getValue()), part.getHeldGlow(),
-                        alpha * entry.shown.getValue() * in);
+                        alpha * shown);
             }
-            float tint = alpha * entry.shown.getValue() * entry.lit.getValue() * in;
+            float tint = alpha * shown * entry.lit.getValue();
             if (tint > 0.01f) {
                 Palette.picked(canvas, x, at, x + width, at + this.tall, tint);
             }

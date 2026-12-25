@@ -53,6 +53,12 @@ public final class EasedValue {
         this.elapsed = 0;
     }
 
+    void shift(float by) {
+        this.value += by;
+        this.target += by;
+        this.from += by;
+    }
+
     public void step(float dt) {
         if (this.isAtRest()) {
             return;
