@@ -829,6 +829,15 @@ public final class ModSwitcher {
     }
 
     private List<String> findClashing(RebuildException e, SwitchPlan plan) {
+        return leaveOutStarted(this.findPatchingBeside(e, plan), plan.order(), this.applier.onAtLaunch);
+    }
+
+    static List<String> leaveOutStarted(List<String> others, Collection<String> switched, Set<String> onAtLaunch) {
+        return onAtLaunch.containsAll(switched) ? others.stream().filter(id -> !onAtLaunch.contains(id)).toList()
+                : others;
+    }
+
+    private List<String> findPatchingBeside(RebuildException e, SwitchPlan plan) {
         for (Throwable at = e; at != null; at = at.getCause()) {
             String taker = MixinCopy.findRedirectedBy(String.valueOf(at.getMessage()));
             if (taker != null && !plan.order().contains(taker) && this.isOn(taker) && ModPolicy.isSwitchable(taker)) {
@@ -1103,7 +1112,8 @@ public final class ModSwitcher {
                 LOGGER.info("[Hotwire] Switching {} {} needs {}, and nothing changed: {}",
                         goingOff ? "off" : "on", plan.order(),
                         e.reopenFixes() ? "the world saved and opened again" : "a restart", e.getMessage());
-            } else if (!goingOff && ClassRebuilder.findOwnMixinMisfit(e, Set.copyOf(plan.order())) != null) {
+            } else if (!goingOff && !this.applier.onAtLaunch.containsAll(plan.order())
+                    && ClassRebuilder.findOwnMixinMisfit(e, Set.copyOf(plan.order())) != null) {
                 LOGGER.info("[Hotwire] Switching on {} failed and nothing changed: {}'s own patch does not fit this"
                         + " game, as it would not at a start ({})", plan.order(),
                         ClassRebuilder.findOwnMixinMisfit(e, Set.copyOf(plan.order())), e.getMessage());
