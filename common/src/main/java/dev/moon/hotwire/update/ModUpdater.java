@@ -491,11 +491,11 @@ public final class ModUpdater {
 
     public Result update(Path picked, UpdateMethod method) {
         this.wideners.clear();
-        this.carried.forget();
         SwitchTimes.begin();
         try {
             return this.updateTimed(picked, method);
         } finally {
+            this.carried.forget();
             SwitchTimes.end("the update of " + picked.getFileName());
         }
     }
@@ -563,13 +563,16 @@ public final class ModUpdater {
 
     public Result updateAsPlanned(Path picked) {
         this.wideners.clear();
-        this.carried.forget();
-        return this.checkQueue(switch (this.sort(picked, Map.of(), Map.of())) {
-            case SortResult.Refused refused -> refused.result();
-            case SortResult.IdChanged changed -> this.idChanged.update(changed.manifest(), changed.replaced(),
-                    changed.jar(), UpdateMethod.NEXT_START);
-            case SortResult.Planned planned -> this.take(planned, planned.method());
-        });
+        try {
+            return this.checkQueue(switch (this.sort(picked, Map.of(), Map.of())) {
+                case SortResult.Refused refused -> refused.result();
+                case SortResult.IdChanged changed -> this.idChanged.update(changed.manifest(), changed.replaced(),
+                        changed.jar(), UpdateMethod.NEXT_START);
+                case SortResult.Planned planned -> this.take(planned, planned.method());
+            });
+        } finally {
+            this.carried.forget();
+        }
     }
 
     private Result updateTimed(Path picked, UpdateMethod method) {
@@ -886,7 +889,8 @@ public final class ModUpdater {
         List<Path> toAdd = new ArrayList<>();
         List<Path> leftOut = new ArrayList<>();
         List<CarriedUpdates.Library> bundled = paths.isEmpty() ? List.of()
-                : this.carried.planBundled(incoming, plan, toAdd, plan(id, incoming), leftOut);
+                : this.carried.planBundled(incoming, this.plans.read(incoming), plan, toAdd, plan(id, incoming),
+                        leftOut);
         SwitchTimes.mark("plan: carried");
         UpdatePlan relieved = bundled == null ? plan : UpdatePlanner.withBundledUpdated(plan, paths);
         boolean configs = UpdatePlanner.hasConfigChanged(relieved);
@@ -1171,7 +1175,7 @@ public final class ModUpdater {
             return out;
         }
         try {
-            out.addAll(this.carried.findMissing(jar, this.plan(manifest.id(), running, jar)));
+            out.addAll(this.carried.findMissing(jar, this.plans.read(jar), this.plan(manifest.id(), running, jar)));
         } catch (ModJarException e) {
             LOGGER.info("[Hotwire] {}'s carried libraries could not be read: {}", picked.getFileName(), e.getMessage());
         }

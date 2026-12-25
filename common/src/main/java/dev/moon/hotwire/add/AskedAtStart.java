@@ -11,11 +11,9 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Type;
 
 final class AskedAtStart {
-    private static final int FIELD_REF = 9;
     private static final List<String> OUTSIDE = List.of("java/", "javax/", "jdk/", "net/minecraft/", "com/mojang/");
 
     record Found(String owner, String field) {
@@ -80,20 +78,7 @@ final class AskedAtStart {
     }
 
     private static void collectFieldReads(byte[] bytes, Set<String> owned, Map<String, Set<String>> into) {
-        ClassReader reader = new ClassReader(bytes);
-        char[] buffer = new char[reader.getMaxStringLength()];
-        for (int i = 1; i < reader.getItemCount(); i++) {
-            int offset = reader.getItem(i);
-            if (offset <= 0 || reader.readByte(offset - 1) != FIELD_REF) {
-                continue;
-            }
-            String owner = reader.readClass(offset, buffer);
-            if (owned.contains(owner) || OUTSIDE.stream().anyMatch(owner::startsWith)) {
-                continue;
-            }
-            int member = reader.getItem(reader.readUnsignedShort(offset + 2));
-            into.computeIfAbsent(owner, key -> new HashSet<>())
-                    .add(reader.readUTF8(member, buffer) + reader.readUTF8(member + 2, buffer));
-        }
+        StartHandover.forEachNamed(bytes, true, owned, OUTSIDE, (owner, name, descriptor) ->
+                into.computeIfAbsent(owner, key -> new HashSet<>()).add(name + descriptor));
     }
 }

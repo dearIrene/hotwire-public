@@ -22,7 +22,7 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
 final class StartHandover {
-    private static final int METHOD_REF = 10;
+    private static final int FIELD_REF = 9;
     private static final int INTERFACE_METHOD_REF = 11;
     private static final List<String> OUTSIDE = List.of("java/", "javax/", "jdk/", "net/minecraft/", "com/mojang/",
             "net/fabricmc/", "org/spongepowered/", "com/llamalad7/");
@@ -73,6 +73,9 @@ final class StartHandover {
     }
 
     static @Nullable String findStartCall(byte[] bytes, Set<String> called, Predicate<String> madeOnce) {
+        if (!ContentScan.isMixin(bytes)) {
+            return null;
+        }
         ClassNode node;
         try {
             node = ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
@@ -120,30 +123,50 @@ final class StartHandover {
     }
 
     private static void collectCalled(byte[] bytes, Set<String> owned, Map<String, Set<String>> into) {
-        ClassReader reader = new ClassReader(bytes);
-        char[] buffer = new char[reader.getMaxStringLength()];
-        for (int i = 1; i < reader.getItemCount(); i++) {
-            int offset = reader.getItem(i);
-            if (offset <= 0) {
-                continue;
-            }
-            int tag = reader.readByte(offset - 1);
-            if (tag != METHOD_REF && tag != INTERFACE_METHOD_REF) {
-                continue;
-            }
-            String owner = reader.readClass(offset, buffer);
-            if (owned.contains(owner) || OUTSIDE.stream().anyMatch(owner::startsWith)) {
-                continue;
-            }
-
-            int member = reader.getItem(reader.readUnsignedShort(offset + 2));
-            String descriptor = reader.readUTF8(member + 2, buffer);
+        forEachNamed(bytes, false, owned, OUTSIDE, (owner, name, descriptor) -> {
             for (Type argument : Type.getArgumentTypes(descriptor)) {
-                if (argument.getSort() == Type.OBJECT && !owned.contains(argument.getInternalName())
-                        && OUTSIDE.stream().noneMatch(argument.getInternalName()::startsWith)) {
+                if (argument.getSort() == Type.OBJECT && !isPassedOver(argument.getInternalName(), owned, OUTSIDE)) {
                     into.computeIfAbsent(owner, key -> new TreeSet<>()).add(argument.getInternalName());
                 }
             }
+        });
+    }
+
+    interface Named {
+        void accept(String owner, String name, String descriptor);
+    }
+
+    static void forEachNamed(byte[] bytes, boolean fields, Set<String> owned, List<String> outside, Named into) {
+        ClassReader reader = new ClassReader(bytes);
+        char[] buffer = new char[reader.getMaxStringLength()];
+
+        String[] owners = new String[reader.getItemCount()];
+        for (int i = 1; i < owners.length; i++) {
+            int offset = reader.getItem(i);
+            int tag = offset <= 0 ? 0 : reader.readByte(offset - 1);
+            if (tag < FIELD_REF || tag > INTERFACE_METHOD_REF || (tag == FIELD_REF) != fields) {
+                continue;
+            }
+            int at = reader.readUnsignedShort(offset);
+            String owner = owners[at];
+            if (owner == null) {
+                owner = reader.readClass(offset, buffer);
+                owner = isPassedOver(owner, owned, outside) ? "" : owner;
+                owners[at] = owner;
+            }
+            if (!owner.isEmpty()) {
+                int member = reader.getItem(reader.readUnsignedShort(offset + 2));
+                into.accept(owner, reader.readUTF8(member, buffer), reader.readUTF8(member + 2, buffer));
+            }
         }
+    }
+
+    private static boolean isPassedOver(String type, Set<String> owned, List<String> outside) {
+        for (String prefix : outside) {
+            if (type.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return owned.contains(type);
     }
 }

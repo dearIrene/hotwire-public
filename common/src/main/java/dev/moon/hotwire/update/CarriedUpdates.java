@@ -3,7 +3,6 @@ package dev.moon.hotwire.update;
 import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.ModJar;
 import dev.moon.hotwire.jar.ModJarException;
-import dev.moon.hotwire.jar.ModJarReader;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.update.UpdatePlan.UpdateTier;
 import java.io.IOException;
@@ -38,11 +37,9 @@ public final class CarriedUpdates {
     private final WidenerCheck widener;
     private final BiPredicate<String, List<String>> accepts;
 
-    private final Map<Path, ModJar> reads = new ConcurrentHashMap<>();
     private final Map<String, JarDiff> diffs = new ConcurrentHashMap<>();
 
     public void forget() {
-        this.reads.clear();
         this.diffs.clear();
     }
 
@@ -64,15 +61,15 @@ public final class CarriedUpdates {
         this.widener = widener;
     }
 
-    public @Nullable List<Library> planBundled(Path incoming, UpdatePlan outer, List<Path> toAdd, ModManifest container,
-            List<Path> leftOut) throws ModJarException {
+    public @Nullable List<Library> planBundled(Path incoming, ModJar incomingRead, UpdatePlan outer, List<Path> toAdd,
+            ModManifest container, List<Path> leftOut) throws ModJarException {
         List<Library> out = new ArrayList<>();
         int before = toAdd.size();
         int left = leftOut.size();
         for (String path : UpdatePlanner.findNestedPaths(outer)) {
-            Path written = this.writeNested(incoming, path);
-            ModJar read = written == null ? null : this.readCarried(written);
-            if (written != null && read != null && !this.planInto(out, written, read, toAdd, container, leftOut)) {
+            ModJar read = findCarried(incomingRead, path);
+            Path written = read == null || this.isNoNewer(read.manifest()) ? null : this.writeNested(incoming, path);
+            if (read != null && written != null && !this.planInto(out, written, read, toAdd, container, leftOut)) {
                 return null;
             }
         }
@@ -86,20 +83,9 @@ public final class CarriedUpdates {
         return added.isEmpty() || !this.needsNew(added, incoming) ? out : null;
     }
 
-    private @Nullable ModJar readCarried(Path written) throws ModJarException {
-        ModJar read = this.reads.get(written);
-        if (read == null) {
-            try {
-                read = ModJarReader.read(written);
-            } catch (ModJarException e) {
-                if (e.getReason() != ModJarException.Reason.NOT_A_MOD) {
-                    throw e;
-                }
-                return null;
-            }
-            this.reads.put(written, read);
-        }
-        return read;
+    private static @Nullable ModJar findCarried(ModJar container, String path) {
+        String name = container.name() + "!/" + path;
+        return container.nested().stream().filter(one -> one.name().equals(name)).findFirst().orElse(null);
     }
 
     private boolean needsNew(List<Path> added, Path incoming) throws ModJarException {
@@ -135,14 +121,18 @@ public final class CarriedUpdates {
         return this.planInto(out, written, read, toAdd, read.manifest(), leftOut) && !out.isEmpty() ? out : null;
     }
 
+    private boolean isNoNewer(ModManifest carried) {
+        String runs = this.versionOf.apply(carried.id());
+        return runs != null && this.versions.compare(carried.version(), runs) <= 0;
+    }
+
     private boolean planInto(List<Library> out, Path written, ModJar read, List<Path> toAdd, ModManifest container,
             List<Path> leftOut) throws ModJarException {
         ModManifest manifest = read.manifest();
-        String runs = this.versionOf.apply(manifest.id());
-
-        if (runs != null && this.versions.compare(manifest.version(), runs) <= 0) {
+        if (this.isNoNewer(manifest)) {
             return true;
         }
+        String runs = this.versionOf.apply(manifest.id());
         Optional<String> rejected = this.rejection.apply(manifest);
         if (rejected.isPresent()) {
             LOGGER.info("[Hotwire] the carried {} {} cannot update with it: {}", manifest.id(), manifest.version(),
@@ -153,22 +143,21 @@ public final class CarriedUpdates {
             toAdd.add(written);
             return true;
         }
-        Map<String, byte[]> runningEntries = this.diffs.containsKey(written + " " + runs) ? Map.of("known",
-                new byte[0]) : this.runningOf.apply(manifest.id());
-        if (runningEntries.isEmpty()) {
-            LOGGER.info("[Hotwire] the carried {} cannot update with it: the running copy cannot be read",
-                    manifest.id());
-            return false;
-        }
         JarDiff diff = this.diffs.get(written + " " + runs);
         if (diff == null) {
+            Map<String, byte[]> runningEntries = this.runningOf.apply(manifest.id());
+            if (runningEntries.isEmpty()) {
+                LOGGER.info("[Hotwire] the carried {} cannot update with it: the running copy cannot be read",
+                        manifest.id());
+                return false;
+            }
             diff = UpdateDiffer.compare(runningEntries, UpdateDiffer.readEntries(written));
             this.diffs.put(written + " " + runs, diff);
         }
         UpdatePlan plan = this.widener.withWidenerChecked(this.planFrom.apply(manifest.id(), diff), read, written);
         Set<String> deeper = UpdatePlanner.findNestedPaths(plan);
         if (!deeper.isEmpty()) {
-            List<Library> inner = this.planBundled(written, plan, toAdd, container, leftOut);
+            List<Library> inner = this.planBundled(written, read, plan, toAdd, container, leftOut);
             if (inner == null) {
                 return false;
             }
@@ -194,12 +183,13 @@ public final class CarriedUpdates {
         return true;
     }
 
-    public List<Path> findMissing(Path jar, UpdatePlan plan) throws ModJarException {
+    public List<Path> findMissing(Path jar, ModJar jarRead, UpdatePlan plan) throws ModJarException {
         List<Path> out = new ArrayList<>();
         for (String path : UpdatePlanner.findNestedPaths(plan)) {
-            Path written = this.writeNested(jar, path);
-            ModJar read = written == null ? null : this.readCarried(written);
-            if (written != null && read != null && this.versionOf.apply(read.manifest().id()) == null) {
+            ModJar read = findCarried(jarRead, path);
+            Path written = read == null || this.versionOf.apply(read.manifest().id()) != null ? null
+                    : this.writeNested(jar, path);
+            if (written != null) {
                 out.add(written);
             }
         }
