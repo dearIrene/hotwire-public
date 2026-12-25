@@ -51,8 +51,6 @@ public abstract class RootScreen extends Screen {
 
     private boolean drawn;
 
-    private int quads;
-
     @SuppressWarnings("UnusedVariable")
     private int glowX = -1;
     @SuppressWarnings("UnusedVariable")
@@ -105,9 +103,8 @@ public abstract class RootScreen extends Screen {
     }
 
     private void frame(GuiCanvas canvas, long nowNanos, int mouseX, int mouseY) {
-        canvas.expectQuads(this.quads);
         this.drawFrame(canvas, nowNanos, mouseX, mouseY);
-        this.quads = canvas.finish();
+        canvas.finish();
     }
 
     //? if >=1.21.6 {

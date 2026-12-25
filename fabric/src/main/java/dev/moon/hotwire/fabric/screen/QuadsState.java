@@ -17,10 +17,14 @@ import net.minecraft.client.renderer.RenderPipelines;
 //?}
 //? if >=1.21.6 {
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.lang.ref.WeakReference;
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.Objects;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix3x2f;
 import org.joml.Vector2f;
 import org.jspecify.annotations.Nullable;
@@ -30,7 +34,7 @@ final class QuadsState implements GuiElementRenderState {
     private static final Vector2f AT = new Vector2f();
     private final Store store;
 
-    private final int from;
+    private int from;
     private int count;
     private final boolean textured;
     private final TextureSetup textureSetup;
@@ -40,22 +44,59 @@ final class QuadsState implements GuiElementRenderState {
     private int right = Integer.MIN_VALUE;
     private int bottom = Integer.MIN_VALUE;
     private @Nullable ScreenRectangle bounds;
+    private boolean built;
 
     static final class Store {
+        private static WeakReference<@Nullable Store> last = new WeakReference<>(null);
+
+        private static int room = 1024;
+
         private float[] corners;
         private float[] uvs;
         private int[] colours;
         private int count;
 
-        Store(int room) {
+        private int open;
+        //? if >=1.21.11 {
+        private static final int MOST_TEXTS = 1024;
+        private final IdentityHashMap<FormattedCharSequence, LaidText> texts = new IdentityHashMap<>();
+        private int laid;
+        //?}
+
+        private Store() {
             this.corners = new float[room * 8];
             this.uvs = new float[room * 4];
             this.colours = new int[room * 4];
         }
 
-        int getCount() {
-            return this.count;
+        static Store find() {
+            Store store = last.get();
+            if (store == null || (store.open > 0 && store.count > 3 * room)) {
+                store = new Store();
+                last = new WeakReference<>(store);
+            } else if (store.open == 0 && store.count > 0) {
+                room = store.count + store.count / 8 + 16;
+                store.count = 0;
+            }
+            return store;
         }
+
+        //? if >=1.21.11 {
+        LaidText findText(Font font, FormattedCharSequence words, int argb, boolean shadow) {
+            LaidText first = this.texts.get(words);
+            LaidText text = LaidText.find(first, argb, shadow);
+            if (text == null) {
+                if (this.laid++ >= MOST_TEXTS) {
+                    this.texts.clear();
+                    this.laid = 1;
+                    first = null;
+                }
+                text = new LaidText(font, words, argb, shadow, first);
+                this.texts.put(words, text);
+            }
+            return text;
+        }
+        //?}
 
         private int makeRoom() {
             if (this.count * 4 == this.colours.length) {
@@ -69,14 +110,14 @@ final class QuadsState implements GuiElementRenderState {
 
     QuadsState(Store store, boolean textured, TextureSetup textureSetup, @Nullable ScreenRectangle scissorArea) {
         this.store = store;
-        this.from = store.count;
         this.textured = textured;
         this.textureSetup = textureSetup;
         this.scissorArea = scissorArea;
     }
 
     boolean takes(TextureSetup texture, @Nullable ScreenRectangle scissor) {
-        return this.textureSetup.equals(texture) && Objects.equals(this.scissorArea, scissor);
+        return (this.count == 0 || this.from + this.count == this.store.count)
+                && this.textureSetup.equals(texture) && Objects.equals(this.scissorArea, scissor);
     }
 
     boolean isEmpty() {
@@ -104,8 +145,11 @@ final class QuadsState implements GuiElementRenderState {
         uvs[at * 4 + 1] = v0;
         uvs[at * 4 + 2] = u1;
         uvs[at * 4 + 3] = v1;
+        if (this.count++ == 0) {
+            this.from = at;
+            this.store.open++;
+        }
         this.store.count++;
-        this.count++;
     }
 
     void addOnScreen(float x0, float y0, float x1, float y1, int argb) {
@@ -175,6 +219,13 @@ final class QuadsState implements GuiElementRenderState {
         return box;
     }
 
+    private void close() {
+        if (!this.built) {
+            this.built = true;
+            this.store.open--;
+        }
+    }
+
     //? if >=1.21.9 {
     @Override
     public void buildVertices(VertexConsumer consumer) {
@@ -193,6 +244,7 @@ final class QuadsState implements GuiElementRenderState {
             consumer.addVertexWith2DPose(SCREEN, corners[c + 2], corners[c + 3])
                     .setUv(uvs[t], uvs[t + 3]).setColor(colours[t + 1]);
         }
+        this.close();
     }
     //?} else {
     /*@Override
@@ -212,6 +264,7 @@ final class QuadsState implements GuiElementRenderState {
             consumer.addVertexWith2DPose(SCREEN, corners[c + 2], corners[c + 3], z)
                     .setUv(uvs[t], uvs[t + 3]).setColor(colours[t + 1]);
         }
+        this.close();
     }
     *///?}
 }

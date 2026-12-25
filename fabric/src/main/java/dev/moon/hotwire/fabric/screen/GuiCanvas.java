@@ -27,6 +27,7 @@ import net.minecraft.util.FormattedCharSequence;
 //? if >=26.1 {
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 //?} else {
 /*import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
@@ -54,6 +55,7 @@ import org.jspecify.annotations.Nullable;
 //?}
 //? if >=1.21.6 && <26.1 {
 /*import dev.moon.hotwire.fabric.mixin.core.client.gui.GuiGraphicsAccessor;
+import net.minecraft.client.gui.render.state.GuiElementRenderState;
 *///?}
 
 public final class GuiCanvas implements Canvas {
@@ -90,7 +92,6 @@ public final class GuiCanvas implements Canvas {
     private @Nullable QuadsState pending;
 
     private QuadsState.@Nullable Store quads;
-    private int expected = 16;
     //?}
 
     //? if >=26.1 {
@@ -109,27 +110,31 @@ public final class GuiCanvas implements Canvas {
         if (quads == null || quads.isEmpty()) {
             return;
         }
+        this.hand(quads);
+        //?}
+    }
+
+    //? if >=1.21.6 {
+    private void hand(GuiElementRenderState element) {
         //? if >=26.1 {
-        this.graphics.guiRenderState.addGuiElement(quads);
+        this.graphics.guiRenderState.addGuiElement(element);
         //?} else {
-        /*((GuiGraphicsAccessor) this.graphics).hotwire$getGuiRenderState().submitGuiElement(quads);
+        /*((GuiGraphicsAccessor) this.graphics).hotwire$getGuiRenderState().submitGuiElement(element);
         *///?}
-        //?}
     }
 
-    public void expectQuads(int count) {
-        //? if >=1.21.6 {
-        this.expected = Math.max(this.expected, count + count / 8);
-        //?}
+    private QuadsState.Store findStore() {
+        QuadsState.Store store = this.quads;
+        if (store == null) {
+            store = QuadsState.Store.find();
+            this.quads = store;
+        }
+        return store;
     }
+    //?}
 
-    public int finish() {
+    public void finish() {
         this.flush();
-        //? if >=1.21.6 {
-        return this.quads == null ? 0 : this.quads.getCount();
-        //?} else {
-        /*return 0;
-        *///?}
     }
 
     //? if >=1.21.9 {
@@ -191,6 +196,14 @@ public final class GuiCanvas implements Canvas {
         }
         FormattedCharSequence ordered = order(text);
         this.flush();
+        //? if >=1.21.11 {
+        LaidText.Placed laid = text.indexOf('§') >= 0 ? null : this.findStore().findText(this.font, ordered, argb,
+                shadow).place(this.graphics.pose(), x, y, this.clips.peekLast());
+        if (laid != null) {
+            this.hand(laid);
+            return;
+        }
+        //?}
 
         //? if >=26.1 {
         this.graphics.text(this.font, ordered, x, y, argb, shadow);
@@ -211,13 +224,22 @@ public final class GuiCanvas implements Canvas {
         if (ORDERED.size() >= MOST_WIDTHS) {
             ORDERED.clear();
         }
-        return ORDERED.computeIfAbsent(text, words -> language.getVisualOrder(FormattedText.of(words)));
+        FormattedCharSequence ordered = ORDERED.get(text);
+        if (ordered == null) {
+            ordered = language.getVisualOrder(FormattedText.of(text));
+            ORDERED.put(text, ordered);
+        }
+        return ordered;
     }
 
     @SuppressWarnings("ReferenceEquality")
     private static Language forgetForNewLanguage() {
         Language language = Language.getInstance();
-        if (language != orderedFor) {
+        boolean stale = language != orderedFor;
+        //? if >=1.21.11 {
+        stale |= LaidText.hasNewFonts();
+        //?}
+        if (stale) {
             ORDERED.clear();
             WIDTHS.clear();
             WHOLE.clear();
@@ -233,10 +255,7 @@ public final class GuiCanvas implements Canvas {
         forgetForNewLanguage();
         boolean one = letters.length > 1 && argb[0] >>> 24 >= 4;
         for (int i = 0; one && i < letters.length; i++) {
-            one = argb[i] >>> 24 == argb[0] >>> 24 && WHOLE.computeIfAbsent(letters[i], letter -> {
-                float wide = this.font.getSplitter().stringWidth(letter);
-                return wide == Math.round(wide);
-            });
+            one = argb[i] >>> 24 == argb[0] >>> 24 && this.isWhole(letters[i]);
         }
         if (!one) {
             Canvas.super.drawLetters(letters, x, y, argb, shadow);
@@ -268,6 +287,18 @@ public final class GuiCanvas implements Canvas {
         /*this.graphics.drawString(this.font, word, left, top, alpha, shadow);
         *///?}
         this.popShift();
+    }
+    //?}
+
+    //? if >=1.21.6 {
+    private boolean isWhole(String letter) {
+        Boolean whole = WHOLE.get(letter);
+        if (whole == null) {
+            float wide = this.font.getSplitter().stringWidth(letter);
+            whole = wide == Math.round(wide);
+            WHOLE.put(letter, whole);
+        }
+        return whole;
     }
     //?}
 
@@ -554,12 +585,7 @@ public final class GuiCanvas implements Canvas {
             return held;
         }
         this.flush();
-        QuadsState.Store store = this.quads;
-        if (store == null) {
-            store = new QuadsState.Store(this.expected);
-            this.quads = store;
-        }
-        held = new QuadsState(store, textured, texture, clip);
+        held = new QuadsState(this.findStore(), textured, texture, clip);
         this.pending = held;
         return held;
     }
