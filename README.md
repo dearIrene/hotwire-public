@@ -140,6 +140,12 @@ If your mod switches mods you must show the prompt first. If you don’t then Ho
 
 The whole API is in [API.md](API.md).
 
+## Servers
+
+A server can tell Hotwire which mods it doesn't allow. Hotwire turns those off while you're on that server, and turns them back on when you leave. There's nothing extra to install for the player.
+
+If you run a server, how to set it up is in [SERVER-OWNERS.md](SERVER-OWNERS.md).
+
 ## Developer mode
 
 Mod developers can have every build go straight into the running game, no restarts.
