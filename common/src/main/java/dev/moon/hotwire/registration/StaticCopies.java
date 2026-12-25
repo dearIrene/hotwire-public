@@ -1,6 +1,5 @@
 package dev.moon.hotwire.registration;
 
-import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.redefine.FieldSlots;
@@ -45,35 +44,33 @@ public final class StaticCopies {
             return;
         }
         long began = System.nanoTime();
-        Class<?>[] types = LoadedClassList.of(reader);
+
+        List<Class<?>> network = new ArrayList<>();
+        List<Class<?>> others = new ArrayList<>();
+        for (Class<?> type : LoadedClassList.of(reader)) {
+            if (hasStatics(type)) {
+                String name = type.getName();
+
+                if (name.startsWith("net.minecraft.network.")
+                        || (name.startsWith("net.minecraft.class_") && ClassKinds.isClass(type, Game.NETWORK))) {
+                    network.add(type);
+                } else if (isWalked(name)) {
+                    others.add(type);
+                }
+            }
+        }
 
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-
-        Predicate<Class<?>> ofNetwork = type -> type.getName().startsWith("net.minecraft.network.")
-                || (type.getName().startsWith("net.minecraft.class_") && ClassKinds.isClass(type, Game.NETWORK));
-        CopyHolders holders = new CopyHolders(replaced.keySet());
         Swaps swaps = new Swaps(replaced, StaticCopies::isFollowed, null, null);
-        int swapped = walk(types, swaps, NETWORK_STEPS, ofNetwork, seen, holders);
-        long network = System.nanoTime();
-        swapped += walk(types, swaps, STEPS, ofNetwork.negate().and(type -> isWalked(type.getName())), seen, holders);
-        LOGGER.info("[Hotwire] {} copies of statics made again took the new ones ({} ms, {} of it the network's; {}"
-                + " objects at the last step left unread by their type)", swapped,
-                (System.nanoTime() - began) / 1_000_000, (network - began) / 1_000_000, holders.left);
+        walk(network, swaps, NETWORK_STEPS, seen);
+        long networkEnded = System.nanoTime();
+        walk(others, swaps, STEPS, seen);
+        LOGGER.info("[Hotwire] {} copies of statics made again took the new ones ({} ms, {} of it the network's)",
+                swaps.swapped, (System.nanoTime() - began) / 1_000_000, (networkEnded - began) / 1_000_000);
     }
 
     public static void readAhead() {
-        Instrumentation reader = JvmAccess.findCurrent();
-        if (reader == null) {
-            return;
-        }
-        long began = System.nanoTime();
-        for (Class<?> type : LoadedClassList.of(reader)) {
-            if (hasStatics(type) && isWalked(type.getName())) {
-                Fields.getReferenceFields(type, true).forEach(FieldSlots.Slot::prepareHandle);
-            }
-        }
-        LOGGER.info("[Hotwire] copies: the classes' statics made readable before the hold in {} ms",
-                (System.nanoTime() - began) / 1_000_000);
+        swap(new IdentityHashMap<>());
     }
 
     private static boolean hasStatics(Class<?> type) {
@@ -88,7 +85,7 @@ public final class StaticCopies {
         seen.addAll(replaced.values());
         for (Class<?> holder : holders) {
             List<Object> step = new ArrayList<>();
-            swaps.swapFields(holder, null, step);
+            swaps.swapStatics(holder, step);
             int most = seen.size() + MOST_OBJECTS;
             for (int depth = 0; depth < MOST_STEPS_DOWN && !step.isEmpty() && seen.size() < most; depth++) {
                 List<Object> next = new ArrayList<>();
@@ -106,77 +103,38 @@ public final class StaticCopies {
         return undo;
     }
 
-    private static final class CopyHolders {
-        private final Set<Class<?>> old = new HashSet<>();
-        private final Map<Class<?>, Boolean> answers = new HashMap<>();
-        private int left;
-
-        private CopyHolders(Set<Object> replaced) {
-            replaced.forEach(one -> this.old.add(one.getClass()));
-        }
-
-        private boolean canHold(Object one) {
-            boolean can;
-            if (one instanceof Object[] array) {
-                can = this.takes(array.getClass().getComponentType());
-            } else if (one instanceof List<?> || one instanceof Map<?, ?>) {
-                can = true;
-            } else if (one instanceof Collection<?>) {
-                can = false;
-            } else {
-                can = this.answers.computeIfAbsent(one.getClass(), type -> Fields.getReferenceFields(type, false)
-                        .stream().anyMatch(slot -> this.takes(slot.getType())));
-            }
-            if (!can) {
-                this.left++;
-            }
-            return can;
-        }
-
-        private boolean takes(Class<?> type) {
-            for (Class<?> made : this.old) {
-                if (type.isAssignableFrom(made)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-    }
-
-    private static int walk(Class<?>[] types, Swaps swaps, int steps, Predicate<Class<?>> walked, Set<Object> seen,
-            CopyHolders holders) {
+    private static void walk(List<Class<?>> types, Swaps swaps, int steps, Set<Object> seen) {
         int most = seen.size() + MOST;
         long began = System.nanoTime();
         Deque<Object> step = new ArrayDeque<>();
-        int swapped = 0;
         int count = 0;
+        swaps.lastNext = steps == 1;
         for (Class<?> type : types) {
-            if (!hasStatics(type) || !walked.test(type)) {
-                continue;
-            }
-            swapped += swaps.swapFields(type, null, step);
-            drawHoldFrame(++count);
+            swaps.swapStatics(type, step);
+            swaps.drawHoldFrame(++count);
         }
         long read = System.nanoTime();
         LOGGER.info("[Hotwire] copies: the statics of {} classes read in {} ms, {} objects to go through", count,
                 (read - began) / 1_000_000, step.size());
         for (int depth = 0; depth < steps && !step.isEmpty() && seen.size() < most; depth++) {
-            boolean last = depth == steps - 1;
+            swaps.lastNext = depth == steps - 2;
             long stepBegan = System.nanoTime();
             int stepSize = step.size();
             Deque<Object> next = new ArrayDeque<>();
             while (!step.isEmpty() && seen.size() < most) {
                 Object one = step.poll();
-                if (!last || holders.canHold(one)) {
-                    swapped += swapIn(swaps, one, seen, last ? null : next);
+                try {
+                    if (seen.add(one)) {
+                        swaps.swapInside(one, depth == steps - 1 ? null : next);
+                    }
+                } catch (RuntimeException e) {
                 }
-                drawHoldFrame(++count);
+                swaps.drawHoldFrame(++count);
             }
+            LOGGER.info("[Hotwire] copies: step {} went through {} objects in {} ms, {} left at its bound", depth,
+                    stepSize - step.size(), (System.nanoTime() - stepBegan) / 1_000_000, step.size());
             step = next;
-            LOGGER.info("[Hotwire] copies: step {} went through {} objects in {} ms", depth, stepSize,
-                    (System.nanoTime() - stepBegan) / 1_000_000);
         }
-        return swapped;
     }
 
     public static void drawHoldFrame(int walked) {
@@ -185,146 +143,217 @@ public final class StaticCopies {
         }
     }
 
-    private static int swapIn(Swaps swaps, Object one, Set<Object> seen, @Nullable Deque<Object> next) {
-        try {
-            return seen.add(one) ? swaps.swapInside(one, next) : 0;
-        } catch (RuntimeException e) {
-            return 0;
+    private static final class Swaps {
+        private record Kind(boolean old, boolean entered, boolean holds, List<FieldSlots.Slot> taking) {
         }
-    }
 
-    private record Swaps(IdentityHashMap<Object, Object> replaced, Predicate<Object> entered,
-            StaticRecomputer.@Nullable Writer writer, @Nullable List<Runnable> undo) {
-        private int swapInside(Object one, @Nullable Collection<Object> next) {
+        private final IdentityHashMap<Object, Object> replaced;
+        private final Predicate<Class<?>> entered;
+        private final StaticRecomputer.@Nullable Writer writer;
+        private final @Nullable List<Runnable> undo;
+        private final Set<Class<?>> old = new HashSet<>();
+        private final Map<Class<?>, Kind> kinds = new HashMap<>();
+
+        private boolean lastNext;
+        private int swapped;
+
+        private Swaps(IdentityHashMap<Object, Object> replaced, Predicate<Class<?>> entered,
+                StaticRecomputer.@Nullable Writer writer, @Nullable List<Runnable> undo) {
+            this.replaced = replaced;
+            this.entered = entered;
+            this.writer = writer;
+            this.undo = undo;
+            replaced.keySet().forEach(one -> this.old.add(one.getClass()));
+        }
+
+        private void drawHoldFrame(int walked) {
+            if (!this.old.isEmpty()) {
+                StaticCopies.drawHoldFrame(walked);
+            }
+        }
+
+        private Kind getKind(Class<?> type) {
+            Kind known = this.kinds.get(type);
+            return known != null ? known : this.addKind(type);
+        }
+
+        private Kind addKind(Class<?> type) {
+            boolean array = Object[].class.isAssignableFrom(type);
+            boolean written = List.class.isAssignableFrom(type) || Map.class.isAssignableFrom(type);
+            boolean table = array || ((written || Collection.class.isAssignableFrom(type)) && isJdk(type));
+            boolean goesIn = this.entered.test(type);
+            List<FieldSlots.Slot> fields = goesIn && !table ? Fields.getReferenceFields(type, false) : List.of();
+            Kind kind = new Kind(this.old.contains(type), goesIn && (table || !fields.isEmpty()),
+                    goesIn && table && (array ? this.takesOld(type.getComponentType()) : written),
+                    fields.stream().filter(slot -> this.takesOld(slot.getType())).toList());
+            this.kinds.put(type, kind);
+            return kind;
+        }
+
+        private boolean takesOld(Class<?> type) {
+            return this.old.stream().anyMatch(type::isAssignableFrom);
+        }
+
+        private @Nullable Object findMade(@Nullable Object value, @Nullable Collection<Object> next) {
+            if (value == null) {
+                return null;
+            }
+
+            if (next == null) {
+                return this.old.contains(value.getClass()) ? this.replaced.get(value) : null;
+            }
+            Kind kind = this.getKind(value.getClass());
+            Object made = kind.old() ? this.replaced.get(value) : null;
+            if (made == null) {
+                this.enter(value, kind, next);
+            }
+            return made;
+        }
+
+        private void follow(@Nullable Object value, @Nullable Collection<Object> next) {
+            if (next != null && value != null) {
+                this.enter(value, this.getKind(value.getClass()), next);
+            }
+        }
+
+        private void enter(Object value, Kind kind, Collection<Object> next) {
+            if (this.lastNext ? kind.holds() : kind.entered()) {
+                next.add(value);
+            } else if (this.lastNext) {
+                for (FieldSlots.Slot slot : kind.taking()) {
+                    this.swapIn(slot, value, null);
+                }
+            }
+        }
+
+        private void swapIn(FieldSlots.Slot slot, Object holder, @Nullable Collection<Object> next) {
+            try {
+                Object value = slot.get(holder);
+                Object made = this.findMade(value, next);
+                if (made != null) {
+                    this.swapField(slot, holder, value, made);
+                }
+            } catch (IllegalAccessException | InaccessibleObjectException | SecurityException e) {
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        private void swapInside(Object one, @Nullable Collection<Object> next) {
             if (one instanceof Object[] array) {
-                return this.swapArray(array, next);
-            } else if (one instanceof List<?> list && isJdk(one)) {
-                return this.swapList(list, next);
-            } else if (one instanceof Map<?, ?> map && isJdk(one)) {
-                return this.swapMap(map, next);
-            } else if (one instanceof Collection<?> items && isJdk(one)) {
+                this.swapArray(array, next);
+            } else if (one instanceof List<?> list && isJdk(one.getClass())) {
+                this.swapList((List<Object>) list, next);
+            } else if (one instanceof Map<?, ?> map && isJdk(one.getClass())) {
+                this.swapMap((Map<Object, Object>) map, next);
+            } else if (one instanceof Collection<?> items && isJdk(one.getClass())) {
                 items.forEach(item -> this.follow(item, next));
-                return 0;
+            } else {
+                for (FieldSlots.Slot slot : Fields.getReferenceFields(one.getClass(), false)) {
+                    this.swapIn(slot, one, next);
+                }
             }
-            return this.swapFields(one.getClass(), one, next);
+        }
+
+        private void swapStatics(Class<?> type, Collection<Object> next) {
+            Fields.forEachStatic(type, (owner, at, value) -> {
+                Object made = this.findMade(value, next);
+                FieldSlots.Slot slot = made == null || !FieldSlots.isSetUp(owner) ? null : Fields.findStatic(owner, at);
+                if (made != null && slot != null) {
+                    this.swapField(slot, null, value, made);
+                }
+            });
         }
 
         @SuppressWarnings("ReferenceEquality")
-        private int swapFields(Class<?> type, @Nullable Object holder, @Nullable Collection<Object> next) {
-            int swapped = 0;
-            for (FieldSlots.Slot slot : Fields.getReferenceFields(type, holder == null)) {
-                Object value;
+        private void swapField(FieldSlots.Slot slot, @Nullable Object holder, @Nullable Object value,
+                Object made) {
+            if (!slot.getType().isInstance(made) || !this.write(slot, holder, made)) {
+                return;
+            }
+            StaticRecomputer.Writer by = this.writer;
+            this.noteSwapped(() -> {
                 try {
-                    value = slot.get(holder);
-                } catch (IllegalAccessException | InaccessibleObjectException | SecurityException e) {
-                    continue;
-                }
-                Object made = value == null ? null : this.replaced.get(value);
-                if (made == null) {
-                    this.follow(value, next);
-                } else if (slot.getType().isInstance(made) && this.write(slot, holder, made)) {
-                    swapped++;
-                    StaticRecomputer.Writer writer = this.writer;
-                    if (this.undo != null && writer != null) {
-                        this.undo.add(() -> {
-                            try {
-                                if (slot.get(holder) == made) {
-                                    writer.write(slot, holder, value);
-                                }
-                            } catch (IllegalAccessException | RuntimeException e) {
-                                LOGGER.warn("[Hotwire] {}.{} could not go back: {}",
-                                        slot.getDeclaringClass().getName(), slot.getName(), e.toString());
-                            }
-                        });
+                    if (by != null && slot.get(holder) == made) {
+                        by.write(slot, holder, value);
                     }
+                } catch (IllegalAccessException | RuntimeException e) {
+                    LOGGER.warn("[Hotwire] {}.{} could not go back: {}", slot.getDeclaringClass().getName(),
+                            slot.getName(), e.toString());
                 }
+            });
+        }
+
+        private void noteSwapped(Runnable back) {
+            this.swapped++;
+            if (this.undo != null) {
+                this.undo.add(back);
             }
-            return swapped;
         }
 
         @SuppressWarnings("ReferenceEquality")
-        private int swapArray(Object[] array, @Nullable Collection<Object> next) {
-            int swapped = 0;
+        private void swapArray(Object[] array, @Nullable Collection<Object> next) {
             for (int at = 0; at < array.length; at++) {
                 Object old = array[at];
-                Object made = old == null ? null : this.replaced.get(old);
-                if (made == null) {
-                    this.follow(old, next);
-                    continue;
-                }
-                if (!array.getClass().getComponentType().isInstance(made)) {
-                    continue;
-                }
-                array[at] = made;
-                swapped++;
-                if (this.undo != null) {
+                Object made = this.findMade(old, next);
+                if (made != null && array.getClass().getComponentType().isInstance(made)) {
+                    array[at] = made;
                     int index = at;
-                    this.undo.add(() -> {
+                    this.noteSwapped(() -> {
                         if (array[index] == made) {
                             array[index] = old;
                         }
                     });
                 }
             }
-            return swapped;
         }
 
-        @SuppressWarnings({"unchecked", "ReferenceEquality"})
-        private int swapList(List<?> list, @Nullable Collection<Object> next) {
-            List<Runnable> back = this.undo;
-            if (back == null) {
-                int swapped = swapInList(list, this.replaced);
-                if (next != null) {
-                    list.forEach(item -> this.follow(item, next));
-                }
-                return swapped;
-            }
-            List<Object> items = (List<Object>) list;
-            int swapped = 0;
-            for (int at = 0; at < items.size(); at++) {
-                Object old = items.get(at);
-                Object made = old == null ? null : this.replaced.get(old);
+        @SuppressWarnings("ReferenceEquality")
+        private void swapList(List<Object> list, @Nullable Collection<Object> next) {
+            for (int at = 0; at < list.size(); at++) {
+                Object old = list.get(at);
+                Object made = this.findMade(old, next);
                 if (made == null) {
+                    continue;
+                }
+                try {
+                    list.set(at, made);
+                } catch (UnsupportedOperationException e) {
+                    if (this.undo != null) {
+                        throw e;
+                    }
                     this.follow(old, next);
                     continue;
                 }
-                items.set(at, made);
-                swapped++;
                 int index = at;
-                back.add(() -> {
-                    if (index < items.size() && items.get(index) == made) {
-                        items.set(index, old);
+                this.noteSwapped(() -> {
+                    if (index < list.size() && list.get(index) == made) {
+                        list.set(index, old);
                     }
                 });
+                if (this.undo == null) {
+                    this.follow(made, next);
+                }
             }
-            return swapped;
         }
 
-        @SuppressWarnings({"unchecked", "ReferenceEquality"})
-        private int swapMap(Map<?, ?> map, @Nullable Collection<Object> next) {
-            int swapped = 0;
+        @SuppressWarnings("ReferenceEquality")
+        private void swapMap(Map<Object, Object> map, @Nullable Collection<Object> next) {
             try {
-                for (Map.Entry<Object, Object> entry : ((Map<Object, Object>) map).entrySet()) {
+                for (Map.Entry<Object, Object> entry : map.entrySet()) {
                     Object old = entry.getValue();
-                    Object made = old == null ? null : this.replaced.get(old);
-                    if (made == null) {
-                        this.follow(old, next);
-                    } else {
+                    Object made = this.findMade(old, next);
+                    if (made != null) {
                         entry.setValue(made);
-                        swapped++;
-                        if (this.undo != null) {
-                            this.undo.add(() -> {
-                                if (entry.getValue() == made) {
-                                    entry.setValue(old);
-                                }
-                            });
-                        }
+                        this.noteSwapped(() -> {
+                            if (entry.getValue() == made) {
+                                entry.setValue(old);
+                            }
+                        });
                     }
                     this.follow(entry.getKey(), next);
                 }
             } catch (UnsupportedOperationException | IllegalStateException | ConcurrentModificationException e) {
             }
-            return swapped;
         }
 
         private boolean write(FieldSlots.Slot slot, @Nullable Object holder, Object value) {
@@ -341,43 +370,28 @@ public final class StaticCopies {
                 return false;
             }
         }
-
-        private void follow(@Nullable Object value, @Nullable Collection<Object> next) {
-            if (next != null && value != null && this.entered.test(value)) {
-                next.add(value);
-            }
-        }
     }
 
-    private static final ClassMemo<Boolean> WALKED_KIND = new ClassMemo<>() {
-        @Override
-        protected Boolean computeValue(Class<?> type) {
-            return !ClassKinds.isClass(type, Game.NOT_ENTERED) && !Thread.class.isAssignableFrom(type)
-                    && type != Class.class && !ClassLoader.class.isAssignableFrom(type) && isWalked(type.getName());
-        }
-    };
-    private static final ClassMemo<Boolean> FOLLOWED = new ClassMemo<>() {
-        @Override
-        protected Boolean computeValue(Class<?> type) {
-            if (Collection.class.isAssignableFrom(type) || Map.class.isAssignableFrom(type)) {
-                return type.getName().startsWith("java.util.");
-            }
-            return WALKED_KIND.get(type);
-        }
-    };
-
-    private static boolean isFollowed(Object value) {
-        return value instanceof Object[] || FOLLOWED.get(value.getClass());
+    private static boolean isWalkedKind(Class<?> type) {
+        return !ClassKinds.isClass(type, Game.NOT_ENTERED) && !Thread.class.isAssignableFrom(type)
+                && type != Class.class && !ClassLoader.class.isAssignableFrom(type) && isWalked(type.getName());
     }
 
-    private static boolean isEnteredUnder(Object value) {
-        return !(value instanceof String) && !(value instanceof Number) && !(value instanceof Enum<?>)
-                && (value instanceof Object[] || (value instanceof Collection<?> && isJdk(value))
-                || (value instanceof Map<?, ?> && isJdk(value)) || WALKED_KIND.get(value.getClass()));
+    private static boolean isFollowed(Class<?> type) {
+        return Object[].class.isAssignableFrom(type)
+                || ((Collection.class.isAssignableFrom(type) || Map.class.isAssignableFrom(type))
+                        ? type.getName().startsWith("java.util.") : isWalkedKind(type));
     }
 
-    private static boolean isJdk(Object value) {
-        return value.getClass().getName().startsWith("java.");
+    private static boolean isEnteredUnder(Class<?> type) {
+        return type != String.class && !Number.class.isAssignableFrom(type) && !Enum.class.isAssignableFrom(type)
+                && (Object[].class.isAssignableFrom(type)
+                || ((Collection.class.isAssignableFrom(type) || Map.class.isAssignableFrom(type))
+                && isJdk(type)) || isWalkedKind(type));
+    }
+
+    private static boolean isJdk(Class<?> type) {
+        return type.getName().startsWith("java.");
     }
 
     static boolean isWalked(String name) {
