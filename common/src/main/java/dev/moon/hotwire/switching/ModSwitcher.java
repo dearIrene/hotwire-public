@@ -134,6 +134,10 @@ public final class ModSwitcher {
 
         void onStarted(String id);
 
+        default void onStayed(String id) {
+            this.onStarted(id);
+        }
+
         default void prepareSwitch(SwitchPlan plan) {
         }
 
@@ -1068,7 +1072,7 @@ public final class ModSwitcher {
                 }
                 if (stopped.get()) {
                     this.withGamePaused(() -> plan.order().forEach(this.registrations::restore));
-                    plan.order().forEach(this.lifecycle::onStarted);
+                    plan.order().forEach(this.lifecycle::onStayed);
                 } else if (!goingOff && ran.get()) {
                     plan.order().forEach(this.lifecycle::onStopping);
                     plan.order().forEach(this.lifecycle::onServerStopping);

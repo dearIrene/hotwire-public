@@ -81,10 +81,10 @@ public final class ModLifecycle {
     }
 
     void stopClient(String id, RegistrationJournal journal, Minecraft client) {
-        List<String> ofClient = new ArrayList<>();
-        this.clientStops.put(id, ofClient);
         if (!LifecycleListeners.isUnstarted(id)
                 && listensTo(id, journal, ClientPlayConnectionEvents.DISCONNECT)) {
+            List<String> ofClient = new ArrayList<>();
+            this.clientStops.put(id, ofClient);
             this.onThread(work -> GameHold.onGameBeforeNextFrame(work, client), () -> {
                 ClientPacketListener connection = client.getConnection();
                 if (connection != null) {
@@ -149,14 +149,17 @@ public final class ModLifecycle {
     }
 
     public List<String> start(String id, RegistrationJournal journal, Minecraft client) {
-        return this.start(id, journal, client, new ArrayList<>());
+        return this.start(id, journal, client, new ArrayList<>(), false);
     }
 
-    private List<String> start(String id, RegistrationJournal journal, Minecraft client, List<String> threw) {
+    private List<String> start(String id, RegistrationJournal journal, Minecraft client, List<String> threw,
+            boolean stayed) {
         List<String> ran = new ArrayList<>();
         MinecraftServer server = GameClasses.findServer(client);
         LastStop before = this.lastStops.remove(id);
-        LastStop last = before != null && before.isOf(server) ? before : EVERYTHING;
+        List<String> told = this.clientStops.remove(id);
+        LastStop last = before != null && (stayed || before.isOf(server)) ? before
+                : stayed ? new LastStop(null, false, false, told != null, Set.of()) : EVERYTHING;
 
         if (server != null ? server.isRunning() : client.level != null) {
             HostLists.openServerConfigs(server);
@@ -220,7 +223,7 @@ public final class ModLifecycle {
 
     public List<String> startAdded(String id, RegistrationJournal journal, Minecraft client) {
         List<String> threw = new ArrayList<>();
-        List<String> ran = this.start(id, journal, client, threw);
+        List<String> ran = this.start(id, journal, client, threw, false);
         if (!threw.isEmpty()) {
             throw new IllegalStateException("its start listeners threw: " + String.join(", ", threw));
         }
@@ -426,6 +429,12 @@ public final class ModLifecycle {
                 if (!ran.isEmpty()) {
                     LOGGER.info("[Hotwire] {} started through its own listeners: {}", id, ran);
                 }
+            }
+
+            @Override
+            public void onStayed(String id) {
+                List<String> ran = ModLifecycle.this.start(id, journal, client, new ArrayList<>(), true);
+                LOGGER.info("[Hotwire] {} stays on; started again through its own listeners: {}", id, ran);
             }
 
             @Override
