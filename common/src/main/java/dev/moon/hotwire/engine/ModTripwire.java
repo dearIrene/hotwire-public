@@ -169,6 +169,7 @@ public final class ModTripwire {
         List<Class<?>> types = new ArrayList<>();
         this.tripwireOwners.findOwned(ids).keySet().forEach(type -> {
             if (!type.isHidden() && this.instrumentation.isModifiableClass(type)
+                    && !TripwireSites.isArmed(Type.getInternalName(type))
                     && this.rebuilder.getLoadedBytes().findKnown(type) == null) {
                 types.add(type);
             }

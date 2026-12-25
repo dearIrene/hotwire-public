@@ -1,9 +1,13 @@
 package dev.moon.hotwire.fabric;
 
 import dev.moon.hotwire.config.AtomicFiles;
+import dev.moon.hotwire.engine.EarlyFlags;
+import dev.moon.hotwire.jvm.JvmAccess;
+import dev.moon.hotwire.jvm.JvmAccessException;
 import dev.moon.hotwire.jvm.ReleasePart;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.instrument.Instrumentation;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -36,6 +40,24 @@ final class EarlyPart {
             throw new IllegalStateException("Hotwire's list of its parts has a version range the loader cannot read",
                     e);
         }
+        beginFlags();
+    }
+
+    private static void beginFlags() {
+        try {
+            if (LaunchSupport.isFabricOwn() && !CrashedStartsPlugin.decideNow()) {
+                FabricLoader loader = FabricLoader.getInstance();
+                EarlyFlags.begin(reachJvm(loader), loader, EarlyPart.class.getClassLoader());
+            }
+        } catch (JvmAccessException | RuntimeException | LinkageError e) {
+            LOGGER.debug("[Hotwire] the classes before the pre-launch load without their mod's flag: {}", e.toString());
+        }
+    }
+
+    static Instrumentation reachJvm(FabricLoader fabric) throws JvmAccessException {
+        Path jar = fabric.getModContainer("hotwire")
+                .flatMap(mod -> mod.getOrigin().getPaths().stream().findFirst()).orElse(null);
+        return JvmAccess.getInstrumentation(jar, fabric.getGameDir().resolve("hotwire").resolve("agent"));
     }
 
     private static void putPart() throws IOException, VersionParsingException {

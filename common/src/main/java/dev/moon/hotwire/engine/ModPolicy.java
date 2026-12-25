@@ -1,7 +1,5 @@
 package dev.moon.hotwire.engine;
 
-import com.google.common.base.Splitter;
-import com.google.common.collect.Sets;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jar.ModManifest;
@@ -34,9 +32,7 @@ public final class ModPolicy {
     static final Set<String> NEVER_TOUCHED = Set.of("ixeris", "ferritecore", "c2me");
     private static final String NEVER_TOUCHED_PARTS = "c2me-";
 
-    static final Set<String> ALWAYS_ON = Sets.difference(Set.of("sodium", "lithium", "phosphor", "vulkanmod",
-            "modernfix", "debugify", "gnetum"), Set.copyOf(Splitter.on(',').omitEmptyStrings().trimResults()
-            .splitToList(Flags.UNLOCK))).immutableCopy();
+    static final Set<String> ALWAYS_ON = findAlwaysOn();
 
     private static volatile SwitchPlanner.NestedJars nestedJars = SwitchPlanner.NestedJars.AUTO;
 
@@ -48,6 +44,15 @@ public final class ModPolicy {
     private static volatile Predicate<String> gone = mod -> false;
 
     private ModPolicy() {
+    }
+
+    private static Set<String> findAlwaysOn() {
+        Set<String> found = new HashSet<>(List.of("sodium", "lithium", "phosphor", "vulkanmod", "modernfix",
+                "debugify", "gnetum"));
+        for (String unlocked : Flags.UNLOCK.split(",", -1)) {
+            found.remove(unlocked.trim());
+        }
+        return Set.copyOf(found);
     }
 
     static boolean isGuarded(String id) {
