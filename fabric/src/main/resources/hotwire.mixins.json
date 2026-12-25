@@ -40,7 +40,6 @@
     "core.server.packs.resources.MultiPackResourceManagerMixin",
     "core.server.packs.repository.PackRepositoryMixin",
     "features.compat.oneconfig.event.OneConfigEventMixin",
-    "core.network.PacketEncodingMixin",
     "core.network.OffPayloadMixin",
     "core.network.ConnectionMixin",
     "core.network.PacketHandlingMixin",

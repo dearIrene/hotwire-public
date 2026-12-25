@@ -150,7 +150,6 @@ public final class Tripwire {
     private static final int FRAMES = 28;
 
     private static final long REST_NANOS = 10_000_000_000L;
-    private static final ThreadLocal<@Nullable String> SENDING = new ThreadLocal<>();
 
     private static volatile boolean paused;
 
@@ -1035,16 +1034,8 @@ public final class Tripwire {
         return watch != null && thread != null && watch.waiting.contains(thread);
     }
 
-    public static void noteSending(@Nullable String packet) {
-        SENDING.set(packet);
-    }
-
     private static List<String> findCallers() {
         List<String> frames = new ArrayList<>();
-        String sending = SENDING.get();
-        if (sending != null) {
-            frames.add("writing " + sending);
-        }
         StackTraceElement[] stack = new Throwable().getStackTrace();
         for (StackTraceElement frame : stack) {
             if (!frame.getClassName().equals(Tripwire.class.getName())
