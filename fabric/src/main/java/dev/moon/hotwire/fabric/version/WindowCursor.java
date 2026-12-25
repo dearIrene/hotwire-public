@@ -4,6 +4,7 @@ import java.util.Set;
 //? if >=1.21.9 {
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.platform.cursor.CursorType;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.registration.Fields;
 import net.minecraft.client.Minecraft;
@@ -25,7 +26,7 @@ public final class WindowCursor {
             for (FieldSlots.Slot field : Fields.getDeclared(Window.class)) {
                 try {
                     if (!field.isStatic() && field.getType() == CursorType.class) {
-                        field.set(window, null);
+                        field.set(window, CursorTypes.CROSSHAIR);
                     }
                 } catch (IllegalAccessException | RuntimeException e) {
                 }
