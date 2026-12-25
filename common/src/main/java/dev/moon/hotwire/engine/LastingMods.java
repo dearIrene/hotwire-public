@@ -1,9 +1,11 @@
 package dev.moon.hotwire.engine;
 
+import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.update.JarSwapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -80,7 +82,9 @@ public final class LastingMods {
             for (String name : seen) {
                 Path to = this.lasting.resolve(name);
                 if (!this.known.contains(name) && !Files.exists(to)) {
-                    Files.copy(this.running.resolve(name), to);
+                    Path part = to.resolveSibling(name + ".part");
+                    Files.copy(this.running.resolve(name), part, StandardCopyOption.REPLACE_EXISTING);
+                    AtomicFiles.moveInto(part, to);
                     LOGGER.info("[Hotwire] {} is in {} too", name, this.lasting.getFileName());
                 }
             }

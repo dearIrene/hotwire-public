@@ -51,7 +51,9 @@ public final class JarSwapper {
 
     private static final String DISABLED = ".disabled";
 
-    record Move(Path from, Path to, boolean linked) {
+    private static final String PART = ".part";
+
+    record Move(Path from, Path to, boolean linked, @Nullable Path aside) {
     }
 
     private JarSwapper() {
@@ -396,9 +398,78 @@ public final class JarSwapper {
 
         Path swap = staged.resolveSibling(staged.getFileName() + ".swap");
         move(staged, swap, moves);
-        move(running, aside, moves);
-        move(swap, into, moves);
+        exchange(swap, running, into, aside, moves);
         return new PlacedJar(into, aside, moves);
+    }
+
+    private static void exchange(Path next, Path running, Path into, Path aside, List<Move> moved) throws IOException {
+        moveOver(next, running, aside, moved);
+
+        boolean same = into.equals(running) || (Files.exists(into) && Files.isSameFile(running, into)
+                && String.valueOf(into.getFileName()).equalsIgnoreCase(String.valueOf(running.getFileName())));
+        if (!same) {
+            move(running, into, moved);
+        }
+    }
+
+    private static void moveOver(Path next, Path running, Path aside, List<Move> moved) throws IOException {
+        Files.deleteIfExists(aside);
+        Path kept = aside.resolveSibling(aside.getFileName() + PART);
+        link(running, kept);
+        try {
+            putOver(next, running);
+        } catch (IOException refused) {
+            print(running + " is not replaced at once: " + refused);
+            deleteIfFree(kept);
+            List<Move> two = new ArrayList<>();
+            try {
+                move(running, aside, two);
+                move(next, running, two);
+            } catch (IOException e) {
+                putBack(two);
+                throw e;
+            }
+            moved.addAll(two);
+            return;
+        }
+        Files.move(kept, aside);
+        moved.add(new Move(next, running, false, aside));
+    }
+
+    private static void putOver(Path from, Path to) throws IOException {
+        try {
+            Files.move(from, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException otherDisk) {
+            copyOver(from, to);
+            deleteIfFree(from);
+        }
+    }
+
+    private static void copyOver(Path from, Path to) throws IOException {
+        Path part = to.resolveSibling(to.getFileName() + PART);
+        try {
+            Files.copy(from, part, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(part, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(part);
+        }
+    }
+
+    private static void link(Path jar, Path as) throws IOException {
+        Files.deleteIfExists(as);
+        try {
+            Files.createLink(as, jar);
+        } catch (IOException | UnsupportedOperationException noLinks) {
+            Files.copy(jar, as, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static void deleteIfFree(Path jar) {
+        try {
+            Files.deleteIfExists(jar);
+        } catch (IOException held) {
+            print(jar + " could not be deleted: " + held);
+        }
     }
 
     static Path findRemovedJars(Path replaced) {
@@ -431,14 +502,15 @@ public final class JarSwapper {
                             ? "its jar is no longer in the mods folder" : "its jar changed since it was put in"));
                     continue;
                 }
-                setAside(now, removedJars.resolve(on.getFileName()), moved);
-                Path old = one.aside().isEmpty() ? null : replaced.resolve(one.aside());
-                if (old != null && Files.isRegularFile(old)) {
+                Path out = removedJars.resolve(on.getFileName());
+                if (aside != null) {
+                    makeRoom(now, out, moved);
                     boolean wasOff = now.equals(off);
-                    move(old, on.resolveSibling(one.aside() + (wasOff ? DISABLED : "")), moved);
+                    exchange(aside, now, on.resolveSibling(one.aside() + (wasOff ? DISABLED : "")), out, moved);
                     records.removeIf(record -> record.file().equals(one.aside()));
                     print(one.name() + " " + one.toVersion() + " is taken back out, " + one.fromVersion() + " is back");
                 } else {
+                    setAside(now, out, moved);
                     print(one.name() + " " + one.toVersion() + " is taken back out");
                 }
             }
@@ -500,6 +572,11 @@ public final class JarSwapper {
     }
 
     private static void setAside(Path from, Path to, List<Move> moved) throws IOException {
+        makeRoom(from, to, moved);
+        move(from, to, moved);
+    }
+
+    private static void makeRoom(Path from, Path to, List<Move> moved) throws IOException {
         if (Files.exists(to) && !Files.isSameFile(from, to)) {
             int number = 1;
             Path older = to.resolveSibling(to.getFileName() + "." + number);
@@ -508,7 +585,6 @@ public final class JarSwapper {
             }
             move(to, older, moved);
         }
-        move(from, to, moved);
     }
 
     private static void move(Path from, Path to, List<Move> moved) throws IOException {
@@ -519,14 +595,20 @@ public final class JarSwapper {
             try {
                 Files.move(from, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException otherDisk) {
-                Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
+                copyOver(from, to);
+                try {
+                    Files.delete(from);
+                } finally {
+                    if (Files.exists(from)) {
+                        Files.deleteIfExists(to);
+                    }
+                }
                 if (Files.exists(from)) {
-                    Files.deleteIfExists(to);
                     throw new FileSystemException(from.toString(), to.toString(), "it stayed after its move");
                 }
             }
         }
-        moved.add(new Move(from, to, linked));
+        moved.add(new Move(from, to, linked, null));
     }
 
     private static void putBack(List<Move> moved) {
@@ -538,7 +620,11 @@ public final class JarSwapper {
             if (!goBack(in.moves().get(at))) {
                 try {
                     for (Move move : in.moves().subList(at + 1, in.moves().size())) {
-                        move(move.from(), move.to(), new ArrayList<>());
+                        if (move.aside() != null) {
+                            moveOver(move.from(), move.to(), move.aside(), new ArrayList<>());
+                        } else {
+                            move(move.from(), move.to(), new ArrayList<>());
+                        }
                     }
                 } catch (IOException e) {
                     print(in.into() + " could not be put in again: " + e);
@@ -552,7 +638,9 @@ public final class JarSwapper {
     private static boolean goBack(Move move) {
         for (int tries = 1;; tries++) {
             try {
-                if (move.linked()) {
+                if (move.aside() != null) {
+                    moveOver(move.aside(), move.to(), move.from(), new ArrayList<>());
+                } else if (move.linked()) {
                     Files.copy(move.to(), move.from());
                 } else {
                     Files.move(move.to(), move.from());
