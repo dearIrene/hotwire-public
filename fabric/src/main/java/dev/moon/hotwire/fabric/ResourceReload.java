@@ -12,6 +12,7 @@ import dev.moon.hotwire.fabric.registration.ModelReloadCheck;
 import dev.moon.hotwire.fabric.registration.ReloadedLists;
 import dev.moon.hotwire.fabric.screen.HoldFrame;
 import dev.moon.hotwire.fabric.version.LatePipelines;
+import dev.moon.hotwire.fabric.version.ReloadBands;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Tripwire;
@@ -62,10 +63,10 @@ import net.minecraft.client.resources.language.ClientLanguage;
 import net.minecraft.client.resources.language.LanguageManager;
 import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ReloadInstance;
 import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import org.apache.logging.log4j.Level;
@@ -336,11 +337,11 @@ public final class ResourceReload {
 
     public static void reloadBeforeFrame(String why, boolean wordsAlone, List<String> adding,
             BooleanSupplier listens) {
-        reloadBeforeFrame(why, wordsAlone, adding, listens, Long.MIN_VALUE);
+        reloadBeforeFrame(why, wordsAlone, adding, listens, Long.MIN_VALUE, null);
     }
 
     public static void reloadBeforeFrame(String why, boolean wordsAlone, List<String> adding,
-            BooleanSupplier listens, long since) {
+            BooleanSupplier listens, long since, @Nullable Collection<String> patched) {
         Minecraft game = Minecraft.getInstance();
         added = List.copyOf(adding);
         if (reloadedWhilePaused) {
@@ -361,8 +362,10 @@ public final class ResourceReload {
         noteBroughtBy(adding, "a reload of its own");
 
         boolean shaders = ModShaderFiles.isAnyIn(adding);
-        boolean compiled = shaders && !listens.getAsBoolean() && ShaderPrograms.compileWithAdded(game);
-        reloadWhilePaused(game, false, false, shaders && !compiled, compiled);
+        boolean alone = !shaders || !listens.getAsBoolean();
+        boolean compiled = (patched != null && ShaderPrograms.followAdded(game, patched))
+                || (shaders && alone && ShaderPrograms.compileWithAdded(game));
+        reloadWhilePaused(game, false, false, shaders && !(compiled && alone), compiled);
     }
 
     private static final int NOTED = 8;
@@ -439,13 +442,25 @@ public final class ResourceReload {
         return switched;
     }
 
+    private static void startWhole(Minecraft game, List<String> switched) {
+        startWhole(game, switched, false);
+    }
+
     @SuppressWarnings("FutureReturnValueIgnored")
 
-    private static void startWhole(Minecraft game, List<String> switched) {
+    private static void startWhole(Minecraft game, List<String> switched, boolean compiled) {
         wholeAfterHold = false;
         waitingReload = null;
+        List<PreparableReloadListener> left = new ArrayList<>();
+        if (!ModSoundFiles.isAnyIn(switched)) {
+            left.add(game.getSoundManager());
+        }
+        PreparableReloadListener shaders = compiled ? ReloadBands.findShaderListener(game) : null;
+        if (shaders != null) {
+            left.add(shaders);
+        }
         Runnable start = () -> startUnprofiled(() -> game.reloadResourcePacks());
-        if (ModSoundFiles.isAnyIn(switched) || !ReloadListeners.runWithout(game, SoundManager.class, start)) {
+        if (left.isEmpty() || !ReloadListeners.runWithout(game, left, start)) {
             start.run();
         }
     }
@@ -504,7 +519,7 @@ public final class ResourceReload {
                 return;
             }
             List<String> soundsFrom = findSwitched();
-            GameParts.getBackgroundReload().beginAfterHold(() -> startWhole(game, soundsFrom));
+            GameParts.getBackgroundReload().beginAfterHold(() -> startWhole(game, soundsFrom, compiled));
             return;
         }
 
@@ -518,7 +533,7 @@ public final class ResourceReload {
         OngoingReload.Run run = OngoingReload.begin(() -> {
             if (!renderersOnly || !ReloadListeners.runWithoutHeavy(game,
                     () -> startUnprofiled(() -> game.reloadResourcePacks()))) {
-                startWhole(game, findSwitched());
+                startWhole(game, findSwitched(), compiled);
             }
         });
         if (run == null) {

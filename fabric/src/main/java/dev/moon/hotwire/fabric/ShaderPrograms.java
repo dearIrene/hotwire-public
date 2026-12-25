@@ -99,6 +99,14 @@ final class ShaderPrograms {
         compile(game, "without the off mods");
     }
 
+    static boolean followAdded(Minecraft game, Collection<String> patched) {
+        if (patched.stream().anyMatch(name -> isCompiledFrom(name) || GAME_COMPILERS.contains(findOutermost(name)))) {
+            return false;
+        }
+        ShaderTexts texts = ShaderTexts.read(game);
+        return texts != null && texts.follow(game);
+    }
+
     static boolean compileWithAdded(Minecraft game) {
         return compile(game, "with the added mods'");
     }

@@ -4,6 +4,7 @@ import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.add.ReloadHooks;
 import dev.moon.hotwire.engine.ModShaderFiles;
 import dev.moon.hotwire.fabric.GameParts;
+import dev.moon.hotwire.fabric.PackChoices;
 import dev.moon.hotwire.fabric.ResourceReload;
 import dev.moon.hotwire.fabric.WordsReload;
 import dev.moon.hotwire.fabric.mixin.core.client.ReloadableResourceManagerAccessor;
@@ -59,7 +60,9 @@ public final class AddAssets {
         if (!wordsAlone && ModShaderFiles.isAnyIn(ids)) {
             LaunchSteps.runClientStartedFirst(parts.stream().map(part -> part.jar().manifest().id()).toList());
         }
-        ResourceReload.reloadBeforeFrame(ids + " bring assets", wordsAlone, ids, listens, packsOpened);
+        Set<String> patched = new HashSet<>();
+        parts.forEach(part -> patched.addAll(part.jar().patches().patches()));
+        ResourceReload.reloadBeforeFrame(ids + " bring assets", wordsAlone, ids, listens, packsOpened, patched);
     }
 
     private static boolean isListener(String type) {
@@ -121,7 +124,8 @@ public final class AddAssets {
 
     private static void reopenPacks(ReloadableResourceManager manager) {
         PackRepository packs = Minecraft.getInstance().getResourcePackRepository();
-        packs.reload();
+
+        PackChoices.runReselecting(packs::reload);
         ReloadableResourceManagerAccessor access = (ReloadableResourceManagerAccessor) manager;
 
         CloseableResourceManager old = access.hotwire$getResources();

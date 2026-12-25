@@ -3,6 +3,7 @@ package dev.moon.hotwire.fabric.version;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 //? if >=1.21.5 {
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -28,6 +29,7 @@ import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import java.util.Collections;
+import org.lwjgl.util.shaderc.ShadercIncludeResult;
 //?}
 //? if >=26.4 {
 /*import com.mojang.blaze3d.pipeline.PipelineBuilder;
@@ -111,6 +113,7 @@ public final class ShaderTexts {
                 if (!changed.isEmpty()) {
                     used = true;
                     compiledAgain = compileOf(changed, now);
+                    setCompiled(manager, now);
                 }
             } finally {
                 if (!used) {
@@ -119,8 +122,11 @@ public final class ShaderTexts {
             }
             //?} else {
             /*Set<Object> changed = this.findChanged(manager, now);
-            if (changed == null || !changed.isEmpty()) {
+            if (changed == null || (!changed.isEmpty() && !this.isInNoProgram(changed))) {
                 return false;
+            }
+            if (!changed.isEmpty()) {
+                setCompiled(manager, now);
             }
             *///?}
             if (compiledAgain < 0) {
@@ -144,6 +150,15 @@ public final class ShaderTexts {
         if (!this.compiled.postChains().entrySet().containsAll(now.postChains().entrySet())) {
             return null;
         }
+        //? if >=26.3 {
+        for (var include : now.includeSources().entrySet()) {
+            var before = this.compiled.includeSources().get(include.getKey());
+            if (before != null && !Objects.equals(ShadercIncludeResult.create(before.includeResultPtr()).content(),
+                    ShadercIncludeResult.create(include.getValue().includeResultPtr()).content())) {
+                return null;
+            }
+        }
+        //?}
         Set<Object> changed = new HashSet<>();
 
         for (RenderPipeline pipeline : findPipelines()) {
@@ -152,7 +167,8 @@ public final class ShaderTexts {
             }
         }
         for (Map.Entry<Object, @Nullable Object> one : askEach(manager, now).entrySet()) {
-            if (!Objects.equals(this.given.get(one.getKey()), one.getValue())) {
+            if (!Objects.equals(this.given.get(one.getKey()), one.getValue()) || !Objects.equals(
+                    this.compiled.shaderSources().get(one.getKey()), now.shaderSources().get(one.getKey()))) {
                 Method name = one.getKey().getClass().getRecordComponents()[0].getAccessor();
                 name.setAccessible(true);
                 changed.add(name.invoke(one.getKey()));
@@ -161,6 +177,26 @@ public final class ShaderTexts {
         return changed;
     }
     //?}
+
+    //? if >=1.21.5 && <26.3 {
+    /*// Whether the changed are shaders alone, none of them known before or named by a pipeline in use: an added mod's
+    private boolean isInNoProgram(Set<Object> changed) throws ReflectiveOperationException {
+        for (RenderPipeline pipeline : findPipelines()) {
+            if (changed.contains(pipeline) || changed.contains(pipeline.getVertexShader())
+                    || changed.contains(pipeline.getFragmentShader())) {
+                return false;
+            }
+        }
+        for (Object key : this.given.keySet()) {
+            Method name = key.getClass().getRecordComponents()[0].getAccessor();
+            name.setAccessible(true);
+            if (changed.contains(name.invoke(key))) {
+                return false;
+            }
+        }
+        return true;
+    }
+    *///?}
 
     //? if >=26.3 {
     private static int compileOf(Set<Object> changed, ShaderManager.Configs texts) throws ReflectiveOperationException {
@@ -278,18 +314,45 @@ public final class ShaderTexts {
         return answer;
     }
 
-    private static ShaderManager.@Nullable Configs findCompiled(ShaderManager manager) throws IllegalAccessException {
-        for (Field cache : ShaderManager.class.getDeclaredFields()) {
-            if (Modifier.isStatic(cache.getModifiers()) || cache.getType().getNestHost() != ShaderManager.class) {
-                continue;
+    private static ShaderManager.@Nullable Configs findCompiled(ShaderManager manager)
+            throws ReflectiveOperationException {
+        Object held = findCacheField().get(manager);
+        Field configs = held == null ? null : findConfigs(held.getClass());
+        return configs == null ? null : (ShaderManager.Configs) configs.get(held);
+    }
+
+    private static void setCompiled(ShaderManager manager, ShaderManager.Configs texts)
+            throws ReflectiveOperationException {
+        Field cache = findCacheField();
+        Constructor<?> maker = cache.getType().getDeclaredConstructor(ShaderManager.class, ShaderManager.Configs.class);
+        maker.setAccessible(true);
+        Object old = cache.get(manager);
+        cache.set(manager, maker.newInstance(manager, texts));
+        if (old instanceof AutoCloseable closed) {
+            try {
+                closed.close();
+            } catch (Exception e) {
+                LOGGER.info("[Hotwire] the post effects of the texts before could not be closed: {}", e.toString());
             }
-            cache.setAccessible(true);
-            Object held = cache.get(manager);
-            for (Field field : cache.getType().getDeclaredFields()) {
-                if (held != null && field.getType() == ShaderManager.Configs.class) {
-                    field.setAccessible(true);
-                    return (ShaderManager.Configs) field.get(held);
-                }
+        }
+    }
+
+    private static Field findCacheField() throws NoSuchFieldException {
+        for (Field cache : ShaderManager.class.getDeclaredFields()) {
+            if (!Modifier.isStatic(cache.getModifiers()) && cache.getType().getNestHost() == ShaderManager.class
+                    && findConfigs(cache.getType()) != null) {
+                cache.setAccessible(true);
+                return cache;
+            }
+        }
+        throw new NoSuchFieldException("the shader manager's cache");
+    }
+
+    private static @Nullable Field findConfigs(Class<?> cache) {
+        for (Field field : cache.getDeclaredFields()) {
+            if (field.getType() == ShaderManager.Configs.class) {
+                field.setAccessible(true);
+                return field;
             }
         }
         return null;

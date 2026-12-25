@@ -4,6 +4,7 @@ import dev.moon.hotwire.fabric.version.ReloadBands;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.registration.Fields;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -25,8 +26,8 @@ final class ReloadListeners {
                 () -> OngoingReload.runPartial(reload));
     }
 
-    static boolean runWithout(Minecraft game, Class<?> type, Runnable reload) {
-        return runDropping(game, type::isInstance, reload);
+    static boolean runWithout(Minecraft game, Collection<PreparableReloadListener> left, Runnable reload) {
+        return runDropping(game, left::contains, reload);
     }
 
     private static boolean runDropping(Minecraft game, Predicate<PreparableReloadListener> dropped, Runnable reload) {
@@ -42,7 +43,9 @@ final class ReloadListeners {
             listeners.clear();
             listeners.addAll(all);
         }
-        listSoundsAgain(game);
+        if (all.stream().filter(dropped).anyMatch(SoundManager.class::isInstance)) {
+            listSoundsAgain(game);
+        }
         return true;
     }
 
