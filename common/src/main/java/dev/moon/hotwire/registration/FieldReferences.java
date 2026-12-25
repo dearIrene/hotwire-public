@@ -87,7 +87,8 @@ public final class FieldReferences {
     private @Nullable Object unsafe;
 
     public FieldReferences(Instrumentation instrumentation, ClassRebuilder rebuilder,
-            Function<String, byte @Nullable []> originalBytes, Function<String, byte @Nullable []> readOnce,
+            Function<String, byte @Nullable []> originalBytes, Function<String, byte @Nullable []> readFresh,
+            Function<String, byte @Nullable []> readOnce,
             Function<String, Set<String>> mixinTargets, Function<String, Set<String>> handedTo,
             Function<String, List<String>> generatedBy) {
         this.instrumentation = instrumentation;
@@ -104,10 +105,10 @@ public final class FieldReferences {
         Wrappers.readKeepersWith(this.index::getKeepers);
         this.rebuilder = rebuilder;
         this.recomputer = new StaticRecomputer(rebuilder, this.lambdas::findModOf, generatedBy);
-        this.loadedChecks = new LoadedCheckAnswers(instrumentation, originalBytes, this::write);
+        this.loadedChecks = new LoadedCheckAnswers(instrumentation, originalBytes, readFresh, this::write);
         this.elements = new CollectionReferences(this::write);
         ValueOwners.setLambdaOwners(this.lambdas::findModOf);
-        ReflectedOwners.readBytesWith(originalBytes);
+        ReflectedOwners.readBytesWith(readFresh);
         FieldHolders.readBytesWith(originalBytes);
     }
 

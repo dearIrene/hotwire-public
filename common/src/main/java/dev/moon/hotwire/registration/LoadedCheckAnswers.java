@@ -9,6 +9,7 @@ import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.InitialValues;
 import dev.moon.hotwire.redefine.LoadedChecks;
+import dev.moon.hotwire.redefine.OpenFinals;
 import dev.moon.hotwire.redefine.TripwireSites;
 import dev.moon.hotwire.switching.HoldBudgetException;
 import dev.moon.hotwire.switching.SwitchTimes;
@@ -53,6 +54,8 @@ final class LoadedCheckAnswers {
 
     private final Instrumentation instrumentation;
     private final Function<String, byte @Nullable []> originalBytes;
+
+    private final Function<String, byte @Nullable []> readFresh;
     private final StaticRecomputer.Writer writer;
     private final Map<String, List<ClearedFlag>> cleared = new HashMap<>();
 
@@ -62,9 +65,10 @@ final class LoadedCheckAnswers {
     private final Map<byte[], Map<String, Set<String>>> guards = Collections.synchronizedMap(new WeakHashMap<>());
 
     LoadedCheckAnswers(Instrumentation instrumentation, Function<String, byte @Nullable []> originalBytes,
-            StaticRecomputer.Writer writer) {
+            Function<String, byte @Nullable []> readFresh, StaticRecomputer.Writer writer) {
         this.instrumentation = instrumentation;
         this.originalBytes = originalBytes;
+        this.readFresh = readFresh;
         this.writer = writer;
         this.defaults = new InterfaceDefaults(instrumentation, originalBytes);
     }
@@ -117,6 +121,7 @@ final class LoadedCheckAnswers {
                 this.catchUp(all, pools, arrived == null ? LoadedClassList.of(this.instrumentation)
                         : arrived.toArray(Class<?>[]::new));
             }
+            OpenFinals.save();
             this.caughtUp = true;
         }
     }
@@ -363,6 +368,10 @@ final class LoadedCheckAnswers {
                 if (mod != null && wanted.contains(mod)) {
                     for (LoadedChecks.Ask ask : found) {
                         asks.computeIfAbsent(mod, any -> new ArrayList<>()).add(new FoundAsk(type, ask));
+
+                        if (ask.kind() == LoadedChecks.Kind.SETUP) {
+                            OpenFinals.meet(type, ask.field());
+                        }
                     }
                 }
             });
@@ -374,11 +383,11 @@ final class LoadedCheckAnswers {
         String name = Type.getInternalName(type);
         ClassFacts facts = Fields.findClassFacts();
         if (facts == null) {
-            byte[] bytes = this.originalBytes.apply(name);
+            byte[] bytes = this.readFresh.apply(name);
             return bytes == null ? Map.of() : LoadedChecks.findAll(bytes);
         }
         Map<String, List<LoadedChecks.Ask>> found = this.findAskFacts(facts).find(type, (one, size, crc) -> {
-            byte[] bytes = this.originalBytes.apply(name);
+            byte[] bytes = this.readFresh.apply(name);
             return bytes == null ? null : new ClassFacts.Worked<>(LoadedChecks.findAll(bytes),
                     ClassFacts.isOf(bytes, size, crc));
         });
