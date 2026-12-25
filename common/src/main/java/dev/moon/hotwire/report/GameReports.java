@@ -229,7 +229,13 @@ public final class GameReports {
         }
     }
 
+    static final String TIED_LINE = "[Hotwire] the game crashed after a change of Hotwire's. {}: {}";
+
     public static void logCrashDecision(CrashSection.Detail trace, Throwable crash) {
+        if (CrashBlame.answerOf(trace.value()) == CrashBlame.Answer.TIED) {
+            LOGGER.error(TIED_LINE, trace.name(), trace.value(), crash);
+            return;
+        }
         if (!CrashSection.isProven(trace.value())) {
             LOGGER.info("[Hotwire] {}: {}", trace.name(), trace.value());
             return;

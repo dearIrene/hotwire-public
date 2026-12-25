@@ -189,8 +189,9 @@ public final class Telemetry {
     private static final Pattern METHOD_OWNER = Pattern.compile("([\\w.$]+)\\.([\\w$<>]+)\\(");
     private static final Pattern FIELD_OWNER = Pattern.compile("Class ([\\w.$]+) does not have");
     private static final String MIXIN_MERGED = "Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;";
-    private static final List<String> OWN_WORDS = List.of("Hotwire caused this crash", "ended without closing",
-            "is off, yet its code ran", "the world closed with an error");
+    private static final List<String> OWN_WORDS = List.of("Hotwire caused this crash",
+            "the game crashed after a change of Hotwire's", "ended without closing", "is off, yet its code ran",
+            "the world closed with an error");
 
     private static volatile long lastEndNanos;
 
