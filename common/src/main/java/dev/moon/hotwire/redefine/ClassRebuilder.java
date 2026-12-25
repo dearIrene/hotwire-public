@@ -196,7 +196,7 @@ public final class ClassRebuilder {
         MIX_ONLY.set(only);
     }
 
-    static boolean isMixOnly() {
+    public static boolean isMixOnly() {
         return MIX_ONLY.get();
     }
 
@@ -285,7 +285,7 @@ public final class ClassRebuilder {
             long mixMillis,
             long splitMillis, Set<String> newlyBuilt, Map<String, Set<String>> replayed, Map<String, byte[]> before,
             @Nullable Supplier<ConstructedFields.Unmade> pausedCheck, Set<String> pausedReloads,
-            Map<String, InitHookReplay.Due> hooked, Map<String, byte[]> mixed, Set<String> keptAsIs) {
+            Map<String, InitHookReplay.Due> hooked, Map<String, byte[]> mixed, Set<String> keptAsIs, boolean setupOnly) {
         public PreparedRebuild {
             splits = Collections.unmodifiableMap(new LinkedHashMap<>(splits));
             carried = Map.copyOf(carried);
@@ -300,12 +300,14 @@ public final class ClassRebuilder {
 
         public PreparedRebuild withPausedCheck(Supplier<ConstructedFields.Unmade> check) {
             return new PreparedRebuild(this.splits, this.carried, this.mixMillis, this.splitMillis, this.newlyBuilt,
-                    this.replayed, this.before, check, this.pausedReloads, this.hooked, this.mixed, this.keptAsIs);
+                    this.replayed, this.before, check, this.pausedReloads, this.hooked, this.mixed, this.keptAsIs,
+                    this.setupOnly);
         }
 
         public PreparedRebuild withPausedReloads(Set<String> classes) {
             return new PreparedRebuild(this.splits, this.carried, this.mixMillis, this.splitMillis, this.newlyBuilt,
-                    this.replayed, this.before, this.pausedCheck, classes, this.hooked, this.mixed, this.keptAsIs);
+                    this.replayed, this.before, this.pausedCheck, classes, this.hooked, this.mixed, this.keptAsIs,
+                    this.setupOnly);
         }
     }
 
@@ -385,9 +387,20 @@ public final class ClassRebuilder {
             LOGGER.info("[Hotwire] {} classes that cannot link stay as they are: {}", unlinkable.size(), unlinkable);
         }
         PreparedRebuild prepared = new PreparedRebuild(splits, carried, mixing.getMillis(), splitting.getMillis(),
-                newlyBuilt, replayed, current, null, Set.of(), hooked, mixed, unlinkable);
+                newlyBuilt, replayed, current, null, Set.of(), hooked, mixed, unlinkable,
+                isSetupOnly(splits, current));
         this.ahead.store(inputs, prepared);
         return prepared;
+    }
+
+    private static boolean isSetupOnly(Map<Class<?>, ClassSplit.Result> splits, Map<String, byte[]> current) {
+        return splits.entrySet().stream().allMatch(entry -> {
+            byte[] running = Objects.requireNonNull(current.get(Type.getInternalName(entry.getKey())));
+            byte[] target = entry.getValue().target();
+            return Arrays.equals(target, running)
+                    || (FieldSlots.isSetUp(entry.getKey()) && SetupOnly.isAlike(running, target,
+                    entry.getValue().sidecar()));
+        });
     }
 
     private void refuseMissingCalls(Map<String, byte[]> current, Map<String, byte[]> mixed, Predicate<String> mods)
@@ -764,6 +777,8 @@ public final class ClassRebuilder {
         this.ahead.clear();
         long start = System.nanoTime();
         List<ClassDefinition> definitions = new ArrayList<>();
+
+        Set<Class<?>> changed = new HashSet<>();
         List<Linker.Snapshot> previous = new ArrayList<>();
         Map<Class<?>, @Nullable Set<String>> carriedBefore = new LinkedHashMap<>();
         Map<Class<?>, byte[]> riding = Map.of();
@@ -777,11 +792,14 @@ public final class ClassRebuilder {
                 ClassSplit.Result split = entry.getValue();
                 Linker.installInBatch(type, split);
 
-                if (!Arrays.equals(split.target(), prepared.before().get(Type.getInternalName(type)))) {
-                    definitions.add(new ClassDefinition(type, split.target()));
-                } else {
+                if (Arrays.equals(split.target(), prepared.before().get(Type.getInternalName(type)))) {
                     LOGGER.info("[Hotwire] {} is left as the JVM runs it: its rebuild is the same bytes",
                             type.getName());
+                } else {
+                    changed.add(type);
+                    if (!prepared.setupOnly()) {
+                        definitions.add(new ClassDefinition(type, split.target()));
+                    }
                 }
             }
 
@@ -889,12 +907,11 @@ public final class ClassRebuilder {
         Map<String, byte[]> mixedBefore = new HashMap<>(this.mixedNow);
         mixedBefore.keySet().retainAll(prepared.mixed().keySet());
         this.lastApplied = new LastApply(prepared, previous, carriedBefore, mixedBefore);
-        Set<Class<?>> redefinedTypes = new HashSet<>();
-        definitions.forEach(definition -> redefinedTypes.add(definition.getDefinitionClass()));
         prepared.splits().forEach((type, split) -> {
-            if (split.fieldHolder() != null && redefinedTypes.contains(type)) {
+            if (split.fieldHolder() != null && changed.contains(type)) {
                 this.staticsToStart.add(type);
             }
+
             this.loadedBytes.remember(type, split.target());
             if (HandlerGuards.ENABLED) {
                 try {
@@ -908,7 +925,7 @@ public final class ClassRebuilder {
             RebuildEvidence.checkRunsAsGiven(type, split.target(), this.loaded);
         });
         this.mixedNow.putAll(prepared.mixed());
-        redefinedTypes.forEach(type -> SwitchTables.fill(type, prepared.mixed().get(Type.getInternalName(type))));
+        changed.forEach(type -> SwitchTables.fill(type, prepared.mixed().get(Type.getInternalName(type))));
         long end = System.nanoTime();
         LOGGER.info("[Hotwire] Rebuilt {} classes ({} already so): mix {} ms, split {} ms, sidecars {} ms, "
                 + "redefine {} ms, after {} ms", prepared.splits().size(),

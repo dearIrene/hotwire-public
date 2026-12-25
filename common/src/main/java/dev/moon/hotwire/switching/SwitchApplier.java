@@ -186,7 +186,7 @@ public final class SwitchApplier {
     final Set<String> onAtLaunch = ConcurrentHashMap.newKeySet();
 
     private final Set<String> started;
-    private final MixinChoice choice = new MixinChoice(this::readOriginal, this::getOriginalsVersion);
+    private final MixinChoice choice = new MixinChoice(this::readOriginal, this::getVersionOf);
     private final ShippedClasses shipped = new ShippedClasses(this::readOriginal, this::getOriginalsVersion);
     private final LaunchDecisions decisions;
     private final List<String> unowned;
@@ -212,6 +212,7 @@ public final class SwitchApplier {
     private final Map<String, byte[]> replaced = new ConcurrentHashMap<>();
 
     private final AtomicLong replacedChanges = new AtomicLong();
+    private final Map<String, Long> replacedLast = new ConcurrentHashMap<>();
 
     private final Set<String> updatedLive = ConcurrentHashMap.newKeySet();
 
@@ -550,7 +551,9 @@ public final class SwitchApplier {
             originals.put(loaded, original);
             rebuilt.add(target);
         }
-        this.lastDryRun = new LastDryRun(Set.copyOf(switched), Set.copyOf(onAfter), Set.copyOf(rebuilt));
+        if (!ClassRebuilder.isMixOnly()) {
+            this.lastDryRun = new LastDryRun(Set.copyOf(switched), Set.copyOf(onAfter), Set.copyOf(rebuilt));
+        }
         List<String> configs = this.getConfigsOf(onAfter);
         ClassRebuilder.PreparedRebuild prepared = originals.isEmpty() ? null
                 : this.prepare(originals, originals, Map.of(), configs, onAfter, Set.of(), "rebuild");
@@ -592,7 +595,7 @@ public final class SwitchApplier {
             }
         });
         this.replaced.putAll(early);
-        this.replacedChanges.incrementAndGet();
+        this.noteReplaced(early.keySet());
         Map<Class<?>, byte[]> originals = new LinkedHashMap<>();
         Map<Class<?>, byte[]> before = new LinkedHashMap<>();
         List<String> rebuilt = new ArrayList<>();
@@ -621,7 +624,7 @@ public final class SwitchApplier {
         }
         Runnable served = () -> {
             this.replaced.putAll(classes);
-            this.replacedChanges.incrementAndGet();
+            this.noteReplaced(classes.keySet());
             this.rebuilder.copy().replace(classes);
         };
         if (originals.isEmpty()) {
@@ -650,7 +653,7 @@ public final class SwitchApplier {
         } catch (RebuildException e) {
             classes.keySet().forEach(this.replaced::remove);
             this.replaced.putAll(servedBefore);
-            this.replacedChanges.incrementAndGet();
+            this.noteReplaced(classes.keySet());
             this.rebuilder.copy().restore(classes.keySet(), servedBefore);
             throw e;
         }
@@ -674,7 +677,12 @@ public final class SwitchApplier {
     private void takeBackEarly(Map<String, byte[]> early) {
         early.keySet().removeIf(name -> this.game.findLoaded(name) != null);
         early.keySet().forEach(this.replaced::remove);
-        this.replacedChanges.incrementAndGet();
+        this.noteReplaced(early.keySet());
+    }
+
+    private void noteReplaced(Set<String> names) {
+        long change = this.replacedChanges.incrementAndGet();
+        names.forEach(name -> this.replacedLast.put(name, change));
     }
 
     public synchronized ApplyResult findShareOf(ApplyResult all, Collection<String> ids, Map<String, byte[]> classes,
@@ -715,6 +723,10 @@ public final class SwitchApplier {
 
     long getOriginalsVersion() {
         return this.replacedChanges.get() + this.game.getOriginalsVersion();
+    }
+
+    long getVersionOf(String internalName) {
+        return this.replacedLast.getOrDefault(internalName, 0L) + this.game.getOriginalsVersion();
     }
 
     ShippedClasses getShipped() {

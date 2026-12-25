@@ -191,7 +191,7 @@ public final class ModSwitcher {
         return this.filler;
     }
 
-    private final class FillHost implements SwitchCacheFiller.Host {
+    final class FillHost implements SwitchCacheFiller.Host {
         @Override
         public Object getLock() {
             return ModSwitcher.this.rebuilding;
@@ -726,16 +726,31 @@ public final class ModSwitcher {
 
     @SuppressWarnings("ThreadPriorityCheck")
     private void workAhead() {
+        Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
+
+        this.aheadWorker = Thread.currentThread();
+        SwitchPlan plan;
+        try {
+            plan = this.workNextAhead();
+        } finally {
+            this.aheadWorker = null;
+        }
+
+        if (plan != null && plan.direction() == SwitchPlan.Direction.OFF && this.waiting == null
+                && this.busy.get() == 0 && this.nextAhead.get() == null) {
+            this.readAhead.accept(plan.order());
+        }
+    }
+
+    private @Nullable SwitchPlan workNextAhead() {
         SwitchPlan plan = this.nextAhead.getAndSet(null);
         if (plan == null || this.waiting != null || this.busy.get() > 0) {
-            return;
+            return null;
         }
         synchronized (this.rebuilding) {
             if (this.busy.get() > 0) {
-                return;
+                return null;
             }
-            Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
-            this.aheadWorker = Thread.currentThread();
             this.applier.getRebuilder().stopWhen(() -> {
                 SwitchPlan click = this.waiting;
                 SwitchPlan newer = click != null ? click : this.nextAhead.get();
@@ -752,16 +767,11 @@ public final class ModSwitcher {
                     this.remember(order.size() == 1 ? order : this.findNamed(order, ahead), ahead);
                 }
             } finally {
-                this.aheadWorker = null;
                 LiveObjects.setAhead(false);
                 this.applier.getRebuilder().stopWhen(() -> false);
             }
         }
-
-        if (plan.direction() == SwitchPlan.Direction.OFF && this.waiting == null && this.busy.get() == 0
-                && this.nextAhead.get() == null) {
-            this.readAhead.accept(plan.order());
-        }
+        return plan;
     }
 
     private volatile boolean runnerEnds;

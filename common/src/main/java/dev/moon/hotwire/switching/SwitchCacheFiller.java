@@ -33,7 +33,6 @@ public final class SwitchCacheFiller {
     private static final Logger LOGGER = LoggerFactory.getLogger(SwitchCacheFiller.class);
 
     private static final long WAIT_MILLIS = 250;
-    private static final int TRIES = 3;
 
     private static final int ON_BATCH = 1500;
 
@@ -561,7 +560,7 @@ public final class SwitchCacheFiller {
     }
 
     private int fillOff(String id) throws InterruptedException {
-        for (int tries = 0; tries < TRIES; tries++) {
+        while (true) {
             while (this.isWaiting() || this.inUse.getAsBoolean()) {
                 Thread.sleep(WAIT_MILLIS);
             }
@@ -592,11 +591,10 @@ public final class SwitchCacheFiller {
                 return 0;
             }
         }
-        return 0;
     }
 
     private int fillOffs(Step step) throws InterruptedException {
-        for (int tries = 0; tries < TRIES; tries++) {
+        while (true) {
             while (this.isWaiting() || this.inUse.getAsBoolean()) {
                 Thread.sleep(WAIT_MILLIS);
             }
@@ -634,7 +632,7 @@ public final class SwitchCacheFiller {
         if (only.isEmpty()) {
             return 0;
         }
-        for (int tries = 0; tries < TRIES; tries++) {
+        while (true) {
             while (this.isWaiting() || this.inUse.getAsBoolean()) {
                 Thread.sleep(WAIT_MILLIS);
             }
@@ -663,6 +661,5 @@ public final class SwitchCacheFiller {
                 return 0;
             }
         }
-        return 0;
     }
 }
