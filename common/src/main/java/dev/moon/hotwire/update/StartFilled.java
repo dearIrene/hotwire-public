@@ -48,12 +48,15 @@ final class StartFilled {
         return new StartFilled(incoming).find(classes, running, manifest);
     }
 
-    static List<String> findNamedLater(List<ClassDiff> classes, Map<String, byte[]> running,
+    static NamedLater findNamedLater(List<ClassDiff> classes, Map<String, byte[]> running,
             Map<String, byte[]> incoming, ModManifest manifest) {
         return new StartFilled(incoming).findNamedLater(classes, running, manifest);
     }
 
-    private List<String> findNamedLater(List<ClassDiff> classes, Map<String, byte[]> running, ModManifest manifest) {
+    record NamedLater(List<String> held, List<String> makers) {
+    }
+
+    private NamedLater findNamedLater(List<ClassDiff> classes, Map<String, byte[]> running, ModManifest manifest) {
         Set<String> known = new HashSet<>();
         Map<String, List<String>> methodsOf = new HashMap<>();
         for (ClassDiff diff : classes) {
@@ -71,7 +74,7 @@ final class StartFilled {
         methodsOf.keySet().removeAll(known);
         methodsOf.values().removeIf(methods -> methods.size() < 2);
         if (methodsOf.isEmpty()) {
-            return List.of();
+            return new NamedLater(List.of(), List.of());
         }
         List<String> starts = new ArrayList<>(this.findStarts(manifest));
 
@@ -79,6 +82,7 @@ final class StartFilled {
                 .forEach(diff -> starts.add(diff.name() + ".<clinit>()V"));
         Set<String> ran = this.walk(starts, (method, insn) -> { });
         Set<String> found = new TreeSet<>();
+        Set<String> makers = new TreeSet<>();
         for (List<String> methods : methodsOf.values()) {
             List<String> started = methods.stream().filter(method -> ran.contains(method)
                     && !method.endsWith(".<clinit>()V")).toList();
@@ -87,10 +91,15 @@ final class StartFilled {
             started.forEach(method -> copies.add(withoutPackage(method)));
             if (methods.stream().anyMatch(method -> !ran.contains(method)
                     && !copies.contains(withoutPackage(method)))) {
-                started.forEach(method -> found.add(method.substring(0, method.indexOf('.'))));
+                List<String> making = started.stream().filter(method -> ListMakers.isMaker(method, running,
+                        this.incoming)).toList();
+                makers.addAll(making);
+                if (making.isEmpty()) {
+                    started.forEach(method -> found.add(method.substring(0, method.indexOf('.'))));
+                }
             }
         }
-        return List.copyOf(found);
+        return new NamedLater(List.copyOf(found), List.copyOf(makers));
     }
 
     private static String withoutPackage(String method) {
@@ -102,7 +111,9 @@ final class StartFilled {
             for (AbstractInsnNode insn : method.instructions) {
                 if (insn instanceof LdcInsnNode text && text.cst instanceof String key && key.length() > 1
                         && key.chars().noneMatch(Character::isWhitespace)
-                        && key.chars().anyMatch(Character::isLetter)) {
+                        && key.chars().anyMatch(Character::isLetter)
+                        && !(nextReal(insn) instanceof MethodInsnNode taker && (taker.owner.startsWith("java/io/")
+                                || taker.owner.startsWith("java/nio/file/")))) {
                     each.accept(method.name + method.desc, key);
                 }
             }

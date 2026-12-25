@@ -41,6 +41,7 @@ public final class UpdateText {
                 case UpdateNotice.AccessOpens any -> { }
                 case UpdateNotice.AbstractsGained any -> { }
                 case UpdateNotice.ConstructorChains any -> { }
+                case UpdateNotice.ListsRefilled any -> { }
                 case UpdateNotice.OwnParents any -> { }
                 default -> {
                     if (plan.tier() == UpdateTier.IN_PLACE) {
@@ -101,7 +102,8 @@ public final class UpdateText {
         }
         for (UpdateNotice notice : plan.notices()) {
             if (!(notice instanceof UpdateNotice.AccessOpens || notice instanceof UpdateNotice.AbstractsGained
-                    || notice instanceof UpdateNotice.ConstructorChains)) {
+                    || notice instanceof UpdateNotice.ConstructorChains
+                    || notice instanceof UpdateNotice.ListsRefilled)) {
                 out.add(describe(notice, plan.tier(), Lang::getEnglish));
             }
         }
@@ -211,6 +213,7 @@ public final class UpdateText {
             case UpdateNotice.AccessOpens access -> "";
             case UpdateNotice.AbstractsGained abstracts -> "";
             case UpdateNotice.ConstructorChains chains -> "";
+            case UpdateNotice.ListsRefilled lists -> "";
             case UpdateNotice.OwnParents parents -> "";
         };
     }

@@ -8,8 +8,9 @@ import java.util.Set;
 public record JarDiff(ModManifest running, ModManifest incoming, List<ClassDiff> classes,
         List<String> changedResources, List<String> opens, List<String> abstractsGained,
         List<String> constructorChains, List<String> startedElsewhere, Map<String, Set<String>> fieldsReplaced,
-        List<String> setupsChanged, List<String> ownParents) {
+        List<String> setupsChanged, List<String> ownParents, List<String> listMakers) {
     public JarDiff {
+        listMakers = List.copyOf(listMakers);
         ownParents = List.copyOf(ownParents);
         setupsChanged = List.copyOf(setupsChanged);
         fieldsReplaced = Map.copyOf(fieldsReplaced);
@@ -29,7 +30,7 @@ public record JarDiff(ModManifest running, ModManifest incoming, List<ClassDiff>
             List<String> opens, List<String> abstractsGained, List<String> constructorChains,
             List<String> startedElsewhere) {
         this(running, incoming, classes, changedResources, opens, abstractsGained, constructorChains,
-                startedElsewhere, Map.of(), List.of(), List.of());
+                startedElsewhere, Map.of(), List.of(), List.of(), List.of());
     }
 
     public record ClassDiff(String name, ClassChange change, Set<ShapeChange> shape) {

@@ -109,6 +109,9 @@ public final class UpdatePlanner {
         if (!diff.constructorChains().isEmpty()) {
             notices.add(new UpdateNotice.ConstructorChains(diff.constructorChains()));
         }
+        if (!diff.listMakers().isEmpty()) {
+            notices.add(new UpdateNotice.ListsRefilled(diff.listMakers()));
+        }
         if (!diff.abstractsGained().isEmpty()) {
             notices.add(new UpdateNotice.AbstractsGained(diff.abstractsGained()));
         }

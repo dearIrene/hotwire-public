@@ -173,12 +173,13 @@ public final class UpdateDiffer {
                 ConstructorUses.classifyChanges(classes, running, incoming), incoming);
         List<String> startedElsewhere = new ArrayList<>(StaticReads.findStartedElsewhere(refined, incoming));
         startedElsewhere.addAll(StartFilled.find(refined, running, incoming, now));
-        startedElsewhere.addAll(StartFilled.findNamedLater(refined, running, incoming, now));
+        StartFilled.NamedLater named = StartFilled.findNamedLater(refined, running, incoming, now);
+        startedElsewhere.addAll(named.held());
         return new JarDiff(was, now, refined, resources, OpenedAccess.find(running, incoming, refined),
                 ConstructorUses.findAbstractsGained(refined, running, incoming),
                 ConstructorUses.findChains(refined, running, incoming),
                 startedElsewhere, ReplacedFields.find(refined, running, incoming),
-                StaticSetups.findChanged(refined, running, incoming), findOwnParents(incoming));
+                StaticSetups.findChanged(refined, running, incoming), findOwnParents(incoming), named.makers());
     }
 
     private static boolean hasOtherMixins(Set<String> paths, Map<String, byte[]> running,

@@ -9,6 +9,8 @@ import dev.moon.hotwire.jar.ModJar;
 import dev.moon.hotwire.jar.ModJarException;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jar.ZipBytes;
+import dev.moon.hotwire.jvm.JvmAccess;
+import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.mixin_copy.ConfigTrim;
 import dev.moon.hotwire.redefine.ConstructedFields;
 import dev.moon.hotwire.redefine.InitHookRuns;
@@ -23,9 +25,11 @@ import dev.moon.hotwire.switching.SwitchTimes;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.update.UpdatePlan.ClassAction;
 import dev.moon.hotwire.update.UpdatePlan.UpdateNotice;
+import java.lang.instrument.Instrumentation;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -43,6 +47,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -267,6 +272,7 @@ public final class LiveUpdates implements ModUpdater.Live {
                 }
                 joinModList(one.manifest().id(), one.planned().jar());
             });
+            List<ListRefill> refills = this.findRefills(ready);
 
             ConstructedFields.startUpdating(changed.keySet());
             this.engine.getApplier().getRebuilder().startUpdating(ids);
@@ -282,6 +288,7 @@ public final class LiveUpdates implements ModUpdater.Live {
 
             Runnable joinedWithAssets = () -> {
                 joined.run();
+                refills.forEach(refill -> runAfterReplace(updated, "a list its start made", refill::apply));
                 try {
                     this.game.reloadForUpdated(paths, running, () -> {
                         int failed = late.stream().mapToInt(IntSupplier::getAsInt).sum();
@@ -357,6 +364,31 @@ public final class LiveUpdates implements ModUpdater.Live {
         } finally {
             Games.getNow().getReloads().forgetPausedReload();
         }
+    }
+
+    private List<ListRefill> findRefills(List<Ready> ready) throws RebuildException {
+        List<ListRefill> found = new ArrayList<>();
+        for (Ready one : ready) {
+            Map<String, UpdatePlan> plans = new LinkedHashMap<>(Map.of(one.manifest().id(), one.plan()));
+            one.planned().whole().bundled().forEach(carried -> plans.put(carried.manifest().id(), carried.plan()));
+            for (Map.Entry<String, UpdatePlan> plan : plans.entrySet()) {
+                for (UpdateNotice notice : plan.getValue().notices()) {
+                    if (notice instanceof UpdateNotice.ListsRefilled lists) {
+                        Set<Class<?>> theirs = findClassesOf(plan.getKey());
+                        for (String maker : lists.makers()) {
+                            found.add(ListRefill.find(maker, this.engine.getClasses()::findLoaded, theirs));
+                        }
+                    }
+                }
+            }
+        }
+        return found;
+    }
+
+    private static Set<Class<?>> findClassesOf(String mod) {
+        Instrumentation reader = JvmAccess.findCurrent();
+        return reader == null ? Set.of() : Arrays.stream(LoadedClassList.of(reader)).filter(type -> !type.isHidden()
+                && mod.equals(Owners.findModOf(type))).collect(Collectors.toSet());
     }
 
     private SwitchApplier.Adoption adopt(ModJar read, Map<String, byte[]> entries, UpdatePlan plan,

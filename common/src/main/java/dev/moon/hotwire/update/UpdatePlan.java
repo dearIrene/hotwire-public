@@ -76,6 +76,12 @@ public record UpdatePlan(String modId, String runningVersion, String incomingVer
             }
         }
 
+        record ListsRefilled(List<String> makers) implements UpdateNotice {
+            public ListsRefilled {
+                makers = List.copyOf(makers);
+            }
+        }
+
         record AbstractsGained(List<String> methods) implements UpdateNotice {
             public AbstractsGained {
                 methods = List.copyOf(methods);
