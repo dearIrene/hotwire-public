@@ -364,17 +364,17 @@ public final class HandlerGuards {
                 continue;
             }
             for (AbstractInsnNode insn : method.instructions) {
-                if (insn instanceof MethodInsnNode gated && !gated.name.equals("<init>")
-                        && Type.getReturnType(gated.desc).getSort() != Type.OBJECT
-                        && Type.getReturnType(gated.desc).getSort() != Type.ARRAY) {
-                    continue;
-                }
                 String owner = insn instanceof MethodInsnNode call ? call.owner
                         : insn instanceof FieldInsnNode field ? field.owner : null;
 
                 if (owner == null || owner.equals(internalName) || owner.startsWith("java/")
                         || GameNames.isGameInternal(owner)
-                        || owner.contains("/mixinextras/") || !checked.add(owner)) {
+                        || owner.contains("/mixinextras/")) {
+                    continue;
+                }
+
+                if ((insn instanceof MethodInsnNode gated && !gated.name.equals("<init>") && !handsBack(gated.desc))
+                        || !checked.add(owner)) {
                     continue;
                 }
                 if (shipped == null) {
@@ -389,6 +389,11 @@ public final class HandlerGuards {
             }
         }
         ClassState.of(internalName).putIn = owners.isEmpty() ? null : Set.copyOf(owners);
+    }
+
+    private static boolean handsBack(String desc) {
+        char returned = desc.charAt(desc.indexOf(')') + 1);
+        return returned == 'L' || returned == '[';
     }
 
     private static boolean containsAny(String name, List<String> parts) {
@@ -639,12 +644,13 @@ public final class HandlerGuards {
     }
 
     static @Nullable String findMerged(MethodNode method) {
-        List<AnnotationNode> annotations = new ArrayList<>();
-        if (method.visibleAnnotations != null) {
-            annotations.addAll(method.visibleAnnotations);
-        }
-        if (method.invisibleAnnotations != null) {
-            annotations.addAll(method.invisibleAnnotations);
+        String mixin = findMerged(method.visibleAnnotations);
+        return mixin != null ? mixin : findMerged(method.invisibleAnnotations);
+    }
+
+    private static @Nullable String findMerged(@Nullable List<AnnotationNode> annotations) {
+        if (annotations == null) {
+            return null;
         }
         for (AnnotationNode annotation : annotations) {
             if (MERGED.equals(annotation.desc) && annotation.values != null) {

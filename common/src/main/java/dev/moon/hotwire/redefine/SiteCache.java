@@ -34,7 +34,9 @@ import org.slf4j.LoggerFactory;
 
 public final class SiteCache {
     private static final Logger LOGGER = LoggerFactory.getLogger(SiteCache.class);
-    private static final String RECIPE = "call sites 5";
+    private static final String RECIPE = "call sites 6";
+
+    private static final int KEY_LENGTH = 2 * Long.BYTES;
 
     private static volatile @Nullable SiteCache active;
     private static volatile @Nullable SiteCache opened;
@@ -130,40 +132,32 @@ public final class SiteCache {
         CacheKey key = CacheKey.of(RECIPE).add(this.stamp.high()).add(this.stamp.low()).add(internalName)
                 .add(plain).build();
         long keyed = System.nanoTime();
-        byte[] named = this.store.get(key, null);
-        CacheKey sites = named == null || named.length != 2 * Long.BYTES ? null : readKey(named);
+
+        byte[] known = this.store.get(key, null);
         CacheKey parents = null;
-        CacheKey fromParents = null;
-        if (sites == null) {
+        if (known == null) {
             parents = this.findParentsKey(internalName, plain);
-            fromParents = this.findByParents(parents);
-            sites = fromParents;
+            known = this.findByParents(parents);
         }
-        byte[] saved = sites == null ? null : this.store.get(sites, null);
+        byte[] saved = known == null || known.length < KEY_LENGTH ? null : this.store.get(readKey(known), null);
         long read = System.nanoTime();
         Fit fit = saved == null ? null : fit(saved, names);
         StartTimes.add("call sites: tell the class from its last start", began, keyed);
         StartTimes.add("call sites: read the store", keyed, read);
         StartTimes.add("call sites: put this start's names in", read);
-        if (fit != null) {
+        if (known != null && fit != null) {
             this.given.incrementAndGet();
-            if (fromParents != null) {
+            if (parents != null) {
                 this.byParents.incrementAndGet();
-                this.store.put(key, writeKey(fromParents), null);
+                this.store.put(key, known, null);
             }
-            byte[] stored = this.store.get(findNotesKey(key), null);
-            if (stored == null && fromParents != null && parents != null) {
-                stored = this.store.get(findNotesKey(parents), null);
-                if (stored != null) {
-                    this.store.put(findNotesKey(key), stored, null);
-                }
-            }
+            byte[] stored = Arrays.copyOfRange(known, KEY_LENGTH, known.length);
 
-            boolean checked = stored != null && (Flags.VERIFY_SITE_NOTES || this.isCheckedNow());
-            if (stored != null && !checked && SiteNotes.restore(internalName, stored)) {
+            boolean checked = Flags.VERIFY_SITE_NOTES || this.isCheckedNow();
+            if (!checked && SiteNotes.restore(internalName, stored)) {
                 this.restored.incrementAndGet();
             } else {
-                this.note(internalName, bytes, fit.getBytes(), key, stored);
+                this.note(internalName, bytes, fit.getBytes(), key, readKey(known), stored);
             }
             return fit.getBytes();
         }
@@ -186,18 +180,15 @@ public final class SiteCache {
             MixedNames sitedNames = MixedNames.read(sited);
             sitesHash = sitedNames == null ? CacheKey.of("whole").add(sited).build().low() : sitedNames.findPlainHash();
         }
-        CacheKey madeSites = CacheKey.of("call sites of 1").add(internalName).add(plain).add(sitesHash)
+        CacheKey madeSites = CacheKey.of("call sites of 2").add(internalName).add(plain).add(sitesHash)
                 .add(sited == null ? 0L : 1L).build();
         if (this.store.findSize(madeSites) == 0) {
             this.store.put(madeSites, pack(names, sited), null);
         }
-        this.store.put(key, writeKey(madeSites), null);
-        CacheKey madeFrom = parents == null ? this.findParentsKey(internalName, plain) : parents;
-        this.putParents(madeFrom, madeSites, reads);
 
         byte[] noted = SiteNotes.capture(internalName);
-        this.putOver(findNotesKey(key), noted);
-        this.putOver(findNotesKey(madeFrom), noted);
+        this.putOver(key, join(madeSites, noted));
+        this.putParents(parents == null ? this.findParentsKey(internalName, plain) : parents, madeSites, reads, noted);
         this.made.incrementAndGet();
         return sited;
     }
@@ -207,20 +198,17 @@ public final class SiteCache {
         return new CacheKey(read.getLong(), read.getLong());
     }
 
-    private static byte[] writeKey(CacheKey key) {
-        return ByteBuffer.allocate(2 * Long.BYTES).putLong(key.high()).putLong(key.low()).array();
-    }
-
-    private static CacheKey findNotesKey(CacheKey key) {
-        return CacheKey.of("call site notes 1").add(key.high()).add(key.low()).build();
+    private static byte[] join(CacheKey sites, byte[] notes) {
+        return ByteBuffer.allocate(KEY_LENGTH + notes.length).putLong(sites.high()).putLong(sites.low()).put(notes)
+                .array();
     }
 
     private CacheKey findParentsKey(String internalName, long plain) {
-        return CacheKey.of("call site parents 2").add(this.code).add(Runtime.version().toString()).add(internalName)
+        return CacheKey.of("call site parents 3").add(this.code).add(Runtime.version().toString()).add(internalName)
                 .add(plain).build();
     }
 
-    private @Nullable CacheKey findByParents(CacheKey parents) {
+    private byte @Nullable [] findByParents(CacheKey parents) {
         byte[] stored = this.store.get(parents, null);
         if (stored == null) {
             return null;
@@ -237,13 +225,13 @@ public final class SiteCache {
                     return null;
                 }
             }
-            return sites;
+            return join(sites, data.readAllBytes());
         } catch (IOException | RuntimeException e) {
             return null;
         }
     }
 
-    private void putParents(CacheKey parents, CacheKey sites, Map<String, Long> reads) {
+    private void putParents(CacheKey parents, CacheKey sites, Map<String, Long> reads, byte[] noted) {
         ByteArrayOutputStream out = new ByteArrayOutputStream(64 + reads.size() * 48);
         try (DataOutputStream data = new DataOutputStream(out)) {
             data.writeLong(sites.high());
@@ -253,11 +241,11 @@ public final class SiteCache {
                 data.writeUTF(read.getKey());
                 data.writeLong(read.getValue());
             }
+            data.write(noted);
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
-        this.store.remove(parents);
-        this.store.put(parents, out.toByteArray(), null);
+        this.putOver(parents, out.toByteArray());
     }
 
     private void putOver(CacheKey key, byte[] value) {
@@ -271,8 +259,8 @@ public final class SiteCache {
                 && ThreadLocalRandom.current().nextInt(oneIn) == 0;
     }
 
-    private void note(String internalName, byte[] bytes, byte @Nullable [] given, CacheKey key,
-            byte @Nullable [] stored) {
+    private void note(String internalName, byte[] bytes, byte @Nullable [] given, CacheKey key, CacheKey sites,
+            byte[] stored) {
         Runnable task = () -> {
             long began = System.nanoTime();
             try {
@@ -288,13 +276,11 @@ public final class SiteCache {
                             .toList());
                 } else {
                     byte[] noted = SiteNotes.capture(internalName);
-                    if (stored == null) {
-                        this.store.put(findNotesKey(key), noted, null);
-                    } else if (!Arrays.equals(stored, noted)) {
+                    if (!Arrays.equals(stored, noted)) {
                         this.notesDiffering.incrementAndGet();
                         LOGGER.warn("[Hotwire] {}'s notes from the store are not the notes made now: {}", internalName,
                                 SiteNotes.findDifference(internalName, stored, noted));
-                        this.putOver(findNotesKey(key), noted);
+                        this.putOver(key, join(sites, noted));
                     }
                 }
             } catch (RuntimeException | LinkageError e) {
@@ -419,7 +405,15 @@ public final class SiteCache {
                 data.write(name.getBytes(StandardCharsets.ISO_8859_1));
             }
             data.writeBoolean(sited != null);
-            if (sited != null) {
+            MixedNames sitedNames = sited == null ? null : MixedNames.read(sited);
+            if (sited != null && sitedNames != null) {
+                Set<String> own = new HashSet<>(names.getNames());
+                int[] places = sitedNames.findPlaces(name -> changing.contains(name)
+                        || (!own.contains(name) && changing.stream().anyMatch(name::contains)));
+                data.writeInt(places.length);
+                for (int place : places) {
+                    data.writeInt(place);
+                }
                 data.write(sited);
             }
         } catch (IOException e) {
@@ -445,20 +439,18 @@ public final class SiteCache {
             if (!data.readBoolean()) {
                 return new Fit(null);
             }
-            MixedNames sited = MixedNames.read(data.readAllBytes());
-            if (sited == null) {
-                return null;
+            int[] places = new int[data.readInt()];
+            for (int at = 0; at < places.length; at++) {
+                places[at] = data.readInt();
             }
-            renamed.entrySet().removeIf(name -> name.getKey().equals(name.getValue()));
+            MixedNames sited = MixedNames.at(data.readAllBytes(), places);
 
             List<String> longestFirst = new ArrayList<>(renamed.keySet());
+            longestFirst.removeIf(name -> name.equals(renamed.get(name)));
             longestFirst.sort(Comparator.comparingInt(String::length).reversed());
-
-            Set<String> own = new HashSet<>(names.getNames());
             return new Fit(sited.rename(name -> {
                 String whole = renamed.get(name);
-                return whole != null ? whole : own.contains(name) || (name.indexOf('$') < 0 && name.indexOf('-') < 0)
-                        ? name : rename(name, longestFirst, renamed);
+                return whole != null ? whole : rename(name, longestFirst, renamed);
             }));
         } catch (IOException | RuntimeException e) {
             return null;

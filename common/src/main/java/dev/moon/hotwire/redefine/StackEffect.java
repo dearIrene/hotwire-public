@@ -22,7 +22,7 @@ final class StackEffect {
         return change == null || height < countPut(insn, change) - change ? null : Integer.valueOf(height + change);
     }
 
-    private static int countPut(AbstractInsnNode insn, int change) {
+    static int countPut(AbstractInsnNode insn, int change) {
         return switch (insn) {
             case MethodInsnNode call -> Type.getReturnType(call.desc).getSort() == Type.VOID ? 0 : 1;
             case InvokeDynamicInsnNode call -> Type.getReturnType(call.desc).getSort() == Type.VOID ? 0 : 1;

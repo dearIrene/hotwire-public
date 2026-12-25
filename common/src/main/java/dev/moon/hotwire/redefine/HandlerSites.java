@@ -84,15 +84,24 @@ final class HandlerSites {
         if (mixinOfHandler.isEmpty()) {
             return markStaged(internalName, guarded);
         }
-        NullArguments nulls = new NullArguments(internalName);
+        NullArguments nulls = new NullArguments(node);
         Map<String, List<HandlerCall>> placed = new LinkedHashMap<>();
         Set<String> direct = new HashSet<>();
+
+        Set<String> called = new HashSet<>();
         for (MethodNode method : node.methods) {
-            for (AbstractInsnNode insn : method.instructions.toArray()) {
-                if (!(insn instanceof MethodInsnNode call) || !call.owner.equals(internalName)) {
+            for (AbstractInsnNode insn : method.instructions) {
+                if (!(insn instanceof MethodInsnNode call)) {
+                    noteHandles(insn, internalName, called);
+                    continue;
+                }
+                if (call.name.indexOf('$') < 0 || !call.owner.equals(internalName)) {
                     continue;
                 }
                 String mixin = mixinOfHandler.get(call.name + call.desc);
+                if (mixin != null) {
+                    called.add(call.name + call.desc);
+                }
                 if (mixin == null || mixin.equals(mixinOfHandler.get(method.name + method.desc))) {
                     continue;
                 }
@@ -112,7 +121,7 @@ final class HandlerSites {
                 }
             }
         }
-        guardOverrides(internalName, node, mixinOfHandler, guarded);
+        guardOverrides(internalName, node, mixinOfHandler, called, guarded);
         placed.forEach((handler, sites) -> {
             if (direct.contains(handler) || !putHeadGuard(node, handler, sites)) {
                 sites.forEach(each -> each.in().instructions.set(each.call(), each.site()));
@@ -122,21 +131,7 @@ final class HandlerSites {
     }
 
     private static void guardOverrides(String internalName, ClassNode node, Map<String, String> mixinOfHandler,
-            Set<String> guarded) {
-        Set<String> called = new HashSet<>();
-        for (MethodNode method : node.methods) {
-            for (AbstractInsnNode insn : method.instructions) {
-                if (insn instanceof MethodInsnNode call && call.owner.equals(internalName)) {
-                    called.add(call.name + call.desc);
-                } else if (insn instanceof InvokeDynamicInsnNode site) {
-                    for (Object argument : site.bsmArgs) {
-                        if (argument instanceof Handle handle && handle.getOwner().equals(internalName)) {
-                            called.add(handle.getName() + handle.getDesc());
-                        }
-                    }
-                }
-            }
-        }
+            Set<String> called, Set<String> guarded) {
         for (MethodNode method : node.methods) {
             String mixin = mixinOfHandler.get(method.name + method.desc);
             if (mixin == null || called.contains(method.name + method.desc) || (method.access & (Opcodes.ACC_STATIC
@@ -174,6 +169,16 @@ final class HandlerSites {
             method.instructions.insert(head);
             method.maxStack = Math.max(method.maxStack, 2);
             guarded.add(mixin);
+        }
+    }
+
+    private static void noteHandles(AbstractInsnNode insn, String internalName, Set<String> into) {
+        if (insn instanceof InvokeDynamicInsnNode site) {
+            for (Object argument : site.bsmArgs) {
+                if (argument instanceof Handle handle && handle.getOwner().equals(internalName)) {
+                    into.add(handle.getName() + handle.getDesc());
+                }
+            }
         }
     }
 

@@ -7,7 +7,9 @@ import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.FrameNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
@@ -22,11 +24,18 @@ final class NullArguments {
     private final String owner;
     private final Map<MethodNode, Frame<PushKind> @Nullable []> frames = new HashMap<>();
 
-    NullArguments(String owner) {
-        this.owner = owner;
+    private final boolean framed;
+
+    NullArguments(ClassNode node) {
+        this.owner = node.name;
+        this.framed = (node.version & 0xFFFF) >= Opcodes.V1_7;
     }
 
     boolean isNull(MethodNode method, MethodInsnNode call, int argument) {
+        Boolean near = this.framed ? isNullNear(call, argument) : null;
+        if (near != null) {
+            return near;
+        }
         Frame<PushKind>[] all = this.frames.computeIfAbsent(method, this::findFrames);
         int at = method.instructions.indexOf(call);
         Frame<PushKind> frame = all == null || at < 0 || at >= all.length ? null : all[at];
@@ -39,6 +48,24 @@ final class NullArguments {
             return false;
         }
         return frame.getStack(slot).kind == PushKind.NULL;
+    }
+
+    private static @Nullable Boolean isNullNear(MethodInsnNode call, int argument) {
+        int down = Type.getArgumentTypes(call.desc).length - argument;
+        for (AbstractInsnNode insn = call.getPrevious(); insn != null; insn = insn.getPrevious()) {
+            int opcode = insn.getOpcode();
+
+            Integer change = insn instanceof FrameNode || opcode == Opcodes.GOTO
+                    || (opcode >= Opcodes.DUP && opcode <= Opcodes.SWAP) ? null : StackEffect.of(insn);
+            if (change == null) {
+                return null;
+            }
+            if (down <= StackEffect.countPut(insn, change)) {
+                return opcode == Opcodes.ACONST_NULL;
+            }
+            down -= change;
+        }
+        return null;
     }
 
     private Frame<PushKind> @Nullable [] findFrames(MethodNode method) {
