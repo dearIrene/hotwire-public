@@ -57,7 +57,6 @@ import dev.moon.hotwire.jvm.JarChannels;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
 import dev.moon.hotwire.jvm.LoadedClassList;
-import dev.moon.hotwire.jvm.WalkCompiles;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.rebuild.ForeignPatches;
 import dev.moon.hotwire.rebuild.GeneratedClasses;
@@ -280,7 +279,7 @@ final class EngineStart {
         applier.addRider(tripwire.getRide());
         laps.endLap("tripwire");
         FieldReferences fieldReferences = new FieldReferences(instrumentation, applier.getRebuilder(),
-                classes::findOriginalBytes, classes::readPoolBytes,
+                classes::findOriginalBytes, classes::readOriginalBytes, classes::readPoolBytes,
                 mod -> installed.getGraphJars().stream().filter(jar -> jar.manifest().id().equals(mod)).findFirst()
                         .map(jar -> jar.patches().patches()).orElse(Set.of()), mod -> findHandedTo(mod, installed),
                 mixin::getGeneratedBy);
@@ -594,7 +593,6 @@ final class EngineStart {
             laps.endLap("fields");
 
             parts.runner().getSwitcher().getFiller().watchInUse(Root::isInUse);
-            WalkCompiles.keepToQuickCompiler();
             AheadWork.runWhenAsked("switch cache", () -> {
                 if (settings.isAutoFillOn()) {
                     parts.runner().getSwitcher().getFiller().fillAll(false);

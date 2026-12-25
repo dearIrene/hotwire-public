@@ -1,52 +1,78 @@
 package dev.moon.hotwire.jvm;
 
-import java.io.IOException;
-import java.lang.management.ManagementFactory;
+import com.sun.management.DiagnosticCommandMBean;
+import com.sun.management.HotSpotDiagnosticMXBean;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Collectors;
-import javax.management.JMException;
-import javax.management.ObjectName;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class WalkCompiles {
     private static final Logger LOGGER = LoggerFactory.getLogger(WalkCompiles.class);
-    private static final List<String> WALK = List.of("registration/CollectionReferences",
-            "registration/ElementOwners", "registration/ElementTakes", "registration/Fields",
-            "registration/FieldReferences", "registration/Wrappers", "registration/FastutilArrays",
-            "registration/LoadedCheckAnswers", "registration/MergedMembers", "registration/LookRoots",
-            "registration/ReflectedOwners", "registration/Lambdas", "registration/HandedSearch",
-            "redefine/ClassFacts", "redefine/FieldSlots",
-            "redefine/FieldFacts", "registration/ModSearch", "registration/SearchRows", "registration/RowFacts",
-            "registration/ContainerArrays", "registration/CollectionParts", "registration/Marks",
-            "registration/ClassIndex", "registration/ValueOwners", "registration/FixedLists");
+    private static final String OURS = "dev/moon/hotwire/";
+    private static final List<String> ONCE = List.of("fabric/registration/CommandRecorder",
+            "fabric/registration/ModelReloadCheck", "jar/", "jvm/ClassPathIndex", "rebuild/ConstantPools",
+            "redefine/ClassFacts", "redefine/DefinedClasses", "redefine/FieldFacts", "redefine/FieldSites",
+            "redefine/GuardUnwrap", "redefine/HandlerGuards", "redefine/HandlerSites", "redefine/OwnMethods",
+            "redefine/ReflectionBridge", "redefine/SiteWriter", "registration/FinalReaders",
+            "switching/LoadTimeBridge");
 
     private WalkCompiles() {
     }
 
-    static String findDirective() {
-        return WALK.stream().map(name -> "\"dev/moon/hotwire/" + name + "*.*\"")
-                .collect(Collectors.joining(", ", "[{ match: [", "], c2: { Exclude: true } }]"));
+    static String findOwnDirectives() {
+        return makeDirectives(ONCE.stream().map(OURS::concat).toList());
     }
 
-    public static void keepToQuickCompiler() {
+    private static String makeDirectives(List<String> names) {
+        return names.stream().map(name -> "\"" + name + "*.*\"").collect(Collectors.joining(", ", "[{ match: [",
+                "], c2: { Exclude: true } }]"));
+    }
+
+    public static void keepOwn(Path folder) {
+        ask(folder, findOwnDirectives());
+    }
+
+    public static void keep(Path folder, List<String> names) {
+        ask(folder, makeDirectives(names));
+    }
+
+    private static void ask(Path folder, String directives) {
         Thread.ofPlatform().name("hotwire-walk-compiles").daemon().start(() -> {
             try {
-                Path file = Files.createTempFile("hotwire-walk", ".json");
+                MethodHandles.Lookup trusted = JvmAccess.findTrustedLookup();
+                String made = "com.sun.management.internal.";
+                Class.forName(made + "PlatformMBeanProviderImpl");
+                HotSpotDiagnosticMXBean flags = (HotSpotDiagnosticMXBean) trusted.findConstructor(
+                        Class.forName(made + "HotSpotDiagnostic"), MethodType.methodType(void.class)).invoke();
+                if (!Boolean.parseBoolean(flags.getVMOption("TieredCompilation").getValue())
+                        || flags.getVMOption("CompilationMode").getValue().startsWith("high-only")) {
+                    return;
+                }
+                Files.createDirectories(folder);
+                Path file = folder.resolve("compiles-" + System.nanoTime() + ".json").toAbsolutePath();
                 try {
-                    Files.writeString(file, findDirective());
-                    Object said = ManagementFactory.getPlatformMBeanServer().invoke(
-                            new ObjectName("com.sun.management:type=DiagnosticCommand"), "compilerDirectivesAdd",
-                            new Object[] {new String[] {file.toString()}}, new String[] {String[].class.getName()});
-                    LOGGER.info("[Hotwire] an off's search is left to the quick compiler: {}",
-                            String.valueOf(said).trim());
+                    Files.writeString(file, directives, StandardCharsets.US_ASCII);
+                    Path stands = Path.of("").toAbsolutePath();
+                    Path named = stands.getRoot().equals(file.getRoot()) ? stands.relativize(file) : file;
+                    Class<?> commands = Class.forName(made + "DiagnosticCommandImpl");
+                    Object one = trusted.findStatic(commands, "getDiagnosticCommandMBean",
+                            MethodType.methodType(DiagnosticCommandMBean.class)).invoke();
+                    String said = (String) trusted.findVirtual(commands, "executeDiagnosticCommand",
+                            MethodType.methodType(String.class, String.class))
+                            .invoke(one, "Compiler.directives_add \"" + named + "\"");
+                    LOGGER.info(said.contains("directives added") ? "[Hotwire] left to the quick compiler: {}"
+                            : "[Hotwire] the JVM compiles as it would: {}", said.strip());
                 } finally {
                     Files.deleteIfExists(file);
                 }
-            } catch (IOException | JMException | RuntimeException e) {
-                LOGGER.info("[Hotwire] an off's search keeps the JVM's own compiling: {}", e.toString());
+            } catch (Throwable e) {
+                LOGGER.info("[Hotwire] the JVM compiles as it would: {}", e.toString());
             }
         });
     }

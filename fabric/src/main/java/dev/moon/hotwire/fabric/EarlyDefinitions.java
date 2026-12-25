@@ -8,18 +8,20 @@ import dev.moon.hotwire.config.HotwireSettings;
 import dev.moon.hotwire.dev.DevSession;
 import dev.moon.hotwire.engine.CacheLimit;
 import dev.moon.hotwire.engine.DevSetups;
+import dev.moon.hotwire.engine.EarlyFlags;
 import dev.moon.hotwire.engine.EarlyModsReader;
 import dev.moon.hotwire.engine.GameClassIndex;
 import dev.moon.hotwire.engine.ModsFolder;
 import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.jar.ZipBytes;
-import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
 import dev.moon.hotwire.jvm.ReleasePart;
+import dev.moon.hotwire.jvm.WalkCompiles;
 import dev.moon.hotwire.rebuild.KnotInternals;
 import dev.moon.hotwire.redefine.EarlyCasts;
 import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.LoadedClassBytes;
+import dev.moon.hotwire.redefine.OpenFinals;
 import dev.moon.hotwire.redefine.OpenGameClasses;
 import dev.moon.hotwire.redefine.PassThroughMarks;
 import dev.moon.hotwire.redefine.SiteCache;
@@ -84,6 +86,8 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
         try {
             FabricLoader fabric = FabricLoader.getInstance();
             Path game = fabric.getGameDir();
+
+            WalkCompiles.keepOwn(game.resolve("hotwire"));
             long fixing = System.nanoTime();
             CopyNamesInConfigs.fixAfterCopies(UpdateFolders.ofMods(ModsFolder.find(fabric)).liveCopies(),
                     List.of(game.resolve("config"), game.resolve("oneconfig")));
@@ -170,12 +174,8 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
 
         Early reached = null;
         try {
-            Path jar = fabric.getModContainer("hotwire")
-                    .flatMap(mod -> mod.getOrigin().getPaths().stream().findFirst()).orElse(null);
             long reach = System.nanoTime();
-
-            Instrumentation found = JvmAccess.getInstrumentation(jar,
-                    fabric.getGameDir().resolve("hotwire").resolve("agent"));
+            Instrumentation found = EarlyPart.reachJvm(fabric);
             StartTimes.add("pre-launch: reach the JVM", reach);
 
             Set<String> fixed = EarlyMixinOwners.findFixedMods();
@@ -264,6 +264,7 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
                 }
             };
 
+            OpenFinals.readFrom(CacheLimit.findCacheFolder().resolve("open-finals.txt"));
             found.addTransformer(new OpenGameClasses(game));
             TripwireSites.prepare();
             found.addTransformer(watcher);
@@ -276,6 +277,8 @@ public final class EarlyDefinitions implements PreLaunchEntrypoint {
             }
         } catch (JvmAccessException | RuntimeException | LinkageError e) {
             LOGGER.debug("[Hotwire] classes are not kept from the start: {}", e.toString());
+        } finally {
+            EarlyFlags.end();
         }
         return reached;
     }
