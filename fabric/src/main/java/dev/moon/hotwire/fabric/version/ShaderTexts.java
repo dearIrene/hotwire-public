@@ -28,7 +28,9 @@ import org.slf4j.LoggerFactory;
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
+import java.nio.ByteBuffer;
 import java.util.Collections;
+import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.util.shaderc.ShadercIncludeResult;
 //?}
 //? if >=26.4 {
@@ -153,8 +155,8 @@ public final class ShaderTexts {
         //? if >=26.3 {
         for (var include : now.includeSources().entrySet()) {
             var before = this.compiled.includeSources().get(include.getKey());
-            if (before != null && !Objects.equals(ShadercIncludeResult.create(before.includeResultPtr()).content(),
-                    ShadercIncludeResult.create(include.getValue().includeResultPtr()).content())) {
+            if (before != null && !readInclude(before.includeResultPtr()).equals(
+                    readInclude(include.getValue().includeResultPtr()))) {
                 return null;
             }
         }
@@ -199,6 +201,12 @@ public final class ShaderTexts {
     *///?}
 
     //? if >=26.3 {
+    private static ByteBuffer readInclude(long include) {
+        ShadercIncludeResult result = ShadercIncludeResult.create(include);
+        return MemoryUtil.memByteBuffer(MemoryUtil.memGetAddress(include + ShadercIncludeResult.CONTENT),
+                Math.toIntExact(result.content_length()));
+    }
+
     private static int compileOf(Set<Object> changed, ShaderManager.Configs texts) throws ReflectiveOperationException {
         PipelineCache old = (PipelineCache) read(RenderSystem.class, "currentPipelineCache", null);
         //? if >=26.4 {
