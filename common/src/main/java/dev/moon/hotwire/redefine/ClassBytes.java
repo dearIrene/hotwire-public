@@ -89,6 +89,10 @@ public final class ClassBytes {
     }
 
     public static int find(byte[] bytes, byte[] wanted, int from) {
+        return find(bytes, wanted, from, bytes.length);
+    }
+
+    static int find(byte[] bytes, byte[] wanted, int from, int to) {
         int last = wanted.length - 1;
         if (last < 0) {
             return from;
@@ -102,7 +106,7 @@ public final class ClassBytes {
         for (int in = 0; in < last; in++) {
             step[wanted[in] & 0xFF] = last - in;
         }
-        for (int at = from; at + last < bytes.length; at += step[bytes[at + last] & 0xFF]) {
+        for (int at = from; at + last < to; at += step[bytes[at + last] & 0xFF]) {
             int in = last;
             while (in >= 0 && bytes[at + in] == wanted[in]) {
                 in--;

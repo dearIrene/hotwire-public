@@ -17,18 +17,33 @@ public record CacheKey(long high, long low) implements Comparable<CacheKey> {
     }
 
     public static final class Builder {
+        private static final MessageDigest SHA = findSha();
+
         private final MessageDigest digest;
+        private final ByteBuffer number = ByteBuffer.allocate(Long.BYTES);
 
         private Builder() {
+            this.digest = makeSha();
+        }
+
+        private static MessageDigest makeSha() {
             try {
-                this.digest = MessageDigest.getInstance("SHA-256");
+                return (MessageDigest) SHA.clone();
+            } catch (CloneNotSupportedException e) {
+                return findSha();
+            }
+        }
+
+        private static MessageDigest findSha() {
+            try {
+                return MessageDigest.getInstance("SHA-256");
             } catch (NoSuchAlgorithmException e) {
                 throw new IllegalStateException("this Java has no SHA-256", e);
             }
         }
 
         public Builder add(byte[] input) {
-            this.digest.update(ByteBuffer.allocate(4).putInt(input.length).array());
+            this.digest.update(this.number.putInt(0, input.length).array(), 0, Integer.BYTES);
             this.digest.update(input);
             return this;
         }
@@ -38,7 +53,9 @@ public record CacheKey(long high, long low) implements Comparable<CacheKey> {
         }
 
         public Builder add(long input) {
-            return this.add(ByteBuffer.allocate(8).putLong(input).array());
+            this.digest.update(this.number.putInt(0, Long.BYTES).array(), 0, Integer.BYTES);
+            this.digest.update(this.number.putLong(0, input).array());
+            return this;
         }
 
         public CacheKey build() {

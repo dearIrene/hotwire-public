@@ -41,7 +41,6 @@ public final class CodeRecipe {
         byte[] made = find(label, classes);
         if (made != null) {
             store.put(key, made, null);
-            store.flush();
         }
         return made;
     }

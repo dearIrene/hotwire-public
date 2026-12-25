@@ -9,7 +9,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.CRC32;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -22,6 +26,8 @@ final class DefinedClasses {
     private static final long LENGTH_MASK = (1L << LENGTH_BITS) - 1;
     private static final String PREFIX = "hotwire-classes";
     private static final byte FLIP = 0x5A;
+
+    private static final AtomicBoolean SWEPT = new AtomicBoolean();
 
     private int[] table = new int[16];
     private int rows;
@@ -283,7 +289,9 @@ final class DefinedClasses {
         RandomAccessFile into = this.file;
         if (into == null) {
             Path folder = Path.of(System.getProperty("java.io.tmpdir"));
-            deleteLeftBehind(folder);
+            if (SWEPT.compareAndSet(false, true)) {
+                deleteLeftBehind(folder);
+            }
 
             Path made = Files.createFile(folder.resolve(PREFIX + ProcessHandle.current().pid() + "-"
                     + Integer.toHexString(System.identityHashCode(this)) + "-" + System.nanoTime() + ".tmp"));
@@ -397,13 +405,12 @@ final class DefinedClasses {
             .getBytes(StandardCharsets.UTF_8);
 
     static int[] findSessions(byte[] bytes) {
-        if (bytes.length < 10 || (!ClassBytes.mentions(bytes, MERGED) && !ClassBytes.mentions(bytes, PROXY))) {
+        if (bytes.length < 10) {
             return NONE;
         }
-        int[] uuids = NONE;
-        int uuidCount = 0;
-        int[] named = NONE;
-        int namedCount = 0;
+
+        Map<Integer, Integer> found = new TreeMap<>();
+        int poolEnd;
         try {
             int size = ((bytes[8] & 0xff) << 8) | (bytes[9] & 0xff);
             int at = 10;
@@ -414,15 +421,7 @@ final class DefinedClasses {
                         int length = ((bytes[at + 1] & 0xff) << 8) | (bytes[at + 2] & 0xff);
                         int text = at + 3;
                         if (length == UUID_LENGTH && isUuid(bytes, text)) {
-                            uuids = uuidCount == uuids.length ? Arrays.copyOf(uuids, uuidCount + 2) : uuids;
-                            uuids[uuidCount++] = text;
-                        } else {
-                            for (int from = text + 2; from + TOKEN_LENGTH < text + length; from++) {
-                                if (isNamedBy(bytes, text, from)) {
-                                    named = namedCount == named.length ? Arrays.copyOf(named, namedCount + 4) : named;
-                                    named[namedCount++] = from;
-                                }
-                            }
+                            found.put(text, UUID_LENGTH);
                         }
                         at += 3 + length;
                     }
@@ -438,57 +437,37 @@ final class DefinedClasses {
                     }
                 }
             }
+            poolEnd = at;
         } catch (ArrayIndexOutOfBoundsException e) {
             return NONE;
         }
-        return joinSessions(bytes, uuids, uuidCount, named, namedCount);
-    }
 
-    private static boolean isNamedBy(byte[] bytes, int text, int from) {
-        if (bytes[from + TOKEN_LENGTH] != '$') {
-            return false;
-        }
-        for (int at = from; at < from + TOKEN_LENGTH; at++) {
-            byte one = bytes[at];
-            if (!((one >= '0' && one <= '9') || (one >= 'a' && one <= 'f'))) {
-                return false;
-            }
-        }
-        boolean after = (bytes[from - 2] == 'm' || bytes[from - 2] == 'f') && bytes[from - 1] == 'd';
-        boolean prefixed = from - 3 >= text && bytes[from - 3] == 'm' && bytes[from - 2] == 'd'
-                && bytes[from - 1] == '$';
-        return after || prefixed;
-    }
-
-    private static int[] joinSessions(byte[] bytes, int[] uuids, int uuidCount, int[] named, int namedCount) {
-        if (uuidCount == 0) {
+        if (found.isEmpty() || (!ClassBytes.mentions(bytes, MERGED) && !ClassBytes.mentions(bytes, PROXY))) {
             return NONE;
         }
-        int[] joined = new int[(uuidCount + namedCount) * 2];
-        int count = 0;
-        int nextUuid = 0;
-        for (int at = 0; at <= namedCount; at++) {
-            int name = at < namedCount ? named[at] : Integer.MAX_VALUE;
-            while (nextUuid < uuidCount && uuids[nextUuid] < name) {
-                joined[count++] = uuids[nextUuid++];
-                joined[count++] = UUID_LENGTH;
-            }
-            if (at < namedCount && isEndOfAny(bytes, name, uuids, uuidCount)) {
-                joined[count++] = name;
-                joined[count++] = TOKEN_LENGTH;
+        for (int uuid : List.copyOf(found.keySet())) {
+            int end = uuid + UUID_LENGTH;
+            byte[] token = Arrays.copyOfRange(bytes, end - TOKEN_LENGTH, end);
+            for (int at = ClassBytes.find(bytes, token, 10, poolEnd); at >= 0;
+                    at = ClassBytes.find(bytes, token, at + 1, poolEnd)) {
+                if (isNamedBy(bytes, at)) {
+                    found.put(at, TOKEN_LENGTH);
+                }
             }
         }
-        return count == joined.length ? joined : Arrays.copyOf(joined, count);
+        int[] sessions = new int[found.size() * 2];
+        int count = 0;
+        for (Map.Entry<Integer, Integer> one : found.entrySet()) {
+            sessions[count++] = one.getKey();
+            sessions[count++] = one.getValue();
+        }
+        return sessions;
     }
 
-    private static boolean isEndOfAny(byte[] bytes, int from, int[] uuids, int uuidCount) {
-        for (int one = 0; one < uuidCount; one++) {
-            if (Arrays.equals(bytes, from, from + TOKEN_LENGTH, bytes, uuids[one] + UUID_LENGTH - TOKEN_LENGTH,
-                    uuids[one] + UUID_LENGTH)) {
-                return true;
-            }
-        }
-        return false;
+    private static boolean isNamedBy(byte[] bytes, int from) {
+        boolean after = (bytes[from - 2] == 'm' || bytes[from - 2] == 'f') && bytes[from - 1] == 'd';
+        boolean prefixed = bytes[from - 3] == 'm' && bytes[from - 2] == 'd' && bytes[from - 1] == '$';
+        return (after || prefixed) && bytes[from + TOKEN_LENGTH] == '$';
     }
 
     private static boolean isUuid(byte[] bytes, int from) {

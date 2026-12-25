@@ -3,9 +3,12 @@ package dev.moon.hotwire.cache;
 import dev.moon.hotwire.config.AtomicFiles;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
+import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -409,7 +412,10 @@ public final class CacheStore {
             if (latest != this.generation) {
                 Map<CacheKey, Place> theirs = new HashMap<>();
                 this.readIndex(latest, theirs);
-                theirs.forEach(this.places::putIfAbsent);
+
+                this.places.keySet().retainAll(theirs.keySet());
+                theirs.forEach((key, place) -> this.places.merge(key, place, (ours, moved) -> new Place(moved.pack(),
+                        moved.offset(), moved.length(), ours.lastUse(), ours.user())));
                 this.generation = Math.max(this.generation, latest);
 
                 readStarts(lines).forEach((user, theirStarts) -> {
@@ -521,7 +527,7 @@ public final class CacheStore {
         return waiting != null && waiting == then.get(key);
     }
 
-    private void close(FileChannel pack) {
+    private void close(Closeable pack) {
         try {
             pack.close();
         } catch (IOException e) {
@@ -537,40 +543,19 @@ public final class CacheStore {
             total += waiting.packed().length + 5;
         }
         boolean full = total > this.capBytes;
-        Set<Integer> named = new HashSet<>();
-        written.values().forEach(place -> named.add(place.pack()));
-        long dead = this.sumPackBytes(named) - sumBytes(written);
-        boolean compact = empty || this.lost || full || named.size() >= MOST_PACKS
-                || dead > Math.max(DEAD_BYTES, total / 4);
+        Map<Integer, Long> live = new HashMap<>();
+        written.values().forEach(place -> live.merge(place.pack(), place.length() + 5L, Long::sum));
+        long dead = this.sumPackBytes(live.keySet()) - sumBytes(written);
+        boolean whole = empty || this.lost || full || dead > Math.max(DEAD_BYTES, total / 4);
+        Set<Integer> merged = whole ? live.keySet() : live.size() < MOST_PACKS ? Set.of() : findSmall(live);
         long limit = full ? this.capBytes * 3 / 4 : Long.MAX_VALUE;
-        boolean packed = compact || !waitingNow.isEmpty();
+        boolean packed = whole || !merged.isEmpty() || !waitingNow.isEmpty();
 
         try (OutputStream pack = packed ? new BufferedOutputStream(
                 Files.newOutputStream(this.folder.resolve(this.kind + "." + next + ".pack")), 1 << 16)
                 : OutputStream.nullOutputStream()) {
             pack.write(ByteBuffer.allocate(4).putInt(PACK_MAGIC).array());
-            long at = 4;
-            if (compact) {
-                List<Map.Entry<CacheKey, Place>> byUse = new ArrayList<>(written.entrySet());
-                byUse.sort(Comparator.comparingInt((Map.Entry<CacheKey, Place> entry) -> entry.getValue().lastUse())
-                        .reversed());
-                written.clear();
-                long copied = 0;
-                for (Map.Entry<CacheKey, Place> entry : byUse) {
-                    Place place = entry.getValue();
-                    byte[] raw;
-                    synchronized (this.lock) {
-                        raw = this.readRaw(place);
-                    }
-                    if (raw == null || copied + raw.length > limit) {
-                        continue;
-                    }
-                    copied += raw.length;
-                    written.put(entry.getKey(), new Place(next, at, raw.length - 5, place.lastUse(), place.user()));
-                    pack.write(raw);
-                    at += raw.length;
-                }
-            }
+            long at = this.copyMoved(takeMoved(written, merged, limit), written, pack, next, 4);
             for (Map.Entry<CacheKey, WaitingEntry> entry : waitingNow.entrySet()) {
                 WaitingEntry waiting = entry.getValue();
                 byte[] value = waiting.packed();
@@ -585,7 +570,7 @@ public final class CacheStore {
         }
         ByteBuffer index = ByteBuffer.allocate(HEADER + written.size() * RECORD);
         index.putInt(INDEX_MAGIC).putInt(written.size());
-        new TreeMap<>(written).forEach((key, place) -> index.putLong(key.high()).putLong(key.low())
+        written.forEach((key, place) -> index.putLong(key.high()).putLong(key.low())
                 .putInt(place.pack()).putLong(place.offset()).putInt(place.length()).putInt(place.lastUse())
                 .putInt(place.user()));
 
@@ -604,6 +589,78 @@ public final class CacheStore {
         AtomicFiles.writeString(head, told.toString());
     }
 
+    private static Set<Integer> findSmall(Map<Integer, Long> live) {
+        List<Map.Entry<Integer, Long>> largest = new ArrayList<>(live.entrySet());
+        largest.sort(Map.Entry.<Integer, Long>comparingByValue().reversed());
+        long rest = live.values().stream().mapToLong(Long::longValue).sum();
+        for (int at = 0; at < largest.size(); at++) {
+            long size = largest.get(at).getValue();
+            rest -= size;
+            if (size < rest) {
+                Set<Integer> small = new HashSet<>();
+                largest.subList(at, largest.size()).forEach(pack -> small.add(pack.getKey()));
+                return small;
+            }
+        }
+        return Set.of();
+    }
+
+    private static List<Map.Entry<CacheKey, Place>> takeMoved(Map<CacheKey, Place> written, Set<Integer> merged,
+            long limit) {
+        List<Map.Entry<CacheKey, Place>> byUse = new ArrayList<>(written.entrySet());
+        byUse.removeIf(entry -> !merged.contains(entry.getValue().pack()));
+        byUse.sort(Comparator.comparingInt((Map.Entry<CacheKey, Place> entry) -> entry.getValue().lastUse())
+                .reversed());
+        List<Map.Entry<CacheKey, Place>> moved = new ArrayList<>();
+        long copied = 0;
+        for (Map.Entry<CacheKey, Place> entry : byUse) {
+            written.remove(entry.getKey());
+            int size = entry.getValue().length() + 5;
+            if (copied + size <= limit) {
+                copied += size;
+                moved.add(entry);
+            }
+        }
+        moved.sort(Comparator.comparingInt((Map.Entry<CacheKey, Place> entry) -> entry.getValue().pack())
+                .thenComparingLong(entry -> entry.getValue().offset()));
+        return moved;
+    }
+
+    private long copyMoved(List<Map.Entry<CacheKey, Place>> moved, Map<CacheKey, Place> written, OutputStream into,
+            int next, long from) throws IOException {
+        long at = from;
+        Map<Integer, RandomAccessFile> open = new HashMap<>();
+        try {
+            for (Map.Entry<CacheKey, Place> entry : moved) {
+                Place place = entry.getValue();
+                byte[] raw = null;
+                try {
+                    RandomAccessFile pack = open.get(place.pack());
+                    if (pack == null) {
+                        pack = new RandomAccessFile(this.folder.resolve(this.kind + "." + place.pack() + ".pack")
+                                .toFile(), "r");
+                        open.put(place.pack(), pack);
+                    }
+                    if (place.offset() + place.length() + 5 <= pack.length()) {
+                        raw = new byte[place.length() + 5];
+                        pack.seek(place.offset());
+                        pack.readFully(raw);
+                    }
+                } catch (IOException e) {
+                    LOGGER.debug("[Hotwire] a {} entry did not read back: {}", this.kind, e.toString());
+                }
+                if (raw != null) {
+                    written.put(entry.getKey(), new Place(next, at, place.length(), place.lastUse(), place.user()));
+                    into.write(raw);
+                    at += raw.length;
+                }
+            }
+        } finally {
+            open.values().forEach(this::close);
+        }
+        return at;
+    }
+
     private long sumPackBytes(Set<Integer> named) {
         long total = 0;
         for (int pack : named) {
@@ -618,9 +675,18 @@ public final class CacheStore {
     }
 
     private byte @Nullable [] readRaw(Place place) {
-        boolean interrupted = Thread.interrupted();
+        boolean interrupted = false;
         try {
-            return this.readRawNow(place);
+            while (true) {
+                interrupted |= Thread.interrupted();
+                try {
+                    return this.readRawNow(place);
+                } catch (ClosedByInterruptException e) {
+                    this.packs.values().removeIf(pack -> !pack.isOpen());
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            return null;
         } finally {
             if (interrupted) {
                 Thread.currentThread().interrupt();
@@ -639,38 +705,33 @@ public final class CacheStore {
         }
     }
 
-    private byte @Nullable [] readRawNow(Place place) {
-        try {
-            FileChannel pack = this.packs.get(place.pack());
-            if (pack == null) {
-                pack = FileChannel.open(this.folder.resolve(this.kind + "." + place.pack() + ".pack"),
-                        StandardOpenOption.READ);
-                this.packs.put(place.pack(), pack);
-            }
-            if (place.offset() + place.length() + 5 > pack.size()) {
-                return null;
-            }
-            int need = place.length() + 5;
-            ByteBuffer raw = need > READ_BUFFER_MOST ? ByteBuffer.allocate(need) : this.readBuffer;
-            if (raw == null || raw.capacity() < need) {
-                raw = ByteBuffer.allocateDirect(Math.max(need, 64 * 1024));
-                this.readBuffer = raw;
-            }
-            raw.clear().limit(need);
-            long at = place.offset();
-            while (raw.hasRemaining()) {
-                int read = pack.read(raw, at + raw.position());
-                if (read < 0) {
-                    return null;
-                }
-            }
-            byte[] out = new byte[need];
-            raw.flip().get(out);
-            return out;
-        } catch (IOException | RuntimeException e) {
-            this.packs.values().removeIf(pack -> !pack.isOpen());
+    private byte @Nullable [] readRawNow(Place place) throws IOException {
+        FileChannel pack = this.packs.get(place.pack());
+        if (pack == null) {
+            pack = FileChannel.open(this.folder.resolve(this.kind + "." + place.pack() + ".pack"),
+                    StandardOpenOption.READ);
+            this.packs.put(place.pack(), pack);
+        }
+        if (place.offset() + place.length() + 5 > pack.size()) {
             return null;
         }
+        int need = place.length() + 5;
+        ByteBuffer raw = need > READ_BUFFER_MOST ? ByteBuffer.allocate(need) : this.readBuffer;
+        if (raw == null || raw.capacity() < need) {
+            raw = ByteBuffer.allocateDirect(Math.max(need, 64 * 1024));
+            this.readBuffer = raw;
+        }
+        raw.clear().limit(need);
+        long at = place.offset();
+        while (raw.hasRemaining()) {
+            int read = pack.read(raw, at + raw.position());
+            if (read < 0) {
+                return null;
+            }
+        }
+        byte[] out = new byte[need];
+        raw.flip().get(out);
+        return out;
     }
 
     private void dropUnused(Set<Integer> named) {

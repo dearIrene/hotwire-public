@@ -11,7 +11,6 @@ import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,11 +33,18 @@ final class ClassPacks {
     private static final byte PARTS = 1;
 
     private final CacheStore store;
-    private final Map<CacheKey, OriginalClass> originals = Collections.synchronizedMap(makeRecent());
+    private final Map<CacheKey, SoftReference<OriginalClass>> originals = makeRecent();
 
     private final Map<CacheKey, SoftReference<Lineage>> lineages = makeRecent();
 
-    private record OriginalClass(CacheKey name, Map<CacheKey, Integer> index, ClassSlices slices) {
+    @SuppressWarnings("ArrayRecordComponent")
+    private record OriginalClass(CacheKey name, int poolEnd, byte[] written, ClassSlices slices,
+            Map<Long, Integer> places) {
+        private int findPlace(byte[] bytes, int from, int to) {
+            Integer place = this.places.get(sum(bytes, from, to));
+            return place != null && Arrays.equals(this.written, this.slices.getMethodStart(place),
+                    this.slices.getMethodEnd(place), bytes, from, to) ? place : -1;
+        }
     }
 
     private record Part(CacheKey pack, int offset, int length) {
@@ -67,19 +73,16 @@ final class ClassPacks {
 
     synchronized CacheKey put(String target, byte[] mixed, byte @Nullable [] original, List<CacheKey> used)
             throws IOException {
-        ClassNode node = read(mixed);
-        OriginalClass before = node == null || original == null ? null : this.findOriginal(original);
-        Lineage lineage = null;
-        byte[] body = null;
-        if (node != null && original != null && before != null) {
+        OriginalClass before = original == null ? null : this.findOriginal(original);
+        if (original != null && before != null) {
             CacheKey note = CacheKey.of("class last 1").add(target).add(before.name().high())
                     .add(before.name().low()).build();
-            lineage = this.findLineage(note, original);
-            body = this.writeParts(node, original, before, lineage, used);
+            Lineage lineage = this.findLineage(note, original);
+            byte[] body = this.writeParts(mixed, original, before, lineage, used);
             if (body == null) {
                 lineage = new Lineage();
                 this.lineages.put(note, new SoftReference<>(lineage));
-                body = this.writeParts(node, original, before, lineage, used);
+                body = this.writeParts(mixed, original, before, lineage, used);
             }
             if (body != null) {
                 CacheKey key = this.putBody(target, body, original, used);
@@ -101,41 +104,30 @@ final class ClassPacks {
         return key;
     }
 
-    private byte @Nullable [] writeParts(ClassNode node, byte[] original, OriginalClass before, Lineage lineage,
+    private byte @Nullable [] writeParts(byte[] mixed, byte[] original, OriginalClass before, Lineage lineage,
             List<CacheKey> used) throws IOException {
         SoftReference<byte[]> begun = lineage.seed;
         byte[] seed = begun == null ? null : begun.get();
         if (seed == null) {
-            seed = lineage.last == null ? original : this.get(lineage.last, original, new ArrayList<>());
+            seed = lineage.last == null ? before.written() : this.get(lineage.last, original, new ArrayList<>());
             if (seed == null) {
                 return null;
             }
         }
-        ClassSlices seedSlices = ClassSlices.read(seed);
 
-        List<MethodNode> methods = node.methods;
-        int[] places = new int[methods.size()];
-        List<MethodNode> made = new ArrayList<>();
-        for (int at = 0; at < places.length; at++) {
-            Integer place = before.index().get(findKey(node, methods.get(at)));
-            places[at] = place == null ? -1 : place;
-            if (place == null) {
-                made.add(methods.get(at));
-            }
+        int own = ClassSlices.read(mixed).getPoolCount();
+        if (lineage.last != null && ClassSlices.read(seed).getPoolCount() > Math.min(2 * own, 0xFFFF - own)) {
+            return null;
         }
-        byte[] out;
-        node.methods = made;
-        try {
-            ClassWriter writer = new ClassWriter(new ClassReader(seed), 0);
-            node.accept(writer);
-            out = writer.toByteArray();
-        } finally {
-            node.methods = methods;
+        byte[] out = write(mixed, seed);
+        if (out == null) {
+            return null;
         }
         ClassSlices slices = ClassSlices.read(out);
-        int seedEnd = seedSlices.getPoolEnd();
-        if (slices.getPoolEnd() < seedEnd || slices.countMethods() != made.size() || !Arrays.equals(out,
-                slices.getPoolStart(), seedEnd, seed, seedSlices.getPoolStart(), seedEnd)) {
+        int seedEnd = lineage.last == null ? before.poolEnd() : ClassSlices.read(seed).getPoolEnd();
+
+        if (!startsWithPool(out, slices, seed, seedEnd) || !startsWithPool(out, slices, before.written(),
+                before.slices().getPoolEnd())) {
             return null;
         }
         CacheKey extension = lineage.extension;
@@ -149,26 +141,27 @@ final class ClassPacks {
         }
 
         List<CacheKey> sources = new ArrayList<>();
-        ByteBuffer refs = ByteBuffer.allocate((places.length + 2) * 10);
+        int methods = slices.countMethods();
+        ByteBuffer refs = ByteBuffer.allocate((methods + 2) * 10);
         ByteArrayOutputStream fresh = new ByteArrayOutputStream();
         List<int[]> waiting = new ArrayList<>();
-        int madeAt = 0;
-        for (int part = 0; part < places.length + 2; part++) {
+        for (int part = 0; part < methods + 2; part++) {
             int from;
             int to;
             if (part == 0) {
                 from = slices.getPoolEnd();
                 to = slices.getMethodsAt();
-            } else if (part == places.length + 1) {
+            } else if (part == methods + 1) {
                 from = slices.getMethodsEnd();
                 to = slices.getEnd();
-            } else if (places[part - 1] >= 0) {
-                refs.putShort((short) 0).putChar((char) places[part - 1]);
-                continue;
             } else {
-                from = slices.getMethodStart(madeAt);
-                to = slices.getMethodEnd(madeAt);
-                madeAt++;
+                from = slices.getMethodStart(part - 1);
+                to = slices.getMethodEnd(part - 1);
+                int place = before.findPlace(out, from, to);
+                if (place >= 0) {
+                    refs.putShort((short) 0).putChar((char) place);
+                    continue;
+                }
             }
             Part known = this.findPart(lineage, original, out, from, to);
             if (known == null) {
@@ -196,12 +189,17 @@ final class ClassPacks {
         lineage.seed = new SoftReference<>(out);
         ByteBuffer body = ByteBuffer.allocate(1 + 4 + 2 + 4 + 2 * Long.BYTES + 2 + sources.size() * 2 * Long.BYTES
                 + 4 + refs.position());
-        body.put(PARTS).put(out, 4, 4).putChar((char) slices.getPoolCount()).putInt(before.slices().getPoolEnd())
+        body.put(PARTS).put(out, 4, 4).putChar((char) slices.getPoolCount()).putInt(before.poolEnd())
                 .putLong(extension.high()).putLong(extension.low()).putShort((short) sources.size());
         for (CacheKey source : sources) {
             body.putLong(source.high()).putLong(source.low());
         }
-        return body.putInt(places.length + 2).put(refs.array(), 0, refs.position()).array();
+        return body.putInt(methods + 2).put(refs.array(), 0, refs.position()).array();
+    }
+
+    private static boolean startsWithPool(byte[] out, ClassSlices slices, byte[] with, int end) {
+        int start = slices.getPoolStart();
+        return slices.getPoolEnd() >= end && Arrays.equals(out, start, end, with, start, end);
     }
 
     private static int indexOf(List<CacheKey> sources, CacheKey pack) {
@@ -374,36 +372,34 @@ final class ClassPacks {
 
     private @Nullable OriginalClass findOriginal(byte[] original) {
         CacheKey name = CacheKey.of("class before 1").add(original).build();
-        OriginalClass known = this.originals.get(name);
+        SoftReference<OriginalClass> soft = this.originals.get(name);
+        OriginalClass known = soft == null ? null : soft.get();
         if (known != null) {
             return known;
         }
-        ClassNode node = read(original);
-        if (node == null) {
+        byte[] written = write(original, original);
+        if (written == null) {
             return null;
         }
-        Map<CacheKey, Integer> index = new HashMap<>();
-        for (int at = 0; at < node.methods.size(); at++) {
-            index.putIfAbsent(findKey(node, node.methods.get(at)), at);
+        ClassSlices slices = ClassSlices.read(written);
+        Map<Long, Integer> places = new HashMap<>();
+        for (int at = 0; at < slices.countMethods(); at++) {
+            places.put(sum(written, slices.getMethodStart(at), slices.getMethodEnd(at)), at);
         }
-        OriginalClass before = new OriginalClass(name, index, ClassSlices.read(original));
-        this.originals.put(name, before);
+        OriginalClass before = new OriginalClass(name, ClassSlices.read(original).getPoolEnd(), written, slices, places);
+        this.originals.put(name, new SoftReference<>(before));
         return before;
     }
 
-    private static CacheKey findKey(ClassNode owner, MethodNode method) {
-        ClassNode alone = new ClassNode();
-        alone.version = owner.version;
-        alone.access = owner.access;
-        alone.name = owner.name;
-        alone.superName = owner.superName;
-        alone.methods.add(method);
-        return CacheKey.of("method 1").add(write(alone)).build();
-    }
-
-    private static @Nullable ClassNode read(byte[] bytes) {
+    private static byte @Nullable [] write(byte[] bytes, byte[] seed) {
         ClassNode node = ClassNodes.read(bytes, 0);
-        return hasRawAttributes(node) ? null : node;
+        if (hasRawAttributes(node)) {
+            return null;
+        }
+
+        ClassWriter writer = new ClassWriter(new ClassReader(seed), 0);
+        node.accept(writer);
+        return writer.toByteArray();
     }
 
     private static boolean hasRawAttributes(ClassNode node) {
@@ -428,11 +424,5 @@ final class ClassPacks {
             }
         }
         return false;
-    }
-
-    private static byte[] write(ClassNode node) {
-        ClassWriter writer = new ClassWriter(0);
-        node.accept(writer);
-        return writer.toByteArray();
     }
 }

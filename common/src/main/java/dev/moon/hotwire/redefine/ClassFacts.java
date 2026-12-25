@@ -209,11 +209,10 @@ public final class ClassFacts {
 
     public void endLook() {
         CacheStore open = this.store;
-        boolean put = false;
         for (Kind<?> kind : this.kinds) {
-            put |= kind.end(open);
+            kind.end(open);
         }
-        if (open != null && put) {
+        if (open != null) {
             open.flush();
         }
         for (Optional<ZipFile> listed : this.listings.values()) {
@@ -635,7 +634,7 @@ public final class ClassFacts {
             }
         }
 
-        private boolean end(@Nullable CacheStore open) {
+        private void end(@Nullable CacheStore open) {
             int known = this.found.getAndSet(0);
             int afresh = this.worked.getAndSet(0);
             int unkeyed = this.unkept.getAndSet(0);
@@ -650,14 +649,12 @@ public final class ClassFacts {
                 LOGGER.info("[Hotwire] {} with nothing to be kept by: {}", this.told, this.unkeptNamed);
                 this.unkeptNamed.clear();
             }
-            boolean put = false;
             for (Kept<F> kept : this.jars.values()) {
                 if (open != null && !kept.added.isEmpty()) {
-                    put |= this.writeAdded(open, kept);
+                    this.writeAdded(open, kept);
                 }
             }
             this.jars.clear();
-            return put;
         }
 
         private boolean writeAdded(CacheStore open, Kept<F> kept) {
