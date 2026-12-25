@@ -23,7 +23,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.UnaryOperator;
-import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.jspecify.annotations.Nullable;
@@ -55,8 +54,6 @@ final class PatchScanner {
             INJECTORS + "Redirect;");
     private static final List<String> MIXIN_ARRAYS = List.of("mixins", "client", "server");
 
-    private static final Pattern MOD_ID = Pattern.compile("[a-z][a-z0-9_-]{1,63}");
-
     private static final List<String> RUNS_ALWAYS = List.of("main", "client", "server", "preLaunch");
 
     private static final String SERVICES = "META-INF/services/";
@@ -64,180 +61,219 @@ final class PatchScanner {
     private static final List<String> OUTSIDE = List.of("java/", "javax/", "jdk/", "sun/", "net/minecraft/",
             "com/mojang/");
 
-    private PatchScanner() {
+    private final ConstantPool pool = new ConstantPool();
+    private final CalledNames.Hashes calledNames = new CalledNames.Hashes();
+    private final ModJarReader.EntryReader reader;
+
+    private final List<String> own;
+    private final Set<String> owns;
+    private final Set<String> patches = new TreeSet<>();
+    private final Set<String> hooked = new HashSet<>();
+    private final Set<String> tied = new HashSet<>();
+    private final List<String> missing = new ArrayList<>();
+    private final Map<String, Set<String>> byConfig = new LinkedHashMap<>();
+    private final Set<String> named = new HashSet<>();
+    private final Set<String> asks = new TreeSet<>();
+    private final Set<String> rebuildOnly = new TreeSet<>();
+    private final Set<String> fieldsSetUp = new TreeSet<>();
+    private final Set<String> staticsSetUp = new TreeSet<>();
+    private final Map<String, Set<String>> overwrites = new LinkedHashMap<>();
+    private final Set<String> changed = new HashSet<>();
+
+    private final Set<String> walked = new HashSet<>();
+    private boolean callbacksOnly = true;
+
+    private PatchScanner(List<String> own, ModJarReader.EntryReader reader) {
+        this.own = own;
+        this.owns = new HashSet<>(own);
+        this.reader = reader;
     }
 
     static ModPatches scan(ModManifest manifest, Collection<String> entries, ModJarReader.EntryReader reader)
             throws IOException {
-        ConstantPool pool = new ConstantPool();
-        Set<String> owns = new TreeSet<>();
+        return new PatchScanner(findOwn(entries), reader).scan(manifest, entries);
+    }
+
+    private static List<String> findOwn(Collection<String> entries) {
+        List<String> own = new ArrayList<>();
         for (String entry : entries) {
             if (entry.endsWith(".class") && !entry.startsWith("META-INF/") && !entry.endsWith("module-info.class")
                     && !entry.endsWith("package-info.class")) {
-                owns.add(entry.substring(0, entry.length() - ".class".length()));
+                own.add(entry.substring(0, entry.length() - ".class".length()));
             }
         }
-        Set<String> patches = new TreeSet<>();
-        Set<String> hooked = new HashSet<>();
-        Set<String> tied = new HashSet<>();
-        List<String> missing = new ArrayList<>();
-        Map<String, Set<String>> byConfig = new LinkedHashMap<>();
-        Set<String> named = new HashSet<>();
-        Set<String> asks = new TreeSet<>();
-        boolean callbacksOnly = true;
-        Set<String> rebuildOnly = new TreeSet<>();
-        Set<String> fieldsSetUp = new TreeSet<>();
-        Set<String> staticsSetUp = new TreeSet<>();
-        Map<String, Set<String>> overwrites = new LinkedHashMap<>();
-        Set<String> changed = new HashSet<>();
-        for (MixinConfigRef ref : manifest.mixinConfigs()) {
-            byte[] config = reader.read(ref.config());
-            if (config == null) {
-                missing.add(ref.config());
-                continue;
-            }
-            Set<String> configTargets = byConfig.computeIfAbsent(ref.config(), name -> new TreeSet<>());
-            List<String> listed = readMixinClasses(config);
-            Refmap refmap = readRefmap(config, reader);
-            boolean required = isRequired(config);
-            for (String mixin : listed) {
-                byte[] bytes = reader.read(mixin + ".class");
-                if (bytes == null) {
-                    if (required) {
-                        missing.add(mixin);
-                    }
-                    continue;
-                }
-                Mixin read = read(bytes, mixin, refmap);
-                callbacksOnly &= read.callbacksOnly();
-                if (!read.callbacksOnly()) {
-                    rebuildOnly.addAll(read.targets());
-                }
-                if (read.fieldsSetUp()) {
-                    fieldsSetUp.addAll(read.targets());
-                }
-                if (read.staticsSetUp()) {
-                    staticsSetUp.addAll(read.targets());
-                }
-                addOverwrites(read, mixin, overwrites);
-                if (!read.addsOnly()) {
-                    changed.addAll(read.targets());
-                }
-                patches.addAll(read.targets());
-                configTargets.addAll(read.targets());
-                (read.hook() ? hooked : tied).addAll(read.targets());
-                collectNamedIfInTheGame(read, bytes, pool, named);
-                collectModIds(bytes, pool, asks);
-            }
-            String pluginPackage = readPluginPackage(config);
-            if (pluginPackage != null) {
-                Set<String> known = new HashSet<>(listed);
-                for (String entry : entries) {
-                    String name = entry.endsWith(".class") ? entry.substring(0, entry.length() - ".class".length())
-                            : "";
-                    byte[] bytes = name.startsWith(pluginPackage) && !known.contains(name) ? reader.read(entry) : null;
-                    if (bytes != null) {
-                        Mixin added = read(bytes, name, refmap);
-                        callbacksOnly &= added.callbacksOnly();
-                        if (!added.callbacksOnly()) {
-                            rebuildOnly.addAll(added.targets());
-                        }
-                        if (added.fieldsSetUp()) {
-                            fieldsSetUp.addAll(added.targets());
-                        }
-                        if (added.staticsSetUp()) {
-                            staticsSetUp.addAll(added.targets());
-                        }
-                        addOverwrites(added, name, overwrites);
-                        if (!added.addsOnly()) {
-                            changed.addAll(added.targets());
-                        }
-                        configTargets.addAll(added.targets());
-                        collectNamedIfInTheGame(added, bytes, pool, named);
-                        collectModIds(bytes, pool, asks);
-                    }
-                }
-            }
-            String plugin = readPlugin(config);
-            if (plugin != null && PluginShape.isEditingClasses(plugin, type -> readOrNone(reader, type + ".class"))) {
-                rebuildOnly.addAll(configTargets);
-            }
-        }
-        hooked.removeAll(tied);
+        return own;
+    }
 
+    private ModPatches scan(ModManifest manifest, Collection<String> entries) throws IOException {
+        for (MixinConfigRef ref : manifest.mixinConfigs()) {
+            this.readConfig(ref.config(), entries);
+        }
+        this.hooked.removeAll(this.tied);
+        Set<String> calls = this.findCalls(this.walkCalls(this.findStarted(manifest, entries)));
+        Set<String> addsOnly = new TreeSet<>();
+        this.byConfig.values().forEach(addsOnly::addAll);
+        addsOnly.removeAll(this.changed);
+        return new ModPatches(ClassNameSet.of(this.own), this.patches, this.hooked, this.missing, this.byConfig, calls,
+                this.asks, this.callbacksOnly, this.rebuildOnly, CalledNames.of(this.calledNames), this.fieldsSetUp,
+                this.overwrites, addsOnly, this.staticsSetUp);
+    }
+
+    private void readConfig(String named, Collection<String> entries) throws IOException {
+        byte[] config = this.reader.read(named);
+        if (config == null) {
+            this.missing.add(named);
+            return;
+        }
+        Set<String> configTargets = this.byConfig.computeIfAbsent(named, name -> new TreeSet<>());
+        List<String> listed = readMixinClasses(config);
+        Refmap refmap = readRefmap(config, this.reader);
+        for (String mixin : listed) {
+            byte[] bytes = this.reader.read(mixin + ".class");
+            if (bytes != null) {
+                Mixin read = this.addMixin(bytes, mixin, refmap, configTargets);
+                this.patches.addAll(read.targets());
+                (read.hook() ? this.hooked : this.tied).addAll(read.targets());
+            } else if (isRequired(config)) {
+                this.missing.add(mixin);
+            }
+        }
+        String pluginPackage = readPluginPackage(config);
+        if (pluginPackage != null) {
+            List<String> more = findIn(entries, pluginPackage);
+            more.removeAll(new HashSet<>(listed));
+            for (String name : more) {
+                byte[] bytes = this.reader.read(name + ".class");
+                if (bytes != null) {
+                    this.addMixin(bytes, name, refmap, configTargets);
+                }
+            }
+        }
+        String plugin = readPlugin(config);
+        if (plugin != null && PluginShape.isEditingClasses(plugin, type -> readOrNone(this.reader, type + ".class"))) {
+            this.rebuildOnly.addAll(configTargets);
+        }
+    }
+
+    private static List<String> findIn(Collection<String> entries, String prefix) {
+        List<String> found = new ArrayList<>();
+        for (String entry : entries) {
+            if (entry.startsWith(prefix) && entry.endsWith(".class")) {
+                found.add(entry.substring(0, entry.length() - ".class".length()));
+            }
+        }
+        return found;
+    }
+
+    private Mixin addMixin(byte[] bytes, String name, Refmap refmap, Set<String> configTargets) {
+        Mixin read = read(bytes, name, refmap);
+        this.callbacksOnly &= read.callbacksOnly();
+        if (!read.callbacksOnly()) {
+            this.rebuildOnly.addAll(read.targets());
+        }
+        if (read.fieldsSetUp()) {
+            this.fieldsSetUp.addAll(read.targets());
+        }
+        if (read.staticsSetUp()) {
+            this.staticsSetUp.addAll(read.targets());
+        }
+        addOverwrites(read, name, this.overwrites);
+        if (!read.addsOnly()) {
+            this.changed.addAll(read.targets());
+        }
+        configTargets.addAll(read.targets());
+        boolean inTheGame = !read.targets().isEmpty() && read.targets().stream().allMatch(GameNames::isGameInternal);
+        collect(bytes, this.pool, this.owns.contains(name) && this.walked.add(name) ? this.calledNames : null,
+                inTheGame ? this.named : null, null, this.asks);
+        return read;
+    }
+
+    private Deque<String> findStarted(ModManifest manifest, Collection<String> entries) throws IOException {
         Deque<String> reached = new ArrayDeque<>();
-        named.stream().filter(owns::contains).forEach(reached::add);
+        this.named.stream().filter(this.owns::contains).forEach(reached::add);
         for (String key : RUNS_ALWAYS) {
             for (ModManifest.Entrypoint entrypoint : manifest.entrypoints().getOrDefault(key, List.of())) {
                 String value = entrypoint.value();
                 int member = value.indexOf("::");
                 String type = (member < 0 ? value : value.substring(0, member)).replace('.', '/');
-                if (owns.contains(type)) {
+                if (this.owns.contains(type)) {
                     reached.add(type);
                 }
             }
         }
 
-        for (String entry : entries) {
-            byte[] listed = entry.startsWith(SERVICES) && !entry.endsWith("/") ? reader.read(entry) : null;
+        for (String entry : findServices(entries)) {
+            byte[] listed = this.reader.read(entry);
             if (listed != null) {
                 for (String line : new String(listed, StandardCharsets.UTF_8).lines().toList()) {
                     int comment = line.indexOf('#');
                     String type = (comment < 0 ? line : line.substring(0, comment)).strip().replace('.', '/');
-                    if (owns.contains(type)) {
+                    if (this.owns.contains(type)) {
                         reached.add(type);
                     }
                 }
             }
         }
-        Set<String> read = new HashSet<>();
+        return reached;
+    }
 
-        Set<String> collected = new HashSet<>();
-        while (!reached.isEmpty()) {
-            String type = reached.poll();
-            byte[] bytes = read.add(type) ? reader.read(type + ".class") : null;
-            if (bytes == null) {
-                continue;
-            }
-            Set<String> refs = new HashSet<>();
-            collectNamedClasses(bytes, pool, refs);
-            if (collected.add(type)) {
-                collectModIds(bytes, pool, asks);
-            }
-            collectAsksOfFieldsRead(bytes, pool, owns, reader, asks, collected);
-            for (String ref : refs) {
-                if (owns.contains(ref)) {
-                    if (!read.contains(ref)) {
-                        reached.add(ref);
-                    }
-                } else {
-                    named.add(ref);
-                }
+    private static List<String> findServices(Collection<String> entries) {
+        List<String> found = new ArrayList<>();
+        for (String entry : entries) {
+            if (entry.startsWith(SERVICES) && !entry.endsWith("/")) {
+                found.add(entry);
             }
         }
+        return found;
+    }
+
+    private Set<String> walkCalls(Deque<String> reached) throws IOException {
+        Set<String> read = new HashSet<>();
+        Set<String> fieldOwners = new HashSet<>();
+        Set<String> refs = new HashSet<>();
+        while (!reached.isEmpty()) {
+            String type = reached.poll();
+            if (read.add(type)) {
+                this.walk(type, refs, fieldOwners, this.asks);
+                for (String ref : refs) {
+                    if (!this.owns.contains(ref)) {
+                        this.named.add(ref);
+                    } else if (!read.contains(ref)) {
+                        reached.add(ref);
+                    }
+                }
+                refs.clear();
+            }
+        }
+        for (String type : this.own) {
+            if (!this.walked.contains(type)) {
+                this.walk(type, null, null, fieldOwners.contains(type) ? this.asks : null);
+            }
+        }
+        return this.named;
+    }
+
+    private void walk(String type, @Nullable Set<String> refs, @Nullable Set<String> fieldOwners,
+            @Nullable Set<String> ids) throws IOException {
+        byte[] bytes = this.reader.readPassing(type + ".class");
+        if (bytes != null) {
+            collect(bytes, this.pool, this.walked.add(type) ? this.calledNames : null, refs, fieldOwners, ids);
+        }
+    }
+
+    private Set<String> findCalls(Set<String> outside) {
         Set<String> ownPackages = new HashSet<>();
-        owns.forEach(name -> ownPackages.add(getPackageOf(name)));
+        this.owns.forEach(name -> ownPackages.add(getPackageOf(name)));
         Set<String> calls = new TreeSet<>();
-        named.removeAll(patches);
-        byConfig.values().forEach(named::removeAll);
-        named.forEach(name -> {
+        outside.removeAll(this.patches);
+        this.byConfig.values().forEach(outside::removeAll);
+        outside.forEach(name -> {
             String in = getPackageOf(name);
             if (!ownPackages.contains(in) && OUTSIDE.stream().noneMatch(in::startsWith)) {
                 calls.add(in);
             }
         });
-        CalledNames.Hashes calledNames = new CalledNames.Hashes();
-        for (String type : owns) {
-            byte[] bytes = reader.readPassing(type + ".class");
-            if (bytes != null) {
-                collectCalledNames(bytes, pool, calledNames);
-            }
-        }
-        Set<String> addsOnly = new TreeSet<>();
-        byConfig.values().forEach(addsOnly::addAll);
-        addsOnly.removeAll(changed);
-        return new ModPatches(owns, patches, hooked, missing, byConfig, calls, asks, callbacksOnly, rebuildOnly,
-                CalledNames.of(calledNames), fieldsSetUp, overwrites, addsOnly, staticsSetUp);
+        return calls;
     }
 
     private static void addOverwrites(Mixin read, String mixin, Map<String, Set<String>> into) {
@@ -249,108 +285,59 @@ final class PatchScanner {
         }
     }
 
-    static void collectCalledNames(byte[] bytes, ConstantPool pool, CalledNames.Hashes into) {
+    static void collect(byte[] bytes, ConstantPool pool, CalledNames.@Nullable Hashes called,
+            @Nullable Set<String> named, @Nullable Set<String> fieldOwners, @Nullable Set<String> ids) {
         if (!pool.read(bytes)) {
             return;
         }
         for (int item = 1; item < pool.getCount(); item++) {
-            int tag = pool.getTag(item);
-            if (tag != ConstantPool.METHOD && tag != ConstantPool.INTERFACE_METHOD) {
-                continue;
+            switch (pool.getTag(item)) {
+                case ConstantPool.METHOD, ConstantPool.INTERFACE_METHOD -> collectMethod(pool, item, called, named);
+                case ConstantPool.FIELD -> {
+                    int owner = pool.getReference(item, 0);
+                    String type = fieldOwners != null && pool.firstLook(owner, 1) ? pool.getClassName(owner) : null;
+                    if (fieldOwners != null && type != null) {
+                        fieldOwners.add(type);
+                    }
+                }
+                case ConstantPool.STRING -> {
+                    int text = pool.getReference(item, 0);
+                    if (ids != null && pool.isModIdShaped(text)) {
+                        ids.add(pool.getText(text));
+                    }
+                }
+                default -> {
+                }
             }
-            int owner = pool.getReference(item, 0);
+        }
+    }
+
+    private static void collectMethod(ConstantPool pool, int item, CalledNames.@Nullable Hashes called,
+            @Nullable Set<String> named) {
+        int owner = pool.getReference(item, 0);
+        if (pool.getTag(owner) != ConstantPool.CLASS) {
+            return;
+        }
+        if (called != null) {
             int nameAndType = pool.getReference(item, 2);
-            if (pool.getTag(owner) != ConstantPool.CLASS || pool.getTag(nameAndType) != ConstantPool.NAME_AND_TYPE) {
-                continue;
-            }
             int ownerName = pool.getReference(owner, 0);
             int name = pool.getReference(nameAndType, 0);
             int type = pool.getReference(nameAndType, 2);
-            if (pool.isAscii(ownerName) && pool.isAscii(name) && pool.isAscii(type)) {
-                into.add(pool.hashText(type, pool.hashText(name, CalledNames.START)));
-                long named = CalledNames.hash(pool.hashText(ownerName, CalledNames.START), '.');
-                into.add(pool.hashText(type, pool.hashText(name, named)));
-                continue;
-            }
-            String nameText = pool.getText(name);
-            String typeText = pool.getText(type);
-            String ownerText = pool.getText(ownerName);
-            if (nameText != null && typeText != null && ownerText != null) {
-                into.add(CalledNames.hash(nameText + typeText));
-                into.add(CalledNames.hash(ownerText + '.' + nameText + typeText));
+            if (pool.getTag(nameAndType) == ConstantPool.NAME_AND_TYPE && pool.getTag(ownerName) == ConstantPool.UTF8
+                    && pool.getTag(name) == ConstantPool.UTF8 && pool.getTag(type) == ConstantPool.UTF8) {
+                int method = pool.hash(name, type);
+                called.add(method);
+                called.add(CalledNames.hashOn(pool.hash(ownerName, 0), method));
             }
         }
-    }
-
-    static void collectModIds(byte[] bytes, ConstantPool pool, Set<String> into) {
-        if (!pool.read(bytes)) {
-            return;
+        String type = named != null && pool.firstLook(owner, 2) ? pool.getClassName(owner) : null;
+        if (type != null && type.startsWith("[")) {
+            int element = type.lastIndexOf('[') + 1;
+            type = element < type.length() && type.charAt(element) == 'L'
+                    ? type.substring(element + 1, type.length() - 1) : null;
         }
-        for (int item = 1; item < pool.getCount(); item++) {
-            if (pool.getTag(item) == ConstantPool.STRING) {
-                int text = pool.getReference(item, 0);
-                String id = pool.isModIdShaped(text) ? pool.getText(text) : null;
-                if (id != null && MOD_ID.matcher(id).matches()) {
-                    into.add(id);
-                }
-            }
-        }
-    }
-
-    private static void collectAsksOfFieldsRead(byte[] bytes, ConstantPool pool, Set<String> owns,
-            ModJarReader.EntryReader entries, Set<String> into, Set<String> collected) throws IOException {
-        if (!pool.read(bytes)) {
-            return;
-        }
-
-        List<String> holders = new ArrayList<>();
-        for (int item = 1; item < pool.getCount(); item++) {
-            if (pool.getTag(item) == ConstantPool.FIELD) {
-                int owner = pool.getReference(item, 0);
-                String name = pool.getTag(owner) == ConstantPool.CLASS && pool.firstLook(owner)
-                        ? pool.getClassName(owner) : null;
-                if (name != null && owns.contains(name) && collected.add(name)) {
-                    holders.add(name);
-                }
-            }
-        }
-        for (String holder : holders) {
-            byte[] read = entries.read(holder + ".class");
-            if (read != null) {
-                collectModIds(read, pool, into);
-            }
-        }
-    }
-
-    private static void collectNamedIfInTheGame(Mixin mixin, byte[] bytes, ConstantPool pool, Set<String> into) {
-        if (!mixin.targets().isEmpty() && mixin.targets().stream().allMatch(
-                GameNames::isGameInternal)) {
-            collectNamedClasses(bytes, pool, into);
-        }
-    }
-
-    static void collectNamedClasses(byte[] bytes, ConstantPool pool, Set<String> into) {
-        if (!pool.read(bytes)) {
-            return;
-        }
-        for (int item = 1; item < pool.getCount(); item++) {
-            int tag = pool.getTag(item);
-            if (tag != ConstantPool.METHOD && tag != ConstantPool.INTERFACE_METHOD) {
-                continue;
-            }
-            int owner = pool.getReference(item, 0);
-            String name = pool.firstLook(owner) ? pool.getClassName(owner) : null;
-            if (name == null) {
-                continue;
-            }
-            if (name.startsWith("[")) {
-                int element = name.lastIndexOf('[') + 1;
-                if (element >= name.length() || name.charAt(element) != 'L') {
-                    continue;
-                }
-                name = name.substring(element + 1, name.length() - 1);
-            }
-            into.add(name);
+        if (named != null && type != null) {
+            named.add(type);
         }
     }
 

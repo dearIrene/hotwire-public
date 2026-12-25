@@ -5,6 +5,8 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.function.Consumer;
+import java.util.zip.CRC32;
 import org.jspecify.annotations.Nullable;
 
 final class ConstantPool {
@@ -26,6 +28,9 @@ final class ConstantPool {
 
     private int[] looked = new int[256];
     private int read;
+
+    private int end;
+    private final CRC32 sum = new CRC32();
 
     boolean read(byte[] bytes) {
         if (bytes.length < 10 || readInt(bytes, 0) != 0xCAFEBABE) {
@@ -61,12 +66,13 @@ final class ConstantPool {
             }
             at += size;
         }
-        if (at > bytes.length) {
+        if (at + 6 > bytes.length) {
             return false;
         }
         this.bytes = bytes;
         this.count = total;
-        if (++this.read == 0) {
+        this.end = at;
+        if (++this.read == 1 << 30) {
             Arrays.fill(this.looked, 0);
             this.read = 1;
         }
@@ -89,12 +95,34 @@ final class ConstantPool {
         return named < this.count ? named : 0;
     }
 
-    boolean firstLook(int item) {
-        if (this.looked[item] == this.read) {
-            return false;
+    boolean firstLook(int item, int as) {
+        int before = this.looked[item] >>> 2 == this.read ? this.looked[item] : this.read << 2;
+        this.looked[item] = before | as;
+        return (before & as) == 0;
+    }
+
+    int getAccess() {
+        return readShort(this.bytes, this.end);
+    }
+
+    @Nullable String getSuperName() {
+        return this.getClassName(readShort(this.bytes, this.end + 4));
+    }
+
+    boolean startsWith(int item, byte[] text) {
+        int at = this.items[item] + 2;
+        return this.getTag(item) == UTF8 && readShort(this.bytes, at - 2) >= text.length
+                && Arrays.equals(this.bytes, at, at + text.length, text, 0, text.length);
+    }
+
+    boolean holds(byte[] text) {
+        for (int item = 1; item < this.count; item++) {
+            if (this.getTag(item) == UTF8 && readShort(this.bytes, this.items[item]) == text.length
+                    && this.startsWith(item, text)) {
+                return true;
+            }
         }
-        this.looked[item] = this.read;
-        return true;
+        return false;
     }
 
     @Nullable String getText(int item) {
@@ -130,13 +158,45 @@ final class ConstantPool {
         return true;
     }
 
-    long hashText(int item, long hash) {
-        int at = this.items[item];
-        long into = hash;
-        for (int end = at + 2 + readShort(this.bytes, at), to = at + 2; to < end; to++) {
-            into = CalledNames.hash(into, this.bytes[to] & 0xFF);
+    int hash(int item, int next) {
+        this.sum.reset();
+        this.sum.update(this.bytes, this.items[item] + 2, readShort(this.bytes, this.items[item]));
+        if (next != 0) {
+            this.sum.update(this.bytes, this.items[next] + 2, readShort(this.bytes, this.items[next]));
         }
-        return into;
+        return (int) this.sum.getValue();
+    }
+
+    void forEachNamed(Consumer<String> named) {
+        for (int item = 1; item < this.count; item++) {
+            int tag = this.getTag(item);
+            if (tag == CLASS) {
+                String name = this.getClassName(item);
+                if (name != null) {
+                    named.accept(name);
+                }
+            } else if (tag == UTF8) {
+                this.readTypes(item, named);
+            }
+        }
+    }
+
+    private void readTypes(int item, Consumer<String> named) {
+        int from = this.items[item] + 2;
+        String text = readShort(this.bytes, from - 2) < 3 || "(L[<".indexOf(this.bytes[from]) < 0 ? null
+                : this.getText(item);
+        int start = 0;
+        for (int at = 0; text != null && at < text.length(); at++) {
+            char letter = text.charAt(at);
+            if (start == 0) {
+                start = letter == 'L' ? at + 1 : 0;
+            } else if (letter == ';' || letter == '<') {
+                named.accept(text.substring(start, at));
+                start = 0;
+            } else if (letter == ':') {
+                start = 0;
+            }
+        }
     }
 
     boolean isModIdShaped(int item) {
