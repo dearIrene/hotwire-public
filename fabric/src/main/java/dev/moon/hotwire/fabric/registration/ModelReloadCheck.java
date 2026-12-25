@@ -4,24 +4,24 @@ import dev.moon.hotwire.classfile.PlainTypes;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.registration.CollectionParts;
 import dev.moon.hotwire.registration.Fields;
+import dev.moon.hotwire.registration.GuavaCaches;
 import dev.moon.hotwire.registration.ModelWrappers;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.Wrappers;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.ConcurrentModificationException;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.jspecify.annotations.Nullable;
@@ -37,8 +37,7 @@ public final class ModelReloadCheck {
 
     private static final int ARRAY_LOOKED_AT = 64;
 
-    private static volatile int modelsSeen = 32;
-    private static volatile int fontsSeen = 32;
+    private static final int TRIES = 3;
     private static final Logger LOGGER = LoggerFactory.getLogger(ModelReloadCheck.class);
 
     private final Set<String> modelOwners = ConcurrentHashMap.newKeySet();
@@ -110,22 +109,7 @@ public final class ModelReloadCheck {
     }
 
     public static Set<String> findModelOwners(Collection<String> mods) {
-        Object manager = Minecraft.getInstance().getModelManager();
-        Walk walk = new Walk(mods, DEPTH, modelsSeen);
-        walk.seen.add(manager);
-
-        for (Class<?> at = manager.getClass(); at != null && at != Object.class; at = at.getSuperclass()) {
-            for (FieldSlots.Slot field : Fields.getDeclared(at)) {
-                int access = field.getModifiers();
-                if (!Modifier.isStatic(access) && !field.getType().isPrimitive()) {
-                    walk.path.add(field);
-                    walk.look(CollectionParts.read(field, manager), 1);
-                    walk.path.removeLast();
-                }
-            }
-        }
-        modelsSeen = walk.seen.size();
-        return walk.found;
+        return new Walk(mods, DEPTH).run(Minecraft.getInstance().getModelManager());
     }
 
     public void noteModels(Collection<String> mods) {
@@ -139,10 +123,7 @@ public final class ModelReloadCheck {
     }
 
     public static Set<String> findFontOwners(Object fonts, Collection<String> mods) {
-        Walk walk = new Walk(mods, FONT_DEPTH, fontsSeen);
-        walk.look(fonts, 0);
-        fontsSeen = walk.seen.size();
-        return walk.found;
+        return new Walk(mods, FONT_DEPTH).run(fonts);
     }
 
     public void noteFonts(Collection<String> mods) {
@@ -184,22 +165,22 @@ public final class ModelReloadCheck {
 
     private static final class Row {
         private final @Nullable String wanted;
-        private final boolean ofMod;
-        private final boolean ofJava;
-        private final boolean shared;
 
-        private final boolean container;
+        private final boolean leads;
+        private final boolean leadsAtLast;
         private final List<Step> steps;
 
         Row(Object one, Set<String> mods) {
             Class<?> type = one.getClass();
             String owner = Owners.findModOf(type);
             this.wanted = owner != null && mods.contains(owner) ? owner : null;
-            this.ofMod = owner != null;
-            this.ofJava = type.getName().startsWith("java.");
-            this.shared = isShared(one);
-            this.container = one instanceof Map<?, ?> || one instanceof Collection<?> || one instanceof Object[];
-            this.steps = this.wanted != null || this.ofJava || this.container ? List.of() : findSteps(type);
+            boolean container = one instanceof Map<?, ?> || one instanceof Collection<?> || one instanceof Object[];
+            boolean plain = this.wanted != null || container || type.getName().startsWith("java.");
+            this.steps = plain ? List.of() : findSteps(type);
+
+            boolean read = container && (owner == null || one instanceof Object[]);
+            this.leads = (read || !this.steps.isEmpty()) && !isShared(one);
+            this.leadsAtLast = this.leads && (read || this.steps.stream().anyMatch(Step::wrapped));
         }
 
         private static List<Step> findSteps(Class<?> type) {
@@ -223,101 +204,135 @@ public final class ModelReloadCheck {
         private final Set<String> mods;
         private final int most;
         private final Set<String> found = new HashSet<>();
-        private final Set<Object> seen;
         private final IdentityHashMap<Class<?>, Row> rows = new IdentityHashMap<>();
 
-        private final List<Object> path = new ArrayList<>();
+        private final IdentityHashMap<Object, Object> from = new IdentityHashMap<>();
+        private int depth;
+
+        private List<Object> near = new ArrayList<>();
+        private List<Object> far = new ArrayList<>();
+
+        private int left;
 
         private final Predicate<Object> gone = ContentRemovals.isAnyGone() ? ContentRemovals::isGone : key -> false;
 
-        Walk(Collection<String> mods, int most, int expected) {
+        Walk(Collection<String> mods, int most) {
             this.mods = Set.copyOf(mods);
             this.most = most;
-            this.seen = Collections.newSetFromMap(new IdentityHashMap<>(expected));
         }
 
-        private Row rowOf(Object one) {
-            Row row = this.rows.get(one.getClass());
-            if (row == null) {
-                row = new Row(one, this.mods);
-                this.rows.put(one.getClass(), row);
+        Set<String> run(Object manager) {
+            this.passGameParts();
+            this.from.remove(manager);
+            this.meet(manager, manager, 0);
+            for (; !this.near.isEmpty(); this.depth++) {
+                for (int at = 0; at < this.near.size() && this.found.size() < this.mods.size(); at += 2) {
+                    if (!this.from.containsKey(this.near.get(at))) {
+                        this.from.put(this.near.get(at), this.near.get(at + 1));
+                        this.enter(this.near.get(at));
+                    }
+                }
+                this.near = this.far;
+                this.far = new ArrayList<>();
             }
-            return row;
+            return this.found;
         }
 
-        private void look(@Nullable Object value, int depth) {
-            if (value != null) {
-                this.look(value, this.rowOf(value), depth);
+        private void passGameParts() {
+            for (FieldSlots.Slot field : Fields.getDeclared(Minecraft.class)) {
+                int access = field.getModifiers();
+                if (Modifier.isFinal(access) && !Modifier.isStatic(access) && !field.getType().isPrimitive()) {
+                    Object part = CollectionParts.read(field, Minecraft.getInstance());
+                    this.from.putIfAbsent(part, part);
+                }
             }
         }
 
-        private void look(Object value, Row row, int depth) {
-            if ((row.ofJava && !row.container) || !this.seen.add(value) || this.found.size() == this.mods.size()) {
+        private void meet(@Nullable Object value, Object holder, int at) {
+            if (value == null) {
                 return;
+            }
+            Row row = this.rows.get(value.getClass());
+            if (row == null) {
+                row = new Row(value, this.mods);
+                this.rows.put(value.getClass(), row);
             }
             if (row.wanted != null) {
                 if (this.found.add(row.wanted)) {
                     LOGGER.info("[Hotwire] the game's models hold {}'s {} at {}", row.wanted,
-                            value.getClass().getName(), describe(this.path));
+                            value.getClass().getName(), this.describe(holder));
                 }
                 return;
             }
-            if (depth > 0 && row.shared) {
-                return;
+
+            boolean leads = at == 0 || (at < this.most && row.leads) || (at == this.most && row.leadsAtLast);
+            if (leads && !this.from.containsKey(value)) {
+                List<Object> step = at == this.depth ? this.near : this.far;
+                step.add(value);
+                step.add(holder);
             }
-            if (row.container) {
-                if (!row.ofMod || value instanceof Map<?, ?> || value instanceof Object[]) {
-                    this.path.add(value.getClass());
-                    this.lookThrough(value, depth);
-                    this.path.removeLast();
+        }
+
+        private void enter(Object value) {
+            for (Step step : Objects.requireNonNull(this.rows.get(value.getClass())).steps) {
+                if (step.wrapped() || this.depth < this.most) {
+                    this.meet(CollectionParts.read(step.field(), value), value,
+                            step.wrapped() ? this.depth : this.depth + 1);
                 }
-                return;
             }
-            for (Step step : row.steps) {
-                int next = step.wrapped() ? depth : depth + 1;
-                if (next <= this.most) {
-                    this.path.add(step.field());
-                    this.look(CollectionParts.read(step.field(), value), next);
-                    this.path.removeLast();
+            for (int tries = 1; !this.enterContainer(value); tries++) {
+                if (tries == TRIES) {
+                    this.found.addAll(this.mods);
+                    return;
                 }
             }
         }
 
-        private void lookThrough(Object value, int depth) {
-            Iterable<?> items = value instanceof Map<?, ?> map ? Wrappers.readValuesBut(map, this.gone)
-                    : value instanceof Object[] array ? Arrays.asList(array)
-                    : Wrappers.readItems((Collection<?>) value);
-            int limit = value instanceof Object[] ? ARRAY_LOOKED_AT : LOOKED_AT;
-            int at = 0;
+        private boolean enterContainer(Object value) {
+            this.left = value instanceof Object[] ? ARRAY_LOOKED_AT : LOOKED_AT;
             try {
-                for (Object item : items) {
-                    if (item == null) {
-                        continue;
+                if (value instanceof Object[] array) {
+                    for (int at = 0; at < array.length && this.left > 0; at++) {
+                        this.meetElement(array[at], value);
                     }
-                    if (at++ >= limit) {
-                        break;
-                    }
-                    Row row = this.rowOf(item);
-                    if (row.wanted != null) {
-                        if (this.found.add(row.wanted)) {
-                            LOGGER.info("[Hotwire] the game's models hold {}'s {} at {}[{}]", row.wanted,
-                                    item.getClass().getName(), describe(this.path), at - 1);
-                        }
-                    } else if (depth < this.most && !row.ofJava) {
-                        this.look(item, row, depth + 1);
-                    }
+                } else if (value instanceof Map<?, ?> map) {
+                    this.enterMap(map);
+                } else if (value instanceof Collection<?> items) {
+                    Wrappers.readItems(items).forEach(item -> this.meetElement(item, value));
                 }
             } catch (ConcurrentModificationException changing) {
-                this.found.addAll(this.mods);
-            } catch (RuntimeException refused) {
+                return false;
+            } catch (RuntimeException | LinkageError refused) {
+            }
+            return true;
+        }
+
+        private void enterMap(Map<?, ?> map) {
+            if (GuavaCaches.isCache(map)) {
+                Wrappers.readValues(map).forEach(one -> this.meetElement(one, map));
+                return;
+            }
+            map.forEach((key, one) -> {
+                if (!this.gone.test(key)) {
+                    this.meetElement(one, map);
+                }
+            });
+        }
+
+        private void meetElement(@Nullable Object one, Object holder) {
+            if (one != null && this.left-- > 0) {
+                this.meet(one, holder, this.depth + 1);
             }
         }
-    }
 
-    private static String describe(List<Object> path) {
-        return path.stream().map(step -> step instanceof FieldSlots.Slot field
-                ? field.getDeclaringClass().getSimpleName() + "." + field.getName()
-                : ((Class<?>) step).getSimpleName()).collect(Collectors.joining(" > "));
+        @SuppressWarnings("ReferenceEquality")
+        private String describe(Object holder) {
+            StringBuilder way = new StringBuilder(holder.getClass().getSimpleName());
+            for (Object at = holder; this.from.get(at) != at && this.from.get(at) != null; at = this.from.get(at)) {
+                way.insert(0, this.from.get(at).getClass().getSimpleName() + " > ");
+            }
+            return way.toString();
+        }
     }
 
     private static boolean isWrapped(FieldSlots.Slot field, Class<?> holder) {
@@ -327,6 +342,6 @@ public final class ModelReloadCheck {
 
     private static boolean isShared(Object value) {
         return value instanceof PreparableReloadListener || value instanceof ResourceManager
-                || value instanceof Minecraft;
+                || value instanceof TextureAtlas || value instanceof Minecraft;
     }
 }

@@ -111,15 +111,14 @@ public final class OffModCommands {
         }
         Predicate<String> off = this.offNow;
         List<String> removedNames = new ArrayList<>();
-        for (CommandNode<?> command : List.copyOf(dispatcher.getRoot().getChildren())) {
-            if (!runsAny(command, off)) {
-                continue;
-            }
+        for (CommandNode<?> command : CommandRecorder.findRunning(dispatcher, off)) {
             this.takeOut(dispatcher, dispatcher.getRoot(), command, off, client, removedNames, DEPTH);
 
+            if (dispatcher.getRoot().getChild(command.getName()) == null) {
+                continue;
+            }
             Set<String> all = CommandRecorder.findModsRun(command);
-            if (dispatcher.getRoot().getChild(command.getName()) != null && all.stream().anyMatch(off)
-                    && this.saidStaying.add(command.getName())) {
+            if (all.stream().anyMatch(off) && this.saidStaying.add(command.getName())) {
                 LOGGER.info("[Hotwire] /{} runs off mods' code and stays: it runs {}, of which off {}",
                         command.getName(), all, all.stream().filter(off).toList());
             }
@@ -163,10 +162,8 @@ public final class OffModCommands {
                 continue;
             }
             List<String> removedNames = new ArrayList<>();
-            for (CommandNode<?> command : List.copyOf(dispatcher.getRoot().getChildren())) {
-                if (runsAny(command, off)) {
-                    this.takeOut(dispatcher, dispatcher.getRoot(), command, off, client, removedNames, DEPTH);
-                }
+            for (CommandNode<?> command : CommandRecorder.findRunning(dispatcher, off)) {
+                this.takeOut(dispatcher, dispatcher.getRoot(), command, off, client, removedNames, DEPTH);
             }
             if (!removedNames.isEmpty()) {
                 LOGGER.info("[Hotwire] the {} commands {} run only off mods' code and go out",
@@ -174,10 +171,6 @@ public final class OffModCommands {
                 this.resendCommands(client);
             }
         }
-    }
-
-    private static boolean runsAny(CommandNode<?> command, Predicate<String> off) {
-        return CommandRecorder.findModsBelow(command).stream().anyMatch(off);
     }
 
     @SuppressWarnings("ReferenceEquality")

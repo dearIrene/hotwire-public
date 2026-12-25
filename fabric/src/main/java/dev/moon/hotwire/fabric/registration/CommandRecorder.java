@@ -16,10 +16,12 @@ import dev.moon.hotwire.registration.ValueOwners;
 import java.lang.reflect.Member;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -115,41 +117,48 @@ public final class CommandRecorder {
     }
 
     public static Set<String> findModsRun(CommandNode<?> node) {
-        return findModsRun(node, DEPTH);
-    }
-
-    static Set<String> findModsBelow(CommandNode<?> node) {
-        return findModsRun(node, Integer.MAX_VALUE);
-    }
-
-    private static Set<String> findModsRun(CommandNode<?> node, int depth) {
         Set<String> mods = new LinkedHashSet<>();
-        collect(node, depth, mods, Collections.newSetFromMap(new IdentityHashMap<>()));
+        collect(node, DEPTH, mods, Collections.newSetFromMap(new IdentityHashMap<>()));
         return mods;
     }
 
-    private static void collect(CommandNode<?> node, int depth, Set<String> mods, Set<CommandNode<?>> seen) {
-        if (depth == 0 || !seen.add(node)) {
-            return;
-        }
-        List<@Nullable Object> code = new ArrayList<>(List.of(node.getRequirement()));
-        code.add(node.getCommand());
-        code.add(node.getRedirectModifier());
-        if (node instanceof ArgumentCommandNode<?, ?> argument) {
-            code.add(argument.getCustomSuggestions());
-            code.add(argument.getType());
-        }
-        for (Object one : code) {
-            if (one != null) {
-                addModsOf(one, mods);
+    static List<CommandNode<?>> findRunning(CommandDispatcher<?> dispatcher, Predicate<String> off) {
+        List<CommandNode<?>> running = new ArrayList<>();
+        Set<String> mods = new HashSet<>();
+        Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (CommandNode<?> command : List.copyOf(dispatcher.getRoot().getChildren())) {
+            collect(command, Integer.MAX_VALUE, mods, seen);
+            if (mods.stream().anyMatch(off)) {
+                running.add(command);
+                mods.clear();
+                seen = Collections.newSetFromMap(new IdentityHashMap<>());
             }
         }
-        CommandNode<?> redirect = node.getRedirect();
-        if (redirect != null && !(redirect instanceof RootCommandNode<?>)) {
-            collect(redirect, depth - 1, mods, seen);
-        }
-        for (CommandNode<?> child : node.getChildren()) {
-            collect(child, depth - 1, mods, seen);
+        return running;
+    }
+
+    private static void collect(CommandNode<?> command, int depth, Set<String> mods, Set<Object> seen) {
+        List<CommandNode<?>> step = List.of(command);
+        for (int at = 0; at < depth && !step.isEmpty(); at++) {
+            List<CommandNode<?>> next = new ArrayList<>();
+            for (CommandNode<?> node : step) {
+                if (!seen.add(node)) {
+                    continue;
+                }
+                addModsOf(node.getRequirement(), mods, seen);
+                addModsOf(node.getCommand(), mods, seen);
+                addModsOf(node.getRedirectModifier(), mods, seen);
+                if (node instanceof ArgumentCommandNode<?, ?> argument) {
+                    addModsOf(argument.getCustomSuggestions(), mods, seen);
+                    addModsOf(argument.getType(), mods, seen);
+                }
+                CommandNode<?> redirect = node.getRedirect();
+                if (redirect != null && !(redirect instanceof RootCommandNode<?>)) {
+                    next.add(redirect);
+                }
+                next.addAll(node.getChildren());
+            }
+            step = next;
         }
     }
 
@@ -157,7 +166,10 @@ public final class CommandRecorder {
         return Owners.findCodeMod(type);
     }
 
-    private static void addModsOf(Object code, Set<String> mods) {
+    private static void addModsOf(@Nullable Object code, Set<String> mods, Set<Object> seen) {
+        if (code == null || !seen.add(code)) {
+            return;
+        }
         String mod = findCodeMod(code.getClass());
         if (mod != null) {
             mods.add(mod);
