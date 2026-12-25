@@ -43,7 +43,6 @@ public final class ReportZips {
         this.mods = mods;
         this.addedThisSession = addedThisSession;
         this.environment = environment;
-        environment.hashSoon();
     }
 
     private volatile @Nullable Path last;

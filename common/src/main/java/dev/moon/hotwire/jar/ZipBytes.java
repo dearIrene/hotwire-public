@@ -118,10 +118,13 @@ public final class ZipBytes {
                     || directoryStart + directorySize > size) {
                 throw new Zip64Exception("ZIP64 archives are not read here");
             }
-            ByteBuffer directory = ByteBuffer.allocate((int) directorySize);
-            readWhole(file, directory, directoryStart);
             CRC32C crc = new CRC32C();
-            crc.update(directory.array());
+            ByteBuffer piece = ByteBuffer.allocate((int) Math.min(directorySize, 1 << 16));
+            for (long at = 0; at < directorySize; at += piece.limit()) {
+                piece.clear().limit((int) Math.min(piece.capacity(), directorySize - at));
+                readWhole(file, piece, directoryStart + at);
+                crc.update(piece.flip());
+            }
             return crc.getValue();
         }
     }
@@ -164,8 +167,9 @@ public final class ZipBytes {
         return bytes;
     }
 
-    static byte[] readUpTo(InputStream in, long size, int most) throws IOException {
-        if (size < 0 || size > most) {
+    static byte[] readUpTo(InputStream in, long given, int most) throws IOException {
+        long size = given < 0 ? in.available() : given;
+        if (size <= 1 || size > most) {
             return in.readNBytes(most + 1);
         }
         byte[] read = new byte[(int) size];

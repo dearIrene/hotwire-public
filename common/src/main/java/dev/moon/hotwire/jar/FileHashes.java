@@ -23,7 +23,7 @@ public final class FileHashes {
     private static final Logger LOGGER = LoggerFactory.getLogger(FileHashes.class);
     private static final String HEADING = "hotwire file hashes 1";
 
-    private static final Set<String> NAMING = Set.of("SHA-512", "SHA-1");
+    private static final Set<String> NAMING = Set.of("SHA-512");
 
     private record Stamp(String algorithm, Path path, long size, long changed, long made) {
     }
@@ -56,14 +56,14 @@ public final class FileHashes {
         return hash("SHA-512", file, false);
     }
 
-    public static String findSha1(Path file) throws IOException {
-        return hash("SHA-1", file, true);
+    public static String findName(Path file) throws IOException {
+        return hash("SHA-512", file, true);
     }
 
-    public static @Nullable String findHashedSha1(Path file) {
+    public static @Nullable String findKnownName(Path file) {
         try {
             readStored();
-            HashEntry known = KNOWN.get(stampOf("SHA-1", file));
+            HashEntry known = KNOWN.get(stampOf("SHA-512", file));
             return known == null ? null : known.hash();
         } catch (IOException e) {
             return null;
@@ -74,7 +74,7 @@ public final class FileHashes {
         Map<String, String> out = new LinkedHashMap<>();
         files.forEach((name, file) -> {
             try {
-                out.put(name, hash("SHA-512", file, true));
+                out.put(name, findName(file));
             } catch (IOException e) {
                 LOGGER.info("[Hotwire] {} could not be hashed: {}", file.getFileName(), e.toString());
             }

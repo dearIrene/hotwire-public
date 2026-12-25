@@ -44,19 +44,19 @@ public final class JarUseReader {
         if (jar == null) {
             return List.of();
         }
+        WidenerUses.Openings openings = WidenerUses.findOpenings(loaded, game);
         Supplier<List<ClassNode>> nodes = new Supplier<>() {
             private @Nullable List<ClassNode> read;
 
             @Override
             public List<ClassNode> get() {
                 if (this.read == null) {
-                    this.read = WidenerUses.readNodes(jar.classes());
+                    this.read = WidenerUses.readNodes(jar.classes(), openings);
                 }
                 return this.read;
             }
         };
-        List<WidenerUses.Use> uses = new ArrayList<>(WidenerUses.scan(WidenerUses.findOpenings(loaded, game),
-                game, nodes));
+        List<WidenerUses.Use> uses = new ArrayList<>(WidenerUses.scan(openings, game, nodes));
         uses.addAll(WidenerUses.shutUses(loaded, game, nodes));
         return uses;
     }

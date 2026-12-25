@@ -1,8 +1,6 @@
 package dev.moon.hotwire.report;
 
 import dev.moon.hotwire.classfile.GameNames;
-import dev.moon.hotwire.concurrent.AheadWork;
-import dev.moon.hotwire.concurrent.Pace;
 import dev.moon.hotwire.engine.InstalledMods;
 import dev.moon.hotwire.engine.LoadedMods;
 import dev.moon.hotwire.jar.FileHashes;
@@ -19,22 +17,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class GameEnvironment {
     private static final Logger LOGGER = LoggerFactory.getLogger(GameEnvironment.class);
     private static final long MIB = 1024L * 1024L;
-    private static final long HASH_DELAY_SECONDS = 60;
 
     private final InstalledMods installed;
     private final Path settings;
 
     private final Map<String, Path> atStart;
     private final ModGraph graphAtStart;
-    private volatile String hashed = "not yet, as that is done a minute after the start";
+    private volatile String hashed = "not yet, as no report was written on a thread of Hotwire's";
 
     private final long listNanos;
 
@@ -47,14 +42,6 @@ public final class GameEnvironment {
         this.listNanos = System.nanoTime() - began;
     }
 
-    @SuppressWarnings("ThreadPriorityCheck")
-    public void hashSoon() {
-        CompletableFuture.delayedExecutor(HASH_DELAY_SECONDS, TimeUnit.SECONDS).execute(
-                () -> AheadWork.runWhenAsked("report hashes", () -> Thread.ofPlatform().name("hotwire-hashes").daemon()
-                        .priority(Thread.MIN_PRIORITY)
-                        .start(() -> Pace.run(() -> this.hashJars("on a thread of its own")))));
-    }
-
     private void hashJars(String where) {
         long began = System.nanoTime();
         long bytes = 0;
@@ -63,10 +50,9 @@ public final class GameEnvironment {
         List<Path> all = new ArrayList<>(this.atStart.values());
         all.addAll(this.installed.getJarsByTopLevel().values());
         for (Path jar : all) {
-            Pace.rest();
             try {
-                if (Files.exists(jar) && FileHashes.findHashedSha1(jar) == null) {
-                    FileHashes.findSha1(jar);
+                if (Files.exists(jar) && FileHashes.findKnownName(jar) == null) {
+                    FileHashes.findName(jar);
                     bytes += Files.size(jar);
                     count++;
                 }
@@ -159,9 +145,9 @@ public final class GameEnvironment {
         } catch (IOException e) {
             bytes = -1;
         }
-        String sha1 = FileHashes.findHashedSha1(jar);
-        return new EnvironmentFile.Jar(id, version, String.valueOf(jar.getFileName()), bytes, sha1 == null ? ""
-                : sha1, state);
+        String sha512 = FileHashes.findKnownName(jar);
+        return new EnvironmentFile.Jar(id, version, String.valueOf(jar.getFileName()), bytes, sha512 == null ? ""
+                : sha512, state);
     }
 
     private String readSettings() {

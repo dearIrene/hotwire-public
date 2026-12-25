@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -150,6 +151,43 @@ public final class WidenerUses {
             return false;
         }
 
+        boolean isNamedIn(byte[] bytes, ConstantPool pool) {
+            if (!pool.read(bytes)) {
+                return true;
+            }
+            for (int item = 1; item < pool.getCount(); item++) {
+                int tag = pool.getTag(item);
+                if (tag == ConstantPool.CLASS && this.namesOpened(pool.getClassName(item))) {
+                    return true;
+                }
+                if (tag == ConstantPool.NAME_AND_TYPE) {
+                    String desc = pool.getText(pool.getReference(item, 2));
+                    if (this.namesOpened(desc)
+                            || this.tails.contains("." + pool.getText(pool.getReference(item, 0)) + desc)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private boolean namesOpened(@Nullable String text) {
+            if (text == null || this.classes.contains(text)) {
+                return true;
+            }
+            for (int from = text.indexOf('L'); from >= 0;) {
+                int end = text.indexOf(';', from);
+                if (end < 0) {
+                    return false;
+                }
+                if (this.classes.contains(text.substring(from + 1, end))) {
+                    return true;
+                }
+                from = text.indexOf('L', end);
+            }
+            return false;
+        }
+
         public Openings with(Openings other) {
             Set<String> classes = new HashSet<>(this.classes);
             classes.addAll(other.classes);
@@ -230,14 +268,16 @@ public final class WidenerUses {
 
     public static List<Use> shutUses(List<AccessWidenerText.Clause> clauses, GameAccess game,
             Map<String, byte[]> classes) {
-        return shutUses(clauses, game, () -> readNodes(classes));
+        return shutUses(clauses, game, () -> readNodes(classes, findOpenings(clauses, game)));
     }
 
-    public static List<ClassNode> readNodes(Map<String, byte[]> classes) {
+    public static List<ClassNode> readNodes(Map<String, byte[]> classes, Openings openings) {
         List<byte[]> all = List.copyOf(classes.values());
         ClassNode[] nodes = new ClassNode[all.size()];
+        ThreadLocal<ConstantPool> pool = ThreadLocal.withInitial(ConstantPool::new);
         Parallel.runEachBeside(IntStream.range(0, all.size()).boxed().toList(),
-                at -> nodes[at] = ClassNodes.read(all.get(at), 0));
+                at -> nodes[at] = ClassNodes.read(all.get(at), openings.isNamedIn(all.get(at), pool.get()) ? 0
+                        : ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES));
         return List.of(nodes);
     }
 
@@ -337,7 +377,7 @@ public final class WidenerUses {
     }
 
     public static List<Use> scan(Openings openings, GameAccess game, Map<String, byte[]> classes) {
-        return scan(openings, game, () -> readNodes(classes));
+        return scan(openings, game, () -> readNodes(classes, openings));
     }
 
     public static List<Use> scan(Openings openings, GameAccess game, Supplier<List<ClassNode>> read) {
