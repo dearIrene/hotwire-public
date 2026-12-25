@@ -111,12 +111,12 @@ public final class LiveCancellers {
         for (Class<?> type : entry.getInterfaces()) {
             try {
                 return type.getMethod("shouldCancel", List.class, String.class);
-            } catch (NoSuchMethodException none) {
+            } catch (NoSuchMethodException | LinkageError none) {
             }
         }
         try {
             return entry.getMethod("shouldCancel", List.class, String.class);
-        } catch (NoSuchMethodException none) {
+        } catch (NoSuchMethodException | LinkageError none) {
             return null;
         }
     }

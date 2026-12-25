@@ -70,7 +70,13 @@ public final class StandIns {
     }
 
     private static boolean fitsByReflection(Class<?> face) {
-        for (Method method : face.getMethods()) {
+        Method[] methods;
+        try {
+            methods = face.getMethods();
+        } catch (LinkageError e) {
+            return false;
+        }
+        for (Method method : methods) {
             Class<?> type = method.getReturnType();
             boolean nothing = type == void.class || type.isPrimitive() || type == Optional.class
                     || type == OptionalInt.class || type == OptionalLong.class || type == OptionalDouble.class;

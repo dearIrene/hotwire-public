@@ -505,10 +505,13 @@ final class OffCodeNotice {
                 continue;
             }
             if (one != type && !mod.equals(Owners.findModOf(one))) {
-                for (Method declared : one.getDeclaredMethods()) {
-                    if (declared.getName().equals(method)) {
-                        return true;
+                try {
+                    for (Method declared : one.getDeclaredMethods()) {
+                        if (declared.getName().equals(method)) {
+                            return true;
+                        }
                     }
+                } catch (LinkageError e) {
                 }
             }
             if (one.getSuperclass() != null) {

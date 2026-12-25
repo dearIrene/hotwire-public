@@ -124,15 +124,19 @@ public final class RegistryEntries {
     }
 
     private static boolean isPassive(Class<?> type, String mod) {
-        for (Class<?> at = type; at != null && mod.equals(Owners.findModOf(at)); at = at.getSuperclass()) {
-            for (Method method : at.getDeclaredMethods()) {
-                if (!method.isSynthetic() && !Modifier.isStatic(method.getModifiers())
-                        && !isCodec(method.getReturnType())) {
-                    return false;
+        try {
+            for (Class<?> at = type; at != null && mod.equals(Owners.findModOf(at)); at = at.getSuperclass()) {
+                for (Method method : at.getDeclaredMethods()) {
+                    if (!method.isSynthetic() && !Modifier.isStatic(method.getModifiers())
+                            && !isCodec(method.getReturnType())) {
+                        return false;
+                    }
                 }
             }
+            return true;
+        } catch (LinkageError e) {
+            return false;
         }
-        return true;
     }
 
     private static boolean isCodec(Class<?> type) {

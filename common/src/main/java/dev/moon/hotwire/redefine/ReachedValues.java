@@ -24,7 +24,13 @@ public final class ReachedValues {
     }
 
     public static void replay(Object self, String name, String desc) {
-        Method hook = findMethod(self.getClass(), name, desc);
+        Method hook;
+        try {
+            hook = findMethod(self.getClass(), name, desc);
+        } catch (LinkageError e) {
+            LOGGER.warn("[Hotwire] {} not run again on {}: {}", name, self.getClass().getName(), e.toString());
+            return;
+        }
         if (hook == null || hook.getParameterCount() != 1) {
             return;
         }
