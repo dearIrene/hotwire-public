@@ -67,6 +67,14 @@ public final class Frames {
         *///?}
     }
 
+    public static boolean isLeftOpen(Minecraft game) {
+        //? if >=26.2 {
+        return game.windowSurface().isAcquired();
+        //?} else {
+        /*return false;
+        *///?}
+    }
+
     public static void endOnSurface(Minecraft game) {
         //? if >=26.2 {
         RenderTarget drawn = game.gameRenderer.mainRenderTarget();

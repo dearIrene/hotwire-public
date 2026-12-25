@@ -90,6 +90,7 @@ public abstract class MinecraftMixin {
     @Unique
     private void hotwire$catchFrameThrow$before() {
         Minecraft game = (Minecraft) (Object) this;
+        FrameRecovery.endLeftOpen(game);
         GameParts.getHoldWork().runAtFrameEdge();
         GameParts.getDisconnects().tellAtFrame(game);
         FirstMenu.check();
