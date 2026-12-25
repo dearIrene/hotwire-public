@@ -15,6 +15,9 @@ public final class DisabledJars {
     }
 
     public static Path disable(Path jar, boolean runs) throws IOException {
+        if (String.valueOf(jar.getFileName()).endsWith(SUFFIX)) {
+            return jar;
+        }
         Path disabled = jar.resolveSibling(jar.getFileName() + SUFFIX);
         makeRoom(jar, disabled);
         if (runs) {
@@ -78,6 +81,8 @@ public final class DisabledJars {
             if (Files.notExists(disabled) && Files.isRegularFile(jar)) {
                 return jar;
             }
+
+            KnotInternals.dropFromClassPath(disabled);
 
             if (Files.isRegularFile(jar) && Files.isRegularFile(disabled) && Files.mismatch(jar, disabled) == -1) {
                 AtomicFiles.delete(disabled);

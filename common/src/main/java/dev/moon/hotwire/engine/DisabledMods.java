@@ -91,7 +91,7 @@ public final class DisabledMods {
                     continue;
                 }
                 try {
-                    Path renamed = DisabledJars.disable(jar, this.installed.isRunningFromFolderJar(id));
+                    Path renamed = this.nameOff(id, jar);
                     GameLog.LOGGER.info("[Hotwire] {} is off from the next start: {} is now {}", id, jar.getFileName(),
                             renamed.getFileName());
                 } catch (IOException e) {
@@ -171,6 +171,12 @@ public final class DisabledMods {
                 LOGGER.info("[Hotwire] {} is restored for the on: {} has its name back", id,
                         disabledJar.getFileName());
             } catch (IOException e) {
+                this.installed.onRestored(id, disabledJar);
+                if (this.isLeftToTheClose(disabledJar, false)) {
+                    LOGGER.info("[Hotwire] {} is in use ({}); it loses its off mark once the game has closed",
+                            disabledJar.getFileName(), e.getMessage());
+                    continue;
+                }
                 LOGGER.warn("[Hotwire] {} could not be restored for the on", id, e);
                 this.say.accept(Lang.get("hotwire.switch.brought_back_failed", this.installed.nameOf(id),
                         e.getMessage()), true);
@@ -196,8 +202,7 @@ public final class DisabledMods {
             jar = DisabledJars.rename(disabledJar);
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] {} could not get its name back for its add", disabledJar.getFileName(), e);
-            this.say.accept(Lang.get("hotwire.switch.brought_back_failed", this.installed.nameOf(id),
-                    e.getMessage()), true);
+            this.say.accept(Lang.get("hotwire.switch.failed_on", this.installed.nameOf(id), e.getMessage()), true);
             ended.complete(new ModAdder.Result.Refused(String.valueOf(e.getMessage())));
             return ended;
         }
@@ -228,8 +233,8 @@ public final class DisabledMods {
             jar = DisabledJars.rename(disabledJar);
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] {} could not get its name back for its add", disabledJar.getFileName(), e);
-            return new ModAdder.Result.Refused(Lang.get("hotwire.switch.brought_back_failed",
-                    this.installed.nameOf(id), e.getMessage()));
+            return new ModAdder.Result.Refused(Lang.get("hotwire.switch.failed_on", this.installed.nameOf(id),
+                    e.getMessage()));
         }
         ModAdder.Result result = add.apply(jar);
         if (result instanceof ModAdder.Result.Added) {
@@ -283,7 +288,7 @@ public final class DisabledMods {
                 continue;
             }
             try {
-                this.installed.onDisabled(id, DisabledJars.disable(jar, this.installed.isRunningFromFolderJar(id)));
+                this.installed.onDisabled(id, this.nameOff(id, jar));
                 GameLog.LOGGER.info("[Hotwire] {} stays off: {} is now {}", id, jar.getFileName(), jar.getFileName()
                         + DisabledJars.SUFFIX);
             } catch (IOException | RuntimeException e) {
@@ -302,6 +307,12 @@ public final class DisabledMods {
             String said = Lang.get("hotwire.switch.kept_off_failed", failed);
             Games.getNow().runOnGame(() -> this.say.accept(said, true));
         }
+    }
+
+    private Path nameOff(String id, Path jar) throws IOException {
+        Path off = DisabledJars.disable(jar, this.installed.isRunningFromFolderJar(id));
+        this.queue.dropInUse(String.valueOf(off.getFileName()));
+        return off;
     }
 
     boolean isLeftToTheClose(Path jar, boolean removal) {

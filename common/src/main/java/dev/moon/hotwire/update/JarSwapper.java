@@ -141,7 +141,7 @@ public final class JarSwapper {
         for (UpdateQueue.Entry entry : entries) {
             String reason;
             try {
-                reason = findChange(entry, mods);
+                reason = findChange(queue, entry, mods);
             } catch (IOException e) {
                 reason = "the jars could not be read: " + e.getMessage();
                 again = true;
@@ -151,7 +151,7 @@ public final class JarSwapper {
             }
         }
         Map<String, PlacedJar> placed = new LinkedHashMap<>();
-        SwapTies ties = stuck.isEmpty() ? null : readTies(entries, placed, mods);
+        SwapTies ties = stuck.isEmpty() ? null : readTies(queue, entries, placed, mods);
         if (ties != null) {
             holdTied(entries, stuck, placed, ties);
         }
@@ -164,13 +164,13 @@ public final class JarSwapper {
             }
             List<Move> moves = new ArrayList<>();
             try {
-                placed.put(entry.modId(), moveOne(entry, mods, replaced, moves));
+                placed.put(entry.modId(), moveOne(queue, entry, mods, replaced, moves));
             } catch (IOException e) {
                 print("moving " + entry.name() + " " + entry.toVersion() + " failed: " + e);
                 putBack(moves);
                 stuck.put(entry.modId(), NOT_MOVED + e.getMessage());
                 again = true;
-                ties = ties == null ? readTies(entries, placed, mods) : ties;
+                ties = ties == null ? readTies(queue, entries, placed, mods) : ties;
                 holdTied(entries, stuck, placed, ties);
             }
         }
@@ -208,13 +208,14 @@ public final class JarSwapper {
         return still;
     }
 
-    private static SwapTies readTies(List<UpdateQueue.Entry> entries, Map<String, PlacedJar> placed, Path mods) {
+    private static SwapTies readTies(UpdateQueue queue, List<UpdateQueue.Entry> entries,
+            Map<String, PlacedJar> placed, Path mods) {
         SwapTies ties = new SwapTies();
         for (UpdateQueue.Entry entry : entries) {
             PlacedJar in = placed.get(entry.modId());
             Path now = in != null ? in.aside() : findRunning(entry, mods);
             Path next = in != null ? in.into() : Path.of(entry.stagedJar());
-            boolean off = String.valueOf(in != null ? next : now).endsWith(DISABLED);
+            boolean off = isOff(queue, in != null ? next : now);
             ties.add(entry, now, off ? null : next);
         }
         return ties;
@@ -285,14 +286,18 @@ public final class JarSwapper {
         }
     }
 
-    private static Path findTarget(Path staged, @Nullable Path running, Path mods) {
+    private static Path findTarget(UpdateQueue queue, Path staged, @Nullable Path running, Path mods) {
         if (running != null && isAppProfile(mods)) {
             return running;
         }
-        boolean off = running != null && String.valueOf(running.getFileName()).endsWith(DISABLED);
 
-        String name = staged.getFileName() + (off ? DISABLED : "");
+        String name = staged.getFileName() + (isOff(queue, running) ? DISABLED : "");
         return running != null ? running.resolveSibling(name) : mods.resolve(name);
+    }
+
+    private static boolean isOff(UpdateQueue queue, @Nullable Path jar) {
+        String name = jar == null ? "" : String.valueOf(jar.getFileName());
+        return name.endsWith(DISABLED) != queue.getInUse(false).contains(name);
     }
 
     private static String nameIn(Path mods, Path jar) {
@@ -306,7 +311,7 @@ public final class JarSwapper {
         return profiles != null && profiles.endsWith("profiles");
     }
 
-    private static String findChange(UpdateQueue.Entry entry, Path mods) throws IOException {
+    private static String findChange(UpdateQueue queue, UpdateQueue.Entry entry, Path mods) throws IOException {
         Path staged = Path.of(entry.stagedJar());
         Path running = findRunning(entry, mods);
         if (!Files.exists(staged)) {
@@ -319,7 +324,7 @@ public final class JarSwapper {
             return "the running jar changed after the update was queued";
         }
 
-        Path into = findTarget(staged, running, mods);
+        Path into = findTarget(queue, staged, running, mods);
         if (Files.isRegularFile(into) && (running == null || !Files.isSameFile(into, running))
                 && !FileHashes.findSha256(into).equals(entry.stagedSha256())) {
             return "another jar named " + into.getFileName() + " is in the mods folder";
@@ -377,11 +382,11 @@ public final class JarSwapper {
     record PlacedJar(Path into, @Nullable Path aside, List<Move> moves) {
     }
 
-    private static PlacedJar moveOne(UpdateQueue.Entry entry, Path mods, Path replaced, List<Move> moves)
-            throws IOException {
+    private static PlacedJar moveOne(UpdateQueue queue, UpdateQueue.Entry entry, Path mods, Path replaced,
+            List<Move> moves) throws IOException {
         Path staged = Path.of(entry.stagedJar());
         Path running = findRunning(entry, mods);
-        Path into = findTarget(staged, running, mods);
+        Path into = findTarget(queue, staged, running, mods);
         Files.createDirectories(replaced);
         if (running == null) {
             move(staged, into, moves);
@@ -472,9 +477,13 @@ public final class JarSwapper {
                         Files.createDirectories(out);
                         setAside(jar, out.resolve(file), new ArrayList<>());
                         print(file + " left the mods folder for " + out);
-                    } else if (Files.exists(jar) && !Files.exists(mods.resolve(file + DISABLED))) {
-                        Files.move(jar, mods.resolve(file + DISABLED));
-                        print(file + " is off: it has the off mark now");
+                    } else if (Files.exists(jar)) {
+                        String name = stripDisabled(jar.getFileName());
+                        Path other = mods.resolve(name.equals(file) ? file + DISABLED : name);
+                        if (!Files.exists(other)) {
+                            Files.move(jar, other);
+                            print(file + " is " + other.getFileName() + " now, as the player left the mod");
+                        }
                     }
                     queue.dropInUse(file);
                 } catch (IOException e) {
