@@ -22,7 +22,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.CodeSource;
 import java.security.ProtectionDomain;
-import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiFunction;
@@ -49,8 +48,6 @@ final class LoadTimeBridge implements ClassFileTransformer {
         void accept(String name, byte[] bytes, @Nullable ClassLoader loader, @Nullable ClassLoader inGame);
     }
 
-    private static final ThreadLocal<Set<String>> MIXING = ThreadLocal.withInitial(HashSet::new);
-
     LoadTimeBridge(Predicate<String> differs, BiFunction<String, byte[], byte @Nullable []> mix,
             BiFunction<String, byte[], byte @Nullable []> mixWithoutOff, Predicate<String> stuckForOff,
             DefinitionWatcher defined, Supplier<Set<String>> adopted, Relocations relocations) {
@@ -76,11 +73,7 @@ final class LoadTimeBridge implements ClassFileTransformer {
             LOGGER.info("[Hotwire] {} was given to the JVM with no bytes in it", className);
             return null;
         }
-        if (!MIXING.get().add(className)) {
-            LOGGER.error("[Hotwire] {} was asked for while it was being mixed", className,
-                    new IllegalStateException(className));
-            return null;
-        }
+
         long began = System.nanoTime();
         try {
             byte[] made = this.bridge(loader, className, domain, bytes);
@@ -93,7 +86,6 @@ final class LoadTimeBridge implements ClassFileTransformer {
                     + " switches added", className, e);
             return null;
         } finally {
-            MIXING.get().remove(className);
             StartTimes.add(StartTimes.LOAD_TIME_MIXER, began);
         }
     }

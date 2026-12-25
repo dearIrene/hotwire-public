@@ -61,19 +61,18 @@ public final class AccessBridge {
             int offset = reader.getItem(i);
             if (offset > 0 && reader.readByte(offset - 1) == 7) {
                 String name = reader.readUTF8(offset, buffer);
-                if (openings.classes().contains(name) || ownsMember(openings, name)) {
+                if (openings.classes().contains(name)) {
                     return true;
                 }
             } else if (offset > 0 && reader.readByte(offset - 1) == NAME_AND_TYPE) {
-                String member = "." + reader.readUTF8(offset, buffer) + reader.readUTF8(offset + 2, buffer);
-                for (String opened : openings.members()) {
-                    if (opened.endsWith(member)) {
-                        return true;
-                    }
+                String name = reader.readUTF8(offset, buffer);
+                if (openings.tails().contains(".".concat(name).concat(reader.readUTF8(offset + 2, buffer)))) {
+                    return true;
                 }
             }
         }
-        return false;
+
+        return mentionsAny(classBytes, openings.classes());
     }
 
     private static boolean ownsMember(WidenerUses.Openings openings, String owner) {
@@ -187,7 +186,7 @@ public final class AccessBridge {
 
     public static byte[] rewrite(byte[] classBytes, WidenerUses.Openings openings) {
         if (!names(classBytes, openings)) {
-            return eraseCallSites(classBytes, openings);
+            return classBytes;
         }
         ClassNode node = ClassNodes.read(classBytes, 0);
         if (openings.classes().contains(node.name) || !DuckBridge.raiseForInvokeDynamic(node)) {
