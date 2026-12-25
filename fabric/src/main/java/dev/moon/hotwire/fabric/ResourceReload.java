@@ -8,6 +8,7 @@ import dev.moon.hotwire.engine.ModSoundFiles;
 import dev.moon.hotwire.fabric.add.WorldReopen;
 import dev.moon.hotwire.fabric.registration.ContentRemovals;
 import dev.moon.hotwire.fabric.registration.GameHold;
+import dev.moon.hotwire.fabric.registration.LiveConnections;
 import dev.moon.hotwire.fabric.registration.ModelReloadCheck;
 import dev.moon.hotwire.fabric.registration.ReloadedLists;
 import dev.moon.hotwire.fabric.screen.HoldFrame;
@@ -587,12 +588,12 @@ public final class ResourceReload {
 
     static void awaitWhilePaused(Minecraft game, BooleanSupplier done) {
         long deadline = System.nanoTime() + PAUSED_WAIT.toNanos();
-        game.managedBlock(() -> {
+        LiveConnections.readDuring(() -> game.managedBlock(() -> {
             Spellings.replayRenderQueue();
             HoldFrame.drawIfDue();
             HoldFrame.freeIfDue();
             return done.getAsBoolean() || System.nanoTime() > deadline;
-        });
+        }));
     }
 
     private static @Nullable ReloadInstance runAgainWhilePaused(Minecraft game, ReloadInstance failed) {

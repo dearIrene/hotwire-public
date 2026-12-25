@@ -69,8 +69,6 @@ public final class GameHold {
     private @Nullable CountDownLatch server;
     private final boolean owner;
 
-    private volatile @Nullable Runnable reading;
-
     private final AtomicBoolean turn = new AtomicBoolean();
 
     private final boolean refuses;
@@ -426,7 +424,7 @@ public final class GameHold {
                 return hold;
             }
             LiveConnections.drain();
-            hold.reading = LiveConnections.stopReading();
+            LiveConnections.stopReading();
             MODS_OWN_NANOS.set(0);
             pausedSince = System.nanoTime();
             GameParts.getHoldWork().runNextHoldWork();
@@ -675,11 +673,7 @@ public final class GameHold {
             PAUSED_GAME_WORK.add(GameHold::unblock);
         }
         if (this.owner) {
-            Runnable read = this.reading;
-            this.reading = null;
-            if (read != null) {
-                read.run();
-            }
+            LiveConnections.readAgain();
             LiveConnections.forgetAfterHold();
             HOLDING.set(false);
             pausedSince = 0;

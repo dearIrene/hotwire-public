@@ -16,6 +16,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -142,14 +143,21 @@ public final class LiveConnections {
 
     private static final long DRAIN_WAIT_MILLIS = 500;
 
-    static Runnable stopReading() {
+    private static final Set<Channel> STOPPED = ConcurrentHashMap.newKeySet();
+    private static volatile boolean isStopped;
+
+    static void stopReading() {
+        isStopped = true;
+        stopOpen();
+    }
+
+    private static void stopOpen() {
         List<Object> roots = new ArrayList<>();
         ClientPacketListener listener = Minecraft.getInstance().getConnection();
         if (listener != null) {
             roots.add(listener.getConnection());
         }
         roots.addAll(findServerSide());
-        List<Channel> stopped = new ArrayList<>();
         for (Object connection : roots) {
             Channel channel = findChannel(connection);
             if (channel == null || !channel.isOpen() || channel.eventLoop().inEventLoop()
@@ -159,16 +167,47 @@ public final class LiveConnections {
             try {
                 channel.eventLoop().submit(() -> channel.config().setAutoRead(false))
                         .get(DRAIN_WAIT_MILLIS, TimeUnit.MILLISECONDS);
-                stopped.add(channel);
+                STOPPED.add(channel);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
             } catch (ExecutionException | TimeoutException e) {
-                stopped.add(channel);
+                STOPPED.add(channel);
                 LOGGER.info("[Hotwire] a connection's reading was not stopped for the hold: {}", e.toString());
             }
         }
-        return stopped.isEmpty() ? () -> { } : () -> stopped.forEach(channel -> channel.config().setAutoRead(true));
+    }
+
+    static void readAgain() {
+        isStopped = false;
+        startStopped();
+    }
+
+    public static void readDuring(Runnable reload) {
+        if (!isStopped) {
+            reload.run();
+            return;
+        }
+        startStopped();
+        try {
+            reload.run();
+        } finally {
+            if (isStopped) {
+                stopOpen();
+            }
+            if (!isStopped) {
+                startStopped();
+            }
+        }
+    }
+
+    private static void startStopped() {
+        List<Channel> stopped = List.copyOf(STOPPED);
+        stopped.forEach(channel -> channel.config().setAutoRead(true));
+        STOPPED.removeAll(stopped);
+        if (!stopped.isEmpty()) {
+            LOGGER.debug("[Hotwire] {} connections read again", stopped.size());
+        }
     }
 
     private static @Nullable Channel findChannel(Object connection) {
