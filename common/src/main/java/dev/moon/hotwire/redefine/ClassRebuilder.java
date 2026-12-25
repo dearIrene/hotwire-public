@@ -65,7 +65,7 @@ public final class ClassRebuilder {
     final Instrumentation instrumentation;
     private final MixinCopy copy;
     private final LoadedClassBytes loadedBytes;
-    private final ClassArrivals arrivals = new ClassArrivals(name -> this.loaded.test(name));
+    private final ClassArrivals arrivals = new ClassArrivals(name -> this.loaded.test(name), this::findClassesOf);
 
     private final Map<Class<?>, Set<String>> carrying = Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -1007,6 +1007,10 @@ public final class ClassRebuilder {
 
     public LoadedClassBytes getLoadedBytes() {
         return this.loadedBytes;
+    }
+
+    private Class<?>[] findClassesOf(ClassLoader loader) {
+        return this.instrumentation.getInitiatedClasses(loader);
     }
 
     public ClassArrivals getArrivals() {

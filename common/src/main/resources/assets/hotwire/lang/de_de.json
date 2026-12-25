@@ -567,7 +567,6 @@
   "hotwire.progress.starting": "Wird gestartet",
   "hotwire.progress.reloading": "Texturen und Sounds werden neu geladen",
   "hotwire.progress.preparing": "Wird vorbereitet",
-  "hotwire.progress.checking_world": "Welt wird geprüft",
   "hotwire.progress.working_out": "Änderungen werden berechnet",
   "hotwire.progress.changing": "Klassen werden geändert",
   "hotwire.progress.rebuilding": "Was er angefasst hat, wird neu gebaut",

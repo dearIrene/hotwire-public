@@ -5,7 +5,6 @@ import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.ImmutableSetMultimap;
 import com.google.common.collect.MapMaker;
 import dev.moon.hotwire.redefine.FieldSlots;
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -27,64 +26,46 @@ final class FixedMultimaps {
     private FixedMultimaps() {
     }
 
-    private record Plan(ImmutableMultimap<Object, Object> first, Map<String, List<Object>> values,
-            @Nullable Set<String> under) {
+    private record Plan(ImmutableMultimap<Object, Object> first, Map<String, List<Object>> values) {
     }
 
     static boolean isFixed(@Nullable Object value) {
-        return value instanceof ImmutableListMultimap<?, ?> || value instanceof ImmutableSetMultimap<?, ?>;
+        return value != null && isFixedType(value.getClass());
     }
 
-    static void removeFromField(FixedLists.Walk walk, FieldSlots.Slot field, @Nullable Object holder) {
-        Plan plan = plan(walk, field, holder, ElementLook.isLooking());
-        if (plan == null) {
-            return;
+    static boolean isFixedType(Class<?> type) {
+        return ImmutableListMultimap.class.isAssignableFrom(type) || ImmutableSetMultimap.class.isAssignableFrom(type);
+    }
+
+    static void removeFromField(ModSearch search, FieldSlots.Slot field, @Nullable Object holder) {
+        Plan plan = plan(search, field, holder);
+        if (plan != null) {
+            write(search, field, holder, plan);
         }
-        if (!ElementLook.isLooking()) {
-            write(walk, field, holder, plan);
-            return;
-        }
-        WeakReference<@Nullable Object> weak = new WeakReference<>(holder);
-        boolean isStatic = holder == null;
-        walk.getLook().hasNoted(new ElementTakes.FunctionTake(() -> {
-            Object now = weak.get();
-            Plan asked = isStatic || now != null ? plan(walk, field, now, false) : null;
-            return asked == null ? null : asked.values().keySet().iterator().next();
-        }, mod -> {
-            Object now = weak.get();
-            Plan asked = isStatic || now != null ? plan(walk, field, now, false) : null;
-            if (asked != null) {
-                write(walk, field, now, asked);
-            }
-        }, plan.under()));
     }
 
     @SuppressWarnings("unchecked")
-    private static @Nullable Plan plan(FixedLists.Walk walk, FieldSlots.Slot field, @Nullable Object holder,
-            boolean look) {
+    private static @Nullable Plan plan(ModSearch search, FieldSlots.Slot field, @Nullable Object holder) {
         if (!(CollectionParts.read(field, holder) instanceof ImmutableMultimap<?, ?> found) || !isFixed(found)) {
             return null;
         }
         Map<String, List<Object>> values = new LinkedHashMap<>();
-        @Nullable Set<String> under = Set.of();
         for (Object value : ((ImmutableMultimap<Object, Object>) found).values()) {
-            String mod = value == null ? null : walk.getOwners().findOwnerOf(value, false);
+            String mod = value == null ? null : search.getOwners().findOwnerOf(value, false);
             if (mod != null) {
-                under = look ? walk.joinUnder(under, value, mod) : under;
                 values.computeIfAbsent(mod, any -> new ArrayList<>()).add(value);
             }
         }
-        return values.isEmpty() ? null
-                : new Plan(findFirst((ImmutableMultimap<Object, Object>) found), values, under);
+        return values.isEmpty() ? null : new Plan(findFirst((ImmutableMultimap<Object, Object>) found), values);
     }
 
-    private static void write(FixedLists.Walk walk, FieldSlots.Slot field, @Nullable Object holder, Plan plan) {
+    private static void write(ModSearch search, FieldSlots.Slot field, @Nullable Object holder, Plan plan) {
         Set<Object> out = findOut(plan.first());
         plan.values().values().forEach(out::addAll);
         try {
-            walk.getWriter().write(field, holder, makeFrom(plan.first()));
-            plan.values().forEach((mod, values) -> walk.getRemovalsOf(mod).add(new Removal.InFixedMultimap(field,
-                    holder, plan.first(), values, walk.getWriter())));
+            search.getWriter().write(field, holder, makeFrom(plan.first()));
+            plan.values().forEach((mod, values) -> search.getRemovalsOf(mod).add(new Removal.InFixedMultimap(field,
+                    holder, plan.first(), values, search.getWriter())));
         } catch (IllegalAccessException e) {
             plan.values().values().forEach(values -> values.forEach(out::remove));
             LOGGER.warn("[Hotwire] {} keeps {}'s values: {}", field, plan.values().keySet(), e.toString());

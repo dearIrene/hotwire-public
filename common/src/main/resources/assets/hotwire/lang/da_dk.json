@@ -567,7 +567,6 @@
   "hotwire.progress.starting": "Starter den op",
   "hotwire.progress.reloading": "Genindlæser teksturer og lyde",
   "hotwire.progress.preparing": "Forbereder",
-  "hotwire.progress.checking_world": "Tjekker verdenen",
   "hotwire.progress.working_out": "Regner ændringerne ud",
   "hotwire.progress.changing": "Ændrer klasserne",
   "hotwire.progress.rebuilding": "Genopbygger det, den rørte",

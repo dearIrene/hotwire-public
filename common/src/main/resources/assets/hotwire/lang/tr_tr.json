@@ -567,7 +567,6 @@
   "hotwire.progress.starting": "Başlatılıyor",
   "hotwire.progress.reloading": "Dokular ve sesler yeniden yükleniyor",
   "hotwire.progress.preparing": "Hazırlanıyor",
-  "hotwire.progress.checking_world": "Dünya kontrol ediliyor",
   "hotwire.progress.working_out": "Değişiklikler hesaplanıyor",
   "hotwire.progress.changing": "Sınıflar değiştiriliyor",
   "hotwire.progress.rebuilding": "Dokunduğu yerler yeniden kuruluyor",

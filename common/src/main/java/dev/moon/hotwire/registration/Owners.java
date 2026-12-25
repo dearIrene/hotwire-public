@@ -8,7 +8,6 @@ import dev.moon.hotwire.jar.ModRoots;
 import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.jvm.ReleasePart;
 import dev.moon.hotwire.redefine.Tripwire;
-import dev.moon.hotwire.seam.Games;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
@@ -25,9 +24,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Function;
+import java.util.function.ToIntFunction;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModDependency;
@@ -55,8 +53,9 @@ public final class Owners {
 
         private volatile int learned = -1;
 
-        private volatile LoadedClasses.@Nullable Kind scanned;
         private volatile Fields.@Nullable FieldCache fields;
+
+        private volatile int facts;
     }
 
     private static final class Jars {
@@ -67,8 +66,6 @@ public final class Owners {
         private final Map<Path, String> nestedOf = new HashMap<>();
 
         private final AtomicInteger learned = new AtomicInteger();
-
-        private final Map<String, Integer> cameAt = new ConcurrentHashMap<>();
 
         private final Set<Path> notRenamed = Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -143,6 +140,7 @@ public final class Owners {
             into.nested = jar == null ? null : this.nestedOf.get(jar);
             into.shipper = jar == null ? null : this.shipperOf.get(jar);
             into.mod = game ? null : mod;
+            into.facts = 0;
             into.learned = before;
         }
 
@@ -152,9 +150,6 @@ public final class Owners {
         }
 
         synchronized void learn(Path jar, String modId) {
-            if (!this.byJar.containsValue(modId) && !this.nestedOf.containsValue(modId)) {
-                this.cameAt.putIfAbsent(modId, this.learned.get() + 1);
-            }
             for (Path key : JarPaths.findKeysOf(jar)) {
                 this.byJar.put(key, modId);
             }
@@ -233,40 +228,19 @@ public final class Owners {
         return cache;
     }
 
-    static LoadedClasses.Kind findScanned(Class<?> type, Function<Class<?>, LoadedClasses.Kind> note) {
+    static int findFacts(Class<?> type, ToIntFunction<Class<?>> find) {
         Kind kind = of(type);
-        LoadedClasses.Kind noted = kind.scanned;
-        if (noted == null) {
-            noted = note.apply(type);
-            kind.scanned = noted;
+        int known = kind.facts;
+        if (known == 0) {
+            known = find.applyAsInt(type);
+            kind.facts = known;
         }
-        return noted;
+        return known;
     }
-
-    public static long findVersion() {
-        long sizes = Games.getNow().findRegistrySizes();
-        Grown last = grown;
-        return last != null && last.to() == sizes ? last.version() : sizes;
-    }
-
-    public static void keepVersion(long version) {
-        grown = new Grown(Games.getNow().findRegistrySizes(), version);
-    }
-
-    private record Grown(long to, long version) {
-    }
-
-    private static volatile @Nullable Grown grown;
 
     static int countLearned() {
         Jars current = jars;
         return current == null ? 0 : current.learned.get();
-    }
-
-    static boolean cameAfter(String mod, int learned) {
-        Jars current = jars;
-        Integer at = current == null ? null : current.cameAt.get(mod);
-        return at != null && at > learned;
     }
 
     public static boolean isGameOwn(Class<?> type) {

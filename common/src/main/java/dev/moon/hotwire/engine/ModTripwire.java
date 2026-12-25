@@ -122,7 +122,7 @@ public final class ModTripwire {
 
     public synchronized int arm(Collection<String> ids) throws RebuildException {
         ids.forEach(Tripwire::watchIfNew);
-        return this.wire(ids, Set.of(), false, type -> true);
+        return this.wire(ids, this.tripwireOwners::findOwned, Set.of(), false, type -> true);
     }
 
     public void armEarly(Collection<String> ids, Set<String> rebuilt) {
@@ -137,7 +137,7 @@ public final class ModTripwire {
                 try {
                     List<String> off = findToArm(ids, id -> true, this.ons, onsAt);
                     if (!off.isEmpty()) {
-                        this.wire(off, rebuilt, true, type -> true);
+                        this.wire(off, this.tripwireOwners::findOwned, rebuilt, true, type -> true);
                     }
                 } catch (RebuildException | RuntimeException e) {
                     LOGGER.warn("[Hotwire] {} could not be wired ahead of its off: {}", ids, e.toString());
@@ -148,9 +148,10 @@ public final class ModTripwire {
         });
     }
 
-    public synchronized void wireCoroutines(Collection<String> ids) {
+    public synchronized void wireCoroutines(Collection<String> ids, Function<String, List<Class<?>>> classesOf) {
         try {
-            this.wire(ids, Set.of(), false, DueCoroutines::isBodyClass);
+            this.wire(ids, wired -> this.tripwireOwners.findIn(wired, classesOf), Set.of(), false,
+                    DueCoroutines::isBodyClass);
         } catch (RebuildException | RuntimeException e) {
             LOGGER.warn("[Hotwire] the coroutines of {} could not be wired ahead of their off: {}", ids, e.toString());
         }
@@ -455,11 +456,11 @@ public final class ModTripwire {
 
     @SuppressWarnings("ReferenceEquality")
 
-    private int wire(Collection<String> asked, Set<String> rebuilt, boolean ride, Predicate<Class<?>> only)
-            throws RebuildException {
+    private int wire(Collection<String> asked, Function<Collection<String>, Map<Class<?>, String>> owners,
+            Set<String> rebuilt, boolean ride, Predicate<Class<?>> only) throws RebuildException {
         List<String> ids = asked.stream().filter(ModPolicy::isSwitchable).toList();
         Map<Class<?>, String> owned = new LinkedHashMap<>();
-        this.tripwireOwners.findOwned(ids).forEach((type, mod) -> {
+        owners.apply(ids).forEach((type, mod) -> {
             if (rebuilt.contains(Type.getInternalName(type))) {
                 return;
             }

@@ -567,7 +567,6 @@
   "hotwire.progress.starting": "正在启动",
   "hotwire.progress.reloading": "正在重新加载材质和声音",
   "hotwire.progress.preparing": "准备中",
-  "hotwire.progress.checking_world": "正在检查世界",
   "hotwire.progress.working_out": "正在计算改动",
   "hotwire.progress.changing": "正在修改类",
   "hotwire.progress.rebuilding": "正在重建它改动过的部分",

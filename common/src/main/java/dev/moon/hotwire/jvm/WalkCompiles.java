@@ -14,12 +14,14 @@ import org.slf4j.LoggerFactory;
 public final class WalkCompiles {
     private static final Logger LOGGER = LoggerFactory.getLogger(WalkCompiles.class);
     private static final List<String> WALK = List.of("registration/CollectionReferences",
-            "registration/CollectionNotes", "registration/ElementOwners", "registration/ElementTakes",
-            "registration/ClosedTypes", "registration/Fields", "registration/FieldReferences",
-            "registration/Wrappers", "registration/FastutilArrays", "registration/LoadedCheckAnswers",
-            "registration/TakeCandidates", "registration/CandidateReach", "registration/TakeReach",
-            "registration/MergedMembers", "registration/LookRoots", "registration/ReflectedOwners",
-            "registration/Lambdas", "registration/HandedSearch", "redefine/ClassFacts", "redefine/FieldSlots");
+            "registration/ElementOwners", "registration/ElementTakes", "registration/Fields",
+            "registration/FieldReferences", "registration/Wrappers", "registration/FastutilArrays",
+            "registration/LoadedCheckAnswers", "registration/MergedMembers", "registration/LookRoots",
+            "registration/ReflectedOwners", "registration/Lambdas", "registration/HandedSearch",
+            "redefine/ClassFacts", "redefine/FieldSlots",
+            "redefine/FieldFacts", "registration/ModSearch", "registration/SearchRows", "registration/RowFacts",
+            "registration/ContainerArrays", "registration/CollectionParts", "registration/Marks",
+            "registration/ClassIndex", "registration/ValueOwners", "registration/FixedLists");
 
     private WalkCompiles() {
     }
@@ -38,13 +40,13 @@ public final class WalkCompiles {
                     Object said = ManagementFactory.getPlatformMBeanServer().invoke(
                             new ObjectName("com.sun.management:type=DiagnosticCommand"), "compilerDirectivesAdd",
                             new Object[] {new String[] {file.toString()}}, new String[] {String[].class.getName()});
-                    LOGGER.info("[Hotwire] the look's walk is left to the quick compiler: {}",
+                    LOGGER.info("[Hotwire] an off's search is left to the quick compiler: {}",
                             String.valueOf(said).trim());
                 } finally {
                     Files.deleteIfExists(file);
                 }
             } catch (IOException | JMException | RuntimeException e) {
-                LOGGER.info("[Hotwire] the look's walk keeps the JVM's own compiling: {}", e.toString());
+                LOGGER.info("[Hotwire] an off's search keeps the JVM's own compiling: {}", e.toString());
             }
         });
     }

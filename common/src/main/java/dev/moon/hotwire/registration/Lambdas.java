@@ -3,6 +3,7 @@ package dev.moon.hotwire.registration;
 import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.Linker;
 import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Method;
@@ -62,13 +63,14 @@ public final class Lambdas {
         }
         String target = member[1];
 
+        String hostName = Type.getInternalName(host);
+        if (!patched.test(hostName) && HandlerGuards.getPresentMixins(hostName).isEmpty()) {
+            return MergedMembers.findMergedModByName(target);
+        }
+
         MergedMembers.Marks marks = MergedMembers.findMarks(host);
         if (marks != null) {
             return marks.findMergedMod(target, member[2]);
-        }
-
-        if (!patched.test(Type.getInternalName(host))) {
-            return null;
         }
         try {
             for (Method method : host.getDeclaredMethods()) {

@@ -7,11 +7,27 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.ForkJoinTask;
+import java.util.concurrent.ForkJoinWorkerThread;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 
 public final class Parallel {
+    private static final int WORKERS = Math.min(8, Runtime.getRuntime().availableProcessors() - 2);
+
+    private static final @Nullable ForkJoinPool OWN = WORKERS < 2 ? null : new ForkJoinPool(WORKERS, pool -> {
+        ForkJoinWorkerThread worker = ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(pool);
+        worker.setName("hotwire-work-" + worker.getPoolIndex());
+        return worker;
+    }, null, false);
+
     private Parallel() {
+    }
+
+    public static <T> T call(Supplier<T> work) {
+        ForkJoinPool pool = OWN;
+        return pool == null ? work.get() : pool.submit(work::get).join();
     }
 
     public static <T> void forEach(Collection<T> items, Consumer<T> work) {

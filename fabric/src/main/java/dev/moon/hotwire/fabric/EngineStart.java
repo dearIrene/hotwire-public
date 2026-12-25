@@ -38,6 +38,7 @@ import dev.moon.hotwire.fabric.registration.EventInvokers;
 import dev.moon.hotwire.fabric.registration.InternedKeys;
 import dev.moon.hotwire.fabric.registration.LiveConnections;
 import dev.moon.hotwire.fabric.registration.MixinPlugins;
+import dev.moon.hotwire.registration.FieldReferences;
 
 import dev.moon.hotwire.fabric.registration.NetworkHandlers;
 import dev.moon.hotwire.fabric.registration.PixelState;
@@ -82,7 +83,6 @@ import dev.moon.hotwire.redefine.SiteCache;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.redefine.TripwireSites;
 import dev.moon.hotwire.registration.AsyncLogging;
-import dev.moon.hotwire.registration.ElementLook;
 import dev.moon.hotwire.registration.FieldReferences;
 import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.GameLibraries;
@@ -326,7 +326,7 @@ final class EngineStart {
                         mixin.getProcessor()), shapes), installed, chain);
         AddSupport adds = new AddSupport(installed, applier, switcher, classes, reports, gameDir, folders, queue,
                 icons, new AddGameSide(), ids -> runner.turnOff(ids).result(),
-                ids -> runner.takeBackFailedStart(ids).result(), runner::lookAheadForAll);
+                ids -> runner.takeBackFailedStart(ids).result(), runner::readAheadForAll);
         UpdateSupport updates = new UpdateSupport(installed, applier, switcher, classes, folders, queue, reports,
                 icons, adds.getAdder(), ids -> SwitchRunner.runQuietly(() -> runner.turnOff(ids)).result(),
                 ids -> SwitchRunner.runQuietly(() -> runner.turnOn(ids)).result(),
@@ -504,7 +504,6 @@ final class EngineStart {
         return told;
     }
 
-    @SuppressWarnings("ThreadPriorityCheck")
     static HotwireEngine start(Early early) throws IOException {
         FabricLoader loader = FabricLoader.getInstance();
         Path gameDir = loader.getGameDir();
@@ -562,13 +561,12 @@ final class EngineStart {
             parts.updates().getUpdater().setLiveUpdates(settings::isLiveUpdateOn);
             laps.endLap("make the engine");
             HotwireEngine made = engine;
-            ElementLook.useMods(made::findSwitchable);
-            parts.runner().getSwitcher().prepareLookWith(() -> parts.runner().prepareLook());
+            FieldReferences.useMods(made::findSwitchable);
             SoundRestart.findChangedWith(parts.runner().getSwitcher()::findChangedBy);
             InitHookRuns.runAsAtStartWith(PixelState::runAsAtStart);
             new SwapAtClose(queue, folders, findHotwireJar()).arm();
             QuietThreads.install();
-            laps.endLap("look, swap at close, quiet threads");
+            laps.endLap("swap at close, quiet threads");
             LoadedClassBytes loadedBytes = parts.adds().getApplier().getRebuilder().getLoadedBytes();
             GameClasses classes = (GameClasses) parts.classes();
             Function<Class<?>, byte @Nullable []> running = type -> {
@@ -593,7 +591,6 @@ final class EngineStart {
             }, new FieldFacts(new ClassFacts(loadedBytes, Owners::findCodeJar, classes::isReadAsFiled,
                     () -> CacheStore.open(CacheLimit.findCacheFolder().resolve("statics"), "statics", ClassFacts.CAP)),
                     running), classes::findLoadedNamed);
-            AheadWork.runWhenAsked("statics", () -> parts.runner().preloadStatics(parts.instrumentation()));
             laps.endLap("fields");
 
             parts.runner().getSwitcher().getFiller().watchInUse(Root::isInUse);
@@ -609,10 +606,8 @@ final class EngineStart {
             AheadWork.runWhenAsked("used", settings::markUsed);
             if (Flags.AHEAD_AT_START || DevSetups.get().inSetup()) {
                 AheadWork.ask();
-            } else if (settings.countSession(SESSIONS_UNUSED) < SESSIONS_UNUSED && !Flags.NO_LOOK_EARLY) {
-                AheadWork.setLookEarly();
-                Thread.ofPlatform().name("hotwire-look-warm").daemon().priority(Thread.MIN_PRIORITY)
-                        .start(() -> parts.runner().prepareLook());
+            } else {
+                settings.countSession(SESSIONS_UNUSED);
             }
             laps.endLap("switch cache");
             forgetStartFailure(gameDir);

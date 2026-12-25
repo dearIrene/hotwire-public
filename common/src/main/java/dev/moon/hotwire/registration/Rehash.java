@@ -34,30 +34,29 @@ final class Rehash {
 
         Map<Class<?>, List<FieldSlots.Slot>> parts = new HashMap<>();
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        int rehashed = 0;
+        int[] rehashed = new int[1];
         for (Class<?> type : loaded) {
             boolean game = GAME.stream().anyMatch(type.getName()::startsWith);
             if ((!game && !changed.contains(type)) || type.isArray() || type.isHidden() || !initialized.test(type)) {
                 continue;
             }
-            for (FieldSlots.Slot field : Fields.getReferenceFields(type, true)) {
-                Object value = CollectionParts.read(field, null);
-                if (value == null || !seen.add(value)) {
-                    continue;
+            Fields.forEachStatic(type, (owner, at, value) -> {
+                if (!seen.add(value)) {
+                    return;
                 }
                 if (rehash(value, changed, parts)) {
-                    rehashed++;
+                    rehashed[0]++;
                 } else if (!(value instanceof Map<?, ?>) && !(value instanceof Collection<?>)) {
                     for (FieldSlots.Slot inner : Fields.getReferenceFields(value.getClass(), false)) {
                         Object innerValue = CollectionParts.read(inner, value);
                         if (innerValue != null && seen.add(innerValue) && rehash(innerValue, changed, parts)) {
-                            rehashed++;
+                            rehashed[0]++;
                         }
                     }
                 }
-            }
+            });
         }
-        LOGGER.info("[Hotwire] {} maps and sets of the game were put in order for the new hash of {} ({} ms)", rehashed,
+        LOGGER.info("[Hotwire] {} maps and sets of the game were put in order for the new hash of {} ({} ms)", rehashed[0],
                 changed.stream().map(Class::getName).sorted().toList(), (System.nanoTime() - began) / 1_000_000);
     }
 

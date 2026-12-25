@@ -2,14 +2,17 @@ package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.FieldTable;
+import dev.moon.hotwire.classfile.PoolStarts;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.Type;
 
 public final class FieldFacts {
     private static final ClassFacts.Codec<Read> CODEC = new ClassFacts.Codec<>() {
@@ -24,6 +27,7 @@ public final class FieldFacts {
                 out.writeShort(field.access());
                 out.writeBoolean(field.plainOnly());
             }
+            ClassFacts.NAME_SET.write(out, read.captures(), names);
         }
 
         @Override
@@ -37,11 +41,11 @@ public final class FieldFacts {
                 int access = in.readUnsignedShort();
                 fields.add(new ClassHeader.Member(name, desc, access, in.readBoolean()));
             }
-            return new Read(List.copyOf(fields), named);
+            return new Read(List.copyOf(fields), named, ClassFacts.NAME_SET.read(in, names));
         }
     };
 
-    private record Read(List<ClassHeader.Member> fields, int named) {
+    private record Read(List<ClassHeader.Member> fields, int named, Set<String> captures) {
     }
 
     private final ClassFacts facts;
@@ -52,7 +56,7 @@ public final class FieldFacts {
     public FieldFacts(ClassFacts facts, Function<Class<?>, byte @Nullable []> running) {
         this.facts = facts;
         this.running = running;
-        this.fields = facts.kind("fields 2", "the field lists", ClassFacts.Source.DEFINED,
+        this.fields = facts.kind("fields 3", "the field lists", ClassFacts.Source.DEFINED,
                 name -> name.startsWith("dev/moon/hotwire/classfile/FieldTable")
                         || name.startsWith("dev/moon/hotwire/classfile/PoolStarts")
                         || name.startsWith("dev/moon/hotwire/classfile/PlainTypes")
@@ -85,7 +89,7 @@ public final class FieldFacts {
                 return null;
             }
             List<ClassHeader.Member> fields = FieldTable.findFields(bytes);
-            return new ClassFacts.Worked<>(new Read(fields, ClassBytes.findNamed(bytes)),
+            return new ClassFacts.Worked<>(new Read(fields, ClassBytes.findNamed(bytes), readCaptures(bytes)),
                     (unarmed != null || ClassFacts.isOf(bytes, size, crc)) && !namesSession(fields));
         });
     }
@@ -118,6 +122,50 @@ public final class FieldFacts {
             return bytes == null ? null : new ClassFacts.Worked<>(Set.copyOf(FieldTable.findInstanceTypes(bytes)),
                     unarmed != null || ClassFacts.isOf(bytes, size, crc));
         });
+    }
+
+    public @Nullable Set<String> findCaptures(Class<?> type) {
+        if (this.facts.isRebuilt(type)) {
+            byte[] bytes = this.running.apply(type);
+            return bytes == null ? null : readCaptures(bytes);
+        }
+        Read read = this.read(type);
+        return read == null ? null : read.captures();
+    }
+
+    private static final int LONG = 5;
+    private static final int DOUBLE = 6;
+    private static final int INVOKE_DYNAMIC = 18;
+
+    static Set<String> readCaptures(byte[] bytes) {
+        Set<String> found = Set.of();
+        int size = PoolStarts.readShort(bytes, 8);
+        int[] starts = PoolStarts.take(bytes);
+        for (int index = 1; index < size; index++) {
+            int start = starts[index];
+            if (bytes[start] == LONG || bytes[start] == DOUBLE) {
+                index++;
+            } else if (bytes[start] == INVOKE_DYNAMIC) {
+                int named = starts[PoolStarts.readShort(bytes, start + 3)];
+                String desc = PoolStarts.readText(bytes, starts[PoolStarts.readShort(bytes, named + 3)]);
+                Type made = Type.getReturnType(desc);
+                if (!isObject(made)) {
+                    continue;
+                }
+                for (Type held : Type.getArgumentTypes(desc)) {
+                    if (isObject(held)) {
+                        found = found.isEmpty() ? new HashSet<>() : found;
+                        found.add(made.getInternalName() + ">" + held.getInternalName());
+                    }
+                }
+            }
+        }
+        PoolStarts.giveBack(starts);
+        return Set.copyOf(found);
+    }
+
+    private static boolean isObject(Type type) {
+        return type.getSort() == Type.OBJECT && !type.getInternalName().equals("java/lang/String");
     }
 
     public byte @Nullable [] findRunning(Class<?> type) {

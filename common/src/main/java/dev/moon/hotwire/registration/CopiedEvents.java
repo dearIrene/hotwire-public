@@ -53,6 +53,10 @@ public final class CopiedEvents {
         return true;
     }
 
+    static boolean isOne(Class<?> type) {
+        return SHAPED.get(type);
+    }
+
     static boolean isShaped(Class<?> type) {
         int function = 0;
         int lock = 0;

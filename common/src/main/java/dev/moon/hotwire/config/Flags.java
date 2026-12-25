@@ -27,43 +27,23 @@ public final class Flags {
 
     public static final boolean FILL_ONE_BY_ONE = Boolean.parseBoolean(System.getProperty("hotwire.fillOneByOne"));
 
-    public static final boolean NO_FINGERPRINTS = System.getProperty("hotwire.noFingerprints") != null;
-
     public static final @Nullable String LOST_HOOK = System.getProperty("hotwire.lostHook");
 
-    public static final boolean CHECK_LOOK = Boolean.parseBoolean(System.getProperty("hotwire.checkLook"));
-
-    public static final boolean SHADOW_INERT = Boolean.parseBoolean(System.getProperty("hotwire.shadowInert"));
-
     public static final boolean AHEAD_AT_START = Boolean.parseBoolean(System.getProperty("hotwire.aheadAtStart"));
-
-    public static final boolean NO_LOOK_EARLY = Boolean.parseBoolean(System.getProperty("hotwire.noLookEarly"));
 
     public static final boolean NO_ARM_AT_LOAD = Boolean.parseBoolean(System.getProperty("hotwire.noArmAtLoad"));
 
     public static final boolean LITE = Boolean.parseBoolean(System.getProperty("hotwire.lite"));
 
-    public static final boolean NO_LOOK = Boolean.parseBoolean(System.getProperty("hotwire.noLook"));
-
     public static final boolean CONTENT_LEAVES = Boolean.parseBoolean(System.getProperty("hotwire.contentLeaves"));
 
-    public static final boolean CHECK_SKIPS = System.getProperty("hotwire.checkSkips") != null;
-
-    public static final @Nullable String TRACE_ELEMENT = System.getProperty("hotwire.traceElement");
-
     public static final boolean VERIFY_LIBRARIES = Boolean.parseBoolean(System.getProperty("hotwire.verifyLibraries"));
-
-    public static final boolean VERIFY_CANDIDATES =
-            Boolean.parseBoolean(System.getProperty("hotwire.verifyCandidates"));
 
     public static final boolean VERIFY_STATICS = Boolean.parseBoolean(System.getProperty("hotwire.verifyStatics"));
 
     public static final boolean VERIFY_FACTS = Boolean.parseBoolean(System.getProperty("hotwire.verifyFacts"));
 
-    public static final boolean FIND_USERS = Boolean.parseBoolean(System.getProperty("hotwire.findUsers"));
     public static final boolean NAME_MISSES = Boolean.parseBoolean(System.getProperty("hotwire.nameMisses"));
-
-    public static final boolean REACH_COUNTS = Boolean.parseBoolean(System.getProperty("hotwire.reachCounts"));
 
     public static final boolean SHADERS_AGAIN =
             Boolean.parseBoolean(System.getProperty("hotwire.shadersAgain", "true"));

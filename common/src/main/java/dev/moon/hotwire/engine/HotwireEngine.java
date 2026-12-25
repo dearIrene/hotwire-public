@@ -18,7 +18,6 @@ import dev.moon.hotwire.modrinth.StoreModel;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.redefine.LoadedClassBytes;
 import dev.moon.hotwire.redefine.Tripwire;
-import dev.moon.hotwire.registration.ElementLook;
 import dev.moon.hotwire.report.ActionJournal;
 import dev.moon.hotwire.report.GameEnvironment;
 import dev.moon.hotwire.report.GameLog;
@@ -367,7 +366,6 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         if (parts != null) {
             parts.runner().getSwitcher().getFiller().pause(true);
         }
-        ElementLook.closeGame();
 
         Set<String> off = parts == null ? Set.of() : parts.runner().getSwitcher().getOff();
 
@@ -466,8 +464,8 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         return this.switches.switchNow(this.requireSwitching().runner(), off, ids);
     }
 
-    public String measureLooks(int times, long gapMillis) throws InterruptedException {
-        return this.requireSwitching().runner().measureLooks(Math.abs(times), gapMillis, times < 0);
+    public String measureSearches(List<String> mods, int times) {
+        return this.requireSwitching().runner().measureSearches(mods, times);
     }
 
     public ModTripwire getTripwire() {

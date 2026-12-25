@@ -32,8 +32,6 @@ final class ReflectedOwners {
 
     private volatile Map<Class<?>, String> answers = new ConcurrentHashMap<>();
 
-    private volatile Map<Class<?>, Set<String>> allAnswers = new ConcurrentHashMap<>();
-
     private static final ClassMemo<Set<String>> NAMED = new ClassMemo<>() {
         @Override
         protected Set<String> computeValue(Class<?> type) {
@@ -59,7 +57,6 @@ final class ReflectedOwners {
     void useNames(Map<String, String> names) {
         this.modOfName = Map.copyOf(names);
         this.answers = new ConcurrentHashMap<>();
-        this.allAnswers = new ConcurrentHashMap<>();
     }
 
     @Nullable String findOwnerOf(Class<?> type) {
@@ -73,29 +70,6 @@ final class ReflectedOwners {
             answer = known.computeIfAbsent(type, this::findAfresh);
         }
         return answer.isEmpty() ? null : answer;
-    }
-
-    Set<String> findAllOwnersOf(Class<?> type) {
-        if (this.modOfName.isEmpty() || type.isArray() || type.isPrimitive()) {
-            return Set.of();
-        }
-        Map<Class<?>, Set<String>> known = this.allAnswers;
-        Set<String> answer = known.get(type);
-        return answer != null ? answer : known.computeIfAbsent(type, this::findAllAfresh);
-    }
-
-    private Set<String> findAllAfresh(Class<?> type) {
-        if (!Wrappers.isOfAnotherMod(type) || !this.namesAnyInUse(type)) {
-            return Set.of();
-        }
-        Set<String> mods = new HashSet<>();
-        for (String name : NAMED.get(type)) {
-            String mod = this.modOfName.get(name);
-            if (mod != null) {
-                mods.add(mod);
-            }
-        }
-        return Set.copyOf(mods);
     }
 
     private String findAfresh(Class<?> type) {

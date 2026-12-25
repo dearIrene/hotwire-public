@@ -16,7 +16,6 @@ import dev.moon.hotwire.redefine.Linker;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.ReplacedStatics;
 import dev.moon.hotwire.redefine.StopPoint;
-import dev.moon.hotwire.registration.ElementLook;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.Lang;
@@ -229,7 +228,6 @@ public final class SwitchApplier {
     }
 
     Runnable holdGame() {
-        ElementLook.giveWay();
         return this.redefinitionHold.get();
     }
 
@@ -238,7 +236,6 @@ public final class SwitchApplier {
         if (this.redefinitionHold != OWN_HOLD) {
             return this.holdGame();
         }
-        ElementLook.giveWay();
         Runnable release = Games.getNow().holdOrRefuse();
         if (release == null) {
             throw new RebuildException(Lang.get("hotwire.switch.game_busy")).asGameBusy();

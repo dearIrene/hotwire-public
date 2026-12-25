@@ -567,7 +567,6 @@
   "hotwire.progress.starting": "La avvio",
   "hotwire.progress.reloading": "Ricarico texture e suoni",
   "hotwire.progress.preparing": "Preparo",
-  "hotwire.progress.checking_world": "Controllo il mondo",
   "hotwire.progress.working_out": "Calcolo le modifiche",
   "hotwire.progress.changing": "Modifico le classi",
   "hotwire.progress.rebuilding": "Ricostruisco quello che ha toccato",

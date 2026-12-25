@@ -567,7 +567,6 @@
   "hotwire.progress.starting": "Käynnistetään sitä",
   "hotwire.progress.reloading": "Ladataan tekstuurit ja äänet uudelleen",
   "hotwire.progress.preparing": "Valmistellaan",
-  "hotwire.progress.checking_world": "Tarkistetaan maailmaa",
   "hotwire.progress.working_out": "Lasketaan muutoksia",
   "hotwire.progress.changing": "Muutetaan luokkia",
   "hotwire.progress.rebuilding": "Rakennetaan uudelleen se, mihin se koski",

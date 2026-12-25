@@ -22,6 +22,10 @@ public final class LazyList<E> extends AbstractList<E> {
         return this.made;
     }
 
+    public synchronized boolean isMade() {
+        return this.maker == null;
+    }
+
     @Override
     public E get(int index) {
         return make().get(index);

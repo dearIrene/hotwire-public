@@ -14,9 +14,7 @@ import dev.moon.hotwire.redefine.SaveHooks;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.registration.AsyncLogging;
 import dev.moon.hotwire.registration.CopiedEvents;
-import dev.moon.hotwire.registration.ElementLook;
 import dev.moon.hotwire.registration.FieldReferences;
-import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.registration.GeneratedWrappers;
 import dev.moon.hotwire.registration.ImageReaders;
@@ -42,7 +40,6 @@ import dev.moon.hotwire.switching.SwitchTimes;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notice;
 import dev.moon.hotwire.ui.notices.Notices;
-import java.lang.instrument.Instrumentation;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryPoolMXBean;
 import java.lang.management.MemoryType;
@@ -52,7 +49,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -80,7 +76,6 @@ public final class SwitchRunner {
     private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
 
     private final AtomicInteger worldsOpened = new AtomicInteger();
-    private int worldsForgotten;
     private final ModSwitcher switcher;
 
     private final ReentrantLock switching = new ReentrantLock();
@@ -109,19 +104,13 @@ public final class SwitchRunner {
 
     private final Map<String, Integer> searchesFor = new ConcurrentHashMap<>();
 
-    private final Set<String> lateFor = ConcurrentHashMap.newKeySet();
-
-    private final Set<String> takeDue = ConcurrentHashMap.newKeySet();
-
     private final Map<String, List<String>> calledDuring = new ConcurrentHashMap<>();
 
     private final Map<String, String> searched = new ConcurrentHashMap<>();
 
     @SuppressWarnings("ThreadPriorityCheck")
-    private final ExecutorService looking = Executors.newSingleThreadExecutor(
-            Thread.ofPlatform().name("hotwire-look").daemon().priority(Thread.MIN_PRIORITY).factory());
-
-    private final AtomicBoolean preloading = new AtomicBoolean();
+    private final ExecutorService aside = Executors.newSingleThreadExecutor(
+            Thread.ofPlatform().name("hotwire-aside").daemon().priority(Thread.MIN_PRIORITY).factory());
 
     public SwitchRunner(ModSwitcher switcher, OffChecker offChecker, GameReports reports, ModTripwire tripwire,
             FieldReferences fieldReferences, AsyncLogging logging, GeneratedWrappers wrappers, SwitchUnits units,
@@ -140,8 +129,6 @@ public final class SwitchRunner {
         this.lastOut = this.listLastOut();
         this.backIn = this.listBackIn();
 
-        ElementLook.watchSwitches(switcher::isBusy);
-
         Pace.watch(() -> !switcher.isBusy() && Games.getNow().getWorld() != null
                 && !Games.getNow().isHotwireShown());
 
@@ -149,13 +136,12 @@ public final class SwitchRunner {
             Games.getNow().runOnGameAndWait(() -> { });
             this.reloads.awaitIdle();
         });
+        switcher.searchBeforeHoldWith(order -> fieldReferences.searchAhead(order, switcher::isOn));
         switcher.readAheadWith(order -> {
-            fieldReferences.readAhead(order, switcher::isOn);
+            fieldReferences.readAhead(order);
             tripwire.readAhead(order);
             wrappers.readAhead(order);
             units.readModelsAhead(order);
-
-            ElementLook.findAhead(fieldReferences, order, switcher::isOn);
         });
     }
 
@@ -184,7 +170,10 @@ public final class SwitchRunner {
     }
 
     public Map<String, String> findEntityHolders(Collection<String> mods) {
-        return this.units.findEntityHolders(mods, this.fieldReferences::hasReached);
+        Map<String, String> held = this.units.findEntityHolders(mods, any -> false);
+
+        return held.isEmpty() ? held : this.units.findEntityHolders(mods,
+                this.fieldReferences.findReached(mods, this.switcher::isOn));
     }
 
     private record Step(Consumer<List<String>> work, @Nullable String mark) {
@@ -255,7 +244,6 @@ public final class SwitchRunner {
 
                 step(this.units::putBackPlugins),
                 step(this.fieldReferences::putBackElements),
-                step(this.fieldReferences::takeRevealedBy),
                 step(this.units::putBackTasks),
                 step(order -> this.units.putBackTakes(order, this.switcher::isOn)),
                 step(this.units::putBackGlfwCallbacks),
@@ -280,43 +268,30 @@ public final class SwitchRunner {
 
     public void onWorldOpened() {
         this.worldsOpened.incrementAndGet();
-        this.looking.execute(this::forgetClosedWorld);
     }
 
     public int getWorldsOpened() {
         return this.worldsOpened.get();
     }
 
-    private void forgetClosedWorld() {
-        int opened = this.worldsOpened.get();
-        if (opened != this.worldsForgotten && !this.switcher.isBusy()) {
-            this.worldsForgotten = opened;
-            this.fieldReferences.forgetClosedWorld();
-        }
-    }
-
-    public String measureLooks(int times, long gapMillis, boolean first) throws InterruptedException {
-        List<String> took = new ArrayList<>();
-        List<Long> running = new ArrayList<>();
-        List<Long> made = new ArrayList<>();
+    public String measureSearches(List<String> mods, int times) {
         com.sun.management.ThreadMXBean counts = THREADS instanceof com.sun.management.ThreadMXBean own ? own : null;
-        for (int at = 0; at < times; at++) {
-            long began = System.nanoTime();
-            long ran = THREADS.getCurrentThreadCpuTime();
+        List<String> rounds = new ArrayList<>();
+        for (int round = 0; round < times; round++) {
+            List<String> took = new ArrayList<>();
             long allocated = counts == null ? 0 : counts.getCurrentThreadAllocatedBytes();
-            if (first) {
-                ElementLook.forgetWorldLooked();
+            for (String mod : mods) {
+                long began = System.nanoTime();
+                long ran = THREADS.getCurrentThreadCpuTime();
+                this.fieldReferences.searchAhead(List.of(mod), this.switcher::isOn);
+                this.fieldReferences.forgetSearch();
+                took.add((System.nanoTime() - began) / 1_000_000 + "/"
+                        + (THREADS.getCurrentThreadCpuTime() - ran) / 1_000_000);
             }
-            ElementLook.findAheadWhole(this.fieldReferences, List.of(), this.switcher::isOn);
-            long cpu = (THREADS.getCurrentThreadCpuTime() - ran) / 1_000_000;
-            long megabytes = counts == null ? -1 : (counts.getCurrentThreadAllocatedBytes() - allocated) >> 20;
-            running.add(cpu);
-            made.add(megabytes);
-            took.add((System.nanoTime() - began) / 1_000_000 + "/" + cpu + " ms " + megabytes + " MB");
-            Thread.sleep(gapMillis);
+            long made = counts == null ? 0 : counts.getCurrentThreadAllocatedBytes() - allocated;
+            rounds.add(took + " " + made / 1_048_576 + " MB");
         }
-        return took + ", median " + running.stream().sorted().toList().get(times / 2) + " ms running, "
-                + made.stream().sorted().toList().get(times / 2) + " MB allocated";
+        return rounds.toString();
     }
 
     public void takeStillCalled(String mod, List<String> first) {
@@ -324,7 +299,7 @@ public final class SwitchRunner {
             return;
         }
         BooleanSupplier stale = () -> this.switcher.isBusy() || this.switcher.isOn(mod);
-        this.looking.execute(() -> {
+        this.aside.execute(() -> {
             if (this.switcher.isOn(mod)) {
                 return;
             }
@@ -362,50 +337,6 @@ public final class SwitchRunner {
         return this.searched.getOrDefault(mod, "none");
     }
 
-    private void takeLate() {
-        List<String> stillOff = this.lateFor.stream().filter(id -> !this.switcher.isOn(id)).toList();
-        this.lateFor.retainAll(stillOff);
-        this.takeDue.retainAll(stillOff);
-        if (stillOff.isEmpty() || this.switcher.isBusy()) {
-            return;
-        }
-        try {
-            IdentityHashMap<Object, Integer> before = this.fieldReferences.countNotedTakesOf(stillOff);
-            long start = System.nanoTime();
-            if (!ElementLook.findAheadWhole(this.fieldReferences, stillOff, this.switcher::isOn)) {
-                return;
-            }
-            int added = 0;
-            for (Map.Entry<Object, Integer> noted : this.fieldReferences.countNotedTakesOf(stillOff).entrySet()) {
-                Integer had = before.get(noted.getKey());
-                added += had == null ? noted.getValue() : Math.max(0, noted.getValue() - had);
-            }
-            LOGGER.info("[Hotwire] the look after the off of {} took {} ms and noted {} takes the notes lacked at"
-                    + " it", stillOff, (System.nanoTime() - start) / 1_000_000, added);
-
-            boolean due = added > 0 || stillOff.stream().anyMatch(this.takeDue::contains);
-            boolean taken = !due;
-            if (due && this.switching.tryLock()) {
-                try {
-                    if (!this.switcher.isBusy()) {
-                        this.fieldReferences.takeOutElementsAgain(stillOff, this.switcher::isOn);
-                        taken = true;
-                    }
-                } finally {
-                    this.switching.unlock();
-                }
-            }
-            if (taken) {
-                this.lateFor.removeAll(stillOff);
-                this.takeDue.removeAll(stillOff);
-            } else {
-                this.takeDue.addAll(stillOff);
-            }
-        } catch (RuntimeException | LinkageError e) {
-            LOGGER.warn("[Hotwire] what the look came to late of {} could not be taken out", stillOff, e);
-        }
-    }
-
     public void prepareAhead(List<String> ids, boolean off) {
         AheadWork.ask();
         if (off) {
@@ -418,26 +349,16 @@ public final class SwitchRunner {
         this.switcher.prepareAhead(ids, off);
     }
 
-    public void preloadStatics(Instrumentation instrumentation) {
-        if (this.preloading.compareAndSet(false, true)) {
-            Fields.preloadStatics(instrumentation, () -> this.preloading.set(false));
-        }
-    }
-
-    public void lookAheadForAll() {
-        this.looking.execute(() -> Pace.run(() -> {
-            this.forgetClosedWorld();
+    public void readAheadForAll() {
+        this.aside.execute(() -> Pace.run(() -> {
             if (this.switcher.isBusy()) {
                 return;
             }
             if (isHeapNearlyFull()) {
-                LOGGER.info("[Hotwire] no look ahead: the game's memory is nearly full, and a switch reads what it"
-                        + " needs when it is asked");
+                LOGGER.info("[Hotwire] nothing is read ahead: the game's memory is nearly full, and a switch reads what"
+                        + " it needs when it is asked");
                 return;
             }
-            ThreadCost look = new ThreadCost();
-            ElementLook.findAheadForAll(this.fieldReferences, this.switcher::isOn);
-            LOGGER.info("[Hotwire] the look ahead for every mod took {}", look);
             ThreadCost pools = new ThreadCost();
             int read = this.fieldReferences.readPoolsAhead();
             LOGGER.info("[Hotwire] what {} loaded classes name was read ahead in {}", read, pools);
@@ -456,12 +377,6 @@ public final class SwitchRunner {
             }
         }
         return left > Runtime.getRuntime().maxMemory() / 10 * 9;
-    }
-
-    public void prepareLook() {
-        ThreadCost warm = new ThreadCost();
-        ElementLook.prepareAhead(this.fieldReferences, this.switcher::isOn);
-        LOGGER.info("[Hotwire] the look's warm-up took {}", warm);
     }
 
     public void setAfterOff(Consumer<ModSwitcher.Result> afterOff) {
@@ -559,9 +474,6 @@ public final class SwitchRunner {
             this.switcher.hideProgress();
             this.switcher.setBusy(false);
             this.switching.unlock();
-            if (!this.lateFor.isEmpty()) {
-                this.looking.execute(this::takeLate);
-            }
             for (String mod : List.copyOf(this.calledDuring.keySet())) {
                 List<String> first = this.calledDuring.remove(mod);
                 if (first != null) {
@@ -653,7 +565,7 @@ public final class SwitchRunner {
         }
 
         if (!wired.isEmpty()) {
-            this.tripwire.wireCoroutines(wired);
+            this.tripwire.wireCoroutines(wired, this.fieldReferences::getLoadedOf);
         }
 
         boolean closing = CloseGuard.isBegun();
@@ -687,11 +599,6 @@ public final class SwitchRunner {
         }
         if (!plan.isRefused()) {
             this.switcher.showBegun(plan, Lang.get("hotwire.progress.preparing"));
-
-            if (!ElementLook.lookForOff(this.fieldReferences, wired, this.switcher::isOn)) {
-                this.lateFor.addAll(wired);
-            }
-            SwitchTimes.mark("look: notes");
         }
 
         ModSwitcher.Result result;
@@ -718,7 +625,8 @@ public final class SwitchRunner {
         } finally {
             Tripwire.pause(false);
             Tripwire.endOff(wired);
-            ElementLook.endOff();
+            this.fieldReferences.forgetSearch();
+            SwitchTimes.mark("search forgotten");
         }
         if (!(result instanceof ModSwitcher.Result.Done)) {
             List<String> order = out.get();
@@ -742,7 +650,6 @@ public final class SwitchRunner {
                     this.units.restoreContent(stayed);
                 }
             }
-            ElementLook.checkAfterOff(this.fieldReferences, done.plan().order(), this.switcher::isOn);
         }
         try {
             return this.checkAndReport(result);
@@ -866,8 +773,6 @@ public final class SwitchRunner {
             this.reloads.awaitIdle();
         }
         SwitchTimes.mark("off's reload ended");
-        ElementLook.giveWay();
-        SwitchTimes.mark("look gave way");
         Tripwire.pause(true);
         Tripwire.noteComingOn(ids);
         try {
@@ -1026,6 +931,7 @@ public final class SwitchRunner {
         } catch (RebuildException e) {
             LOGGER.warn("[Hotwire] {} could not be put back as they were before the off", order, e);
         }
+        this.fieldReferences.takeLeftIn(order);
     }
 
     CheckedResult checkAndReport(ModSwitcher.Result result) {

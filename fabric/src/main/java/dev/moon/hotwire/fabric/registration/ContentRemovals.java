@@ -98,6 +98,10 @@ public final class ContentRemovals {
         return outObjects.containsKey(key) || (key instanceof Identifier id && outIds.contains(id));
     }
 
+    public static synchronized boolean isAnyGone() {
+        return !outObjects.isEmpty() || !outIds.isEmpty();
+    }
+
     public static synchronized boolean isBack(String mod) {
         return back.contains(mod);
     }

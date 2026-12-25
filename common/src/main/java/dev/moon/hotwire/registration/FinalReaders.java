@@ -2,6 +2,7 @@ package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.RecordCounts;
 import dev.moon.hotwire.concurrent.Pace;
+import dev.moon.hotwire.concurrent.Parallel;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.ClassRebuilder;
@@ -84,7 +85,7 @@ final class FinalReaders {
             Class<?>[] loaded = LoadedClassList.of(instrumentation);
             Map<String, Set<String>> fields = findNamedThrough(byClass, loaded);
             ConstantPools.Asked asked = pools.ask(fields);
-            readers.addAll(LookWorkers.call(() -> Arrays.<Class<?>>stream(loaded).parallel()
+            readers.addAll(Parallel.call(() -> Arrays.<Class<?>>stream(loaded).parallel()
                     .filter(type -> isRead(type, game, instrumentation) && pools.namesField(type, asked))
                     .toList()));
         }

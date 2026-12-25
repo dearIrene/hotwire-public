@@ -2,16 +2,12 @@ package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.FieldTable;
-import dev.moon.hotwire.classfile.PlainTypes;
-import dev.moon.hotwire.concurrent.Pace;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jvm.ClassMemo;
-import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.FieldFacts;
 import dev.moon.hotwire.redefine.FieldSlots;
-import dev.moon.hotwire.report.StartTimes;
-import java.lang.instrument.Instrumentation;
+import dev.moon.hotwire.switching.HoldBudgetException;
 import java.lang.reflect.Field;
 import java.lang.reflect.InaccessibleObjectException;
 import java.lang.reflect.Modifier;
@@ -27,6 +23,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
@@ -42,16 +39,24 @@ public final class Fields {
 
     private static volatile @Nullable Set<String> notLoaded;
 
-    static void beginLook() {
+    static void beginSearch() {
         notLoaded = ConcurrentHashMap.newKeySet();
         MergedMembers.beginLook();
     }
 
-    static void endLook() {
+    @SuppressWarnings("ThreadPriorityCheck")
+    static void endSearch() {
         notLoaded = null;
         MergedMembers.endLook();
+        Thread writer = new Thread(Fields::keepFacts, "hotwire-notes");
+        writer.setDaemon(true);
+        writer.setPriority(Thread.MIN_PRIORITY);
+        writer.start();
+    }
+
+    private static void keepFacts() {
         FieldFacts facts = fieldFacts;
-        if (facts != null) {
+        if (facts != null && notLoaded == null) {
             facts.endLook();
         }
     }
@@ -66,16 +71,10 @@ public final class Fields {
         return facts == null ? -1 : facts.findNamed(type);
     }
 
-    static boolean isWhole(Class<?> owner) {
-        return findList(owner, true).complete();
-    }
     private static volatile Function<Class<?>, byte @Nullable []> bytesOf = type -> null;
 
     private static volatile Function<Class<?>, byte @Nullable []> earlyBytesOf = type -> null;
     private static volatile @Nullable FieldFacts fieldFacts;
-
-    private static final Map<String, Integer> OLD_WAY = new ConcurrentHashMap<>();
-    private static final Set<String> OLD_WAY_NAMES = ConcurrentHashMap.newKeySet();
     private static volatile Function<String, @Nullable Class<?>> typeOf = name -> null;
 
     static final class FieldCache {
@@ -86,8 +85,7 @@ public final class Fields {
         private volatile @Nullable ReferenceFieldList instances;
     }
 
-    private record ReferenceFieldList(List<FieldSlots.Slot> slots, List<FieldSlots.Slot> moving,
-            List<FieldSlots.Read> from, boolean complete) {
+    private record ReferenceFieldList(List<FieldSlots.Slot> slots, List<FieldSlots.Read> from, boolean complete) {
     }
 
     private static final ClassMemo<List<FieldSlots.Slot>> RECORD_PARTS = new ClassMemo<>() {
@@ -135,45 +133,6 @@ public final class Fields {
         return early != null ? early : bytesOf.apply(type);
     }
 
-    @SuppressWarnings("ThreadPriorityCheck")
-    public static void preloadStatics(Instrumentation instrumentation, Runnable done) {
-        Thread preloader = new Thread(() -> Pace.run(() -> {
-            StartTimes.Job job = StartTimes.begin("statics preload, own thread");
-            long began = System.nanoTime();
-            int read = 0;
-            try {
-                ClassLoader game = Fields.class.getClassLoader();
-                for (Class<?> type : LoadedClassList.of(instrumentation)) {
-                    Pace.rest();
-
-                    if ((Objects.equals(type.getClassLoader(), game) || StaticCopies.isWalked(type.getName()))
-                            && !type.isHidden() && !type.isArray() && !type.isPrimitive()
-                            && !Owners.isOfOffMod(type)) {
-                        getReferenceFields(type, true).forEach(FieldSlots.Slot::prepareHandle);
-                        read++;
-                    }
-                }
-            } finally {
-                job.end();
-                endPreload();
-                done.run();
-
-                LOGGER.info("[Hotwire] the statics preload read {} classes in {} ms", read,
-                        (System.nanoTime() - began) / 1_000_000);
-            }
-        }), "hotwire-preload-fields");
-        preloader.setDaemon(true);
-        preloader.setPriority(Thread.MIN_PRIORITY);
-        preloader.start();
-    }
-
-    static void endPreload() {
-        FieldFacts facts = fieldFacts;
-        if (facts != null && notLoaded == null) {
-            facts.endLook();
-        }
-    }
-
     public static List<FieldSlots.Slot> getDeclared(Class<?> type) {
         refresh(type);
         return readOf(type).slots();
@@ -182,7 +141,8 @@ public final class Fields {
     private static FieldSlots.Read readOf(Class<?> type) {
         FieldCache cache = Owners.findFields(type);
         FieldSlots.Read read = cache.read;
-        if (read == null && isOfHiddenLoader(type)) {
+
+        if (read == null && (type.isArray() || isOfHiddenLoader(type))) {
             read = new FieldSlots.Read(List.of(), Set.of());
             cache.read = read;
         } else if (read == null) {
@@ -215,14 +175,6 @@ public final class Fields {
         FieldSlots.Read read = cache.staticRead;
         if (read == null) {
             List<ClassHeader.Member> fields = findFields(type);
-            if (fields == null) {
-                boolean game = Objects.equals(type.getClassLoader(), Fields.class.getClassLoader());
-                String why = type.isHidden() ? "hidden" : !game ? "another loader's" : "no bytes as it runs";
-                OLD_WAY.merge(why, 1, Integer::sum);
-                if (OLD_WAY_NAMES.size() < 12) {
-                    OLD_WAY_NAMES.add(type.getName());
-                }
-            }
             read = fields == null ? readOf(type)
                     : FieldSlots.readFields(type, FieldTable.findStaticReferences(fields), fields, typeOf);
             if (Flags.VERIFY_STATICS && fields != null) {
@@ -243,17 +195,16 @@ public final class Fields {
                 Fields.class.getClassLoader()) ? null : facts.findInstanceTypes(type);
     }
 
+    static @Nullable Set<String> findCaptures(Class<?> type) {
+        FieldFacts facts = fieldFacts;
+        return facts == null || type.isHidden() || !Objects.equals(type.getClassLoader(),
+                Fields.class.getClassLoader()) ? null : facts.findCaptures(type);
+    }
+
     static byte @Nullable [] findRunningBytes(Class<?> type) {
         FieldFacts facts = fieldFacts;
         return facts == null || type.isHidden() || !Objects.equals(type.getClassLoader(),
                 Fields.class.getClassLoader()) ? null : facts.findRunning(type);
-    }
-
-    static String takeOldWay() {
-        String said = OLD_WAY.isEmpty() ? "none" : OLD_WAY + " such as " + OLD_WAY_NAMES;
-        OLD_WAY.clear();
-        OLD_WAY_NAMES.clear();
-        return said;
     }
 
     private static void verifyFields(Class<?> type, FieldSlots.Read made, boolean statics) {
@@ -347,7 +298,7 @@ public final class Fields {
         for (int depth = 0; depth < steps; depth++) {
             List<Object> next = new ArrayList<>();
             for (Object one : step) {
-                ElementLook.stopIfAsked();
+                HoldBudgetException.throwIfOver();
                 for (FieldSlots.Slot field : getReferenceFields(one.getClass(), false)) {
                     try {
                         Object value = field.get(one);
@@ -365,11 +316,16 @@ public final class Fields {
         return found;
     }
 
-    public static List<Object> findInCollectionsOf(Object holder, Predicate<Class<?>> followed) {
-        List<Object> found = new ArrayList<>();
+    public static void forEachNear(Object holder, Predicate<Class<?>> followed, Consumer<Object> each) {
         for (FieldSlots.Slot field : getReferenceFields(holder.getClass(), false)) {
             try {
                 Object value = field.get(holder);
+                if (value == null) {
+                    continue;
+                }
+                if (!value.getClass().isArray() && followed.test(value.getClass())) {
+                    each.accept(value);
+                }
                 Collection<?> items = value instanceof Map<?, ?> map ? Wrappers.readValues(map)
                         : value instanceof Collection<?> collection ? Wrappers.readItems(collection) : List.of();
 
@@ -379,21 +335,36 @@ public final class Fields {
                         break;
                     }
                     if (item != null && followed.test(item.getClass())) {
-                        found.add(item);
+                        each.accept(item);
                     }
                 }
-            } catch (IllegalAccessException | InaccessibleObjectException | SecurityException e) {
+            } catch (IllegalAccessException | RuntimeException | LinkageError e) {
             }
         }
-        return found;
     }
 
     public static List<FieldSlots.Slot> getReferenceFields(Class<?> owner, boolean statics) {
         return findList(owner, statics).slots();
     }
 
-    static List<FieldSlots.Slot> getMovingFields(Class<?> owner, boolean statics) {
-        return findList(owner, statics).moving();
+    interface StaticUse {
+        void use(Class<?> owner, int at, Object value);
+    }
+
+    static void forEachStatic(Class<?> owner, StaticUse use) {
+        int count = FieldSlots.countStatics(owner);
+        List<FieldSlots.Slot> fields = count < 0 ? getReferenceFields(owner, true) : List.of();
+        for (int at = 0; at < (count < 0 ? fields.size() : count); at++) {
+            Object value = count < 0 ? CollectionParts.read(fields.get(at), null) : FieldSlots.readStatic(owner, at);
+            if (value != null) {
+                use.use(owner, at, value);
+            }
+        }
+    }
+
+    static FieldSlots.@Nullable Slot findStatic(Class<?> owner, int at) {
+        List<FieldSlots.Slot> fields = getReferenceFields(owner, true);
+        return FieldSlots.countStatics(owner) < 0 ? fields.get(at) : FieldSlots.findStatic(fields, at);
     }
 
     private static ReferenceFieldList findList(Class<?> owner, boolean statics) {
@@ -491,17 +462,6 @@ public final class Fields {
                 }
             }
         }
-
-        List<FieldSlots.Slot> moving = new ArrayList<>();
-        for (FieldSlots.Slot field : out) {
-            if (!Modifier.isFinal(field.getModifiers()) && !field.isPlainOnly()
-                    && !PlainTypes.isPlainValue(field.getType())) {
-                moving.add(field);
-            }
-        }
-
-        List<FieldSlots.Slot> slots = List.copyOf(out);
-        return new ReferenceFieldList(slots, moving.size() == out.size() ? slots : List.copyOf(moving),
-                List.copyOf(from), complete);
+        return new ReferenceFieldList(List.copyOf(out), List.copyOf(from), complete);
     }
 }

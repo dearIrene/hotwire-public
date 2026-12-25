@@ -112,6 +112,9 @@ public final class OffModCommands {
         Predicate<String> off = this.offNow;
         List<String> removedNames = new ArrayList<>();
         for (CommandNode<?> command : List.copyOf(dispatcher.getRoot().getChildren())) {
+            if (!runsAny(command, off)) {
+                continue;
+            }
             this.takeOut(dispatcher, dispatcher.getRoot(), command, off, client, removedNames, DEPTH);
 
             Set<String> all = CommandRecorder.findModsRun(command);
@@ -161,7 +164,9 @@ public final class OffModCommands {
             }
             List<String> removedNames = new ArrayList<>();
             for (CommandNode<?> command : List.copyOf(dispatcher.getRoot().getChildren())) {
-                this.takeOut(dispatcher, dispatcher.getRoot(), command, off, client, removedNames, DEPTH);
+                if (runsAny(command, off)) {
+                    this.takeOut(dispatcher, dispatcher.getRoot(), command, off, client, removedNames, DEPTH);
+                }
             }
             if (!removedNames.isEmpty()) {
                 LOGGER.info("[Hotwire] the {} commands {} run only off mods' code and go out",
@@ -169,6 +174,10 @@ public final class OffModCommands {
                 this.resendCommands(client);
             }
         }
+    }
+
+    private static boolean runsAny(CommandNode<?> command, Predicate<String> off) {
+        return CommandRecorder.findModsBelow(command).stream().anyMatch(off);
     }
 
     @SuppressWarnings("ReferenceEquality")

@@ -21,6 +21,7 @@ public interface Game {
     int NOT_ENTERED = 64;
 
     int NETWORK = 128;
+    int SCREEN = 256;
 
     int findBitsOf(Class<?> type);
 
@@ -52,8 +53,6 @@ public interface Game {
     default IdentityHashMap<Object, String> findOutContent() {
         return new IdentityHashMap<>();
     }
-
-    long findRegistrySizes();
 
     boolean isStoppedSound(@Nullable Object sound);
 

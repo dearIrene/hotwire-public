@@ -3,6 +3,7 @@ package dev.moon.hotwire.redefine;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -107,6 +108,13 @@ public final class SetupHandlerStatics {
         }
         IdentityHashMap<Object, String> now = NOTES.found;
         return now.isEmpty() ? null : now.get(value);
+    }
+
+    public static Set<Class<?>> findClassesHanded() {
+        lookUp();
+        Set<Class<?>> types = new HashSet<>();
+        NOTES.found.keySet().forEach(value -> types.add(value.getClass()));
+        return types;
     }
 
     private void lookUpWaiting() {

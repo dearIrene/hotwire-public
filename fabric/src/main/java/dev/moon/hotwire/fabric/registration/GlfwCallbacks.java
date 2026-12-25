@@ -21,6 +21,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.Callback;
@@ -208,14 +209,20 @@ public final class GlfwCallbacks {
                 }
             }
         }
-        List<Object> below = new ArrayList<>();
-        for (Object one : objects) {
+
+        Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        objects.removeIf(one -> !seen.add(one));
+        Consumer<Object> add = one -> {
+            if (seen.add(one)) {
+                objects.add(one);
+            }
+        };
+        for (Object one : List.copyOf(objects)) {
             Collection<?> items = one instanceof Map<?, ?> map ? Wrappers.readValues(map)
                     : one instanceof Collection<?> collection ? Wrappers.readItems(collection) : List.of();
-            items.stream().limit(1000).filter(item -> item != null && own.test(item.getClass())).forEach(below::add);
-            below.addAll(Fields.findInCollectionsOf(one, own));
+            items.stream().limit(1000).filter(item -> item != null && own.test(item.getClass())).forEach(add);
+            Fields.forEachNear(one, own, add);
         }
-        objects.addAll(below);
         return objects;
     }
 

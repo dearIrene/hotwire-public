@@ -567,7 +567,6 @@
   "hotwire.progress.starting": "Startar den",
   "hotwire.progress.reloading": "Laddar om texturer och ljud",
   "hotwire.progress.preparing": "Förbereder",
-  "hotwire.progress.checking_world": "Kollar världen",
   "hotwire.progress.working_out": "Räknar ut ändringarna",
   "hotwire.progress.changing": "Ändrar klasserna",
   "hotwire.progress.rebuilding": "Bygger om det den rörde",

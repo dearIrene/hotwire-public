@@ -567,7 +567,6 @@
   "hotwire.progress.starting": "กำลังเริ่มมัน",
   "hotwire.progress.reloading": "กำลังโหลดเท็กซ์เจอร์และเสียงใหม่",
   "hotwire.progress.preparing": "กำลังเตรียม",
-  "hotwire.progress.checking_world": "กำลังเช็กโลก",
   "hotwire.progress.working_out": "กำลังคำนวณการเปลี่ยนแปลง",
   "hotwire.progress.changing": "กำลังเปลี่ยนคลาส",
   "hotwire.progress.rebuilding": "กำลังสร้างใหม่ในส่วนที่มันแตะ",

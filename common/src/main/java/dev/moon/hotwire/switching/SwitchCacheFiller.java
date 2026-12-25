@@ -44,10 +44,6 @@ public final class SwitchCacheFiller {
 
         boolean isSwitching();
 
-        boolean isLookDue();
-
-        void prepareLook();
-
         List<String> getIds();
 
         boolean isOn(String id);
@@ -106,7 +102,6 @@ public final class SwitchCacheFiller {
     private volatile int threadRun;
     private volatile boolean paused;
     private volatile boolean held;
-    private volatile boolean lookReady;
 
     private volatile @Nullable CacheKey plan;
     private volatile @Nullable CacheKey mods;
@@ -281,13 +276,6 @@ public final class SwitchCacheFiller {
             LOGGER.info("[Hotwire] the switch cache heals {} of {} steps, which a mod's change undid",
                     this.steps.size() - this.done.get(), this.steps.size());
         }
-
-        if (!this.steps.isEmpty() && this.host.isLookDue() && !this.lookReady) {
-            this.lookReady = true;
-            Thread.ofPlatform().name("hotwire-look-warm").daemon().priority(Thread.NORM_PRIORITY)
-                    .start(this.host::prepareLook);
-        }
-        long looked = System.nanoTime();
         int mixed = 0;
         List<Step> planned = this.steps;
 
@@ -330,9 +318,9 @@ public final class SwitchCacheFiller {
         long[] times = this.applier.getRebuilder().getCache().findTimes();
         long work = (this.nanos.get() - stepsBefore) / 1_000_000;
         LOGGER.info("[Hotwire] the switch cache filled {} of {} steps: {} classes in {} ms; planned {} classes, {}"
-                + " bytes before Mixin; plan {} ms, look {}, keys {}, read back {}, Mixin {}, saves {}, the rest of the"
+                + " bytes before Mixin; plan {} ms, keys {}, read back {}, Mixin {}, saves {}, the rest of the"
                 + " steps {}", this.done.get(), planned.size(), mixed, (System.nanoTime() - began) / 1_000_000,
-                this.classes, this.bytes, (planEnd - began) / 1_000_000, (looked - planEnd) / 1_000_000, times[0],
+                this.classes, this.bytes, (planEnd - began) / 1_000_000, times[0],
                 times[1], times[2], times[3], work - times[0] - times[1] - times[2] - times[3]);
     }
 

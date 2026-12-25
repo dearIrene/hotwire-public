@@ -1,6 +1,7 @@
 package dev.moon.hotwire.fabric.registration;
 
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.Linker;
 import dev.moon.hotwire.registration.Fields;
@@ -49,14 +50,18 @@ public final class ConnectionLambdas {
 
     private static final Shape LEFT = new Shape(Kind.LEFT, List.of());
 
+    private final Instrumentation instrumentation;
     private final Lambdas lambdas;
 
     private final Function<Set<String>, Set<String>> patchedBy;
     private final Function<String, @Nullable Class<?>> findLoaded;
     private final IdentityHashMap<Class<?>, Shape> shapes = new IdentityHashMap<>();
 
+    private final IdentityHashMap<Class<?>, Boolean> merged = new IdentityHashMap<>();
+
     public ConnectionLambdas(Instrumentation instrumentation, Function<Set<String>, Set<String>> patchedBy,
             Function<String, @Nullable Class<?>> findLoaded) {
+        this.instrumentation = instrumentation;
         this.lambdas = new Lambdas(instrumentation);
         this.patchedBy = patchedBy;
         this.findLoaded = findLoaded;
@@ -83,11 +88,12 @@ public final class ConnectionLambdas {
                     }
                 }
             }
-            if (!next.isEmpty() && this.patchesListener(asked)) {
+            if (!next.isEmpty() && this.patchesListener(asked) && this.hasLambdaOf(asked)) {
                 this.walk(next, mods);
             }
         } finally {
             this.shapes.clear();
+            this.merged.clear();
         }
         mods.retainAll(asked);
         return mods;
@@ -97,6 +103,20 @@ public final class ConnectionLambdas {
         for (String name : this.patchedBy.apply(asked)) {
             Class<?> loaded = this.findLoaded.apply(name);
             if (loaded != null && PacketListener.class.isAssignableFrom(loaded)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasLambdaOf(Set<String> asked) {
+        for (Class<?> type : LoadedClassList.of(this.instrumentation)) {
+            try {
+                String mod = type.isHidden() ? this.findListenerMod(type) : null;
+                if (mod != null && asked.contains(mod)) {
+                    return true;
+                }
+            } catch (RuntimeException | LinkageError e) {
                 return true;
             }
         }
@@ -143,14 +163,17 @@ public final class ConnectionLambdas {
     }
 
     private void tell(Class<?> type, Set<String> mods) {
-        Class<?> host = type.getNestHost();
-        if (PacketListener.class.isAssignableFrom(host)
-                && (Linker.findSpunBody(type) != null || hasMergedLambdas(host))) {
-            String mod = this.lambdas.findModOf(type);
-            if (mod != null && mods.add(mod)) {
-                LOGGER.info("[Hotwire] a connection's packets run through {}'s {}", mod, type.getName());
-            }
+        String mod = this.findListenerMod(type);
+        if (mod != null && mods.add(mod)) {
+            LOGGER.info("[Hotwire] a connection's packets run through {}'s {}", mod, type.getName());
         }
+    }
+
+    private @Nullable String findListenerMod(Class<?> type) {
+        Class<?> host = type.getNestHost();
+        return PacketListener.class.isAssignableFrom(host) && (Linker.findSpunBody(type) != null
+                || this.merged.computeIfAbsent(host, ConnectionLambdas::hasMergedLambdas))
+                ? this.lambdas.findModOf(type) : null;
     }
 
     private Shape shapeOf(Object one) {

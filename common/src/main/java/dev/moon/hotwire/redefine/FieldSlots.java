@@ -3,6 +3,8 @@ package dev.moon.hotwire.redefine;
 import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.FieldTable;
 import dev.moon.hotwire.jvm.JvmAccess;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.RetentionPolicy;
 import java.lang.instrument.Instrumentation;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.LambdaMetafactory;
@@ -52,17 +54,10 @@ public final class FieldSlots {
         }
 
         private static @Nullable MethodHandle find() {
-            Instrumentation open = JvmAccess.findCurrent();
-            if (open == null) {
-                return null;
-            }
             try {
-                open.redefineModule(Object.class.getModule(), Set.of(), Map.of("jdk.internal.misc",
-                        Set.of(FieldSlots.class.getModule())), Map.of(), Set.of(), Map.of());
-                Class<?> type = Class.forName("jdk.internal.misc.Unsafe");
-                Object unsafe = type.getMethod("getUnsafe").invoke(null);
-                return MethodHandles.lookup().unreflect(type.getMethod("shouldBeInitialized", Class.class))
-                        .bindTo(unsafe);
+                Object unsafe = openUnsafe();
+                return unsafe == null ? null : MethodHandles.lookup().unreflect(
+                        unsafe.getClass().getMethod("shouldBeInitialized", Class.class)).bindTo(unsafe);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 return null;
             }
@@ -89,13 +84,130 @@ public final class FieldSlots {
 
     public static final String NOT_SET_UP = "<not set up>";
 
-    static boolean readsByPlace() {
-        return Places.GET != null;
+    private static @Nullable Object openUnsafe() throws ReflectiveOperationException {
+        Instrumentation open = JvmAccess.findCurrent();
+        if (open == null) {
+            return null;
+        }
+        open.redefineModule(Object.class.getModule(), Set.of(), Map.of("jdk.internal.misc",
+                Set.of(FieldSlots.class.getModule())), Map.of(), Set.of(), Map.of());
+        return Class.forName("jdk.internal.misc.Unsafe").getMethod("getUnsafe").invoke(null);
+    }
+
+    public static int countStatics(Class<?> owner) {
+        CountReader counts = JvmAccess.findCurrent() == null ? null : StaticsRow.COUNTS;
+        return counts == null ? -1 : counts.read(owner, StaticsRow.COUNT);
+    }
+
+    public static @Nullable Object readStatic(Class<?> owner, int at) {
+        return Objects.requireNonNull(Places.GET_VOLATILE).read(owner, StaticsRow.FIRST + at * StaticsRow.STEP);
+    }
+
+    public static @Nullable Slot findStatic(List<Slot> statics, int at) {
+        long place = StaticsRow.FIRST + at * StaticsRow.STEP;
+        for (Slot field : statics) {
+            if (field.isStatic() && field.findPlace() == place) {
+                return field;
+            }
+        }
+        return null;
+    }
+
+    private static final class StaticsRow {
+        private static final List<Class<?>> PROBED = List.of(Object.class, StaticProbe.class, Boolean.class,
+                RetentionPolicy.class, Thread.State.class, ElementType.class);
+        private static final @Nullable CountReader COUNTS;
+        private static final long COUNT;
+        private static final long FIRST;
+        private static final long STEP;
+
+        static {
+            CountReader counts = null;
+            long first = Slot.NO_PLACE;
+            long step = 0;
+            long count = Slot.NO_PLACE;
+            try {
+                Object unsafe = openUnsafe();
+                counts = Places.COUNT;
+                if (unsafe != null && counts != null) {
+                    step = (int) unsafe.getClass().getMethod("arrayIndexScale", Class.class)
+                            .invoke(unsafe, Object[].class);
+                    first = findFirst(step);
+                    count = findCount(counts, first);
+                }
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                count = Slot.NO_PLACE;
+            }
+            COUNTS = count == Slot.NO_PLACE ? null : counts;
+            COUNT = count;
+            FIRST = first;
+            STEP = step;
+            LOGGER.info("[Hotwire] statics read from their class: {}", COUNTS != null);
+        }
+
+        private StaticsRow() {
+        }
+
+        private static List<Long> findHolding(Class<?> probed) {
+            return Arrays.stream(probed.getDeclaredFields()).filter(field -> Modifier.isStatic(field.getModifiers())
+                    && !field.getType().isPrimitive()).map(Places::findStatic).sorted().toList();
+        }
+
+        private static long findFirst(long step) {
+            long first = Slot.NO_PLACE;
+            for (Class<?> probed : PROBED) {
+                for (long place : findHolding(probed)) {
+                    first = first == Slot.NO_PLACE ? place : first;
+                }
+                List<Long> places = findHolding(probed);
+                for (int at = 0; at < places.size(); at++) {
+                    if (places.get(at) != first + at * step) {
+                        return Slot.NO_PLACE;
+                    }
+                }
+            }
+            return first;
+        }
+
+        private static long findCount(CountReader counts, long first) {
+            long found = Slot.NO_PLACE;
+            for (long at = Integer.BYTES * 2; at + Integer.BYTES <= first; at += Integer.BYTES) {
+                long here = at;
+                if (PROBED.stream().allMatch(probed -> counts.read(probed, here) == findHolding(probed).size())) {
+                    if (found != Slot.NO_PLACE) {
+                        return Slot.NO_PLACE;
+                    }
+                    found = at;
+                }
+            }
+            return found;
+        }
+    }
+
+    public static boolean readsByPlace() {
+        return JvmAccess.findCurrent() != null && Places.GET != null;
+    }
+
+    public static long findPlace(Class<?> owner, String name) throws NoSuchFieldException {
+        long place = readsByPlace() ? Places.find(owner, name) : Slot.NO_PLACE;
+        if (place == Slot.NO_PLACE) {
+            throw new NoSuchFieldException(owner.getName() + "." + name);
+        }
+        return place;
+    }
+
+    public static @Nullable Object readAt(Object holder, long place) {
+        return Objects.requireNonNull(Places.GET).read(holder, place);
+    }
+
+    public static int countAt(Object holder, long place) {
+        return Objects.requireNonNull(Places.COUNT).read(holder, place);
     }
 
     private static final class Places {
         private static final @Nullable PlaceReader GET;
         private static final @Nullable PlaceReader GET_VOLATILE;
+        private static final @Nullable CountReader COUNT;
         private static final @Nullable MethodHandle FIND;
 
         private static final @Nullable MethodHandle FIND_NAMED;
@@ -109,21 +221,19 @@ public final class FieldSlots {
         static {
             PlaceReader get = null;
             PlaceReader getVolatile = null;
+            CountReader count = null;
             MethodHandle find = null;
             MethodHandle findNamed = null;
             MethodHandle findStatic = null;
             MethodHandle staticBase = null;
-
-            Instrumentation open = JvmAccess.findCurrent();
             try {
-                if (open != null) {
-                    open.redefineModule(Object.class.getModule(), Set.of(), Map.of("jdk.internal.misc",
-                            Set.of(FieldSlots.class.getModule())), Map.of(), Set.of(), Map.of());
-                    Class<?> type = Class.forName("jdk.internal.misc.Unsafe");
-                    Object unsafe = type.getMethod("getUnsafe").invoke(null);
+                Object unsafe = openUnsafe();
+                if (unsafe != null) {
+                    Class<?> type = unsafe.getClass();
                     MethodHandles.Lookup lookup = MethodHandles.lookup();
-                    get = makeReader(lookup, type, unsafe, "getReference");
-                    getVolatile = makeReader(lookup, type, unsafe, "getReferenceVolatile");
+                    get = makeReader(lookup, PlaceReader.class, unsafe, "getReference", Object.class);
+                    getVolatile = makeReader(lookup, PlaceReader.class, unsafe, "getReferenceVolatile", Object.class);
+                    count = makeReader(lookup, CountReader.class, unsafe, "getInt", int.class);
                     find = lookup.unreflect(type.getMethod("objectFieldOffset", Field.class)).bindTo(unsafe);
                     findNamed = lookup.unreflect(type.getMethod("objectFieldOffset", Class.class, String.class))
                             .bindTo(unsafe);
@@ -138,9 +248,10 @@ public final class FieldSlots {
                 findStatic = null;
                 staticBase = null;
             }
-            boolean all = get != null && getVolatile != null && find != null;
+            boolean all = get != null && getVolatile != null && count != null && find != null;
             GET = all ? get : null;
             GET_VOLATILE = all ? getVolatile : null;
+            COUNT = all ? count : null;
             FIND = all ? find : null;
             FIND_NAMED = all ? findNamed : null;
             MethodHandle placeOfStatic = all && findStatic != null && isInClass(staticBase) ? findStatic : null;
@@ -186,19 +297,6 @@ public final class FieldSlots {
         }
 
         private Places() {
-        }
-
-        @SuppressWarnings("checkstyle:IllegalCatch")
-        private static @Nullable PlaceReader makeReader(MethodHandles.Lookup lookup, Class<?> type, Object unsafe,
-                String name) {
-            MethodType read = MethodType.methodType(Object.class, Object.class, long.class);
-            try {
-                CallSite site = LambdaMetafactory.metafactory(lookup, "read", MethodType.methodType(PlaceReader.class,
-                        type), read, lookup.findVirtual(type, name, read), read);
-                return (PlaceReader) site.getTarget().invoke(unsafe);
-            } catch (Throwable e) {
-                return null;
-            }
         }
 
         @SuppressWarnings("checkstyle:IllegalCatch")
@@ -253,8 +351,25 @@ public final class FieldSlots {
         }
     }
 
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private static <T> @Nullable T makeReader(MethodHandles.Lookup lookup, Class<T> reader, Object unsafe, String name,
+            Class<?> held) {
+        MethodType read = MethodType.methodType(held, Object.class, long.class);
+        try {
+            CallSite site = LambdaMetafactory.metafactory(lookup, "read", MethodType.methodType(reader,
+                    unsafe.getClass()), read, lookup.findVirtual(unsafe.getClass(), name, read), read);
+            return reader.cast(site.getTarget().invoke(unsafe));
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
     private interface PlaceReader {
         @Nullable Object read(Object holder, long place);
+    }
+
+    private interface CountReader {
+        int read(Object holder, long place);
     }
 
     @SuppressWarnings({"unused", "FieldCanBeFinal"})

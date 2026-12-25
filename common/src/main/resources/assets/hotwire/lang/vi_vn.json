@@ -567,7 +567,6 @@
   "hotwire.progress.starting": "Đang khởi chạy nó",
   "hotwire.progress.reloading": "Đang tải lại texture và âm thanh",
   "hotwire.progress.preparing": "Đang chuẩn bị",
-  "hotwire.progress.checking_world": "Đang kiểm tra thế giới",
   "hotwire.progress.working_out": "Đang tính các thay đổi",
   "hotwire.progress.changing": "Đang thay đổi các class",
   "hotwire.progress.rebuilding": "Đang dựng lại những gì nó đụng tới",

@@ -3,10 +3,8 @@ package dev.moon.hotwire.registration;
 import com.google.common.collect.MapMaker;
 import com.google.common.collect.Sets;
 import dev.moon.hotwire.classfile.GameNames;
-import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jvm.LoadedClassList;
-import dev.moon.hotwire.jvm.ThreadCost;
-import dev.moon.hotwire.redefine.ClassArrivals;
+import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.ClassFacts;
 import dev.moon.hotwire.redefine.ClassRebuilder;
 import dev.moon.hotwire.redefine.FieldHolders;
@@ -14,6 +12,7 @@ import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.ReplacedStatics;
 import dev.moon.hotwire.redefine.SetupHandlerStatics;
+import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.redefine.WrappedReads;
 import dev.moon.hotwire.seam.Game;
 import dev.moon.hotwire.seam.Games;
@@ -21,9 +20,6 @@ import dev.moon.hotwire.switching.SwitchTimes;
 import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
-import java.lang.management.ClassLoadingMXBean;
-import java.lang.management.ManagementFactory;
-import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -33,10 +29,10 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -45,6 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
@@ -71,20 +68,11 @@ public final class FieldReferences {
 
     private final Set<Replacement> recomputedOnes = Collections.synchronizedSet(
             Collections.newSetFromMap(new IdentityHashMap<>()));
-
-    private final Map<String, Set<String>> usedBy = new ConcurrentHashMap<>();
     private final CollectionReferences elements;
 
     private final Set<Field> finalsWritten = ConcurrentHashMap.newKeySet();
 
     private final Set<Class<?>> refusedReaders = Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
-
-    private record EarlyScan(Set<String> mods, LoadedClasses scan, long loaded, long unloaded) {
-    }
-
-    private volatile @Nullable EarlyScan scanAhead;
-
-    private @Nullable IdentityHashMap<Object, String> lookedOut;
     private final AtomicBoolean refreshDue = new AtomicBoolean();
     private final LoadedCheckAnswers loadedChecks;
     private final StaticRecomputer recomputer;
@@ -93,7 +81,7 @@ public final class FieldReferences {
     final Lambdas lambdas;
     private final Function<String, Set<String>> handedTo;
     private final LookRoots roots;
-    private final ClassArrivals arrivals;
+    private final ClassIndex index;
     private boolean askedForInitializedCheck;
     private @Nullable MethodHandle initializedCheck;
     private @Nullable Object unsafe;
@@ -108,15 +96,16 @@ public final class FieldReferences {
         this.mixinTargets = mixinTargets;
         Wrappers.readTargetsWith(mixinTargets);
         this.handedTo = handedTo;
-        this.roots = new LookRoots(mixinTargets, handedTo, this::isInitialized);
+        this.roots = new LookRoots(mixinTargets);
         SetupHandlerStatics.useCheck(this::isInitialized);
         this.lambdas = new Lambdas(instrumentation);
-        this.arrivals = rebuilder.getArrivals();
+        this.index = new ClassIndex(instrumentation, rebuilder.getArrivals(), rebuilder::findLoaded,
+                type -> this.findClassesUsed(type, Type.getInternalName(type)));
+        Wrappers.readKeepersWith(this.index::getKeepers);
         this.rebuilder = rebuilder;
         this.recomputer = new StaticRecomputer(rebuilder, this.lambdas::findModOf, generatedBy);
         this.loadedChecks = new LoadedCheckAnswers(instrumentation, originalBytes, this::write);
         this.elements = new CollectionReferences(this::write);
-        this.elements.candidates.readLoadedWith(() -> LoadedClassList.of(instrumentation));
         ValueOwners.setLambdaOwners(this.lambdas::findModOf);
         ReflectedOwners.readBytesWith(originalBytes);
         FieldHolders.readBytesWith(originalBytes);
@@ -124,23 +113,35 @@ public final class FieldReferences {
 
     public void takeOut(Collection<String> mods, Predicate<String> on) {
         WrappedReads.armFor(this.rebuilder, mods);
-        LoadedClasses scan = this.findLoadedAhead(mods);
+        this.index.catchUp();
         SwitchTimes.mark("field references: classes");
-        if (Flags.FIND_USERS) {
-            this.sayUsers(mods, on, scan);
-        }
         Map<String, List<Replacement>> planned = new HashMap<>();
-        Games.getNow().runOnGameAndWait(() -> planned.putAll(this.plan(mods, on, scan)));
+        Games.getNow().runOnGameAndWait(() -> planned.putAll(this.plan(mods, on)));
         SwitchTimes.mark("field references: planned");
-        this.removeElements(mods, on, scan, planned, false);
+        this.removeElements(mods, on, planned);
         SwitchTimes.mark("field references: elements");
         List<StaticRecomputer.Recomputation> recomputations = new ArrayList<>();
-        mods.forEach(mod -> recomputations.addAll(this.recomputeStatics(mod, scan.byName(), getOthers(mods, on))));
+        mods.forEach(mod -> recomputations.addAll(this.recomputeStatics(mod, getOthers(mods, on))));
         this.followRecomputedStatics(recomputations, mods, getOthers(mods, on));
         SwitchTimes.mark("field references: statics");
-        this.loadedChecks.match(mods, true, this.lambdas.open(), getOthers(mods, on), this.arrivals.peek());
+        this.matchChecks(mods, true, getOthers(mods, on));
         SwitchTimes.mark("field references: loaded checks");
         this.refreshFinalReaders(mods);
+    }
+
+    public static void useMods(Supplier<List<String>> mods) {
+        LookRoots.useMods(mods);
+    }
+
+    public List<Class<?>> getLoadedOf(String mod) {
+        return this.index.getLoadedOf(mod);
+    }
+
+    private void matchChecks(Collection<String> mods, boolean off, Predicate<Class<?>> others) {
+        ConstantPools pools = this.lambdas.open();
+        this.index.catchUp();
+        this.loadedChecks.readFor(mods, pools, this.index::takeNew);
+        this.loadedChecks.match(mods, off, pools, others);
     }
 
     public int readPoolsAhead() {
@@ -161,12 +162,11 @@ public final class FieldReferences {
                 leaving);
     }
 
-    private List<StaticRecomputer.Recomputation> recomputeStatics(String mod, Map<String, Class<?>> loaded,
-            Predicate<Class<?>> others) {
+    private List<StaticRecomputer.Recomputation> recomputeStatics(String mod, Predicate<Class<?>> others) {
         List<Replacement> made = new ArrayList<>();
         StaticRecomputer.Writer writer = this::write;
         List<StaticRecomputer.Recomputation> recomputed = this.recomputer.recompute(mod, this.mixinTargets.apply(mod),
-                loaded, others, writer);
+                this.index::find, others, writer);
         recomputed.forEach(one -> made.add(new Replacement(one.field(), one.holder(), one.old(), one.made())));
         made.stream().filter(one -> one.holder() == null).forEach(this.recomputedOnes::add);
         if (!made.isEmpty()) {
@@ -181,6 +181,7 @@ public final class FieldReferences {
     }
 
     public void putBackElements(Collection<String> mods) {
+        this.broughtBack = this.elements.findOut(mods);
         Runnable hold = Games.getNow().hold();
         try {
             this.elements.putBack(mods);
@@ -193,14 +194,29 @@ public final class FieldReferences {
         return CollectionReferences.findTakenOutOfComingOn();
     }
 
-    public void takeRevealedBy(Collection<String> mods) {
-        this.elements.takeRevealed(mods);
+    public void takeLeftIn(Collection<String> back) {
+        List<Object> holders = this.broughtBack;
+        this.broughtBack = List.of();
+        List<String> stillOff = Tripwire.findWatched().stream().filter(mod -> !back.contains(mod)).toList();
+        if (stillOff.isEmpty()) {
+            return;
+        }
+        ModSearch.Types types = this.findTypes(stillOff);
+        this.useNamesOf(stillOff);
+        List<Class<?>> theirs = back.stream().flatMap(mod -> this.index.getClassesOf(mod).stream()).toList();
+        Runnable hold = Games.getNow().hold();
+        try {
+            int out = this.elements.takeFromHolders(stillOff, types, holders, theirs, () -> false);
+            if (out > 0) {
+                LOGGER.info("[Hotwire] {} on again could reach {} objects of mods still off", back, out);
+            }
+        } finally {
+            hold.run();
+        }
     }
 
     public void takeOutElementsAgain(Collection<String> mods, Predicate<String> on) {
-        LoadedClasses scan = this.peekAhead(mods);
-        SwitchTimes.mark("look: classes");
-        this.removeElements(mods, on, scan, Map.of(), false);
+        this.removeElements(mods, on, Map.of());
     }
 
     public int takeStillCalled(String mod, List<String> frames, Predicate<String> on, BooleanSupplier stale) {
@@ -215,8 +231,8 @@ public final class FieldReferences {
             return 0;
         }
         List<String> mods = List.of(mod);
-        LoadedClasses scan = this.findLoaded(mods);
-        Class<?> called = scan.byName().get(calledName.replace('.', '/'));
+        this.index.catchUp();
+        Class<?> called = this.index.find(calledName.replace('.', '/'));
         if (called == null) {
             return 0;
         }
@@ -230,8 +246,7 @@ public final class FieldReferences {
         LookRoots.Roots roots;
         Runnable hold = Games.getNow().hold();
         try {
-            roots = this.roots.find(mods, on, scan, new HashSet<>(this.mixinTargets.apply(mod)), List.of(), others,
-                    false);
+            roots = this.roots.findNear(mod, this.index, others);
         } finally {
             hold.run();
         }
@@ -261,7 +276,7 @@ public final class FieldReferences {
             if (stale.getAsBoolean()) {
                 return 0;
             }
-            return this.putIn(mod, given) + this.elements.takeFromHolders(mods,
+            return this.putIn(mod, given) + this.elements.takeFromHolders(mods, this.findTypes(mods),
                     found.holders().stream().filter(one -> others.test(one.getClass())).toList(),
                     found.statics().stream().filter(notUsers).toList(), stale);
         } finally {
@@ -336,170 +351,6 @@ public final class FieldReferences {
         return fitting == 1 ? fits : null;
     }
 
-    public void finishEveryLook() {
-        this.elements.look.getNotes().finishEvery();
-    }
-
-    public IdentityHashMap<Object, Integer> countNotedTakesOf(Collection<String> mods) {
-        return this.elements.look.getNotes().countTakesOf(mods);
-    }
-
-    public String describeTakesFor(Collection<String> mods, IdentityHashMap<Object, CollectionNotes.NoteSummary> known,
-            IdentityHashMap<Object, CollectionNotes.Holder> watched) {
-        return this.elements.describeTakesFor(List.copyOf(mods), known, watched);
-    }
-
-    public IdentityHashMap<Object, CollectionNotes.Holder> findWatched() {
-        return this.elements.look.getNotes().findWatched();
-    }
-
-    public void traceReach(boolean on) {
-        this.elements.traceReach(on);
-    }
-
-    public void traceLook(boolean on) {
-        this.elements.traceLook(on);
-    }
-
-    public String takeOnlyThroughNotes() {
-        return this.elements.takeOnlyThroughNotes();
-    }
-
-    public String takeReadOnlyByOff() {
-        return this.elements.takeReadOnlyByOff();
-    }
-
-    public IdentityHashMap<Object, CollectionNotes.NoteSummary> findSummaries() {
-        return this.elements.look.getNotes().findSummaries();
-    }
-
-    public void forgetClosedWorld() {
-        this.elements.forgetClosedWorld();
-    }
-
-    public void lookForEvery(Collection<String> mods, Predicate<String> on) {
-        this.loadedChecks.beginEvery();
-        this.arrivals.listen();
-        ThreadCost checks = new ThreadCost();
-        this.loadedChecks.readForEvery(mods, this.lambdas.open());
-        String checked = checks.toString();
-        ElementLook.stopIfAsked();
-        ThreadCost used = new ThreadCost();
-        LoadedClasses scan = this.findLoaded(mods);
-        String scanned = used.toString();
-        ElementLook.stopIfAsked();
-        ThreadCost walk = new ThreadCost();
-        this.removeElements(mods, on, scan, Map.of(), true);
-        LOGGER.info("[Hotwire] the look for every mod by part: what is worked out from whether a mod is there {}; the"
-                + " classes each mod's use {}; the walk {}; {} classes not set up wait for a look", checked, scanned,
-                walk, this.notSetUp.size());
-    }
-
-    public boolean refreshEvery(Collection<String> mods, Predicate<String> on) {
-        if (this.isOutChanged()) {
-            return false;
-        }
-        List<Class<?>> arrived = this.arrivals.take();
-        if (arrived == null) {
-            return false;
-        }
-        this.loadedChecks.catchUpWith(arrived, this.lambdas.open());
-        List<Class<?>> statics = new ArrayList<>();
-        this.readStaticsLists();
-        for (WeakReference<Class<?>> one : this.movingStatics) {
-            Class<?> owner = one.get();
-            if (owner != null && isStaying(owner, on)) {
-                statics.add(owner);
-            }
-        }
-        for (WeakReference<Class<?>> one : this.unsureStatics) {
-            Class<?> owner = one.get();
-            if (owner != null && CollectionReferences.canMove(owner) && isStaying(owner, on)) {
-                statics.add(owner);
-            }
-        }
-        this.notSetUp.addAll(arrived);
-        int setUp = 0;
-        for (Iterator<Class<?>> each = this.notSetUp.iterator(); each.hasNext();) {
-            Class<?> owner = each.next();
-            if (this.isInitialized(owner)) {
-                each.remove();
-                if (isStaying(owner, on)) {
-                    statics.add(owner);
-                    setUp++;
-                }
-            }
-        }
-        LOGGER.info("[Hotwire] the look reads {} classes arrived or set up since the last, {} classes not set up wait",
-                setUp, this.notSetUp.size());
-        this.elements.takeOut(List.copyOf(mods), List.of(), statics, HandedSearch.NONE);
-        return true;
-    }
-
-    @SuppressWarnings("ReferenceEquality")
-    private boolean isOutChanged() {
-        IdentityHashMap<Object, String> out = Games.getNow().findOutContent();
-        boolean changed = out != this.lookedOut;
-        this.lookedOut = out;
-        return changed && !out.isEmpty();
-    }
-
-    private void readStaticsLists() {
-        for (CollectionNotes.StaticsMove move : this.elements.look.getNotes().takeStaticsMoves()) {
-            Class<?> owner = move.owner().get();
-            if (owner == null) {
-                continue;
-            }
-            if (!move.joined()) {
-                this.movingStatics.removeIf(one -> one.refersTo(owner));
-                this.unsureStatics.removeIf(one -> one.refersTo(owner));
-
-                this.notSetUp.add(owner);
-            } else if (!Fields.isWhole(owner)) {
-                this.unsureStatics.add(move.owner());
-            } else if (CollectionReferences.canMove(owner)) {
-                this.movingStatics.add(move.owner());
-            }
-        }
-    }
-
-    private final List<WeakReference<Class<?>>> movingStatics = new ArrayList<>();
-    private final List<WeakReference<Class<?>>> unsureStatics = new ArrayList<>();
-
-    private final Set<Class<?>> notSetUp = Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
-
-    private static boolean isStaying(Class<?> owner, Predicate<String> on) {
-        String mod = Owners.findModOf(owner);
-        return mod == null || (!mod.equals(GameNames.HOTWIRE) && (!Owners.isRecordedMod(mod)
-                || on.test(mod)));
-    }
-
-    private void sayUsers(Collection<String> mods, Predicate<String> on, LoadedClasses scan) {
-        Set<String> theirs = new HashSet<>();
-        mods.forEach(mod -> scan.classesOf().getOrDefault(mod, List.of())
-                .forEach(type -> theirs.add(Type.getInternalName(type))));
-        Map<String, Set<String>> users = new java.util.TreeMap<>();
-        scan.byName().forEach((name, type) -> {
-            String mod = Owners.findModOf(type);
-            if (mod == null || mods.contains(mod) || !on.test(mod) || mod.equals(GameNames.HOTWIRE)) {
-                return;
-            }
-            for (String used : this.findClassesUsed(type, name)) {
-                if (theirs.contains(used)) {
-                    users.computeIfAbsent(mod, any -> new java.util.TreeSet<>()).add(name + " -> " + used);
-                    return;
-                }
-            }
-        });
-        users.forEach((user, how) -> LOGGER.info("[Hotwire] users: {} stays on and its loaded classes name {}'s: {}",
-                user, mods, how));
-    }
-
-    private LoadedClasses findLoaded(Collection<String> mods) {
-        return LoadedClasses.scan(this.instrumentation, mods, (type, name) -> this.usedBy.computeIfAbsent(name,
-                any -> this.findClassesUsed(type, name)));
-    }
-
     private volatile ClassFacts.@Nullable Kind<Set<String>> usedFacts;
     private volatile @Nullable ClassFacts usedFactsOf;
 
@@ -551,74 +402,80 @@ public final class FieldReferences {
         return Set.of(names);
     }
 
-    public void readAhead(Collection<String> mods, Predicate<String> on) {
-        this.loadedChecks.readAhead(mods, this.lambdas.open(), getOthers(mods, on));
-        long[] counts = countLoads();
-        this.scanAhead = new EarlyScan(Set.copyOf(mods), this.findLoaded(mods), counts[0], counts[1]);
+    public void readAhead(Collection<String> mods) {
+        this.index.catchUp();
+        mods.forEach(this.index::getUsedBy);
+        this.loadedChecks.readFor(mods, this.lambdas.open(), this.index::takeNew);
     }
 
-    private LoadedClasses peekAhead(Collection<String> mods) {
-        EarlyScan ahead = this.scanAhead;
-        long[] counts = countLoads();
-        if (ahead != null && this.isStillWhole(ahead, mods, counts)) {
-            this.scanAhead = new EarlyScan(ahead.mods(), ahead.scan(), counts[0], counts[1]);
-            return ahead.scan();
+    public void searchAhead(Collection<String> mods, Predicate<String> on) {
+        Fields.beginSearch();
+        this.learned = true;
+        this.searched = this.search(mods, on, false);
+        SwitchTimes.mark("search: read");
+        mods.forEach(this.index::getUsedBy);
+        SwitchTimes.mark("search: classes used");
+
+        this.loadedChecks.readFor(mods, this.lambdas.open(), this.index::takeNew);
+    }
+
+    public void forgetSearch() {
+        this.searched = null;
+        if (this.learned) {
+            this.learned = false;
+            Fields.endSearch();
         }
-        EarlyScan made = new EarlyScan(Set.copyOf(mods), this.findLoaded(mods), counts[0], counts[1]);
-        this.scanAhead = made;
-        return made.scan();
     }
 
-    private LoadedClasses findLoadedAhead(Collection<String> mods) {
-        EarlyScan ahead = this.scanAhead;
-        this.scanAhead = null;
-        if (ahead != null && this.isStillWhole(ahead, mods, countLoads())) {
-            return ahead.scan();
-        }
-        return this.findLoaded(mods);
+    private List<Object> broughtBack = List.of();
+    private volatile @Nullable ModSearch searched;
+    private volatile boolean learned;
+
+    private ModSearch search(Collection<String> mods, Predicate<String> on, boolean marksEvery) {
+        this.index.catchUp();
+        this.useNamesOf(mods);
+        SwitchTimes.mark("search: classes");
+        LookRoots.Roots roots = this.roots.findFor(mods, this.index, Games.getNow().getEntities(),
+                getOthers(mods, on));
+        SwitchTimes.mark("search: roots");
+        ModSearch.Types types = this.findTypes(mods);
+        SwitchTimes.mark("search: types");
+        return this.elements.search(List.copyOf(mods), types, roots.holders(), roots.statics(), roots.handed(),
+                marksEvery);
     }
 
-    private boolean isStillWhole(EarlyScan ahead, Collection<String> mods, long[] counts) {
-        return ahead.mods().containsAll(mods) && ahead.unloaded() == counts[1] && (ahead.loaded() == counts[0]
-                || LoadedClasses.countScanned(LoadedClassList.of(this.instrumentation)) == ahead.scan().scanned());
-    }
-
-    private static long[] countLoads() {
-        ClassLoadingMXBean loading = ManagementFactory.getClassLoadingMXBean();
-        return new long[] {loading.getTotalLoadedClassCount(), loading.getUnloadedClassCount()};
-    }
-
-    private void removeElements(Collection<String> mods, Predicate<String> on, LoadedClasses scan,
-            Map<String, List<Replacement>> planned, boolean every) {
-        Map<String, Class<?>> loaded = scan.byName();
-        Map<String, List<Class<?>>> classesOf = scan.classesOf();
-        Predicate<Class<?>> others = getOthers(every ? Set.of() : mods, on);
+    private void useNamesOf(Collection<String> mods) {
         Map<String, String> modOfName = new HashMap<>();
-        mods.forEach(mod -> classesOf.getOrDefault(mod, List.of()).forEach(type -> modOfName.put(type.getName(), mod)));
+        mods.forEach(mod -> this.index.getClassesOf(mod).forEach(type -> modOfName.put(type.getName(), mod)));
         this.elements.reflected.useNames(modOfName);
+    }
 
-        if (!ElementLook.isLooking()) {
-            ElementLook.giveWay();
+    private ModSearch.Types findTypes(Collection<String> mods) {
+        this.index.catchUp();
+        Set<Class<?>> theirs = new HashSet<>();
+        for (String mod : mods) {
+            theirs.addAll(this.index.getClassesOf(mod));
+            theirs.addAll(this.index.getClassesOf(ClassIndex.NESTED + mod));
         }
+        return new ModSearch.Types(this.index::canHoldCollection, ElementTakes.findHoldersOfWrappers(theirs,
+                this.index::findHiddenIn));
+    }
 
-        boolean answered = !every && this.elements.look.isReadyFor(mods)
-                && this.elements.prepare(List.copyOf(mods));
-        SwitchTimes.mark("takes answered");
-        Set<String> targets = new HashSet<>();
-        mods.forEach(mod -> targets.addAll(this.mixinTargets.apply(mod)));
-
-        List<Object> entities = targets.stream().map(name -> loaded.get(name.replace('.', '/')))
-                .anyMatch(FieldReferences::isEntity) ? Games.getNow().getEntities() : List.of();
+    private void removeElements(Collection<String> mods, Predicate<String> on,
+            Map<String, List<Replacement>> planned) {
+        this.index.catchUp();
+        this.useNamesOf(mods);
+        ModSearch search = this.searched;
+        this.searched = null;
+        if (search == null || !search.getMods().containsAll(mods)) {
+            search = this.search(mods, on, false);
+            SwitchTimes.mark("elements found in the hold");
+        }
         Runnable hold = Games.getNow().hold();
         try {
             planned.forEach(this::putIn);
-            if (answered || this.elements.look.isReadyFor(mods)) {
-                this.elements.takeOut(List.copyOf(mods), entities, Set.of(), HandedSearch.NONE);
-                return;
-            }
-            LookRoots.Roots roots = this.roots.find(mods, on, scan, targets, entities, others, every);
-            this.notSetUp.addAll(roots.notSetUp());
-            this.elements.takeOut(List.copyOf(mods), roots.holders(), roots.statics(), roots.handed());
+            this.elements.takeFound(List.copyOf(mods), search, planned.values().stream().flatMap(List::stream)
+                    .map(Replacement::put).filter(Objects::nonNull).toList());
         } finally {
             hold.run();
         }
@@ -744,8 +601,6 @@ public final class FieldReferences {
     private void write(FieldSlots.Slot field, @Nullable Object holder, @Nullable Object value)
             throws IllegalAccessException {
         Class<?> owner = field.getDeclaringClass();
-
-        this.elements.look.getNotes().forgetFieldsOf(holder == null ? owner : holder);
         if (!Modifier.isFinal(field.getModifiers())
                 || (!field.isStatic() && !owner.isRecord() && !owner.isHidden())) {
             field.set(holder, value);
@@ -779,8 +634,8 @@ public final class FieldReferences {
         }
     }
 
-    public boolean hasReached(Object collection) {
-        return this.elements.look.getNotes().isReached(collection);
+    public Predicate<Object> findReached(Collection<String> mods, Predicate<String> on) {
+        return this.search(mods, on, true)::hasRead;
     }
 
     public boolean hasRemovedFrom(String mod) {
@@ -819,14 +674,11 @@ public final class FieldReferences {
             this.replacements.getOrDefault(mod, List.of()).forEach(this.recomputedOnes::remove);
             this.replacements.remove(mod);
         }));
-        this.loadedChecks.match(mods, false, this.lambdas.open(), getOthers(Set.of(), id -> true),
-                this.arrivals.peek());
+        this.matchChecks(mods, false, getOthers(Set.of(), id -> true));
         this.refreshFinalReaders(Set.of());
     }
 
-    private Map<String, List<Replacement>> plan(Collection<String> mods, Predicate<String> on, LoadedClasses scan) {
-        Map<String, Class<?>> loaded = scan.byName();
-        Map<String, Set<String>> named = scan.used();
+    private Map<String, List<Replacement>> plan(Collection<String> mods, Predicate<String> on) {
         Predicate<Class<?>> others = getOthers(mods, on);
         Map<String, List<Replacement>> planned = new HashMap<>();
 
@@ -852,18 +704,20 @@ public final class FieldReferences {
             }
             Set<String> targets = this.mixinTargets.apply(mod);
 
-            Set<String> owners = new HashSet<>(named.getOrDefault(mod, Set.of()));
+            Set<String> uses = this.index.getUsedBy(mod);
+            Set<String> owners = new HashSet<>(uses);
             owners.addAll(targets);
             for (String name : owners) {
-                Class<?> owner = loaded.get(name);
+                Class<?> owner = this.index.find(name);
                 if (owner != null && others.test(owner)) {
                     this.fieldGiveBacks.giveBack(owner, null, mod, mine, retained, false);
                 }
             }
 
-            scan.classesOf().forEach((other, classes) -> {
+            this.index.getGroups().forEach(other -> {
                 if (!mods.contains(other) && on.test(other) && this.handedTo.apply(other).contains(mod)) {
-                    List<Class<?>> set = classes.stream().filter(this::isInitialized).filter(others).toList();
+                    List<Class<?>> set = this.index.getClassesOf(other).stream().filter(this::isInitialized)
+                            .filter(others).toList();
                     set.forEach(owner -> this.fieldGiveBacks.giveBack(owner, null, mod, mine, retained, true));
                     LOGGER.info("[Hotwire] the statics of {} classes of {} were looked into for {}'s callbacks",
                             set.size(), other, mod);
@@ -875,7 +729,6 @@ public final class FieldReferences {
             holders.addAll(connected);
 
             Games.getNow().getCreativeTabs().forEach(holders::add);
-            Set<String> uses = named.getOrDefault(mod, Set.of());
             deep.stream().filter(one -> SuperclassNames.containsAny(one.getClass(), targets)
                     || SuperclassNames.containsAny(one.getClass(), uses)).forEach(holders::add);
             Set<Object> done = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -922,10 +775,6 @@ public final class FieldReferences {
                     .toList());
         }
         return done.size();
-    }
-
-    private static boolean isEntity(@Nullable Class<?> type) {
-        return ClassKinds.isClass(type, Game.ENTITY);
     }
 
 }

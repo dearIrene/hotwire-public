@@ -97,7 +97,6 @@ public final class ModSwitcher {
     private final Set<Set<String>> worldBound = ConcurrentHashMap.newKeySet();
 
     private final Set<Set<String>> overBudget = ConcurrentHashMap.newKeySet();
-    private volatile boolean switched;
 
     private volatile @Nullable SwitchPlan waiting;
 
@@ -107,14 +106,12 @@ public final class ModSwitcher {
 
     private volatile @Nullable Thread aheadWorker;
 
-    private volatile boolean aheadAsked;
-
     private final SwitchCacheFiller filler;
     private volatile Runnable afterStopListeners = () -> { };
 
     private volatile Consumer<List<String>> readAhead = order -> { };
 
-    private volatile Runnable lookPreparing = () -> { };
+    private volatile Consumer<List<String>> searchBeforeHold = order -> { };
     @SuppressWarnings("ThreadPriorityCheck")
     private final ExecutorService aheadThread = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().name("hotwire-ahead").daemon().priority(Thread.MIN_PRIORITY).factory());
@@ -204,16 +201,6 @@ public final class ModSwitcher {
         public boolean isSwitching() {
             return ModSwitcher.this.waiting != null || ModSwitcher.this.busy.get() > 0
                     || ModSwitcher.this.nextAhead.get() != null || ModSwitcher.this.aheadWorker != null;
-        }
-
-        @Override
-        public boolean isLookDue() {
-            return !ModSwitcher.this.switched && !ModSwitcher.this.aheadAsked;
-        }
-
-        @Override
-        public void prepareLook() {
-            ModSwitcher.this.lookPreparing.run();
         }
 
         @Override
@@ -681,7 +668,6 @@ public final class ModSwitcher {
 
     public void prepareAhead(Collection<String> asked, boolean off) {
         SwitchPlan plan = off ? this.planOff(asked) : this.planOn(asked);
-        this.aheadAsked = true;
         if (!plan.isRefused() && !plan.order().isEmpty() && this.nextAhead.getAndSet(plan) == null) {
             this.aheadThread.execute(this::workAhead);
         }
@@ -691,12 +677,12 @@ public final class ModSwitcher {
         return this.progress;
     }
 
-    public void readAheadWith(Consumer<List<String>> read) {
-        this.readAhead = read;
+    public void searchBeforeHoldWith(Consumer<List<String>> search) {
+        this.searchBeforeHold = search;
     }
 
-    public void prepareLookWith(Runnable prepare) {
-        this.lookPreparing = prepare;
+    public void readAheadWith(Consumer<List<String>> read) {
+        this.readAhead = read;
     }
 
     private void runRegistrations(Consumer<List<String>> theirs, List<String> order, boolean goingOff) {
@@ -936,7 +922,6 @@ public final class ModSwitcher {
 
     @SuppressWarnings("ThreadPriorityCheck")
     private Result runTold(SwitchPlan plan, Consumer<List<String>> theirs) {
-        this.switched = true;
         if (this.isWorldBound(plan)) {
             return this.runAlone(plan, theirs, true);
         }
@@ -1033,6 +1018,8 @@ public final class ModSwitcher {
                     new AtomicReference<>(CompletableFuture.completedFuture(null));
             Supplier<Runnable> ownHold = this.applier.getRedefinitionHold();
             Runnable beforeHold = !goingOff ? () -> { } : () -> {
+                this.searchBeforeHold.accept(plan.order());
+                SwitchTimes.mark("elements found");
                 stopped.set(true);
                 Tripwire.beginStopping(plan.order());
                 try {

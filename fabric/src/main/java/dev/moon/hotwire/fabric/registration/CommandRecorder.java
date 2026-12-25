@@ -115,8 +115,16 @@ public final class CommandRecorder {
     }
 
     public static Set<String> findModsRun(CommandNode<?> node) {
+        return findModsRun(node, DEPTH);
+    }
+
+    static Set<String> findModsBelow(CommandNode<?> node) {
+        return findModsRun(node, Integer.MAX_VALUE);
+    }
+
+    private static Set<String> findModsRun(CommandNode<?> node, int depth) {
         Set<String> mods = new LinkedHashSet<>();
-        collect(node, DEPTH, mods, Collections.newSetFromMap(new IdentityHashMap<>()));
+        collect(node, depth, mods, Collections.newSetFromMap(new IdentityHashMap<>()));
         return mods;
     }
 

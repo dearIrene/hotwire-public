@@ -1,7 +1,7 @@
 package dev.moon.hotwire.registration;
 
 import dev.moon.hotwire.classfile.GameNames;
-import dev.moon.hotwire.concurrent.Pace;
+import dev.moon.hotwire.concurrent.Parallel;
 import dev.moon.hotwire.jvm.LoadedClassList;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.ClassBytes;
@@ -10,6 +10,7 @@ import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.redefine.InitialValues;
 import dev.moon.hotwire.redefine.LoadedChecks;
 import dev.moon.hotwire.redefine.TripwireSites;
+import dev.moon.hotwire.switching.HoldBudgetException;
 import dev.moon.hotwire.switching.SwitchTimes;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -17,7 +18,6 @@ import java.io.IOException;
 import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
-import java.lang.management.ManagementFactory;
 import java.lang.reflect.Member;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -36,7 +36,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
@@ -79,40 +78,47 @@ final class LoadedCheckAnswers {
     private record FoundAsk(Class<?> type, LoadedChecks.Ask ask) {
     }
 
-    private volatile Set<String> aheadFor = Set.of();
-    private volatile @Nullable CheckSites ahead;
-
-    private volatile long aheadLoads = -1;
-
     private volatile Set<String> everyFor = Set.of();
     private volatile @Nullable CheckSites every;
 
     private Set<Class<?>> everyRead = Set.of();
 
-    private volatile boolean caughtUp;
+    private boolean caughtUp;
 
-    void beginEvery() {
-        this.caughtUp = false;
+    private Set<String> everyListing = Set.of();
+    private final Object scanning = new Object();
+
+    private void readAll(Collection<String> mods, ConstantPools pools) {
+        Set<Class<?>> read = ConcurrentHashMap.newKeySet();
+        Set<String> listing = new HashSet<>();
+        CheckSites found = this.find(mods, pools, LoadedClassList.of(this.instrumentation), read::add, listing);
+        this.every = found;
+        this.everyListing = listing;
+        this.everyFor = Set.copyOf(mods);
+        this.everyRead = read;
+        listFields(found.lookers());
+        this.readGuards(found.lookers());
     }
 
-    void readForEvery(Collection<String> mods, @Nullable ConstantPools pools) {
+    void readFor(Collection<String> mods, @Nullable ConstantPools pools,
+            Supplier<@Nullable List<Class<?>>> came) {
         if (pools == null || mods.isEmpty()) {
             return;
         }
-        CheckSites all = this.every;
-        if (all != null && this.everyFor.containsAll(mods)) {
-            this.catchUp(all, pools);
+
+        synchronized (this.scanning) {
+            List<Class<?>> since = came.get();
+            List<Class<?>> arrived = this.caughtUp ? since : null;
+            this.caughtUp = false;
+            CheckSites all = this.every;
+            if (all == null || !this.everyFor.containsAll(mods)) {
+                this.readAll(LookRoots.findEvery(mods), pools);
+            } else {
+                this.catchUp(all, pools, arrived == null ? LoadedClassList.of(this.instrumentation)
+                        : arrived.toArray(Class<?>[]::new));
+            }
             this.caughtUp = true;
-            return;
         }
-        Set<Class<?>> read = ConcurrentHashMap.newKeySet();
-        CheckSites found = this.find(mods, pools, read::add);
-        this.every = found;
-        this.everyFor = Set.copyOf(mods);
-        this.everyRead = read;
-        this.caughtUp = true;
-        listFields(found.lookers());
-        this.readGuards(found.lookers());
     }
 
     private static void listFields(List<Class<?>> lookers) {
@@ -121,9 +127,6 @@ final class LoadedCheckAnswers {
 
     private void readGuards(List<Class<?>> lookers) {
         for (Class<?> type : lookers) {
-            if (ElementLook.isLooking() && ElementLook.isStopAsked()) {
-                return;
-            }
             String own = Owners.findModOf(type);
             for (FieldSlots.Slot field : Fields.getReferenceFields(type, true)) {
                 Object value = null;
@@ -151,41 +154,10 @@ final class LoadedCheckAnswers {
         return found;
     }
 
-    void readAhead(Collection<String> mods, @Nullable ConstantPools pools, Predicate<Class<?>> others) {
-        if (pools != null && !mods.isEmpty()) {
-            long loads = countLoads();
-            CheckSites found = this.find(mods, pools, others);
-            this.readGuards(found.lookers());
-            this.ahead = found;
-            this.aheadFor = Set.copyOf(mods);
-            this.aheadLoads = loads;
-        }
-    }
-
-    private static long countLoads() {
-        return ManagementFactory.getClassLoadingMXBean().getTotalLoadedClassCount();
-    }
-
-    void match(Collection<String> mods, boolean off, @Nullable ConstantPools pools, Predicate<Class<?>> others,
-            @Nullable List<Class<?>> arrived) {
-        if (pools == null || mods.isEmpty()) {
+    void match(Collection<String> mods, boolean off, @Nullable ConstantPools pools, Predicate<Class<?>> others) {
+        CheckSites found = this.every;
+        if (pools == null || mods.isEmpty() || found == null) {
             return;
-        }
-        CheckSites read = this.ahead;
-        this.ahead = null;
-        CheckSites all = this.every;
-        CheckSites found;
-        if (read != null && this.aheadFor.equals(Set.copyOf(mods)) && this.aheadLoads == countLoads()) {
-            found = read;
-        } else if (all != null && this.everyFor.containsAll(mods)) {
-            if (arrived != null && this.caughtUp) {
-                found = this.catchUp(all, pools, arrived.toArray(Class<?>[]::new));
-            } else {
-                found = this.catchUp(all, pools);
-                this.caughtUp = true;
-            }
-        } else {
-            found = this.find(mods, pools, others);
         }
         SwitchTimes.mark("loaded checks: found");
         List<String> changed = new ArrayList<>();
@@ -214,27 +186,16 @@ final class LoadedCheckAnswers {
         }
     }
 
-    void catchUpWith(List<Class<?>> arrived, @Nullable ConstantPools pools) {
-        CheckSites all = this.every;
-        if (pools != null && all != null && !arrived.isEmpty()) {
-            boolean was = this.caughtUp;
-            this.caughtUp = false;
-            this.catchUp(all, pools, arrived.toArray(Class<?>[]::new));
-            this.caughtUp = was;
+    private void catchUp(CheckSites all, ConstantPools pools, Class<?>[] among) {
+        if (among.length == 0) {
+            return;
         }
-    }
-
-    private CheckSites catchUp(CheckSites all, ConstantPools pools) {
-        return this.catchUp(all, pools, LoadedClassList.of(this.instrumentation));
-    }
-
-    private CheckSites catchUp(CheckSites all, ConstantPools pools, Class<?>[] among) {
         Set<Class<?>> read = this.everyRead;
         Set<Class<?>> loadedSince = ConcurrentHashMap.newKeySet();
         CheckSites more = this.find(this.everyFor, pools, among,
-                type -> !read.contains(type) && loadedSince.add(type));
+                type -> !read.contains(type) && loadedSince.add(type), this.everyListing);
         if (loadedSince.isEmpty()) {
-            return all;
+            return;
         }
         read.addAll(loadedSince);
         Map<String, List<FoundAsk>> asks = new HashMap<>(all.asks());
@@ -245,11 +206,9 @@ final class LoadedCheckAnswers {
         }));
         List<Class<?>> lookers = new ArrayList<>(all.lookers());
         lookers.addAll(more.lookers());
-        CheckSites merged = new CheckSites(asks, lookers);
-        this.every = merged;
+        this.every = new CheckSites(asks, lookers);
         listFields(more.lookers());
         this.readGuards(more.lookers());
-        return merged;
     }
 
     private record PoolNames(Class<?> type, int bits) {
@@ -365,23 +324,13 @@ final class LoadedCheckAnswers {
         return kind;
     }
 
-    private CheckSites find(Collection<String> mods, ConstantPools pools, Predicate<Class<?>> others) {
-        return this.find(mods, pools, LoadedClassList.of(this.instrumentation), others);
-    }
-
     private CheckSites find(Collection<String> mods, ConstantPools pools, Class<?>[] among,
-            Predicate<Class<?>> others) {
+            Predicate<Class<?>> others, Set<String> listing) {
         this.sizes = pools;
         ClassLoader game = LoadedCheckAnswers.class.getClassLoader();
 
-        Stream<Class<?>> loaded = Arrays.stream(among);
-
-        boolean looking = ElementLook.isLooking();
-        Supplier<List<PoolNames>> reading = () -> (looking ? loaded : loaded.parallel())
-                .peek(type -> {
-                    ElementLook.stopIfAsked();
-                    Pace.rest();
-                })
+        List<PoolNames> read = Parallel.call(() -> Arrays.stream(among).parallel()
+                .peek(type -> HoldBudgetException.throwIfOver())
                 .filter(type -> Objects.equals(type.getClassLoader(), game) && !type.isHidden() && !type.isArray()
                         && others.test(type))
 
@@ -389,9 +338,7 @@ final class LoadedCheckAnswers {
                         || !GameNames.HOTWIRE.equals(Owners.findModOf(type)))
                 .map(type -> this.readPoolNames(type, pools))
                 .filter(named -> named.bits() != 0)
-                .toList();
-        List<PoolNames> read = looking ? reading.get() : LookWorkers.call(reading);
-        Set<String> listing = new HashSet<>();
+                .toList());
         for (PoolNames one : read) {
             String mod = one.listsMods() ? Owners.findModOf(one.type()) : null;
             if (mod != null) {
@@ -404,8 +351,7 @@ final class LoadedCheckAnswers {
         Map<String, List<FoundAsk>> asks = new HashMap<>();
         Set<String> wanted = Set.copyOf(mods);
         for (PoolNames named : candidates) {
-            ElementLook.stopIfAsked();
-            Pace.rest();
+            HoldBudgetException.throwIfOver();
             if (!named.asks() && !named.looks() && !named.listAsks()) {
                 continue;
             }

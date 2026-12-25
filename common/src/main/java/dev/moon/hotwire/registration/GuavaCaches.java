@@ -26,7 +26,11 @@ public final class GuavaCaches {
     }
 
     public static boolean isCache(Object container) {
-        String name = container.getClass().getName();
+        return isCacheType(container.getClass());
+    }
+
+    static boolean isCacheType(Class<?> type) {
+        String name = type.getName();
         return name.endsWith(CACHE) || name.contains(CACHE + "$");
     }
 

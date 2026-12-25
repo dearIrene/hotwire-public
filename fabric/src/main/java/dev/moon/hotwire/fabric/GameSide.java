@@ -102,6 +102,9 @@ public final class GameSide implements Game {
                 || type == EntityDataSerializers.class) {
             bits |= NETWORK;
         }
+        if (Screen.class.isAssignableFrom(type)) {
+            bits |= SCREEN;
+        }
         return bits;
     }
 
@@ -157,11 +160,6 @@ public final class GameSide implements Game {
     @Override
     public IdentityHashMap<Object, String> findOutContent() {
         return ContentRemovals.findOut();
-    }
-
-    @Override
-    public long findRegistrySizes() {
-        return RegisteredContent.findSizes();
     }
 
     @Override

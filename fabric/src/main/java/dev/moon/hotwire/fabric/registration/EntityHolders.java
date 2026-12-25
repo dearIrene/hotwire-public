@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.registration;
 
+import dev.moon.hotwire.classfile.PlainTypes;
 import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.registration.CollectionParts;
 import dev.moon.hotwire.registration.MergedMembers;
@@ -37,15 +38,22 @@ public final class EntityHolders {
     private static final ClassMemo<List<Slot>> FIELDS = new ClassMemo<>() {
         @Override
         protected List<Slot> computeValue(Class<?> type) {
+            if (type.getName().startsWith("java.")) {
+                return List.of();
+            }
             List<Slot> out = new ArrayList<>();
-            for (Class<?> at = type; at != null && !at.getName().startsWith("java."); at = at.getSuperclass()) {
-                for (Field field : at.getDeclaredFields()) {
-                    if (!Modifier.isStatic(field.getModifiers()) && !field.getType().isPrimitive()
-                            && field.trySetAccessible()) {
-                        String merged = MergedMembers.findMergedMod(field);
-                        out.add(new Slot(field, merged != null ? merged : Owners.findModOf(at)));
-                    }
+            for (Field field : type.getDeclaredFields()) {
+                Class<?> held = field.getType();
+
+                if (!Modifier.isStatic(field.getModifiers()) && !held.isPrimitive() && !held.isArray()
+                        && !PlainTypes.isPlainValue(held) && field.trySetAccessible()) {
+                    String merged = MergedMembers.findMergedMod(field);
+                    out.add(new Slot(field, merged != null ? merged : Owners.findModOf(type)));
                 }
+            }
+            Class<?> above = type.getSuperclass();
+            if (above != null) {
+                out.addAll(this.get(above));
             }
             return List.copyOf(out);
         }

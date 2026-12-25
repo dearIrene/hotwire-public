@@ -3,14 +3,13 @@ package dev.moon.hotwire.fabric;
 import dev.moon.hotwire.concurrent.AheadWork;
 import dev.moon.hotwire.engine.HotwireEngine;
 import dev.moon.hotwire.engine.JvmParts;
-import dev.moon.hotwire.seam.Games;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.client.Minecraft;
 
 final class InWorldWork {
-    private static final Duration LOOK_DELAY = Duration.ofSeconds(20);
+    private static final Duration READ_DELAY = Duration.ofSeconds(20);
 
     private static final Duration FILL_DELAY = Duration.ofSeconds(60);
 
@@ -23,7 +22,7 @@ final class InWorldWork {
             return;
         }
         int world = parts.runner().getWorldsOpened();
-        lookAheadSoon(parts, world);
+        readAheadSoon(parts, world);
         fillCacheSoon(engine, parts, world);
     }
 
@@ -31,24 +30,11 @@ final class InWorldWork {
         return parts.runner().getWorldsOpened() == world && Minecraft.getInstance().level != null;
     }
 
-    private static void lookAheadSoon(JvmParts parts, int world) {
-        CompletableFuture.delayedExecutor(LOOK_DELAY.toSeconds(), TimeUnit.SECONDS).execute(() -> {
-            Runnable look = () -> {
+    private static void readAheadSoon(JvmParts parts, int world) {
+        CompletableFuture.delayedExecutor(READ_DELAY.toSeconds(), TimeUnit.SECONDS).execute(() -> {
+            AheadWork.runWhenAsked("classes in a world", () -> {
                 if (isStill(parts, world)) {
-                    parts.runner().lookAheadForAll();
-                }
-            };
-            if (AheadWork.isLookEarly()) {
-                if (!Games.getNow().isPlaying()) {
-                    look.run();
-                }
-            } else {
-                AheadWork.runWhenAsked("look in a world", look);
-            }
-
-            AheadWork.runWhenAsked("statics in a world", () -> {
-                if (isStill(parts, world)) {
-                    parts.runner().preloadStatics(parts.instrumentation());
+                    parts.runner().readAheadForAll();
                 }
             });
         });

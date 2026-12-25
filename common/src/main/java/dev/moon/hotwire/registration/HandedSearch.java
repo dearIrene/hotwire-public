@@ -3,6 +3,7 @@ package dev.moon.hotwire.registration;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.engine.ModPolicy;
 import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.switching.HoldBudgetException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -63,12 +64,10 @@ record HandedSearch(Set<Object> handed, Set<String> consumers, Collection<Class<
         Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         Deque<Object> next = new ArrayDeque<>();
         for (Class<?> owner : this.roots) {
-            for (FieldSlots.Slot field : Fields.getReferenceFields(owner, true)) {
-                this.offer(CollectionParts.read(field, null), visited, next);
-            }
+            Fields.forEachStatic(owner, (any, at, value) -> this.offer(value, visited, next));
         }
         for (int left = BUDGET; !next.isEmpty() && left > 0; left--) {
-            ElementLook.stopIfAsked();
+            HoldBudgetException.throwIfOver();
             Object one = next.poll();
             if (!isContainer(one)) {
                 for (FieldSlots.Slot field : Fields.getReferenceFields(one.getClass(), false)) {

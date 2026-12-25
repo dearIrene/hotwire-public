@@ -567,7 +567,6 @@
   "hotwire.progress.starting": "Elindítás",
   "hotwire.progress.reloading": "Textúrák és hangok újratöltése",
   "hotwire.progress.preparing": "Előkészítés",
-  "hotwire.progress.checking_world": "A világ ellenőrzése",
   "hotwire.progress.working_out": "A változások kiszámítása",
   "hotwire.progress.changing": "Az osztályok módosítása",
   "hotwire.progress.rebuilding": "Amihez hozzányúlt, annak újraépítése",

@@ -12,8 +12,6 @@ import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 final class FastutilArrays {
-    static final long CHANGING = Fingerprints.UNKNOWN;
-
     private FastutilArrays() {
     }
 
@@ -78,75 +76,28 @@ final class FastutilArrays {
                 ? new Shape(Kind.ARRAY_MAP, keys, values, null, size, false) : null;
     }
 
-    private static @Nullable Shape shapeOf(Object container) {
-        Class<?> type = container.getClass();
+    private static @Nullable Shape shapeOf(Class<?> type) {
         return PlainTypes.findFastutilTypes(type.getName()) >= 0 ? SHAPES.get(type).orElse(null) : null;
     }
 
-    static boolean isRead(Object container) {
-        return shapeOf(container) != null;
+    static boolean isReadType(Class<?> type) {
+        return shapeOf(type) != null;
     }
 
-    static long print(Object container) {
-        Shape shape = shapeOf(container);
-        if (shape == null) {
-            return CHANGING;
-        }
-        try {
-            Object keys = shape.keys().get(container);
-            Object values = shape.values() == null ? null : shape.values().get(container);
-            if (!(shape.size().get(container) instanceof Integer size) || keys == null
-                    || (shape.values() != null && values == null)) {
-                return CHANGING;
-            }
-            int length = Array.getLength(keys);
-            if (values != null && Array.getLength(values) != length) {
-                return CHANGING;
-            }
-            long print = size;
-            switch (shape.kind()) {
-                case ARRAY_LIST -> {
-                    if (size > length) {
-                        return CHANGING;
-                    }
-                    for (int at = 0; at < size; at++) {
-                        print = print * 31 + hashAt(keys, at);
-                    }
-                }
-                case ARRAY_SET, ARRAY_MAP -> {
-                    if (size > length) {
-                        return CHANGING;
-                    }
-                    for (int at = 0; at < size; at++) {
-                        print += Fingerprints.mix(entryHash(keys, values, at));
-                    }
-                }
-                case HASH_MAP, HASH_SET -> {
-                    int found = 0;
+    static List<FieldSlots.Slot> findArrays(Class<?> type) {
+        Shape shape = shapeOf(type);
+        return shape == null ? List.of() : shape.values() == null ? List.of(shape.keys())
+                : List.of(shape.keys(), shape.values());
+    }
 
-                    for (int at = 0; at < length - 1; at++) {
-                        if (isTaken(keys, at)) {
-                            found++;
-                            print += Fingerprints.mix(entryHash(keys, values, at));
-                        }
-                    }
-                    if (hasNullKey(shape, container)) {
-                        found++;
-                        print += Fingerprints.mix(entryHash(keys, values, length - 1));
-                    }
-                    if (found != size) {
-                        return CHANGING;
-                    }
-                }
-            }
-            return print;
-        } catch (IllegalAccessException | RuntimeException e) {
-            return CHANGING;
-        }
+    static boolean isView(Class<?> type) {
+        String name = type.getName();
+        return PlainTypes.findFastutilTypes(name) >= 0
+                && (name.contains("s$Unmodifiable") || name.contains("s$Synchronized"));
     }
 
     static boolean forEachObject(Object container, Consumer<Object> each) {
-        Shape shape = shapeOf(container);
+        Shape shape = shapeOf(container.getClass());
         if (shape == null || shape.linked()) {
             return false;
         }
@@ -192,7 +143,17 @@ final class FastutilArrays {
     }
 
     static boolean forEachEntry(Object container, BiConsumer<@Nullable Object, @Nullable Object> each) {
-        Shape shape = shapeOf(container);
+        return forEachEntry(container, true, true, each);
+    }
+
+    static boolean forEachHeld(Object container, boolean withValues,
+            BiConsumer<@Nullable Object, @Nullable Object> each) {
+        return forEachEntry(container, false, withValues, each);
+    }
+
+    private static boolean forEachEntry(Object container, boolean numbers, boolean withValues,
+            BiConsumer<@Nullable Object, @Nullable Object> each) {
+        Shape shape = shapeOf(container.getClass());
         FieldSlots.Slot valueSlot = shape == null ? null : shape.values();
         if (shape == null || valueSlot == null || shape.linked()) {
             return false;
@@ -207,21 +168,25 @@ final class FastutilArrays {
             if (Array.getLength(values) != length) {
                 return false;
             }
+            Object given = withValues && (numbers || values instanceof Object[]) ? values : null;
+            if (given == null && !numbers && !(keys instanceof Object[])) {
+                return true;
+            }
             if (shape.kind() == Kind.ARRAY_MAP) {
                 if (size > length) {
                     return false;
                 }
                 for (int at = 0; at < size; at++) {
-                    each.accept(boxAt(keys, at), boxAt(values, at));
+                    each.accept(boxAt(keys, at), given == null ? null : boxAt(given, at));
                 }
                 return true;
             }
             if (hasNullKey(shape, container)) {
-                each.accept(boxAt(keys, length - 1), boxAt(values, length - 1));
+                each.accept(boxAt(keys, length - 1), given == null ? null : boxAt(given, length - 1));
             }
             for (int at = length - 2; at >= 0; at--) {
                 if (isTaken(keys, at)) {
-                    each.accept(boxAt(keys, at), boxAt(values, at));
+                    each.accept(boxAt(keys, at), given == null ? null : boxAt(given, at));
                 }
             }
             return true;
@@ -262,25 +227,6 @@ final class FastutilArrays {
             case double[] all -> Double.doubleToLongBits(all[at]) != 0;
             case boolean[] all -> all[at];
             default -> false;
-        };
-    }
-
-    private static long entryHash(Object keys, @Nullable Object values, int at) {
-        return values == null ? hashAt(keys, at) : hashAt(keys, at) * 31L + hashAt(values, at);
-    }
-
-    private static int hashAt(Object array, int at) {
-        return switch (array) {
-            case Object[] all -> Fingerprints.findPrint(all[at]);
-            case int[] all -> Integer.hashCode(all[at]);
-            case long[] all -> Long.hashCode(all[at]);
-            case short[] all -> Short.hashCode(all[at]);
-            case byte[] all -> Byte.hashCode(all[at]);
-            case char[] all -> Character.hashCode(all[at]);
-            case float[] all -> Float.hashCode(all[at]);
-            case double[] all -> Double.hashCode(all[at]);
-            case boolean[] all -> Boolean.hashCode(all[at]);
-            default -> 0;
         };
     }
 }

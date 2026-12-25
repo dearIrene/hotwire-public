@@ -567,7 +567,6 @@
   "hotwire.progress.starting": "起動しています",
   "hotwire.progress.reloading": "テクスチャとサウンドを再読み込み中",
   "hotwire.progress.preparing": "準備中",
-  "hotwire.progress.checking_world": "ワールドを確認中",
   "hotwire.progress.working_out": "変更内容を割り出し中",
   "hotwire.progress.changing": "クラスを変更中",
   "hotwire.progress.rebuilding": "触ったところを作り直し中",

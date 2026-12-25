@@ -72,7 +72,6 @@ public final class StaticCopies {
                 Fields.getReferenceFields(type, true).forEach(FieldSlots.Slot::prepareHandle);
             }
         }
-        Fields.endPreload();
         LOGGER.info("[Hotwire] copies: the classes' statics made readable before the hold in {} ms",
                 (System.nanoTime() - began) / 1_000_000);
     }

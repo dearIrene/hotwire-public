@@ -9,7 +9,6 @@ import dev.moon.hotwire.seam.Game;
 import dev.moon.hotwire.update.LiveNames;
 import java.lang.reflect.Member;
 import java.lang.reflect.Proxy;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -18,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
 import net.fabricmc.loader.api.ModContainer;
 import org.jspecify.annotations.Nullable;
 
@@ -35,7 +33,7 @@ final class ElementOwners {
 
     private final ModNames names;
 
-    private final Wrappers wrappers = new Wrappers();
+    private final Wrappers wrappers;
     private final ReflectedOwners reflected;
 
     private final Map<String, Set<String>> librariesOf = new ConcurrentHashMap<>();
@@ -44,7 +42,13 @@ final class ElementOwners {
 
     ElementOwners(List<String> mods, Set<Object> registered, IdentityHashMap<Object, String> out,
             ReflectedOwners reflected) {
+        this(mods, registered, out, reflected, new Marks(0));
+    }
+
+    ElementOwners(List<String> mods, Set<Object> registered, IdentityHashMap<Object, String> out,
+            ReflectedOwners reflected, Marks marks) {
         this.mods = List.copyOf(mods);
+        this.wrappers = new Wrappers(this.mods, marks);
         this.modSet = Set.copyOf(mods);
         Map<String, String> standIns = new HashMap<>();
         mods.forEach(mod -> LiveNames.findOwnIds(mod).forEach(own -> standIns.putIfAbsent(own, mod)));
@@ -195,8 +199,7 @@ final class ElementOwners {
         }
         String wrapped = null;
         if (inSmall) {
-            wrapped = this.isAskingCaptured ? this.wrappers.findNear(item, this.mods)
-                    : this.wrappers.find(item, this.mods);
+            wrapped = this.isAskingCaptured ? this.wrappers.findNear(item) : this.wrappers.find(item);
         }
         if (wrapped != null) {
             return wrapped;
@@ -246,91 +249,6 @@ final class ElementOwners {
         return owner;
     }
 
-    void addRecordedCandidates(@Nullable Object item, List<String> found) {
-        if (item == null) {
-            return;
-        }
-
-        if (ValueOwners.isLambda(item)) {
-            for (FieldSlots.Slot captured : Fields.getReferenceFields(item.getClass(), false)) {
-                Object part = CollectionParts.read(captured, item);
-                if (part != null && !ValueOwners.isLambda(part)) {
-                    this.addRecordedCandidates(part, found);
-                }
-            }
-            return;
-        }
-        String library = Owners.findModOf(item.getClass());
-        boolean nested = library == null && Owners.findShippedBy(item.getClass()) != null;
-        if (!nested && (library == null || !this.libraryOfSome.contains(library))) {
-            return;
-        }
-        for (FieldSlots.Slot field : Fields.getReferenceFields(item.getClass(), false)) {
-            Object inner = CollectionParts.read(field, item);
-            addRecorded(found, inner);
-            String named = nested ? null : this.findClaimedByName(inner);
-            if (named != null) {
-                found.add(named);
-            }
-            if (inner != null && ValueOwners.isLambda(inner)) {
-                for (FieldSlots.Slot captured : Fields.getReferenceFields(inner.getClass(), false)) {
-                    addRecorded(found, CollectionParts.read(captured, inner));
-                }
-            }
-        }
-    }
-
-    private static void addRecorded(List<String> found, @Nullable Object value) {
-        if (value == null || value instanceof CharSequence || value instanceof Number || value instanceof Boolean) {
-            return;
-        }
-
-        if (value instanceof ModContainer container) {
-            found.add(container.getMetadata().getId());
-            return;
-        }
-        Class<?> type = value instanceof Member member ? member.getDeclaringClass()
-                : value instanceof Class<?> named ? named : value.getClass();
-        String mod = Owners.findModOf(type);
-        mod = mod != null ? mod : Owners.findCodeMod(type);
-        mod = mod != null ? mod : Owners.findNestedModOf(type);
-        mod = mod != null || !type.isHidden() ? mod : ValueOwners.findLambdaOwner(type);
-        if (mod != null) {
-            found.add(mod);
-        }
-    }
-
-    static boolean isRecordOfStaying(@Nullable Object key, @Nullable Object item, Predicate<String> off) {
-        if (item == null) {
-            return false;
-        }
-        String library = Owners.findModOf(item.getClass());
-        if (library == null || !off.test(library)) {
-            return false;
-        }
-        List<@Nullable Object> parts = new ArrayList<>();
-        parts.add(key);
-        Fields.getReferenceFields(item.getClass(), false).forEach(field -> parts.add(CollectionParts.read(field, item)));
-        List<String> named = new ArrayList<>();
-        for (Object part : parts) {
-            if (part instanceof String id) {
-                named.add(id);
-            } else if (part instanceof Class<?> type) {
-                String mod = Owners.findModOf(type);
-                if (mod != null && !off.test(mod)) {
-                    return true;
-                }
-            } else {
-                addRecorded(named, part);
-            }
-        }
-        return named.stream().anyMatch(mod -> !off.test(mod) && Tripwire.getLibrariesOf(mod).contains(library));
-    }
-
-    @Nullable String findRecordOfAnother(Object item) {
-        return this.findRegisteredBy(item);
-    }
-
     private @Nullable String findClaimedByName(@Nullable Object value) {
         return value instanceof String id ? this.findClaimed(id) : null;
     }
@@ -355,6 +273,9 @@ final class ElementOwners {
         List<FieldSlots.Slot> fields = Fields.getReferenceFields(item.getClass(), false);
         for (int at = 0; at < fields.size(); at++) {
             FieldSlots.Slot field = fields.get(at);
+            if (Wrappers.isLastScreen(field)) {
+                continue;
+            }
             try {
                 Object inner = field.get(item);
                 String mod = inner == null ? null : this.findRecordedOwner(inner, nested);
@@ -370,7 +291,7 @@ final class ElementOwners {
 
                 if (mod != null && (nested
                         || (!mod.equals(library) && this.findLibrariesOf(mod).contains(library)))) {
-                    return mod;
+                    return this.wrappers.isKept(item) ? null : mod;
                 }
             } catch (IllegalAccessException | RuntimeException e) {
                 return null;
@@ -430,11 +351,6 @@ final class ElementOwners {
         return whole;
     }
 
-    @Nullable String findOwnerOfSlot(Object item) {
-        String whole = this.findWholeOwnerOfSlot(item);
-        return whole != null ? whole : this.findPartsOwnerOfSlot(item);
-    }
-
     private @Nullable String findRecordedOwner(Object value, boolean nested) {
         if (value instanceof ModContainer container) {
             String id = container.getMetadata().getId();
@@ -461,6 +377,10 @@ final class ElementOwners {
         boolean any = first instanceof Class<?> || first.getClass().isHidden();
         String ofClass = any ? null : Owners.findModOf(first.getClass());
         String ofId = any ? null : ValueOwners.findIdOwner(first);
+        if (!any && (ofClass == null || !this.modSet.contains(ofClass))
+                && (ofId == null || !this.modSet.contains(ofId))) {
+            return null;
+        }
         Set<String> wholly = Wrappers.findWhollyOfAll(item);
         if (!any) {
             wholly.retainAll(Arrays.asList(ofClass, ofId));

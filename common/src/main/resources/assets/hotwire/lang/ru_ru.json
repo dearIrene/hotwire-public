@@ -567,7 +567,6 @@
   "hotwire.progress.starting": "Запускаем",
   "hotwire.progress.reloading": "Перезагружаем текстуры и звуки",
   "hotwire.progress.preparing": "Готовимся",
-  "hotwire.progress.checking_world": "Проверяем мир",
   "hotwire.progress.working_out": "Просчитываем изменения",
   "hotwire.progress.changing": "Меняем классы",
   "hotwire.progress.rebuilding": "Пересобираем то, что он затронул",

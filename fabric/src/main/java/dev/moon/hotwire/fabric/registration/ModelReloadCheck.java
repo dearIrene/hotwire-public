@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.registration;
 
+import dev.moon.hotwire.classfile.PlainTypes;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.registration.CollectionParts;
 import dev.moon.hotwire.registration.Fields;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
@@ -34,6 +36,9 @@ public final class ModelReloadCheck {
     private static final int LOOKED_AT = 50_000;
 
     private static final int ARRAY_LOOKED_AT = 64;
+
+    private static volatile int modelsSeen = 32;
+    private static volatile int fontsSeen = 32;
     private static final Logger LOGGER = LoggerFactory.getLogger(ModelReloadCheck.class);
 
     private final Set<String> modelOwners = ConcurrentHashMap.newKeySet();
@@ -105,22 +110,22 @@ public final class ModelReloadCheck {
     }
 
     public static Set<String> findModelOwners(Collection<String> mods) {
-        Set<String> found = new HashSet<>();
         Object manager = Minecraft.getInstance().getModelManager();
-        Set<String> wanted = Set.copyOf(mods);
-        Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        seen.add(manager);
+        Walk walk = new Walk(mods, DEPTH, modelsSeen);
+        walk.seen.add(manager);
 
         for (Class<?> at = manager.getClass(); at != null && at != Object.class; at = at.getSuperclass()) {
             for (FieldSlots.Slot field : Fields.getDeclared(at)) {
                 int access = field.getModifiers();
                 if (!Modifier.isStatic(access) && !field.getType().isPrimitive()) {
-                    List<Object> path = new ArrayList<>(List.of(field));
-                    look(CollectionParts.read(field, manager), wanted, found, seen, path, 1, DEPTH);
+                    walk.path.add(field);
+                    walk.look(CollectionParts.read(field, manager), 1);
+                    walk.path.removeLast();
                 }
             }
         }
-        return found;
+        modelsSeen = walk.seen.size();
+        return walk.found;
     }
 
     public void noteModels(Collection<String> mods) {
@@ -134,10 +139,10 @@ public final class ModelReloadCheck {
     }
 
     public static Set<String> findFontOwners(Object fonts, Collection<String> mods) {
-        Set<String> found = new HashSet<>();
-        look(fonts, Set.copyOf(mods), found, Collections.newSetFromMap(new IdentityHashMap<>()),
-                new ArrayList<>(), 0, FONT_DEPTH);
-        return found;
+        Walk walk = new Walk(mods, FONT_DEPTH, fontsSeen);
+        walk.look(fonts, 0);
+        fontsSeen = walk.seen.size();
+        return walk.found;
     }
 
     public void noteFonts(Collection<String> mods) {
@@ -177,34 +182,110 @@ public final class ModelReloadCheck {
         return any;
     }
 
-    private static void look(@Nullable Object value, Set<String> mods, Set<String> found, Set<Object> seen,
-            List<Object> path, int depth, int most) {
-        if (value == null || !seen.add(value) || found.containsAll(mods)) {
-            return;
-        }
-        String owner = Owners.findModOf(value.getClass());
-        if (owner != null && mods.contains(owner)) {
-            if (found.add(owner)) {
-                LOGGER.info("[Hotwire] the game's models hold {}'s {} at {}", owner, value.getClass().getName(),
-                        describe(path));
-            }
-            return;
-        }
-        if (depth > 0 && isShared(value)) {
-            return;
-        }
-        if (value instanceof Map<?, ?> map) {
-            path.add(value.getClass());
-            look(Wrappers.readValuesBut(map, ContentRemovals::isGone), mods, found, seen, path, depth, most);
-            path.removeLast();
-            return;
+    private static final class Row {
+        private final @Nullable String wanted;
+        private final boolean ofMod;
+        private final boolean ofJava;
+        private final boolean shared;
+
+        private final boolean container;
+        private final List<Step> steps;
+
+        Row(Object one, Set<String> mods) {
+            Class<?> type = one.getClass();
+            String owner = Owners.findModOf(type);
+            this.wanted = owner != null && mods.contains(owner) ? owner : null;
+            this.ofMod = owner != null;
+            this.ofJava = type.getName().startsWith("java.");
+            this.shared = isShared(one);
+            this.container = one instanceof Map<?, ?> || one instanceof Collection<?> || one instanceof Object[];
+            this.steps = this.wanted != null || this.ofJava || this.container ? List.of() : findSteps(type);
         }
 
-        if (value instanceof Collection<?> && owner != null) {
-            return;
+        private static List<Step> findSteps(Class<?> type) {
+            List<Step> steps = new ArrayList<>();
+            for (Class<?> at = type; at != null && at != Object.class; at = at.getSuperclass()) {
+                for (FieldSlots.Slot field : Fields.getDeclared(at)) {
+                    if (!field.isStatic() && !field.getType().isPrimitive()
+                            && !PlainTypes.isPlainValue(field.getType())) {
+                        steps.add(new Step(field, isWrapped(field, type)));
+                    }
+                }
+            }
+            return steps;
         }
-        if (value instanceof Collection<?> || value instanceof Object[]) {
-            Iterable<?> items = value instanceof Object[] array ? Arrays.asList(array)
+    }
+
+    private record Step(FieldSlots.Slot field, boolean wrapped) {
+    }
+
+    private static final class Walk {
+        private final Set<String> mods;
+        private final int most;
+        private final Set<String> found = new HashSet<>();
+        private final Set<Object> seen;
+        private final IdentityHashMap<Class<?>, Row> rows = new IdentityHashMap<>();
+
+        private final List<Object> path = new ArrayList<>();
+
+        private final Predicate<Object> gone = ContentRemovals.isAnyGone() ? ContentRemovals::isGone : key -> false;
+
+        Walk(Collection<String> mods, int most, int expected) {
+            this.mods = Set.copyOf(mods);
+            this.most = most;
+            this.seen = Collections.newSetFromMap(new IdentityHashMap<>(expected));
+        }
+
+        private Row rowOf(Object one) {
+            Row row = this.rows.get(one.getClass());
+            if (row == null) {
+                row = new Row(one, this.mods);
+                this.rows.put(one.getClass(), row);
+            }
+            return row;
+        }
+
+        private void look(@Nullable Object value, int depth) {
+            if (value != null) {
+                this.look(value, this.rowOf(value), depth);
+            }
+        }
+
+        private void look(Object value, Row row, int depth) {
+            if ((row.ofJava && !row.container) || !this.seen.add(value) || this.found.size() == this.mods.size()) {
+                return;
+            }
+            if (row.wanted != null) {
+                if (this.found.add(row.wanted)) {
+                    LOGGER.info("[Hotwire] the game's models hold {}'s {} at {}", row.wanted,
+                            value.getClass().getName(), describe(this.path));
+                }
+                return;
+            }
+            if (depth > 0 && row.shared) {
+                return;
+            }
+            if (row.container) {
+                if (!row.ofMod || value instanceof Map<?, ?> || value instanceof Object[]) {
+                    this.path.add(value.getClass());
+                    this.lookThrough(value, depth);
+                    this.path.removeLast();
+                }
+                return;
+            }
+            for (Step step : row.steps) {
+                int next = step.wrapped() ? depth : depth + 1;
+                if (next <= this.most) {
+                    this.path.add(step.field());
+                    this.look(CollectionParts.read(step.field(), value), next);
+                    this.path.removeLast();
+                }
+            }
+        }
+
+        private void lookThrough(Object value, int depth) {
+            Iterable<?> items = value instanceof Map<?, ?> map ? Wrappers.readValuesBut(map, this.gone)
+                    : value instanceof Object[] array ? Arrays.asList(array)
                     : Wrappers.readItems((Collection<?>) value);
             int limit = value instanceof Object[] ? ARRAY_LOOKED_AT : LOOKED_AT;
             int at = 0;
@@ -216,37 +297,19 @@ public final class ModelReloadCheck {
                     if (at++ >= limit) {
                         break;
                     }
-                    String of = Owners.findModOf(item.getClass());
-                    if (of != null && mods.contains(of)) {
-                        if (found.add(of)) {
-                            LOGGER.info("[Hotwire] the game's models hold {}'s {} at {} > {}[{}]", of,
-                                    item.getClass().getName(), describe(path), value.getClass().getSimpleName(),
-                                    at - 1);
+                    Row row = this.rowOf(item);
+                    if (row.wanted != null) {
+                        if (this.found.add(row.wanted)) {
+                            LOGGER.info("[Hotwire] the game's models hold {}'s {} at {}[{}]", row.wanted,
+                                    item.getClass().getName(), describe(this.path), at - 1);
                         }
-                    } else if (depth < most && !item.getClass().getName().startsWith("java.")) {
-                        path.add(value.getClass());
-                        look(item, mods, found, seen, path, depth + 1, most);
-                        path.removeLast();
+                    } else if (depth < this.most && !row.ofJava) {
+                        this.look(item, row, depth + 1);
                     }
                 }
             } catch (ConcurrentModificationException changing) {
-                found.addAll(mods);
+                this.found.addAll(this.mods);
             } catch (RuntimeException refused) {
-            }
-            return;
-        }
-        if (value.getClass().getName().startsWith("java.")) {
-            return;
-        }
-        for (Class<?> at = value.getClass(); at != null && at != Object.class; at = at.getSuperclass()) {
-            for (FieldSlots.Slot field : Fields.getDeclared(at)) {
-                int next = isWrapped(field, value) ? depth : depth + 1;
-                if (field.isStatic() || field.getType().isPrimitive() || next > most) {
-                    continue;
-                }
-                path.add(field);
-                look(CollectionParts.read(field, value), mods, found, seen, path, next, most);
-                path.removeLast();
             }
         }
     }
@@ -257,9 +320,9 @@ public final class ModelReloadCheck {
                 : ((Class<?>) step).getSimpleName()).collect(Collectors.joining(" > "));
     }
 
-    private static boolean isWrapped(FieldSlots.Slot field, Object holder) {
+    private static boolean isWrapped(FieldSlots.Slot field, Class<?> holder) {
         Class<?> type = field.getType();
-        return type != Object.class && !type.getName().startsWith("java.") && type.isInstance(holder);
+        return type != Object.class && !type.getName().startsWith("java.") && type.isAssignableFrom(holder);
     }
 
     private static boolean isShared(Object value) {

@@ -78,7 +78,7 @@ public final class PlainTypes {
     }
 
     private static boolean isContainer(String name) {
-        return CONTAINERS.contains(name) || name.startsWith("it/unimi/dsi/fastutil/");
+        return CONTAINERS.contains(name) || findFastutilTypes(name.replace('/', '.')) >= 0;
     }
 
     private static final class TypeReader extends SignatureVisitor {

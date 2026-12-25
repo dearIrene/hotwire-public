@@ -72,8 +72,8 @@ import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.IntSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -1285,7 +1285,6 @@ public final class ModAdder {
         parts.values().forEach(part -> SqlDrivers.start(part.path(), ModAdder.class.getClassLoader()));
 
         AddGame.Hold hold = this.game.makeHold();
-        long version = Owners.findVersion();
         this.reloads.awaitAssets(ids);
 
         LifecycleListeners.beginStarting(ids);
@@ -1400,9 +1399,6 @@ public final class ModAdder {
             }
             parts.values().forEach(part -> FailedAddJars.remove(part.path()));
             this.engine.rememberParts(parts.values().stream().map(Part::jar).toList());
-            if (leaving.isEmpty()) {
-                Owners.keepVersion(version);
-            }
             return new Result.Added(ids, name, switched);
         } finally {
             LifecycleListeners.endStarting(ids);

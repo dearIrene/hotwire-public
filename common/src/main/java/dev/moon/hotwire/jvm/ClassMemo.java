@@ -67,7 +67,7 @@ public abstract class ClassMemo<T extends @Nullable Object> {
     }
 
     @SuppressWarnings("ReferenceEquality")
-    static boolean isForGood(Class<?> type) {
+    public static boolean isForGood(Class<?> type) {
         Class<?> element = type;
         while (element.isArray()) {
             element = element.getComponentType();

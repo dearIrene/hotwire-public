@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -78,6 +79,18 @@ final class TripwireOwners {
             }
             if (mod != null && ids.contains(mod)) {
                 owned.put(type, mod);
+            }
+        }
+        return owned;
+    }
+
+    Map<Class<?>, String> findIn(Collection<String> ids, Function<String, List<Class<?>>> classesOf) {
+        Map<Class<?>, String> owned = new LinkedHashMap<>();
+        for (String id : ids) {
+            for (Class<?> type : classesOf.apply(id)) {
+                if (this.owner.loaders.seesHotwire(type.getClassLoader())) {
+                    owned.put(type, id);
+                }
             }
         }
         return owned;

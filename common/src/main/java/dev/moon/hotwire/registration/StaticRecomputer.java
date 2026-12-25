@@ -58,14 +58,14 @@ final class StaticRecomputer {
         this.generatedBy = generatedBy;
     }
 
-    List<Recomputation> recompute(String mod, Set<String> targets, Map<String, Class<?>> loaded,
+    List<Recomputation> recompute(String mod, Set<String> targets, Function<String, @Nullable Class<?>> loaded,
             Predicate<Class<?>> others, Writer writer) {
         List<Recomputation> made = new ArrayList<>();
 
         Set<Object> replaced = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<String> generated = Set.copyOf(this.generatedBy.apply(mod));
         for (String target : targets) {
-            Class<?> owner = loaded.get(target);
+            Class<?> owner = loaded.apply(target);
             if (owner == null || !others.test(owner)) {
                 continue;
             }

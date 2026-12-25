@@ -52,6 +52,10 @@ final class MultimapParts {
 
     private final Map<Integer, List<SeenMultimap>> seen = new HashMap<>();
 
+    static boolean isOne(Class<?> type) {
+        return FIELDS.get(type) != null;
+    }
+
     void note(Object holder) {
         Fields fields = FIELDS.get(holder.getClass());
         if (fields == null) {

@@ -46,7 +46,7 @@ final class LoadTimeBridge implements ClassFileTransformer {
     private final HotwireLoaders loaders = new HotwireLoaders();
 
     interface DefinitionWatcher {
-        void accept(String name, byte[] bytes, @Nullable ClassLoader inGame);
+        void accept(String name, byte[] bytes, @Nullable ClassLoader loader, @Nullable ClassLoader inGame);
     }
 
     private static final ThreadLocal<Set<String>> MIXING = ThreadLocal.withInitial(HashSet::new);
@@ -84,7 +84,7 @@ final class LoadTimeBridge implements ClassFileTransformer {
         long began = System.nanoTime();
         try {
             byte[] made = this.bridge(loader, className, domain, bytes);
-            this.defined.accept(className, made == null ? bytes : made,
+            this.defined.accept(className, made == null ? bytes : made, loader,
                     loader != null && this.loaders.seesHotwire(loader) ? loader : null);
             byte[] unmarked = made == null ? null : PassThroughMarks.stripLoaded(className, made);
             return unmarked == null ? made : unmarked;

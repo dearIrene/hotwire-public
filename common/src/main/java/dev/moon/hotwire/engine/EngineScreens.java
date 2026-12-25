@@ -68,8 +68,7 @@ public final class EngineScreens {
         }
         JvmParts parts = this.owner.findParts();
         if (parts != null) {
-            parts.runner().preloadStatics(parts.instrumentation());
-            parts.runner().lookAheadForAll();
+            parts.runner().readAheadForAll();
         }
         return opened;
     }

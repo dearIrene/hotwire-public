@@ -47,9 +47,11 @@ final class LoadTimeMixer {
         ClassRebuilder rebuilder = this.applier.getRebuilder();
         return new LoadTimeBridge(this.applier::isMixedAsItLoads, (name, bytes) -> this.mixAsItLoads(name, bytes, true),
                 (name, bytes) -> this.mixAsItLoads(name, bytes, false), this::isStuckForOff,
-                (name, bytes, inGame) -> {
+                (name, bytes, loader, inGame) -> {
+            if (loader != null) {
+                rebuilder.getArrivals().note(name, loader);
+            }
             if (inGame != null) {
-                rebuilder.getArrivals().note(name, inGame);
                 ClassAges.noteDefined(name);
             }
 

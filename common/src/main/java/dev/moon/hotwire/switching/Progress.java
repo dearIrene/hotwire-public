@@ -258,7 +258,6 @@ public final class Progress {
 
     private static final String SAID = "say: ";
     private static final Map<String, String> AFTER = Map.of(
-            "look ahead", "hotwire.progress.checking_world",
             "reopen check", "hotwire.progress.working_out",
             "mix", "hotwire.progress.changing",
             "field references: statics", "hotwire.progress.rebuilding",

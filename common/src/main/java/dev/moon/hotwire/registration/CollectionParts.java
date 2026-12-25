@@ -3,10 +3,11 @@ package dev.moon.hotwire.registration;
 import com.google.common.collect.ImmutableCollection;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.classfile.PlainTypes;
+import dev.moon.hotwire.concurrent.LazyList;
 import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.redefine.FieldSlots;
 import dev.moon.hotwire.seam.Game;
-import java.lang.ref.WeakReference;
+import dev.moon.hotwire.seam.Games;
 import java.lang.reflect.Constructor;
 import java.util.AbstractMap;
 import java.util.Arrays;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,10 +68,13 @@ public final class CollectionParts {
     };
 
     static boolean isLazy(Class<?> type) {
-        return !LAZIES.get(type).isEmpty();
+        return type == LazyList.class || !LAZIES.get(type).isEmpty();
     }
 
     static boolean isUnmade(Object collection) {
+        if (collection instanceof LazyList<?> list) {
+            return !list.isMade();
+        }
         for (FieldSlots.Slot field : LAZIES.get(collection.getClass())) {
             try {
                 Object lazy = field.get(collection);
@@ -80,10 +85,6 @@ public final class CollectionParts {
             }
         }
         return false;
-    }
-
-    static boolean holdsPrimitivesOnly(Object container) {
-        return PRIMITIVE_ONLY.get(container.getClass());
     }
 
     private static final ClassMemo<Boolean> REFUSES_PUT = new ClassMemo<>() {
@@ -117,9 +118,20 @@ public final class CollectionParts {
         WHOLE.add(collection);
     }
 
-    static boolean holdsNoTake(Object container) {
-        return (container instanceof Object[] && HOLDS_NO_TAKE.get(container.getClass()))
-                || (!WHOLE.isEmpty() && WHOLE.contains(container));
+    static Set<Object> findLeftWhole() {
+        Set<Object> whole = Collections.newSetFromMap(new IdentityHashMap<>());
+        synchronized (WHOLE) {
+            whole.addAll(WHOLE);
+        }
+        return whole;
+    }
+
+    static boolean holdsNothingToTake(Class<?> type) {
+        return PRIMITIVE_ONLY.get(type) || (Object[].class.isAssignableFrom(type) && HOLDS_NO_TAKE.get(type));
+    }
+
+    static boolean isNeverChanged(Class<?> type) {
+        return REFUSES.get(type);
     }
 
     static boolean isFixedSize(List<?> list) {
@@ -173,35 +185,26 @@ public final class CollectionParts {
         }
     }
 
-    static void readChanging(Object value, Consumer<Object> read, ElementLook look, List<String> mods) {
+    static void readChanging(Object value, Consumer<Object> read, Predicate<String> isNew, List<String> mods) {
         Set<String> writers = null;
         for (int attempt = 1; ; attempt++) {
             try {
                 read.accept(value);
                 return;
             } catch (LinkageError e) {
-                if (look.addUnreadable(value.getClass().getName())) {
+                if (isNew.test(value.getClass().getName())) {
                     LOGGER.info("[Hotwire] {} cannot be read ({}); the removal passes it by",
                             value.getClass().getName(), e.toString());
                 }
                 return;
             } catch (ConcurrentModificationException | IndexOutOfBoundsException | NoSuchElementException e) {
-                WeakReference<Object> weak = new WeakReference<>(value);
-                if (look.hasNoted(() -> {
-                    Object now = weak.get();
-                    if (now != null) {
-                        readChanging(now, read, look, mods);
-                    }
-                })) {
-                    return;
-                }
                 if (writers == null) {
                     writers = new LinkedHashSet<>();
                 }
                 addWriters(value.getClass().getName(), writers);
 
                 if (attempt == BROKEN_READS && writers.isEmpty()) {
-                    if (look.addUnreadable(value.getClass().getName())) {
+                    if (isNew.test(value.getClass().getName())) {
                         LOGGER.info("[Hotwire] {} throws at every read with nothing changing it ({}); the removal"
                                 + " passes it by", value.getClass().getName(), e.toString());
                     }
@@ -224,7 +227,7 @@ public final class CollectionParts {
                 if (frames.length == 0 || frames[0].getClassName().startsWith("dev.moon.hotwire.")) {
                     throw e;
                 }
-                if (look.addUnreadable(value.getClass().getName())) {
+                if (isNew.test(value.getClass().getName())) {
                     LOGGER.info("[Hotwire] {} threw as it was read ({}); the removal passes it by",
                             value.getClass().getName(), e.toString());
                 }
@@ -243,6 +246,19 @@ public final class CollectionParts {
                     .limit(4).map(StackTraceElement::toString).toList().toString();
             writers.add(thread.getName() + " at " + caller);
         });
+    }
+
+    static Set<Object> findModelSets() {
+        Object manager = Games.getNow().getModelManager();
+        Set<Object> sets = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (FieldSlots.Slot field : Fields.getReferenceFields(manager.getClass(), false)) {
+            Object value = read(field, manager);
+            if (value != null && GameNames.isMinecraft(value.getClass().getName())
+                    && value.getClass().getSimpleName().contains("Model")) {
+                sets.add(value);
+            }
+        }
+        return sets;
     }
 
     public static boolean isGameObject(Object value) {
