@@ -68,6 +68,11 @@ public final class Starfield {
                         int more = mix(hash);
                         float baseX = tileX * TILE + driftedX + (hash >>> 16) / 65536f * TILE;
                         float baseY = tileY * TILE + driftedY + (more >>> 16) / 65536f * TILE;
+
+                        if (baseX + reachX + side <= left || baseX - reachX >= right
+                                || baseY + reachY + side <= top || baseY - reachY >= bottom) {
+                            continue;
+                        }
                         double farX = baseX - mouseX;
                         double farY = baseY - mouseY;
                         float near = Math.max(0, 1 - (float) Math.sqrt(farX * farX + farY * farY) / reach);

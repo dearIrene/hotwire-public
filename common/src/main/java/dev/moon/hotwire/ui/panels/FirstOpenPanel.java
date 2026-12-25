@@ -92,7 +92,10 @@ public final class FirstOpenPanel extends Sheet {
             }
             this.waited = Math.min(WAIT, Math.max(this.waited + dt, (now - this.inSince) / 1e9f));
         }
-        this.accept.label(this.getLabel()).active(this.waited >= WAIT);
+
+        if (this.open()) {
+            this.accept.label(this.getLabel()).active(this.waited >= WAIT);
+        }
         if (this.openHotwire != null) {
             this.openHotwire.active(this.waited >= WAIT);
         }

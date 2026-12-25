@@ -135,7 +135,7 @@ public final class Palette {
     }
 
     public static void stars(Canvas canvas, int x0, int y0, int x1, int y1, float alpha) {
-        if (stars) {
+        if (stars && !Element.isGlowing()) {
             canvas.drawStars(x0, y0, x1, y1, alpha);
         }
     }

@@ -511,6 +511,8 @@ public final class ModsPage implements ProfileMenu.Screen {
         if (!mod.on()) {
             picture.setAlpha(OFF_ICON);
         }
+
+        boolean kept = this.catalog.isProtected(id);
         List<Part> buttons = new ArrayList<>();
         if (this.hasSettings(id)) {
             buttons.add(new Glyph("settings", Palette.TEXT, row::isHovered).kept()
@@ -521,11 +523,11 @@ public final class ModsPage implements ProfileMenu.Screen {
         }
         buttons.add(new Star(id, row::isHovered).press((button, modifiers) -> this.toggleFavorite(id)));
         buttons.add(new Flip(() -> this.findShownState(mod), () -> this.toggle(mod)).power()
-                .struck(() -> this.findShownState(mod) && (this.catalog.isProtected(id)
+                .struck(() -> this.findShownState(mod) && (kept
                         || this.game.findRestartOnly().contains(id)))
-                .pending(() -> this.wishes.containsKey(id)).active(() -> this.canSwitch(id)));
+                .pending(() -> this.wishes.containsKey(id)).active(() -> !kept && !this.catalog.isLocked(id)));
 
-        Part aside = Kit.row(this.catalog.isProtected(id) ? Tag.ofAlwaysOn() : Kit.text(shown.note(), Palette.FAINT),
+        Part aside = Kit.row(kept ? Tag.ofAlwaysOn() : Kit.text(shown.note(), Palette.FAINT),
                 this.makeTags(mod, false)).gap(8).cross(Line.Cross.CENTER);
         row.with(picture, this.describe(mod, gap, row::isHovered),
                 aside.spare());
