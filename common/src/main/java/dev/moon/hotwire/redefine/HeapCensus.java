@@ -16,6 +16,8 @@ import org.slf4j.LoggerFactory;
 public final class HeapCensus {
     private static final Logger LOGGER = LoggerFactory.getLogger(HeapCensus.class);
     private static final String COMMAND = "com.sun.management:type=DiagnosticCommand";
+
+    private static final String EVERY_CORE = "-parallel=" + Runtime.getRuntime().availableProcessors();
     private static final Pattern ROW = Pattern.compile("\\s*\\d+:\\s+(\\d+)\\s+\\d+\\s+(\\S+).*");
     private static volatile @Nullable Map<String, Long> counts;
     private static volatile @Nullable Map<String, Long> countsWithDead;
@@ -108,7 +110,7 @@ public final class HeapCensus {
     private static synchronized @Nullable Map<String, Long> readWithDead() {
         Map<String, Long> now = countsWithDead;
         if (now == null) {
-            now = ask(new String[] {"-all"});
+            now = ask(false, "-all", EVERY_CORE);
             countsWithDead = now;
             countedAt = System.nanoTime();
         }
@@ -118,21 +120,21 @@ public final class HeapCensus {
     private static synchronized @Nullable Map<String, Long> read() {
         Map<String, Long> now = counts;
         if (now == null) {
-            now = ask(new String[0]);
+            now = ask(true, EVERY_CORE);
             counts = now;
             countedAt = System.nanoTime();
         }
         return now;
     }
 
-    private static @Nullable Map<String, Long> ask(String[] arguments) {
+    private static @Nullable Map<String, Long> ask(boolean collects, String... arguments) {
         long began = System.nanoTime();
         try {
             Object text = ManagementFactory.getPlatformMBeanServer().invoke(new ObjectName(COMMAND),
                     "gcClassHistogram", new Object[] {arguments}, new String[] {String[].class.getName()});
             Map<String, Long> now = parse(String.valueOf(text));
             LOGGER.info("[Hotwire] the JVM counted the objects of {} classes in {} ms{}", now.size(),
-                    (System.nanoTime() - began) / 1_000_000, arguments.length == 0 ? ", after a collection" : "");
+                    (System.nanoTime() - began) / 1_000_000, collects ? ", after a collection" : "");
             return now;
         } catch (JMException | RuntimeException | LinkageError e) {
             if (!unavailableSaid) {
