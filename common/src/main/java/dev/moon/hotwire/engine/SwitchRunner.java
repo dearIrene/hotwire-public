@@ -936,6 +936,8 @@ public final class SwitchRunner {
                 this.reloads.reloadForRenderers(isPackGone);
             }
             this.reloads.restoreTrimmed(order);
+
+            this.fieldReferences.findPipelineTables(order).run();
         } finally {
             release.run();
         }
