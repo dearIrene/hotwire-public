@@ -15,6 +15,9 @@ final class UnsupportedNotice {
     }
 
     private static String findBridge() {
+        if (LaunchSupport.isLunar()) {
+            return "Lunar Client";
+        }
         return FabricLoader.getInstance().isModLoaded("connector") ? "Sinytra Connector" : "a loader bridge";
     }
 
@@ -24,6 +27,7 @@ final class UnsupportedNotice {
                 + " mods through {}", bridge);
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> Spellings.addSystemToast(client,
                 Component.literal(Lang.get("hotwire.unsupported.title")),
-                Component.literal(Lang.get("hotwire.unsupported.body", bridge))));
+                Component.literal(LaunchSupport.isLunar() ? Lang.get("hotwire.switch.lunar")
+                        : Lang.get("hotwire.unsupported.body", bridge))));
     }
 }

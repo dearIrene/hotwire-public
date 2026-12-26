@@ -51,7 +51,7 @@ public final class CrashedStartsPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        return !decideNow();
+        return LaunchSupport.isFabricOwn() && !decideNow();
     }
 
     @Override

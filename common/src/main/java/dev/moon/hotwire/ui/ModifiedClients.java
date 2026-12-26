@@ -5,7 +5,7 @@ import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
 public final class ModifiedClients {
-    private static final Map<String, String> BY_MOD = Map.of("ichor", "Lunar Client", "labymod", "LabyMod");
+    private static final Map<String, String> BY_MOD = Map.of("labymod", "LabyMod");
 
     public static final String DAWN = "Dawn Client";
 

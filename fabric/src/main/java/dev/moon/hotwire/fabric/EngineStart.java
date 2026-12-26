@@ -417,15 +417,6 @@ final class EngineStart {
         return false;
     }
 
-    private static boolean isLunar() {
-        try {
-            Class.forName("com.moonsworth.lunar.genesis.Genesis", false, ClassLoader.getSystemClassLoader());
-            return true;
-        } catch (ClassNotFoundException | LinkageError e) {
-            return false;
-        }
-    }
-
     static @Nullable Path findSwapperJar(UpdateFolders folders) {
         Path known = findHotwireJarIfKnown();
         if (known != null && Files.isRegularFile(known)) {
@@ -631,9 +622,7 @@ final class EngineStart {
             laps.endLap("switch cache");
             forgetStartFailure(gameDir);
         } catch (JvmAccessException | RuntimeException | LinkageError e) {
-            if (isLunar()) {
-                LOGGER.info("[Hotwire] Switching mods is not possible in Lunar Client: {}", e.getMessage());
-            } else if (lacksInstrumentLibrary(e)) {
+            if (lacksInstrumentLibrary(e)) {
                 LOGGER.info("[Hotwire] Switching mods is not possible on this Java, which has no instrument library:"
                         + " {}", e.getMessage());
             } else {
@@ -641,8 +630,8 @@ final class EngineStart {
             }
             writeStartFailure(gameDir, e);
             engine = new HotwireEngine(installed, progress, reports, folders, queue, settings, icons,
-                    new HotwireEngine.Bound.Refused(Lang.get(isLunar() ? "hotwire.switch.lunar"
-                            : "hotwire.switch.no_instrument")), new EngineGameSide(early));
+                    new HotwireEngine.Bound.Refused(Lang.get("hotwire.switch.no_instrument")),
+                    new EngineGameSide(early));
 
             Path hotwire = findSwapperJar(folders);
             if (hotwire != null) {
