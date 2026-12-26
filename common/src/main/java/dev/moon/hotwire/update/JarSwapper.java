@@ -212,7 +212,7 @@ public final class JarSwapper {
 
     private static SwapTies readTies(UpdateQueue queue, List<UpdateQueue.Entry> entries,
             Map<String, PlacedJar> placed, Path mods) {
-        SwapTies ties = new SwapTies(List.of());
+        SwapTies ties = new SwapTies(List.of(), mods);
         for (UpdateQueue.Entry entry : entries) {
             PlacedJar in = placed.get(entry.modId());
             Path now = in != null ? in.aside() : findRunning(entry, mods);

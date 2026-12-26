@@ -7,8 +7,11 @@ import dev.moon.hotwire.jar.VersionRanges;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 final class SwapTies {
@@ -27,9 +30,13 @@ final class SwapTies {
 
     private final List<Path> rest;
     private @Nullable List<Jar> readRest;
+    private final Path mods;
 
-    SwapTies(List<Path> rest) {
+    private @Nullable List<ModManifest> readUsers;
+
+    SwapTies(List<Path> rest, Path mods) {
         this.rest = rest;
+        this.mods = mods;
     }
 
     void add(UpdateQueue.Entry entry, @Nullable Path now, @Nullable Path next) {
@@ -65,7 +72,32 @@ final class SwapTies {
         Sides goes = this.sides.get(going);
         Sides stays = this.sides.get(staying);
         return goes == null || stays == null || (isMet(goes.next(), stays.now(), stays.next())
-                && isMet(stays.now(), goes.next(), goes.now()));
+                && isMet(stays.now(), goes.next(), goes.now()) && !this.isLostBetween(goes, stays));
+    }
+
+    private boolean isLostBetween(Sides goes, Sides stays) {
+        Set<String> moved = new HashSet<>(goes.now().versions().keySet());
+        moved.retainAll(stays.next().versions().keySet());
+        moved.removeIf(id -> goes.next().versionsOf(id).containsAll(goes.now().versionsOf(id)));
+        if (moved.isEmpty()) {
+            return false;
+        }
+        List<ModManifest> users = this.readUsers;
+        if (users == null) {
+            users = StartChanges.listJars(this.mods).stream().map(JarLookup::findManifest).filter(Objects::nonNull)
+                    .toList();
+            this.readUsers = users;
+        }
+        return users.stream().filter(user -> !this.sides.containsKey(user.id()))
+                .flatMap(user -> user.getRelation(Relation.DEPENDS).entrySet().stream())
+                .anyMatch(needs -> moved.contains(needs.getKey()) && this.isLost(needs.getKey(), needs.getValue(),
+                        goes, stays));
+    }
+
+    private boolean isLost(String id, List<String> ranges, Sides goes, Sides stays) {
+        return isAny(goes.now().versionsOf(id), ranges, true) && isAny(stays.next().versionsOf(id), ranges, true)
+                && !isAny(goes.next().versionsOf(id), ranges, true) && !isAny(stays.now().versionsOf(id), ranges, true)
+                && !this.isMetByRest(id, ranges);
     }
 
     private boolean isMet(Jar jar, Jar beside, Jar instead) {

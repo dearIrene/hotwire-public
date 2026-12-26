@@ -105,7 +105,7 @@ public final class StartChanges {
         for (UpdateQueue.AppliedJar one : changed) {
             rest.remove(mods.resolve(one.file()));
         }
-        SwapTies ties = new SwapTies(rest);
+        SwapTies ties = new SwapTies(rest, mods);
         for (UpdateQueue.AppliedJar one : changed) {
             ties.addBack(one, mods.resolve(one.file()), one.aside().isEmpty() ? null : replaced.resolve(one.aside()));
         }
@@ -119,7 +119,7 @@ public final class StartChanges {
         return changed.stream().filter(back::contains).toList();
     }
 
-    private static List<Path> listJars(Path mods) {
+    static List<Path> listJars(Path mods) {
         try (Stream<Path> listed = Files.list(mods)) {
             return listed.filter(file -> file.toString().endsWith(".jar")).toList();
         } catch (IOException | UncheckedIOException e) {
