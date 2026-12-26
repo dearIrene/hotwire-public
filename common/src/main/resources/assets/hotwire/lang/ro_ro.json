@@ -737,6 +737,7 @@
   "hotwire.update.note.entrypoint": "Versiunea nouă a adăugat un entrypoint nou (%s)!",
   "hotwire.update.blocker.mixin_config": "Config-ul lui de mixin %s s-a schimbat.",
   "hotwire.update.blocker.component": "Versiunea nouă adaugă componenta %s, iar Cardinal Components citește lista aia doar când pornește jocul.",
+  "hotwire.update.blocker.kind": "Datele lui de lume au acum nevoie de %s, iar modul pregătește asta doar la pornirea jocului.",
   "hotwire.update.blocker.entrypoint": "Versiunea nouă adaugă entrypoint-ul %s %s.",
   "hotwire.update.blocker.nested": "Un jar din el, %s, s-a schimbat.",
   "hotwire.update.blocker.widener": "Access widener-ele lui au fost schimbate.",

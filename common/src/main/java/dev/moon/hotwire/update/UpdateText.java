@@ -162,6 +162,7 @@ public final class UpdateText {
                     new Object[] {config.config()});
             case UpdateBlocker.ComponentAdded component -> say.apply("hotwire.update.blocker.component",
                     new Object[] {component.component()});
+            case UpdateBlocker.KindAdded kind -> say.apply("hotwire.update.blocker.kind", new Object[] {kind.kind()});
             case UpdateBlocker.EntrypointAdded entrypoint -> say.apply("hotwire.update.blocker.entrypoint",
                     new Object[] {entrypoint.key(), entrypoint.value()});
             case UpdateBlocker.NestedJarChanged nested -> say.apply("hotwire.update.blocker.nested",

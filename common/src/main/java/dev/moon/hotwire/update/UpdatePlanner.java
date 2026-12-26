@@ -53,6 +53,7 @@ public final class UpdatePlanner {
                 blockers.add(new UpdateBlocker.ComponentAdded(component));
             }
         }
+        diff.startKinds().forEach(kind -> blockers.add(new UpdateBlocker.KindAdded(kind)));
         compareNestedJars(was, now, changed, blockers);
 
         diff.changedResources().stream().filter(NativeLibraries::isForThisSystem)

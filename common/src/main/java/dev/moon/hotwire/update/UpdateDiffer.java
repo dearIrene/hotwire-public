@@ -60,7 +60,9 @@ public final class UpdateDiffer {
                 }
             }
             resources.addAll(findNestedNatives(before, after, List.copyOf(resources)));
-            Map<String, byte[]> incomingFiles = readEntries(after, UpdateDiffer::isLookedInto);
+            Set<String> changed = Set.copyOf(resources);
+            Map<String, byte[]> incomingFiles = readEntries(after, path -> isLookedInto(path)
+                    || (StartKinds.isData(path) && changed.contains(path)));
             return compare(readBeside(before, incomingFiles), incomingFiles, resources);
         } catch (IOException e) {
             throw new ModJarException(ModJarException.Reason.UNREADABLE, String.valueOf(incoming.getFileName()),
@@ -179,7 +181,8 @@ public final class UpdateDiffer {
                 ConstructorUses.findAbstractsGained(refined, running, incoming),
                 ConstructorUses.findChains(refined, running, incoming),
                 startedElsewhere, ReplacedFields.find(refined, running, incoming),
-                StaticSetups.findChanged(refined, running, incoming), findOwnParents(incoming), named.makers());
+                StaticSetups.findChanged(refined, running, incoming), findOwnParents(incoming), named.makers(),
+                StartKinds.find(running, incoming));
     }
 
     private static boolean hasOtherMixins(Set<String> paths, Map<String, byte[]> running,

@@ -737,6 +737,7 @@
   "hotwire.update.note.entrypoint": "¡La versión nueva añadió un entrypoint nuevo (%s)!",
   "hotwire.update.blocker.mixin_config": "Cambió su config de mixins %s.",
   "hotwire.update.blocker.component": "La versión nueva añade el componente %s, y Cardinal Components solo lee esa lista al iniciar el juego.",
+  "hotwire.update.blocker.kind": "Sus datos de mundo ahora necesitan %s, y el mod solo lo prepara al iniciar el juego.",
   "hotwire.update.blocker.entrypoint": "La versión nueva añade el entrypoint %s %s.",
   "hotwire.update.blocker.nested": "Cambió un jar que lleva dentro, %s.",
   "hotwire.update.blocker.widener": "Han cambiado sus access wideners.",

@@ -737,6 +737,7 @@
   "hotwire.update.note.entrypoint": "เวอร์ชันใหม่เพิ่ม entrypoint ใหม่ (%s)!",
   "hotwire.update.blocker.mixin_config": "mixin config %s ของมันเปลี่ยนไป",
   "hotwire.update.blocker.component": "เวอร์ชันใหม่เพิ่ม component %s และ Cardinal Components อ่านรายการนั้นแค่ตอนเกมเริ่ม",
+  "hotwire.update.blocker.kind": "ข้อมูลโลกของม็อดตอนนี้ต้องใช้ %s ซึ่งม็อดจะเตรียมไว้ตอนเริ่มเกมเท่านั้น",
   "hotwire.update.blocker.entrypoint": "เวอร์ชันใหม่เพิ่ม entrypoint %s %s",
   "hotwire.update.blocker.nested": "jar ที่อยู่ข้างในมัน %s เปลี่ยนไป",
   "hotwire.update.blocker.widener": "Access wideners ของมันถูกเปลี่ยน",

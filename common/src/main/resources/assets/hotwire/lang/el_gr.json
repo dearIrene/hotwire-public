@@ -737,6 +737,7 @@
   "hotwire.update.note.entrypoint": "Η νέα έκδοση πρόσθεσε νέο entrypoint (%s)!",
   "hotwire.update.blocker.mixin_config": "Το mixin config του %s άλλαξε.",
   "hotwire.update.blocker.component": "Η νέα έκδοση προσθέτει το component %s, και το Cardinal Components διαβάζει αυτή τη λίστα μόνο όταν ξεκινάει το παιχνίδι.",
+  "hotwire.update.blocker.kind": "Τα δεδομένα κόσμου του χρειάζονται τώρα το %s, και το mod το στήνει μόνο όταν ξεκινά το παιχνίδι.",
   "hotwire.update.blocker.entrypoint": "Η νέα έκδοση προσθέτει το entrypoint %s %s.",
   "hotwire.update.blocker.nested": "Ένα jar μέσα του, το %s, άλλαξε.",
   "hotwire.update.blocker.widener": "Τα access wideners του άλλαξαν.",

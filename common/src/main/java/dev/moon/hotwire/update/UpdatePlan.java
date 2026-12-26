@@ -118,6 +118,7 @@ public record UpdatePlan(String modId, String runningVersion, String incomingVer
                 case MixinConfigChanged m -> UpdateTier.RESTART_MOD;
                 case EntrypointAdded e -> UpdateTier.RESTART_MOD;
                 case ComponentAdded c -> UpdateTier.NEXT_START;
+                case KindAdded k -> UpdateTier.NEXT_START;
                 case NestedJarChanged n -> UpdateTier.RESTART_MOD;
                 case AccessWidenerChanged a -> UpdateTier.NEXT_START;
                 case NativeLibraryChanged n -> UpdateTier.NEXT_START;
@@ -152,6 +153,9 @@ public record UpdatePlan(String modId, String runningVersion, String incomingVer
         }
 
         record ComponentAdded(String component) implements UpdateBlocker {
+        }
+
+        record KindAdded(String kind) implements UpdateBlocker {
         }
 
         record EntrypointAdded(String key, String value, boolean replaces) implements UpdateBlocker {

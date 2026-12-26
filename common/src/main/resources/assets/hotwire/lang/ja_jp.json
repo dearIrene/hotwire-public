@@ -737,6 +737,7 @@
   "hotwire.update.note.entrypoint": "新しいバージョンで新しいエントリポイントが追加されました (%s)！",
   "hotwire.update.blocker.mixin_config": "Mixin 設定 %s が変わりました。",
   "hotwire.update.blocker.component": "新しいバージョンはコンポーネント %s を追加しますが、Cardinal Components はゲームの起動時にしかその一覧を読みません。",
+  "hotwire.update.blocker.kind": "ワールドのデータに %s が必要になりましたが、この Mod がそれを用意するのはゲームの起動時だけです。",
   "hotwire.update.blocker.entrypoint": "新しいバージョンは %s エントリポイント %s を追加します。",
   "hotwire.update.blocker.nested": "中に入っている jar の %s が変わりました。",
   "hotwire.update.blocker.widener": "Access Widener が変更されました。",

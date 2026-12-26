@@ -737,6 +737,7 @@
   "hotwire.update.note.entrypoint": "Nová verze přidala nový entrypoint (%s)!",
   "hotwire.update.blocker.mixin_config": "Změnil se jeho mixin config %s.",
   "hotwire.update.blocker.component": "Nová verze přidává komponentu %s a Cardinal Components ten seznam čte jen při startu hry.",
+  "hotwire.update.blocker.kind": "Jeho data světa teď potřebují %s a to mod připravuje jen při spuštění hry.",
   "hotwire.update.blocker.entrypoint": "Nová verze přidává entrypoint %s: %s.",
   "hotwire.update.blocker.nested": "Změnil se jar uvnitř: %s.",
   "hotwire.update.blocker.widener": "Jeho access wideners se změnily.",

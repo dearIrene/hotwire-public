@@ -737,6 +737,7 @@
   "hotwire.update.note.entrypoint": "Versi baru menambahkan entrypoint baru (%s)!",
   "hotwire.update.blocker.mixin_config": "Mixin config-nya %s berubah.",
   "hotwire.update.blocker.component": "Versi baru menambahkan komponen %s, dan Cardinal Components hanya membaca daftar itu saat game dimulai.",
+  "hotwire.update.blocker.kind": "Data dunianya sekarang membutuhkan %s, dan mod hanya menyiapkannya saat game dimulai.",
   "hotwire.update.blocker.entrypoint": "Versi baru menambahkan entrypoint %s %s.",
   "hotwire.update.blocker.nested": "Sebuah jar di dalamnya, %s, berubah.",
   "hotwire.update.blocker.widener": "Access widener-nya diubah.",

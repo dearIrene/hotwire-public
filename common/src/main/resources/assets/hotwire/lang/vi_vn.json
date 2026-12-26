@@ -737,6 +737,7 @@
   "hotwire.update.note.entrypoint": "Phiên bản mới đã thêm một entrypoint mới (%s)!",
   "hotwire.update.blocker.mixin_config": "Mixin config %s của nó đã thay đổi.",
   "hotwire.update.blocker.component": "Phiên bản mới thêm component %s, và Cardinal Components chỉ đọc danh sách đó khi game khởi động.",
+  "hotwire.update.blocker.kind": "Dữ liệu thế giới của nó giờ cần %s, và mod chỉ chuẩn bị thứ đó khi game khởi động.",
   "hotwire.update.blocker.entrypoint": "Phiên bản mới thêm entrypoint %s %s.",
   "hotwire.update.blocker.nested": "Một jar bên trong nó, %s, đã thay đổi.",
   "hotwire.update.blocker.widener": "Access wideners của nó đã bị thay đổi.",

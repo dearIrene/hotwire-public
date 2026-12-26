@@ -737,6 +737,7 @@
   "hotwire.update.note.entrypoint": "Yeni sürüm yeni bir giriş noktası ekledi (%s)!",
   "hotwire.update.blocker.mixin_config": "Mixin yapılandırması değişti: %s.",
   "hotwire.update.blocker.component": "Yeni sürüm %s bileşenini ekliyor ve Cardinal Components bu listeyi yalnızca oyun başlarken okuyor.",
+  "hotwire.update.blocker.kind": "Dünya verileri artık %s istiyor ve mod bunu yalnızca oyun başlarken hazırlıyor.",
   "hotwire.update.blocker.entrypoint": "Yeni sürüm %s giriş noktasını ekliyor: %s.",
   "hotwire.update.blocker.nested": "İçindeki bir jar değişti: %s.",
   "hotwire.update.blocker.widener": "Access widener'ları değişti.",

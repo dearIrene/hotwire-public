@@ -737,6 +737,7 @@
   "hotwire.update.note.entrypoint": "Uusi versio lisäsi uuden entrypointin (%s)!",
   "hotwire.update.blocker.mixin_config": "Sen mixin-config %s on muuttunut.",
   "hotwire.update.blocker.component": "Uusi versio lisää komponentin %s, ja Cardinal Components lukee sen listan vain pelin käynnistyessä.",
+  "hotwire.update.blocker.kind": "Sen maailmadata tarvitsee nyt kohteen %s, ja modi valmistelee sen vain pelin käynnistyessä.",
   "hotwire.update.blocker.entrypoint": "Uusi versio lisää tyypin %s entrypointin %s.",
   "hotwire.update.blocker.nested": "Sen sisällä oleva jar-tiedosto %s on muuttunut.",
   "hotwire.update.blocker.widener": "Sen access widenereita muutettiin.",

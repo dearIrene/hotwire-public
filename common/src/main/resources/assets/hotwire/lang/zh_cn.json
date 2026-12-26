@@ -737,6 +737,7 @@
   "hotwire.update.note.entrypoint": "新版本添加了新的入口点（%s）！",
   "hotwire.update.blocker.mixin_config": "它的 mixin 配置 %s 变了。",
   "hotwire.update.blocker.component": "新版本添加了组件 %s，而 Cardinal Components 只在游戏启动时读取这个列表。",
+  "hotwire.update.blocker.kind": "它的世界数据现在需要 %s，而模组只在游戏启动时才会设置它。",
   "hotwire.update.blocker.entrypoint": "新版本添加了 %s 入口点 %s。",
   "hotwire.update.blocker.nested": "它内部的 jar %s 变了。",
   "hotwire.update.blocker.widener": "它的 Access Widener 变了。",

@@ -737,6 +737,7 @@
   "hotwire.update.note.entrypoint": "Az új verzió új belépési pontot adott hozzá (%s)!",
   "hotwire.update.blocker.mixin_config": "A mixin konfigja megváltozott: %s.",
   "hotwire.update.blocker.component": "Az új verzió hozzáadja ezt a komponenst: %s, a Cardinal Components pedig csak a játék indulásakor olvassa be ezt a listát.",
+  "hotwire.update.blocker.kind": "A világadatainak most már kell a(z) %s, és ezt a mod csak a játék indulásakor állítja be.",
   "hotwire.update.blocker.entrypoint": "Az új verzió hozzáad egy %s belépési pontot: %s.",
   "hotwire.update.blocker.nested": "Egy jar megváltozott benne: %s.",
   "hotwire.update.blocker.widener": "Az access widenerei megváltoztak.",

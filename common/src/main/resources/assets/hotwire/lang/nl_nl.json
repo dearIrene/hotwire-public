@@ -737,6 +737,7 @@
   "hotwire.update.note.entrypoint": "De nieuwe versie heeft een nieuw entrypoint toegevoegd (%s)!",
   "hotwire.update.blocker.mixin_config": "Zijn mixin-config %s is veranderd.",
   "hotwire.update.blocker.component": "De nieuwe versie voegt de component %s toe, en Cardinal Components leest die lijst alleen als het spel start.",
+  "hotwire.update.blocker.kind": "De werelddata heeft nu %s nodig, en dat zet de mod alleen klaar als het spel start.",
   "hotwire.update.blocker.entrypoint": "De nieuwe versie voegt het %s-entrypoint %s toe.",
   "hotwire.update.blocker.nested": "Een jar erin, %s, is veranderd.",
   "hotwire.update.blocker.widener": "Zijn access wideners zijn veranderd.",
