@@ -99,6 +99,8 @@ public final class SwitchRunner {
     private long flipsSeen = HandlerGuards.getChunkFlips();
     private volatile Consumer<List<String>> beforeOn = order -> { };
 
+    private volatile Consumer<List<String>> onRefused = stillOff -> { };
+
     private volatile Consumer<Predicate<String>> waitingEntrypoints = on -> { };
     private static final int MOST_SEARCHES = 8;
 
@@ -386,8 +388,9 @@ public final class SwitchRunner {
         this.afterOff = afterOff;
     }
 
-    public void setBeforeOn(Consumer<List<String>> beforeOn) {
+    public void setBeforeOn(Consumer<List<String>> beforeOn, Consumer<List<String>> onRefused) {
         this.beforeOn = beforeOn;
+        this.onRefused = onRefused;
     }
 
     public void setWaitingEntrypoints(Consumer<Predicate<String>> waitingEntrypoints) {
@@ -767,7 +770,7 @@ public final class SwitchRunner {
         return this.runTimedOn(ids);
     }
 
-    private CheckedResult runTimedOn(List<String> ids) {
+    CheckedResult runTimedOn(List<String> ids) {
         SwitchPlan asked = this.switcher.planOn(ids);
         if (!asked.isRefused()) {
             this.switcher.showBegun(asked, Lang.get("hotwire.progress.preparing"));
@@ -844,6 +847,10 @@ public final class SwitchRunner {
                 }
             } else if (!coming.isRefused() && !toReopen) {
                 List<String> stillOff = coming.order().stream().filter(id -> !this.switcher.isOn(id)).toList();
+
+                if (!(result instanceof ModSwitcher.Result.Failed failed && failed.cause().isRestartOnly())) {
+                    this.onRefused.accept(stillOff);
+                }
                 if (allBack.get()) {
                     Games.getNow().runUnbudgeted(() -> {
                         this.takeOutAgain(stillOff);

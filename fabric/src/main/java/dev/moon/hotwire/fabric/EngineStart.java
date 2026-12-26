@@ -675,7 +675,7 @@ final class EngineStart {
 
                 started.checkQueueAfterOff();
             });
-            ready.runner().setBeforeOn(started.getDisabled()::restore);
+            ready.runner().setBeforeOn(started.getDisabled()::restore, started.getDisabled()::undoRestore);
             ready.adds().turnOnWith(ids -> ready.runner().turnOn(ids).result());
         }
         CrashReports.watch(engine.getTasks(), engine.getZips());
