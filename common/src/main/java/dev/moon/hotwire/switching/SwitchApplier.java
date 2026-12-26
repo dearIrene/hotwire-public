@@ -16,6 +16,7 @@ import dev.moon.hotwire.redefine.LambdaNames;
 import dev.moon.hotwire.redefine.Linker;
 import dev.moon.hotwire.redefine.RebuildException;
 import dev.moon.hotwire.redefine.ReplacedStatics;
+import dev.moon.hotwire.redefine.SkippedConstructorCalls;
 import dev.moon.hotwire.redefine.StopPoint;
 import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.telemetry.Telemetry;
@@ -255,7 +256,7 @@ public final class SwitchApplier {
     }
 
     void rebuildObjectsOf(Set<String> flipped) {
-        Games.getNow().getReloads().rebuildObjects(Set.of(), flipped, Set.of());
+        Games.getNow().getReloads().rebuildObjects(SkippedConstructorCalls.takeUnset(), flipped, Set.of());
     }
 
     public WaitingCatchUps getCatchUps() {

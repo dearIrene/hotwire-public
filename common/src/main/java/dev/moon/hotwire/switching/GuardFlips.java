@@ -2,6 +2,8 @@ package dev.moon.hotwire.switching;
 
 import dev.moon.hotwire.redefine.HandlerGuards;
 import dev.moon.hotwire.redefine.MissedDressings;
+import dev.moon.hotwire.redefine.SkippedConstructorCalls;
+import dev.moon.hotwire.seam.Games;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -339,6 +341,10 @@ final class GuardFlips {
             SwitchTimes.mark("flip sites");
             whilePaused.run();
             SwitchTimes.mark("paused: removals");
+            Set<String> unset = SkippedConstructorCalls.takeUnset();
+            if (!unset.isEmpty()) {
+                Games.getNow().getReloads().rebuildObjects(unset, Set.of(), Set.of());
+            }
         } catch (RuntimeException | LinkageError e) {
             this.restoreSites(plan, onAfter);
             this.restoreFlipped();

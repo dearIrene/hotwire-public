@@ -5,6 +5,7 @@ import dev.moon.hotwire.redefine.MissedDressings;
 import dev.moon.hotwire.redefine.MissedJoins;
 import dev.moon.hotwire.redefine.OffWindowObjects;
 import dev.moon.hotwire.redefine.RebuildException;
+import dev.moon.hotwire.redefine.SkippedConstructorCalls;
 import dev.moon.hotwire.redefine.Tripwire;
 import dev.moon.hotwire.seam.Games;
 import java.util.ArrayList;
@@ -63,7 +64,9 @@ final class RebuildSteps {
         Set<String> changed = new HashSet<>(rebuilt);
         changed.addAll(flipped);
         Runnable rebuildObjects = () -> {
-            Games.getNow().getReloads().rebuildObjects(prepared.newlyBuilt(), changed, prepared.pausedReloads());
+            Set<String> newlyBuilt = new HashSet<>(prepared.newlyBuilt());
+            newlyBuilt.addAll(SkippedConstructorCalls.takeUnset());
+            Games.getNow().getReloads().rebuildObjects(newlyBuilt, changed, prepared.pausedReloads());
 
             prepared.pausedReloads().forEach(OffWindowObjects::forget);
             MissedDressings.forget(prepared.pausedReloads());

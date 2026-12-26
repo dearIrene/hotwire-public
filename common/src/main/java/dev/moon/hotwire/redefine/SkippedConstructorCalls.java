@@ -7,11 +7,13 @@ import java.lang.invoke.WrongMethodTypeException;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.Type;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,6 +26,8 @@ public final class SkippedConstructorCalls {
     private static final Map<String, List<Call>> CALLS = new ConcurrentHashMap<>();
 
     private static final Set<String> FULL = ConcurrentHashMap.newKeySet();
+
+    private static final Set<String> UNSET = ConcurrentHashMap.newKeySet();
 
     static {
         try {
@@ -105,9 +109,17 @@ public final class SkippedConstructorCalls {
         return false;
     }
 
+    public static Set<String> takeUnset() {
+        Set<String> taken = Set.copyOf(UNSET);
+        UNSET.removeAll(taken);
+        return taken;
+    }
+
     @SuppressWarnings("checkstyle:IllegalCatch")
-    static void replay(Set<String> mixins) {
+    static Set<String> replay(Set<String> mixins) {
+        Set<String> unset = new HashSet<>();
         for (String mixin : mixins) {
+            Set<String> threw = new HashSet<>();
             List<Call> calls = CALLS.remove(mixin);
             if (calls == null) {
                 continue;
@@ -129,16 +141,18 @@ public final class SkippedConstructorCalls {
                         run++;
                     } catch (Throwable e) {
                         failed++;
-                        if (first == null) {
-                            first = e;
-                        }
+                        threw.add(Type.getInternalName(object.getClass()));
+                        first = first == null ? e : first;
                     }
                 }
             }
 
+            if (run == 0) {
+                unset.addAll(threw);
+            }
             if (failed > 0 && run == 0 && !isCallBroken(first)) {
                 LOGGER.info("[Hotwire] {}'s constructor handler threw for each of {} objects made while it was off, the"
-                        + " first with {}: they were used up since", mixin, failed, first);
+                        + " first with {}: those the game still uses are made again", mixin, failed, first);
             } else if (failed > 0 && run == 0) {
                 LOGGER.warn("[Hotwire] {}'s constructor handler could not run for any of {} objects made while it was"
                         + " off", mixin, failed, first);
@@ -147,6 +161,8 @@ public final class SkippedConstructorCalls {
                         mixin, run, failed, first == null ? "" : ", the first with " + first);
             }
         }
+        UNSET.addAll(unset);
+        return unset;
     }
 
     static boolean isCallBroken(@Nullable Throwable thrown) {

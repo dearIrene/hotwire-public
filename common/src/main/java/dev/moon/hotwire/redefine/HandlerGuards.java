@@ -858,7 +858,12 @@ public final class HandlerGuards {
         if (!off) {
             Games.getNow().runOnGameAndWait(() -> {
                 FieldSites.replay(mixins);
-                SkippedConstructorCalls.replay(mixins);
+                Set<String> unset = SkippedConstructorCalls.replay(mixins);
+                if (!unset.isEmpty()) {
+                    setOff(mixins, true);
+                    Games.getNow().getReloads().closeBuilt(unset);
+                    setOff(mixins, false);
+                }
             });
         }
         LOGGER.info("[Hotwire] {} handler sites and {} guarded handlers of {} mixins now call {}", changed.size(),
