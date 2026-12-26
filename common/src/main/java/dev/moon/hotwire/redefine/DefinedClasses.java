@@ -1,6 +1,7 @@
 package dev.moon.hotwire.redefine;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
+import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
@@ -254,9 +255,23 @@ final class DefinedClasses {
         return made;
     }
 
+    private static final long LEFT_FREE = 512L << 20;
+
+    private static final long LOOK_EVERY = 32L << 20;
+    long leftFree = LEFT_FREE;
+    private long lookAt;
+
     private void writeBlock() throws IOException {
         if (this.blockLength == 0) {
             return;
+        }
+
+        if (this.blockAt >= this.lookAt) {
+            this.lookAt = this.blockAt + LOOK_EVERY;
+            long free = new File(System.getProperty("java.io.tmpdir")).getUsableSpace();
+            if (free > 0 && free < this.leftFree) {
+                throw new IOException("the disk has only " + (free >> 20) + " MB free");
+            }
         }
         RandomAccessFile into = this.open();
         into.seek(this.blockAt);
