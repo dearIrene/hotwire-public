@@ -646,12 +646,12 @@ public final class FieldReferences implements BuiltCodecs.Loaded {
         }
     }
 
-    private static Predicate<Class<?>> getOthers(Collection<String> mods, Predicate<String> on) {
+    static Predicate<Class<?>> getOthers(Collection<String> mods, Predicate<String> on) {
         Set<String> going = Set.copyOf(mods);
         return owner -> {
             String ownerMod = Owners.findModOf(owner);
             return !owner.getName().startsWith("java.") && (ownerMod == null || (!going.contains(ownerMod)
-                    && !ownerMod.equals(GameNames.HOTWIRE)
+                    && !GameNames.isHotwire(ownerMod)
                     && (!Owners.isRecordedMod(ownerMod) || on.test(ownerMod))));
         };
     }

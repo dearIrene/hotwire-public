@@ -308,6 +308,9 @@ public final class ClassSplit {
         List<String> stubbed = new ArrayList<>();
         List<MethodNode> bodies = new ArrayList<>();
         boolean rehashes = false;
+        if (HandlerGuards.ENABLED) {
+            HandlerSites.noteAddedSaves(mixed, addedMethods.keySet());
+        }
         for (MethodNode shape : out.methods) {
             MethodNode body = new MethodNode(shape.access, shape.name, shape.desc, shape.signature,
                     shape.exceptions.toArray(String[]::new));

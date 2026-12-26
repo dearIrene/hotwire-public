@@ -33,6 +33,7 @@
     "core.core.MappedRegistryAccessor",
     "core.core.MappedRegistryMixin",
     "core.core.component.InitializerEntryMixin",
+    "core.client.renderer.feature.FeatureRenderDispatcherMixin",
     "core.client.renderer.feature.FeatureRendererMapMixin",
     "core.client.renderer.ItemModelShaperMixin",
     "core.client.renderer.feature.PreparedFrameMixin",
@@ -56,6 +57,7 @@
     "core.server.TickTaskAccessor"
   ],
   "client": [
+    "core.blaze3d.pipeline.GlslCompilerMixin",
     "core.lwjgl.openal.ALC10Mixin",
     "core.lwjgl.openal.ALC11Mixin",
     "core.client.MinecraftAccessor",
@@ -104,6 +106,7 @@
     "core.client.KeyMappingCategoryMixin",
     "core.client.MultiPlayerGameModeAccessor",
     "core.client.KeyMappingMixin",
+    "core.client.MinecraftFrameMixin",
     "core.client.MinecraftMixin",
     "core.client.OptionsAccessor",
     "core.client.OptionsMixin",

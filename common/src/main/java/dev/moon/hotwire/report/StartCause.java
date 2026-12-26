@@ -1,5 +1,6 @@
 package dev.moon.hotwire.report;
 
+import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.classfile.MixinUid;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +59,7 @@ public record StartCause(String thrown, @Nullable String mod, boolean hotwire, L
                 }
                 String type = method.substring(0, method.lastIndexOf('.'));
                 String handlerMod = findHandlerMod(method.substring(method.lastIndexOf('.') + 1));
-                boolean own = type.startsWith(OWN) || "hotwire".equals(handlerMod);
+                boolean own = type.startsWith(OWN) || GameNames.isHotwire(handlerMod);
                 hotwire |= own;
                 if (mod == null) {
                     mod = own ? "hotwire" : handlerMod != null ? handlerMod
@@ -86,13 +87,14 @@ public record StartCause(String thrown, @Nullable String mod, boolean hotwire, L
     }
 
     public boolean isOtherMods() {
-        return !this.hotwire && ((this.mod != null && !"hotwire".equals(this.mod)
+        return !this.hotwire && ((this.mod != null && !GameNames.isHotwire(this.mod)
                 && (!this.isLinkage() || this.isMissingGameClass())) || this.isMissedMixin());
     }
 
     public boolean isMissedMixin() {
-        return !this.hotwire && this.mod == null && this.named.size() == 1 && !"hotwire".equals(this.named.getFirst())
-                && this.thrown.startsWith("org.spongepowered.") && NOT_FOUND.stream().anyMatch(this.thrown::contains);
+        return !this.hotwire && this.mod == null && this.named.size() == 1
+                && !GameNames.isHotwire(this.named.getFirst()) && this.thrown.startsWith("org.spongepowered.")
+                && NOT_FOUND.stream().anyMatch(this.thrown::contains);
     }
 
     public @Nullable String findMod() {

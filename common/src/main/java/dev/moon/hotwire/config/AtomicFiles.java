@@ -79,6 +79,10 @@ public final class AtomicFiles {
         return retried(file, () -> Files.readAllLines(file, StandardCharsets.UTF_8));
     }
 
+    static String readString(Path file) throws IOException {
+        return retried(file, () -> Files.readString(file));
+    }
+
     public static void append(Path file, String text) throws IOException {
         retried(file, () -> Files.writeString(file, text, StandardCharsets.UTF_8, StandardOpenOption.CREATE,
                 StandardOpenOption.APPEND));

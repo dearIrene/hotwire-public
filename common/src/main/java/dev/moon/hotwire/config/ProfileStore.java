@@ -2,7 +2,6 @@ package dev.moon.hotwire.config;
 
 import dev.moon.hotwire.ui.Lang;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -266,7 +265,7 @@ public final class ProfileStore {
             return;
         }
         try {
-            Files.readAllLines(this.file, StandardCharsets.UTF_8).forEach(this::parse);
+            AtomicFiles.readAllLines(this.file).forEach(this::parse);
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] {} could not be read", this.file, e);
             this.unread = true;

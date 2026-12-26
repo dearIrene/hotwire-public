@@ -204,6 +204,31 @@ final class HandlerSites {
         }
     }
 
+    static void noteAddedSaves(ClassNode mixed, Set<String> added) {
+        for (MethodNode method : mixed.methods) {
+            if (!SaveHooks.isSaveMethod(method.name, method.desc)) {
+                continue;
+            }
+            for (AbstractInsnNode insn : method.instructions) {
+                if (insn instanceof MethodInsnNode call && call.owner.equals(mixed.name)
+                        && added.contains(call.name + call.desc) && HandlerGuards.isHandlerName(call.name)
+                        && SaveHooks.mayHoldData(mixed, method.name, call)) {
+                    noteAdded(mixed, call);
+                }
+            }
+        }
+    }
+
+    private static void noteAdded(ClassNode mixed, MethodInsnNode call) {
+        for (MethodNode hook : mixed.methods) {
+            String mixin = hook.name.equals(call.name) && hook.desc.equals(call.desc)
+                    ? HandlerGuards.findMerged(hook) : null;
+            if (mixin != null) {
+                SaveHooks.noteLost(mixed.name, mixin, SaveHooks.ADDED);
+            }
+        }
+    }
+
     private static void noteSaveHook(String internalName, String mixin, Outcome outcome, boolean holdsData) {
         InvokeDynamicInsnNode site = outcome.site();
         String refusal = outcome.refusal();

@@ -67,15 +67,17 @@ public final class SaveHooks {
     }
 
     public static boolean isSaveMethod(String name, String desc) {
-        String copied = COPY_POINTS.get(name);
+        String own = InitHookReplay.findMoment(name);
+        String copied = COPY_POINTS.get(own);
         if (copied != null) {
             return names(desc, Set.of(copied));
         }
-        return SAVE_METHODS.contains(name) && names(desc, SAVED_TYPES);
+        return SAVE_METHODS.contains(own) && names(desc, SAVED_TYPES);
     }
 
     static boolean mayHoldData(ClassNode node, String caller, MethodInsnNode call) {
-        if (COPY_POINTS.containsKey(caller) || Type.getReturnType(call.desc).getSort() != Type.VOID) {
+        if (COPY_POINTS.containsKey(InitHookReplay.findMoment(caller))
+                || Type.getReturnType(call.desc).getSort() != Type.VOID) {
             return true;
         }
         for (MethodNode hook : node.methods) {
@@ -149,6 +151,12 @@ public final class SaveHooks {
 
     public static void noteRun(String internalName, String mixin) {
         ClassState.of(internalName).addSaveRun(mixin);
+    }
+
+    static final String ADDED = "a hook of a mod that was not on as the game started";
+
+    public static boolean isOfAddedMod(String why) {
+        return why.contains(ADDED);
     }
 
     static void noteLost(String internalName, String mixin, String why) {

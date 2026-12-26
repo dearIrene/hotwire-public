@@ -2,7 +2,6 @@ package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.config.AtomicFiles;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -64,7 +63,7 @@ public final class WorldContentRecord {
         }
         List<Entry> out = new ArrayList<>();
         try {
-            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+            for (String line : AtomicFiles.readAllLines(file)) {
                 String[] parts = line.split("\t", -1);
                 if (parts.length == 4 && !parts[0].isBlank()) {
                     try {
@@ -110,7 +109,7 @@ public final class WorldContentRecord {
                 Files.createDirectories(this.file.getParent());
                 AtomicFiles.append(this.file, line);
                 if (Files.size(this.file) > MOST_BYTES) {
-                    List<String> lines = Files.readAllLines(this.file, StandardCharsets.UTF_8);
+                    List<String> lines = AtomicFiles.readAllLines(this.file);
                     AtomicFiles.writeString(this.file,
                             String.join("\n", lines.subList(lines.size() / 2, lines.size())) + "\n");
                 }

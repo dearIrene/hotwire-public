@@ -1,6 +1,7 @@
 package dev.moon.hotwire.redefine;
 
 import dev.moon.hotwire.classfile.ClassNodes;
+import dev.moon.hotwire.classfile.GameNames;
 import java.lang.invoke.MethodType;
 import java.lang.management.LockInfo;
 import java.lang.management.ManagementFactory;
@@ -146,7 +147,6 @@ public final class Tripwire {
 
     private static final Set<Class<?>> LINKERS = Set.of(Tripwire.class, TripwireSites.class, Linker.class,
             DuckCalls.class, MovedSites.class, Live.class);
-    private static final String HOTWIRE = "hotwire";
     private static final int FRAMES = 28;
 
     private static final long REST_NANOS = 10_000_000_000L;
@@ -273,7 +273,7 @@ public final class Tripwire {
             Class<?> host = type.isHidden() ? type.getNestHost() : type;
             if (mod.equals(of) || mod.equals(TripwireSites.findModOfClass(Type.getInternalName(host)))) {
                 mine++;
-            } else if (!HOTWIRE.equals(of) && (of != null || !isLoaderLayer(type))) {
+            } else if (!GameNames.isHotwire(of) && (of != null || !isLoaderLayer(type))) {
                 return mine > 1 && of != null && !game.contains(of) && !isHolding(of)
                         && !getLibrariesOf(mod).contains(of);
             }
@@ -681,7 +681,7 @@ public final class Tripwire {
                 continue;
             }
 
-            if (of != null && (of.equals(HOTWIRE) || of.startsWith(HOTWIRE + "-"))) {
+            if (GameNames.isHotwire(of)) {
                 return Whose.UNSAFE;
             }
 

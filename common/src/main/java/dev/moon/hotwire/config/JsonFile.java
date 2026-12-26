@@ -4,8 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import java.io.IOException;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.Supplier;
@@ -35,10 +33,12 @@ public final class JsonFile<T> {
             this.unread = Files.exists(this.getSibling(".broken"));
             return this.defaults.get();
         }
-        try (Reader reader = Files.newBufferedReader(this.path, StandardCharsets.UTF_8)) {
-            T value = GSON.fromJson(reader, this.type);
+        try {
+            String text = this.readOnly ? Files.readString(this.path) : AtomicFiles.readString(this.path);
+            T value = GSON.fromJson(text, this.type);
             if (value != null) {
                 this.unread = false;
+                this.readOnly = false;
                 return value;
             }
         } catch (IOException | JsonParseException e) {

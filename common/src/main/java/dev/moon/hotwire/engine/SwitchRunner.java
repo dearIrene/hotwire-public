@@ -161,6 +161,9 @@ public final class SwitchRunner {
             return "the world's entities hold objects of " + inEntities;
         }
         Map<String, String> saveHooks = SaveHooks.findStopped(wired);
+        if (ENTRIES_STAY.get()) {
+            saveHooks.values().removeIf(SaveHooks::isOfAddedMod);
+        }
         if (!saveHooks.isEmpty()) {
             return "the world's saves would lose what their hooks write " + saveHooks;
         }

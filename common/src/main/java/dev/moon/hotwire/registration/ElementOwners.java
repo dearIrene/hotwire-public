@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import net.fabricmc.loader.api.ModContainer;
 import org.jspecify.annotations.Nullable;
 
@@ -64,7 +65,8 @@ final class ElementOwners {
     }
 
     private Set<String> findLibrariesOf(String mod) {
-        return this.librariesOf.computeIfAbsent(mod, Tripwire::getLibrariesOf);
+        return this.librariesOf.computeIfAbsent(mod, any -> Tripwire.getLibrariesOf(any).stream()
+                .filter(id -> !ModPolicy.isHotwire(id)).collect(Collectors.toUnmodifiableSet()));
     }
 
     private @Nullable String findClaimed(@Nullable String mod) {

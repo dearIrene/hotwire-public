@@ -56,7 +56,7 @@ public final class ModPolicy {
     }
 
     static boolean isGuarded(String id) {
-        return id.equals(GameNames.HOTWIRE) || id.startsWith(GameNames.HOTWIRE + "-") || isFabricApi(id)
+        return isHotwire(id) || isFabricApi(id)
                 || ALWAYS_ON.contains(id) || isNeverTouched(id);
     }
 
@@ -86,7 +86,7 @@ public final class ModPolicy {
     }
 
     public static boolean isHotwire(String id) {
-        return id.equals(GameNames.HOTWIRE) || id.startsWith(GameNames.HOTWIRE + "-");
+        return GameNames.isHotwire(id);
     }
 
     public static boolean isStartOnly(String id) {

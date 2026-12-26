@@ -1,5 +1,6 @@
 package dev.moon.hotwire.registration;
 
+import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.jvm.ClassMemo;
 import dev.moon.hotwire.rebuild.ConstantPools;
 import dev.moon.hotwire.redefine.FieldSlots;
@@ -86,7 +87,8 @@ public final class Lambdas {
     private @Nullable String findModCalled(Class<?> lambda, Class<?> host) {
         ConstantPools opened = this.open();
         String hostMod = Owners.findModOrShipper(host);
-        if (opened == null || (hostMod != null && !hostMod.equals("minecraft") && !hostMod.equals("hotwire"))) {
+        if (opened == null || (hostMod != null && !hostMod.equals(GameNames.MINECRAFT)
+                && !GameNames.isHotwire(hostMod))) {
             return null;
         }
         String hostName = Type.getInternalName(host);

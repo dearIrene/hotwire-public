@@ -1,5 +1,6 @@
 package dev.moon.hotwire.switching;
 
+import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.plan.SwitchPlan;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -58,7 +59,7 @@ public final class ServerRules {
             if (!MOD.matcher(mod).matches() || (at >= 0 && !isRange(version)) || read.size() == MOST) {
                 return null;
             }
-            if (!mod.equals("hotwire") && !mod.startsWith("hotwire-")) {
+            if (!GameNames.isHotwire(mod)) {
                 read.add(new Rule(mod, version));
             }
         }

@@ -6,6 +6,7 @@ import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.fabric.add.LivePlugins;
 import dev.moon.hotwire.fabric.registration.WorldSetMoment;
+import dev.moon.hotwire.fabric.version.AddedFeatureRenderers;
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.jvm.PrivateField;
 import dev.moon.hotwire.rebuild.KnotInternals;
@@ -525,6 +526,8 @@ public final class GameClasses implements SwitchApplier.Game {
         if (connection != null) {
             found.add(connection);
         }
+
+        found.addAll(AddedFeatureRenderers.listDispatchers());
         return found;
     }
 

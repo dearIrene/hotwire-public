@@ -1,9 +1,12 @@
 package dev.moon.hotwire.fabric.version;
 
 //? if >=26.2 {
+import com.google.common.collect.MapMaker;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.client.renderer.feature.FeatureRenderer;
 import org.jspecify.annotations.Nullable;
@@ -14,7 +17,17 @@ public final class AddedFeatureRenderers {
     private static final Logger LOGGER = LoggerFactory.getLogger(AddedFeatureRenderers.class);
     private static final String REGISTRY = "net.fabricmc.fabric.impl.client.rendering.FeatureRendererRegistryImpl";
 
+    private static final Set<Object> DISPATCHERS = Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
+
     private AddedFeatureRenderers() {
+    }
+
+    public static void noteDispatcher(Object made) {
+        DISPATCHERS.add(made);
+    }
+
+    public static List<Object> listDispatchers() {
+        return List.copyOf(DISPATCHERS);
     }
 
     public static @Nullable FeatureRenderer<?> make(Object type) {
@@ -40,9 +53,14 @@ public final class AddedFeatureRenderers {
     }
 }
 //?} else {
-/*// Before 26.2 the game has no feature renderers.
+/*import java.util.List;
+
 public final class AddedFeatureRenderers {
     private AddedFeatureRenderers() {
+    }
+
+    public static List<Object> listDispatchers() {
+        return List.of();
     }
 }
 *///?}
