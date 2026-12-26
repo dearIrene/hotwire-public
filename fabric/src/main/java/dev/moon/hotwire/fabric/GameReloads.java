@@ -25,6 +25,7 @@ final class GameReloads implements Reloads {
     @Override
     public void onGoingOff(List<String> mods) {
         ResourceReload.onGoingOff(mods);
+        TextureDefaults.loadPanorama();
     }
 
     @Override
