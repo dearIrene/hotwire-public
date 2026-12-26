@@ -6,6 +6,7 @@ import dev.moon.hotwire.api.ChangeRequest;
 import dev.moon.hotwire.api.Reason;
 import dev.moon.hotwire.api.SwitchResult;
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.concurrent.Steps;
 import dev.moon.hotwire.concurrent.Tasks;
 import dev.moon.hotwire.config.HotwireSettings;
 import dev.moon.hotwire.config.ProfileLooks;
@@ -360,28 +361,27 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
 
     @Override
     public void close() {
-        this.units.markClosing();
-        this.settings.finishWriting();
-        this.dev.close();
-        this.folderJars.close();
-        this.watchedJars.close();
+        closeEach(this.units::markClosing, this.settings::finishWriting, this.dev::close, this.folderJars::close,
+                this.watchedJars::close);
         JvmParts parts = this.findParts();
         if (parts != null) {
-            parts.runner().getSwitcher().getFiller().pause(true);
+            closeEach(() -> parts.runner().getSwitcher().getFiller().pause(true));
         }
 
         Set<String> off = parts == null ? Set.of() : parts.runner().getSwitcher().getOff();
 
         CloseGuard.watch(Thread.currentThread(), !off.isEmpty());
-        this.disabled.close();
-        LastingMods.close();
 
-        Tripwire.closeAll();
-        this.units.runGameStopping(off);
-        this.tasks.close();
-        this.icons.close();
-        LoadedClassBytes.closeDefined();
-        SwapAtClose.onGameStop();
+        closeEach(this.disabled::close, LastingMods::close, Tripwire::closeAll, () -> this.units.runGameStopping(off),
+                this.tasks::close, this.icons::close, LoadedClassBytes::closeDefined, SwapAtClose::onGameStop);
+    }
+
+    private static void closeEach(Runnable... steps) {
+        try {
+            Steps.runEach(steps);
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.error("[Hotwire] a part did not close; the rest did", e);
+        }
     }
 
     JvmParts requireSwitching() {
