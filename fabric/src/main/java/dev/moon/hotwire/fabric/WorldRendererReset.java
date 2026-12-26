@@ -4,6 +4,7 @@ import dev.moon.hotwire.classfile.GameNames;
 
 import dev.moon.hotwire.fabric.version.Spellings;
 import dev.moon.hotwire.redefine.FieldSlots;
+import dev.moon.hotwire.registration.DeadRenderer;
 import dev.moon.hotwire.registration.Fields;
 import java.util.ArrayDeque;
 import java.util.Collections;
@@ -107,6 +108,10 @@ final class WorldRendererReset {
             setLevel(game, null);
         } catch (RuntimeException e) {
             LOGGER.info("[Hotwire] a chunk build under way threw as the world's renderer closed: {}", e.toString());
+
+            if (DeadRenderer.renewAfter(e, WorldRendererReset.class.getClassLoader())) {
+                setLevel(game, null);
+            }
         }
         LOGGER.info("[Hotwire] the world's renderer was closed before the classes that built it change");
     }

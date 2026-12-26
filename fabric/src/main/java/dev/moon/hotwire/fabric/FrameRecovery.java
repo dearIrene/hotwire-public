@@ -7,6 +7,7 @@ import dev.moon.hotwire.fabric.mixin.core.client.gui.screens.ScreenAccessor;
 import dev.moon.hotwire.fabric.screen.HotwireScreen;
 import dev.moon.hotwire.fabric.version.Frames;
 import dev.moon.hotwire.fabric.version.Spellings;
+import dev.moon.hotwire.registration.DeadRenderer;
 import dev.moon.hotwire.report.ActionJournal;
 import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.report.GameReports;
@@ -76,6 +77,7 @@ public final class FrameRecovery {
         //? if >=26.1
         dropDelayed(thrown);
         end(game);
+        DeadRenderer.renewAfter(thrown, FrameRecovery.class.getClassLoader());
         return true;
     }
 
