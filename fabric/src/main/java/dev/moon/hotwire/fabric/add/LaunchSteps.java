@@ -22,6 +22,8 @@ public final class LaunchSteps {
 
     private static final Map<String, List<String>> RAN_EARLY = new ConcurrentHashMap<>();
 
+    private static final Map<String, List<String>> TOLD = new ConcurrentHashMap<>();
+
     public record Step(String name, Runnable work) {
     }
 
@@ -42,17 +44,24 @@ public final class LaunchSteps {
                 }));
     }
 
+    static void tellStartFirst(List<String> ids) {
+        ids.forEach(id -> TOLD.put(id, GameParts.getLifecycle().tellStart(id, GameRegistrations.getJournal(),
+                Minecraft.getInstance())));
+    }
+
     static void runClientStartedFirst(List<String> ids) {
         ids.forEach(id -> RAN_EARLY.put(id, runClientStarted(id)));
     }
 
     static void forgetEarly(List<String> ids) {
         ids.forEach(RAN_EARLY::remove);
+        ids.forEach(TOLD::remove);
     }
 
     private static List<String> runClientStarted(String id) {
-        List<String> ran = GameParts.getLifecycle().runSetup(id, GameRegistrations.getJournal(),
-                Minecraft.getInstance());
+        List<String> ran = new ArrayList<>(TOLD.getOrDefault(id, List.of()));
+        TOLD.remove(id);
+        ran.addAll(GameParts.getLifecycle().runSetup(id, GameRegistrations.getJournal(), Minecraft.getInstance()));
         LOGGER.info("[Hotwire] {}'s client-started listeners ran: {}", id, ran);
         return ran;
     }

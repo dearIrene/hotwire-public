@@ -142,6 +142,7 @@ final class AddStart {
 
                 registries.close();
                 libraries.close();
+                AddAssets.noteRegistered(registries.getGrown());
 
                 ResourceReload.takeFailedTwice();
                 int notSetUp = entryNotSetUp + catchUp.getAsInt();

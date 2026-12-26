@@ -36,14 +36,23 @@ import org.jspecify.annotations.Nullable;
 public final class AddAssets {
     private static volatile long packsOpened = Long.MIN_VALUE;
 
+    private static volatile boolean modelsDue;
+
     private AddAssets() {
+    }
+
+    static void noteRegistered(Collection<String> grown) {
+        modelsDue = ReloadHooks.needsModels(grown);
     }
 
     static void reloadForAssets(Collection<ModAdder.Part> parts) {
         List<String> all = parts.stream().map(part -> part.jar().manifest().id()).toList();
+        LaunchSteps.tellStartFirst(all);
+
         Set<String> makers = new HashSet<>(ReloadedLists.findLayerMakers(all));
         makers.addAll(EntityRendererProviders.findMakers(all));
-        List<ModAdder.Part> shipping = parts.stream().filter(part -> ZipBytes.shipsAssets(part.path())
+        boolean models = modelsDue;
+        List<ModAdder.Part> shipping = parts.stream().filter(part -> models || ZipBytes.shipsAssets(part.path())
                 || makers.contains(part.jar().manifest().id())).toList();
         if (shipping.isEmpty()) {
             return;
@@ -52,13 +61,13 @@ public final class AddAssets {
                 .countByKind(part.jar().manifest().id()).containsKey("resource reloader"))
                 || parts.stream().anyMatch(part -> ReloadHooks.isIn(part.path(), AddAssets::isListener));
 
-        boolean wordsAlone = makers.isEmpty()
+        boolean wordsAlone = !models && makers.isEmpty()
                 && shipping.stream().allMatch(part -> WordsReload.isWordsAlone(part.path()))
                 && !listens.getAsBoolean();
         List<String> ids = shipping.stream().map(part -> part.jar().manifest().id()).toList();
 
         if (!wordsAlone && ModShaderFiles.isAnyIn(ids)) {
-            LaunchSteps.runClientStartedFirst(parts.stream().map(part -> part.jar().manifest().id()).toList());
+            LaunchSteps.runClientStartedFirst(all);
         }
         Set<String> patched = new HashSet<>();
         parts.forEach(part -> patched.addAll(part.jar().patches().patches()));

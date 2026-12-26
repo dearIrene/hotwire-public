@@ -8,6 +8,7 @@ import dev.moon.hotwire.redefine.ClassBytes;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -22,6 +23,10 @@ public final class ReloadHooks {
     private static final byte[] INJECTORS = "/injection/Inject;".getBytes(StandardCharsets.UTF_8);
 
     private ReloadHooks() {
+    }
+
+    public static boolean needsModels(Collection<String> grown) {
+        return grown.stream().anyMatch(one -> one.startsWith("minecraft:block +") || one.startsWith("minecraft:item +"));
     }
 
     public static boolean isIn(Path jar, Predicate<String> isListener) {

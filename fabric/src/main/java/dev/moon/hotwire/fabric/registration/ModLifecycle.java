@@ -382,9 +382,7 @@ public final class ModLifecycle {
 
     public List<String> runSetup(String id, RegistrationJournal journal, Minecraft client) {
         List<String> ran = new ArrayList<>();
-        List<StartTellings.Telling> tellings = this.findTellings(id, journal);
         this.onThread(work -> GameHold.onGameBeforeNextFrame(work, client), () -> {
-            tellings.forEach(one -> callEach(id, journal, one.event(), ran, one.tell()));
             callEach(id, journal, ClientLifecycleEvents.CLIENT_STARTED, ran, listener ->
                     ((ClientLifecycleEvents.ClientStarted) listener).onClientStarted(client));
             callArchitectury(id, journal, "SETUP", ran, new ArrayList<>());
@@ -397,6 +395,16 @@ public final class ModLifecycle {
 
     public void readGameWith(Supplier<byte @Nullable []> bytes) {
         this.game = bytes;
+    }
+
+    public List<String> tellStart(String id, RegistrationJournal journal, Minecraft client) {
+        List<String> ran = new ArrayList<>();
+        List<StartTellings.Telling> tellings = this.findTellings(id, journal);
+        if (!tellings.isEmpty()) {
+            this.onThread(work -> GameHold.onGameBeforeNextFrame(work, client), () -> tellings.forEach(one ->
+                    callEach(id, journal, one.event(), ran, one.tell())), "client", false);
+        }
+        return ran;
     }
 
     private List<StartTellings.Telling> findTellings(String id, RegistrationJournal journal) {
