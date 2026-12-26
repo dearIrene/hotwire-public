@@ -108,9 +108,11 @@ public final class BrokenModRun implements BrokenModSearchRun {
         onChange = told;
     }
 
-    public static void checkWithNoScreen() {
+    public static void checkWithNoScreen(ModScreenGame game) {
         BrokenModRun run = current;
-        if (run != null) {
+        if (run == null) {
+            forgetCutOff(game);
+        } else {
             run.checkSwitch();
             if (run.waitsForReopen) {
                 Notices.show(new Notice(Notice.Kind.ASK, Lang.get("hotwire.find.reopen.title"),
@@ -201,6 +203,22 @@ public final class BrokenModRun implements BrokenModSearchRun {
         game.getMods().forEach(mod -> installed.add(mod.id()));
         return game.getSearchSetup().stream().filter(installed::contains).filter(id -> !game.getCatalog().isOn(id))
                 .toList();
+    }
+
+    public static void turnCutOffOn(ModScreenGame game) {
+        List<String> off = findCutOff(game);
+        if (off.isEmpty()) {
+            game.setSearchSetup(List.of());
+        } else {
+            game.turnOn(off);
+        }
+    }
+
+    static void forgetCutOff(ModScreenGame game) {
+        List<String> off = findCutOff(game);
+        if (off.size() < game.getSearchSetup().size()) {
+            game.setSearchSetup(off);
+        }
     }
 
     static String joinNames(ModCatalog catalog, List<String> ids) {
@@ -418,6 +436,9 @@ public final class BrokenModRun implements BrokenModSearchRun {
             return;
         }
         List<String> off = this.leftOff.stream().filter(id -> !this.catalog.isOn(id)).toList();
+        List<String> saved = new ArrayList<>(this.findUnrestored());
+        saved.addAll(off);
+        this.game.setSearchSetup(saved);
         end();
         if (!off.isEmpty()) {
             this.game.turnOn(off);

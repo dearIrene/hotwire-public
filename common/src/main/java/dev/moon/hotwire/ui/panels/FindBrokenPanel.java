@@ -187,9 +187,8 @@ public final class FindBrokenPanel extends Sheet {
         this.body.clear().with(Kit.text(Lang.get("hotwire.find.cut_off.line", off.size())).wrap(),
                 Kit.dim(BrokenModRun.joinNames(this.catalog, off)).wrap());
         this.buttons.clear().with(Kit.space(), this.setLead(Kit.lead(Lang.get("hotwire.find.cut_off.turn_on"), () -> {
-            this.game.setSearchSetup(List.of());
             this.dismiss();
-            this.game.turnOn(off);
+            BrokenModRun.turnCutOffOn(this.game);
         })), Kit.push(Lang.get("hotwire.find.cut_off.leave"), () -> {
             this.game.setSearchSetup(List.of());
             this.dismiss();
@@ -205,6 +204,7 @@ public final class FindBrokenPanel extends Sheet {
     public void onSwitched() {
         BrokenModRun run = BrokenModRun.getCurrent();
         if (run == null) {
+            BrokenModRun.forgetCutOff(this.game);
             return;
         }
         boolean asks = run.checkSwitch();

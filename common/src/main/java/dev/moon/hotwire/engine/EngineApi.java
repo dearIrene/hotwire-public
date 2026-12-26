@@ -1190,10 +1190,10 @@ public class EngineApi implements HotwireApi {
         HotwireEngine engine = findConsented();
         if (engine != null) {
             Games.getNow().runOnGame(() -> {
-                List<String> off = BrokenModRun.findCutOff(engine);
-                engine.setSearchSetup(List.of());
-                if (on && !off.isEmpty()) {
-                    engine.turnOn(off);
+                if (on) {
+                    BrokenModRun.turnCutOffOn(engine);
+                } else {
+                    engine.setSearchSetup(List.of());
                 }
             });
         }

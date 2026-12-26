@@ -448,7 +448,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         if (current != null) {
             current.onSwitched();
         } else {
-            BrokenModRun.checkWithNoScreen();
+            BrokenModRun.checkWithNoScreen(this);
         }
     }
 
