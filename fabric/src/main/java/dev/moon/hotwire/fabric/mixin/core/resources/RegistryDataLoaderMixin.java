@@ -14,7 +14,7 @@ public abstract class RegistryDataLoaderMixin {
     @Group(name = "noteErrors")
     @ModifyVariable(method = "logErrors", at = @At("HEAD"), argsOnly = true)
     private static Map<ResourceKey<?>, Exception> hotwire$noteErrors(Map<ResourceKey<?>, Exception> errors) {
-        DataPackFaults.note(errors.values());
+        DataPackFaults.note(errors.values(), RegistryDataLoader.class.getName());
         return errors;
     }
 }

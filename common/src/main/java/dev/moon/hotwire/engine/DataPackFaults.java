@@ -2,6 +2,7 @@ package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.report.Causes;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -29,6 +30,7 @@ public final class DataPackFaults {
 
     private static volatile List<String> unknown = List.of();
     private static volatile long notedAt;
+    private static volatile String loader = "";
 
     private static volatile @Nullable String faulted;
     private static volatile @Nullable Consumer<String> whenStopped;
@@ -36,7 +38,7 @@ public final class DataPackFaults {
     private DataPackFaults() {
     }
 
-    public static void note(Collection<? extends Throwable> errors) {
+    public static void note(Collection<? extends Throwable> errors, String by) {
         List<String> found = new ArrayList<>();
         for (Throwable error : errors) {
             for (Throwable at : Causes.list(error)) {
@@ -50,6 +52,7 @@ public final class DataPackFaults {
         }
         packs = List.copyOf(found);
         unknown = errors.stream().map(DataPackFaults::findUnknownOf).toList();
+        loader = by;
         notedAt = System.nanoTime();
 
         LOGGER.info("[Hotwire] {} entries of the game's registries failed to load: {}", errors.size(),
@@ -78,9 +81,14 @@ public final class DataPackFaults {
                 .collect(Collectors.joining(" < "))).toList();
     }
 
-    static @Nullable String findModOf(Predicate<String> canLeave) {
-        boolean recent = System.nanoTime() - notedAt < THROW_NANOS;
-        String mod = recent ? packs.stream().filter(canLeave).findFirst().orElse(null) : null;
+    static @Nullable String findModOf(Throwable thrown, Predicate<String> canLeave) {
+        return findModFor(mod -> canLeave.test(mod) && Causes.list(thrown).stream()
+                .flatMap(at -> Arrays.stream(at.getStackTrace()))
+                .anyMatch(frame -> frame.getClassName().equals(loader)));
+    }
+
+    static @Nullable String findModFor(Predicate<String> canLeave) {
+        String mod = findRecentMod(canLeave);
         faulted = mod;
         return mod;
     }

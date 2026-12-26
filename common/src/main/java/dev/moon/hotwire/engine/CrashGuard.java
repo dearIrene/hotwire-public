@@ -478,7 +478,7 @@ public final class CrashGuard {
     }
 
     private static @Nullable String findModBehind(Throwable thrown) {
-        String broke = DataPackFaults.findModOf(CrashGuard::canLeave);
+        String broke = DataPackFaults.findModOf(thrown, CrashGuard::canLeave);
         if (broke != null) {
             return broke;
         }
@@ -515,6 +515,10 @@ public final class CrashGuard {
         CallerOwner.Owner owner = Owners.findOwnerOf(frames);
         if (owner != null) {
             return owner.mod();
+        }
+        String left = DataPackFaults.findModFor(CrashGuard::canLeave);
+        if (left != null) {
+            return left;
         }
         List<String> types = Arrays.stream(Causes.findInnermost(thrown).getStackTrace())
                 .map(at -> GameReports.findNamedClass(at.getClassName())).distinct().toList();
