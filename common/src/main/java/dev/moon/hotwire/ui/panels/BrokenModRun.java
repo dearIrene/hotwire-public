@@ -610,7 +610,7 @@ public final class BrokenModRun implements BrokenModSearchRun {
 
     @Override
     public boolean stop() {
-        if (this.phase != Phase.ASKING && this.phase != Phase.SWITCHING) {
+        if ((this.phase != Phase.ASKING && this.phase != Phase.SWITCHING) || this.game.getProgress().isBusy()) {
             return false;
         }
         this.stopped = true;

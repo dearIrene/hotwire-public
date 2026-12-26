@@ -318,8 +318,7 @@ public final class FindBrokenPanel extends Sheet {
 
     private void stop() {
         BrokenModRun run = BrokenModRun.getCurrent();
-        if (run != null && !this.game.getProgress().isBusy()) {
-            run.stop();
+        if (run != null && run.stop()) {
             this.showRun();
         }
     }
