@@ -53,6 +53,8 @@ public final class LeftAtlases {
         Map<Identifier, TextureAtlasSprite> sprites = new HashMap<>();
         for (TextureAtlasSprite sprite : held.hotwire$getByName().values()) {
             sprite.contents().isTransparent(0, 0, 0);
+
+            sprite.contents().increaseMipLevel(held.hotwire$getMipLevel());
             sprites.put(sprite.contents().name(), sprite);
         }
         TextureAtlasSprite missing = Objects.requireNonNull(sprites.get(MissingTextureAtlasSprite.getLocation()));
