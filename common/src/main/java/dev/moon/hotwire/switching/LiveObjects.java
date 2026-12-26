@@ -94,6 +94,7 @@ final class LiveObjects {
 
         Set<String> byReload = new TreeSet<>();
         hooked.keySet().removeIf(type -> game.isMadeByReload(type) && byReload.add(Type.getInternalName(type)));
+        leaveToReload(hooked, game, byReload);
 
         List<RebuildException> standing = new ArrayList<>();
 
@@ -145,6 +146,7 @@ final class LiveObjects {
                 Type.getInternalName(type), split.target())));
 
         targets.keySet().removeIf(type -> game.isMadeByReload(type) && byReload.add(Type.getInternalName(type)));
+        targets.keySet().removeIf(type -> byReload.contains(Type.getInternalName(type)));
         ClassRebuilder.PreparedRebuild out = reloading;
         byReload.addAll(remade);
         prepared.splits().keySet().stream().map(Type::getInternalName)
@@ -265,6 +267,12 @@ final class LiveObjects {
                     }
                 }));
         return found;
+    }
+
+    static void leaveToReload(Map<Class<?>, InitHookReplay.Due> hooked, SwitchApplier.Game game,
+            Set<String> byReload) {
+        hooked.entrySet().removeIf(one -> !one.getValue().unset().isEmpty() && game.isBakedByReload(one.getKey())
+                && byReload.add(Type.getInternalName(one.getKey())));
     }
 
     private static ClassRebuilder.PreparedRebuild withReloading(ClassRebuilder.PreparedRebuild prepared,

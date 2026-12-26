@@ -131,6 +131,10 @@ public final class SwitchApplier {
             return false;
         }
 
+        default boolean isBakedByReload(Class<?> type) {
+            return false;
+        }
+
         default boolean isNeverMadeByReload(Class<?> type) {
             return false;
         }

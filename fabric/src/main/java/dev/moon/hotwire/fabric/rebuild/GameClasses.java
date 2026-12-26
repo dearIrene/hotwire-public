@@ -43,6 +43,7 @@ import net.minecraft.client.ClientBootstrap;
 //?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 //? if >=1.21.10 {
@@ -469,6 +470,11 @@ public final class GameClasses implements SwitchApplier.Game {
     @Override
     public boolean isMadeByReload(Class<?> type) {
         return Spellings.isCompiledPipeline(type) || PackResources.class.isAssignableFrom(type);
+    }
+
+    @Override
+    public boolean isBakedByReload(Class<?> type) {
+        return type == ModelPart.Cube.class || type == ModelPart.class;
     }
 
     private static final class NeverReloaded {
