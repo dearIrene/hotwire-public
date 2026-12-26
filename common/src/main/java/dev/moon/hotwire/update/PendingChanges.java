@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,20 +80,31 @@ public final class PendingChanges {
     }
 
     public void cleanUp(String modId) throws IOException {
-        List<UpdateQueue.ReplacedJar> left = new ArrayList<>();
-        for (UpdateQueue.ReplacedJar record : this.queue.getReplaced()) {
-            if (modId.isEmpty() || record.modId().equals(modId)) {
-                Files.deleteIfExists(this.folders.replaced().resolve(record.file()));
-            } else {
-                left.add(record);
-            }
-        }
+        Path replaced = this.folders.replaced();
+        Set<String> needed = findNeeded(this.queue, replaced);
+        List<UpdateQueue.ReplacedJar> left = new ArrayList<>(this.queue.getReplaced());
+        List<UpdateQueue.ReplacedJar> gone = left.stream().filter(record -> !needed.contains(record.file())
+                && (modId.isEmpty() || record.modId().equals(modId))).toList();
+        left.removeAll(gone);
         this.queue.replaceReplaced(left);
+        gone.forEach(record -> tryDelete(replaced.resolve(record.file())));
         if (modId.isEmpty()) {
-            for (Path file : listFiles(this.folders.replaced())) {
-                Files.delete(file);
+            clean(replaced, needed.stream().map(file -> replaced.resolve(file).toAbsolutePath())
+                    .collect(Collectors.toSet()));
+        }
+    }
+
+    private static Set<String> findNeeded(UpdateQueue queue, Path replaced) {
+        Set<String> needed = new HashSet<>();
+        queue.getApplied().forEach(applied -> needed.add(applied.aside()));
+        queue.getReverts().forEach(back -> needed.add(back.aside()));
+        for (UpdateQueue.Entry entry : queue.getEntries()) {
+            Path staged = Path.of(entry.stagedJar()).toAbsolutePath();
+            if (staged.startsWith(replaced.toAbsolutePath())) {
+                needed.add(String.valueOf(staged.getFileName()));
             }
         }
+        return needed;
     }
 
     public CompletableFuture<Void> cleanAtStart(Path downloads, Path added, boolean keepOld) throws IOException {
@@ -159,11 +171,6 @@ public final class PendingChanges {
         return total;
     }
 
-    public void clearReplaced() throws IOException {
-        this.queue.replaceReplaced(List.of());
-        clean(this.folders.replaced(), Set.of());
-    }
-
     static void clean(Path folder, Set<Path> wanted) {
         findUnwanted(folder, wanted).forEach(PendingChanges::tryDelete);
     }
@@ -204,13 +211,7 @@ public final class PendingChanges {
             return gone;
         }
         List<UpdateQueue.ReplacedJar> records = queue.getReplaced();
-
-        Set<String> needed = new HashSet<>();
-        for (UpdateQueue.AppliedJar applied : queue.getApplied()) {
-            if (!applied.aside().isEmpty()) {
-                needed.add(applied.aside());
-            }
-        }
+        Set<String> needed = findNeeded(queue, replaced);
         List<UpdateQueue.ReplacedJar> retained = new ArrayList<>();
         Map<String, Integer> perMod = new HashMap<>();
         for (int at = records.size() - 1; at >= 0; at--) {

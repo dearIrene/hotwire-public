@@ -72,7 +72,7 @@ public final class CacheFillControl implements CacheHost {
     @Override
     public void clearOldJars() {
         try {
-            this.updates.get().clearReplaced();
+            this.updates.get().cleanUp("");
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] the old jars of updated mods could not all be deleted: {}", e.toString());
         }
