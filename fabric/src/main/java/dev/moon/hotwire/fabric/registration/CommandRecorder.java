@@ -13,6 +13,7 @@ import dev.moon.hotwire.registration.Fields;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.RecorderSupport;
 import dev.moon.hotwire.registration.ValueOwners;
+import dev.moon.hotwire.registration.WalkedTree;
 import java.lang.reflect.Member;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -43,6 +44,10 @@ public final class CommandRecorder {
         boolean hotwire$isOfDispatcher();
 
         void hotwire$markOfDispatcher();
+
+        @Nullable WalkedTree hotwire$getWalked();
+
+        void hotwire$setWalked(@Nullable WalkedTree walked);
     }
 
     private static final ThreadLocal<Boolean> SERVER_TREE = ThreadLocal.withInitial(() -> false);
@@ -122,12 +127,13 @@ public final class CommandRecorder {
         return mods;
     }
 
-    static List<CommandNode<?>> findRunning(CommandDispatcher<?> dispatcher, Predicate<String> off) {
+    static List<CommandNode<?>> findRunning(CommandDispatcher<?> dispatcher, Predicate<String> off, Set<String> all) {
         List<CommandNode<?>> running = new ArrayList<>();
         Set<String> mods = new HashSet<>();
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         for (CommandNode<?> command : List.copyOf(dispatcher.getRoot().getChildren())) {
             collect(command, Integer.MAX_VALUE, mods, seen);
+            all.addAll(mods);
             if (mods.stream().anyMatch(off)) {
                 running.add(command);
                 mods.clear();

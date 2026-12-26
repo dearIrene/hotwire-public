@@ -12,9 +12,11 @@ import dev.moon.hotwire.registration.ClientPacketListenerExtension;
 import dev.moon.hotwire.registration.GameRegistrations;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.RegistrationJournal;
+import dev.moon.hotwire.registration.WalkedTree;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -110,8 +112,14 @@ public final class OffModCommands {
             return false;
         }
         Predicate<String> off = this.offNow;
+        CommandRecorder.DispatcherRoot root = (CommandRecorder.DispatcherRoot) dispatcher.getRoot();
+        WalkedTree walked = root.hotwire$getWalked();
+        if (walked != null && walked.isStill(off)) {
+            return false;
+        }
+        Set<String> run = new HashSet<>();
         List<String> removedNames = new ArrayList<>();
-        for (CommandNode<?> command : CommandRecorder.findRunning(dispatcher, off)) {
+        for (CommandNode<?> command : CommandRecorder.findRunning(dispatcher, off, run)) {
             this.takeOut(dispatcher, dispatcher.getRoot(), command, off, client, removedNames, DEPTH);
 
             if (dispatcher.getRoot().getChild(command.getName()) == null) {
@@ -123,6 +131,7 @@ public final class OffModCommands {
                         command.getName(), all, all.stream().filter(off).toList());
             }
         }
+        root.hotwire$setWalked(WalkedTree.of(run, off));
         if (!removedNames.isEmpty()) {
             LOGGER.info("[Hotwire] before the {} commands were sent, {} went out: they run only off mods' code",
                     client ? "client" : "server", removedNames);
@@ -162,7 +171,7 @@ public final class OffModCommands {
                 continue;
             }
             List<String> removedNames = new ArrayList<>();
-            for (CommandNode<?> command : CommandRecorder.findRunning(dispatcher, off)) {
+            for (CommandNode<?> command : CommandRecorder.findRunning(dispatcher, off, new HashSet<>())) {
                 this.takeOut(dispatcher, dispatcher.getRoot(), command, off, client, removedNames, DEPTH);
             }
             if (!removedNames.isEmpty()) {
