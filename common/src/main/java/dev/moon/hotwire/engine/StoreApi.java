@@ -180,30 +180,49 @@ final class StoreApi {
                 store.getModel().getPacks().find(toKind(kind), IDS.getOrDefault(idOrSlug, idOrSlug)).name());
     }
 
-    static CompletableFuture<SwitchResult> togglePack(StoreKind kind, String idOrSlug) {
-        CompletableFuture<SwitchResult> ended = new CompletableFuture<>();
+    static CompletableFuture<SwitchResult> togglePack(StoreKind kind, String idOrSlug, Waits waits) {
         ModStore store = findStoreIfMade();
         if (store == null || kind == StoreKind.MOD) {
-            ended.complete(SwitchResult.ofRefusal(store == null ? Reason.NOT_READY : Reason.REFUSED,
-                    Lang.get(store == null ? "hotwire.api.starting" : "hotwire.api.pack.unchanged", idOrSlug)));
-            return ended;
+            return CompletableFuture.completedFuture(SwitchResult.ofRefusal(store == null ? Reason.NOT_READY
+                    : Reason.REFUSED, Lang.get(store == null ? "hotwire.api.starting" : "hotwire.api.pack.unchanged",
+                            idOrSlug)));
         }
         String id = IDS.getOrDefault(idOrSlug, idOrSlug);
-        Games.getNow().runOnGame(() -> {
-            try {
-                StoreModel.Packs packs = store.getModel().getPacks();
-                StoreModel.PackState before = packs.find(toKind(kind), id);
-                packs.toggle(toKind(kind), id);
-                StoreModel.PackState now = packs.find(toKind(kind), id);
-                ended.complete(now == before ? SwitchResult.ofRefusal(Reason.REFUSED,
-                        Lang.get("hotwire.api.pack.unchanged", idOrSlug)) : new SwitchResult(SwitchResult.Kind.DONE,
-                                List.of(), Lang.get(now == StoreModel.PackState.ON ? "hotwire.store.pack.turned_on"
-                                        : "hotwire.store.pack.turned_off", idOrSlug)));
-            } catch (RuntimeException e) {
-                ended.complete(EngineApi.toFailure(e));
-            }
-        });
-        return ended;
+        return CompletableFuture.completedFuture(store).thenComposeAsync(made -> switchPack(made.getModel().getPacks(),
+                toKind(kind), id, idOrSlug, waits), Games.getNow()::runOnGame);
+    }
+
+    static CompletableFuture<SwitchResult> switchPack(StoreModel.Packs packs, ModrinthClient.Kind kind, String id,
+            String asked, Waits waits) {
+        StoreModel.PackState before = packs.find(kind, id);
+        if (before != StoreModel.PackState.ON && before != StoreModel.PackState.OFF) {
+            return CompletableFuture.completedFuture(SwitchResult.ofRefusal(Reason.REFUSED,
+                    Lang.get(before == StoreModel.PackState.NEEDS_WORLD ? "hotwire.store.pack.needs_world"
+                            : "hotwire.api.pack.unchanged", asked)));
+        }
+        CompletableFuture<StoreModel.PackEnd> switched = packs.toggle(kind, id);
+
+        return waits.awaitTrue(() -> switched.isDone() || packs.find(kind, id) == StoreModel.PackState.NEEDS_WORLD)
+                .thenApply(any -> {
+                    StoreModel.PackEnd end = switched.getNow(null);
+                    return end == null ? SwitchResult.ofRefusal(Reason.REFUSED,
+                            Lang.get("hotwire.store.pack.needs_world")) : toResult(end);
+                });
+    }
+
+    static SwitchResult toResult(StoreModel.PackEnd end) {
+        return new SwitchResult(end.ok() ? SwitchResult.Kind.DONE : SwitchResult.Kind.FAILED, List.of(), end.said());
+    }
+
+    static CompletableFuture<SwitchResult> addPack(StoreKind kind, Path file) {
+        return CompletableFuture.completedFuture(file).thenComposeAsync(any -> {
+            HotwireEngine engine = EngineApi.findEngine();
+            CompletableFuture<StoreModel.PackEnd> added = engine == null || kind == StoreKind.MOD ? null
+                    : engine.addPack(toKind(kind), file);
+            return added == null ? CompletableFuture.completedFuture(SwitchResult.ofRefusal(Reason.REFUSED,
+                    Lang.get("hotwire.api.pack.other_kind", String.valueOf(file.getFileName()))))
+                    : added.thenApply(StoreApi::toResult);
+        }, Games.getNow()::runOnGame);
     }
 
     @SuppressWarnings("FutureReturnValueIgnored")

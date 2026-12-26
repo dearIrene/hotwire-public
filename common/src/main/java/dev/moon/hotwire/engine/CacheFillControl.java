@@ -189,6 +189,7 @@ public final class CacheFillControl implements CacheHost {
             }
         }
         this.versionsAt = 0;
+        this.known = null;
         journal.end(ActionJournal.Outcome.DONE);
     }
 
@@ -215,6 +216,7 @@ public final class CacheFillControl implements CacheHost {
         } else {
             found.runner().getSwitcher().getFiller().pause(true);
         }
+        this.known = null;
         journal.end(ActionJournal.Outcome.DONE);
     }
 
@@ -228,6 +230,7 @@ public final class CacheFillControl implements CacheHost {
         long limit = (long) CacheLimit.clamp(megabytes) << 20;
         CacheLimit.write(here, megabytes);
         this.limitBytes = limit;
+        this.known = null;
         Thread.ofPlatform().name("hotwire-cache-limit").daemon().start(() -> {
             CachedMixes cache = found.adds().getApplier().getRebuilder().getCache();
             cache.setLimitBytes(CacheBudget.findOwnCap(here, limit));

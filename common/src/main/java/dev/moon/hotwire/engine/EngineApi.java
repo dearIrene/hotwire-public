@@ -32,6 +32,7 @@ import dev.moon.hotwire.api.SwitchResult;
 import dev.moon.hotwire.api.UrgentHotwire;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.concurrent.AheadWork;
+import dev.moon.hotwire.config.ProfileLooks;
 import dev.moon.hotwire.config.ProfileStore;
 import dev.moon.hotwire.config.SettingsSection;
 import dev.moon.hotwire.jar.ModManifest;
@@ -106,7 +107,7 @@ public class EngineApi implements HotwireApi {
         startFailed = true;
     }
 
-    private static final int REVISION = 6;
+    private static final int REVISION = 7;
 
     private static volatile boolean onboardingSkipped;
 
@@ -131,6 +132,7 @@ public class EngineApi implements HotwireApi {
     private static final Logger LOGGER = LoggerFactory.getLogger(EngineApi.class);
     private static final Listeners<Consumer<SwitchResult>> LISTENERS = new Listeners<>();
     private static final Listeners<Runnable> SEARCH_LISTENERS = new Listeners<>();
+    private static final Listeners<Runnable> PLAYERS_LISTENERS = new Listeners<>();
     private static final Waits WAITS = new Waits();
 
     private static final long MODS_FRESH_NANOS = 100_000_000L;
@@ -202,7 +204,12 @@ public class EngineApi implements HotwireApi {
 
     @Override
     public boolean cancelPendingTask(String modId) {
-        return ApiChanges.cancelPending(modId);
+        return ApiChanges.cancelPending(modId, null);
+    }
+
+    @Override
+    public boolean cancelPendingTask(String modId, PendingTask.Kind kind) {
+        return ApiChanges.cancelPending(modId, kind);
     }
 
     @Override
@@ -341,15 +348,9 @@ public class EngineApi implements HotwireApi {
                 neededBy.putIfAbsent(needed, caller);
             }
         }
-        ModCatalog catalog = engine.getCatalog();
-        List<ModState> rows = new ArrayList<>(engine.getMods().stream().map(mod -> {
-            String blocked = CallerBlocks.describeRow(mod.id(), ModPolicy.isSwitchable(mod.id()), callers, neededBy,
-                    engine::nameOfMod);
-            return new ModState(mod.id(), mod.name(), mod.version(), mod.on(),
-                    engine.getDisabled().isDisabledSinceStart(mod.id()), blocked.isEmpty(), blocked,
-                    engine.findCopyOf(mod.id()), catalog.isLibrary(mod.id()), isCrashedOff(mod.id()),
-                    findAuthors(engine, mod.id()));
-        }).toList());
+        List<ModState> rows = new ArrayList<>(engine.getMods().stream().map(mod -> makeRow(engine, mod.id(), mod.name(),
+                mod.version(), mod.on(), CallerBlocks.describeRow(mod.id(), ModPolicy.isSwitchable(mod.id()), callers,
+                        neededBy, engine::nameOfMod), engine.findCopyOf(mod.id()))).toList());
 
         Set<String> listed = new HashSet<>();
         rows.forEach(row -> listed.add(row.id()));
@@ -357,38 +358,47 @@ public class EngineApi implements HotwireApi {
             if (!listed.add(id)) {
                 continue;
             }
-            FabricLoader.getInstance().getModContainer(id).ifPresent(mod -> rows.add(new ModState(id,
-                    mod.getMetadata().getName(), mod.getMetadata().getVersion().getFriendlyString(), true, false, false,
-                    Lang.get("hotwire.api.starting"), engine.findCopyOf(id), catalog.isLibrary(id), isCrashedOff(id),
-                    findAuthors(engine, id))));
+            FabricLoader.getInstance().getModContainer(id).ifPresent(mod -> rows.add(makeRow(engine, id,
+                    mod.getMetadata().getName(), mod.getMetadata().getVersion().getFriendlyString(), true,
+                    Lang.get("hotwire.api.starting"), engine.findCopyOf(id))));
         }
 
+        ModGraph graph = engine.getGraph();
         engine.getCopies().forEach((id, of) -> {
             if (!listed.contains(id) && FabricLoader.getInstance().isModLoaded(id) && listed.add(id)) {
-                FabricLoader.getInstance().getModContainer(id).ifPresent(mod -> rows.add(new ModState(id,
-                        mod.getMetadata().getName(), mod.getMetadata().getVersion().getFriendlyString(), true, false,
-                        false, Lang.get("hotwire.api.nested_row", engine.getGraph().getContainers(id).stream()
+                FabricLoader.getInstance().getModContainer(id).ifPresent(mod -> rows.add(makeRow(engine, id,
+                        mod.getMetadata().getName(), mod.getMetadata().getVersion().getFriendlyString(), true,
+                        Lang.get("hotwire.api.nested_row", graph.getContainers(id).stream()
                                 .findFirst().map(engine::nameOfMod).orElseGet(() -> Lang.get("hotwire.api.a_mod"))),
-                        of, catalog.isLibrary(id), isCrashedOff(id), findAuthors(engine, id))));
+                        of)));
             }
         });
 
-        ModGraph graph = engine.getGraph();
         for (String id : graph.getIds()) {
-            SortedSet<String> containers = graph.getContainers(id);
+            String carrier = findCarrier(graph, id);
 
             Map<String, String> copies = engine.getCopies();
-            if (containers.isEmpty() || graph.isInstalledOnItsOwn(id)
-                    || LiveNames.findCopiesOf(id).stream().anyMatch(copies::containsKey)
+            if (carrier == null || LiveNames.findCopiesOf(id).stream().anyMatch(copies::containsKey)
                     || !listed.add(id)) {
                 continue;
             }
-            graph.find(id).ifPresent(manifest -> rows.add(new ModState(id, manifest.name(), manifest.version(),
-                    engine.isOn(id), engine.getDisabled().isDisabledSinceStart(id), false,
-                    Lang.get("hotwire.api.nested_row", engine.nameOfMod(containers.first())),
-                    engine.findCopyOf(id), catalog.isLibrary(id), isCrashedOff(id), findAuthors(engine, id))));
+            graph.find(id).ifPresent(manifest -> rows.add(makeRow(engine, id, manifest.name(), manifest.version(),
+                    engine.isOn(id), Lang.get("hotwire.api.nested_row", engine.nameOfMod(carrier)),
+                    engine.findCopyOf(id))));
         }
         return List.copyOf(rows);
+    }
+
+    private static ModState makeRow(HotwireEngine engine, String id, String name, String version, boolean on,
+            String blocked, @Nullable String copyOf) {
+        return new ModState(id, name, version, on, engine.getDisabled().isDisabledSinceStart(id), blocked.isEmpty(),
+                blocked, copyOf, engine.getCatalog().isLibrary(id), isCrashedOff(id), findAuthors(engine, id),
+                findCarrier(engine.getGraph(), id));
+    }
+
+    static @Nullable String findCarrier(ModGraph graph, String id) {
+        SortedSet<String> containers = graph.getContainers(id);
+        return containers.isEmpty() || graph.isInstalledOnItsOwn(id) ? null : containers.first();
     }
 
     @Override
@@ -433,14 +443,14 @@ public class EngineApi implements HotwireApi {
     public CompletableFuture<SwitchResult> turnOff(Collection<String> ids) {
         CallerBlocks.Callers callers = findCallers();
         this.tellIfUnprompted(callers);
-        return switchFor(true, List.copyOf(ids), callers);
+        return switchFor(true, List.copyOf(ids), callers, false);
     }
 
     @Override
     public CompletableFuture<SwitchResult> turnOn(Collection<String> ids) {
         CallerBlocks.Callers callers = findCallers();
         this.tellIfUnprompted(callers);
-        return switchFor(false, List.copyOf(ids), callers);
+        return switchFor(false, List.copyOf(ids), callers, false);
     }
 
     @Override
@@ -468,6 +478,12 @@ public class EngineApi implements HotwireApi {
         if (engine != null) {
             engine.getSettings().markOnboardingSeen();
         }
+    }
+
+    @Override
+    public boolean isOnboardingSeen() {
+        HotwireEngine engine = findEngine();
+        return engine == null ? onboardingSkipped : engine.getSettings().isChoicesMade();
     }
 
     @Override
@@ -659,7 +675,38 @@ public class EngineApi implements HotwireApi {
 
     @Override
     public CompletableFuture<SwitchResult> togglePack(StoreKind kind, String idOrSlug) {
-        return onGameAsResult(StoreApi.togglePack(kind, idOrSlug));
+        return onGameAsResult(StoreApi.togglePack(kind, idOrSlug, WAITS));
+    }
+
+    @Override
+    public CompletableFuture<SwitchResult> addPack(StoreKind kind, Path file) {
+        SwitchResult refused = findChangeRefusal();
+        return onGameAsResult(refused != null ? CompletableFuture.completedFuture(refused)
+                : StoreApi.addPack(kind, file));
+    }
+
+    @Override
+    public CompletableFuture<SwitchResult> deleteMod(String modId) {
+        String asker = findCallers().findAsker();
+        SwitchResult refused = findChangeRefusal();
+        HotwireEngine engine = findEngine();
+        if (refused == null) {
+            refused = ApiConsent.findSearching();
+        }
+        if (engine == null || refused != null) {
+            return onGameAsResult(CompletableFuture.completedFuture(refused));
+        }
+        LOGGER.info("[Hotwire] {} asked to delete {}", Objects.requireNonNullElse(asker, "a mod"), modId);
+        return onGameAsResult(engine.delete(modId));
+    }
+
+    private static @Nullable SwitchResult findChangeRefusal() {
+        HotwireEngine engine = findEngine();
+        if (engine == null) {
+            return SwitchResult.ofRefusal(Reason.NOT_READY, Lang.get("hotwire.api.starting"));
+        }
+        String refused = ApiConsent.findRefusal(engine, false);
+        return refused == null ? null : SwitchResult.ofRefusal(Reason.REFUSED, refused);
     }
 
     @Override
@@ -859,6 +906,10 @@ public class EngineApi implements HotwireApi {
         if (engine.isWorldLocked()) {
             return new SwitchPreview(false, Reason.WORLD_LOCKED, List.of(), Lang.get("hotwire.switch.world_locked"));
         }
+        SwitchResult searching = ApiConsent.findSearching();
+        if (searching != null) {
+            return new SwitchPreview(false, searching.reason(), List.of(), searching.message());
+        }
         ModSwitcher switcher = parts.runner().getSwitcher();
 
         List<String> back = off ? List.of() : ids.stream().filter(engine.getDisabled()::isDisabledSinceStart).toList();
@@ -893,7 +944,7 @@ public class EngineApi implements HotwireApi {
 
     @SuppressWarnings("FutureReturnValueIgnored")
     static CompletableFuture<SwitchResult> switchFor(boolean off, List<String> asked,
-            CallerBlocks.Callers callers) {
+            CallerBlocks.Callers callers, boolean byPlayer) {
         CompletableFuture<SwitchResult> ended = new CompletableFuture<>();
         Games.getNow().runOnGame(() -> {
             try {
@@ -909,6 +960,11 @@ public class EngineApi implements HotwireApi {
                     ended.complete(SwitchResult.ofRefusal(Reason.REFUSED, refused));
                     return;
                 }
+                SwitchResult searching = ApiConsent.findSearching();
+                if (searching != null) {
+                    ended.complete(searching);
+                    return;
+                }
                 String self = off ? CallerBlocks.findRefusal(parts.runner().getSwitcher().planOff(asked), asked,
                         callers, engine::nameOfMod) : null;
                 if (self != null) {
@@ -918,9 +974,8 @@ public class EngineApi implements HotwireApi {
                 boolean locked = engine.isWorldLocked();
                 engine.switchFor(off, asked).whenComplete((result, error) -> {
                     if (error == null && result.isDone()) {
-                        String asker = callers.findAsker();
-                        SwitchHistory.get().record(result.switched(), off, System.currentTimeMillis(),
-                                SwitchHistory.Cause.MOD, asker == null ? "" : engine.nameOfMod(asker));
+                        engine.noteAsked(result.switched(), off, findCause(byPlayer),
+                                nameAsker(engine, callers, byPlayer));
                     }
                     ended.complete(error != null
                             ? toFailure(error) : locked && result.kind() == SwitchResult.Kind.REFUSED
@@ -931,6 +986,15 @@ public class EngineApi implements HotwireApi {
             }
         });
         return ended;
+    }
+
+    static SwitchHistory.Cause findCause(boolean byPlayer) {
+        return byPlayer ? SwitchHistory.Cause.PLAYER : SwitchHistory.Cause.MOD;
+    }
+
+    static String nameAsker(HotwireEngine engine, CallerBlocks.Callers callers, boolean byPlayer) {
+        String asker = byPlayer ? null : callers.findAsker();
+        return asker == null ? "" : engine.nameOfMod(asker);
     }
 
     @Override
@@ -962,6 +1026,16 @@ public class EngineApi implements HotwireApi {
         return true;
     }
 
+    @Override
+    public boolean setSwitchCacheLimit(long bytes) {
+        HotwireEngine engine = findConsented();
+        if (engine == null || engine.getCaches().getCacheFill() == null) {
+            return false;
+        }
+        engine.getCaches().setCacheLimit((int) Math.max(0, Math.min(Integer.MAX_VALUE, bytes >> 20)));
+        return true;
+    }
+
     private static @Nullable HotwireEngine findConsented() {
         HotwireEngine engine = findEngine();
         return engine == null || ApiConsent.findRefusal(engine, false) != null ? null : engine;
@@ -973,6 +1047,38 @@ public class EngineApi implements HotwireApi {
         return engine == null ? List.of() : engine.findPlayers().stream().map(player -> new OtherPlayer(player.player(),
                 player.name(), player.sharing(), player.mods().stream().map(mod -> new OtherPlayer.Mod(mod.mod(),
                         mod.on(), mod.version(), mod.project())).toList())).toList();
+    }
+
+    @Override
+    public Registration addPlayersListener(Runnable listener) {
+        return PLAYERS_LISTENERS.add(listener, Owners.findModOrShipper(listener.getClass()));
+    }
+
+    static void tellPlayersChanged() {
+        HotwireEngine engine = findEngine();
+        if (engine != null) {
+            Games.getNow().runOnGame(() -> PLAYERS_LISTENERS.tell("the players' mods", engine::isOn, Runnable::run));
+        }
+    }
+
+    @Override
+    public boolean isSharingMods() {
+        HotwireEngine engine = findEngine();
+        return engine != null && engine.isSharingMods();
+    }
+
+    @Override
+    public boolean setSharingMods(boolean share) {
+        HotwireEngine engine = findConsented();
+        if (engine == null) {
+            return false;
+        }
+        if (engine.isSharingMods() != share) {
+            LOGGER.info("[Hotwire] sharing this game's mods turned {} through the API by {}", share ? "on" : "off",
+                    Objects.requireNonNullElse(findCallers().findAsker(), "a mod"));
+            engine.setSharingMods(share);
+        }
+        return true;
     }
 
     @Override
@@ -1002,8 +1108,10 @@ public class EngineApi implements HotwireApi {
             return List.of();
         }
         ProfileStore store = engine.profiles;
+        String active = store.getCurrent();
         return store.getNames().stream().map(name -> new Profile(name, List.copyOf(store.getModsIn(name)),
-                store.getServersOf(name), store.getLooks().isPacks(name), store.getLooks().isShaders(name))).toList();
+                store.getServersOf(name), store.getLooks().isPacks(name), store.getLooks().isShaders(name),
+                name.equals(active))).toList();
     }
 
     @Override
@@ -1032,7 +1140,23 @@ public class EngineApi implements HotwireApi {
         ProfileStore.ProfilePlan plan = engine == null ? null : engine.planProfile(name);
         ChangeRequest request = plan == null ? new ChangeRequest()
                 : new ChangeRequest().off(plan.turnOff()).on(plan.turnOn());
-        return onGame(ApiChanges.plan(request, callers).thenApply(made -> new ProfileChange(made, name)));
+        return onGame(ApiChanges.plan(request, callers).thenCompose(made -> supplyOnGame(() ->
+                new ProfileChange(made, name, made.canApply() ? describeLooks(findEngine(), name) : List.of()))));
+    }
+
+    private static List<String> describeLooks(@Nullable HotwireEngine engine, String name) {
+        if (engine == null || name.equals(engine.profiles.getCurrent())) {
+            return List.of();
+        }
+        ProfileLooks.Changing changing = engine.profiles.getLooks().findChanging(name);
+        List<String> said = new ArrayList<>();
+        if (changing.packs()) {
+            said.add(Lang.get("hotwire.api.profile_packs"));
+        }
+        if (changing.shader()) {
+            said.add(Lang.get("hotwire.api.profile_shader"));
+        }
+        return said;
     }
 
     @Override
@@ -1085,6 +1209,17 @@ public class EngineApi implements HotwireApi {
     }
 
     @Override
+    public CompletableFuture<String> setProfileMod(String name, String modId, boolean on) {
+        return changeProfile(name, true, (engine, store) -> {
+            if (on && engine.getMods().stream().noneMatch(mod -> mod.id().equals(modId))) {
+                return Lang.get("hotwire.switch.not_installed", engine.nameOfMod(modId));
+            }
+            store.setMod(name, modId, on);
+            return "";
+        });
+    }
+
+    @Override
     public List<SettingGroup> getSettings() {
         HotwireEngine engine = findEngine();
         return engine == null ? List.of() : engine.getSettingsSections().stream().filter(SettingsSection::enabled)
@@ -1108,10 +1243,12 @@ public class EngineApi implements HotwireApi {
 
     @Override
     public CompletableFuture<BrokenModPlan> planBrokenModSearch(Collection<String> keepOn) {
-        Set<String> kept = findKeptOn(keepOn, findCallers());
+        List<String> kept = List.copyOf(keepOn);
+        List<String> askers = findCallers().mods();
         return supplyOnGame(() -> {
             HotwireEngine engine = findEngine();
-            return engine == null ? new BrokenModPlan(List.of(), List.of(), 0) : BrokenModRun.plan(engine, kept);
+            return engine == null ? new BrokenModPlan(List.of(), List.of(), 0)
+                    : BrokenModRun.plan(engine, kept, askers);
         });
     }
 
@@ -1119,7 +1256,7 @@ public class EngineApi implements HotwireApi {
     public CompletableFuture<String> startBrokenModSearch(Collection<String> keepOn) {
         CallerBlocks.Callers callers = findCallers();
         this.tellIfUnprompted(callers);
-        Set<String> kept = findKeptOn(keepOn, callers);
+        List<String> kept = List.copyOf(keepOn);
         return supplyOnGame(() -> {
             HotwireEngine engine = findEngine();
             if (engine == null || engine.findParts() == null) {
@@ -1135,7 +1272,7 @@ public class EngineApi implements HotwireApi {
             if (engine.getProgress().isBusy()) {
                 return Lang.get("hotwire.screen.still_switching");
             }
-            BrokenModPlan plan = BrokenModRun.plan(engine, kept);
+            BrokenModPlan plan = BrokenModRun.plan(engine, kept, callers.mods());
             if (plan.tested().isEmpty()) {
                 return Lang.get("hotwire.find.nothing");
             }
@@ -1144,12 +1281,6 @@ public class EngineApi implements HotwireApi {
             BrokenModRun.start(engine, plan);
             return "";
         });
-    }
-
-    private static Set<String> findKeptOn(Collection<String> keepOn, CallerBlocks.Callers callers) {
-        Set<String> kept = new LinkedHashSet<>(keepOn);
-        kept.addAll(callers.mods());
-        return kept;
     }
 
     @Override
@@ -1233,7 +1364,7 @@ public class EngineApi implements HotwireApi {
         String run(HotwireEngine engine, ProfileStore store) throws IOException;
     }
 
-    private record ProfileChange(ChangePlan plan, String name) implements ChangePlan {
+    private record ProfileChange(ChangePlan plan, String name, List<String> looks) implements ChangePlan {
         @Override
         public boolean canApply() {
             return this.plan.canApply();
@@ -1246,7 +1377,7 @@ public class EngineApi implements HotwireApi {
 
         @Override
         public List<String> getLines() {
-            return this.plan.getLines();
+            return Stream.concat(this.plan.getLines().stream(), this.looks.stream()).toList();
         }
 
         @Override

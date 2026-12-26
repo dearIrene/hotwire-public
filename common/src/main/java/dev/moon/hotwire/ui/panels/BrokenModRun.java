@@ -9,6 +9,7 @@ import dev.moon.hotwire.ui.list.ModCatalog;
 import dev.moon.hotwire.ui.list.ModStatus;
 import dev.moon.hotwire.ui.notices.Notice;
 import dev.moon.hotwire.ui.notices.Notices;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -19,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -135,6 +137,10 @@ public final class BrokenModRun implements BrokenModSearchRun {
     }
 
     public static BrokenModPlan plan(ModScreenGame game, Collection<String> pinned) {
+        return plan(game, pinned, List.of());
+    }
+
+    public static BrokenModPlan plan(ModScreenGame game, Collection<String> pinned, Collection<String> askers) {
         ModCatalog catalog = game.getCatalog();
         Set<String> restartOnly = game.findRestartOnly();
 
@@ -159,6 +165,11 @@ public final class BrokenModRun implements BrokenModSearchRun {
                 }
                 if (pinned.contains(other)) {
                     why = Lang.get("hotwire.find.skip.kept");
+                    break;
+                }
+                if (askers.contains(other)) {
+                    why = other.equals(id) ? Lang.get("hotwire.find.skip.asker")
+                            : Lang.get("hotwire.find.skip.needed", catalog.name(other));
                     break;
                 }
                 if (catalog.isProtected(other) || catalog.isLocked(other)) {
@@ -422,7 +433,8 @@ public final class BrokenModRun implements BrokenModSearchRun {
         onChange.run();
     }
 
-    void leaveWorldClosed() {
+    @Override
+    public void leaveWorldClosed() {
         if (this.waitsForReopen && this.phase == Phase.RESTORING) {
             this.waitsForReopen = false;
             this.arrive();
@@ -457,6 +469,13 @@ public final class BrokenModRun implements BrokenModSearchRun {
     @Override
     public String writeReport() {
         return this.game.report();
+    }
+
+    @Override
+    public CompletableFuture<Path> writeReport(String why) {
+        List<String> said = new ArrayList<>(List.of(why));
+        said.addAll(this.getEndLines());
+        return this.game.writeReportZip(Lang.get("hotwire.report.file.search"), String.join("\n", said));
     }
 
     boolean refuse(String why) {

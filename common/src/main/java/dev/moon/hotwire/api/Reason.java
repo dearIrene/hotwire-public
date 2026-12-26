@@ -19,5 +19,7 @@ public enum Reason {
 
     FAILED,
 
-    FAULTS
+    FAULTS,
+
+    SEARCHING
 }

@@ -28,6 +28,8 @@ public interface HotwireApi {
 
     Optional<ModState> findMod(String modId);
 
+    CompletableFuture<SwitchResult> deleteMod(String modId);
+
     SwitchPreview previewOff(Collection<String> modIds);
 
     SwitchPreview previewOn(Collection<String> modIds);
@@ -52,6 +54,8 @@ public interface HotwireApi {
 
     boolean cancelPendingTask(String modId);
 
+    boolean cancelPendingTask(String modId, PendingTask.Kind kind);
+
     boolean revertPendingTask(String modId);
 
     boolean cleanUpEarlierVersions(String modId);
@@ -75,6 +79,8 @@ public interface HotwireApi {
     @Nullable OpeningPrompt findOpeningPrompt();
 
     void skipOnboarding();
+
+    boolean isOnboardingSeen();
 
     @Nullable UrgentHotwire findUrgentHotwire();
 
@@ -122,6 +128,8 @@ public interface HotwireApi {
 
     CompletableFuture<SwitchResult> togglePack(StoreKind kind, String idOrSlug);
 
+    CompletableFuture<SwitchResult> addPack(StoreKind kind, Path file);
+
     List<StoreDownload> getStoreDownloads();
 
     boolean pauseDownload(int id);
@@ -142,7 +150,15 @@ public interface HotwireApi {
 
     boolean clearSwitchCache();
 
+    boolean setSwitchCacheLimit(long bytes);
+
     List<OtherPlayer> getPlayers();
+
+    Registration addPlayersListener(Runnable listener);
+
+    boolean isSharingMods();
+
+    boolean setSharingMods(boolean share);
 
     CompletableFuture<ChangePlan> planMatchPlayer(UUID player);
 
@@ -163,6 +179,8 @@ public interface HotwireApi {
     CompletableFuture<String> addProfileServer(String name, String address);
 
     CompletableFuture<String> removeProfileServer(String name, String address);
+
+    CompletableFuture<String> setProfileMod(String name, String modId, boolean on);
 
     CompletableFuture<String> setProfileLooks(String name, boolean packs, boolean shader);
 

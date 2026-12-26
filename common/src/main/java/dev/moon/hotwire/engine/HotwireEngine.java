@@ -3,6 +3,7 @@ package dev.moon.hotwire.engine;
 import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.add.WorldBackups;
 import dev.moon.hotwire.api.ChangeRequest;
+import dev.moon.hotwire.api.Reason;
 import dev.moon.hotwire.api.SwitchResult;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.concurrent.Tasks;
@@ -14,6 +15,7 @@ import dev.moon.hotwire.config.SettingsSection;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.modrinth.Channel;
 import dev.moon.hotwire.modrinth.Downloads;
+import dev.moon.hotwire.modrinth.ModrinthClient;
 import dev.moon.hotwire.modrinth.StoreModel;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.redefine.LoadedClassBytes;
@@ -55,6 +57,7 @@ import dev.moon.hotwire.ui.notices.Notices;
 import dev.moon.hotwire.ui.pages.SessionReport;
 import dev.moon.hotwire.ui.pages.StorePage;
 import dev.moon.hotwire.ui.panels.BrokenModRun;
+import dev.moon.hotwire.ui.panels.DeletePanel;
 import dev.moon.hotwire.ui.widgets.Canvas;
 import dev.moon.hotwire.ui.widgets.IconSource;
 import dev.moon.hotwire.update.PendingChange;
@@ -517,11 +520,25 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     @Override
     @SuppressWarnings("FutureReturnValueIgnored")
     public void switchWithReopen(boolean off, List<String> ids) {
-        this.switches.switchWithReopen(this.requireSwitching().runner(), off, ids, true);
+        this.switches.switchWithReopen(this.requireSwitching().runner(), off, ids, true, SwitchHistory.Cause.PLAYER,
+                "");
     }
 
-    CompletableFuture<SwitchResult> switchWithReopenFor(boolean off, List<String> ids) {
-        return this.switches.switchWithReopen(this.requireSwitching().runner(), off, ids, false);
+    CompletableFuture<SwitchResult> switchWithReopenFor(boolean off, List<String> ids, SwitchHistory.Cause cause,
+            String by) {
+        return this.switches.switchWithReopen(this.requireSwitching().runner(), off, ids, false, cause, by);
+    }
+
+    void noteAsked(List<String> switched, boolean off, SwitchHistory.Cause cause, String by) {
+        SwitchHistory.get().record(switched, off, System.currentTimeMillis(), cause, by);
+        if (cause == SwitchHistory.Cause.PLAYER) {
+            this.switches.followInProfile(switched, off);
+        }
+    }
+
+    @Override
+    public CompletableFuture<Path> writeReportZip(String title, String why) {
+        return EngineApi.onGame(this.engineScreens.writeReportZip(title, why));
     }
 
     public @Nullable CheckedResult runSwitchWithReopen(boolean off, List<String> ids)
@@ -868,7 +885,11 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     public void onPlayersChanged(List<PlayerMods> heard) {
         Map<UUID, PlayerMods> before = new HashMap<>();
         this.players.forEach(one -> before.put(one.player(), one));
+        boolean changed = !this.players.equals(heard);
         this.players = List.copyOf(heard);
+        if (changed) {
+            EngineApi.tellPlayersChanged();
+        }
         Map<String, SharedMod> own = new HashMap<>();
         for (PlayerMods player : heard) {
             PlayerMods last = before.get(player.player());
@@ -1037,7 +1058,8 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         }
         String name = this.profiles.findFor(address);
         ProfileStore.ProfilePlan plan = name == null ? null : this.planProfile(name);
-        if (name == null || plan == null || plan.isEmpty() || this.findParts() == null) {
+
+        if (name == null || plan == null || plan.isEmpty() || this.findParts() == null || BrokenModRun.isUnderWay()) {
             return false;
         }
 
@@ -1086,7 +1108,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     public void offerProfileHere() {
         String address = this.findJoinedAddress();
         String name = address == null ? null : this.profiles.findFor(address);
-        if (name == null) {
+        if (name == null || BrokenModRun.isUnderWay()) {
             return;
         }
         ProfileStore.ProfilePlan plan = this.planProfile(name);
@@ -1241,8 +1263,13 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
 
     @Override
     public boolean addPackFile(Path file) {
+        return this.addPack(null, file) != null;
+    }
+
+    @Nullable CompletableFuture<StoreModel.PackEnd> addPack(ModrinthClient.@Nullable Kind kind, Path file) {
         StoreModel model = this.stores.findStore().getModel();
-        return model.getPacks().addFile(file, model::relist);
+        CompletableFuture<StoreModel.PackEnd> added = model.getPacks().addFile(kind, file);
+        return added == null ? null : added.whenComplete((end, error) -> model.relist());
     }
 
     @Nullable JarHost findHost() {
@@ -1422,10 +1449,30 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     @Override
     @SuppressWarnings("FutureReturnValueIgnored")
     public void deleteMod(String id) {
-        this.tasks.submit("delete " + id, () -> this.canDelete(id) ? this.deletes.delete(id) : "", refused -> {
-            if (!refused.isEmpty()) {
-                this.showMessage(refused, true);
+        this.delete(id).thenAccept(result -> {
+            if (!result.appliedNow().contains(id)) {
+                this.showMessage(result.message(), true);
             }
+        });
+    }
+
+    @SuppressWarnings("FutureReturnValueIgnored")
+    CompletableFuture<SwitchResult> delete(String id) {
+        CompletableFuture<SwitchResult> ended = new CompletableFuture<>();
+
+        this.tasks.submit("delete " + id, () -> {
+            if (!this.canDelete(id)) {
+                return SwitchResult.ofRefusal(Reason.REFUSED, this.describeUndeletable(id));
+            }
+            String name = this.nameOfMod(id);
+            String said = this.deletes.delete(id);
+            if (!this.installed.isDeleted(id)) {
+                return SwitchResult.ofRefusal(Reason.REFUSED, said);
+            }
+            boolean now = said.isEmpty();
+            return new SwitchResult(SwitchResult.Kind.DONE, List.of(), now ? Lang.get("hotwire.api.deleted", name,
+                    DeletePanel.nameBin()) : said, now ? List.of(id) : List.of(), now ? List.of() : List.of(id));
+        }, result -> {
             ModStore store = this.getStore();
             if (store != null && this.installed.isDeleted(id)) {
                 this.storeJars.getCheck().getIdByProject().forEach((project, mod) -> {
@@ -1435,7 +1482,23 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
                 });
             }
             this.refreshScreen();
+            ended.complete(result);
+        }).whenComplete((any, error) -> {
+            if (error != null) {
+                ended.completeExceptionally(error);
+            }
         });
+        return ended;
+    }
+
+    private String describeUndeletable(String id) {
+        if (ModPolicy.isGuarded(id)) {
+            return Lang.get("hotwire.api.never");
+        }
+        if (!this.installed.isInstalled(id)) {
+            return Lang.get("hotwire.switch.not_installed", id);
+        }
+        return Lang.get(this.isOn(id) ? "hotwire.api.delete_on" : "hotwire.api.delete_none", this.nameOfMod(id));
     }
 
     public EngineScreens getScreens() {

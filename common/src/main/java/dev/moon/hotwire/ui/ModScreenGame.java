@@ -120,6 +120,10 @@ public interface ModScreenGame {
 
     String report();
 
+    default CompletableFuture<Path> writeReportZip(String title, String why) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException());
+    }
+
     default void openLink(String link) {
     }
 

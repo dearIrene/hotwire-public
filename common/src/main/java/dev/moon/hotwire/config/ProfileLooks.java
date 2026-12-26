@@ -29,6 +29,15 @@ public final class ProfileLooks {
         @Nullable List<String> packList;
         @Nullable String shader;
         boolean shadersOn;
+
+        boolean hasLook() {
+            return this.packList != null || this.shader != null || this.shadersOn;
+        }
+
+        Look toLook() {
+            return new Look(this.packList == null ? List.of() : List.copyOf(this.packList), this.shader,
+                    this.shadersOn);
+        }
     }
 
     static final class LookFile {
@@ -71,6 +80,20 @@ public final class ProfileLooks {
         this.write();
     }
 
+    public record Changing(boolean packs, boolean shader) {
+    }
+
+    public synchronized Changing findChanging(String name) {
+        Side reading = this.side;
+        LookEntry entry = this.load().profiles.get(name);
+        if (reading == null || entry == null || !entry.hasLook()) {
+            return new Changing(false, false);
+        }
+        Look now = reading.read();
+        return new Changing(entry.packs && !entry.toLook().packs().equals(now.packs()), entry.shaders
+                && (entry.shadersOn != now.shadersOn() || !Objects.equals(entry.shader, now.shader())));
+    }
+
     synchronized void onSwitch(@Nullable String was, @Nullable String now) {
         Side reading = this.side;
         if (reading == null || Objects.equals(now, was)) {
@@ -83,12 +106,10 @@ public final class ProfileLooks {
             this.write();
         }
         LookEntry picked = now == null ? null : all.get(now);
-        if (picked != null && (picked.packList != null || picked.shader != null || picked.shadersOn)) {
-            Look look = new Look(picked.packList == null ? List.of() : List.copyOf(picked.packList), picked.shader,
-                    picked.shadersOn);
+        if (picked != null && picked.hasLook()) {
             LOGGER.info("[Hotwire] the profile {} puts back its{}{}", now, picked.packs ? " resource packs" : "",
                     picked.shaders ? " shader" : "");
-            reading.apply(look, picked.packs, picked.shaders);
+            reading.apply(picked.toLook(), picked.packs, picked.shaders);
         }
     }
 

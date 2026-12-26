@@ -1,6 +1,8 @@
 package dev.moon.hotwire.api;
 
+import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
 
 public interface BrokenModSearchRun {
@@ -26,6 +28,8 @@ public interface BrokenModSearchRun {
 
     void allowWorldReopen();
 
+    void leaveWorldClosed();
+
     boolean stop();
 
     @Nullable Outcome getOutcome();
@@ -39,4 +43,6 @@ public interface BrokenModSearchRun {
     void leaveOff();
 
     String writeReport();
+
+    CompletableFuture<Path> writeReport(String why);
 }

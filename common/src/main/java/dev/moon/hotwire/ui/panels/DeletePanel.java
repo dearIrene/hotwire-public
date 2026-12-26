@@ -30,8 +30,12 @@ public final class DeletePanel extends Sheet {
     public void present(String id, String name) {
         this.id = id;
         this.title.set(Lang.get("hotwire.delete.title", name));
-        this.line.set(Lang.get("hotwire.delete.body", Lang.get(System.getProperty("os.name", "")
-                .startsWith("Windows") ? "hotwire.delete.bin" : "hotwire.delete.trash")));
+        this.line.set(Lang.get("hotwire.delete.body", nameBin()));
         this.show();
+    }
+
+    public static String nameBin() {
+        return Lang.get(System.getProperty("os.name", "").startsWith("Windows") ? "hotwire.delete.bin"
+                : "hotwire.delete.trash");
     }
 }

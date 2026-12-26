@@ -25,11 +25,14 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.regex.Pattern;
@@ -612,30 +615,32 @@ public final class PackFolders implements StoreModel.Packs {
     }
 
     @Override
-    public boolean addFile(Path file, Runnable done) {
+    public @Nullable CompletableFuture<StoreModel.PackEnd> addFile(ModrinthClient.@Nullable Kind wanted, Path file) {
         ModrinthClient.Kind kind = findKindOf(file);
-        Path folder = kind == null ? null : findFolder(kind);
+        Path folder = kind == null || (wanted != null && wanted != kind) ? null : findFolder(kind);
         if (folder == null) {
-            return false;
+            return null;
         }
-        Minecraft game = Minecraft.getInstance();
         String shown = String.valueOf(file.getFileName());
+        CompletableFuture<Boolean> copied = new CompletableFuture<>();
         Thread.ofPlatform().name("hotwire-store-add").daemon().start(() -> {
             try {
-                boolean copied = copyIn(file, folder);
+                copied.complete(copyIn(file, folder));
                 this.presence.clear();
-                game.execute(() -> {
-                    this.say.accept(Lang.get(copied ? "hotwire.store.pack.added" : "hotwire.store.pack.already",
-                            shown), false);
-                    done.run();
-                });
             } catch (IOException | RuntimeException e) {
                 LOGGER.info("[Hotwire] {} could not be copied into {}: {}", file, folder, e.toString());
-                game.execute(() -> this.say.accept(Lang.get("hotwire.store.pack.add_failed", shown,
-                        String.valueOf(e.getMessage())), true));
+                copied.completeExceptionally(e);
             }
         });
-        return true;
+        return copied.handleAsync((fresh, failure) -> this.tell(failure == null, failure == null
+                ? Lang.get(fresh ? "hotwire.store.pack.added" : "hotwire.store.pack.already", shown)
+                : Lang.get("hotwire.store.pack.add_failed", shown, String.valueOf(failure.getMessage()))),
+                Minecraft.getInstance());
+    }
+
+    private StoreModel.PackEnd tell(boolean ok, String said) {
+        this.say.accept(said, !ok);
+        return new StoreModel.PackEnd(ok, said);
     }
 
     static ModrinthClient.@Nullable Kind findKindOf(Path file) {
@@ -700,30 +705,36 @@ public final class PackFolders implements StoreModel.Packs {
     }
 
     @Override
-    public void toggle(ModrinthClient.Kind kind, String projectId) {
+    public CompletableFuture<StoreModel.PackEnd> toggle(ModrinthClient.Kind kind, String projectId) {
         String name = projectId.startsWith(StoreModel.FILE) ? projectId.substring(StoreModel.FILE.length())
                 : this.findFiles(kind).get(projectId);
-        if (name == null) {
-            return;
+        if (name == null || kind == ModrinthClient.Kind.MOD) {
+            return CompletableFuture.completedFuture(new StoreModel.PackEnd(false,
+                    Lang.get("hotwire.api.pack.unchanged", projectId)));
         }
         boolean on = !isOn(kind, name);
+        CompletableFuture<Void> switched = CompletableFuture.completedFuture(null);
         try {
             switch (kind) {
                 case RESOURCE_PACK -> this.toggleResourcePack(name, on);
                 case SHADER -> toggleShader(name, on);
-                case DATA_PACK -> toggleDataPack(name, on);
-                case MOD -> {
-                    return;
-                }
+                default -> switched = toggleDataPack(name, on);
             }
-            this.say.accept(Lang.get(on ? "hotwire.store.pack.turned_on" : "hotwire.store.pack.turned_off", name),
-                    false);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            LOGGER.info("[Hotwire] {} could not be switched: {}", name, e.toString());
-            this.say.accept(kind == ModrinthClient.Kind.SHADER && findIris() == null
-                    ? Lang.get("hotwire.store.pack.shader_needs_iris")
-                    : Lang.get("hotwire.store.pack.failed", name, String.valueOf(e.getMessage())), true);
+            switched = CompletableFuture.failedFuture(e);
         }
+        return switched.handleAsync((any, failure) -> {
+            if (failure == null) {
+                return this.tell(true, Lang.get(on ? "hotwire.store.pack.turned_on" : "hotwire.store.pack.turned_off",
+                        name));
+            }
+            Throwable cause = failure instanceof CompletionException && failure.getCause() != null
+                    ? failure.getCause() : failure;
+            LOGGER.info("[Hotwire] {} could not be switched: {}", name, cause.toString());
+            return this.tell(false, kind == ModrinthClient.Kind.SHADER && findIris() == null
+                    ? Lang.get("hotwire.store.pack.shader_needs_iris")
+                    : Lang.get("hotwire.store.pack.failed", name, String.valueOf(cause.getMessage())));
+        }, Minecraft.getInstance());
     }
 
     private static boolean isOn(ModrinthClient.Kind kind, String name) {
@@ -754,26 +765,25 @@ public final class PackFolders implements StoreModel.Packs {
         game.options.updateResourcePacks(packs);
     }
 
-    private static void toggleDataPack(String name, boolean on) {
+    private static CompletableFuture<Void> toggleDataPack(String name, boolean on) {
         MinecraftServer server = GameClasses.findServer(Minecraft.getInstance());
         if (server == null) {
             throw new IllegalStateException("no world is open");
         }
         String id = "file/" + name;
-        server.execute(() -> {
-            PackRepository packs = server.getPackRepository();
+        return CompletableFuture.completedFuture(server.getPackRepository()).thenComposeAsync(packs -> {
             packs.reload();
-            List<String> chosen = new ArrayList<>(packs.getSelectedIds());
+            if (on && !packs.isAvailable(id)) {
+                throw new IllegalStateException("the game has no pack " + id);
+            }
+            Set<String> chosen = new LinkedHashSet<>(packs.getSelectedIds());
             if (on) {
                 chosen.add(id);
             } else {
                 chosen.remove(id);
             }
-            server.reloadResources(chosen).exceptionally(failure -> {
-                LOGGER.info("[Hotwire] the data packs did not reload: {}", failure.toString());
-                return null;
-            });
-        });
+            return server.reloadResources(chosen);
+        }, server);
     }
 
     private static void markOff(String name) {

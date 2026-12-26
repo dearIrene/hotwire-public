@@ -303,16 +303,19 @@ final class SwitchRequests {
     }
 
     private void followInProfile(ModSwitcher.Result result) {
+        if (result instanceof ModSwitcher.Result.Done done) {
+            this.followInProfile(done.plan().order(), done.plan().direction() == SwitchPlan.Direction.OFF);
+        }
+    }
+
+    void followInProfile(List<String> switched, boolean off) {
         if (!this.settings.getSearchSetup().isEmpty()) {
             return;
         }
-        if (result instanceof ModSwitcher.Result.Done done) {
-            try {
-                this.engine.profiles.follow(done.plan().order(),
-                        done.plan().direction() == SwitchPlan.Direction.OFF);
-            } catch (IOException e) {
-                LOGGER.warn("[Hotwire] the switch could not be written into the profile", e);
-            }
+        try {
+            this.engine.profiles.follow(switched, off);
+        } catch (IOException e) {
+            LOGGER.warn("[Hotwire] the switch could not be written into the profile", e);
         }
     }
 
@@ -367,14 +370,14 @@ final class SwitchRequests {
 
     @SuppressWarnings("FutureReturnValueIgnored")
     CompletableFuture<SwitchResult> switchWithReopen(SwitchRunner runner, boolean off, List<String> ids,
-            boolean byPlayer) {
+            boolean told, SwitchHistory.Cause cause, String by) {
         CompletableFuture<SwitchResult> ended = EngineApi.beginSwitch(this.engine);
         List<ModAdder.Result> brought = new CopyOnWriteArrayList<>();
         WorldBackups.takeNotReopened();
         this.tasks.submit("save and switch", () -> {
             try {
-                return Optional.ofNullable(runSwitchWithReopen(runner, off, ids, byPlayer,
-                        on -> this.turnOnBringingBack(runner, on, brought, byPlayer)));
+                return Optional.ofNullable(runSwitchWithReopen(runner, off, ids, told,
+                        on -> this.turnOnBringingBack(runner, on, brought, told)));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("the switch was interrupted while the world closed or opened", e);
@@ -385,31 +388,30 @@ final class SwitchRequests {
 
             String said = (result.map(done -> PlayerMessages.describe(done.result(), this.installed::nameOf)
                     + PlayerMessages.describe(done.check()) + PlayerMessages.describeFaults(done.result(), faults))
-                    .orElse(notOpened.isEmpty() && !byPlayer ? Lang.get("hotwire.reopen.world_open_again") : "")
-                    + (byPlayer ? "" : brought.stream().filter(added -> !(added instanceof ModAdder.Result.Added))
+                    .orElse(notOpened.isEmpty() && !told ? Lang.get("hotwire.reopen.world_open_again") : "")
+                    + (told ? "" : brought.stream().filter(added -> !(added instanceof ModAdder.Result.Added))
                             .map(added -> " " + ModAdder.describe(added)).collect(Collectors.joining()))
                     + (notOpened.isEmpty() ? "" : " " + Lang.get("hotwire.reopen.not_reopened", notOpened))).strip();
             boolean bad = faults > 0 || !notOpened.isEmpty()
                     || result.map(done -> PlayerMessages.isBad(done.result())).orElse(false);
             if (result.map(done -> done.result() instanceof ModSwitcher.Result.Failed failed
                     ? FailureReports.isUnplanned(failed.cause()) : done.faults().size() > 0).orElse(false)) {
-                FailureReports.report(this.engine, Lang.get("hotwire.report.file.switch_failed"), said, !byPlayer);
+                FailureReports.report(this.engine, Lang.get("hotwire.report.file.switch_failed"), said, !told);
             }
 
             boolean searching = BrokenModRun.isUnderWay();
             if (searching) {
                 LOGGER.info("[Hotwire] for the search: {}", said);
-            } else if (byPlayer && !said.isEmpty()) {
+            } else if (told && !said.isEmpty()) {
                 this.say.show(said, bad, "");
-            } else if (!byPlayer) {
+            } else if (!told) {
                 LOGGER.info("[Hotwire] for the mod that asked: {}", said);
             }
 
             if (!searching) {
-                result.ifPresent(done -> SwitchHistory.get().recordDone(done.result(), byPlayer
-                        ? SwitchHistory.Cause.PLAYER : SwitchHistory.Cause.MOD, ""));
+                result.ifPresent(done -> SwitchHistory.get().recordDone(done.result(), cause, by));
             }
-            if (byPlayer && !searching) {
+            if (cause == SwitchHistory.Cause.PLAYER && !searching) {
                 result.ifPresent(done -> this.followInProfile(done.result()));
             }
             BrokenModRun.noteEnded(off, ids);

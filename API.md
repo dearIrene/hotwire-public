@@ -84,6 +84,7 @@ If your mod has its own onboarding then tell Hotwire to stay out of the way:
 
 ```java
 api.skipOnboarding();   // marks Hotwire's tour, first choices and key card as seen, nothing opens
+api.isOnboardingSeen(); // false in a fresh instance, until the player made those first choices or a mod skipped them
 ```
 
 Call it as early as you want, even before Hotwire started. The opening prompt isn't part of this, the player still reads that once.
@@ -124,7 +125,7 @@ Your own mod, any mod it needs and any mod whose code is part of the call. Hotwi
 
 `api.getMods()` gives you every installed mod as Hotwire's list shows it, seen from your mod. `switchable` says whether you may switch it and `blocked` says why not in the player's words so you can show it in your own list. You can read it every frame.
 
-A mod nested in another mod's jar has a row too. It goes on and off with the mod that carries it, so it isn't switchable on its own, and `blocked` names that mod.
+A mod nested in another mod's jar has a row too. It goes on and off with the mod that carries it, so it isn't switchable on its own. `blocked` names that mod and `nestedIn` has its id, also while it's off.
 
 ## Changing many mods at once
 
@@ -138,6 +139,7 @@ api.planChange(new ChangeRequest()
         .add("iris")                   // from Modrinth by id or slug, add("iris", versionId) for one version
         .jar(pickedJar)                // a jar the player picked, an update if the mod is installed and an add if not
         .tag("my-mod")                 // optional, see below
+        .byPlayer()                    // optional too, the player pressed it on your page
 ).thenAccept(plan -> {
     plan.getLines();               // show every line as it is
     plan.getBlockers();            // only the lines that keep it from changing right now, empty when nothing does
@@ -165,12 +167,17 @@ The reasons are:
 - `REFUSED`, a mod can't change or couldn't be fetched and the lines say why
 - `FAILED`, it went wrong and the game log says why
 - `FAULTS`, a `DONE` switch where a step on the way failed. Hotwire wrote a report to hotwire/reports, so show it as a warning
+- `SEARCHING`, Hotwire is looking for a broken mod right now so nothing else can change until that's over
+
+More reasons can come later so have a default in your switch.
 
 What a change did is on its result. `appliedNow()` has every mod it changed in the running game and `atNextStart()` has the ones waiting for the next start.
 
 A mod that was off since an earlier launch (`offSinceStart` in `getMods()`) comes back from its jar when you turn it on.
 
 `library()` says a mod is badged a library in its Mod Menu metadata. Hotwire's own list hides those until its Libraries button is pressed, and it's known for a mod off since an earlier launch too.
+
+With `byPlayer()` the switch counts as the player's own, same as one on Hotwire's screen. It goes into the profile they're on and the history says it was them. Without it it's your mod's switch, their profile stays as it is and the history has your mod's name.
 
 If you give the request a tag then every download its plan starts carries it in `StoreDownload.tag()`, so you can pause or stop your own downloads and nobody else's.
 
@@ -219,6 +226,7 @@ api.openDownloads();                         // opens that folder
 api.fetchPack(StoreKind.SHADER, "complementary-reimagined").thenAccept(result -> {});
 api.findPackState(StoreKind.SHADER, "complementary-reimagined");
 api.togglePack(StoreKind.SHADER, "complementary-reimagined").thenAccept(result -> {});
+api.addPack(StoreKind.RESOURCE_PACK, file).thenAccept(result -> {});   // a pack or shader from the player's disk
 api.getStoreDownloads();   // read it every frame
 api.pauseDownload(download.id());
 api.resumeDownload(download.id());
@@ -226,6 +234,8 @@ api.stopDownload(download.id());
 ```
 
 The first three take a version's id as one more argument if you don't want the newest.
+
+`togglePack` ends once the pack is really on or off. The game needs a few seconds to load a world's data packs, so show that it's working until then. If the game can't load the pack you get `FAILED` with why.
 
 `getStoreDownloads` has every download going, that's mods and updates and packs and Hotwire's own update, oldest first. One that ended stays in the list for a moment so you can show how it went.
 
@@ -265,6 +275,7 @@ When an update can't go in place Hotwire runs the new version as a copy under an
 ```java
 api.getPendingTasks();             // every row of Pending tasks, kind() says what each one is
 api.cancelPendingTask("zoomify");  // false if it couldn't
+api.cancelPendingTask("zoomify", PendingTask.Kind.COPIED);   // a mod can have two rows, this takes back the one you mean
 api.isAddedThisSession("zoomify");
 api.revertPendingTask("zoomify");      // a REVERTABLE row's kept version goes back in at the close
 api.cleanUpEarlierVersions("");        // deletes kept jars for good, "" for every mod's
@@ -322,27 +333,37 @@ api.findRunningClass("occopy.CopyHud");    // the class it runs as now, empty wh
 The rest of what Hotwire's screen shows, for a page of your own. Every call that changes something waits for the opening prompt like switching does.
 
 ```java
-api.getProfiles();                          // name, mods it keeps on, servers, and whether packs and shader follow it
+api.getProfiles();                          // name, mods it keeps on, servers, whether packs and shader follow it, and
+                                            // active() for the one the player is on
 api.findCurrentProfile();                   // null for none
-api.planProfile("PvP");                     // a ChangePlan like planChange, accept() puts the player on it
+api.planProfile("PvP");                     // a ChangePlan like planChange, accept() puts the player on it. Its lines
+                                            // also say when packs or the shader change
 api.saveProfile("PvP");                     // from the mods on now; these answer "" or why not
 api.renameProfile("PvP", "PvP 2");
 api.deleteProfile("PvP 2");
 api.addProfileServer("PvP", "play.example.net");   // "singleplayer" for the player's own worlds
 api.removeProfileServer("PvP", "play.example.net");
 api.setProfileLooks("PvP", true, false);    // resource packs follow it, the shader doesn't
+api.setProfileMod("PvP", "zoomify", false); // out of the profile, nothing switches
 
 api.getSettings();                          // the Settings page's groups, developer settings left out
 api.chooseSetting(id, 1);                   // by the choice's index, false if it couldn't
 
 api.getPlayers();                           // others in this world and the mods they share
+api.addPlayersListener(() -> redraw());     // a player joined, left or changed their mods
+api.isSharingMods();                        // the player's "Share my mods" box, setSharingMods(true) ticks it
 api.planMatchPlayer(uuid);                  // Match all, as a plan
 api.findDependents("sodium");               // what a pick of it brings along ("picked +2 that need them")
 
 api.getSwitchCache();                       // the Cache page's numbers, empty without a switch cache
 api.fillSwitchCache(true);                  // false pauses
 api.clearSwitchCache();
+api.setSwitchCacheLimit(256L << 20);        // in bytes, between 16 MB and 1 GB
+
+api.deleteMod("zoomify");                   // its jar goes to the Recycle Bin or Trash, ask the player first
 ```
+
+`deleteMod` only takes a mod that's off and has its own jar in the mods folder. If the game still holds the file then it goes when the game closes and the mod is in `atNextStart()`.
 
 Show the prompt first, then the choices, then call `skipOnboarding()`. `ModState` also says `crashedOff()` (warn before turning it back on, it may crash again until a restart) and `authors()`, read from the jar so you have them for a mod that's been off since launch.
 
@@ -359,15 +380,27 @@ api.findBrokenModSearch().ifPresent(search -> {
     search.getPhase();         // SWITCHING, ASKING, RESTORING or DONE
     search.getQuestion();      // while ASKING: why these mods are off, then the question
     search.answer(true);       // still broken; false for fixed. Not sure yet? Don't answer, the round waits
+    search.needsWorldReopen(); // the search waits for the player, see below
     search.getOutcome();       // once DONE: FOUND, TIED, NONE, STOPPED or FAILED
     search.getEndLines();      // what Hotwire's end says, title first
-    search.leaveOff();         // or turnBackOn(), either ends it; writeReport() for the mod's author
+    search.leaveOff();         // or turnBackOn(), either ends it
+    search.writeReport("why"); // the report for the mod's author, as a path
 });
 
 api.findCutOffSearch();        // mods a search left off when the game closed in the middle of it
 api.turnCutOffBackOn();        // or leaveCutOffOff()
 ```
 
-`getRevision()` goes up when a call is added, so if you need a newer one ask `api.hasRevision(2)` first. Revision 2 added `finishOff`, `findDownloadsWarning`, `findOwnName` and `findRunningClass`. Revision 4 added everything under Hotwire's other pages, Find the broken mod among them, the history, the pending task details with `revertPendingTask` and `cleanUpEarlierVersions`, and `crashedOff` and `authors` on `ModState`. Revision 5 added `isLiveUpdateOn` and `setLiveUpdates`. Revision 6 added `ownFiles()` on `ChangeRequest`.
+Some mods can only switch with the world saved and opened again. When `needsWorldReopen()` is true the search waits until the player decided, so ask them or it never goes on:
+
+- `allowWorldReopen()`, yes, for the rest of this search too
+- `stop()`, no, while it's looking (`SWITCHING`)
+- `leaveWorldClosed()`, no, while it's turning everything back on (`RESTORING`). What's off then stays off and Hotwire offers it again later
+
+Nothing else can switch mods while a search runs, the player's answer would count for the wrong ones. Your calls get `SEARCHING` until it's over.
+
+`getRevision()` goes up when a call is added, so if you need a newer one ask `api.hasRevision(2)` first. Revision 2 added `finishOff`, `findDownloadsWarning`, `findOwnName` and `findRunningClass`. Revision 4 added everything under Hotwire's other pages, Find the broken mod among them, the history, the pending task details with `revertPendingTask` and `cleanUpEarlierVersions`, and `crashedOff` and `authors` on `ModState`. Revision 5 added `isLiveUpdateOn` and `setLiveUpdates`. Revision 6 added `ownFiles()` on `ChangeRequest`. Revision 7 added `byPlayer()` on `ChangeRequest`, `nestedIn` on `ModState`, `active` on `Profile`, the `SEARCHING` reason, `deleteMod`, `addPack`, `setProfileMod`, `isOnboardingSeen`, `isSharingMods`, `setSharingMods`, `addPlayersListener`, `setSwitchCacheLimit`, `cancelPendingTask` with a kind, and `leaveWorldClosed` and `writeReport(why)` on a search.
+
+`needsWorldReopen` and `allowWorldReopen` came in the middle of revision 4, so ask `api.hasRevision(5)` before you use them.
 
 If something goes wrong on your side `api.writeReport("why")` writes a Hotwire report zip and gives you its path.

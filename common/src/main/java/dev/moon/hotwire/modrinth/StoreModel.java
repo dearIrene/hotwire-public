@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -36,6 +36,9 @@ public final class StoreModel implements AutoCloseable {
 
     public enum PackState { MISSING, DOWNLOADING, OFF, ON, NEEDS_WORLD }
 
+    public record PackEnd(boolean ok, String said) {
+    }
+
     public interface Packs {
         Packs NONE = new Packs() {
             @Override
@@ -44,7 +47,8 @@ public final class StoreModel implements AutoCloseable {
             }
 
             @Override
-            public void toggle(ModrinthClient.Kind kind, String projectId) {
+            public CompletableFuture<PackEnd> toggle(ModrinthClient.Kind kind, String projectId) {
+                return CompletableFuture.completedFuture(new PackEnd(false, ""));
             }
 
             @Override
@@ -56,7 +60,7 @@ public final class StoreModel implements AutoCloseable {
 
         void fetch(ModrinthClient.Kind kind, String projectId, String versionId, String title);
 
-        void toggle(ModrinthClient.Kind kind, String projectId);
+        CompletableFuture<PackEnd> toggle(ModrinthClient.Kind kind, String projectId);
 
         default List<Card> listLocal(ModrinthClient.Kind kind, boolean updates) {
             return List.of();
@@ -75,8 +79,8 @@ public final class StoreModel implements AutoCloseable {
             return null;
         }
 
-        default boolean addFile(Path file, Runnable done) {
-            return false;
+        default @Nullable CompletableFuture<PackEnd> addFile(ModrinthClient.@Nullable Kind kind, Path file) {
+            return null;
         }
     }
 
@@ -316,6 +320,7 @@ public final class StoreModel implements AutoCloseable {
         return -1;
     }
 
+    @SuppressWarnings("FutureReturnValueIgnored")
     public void togglePack(String projectId) {
         this.packs.toggle(this.kind, projectId);
     }

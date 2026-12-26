@@ -49,6 +49,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -139,6 +140,11 @@ final class ApiChanges {
         if (notAllowed != null) {
             return new Plan(false, Reason.REFUSED, List.of(notAllowed), request, List.of(), callers, List.of(),
                     List.of(), false, Set.of(), Map.of(), 0);
+        }
+        SwitchResult searching = ApiConsent.findSearching();
+        if (searching != null) {
+            return new Plan(false, searching.reason(), List.of(searching.message()), request, List.of(), callers,
+                    List.of(), List.of(), false, Set.of(), Map.of(), 0);
         }
 
         if (request.callerOwnsFiles() && (!request.add().isEmpty() || !request.update().isEmpty())) {
@@ -612,14 +618,13 @@ final class ApiChanges {
         return added.join();
     }
 
-    static boolean cancelPending(String modId) {
+    static boolean cancelPending(String modId, PendingTask.@Nullable Kind kind) {
         HotwireEngine engine = EngineApi.findEngine();
         if (engine == null) {
             return false;
         }
 
-        PendingChange task = engine.getPendingChanges().stream().filter(change -> change.modId().equals(modId)
-                && !(change instanceof PendingChange.Revertable)).findFirst().orElse(null);
+        PendingChange task = findTask(engine.getPendingChanges(), modId, kind);
         try {
             switch (task) {
                 case PendingChange.Update update -> engine.cancelPending(modId);
@@ -634,6 +639,13 @@ final class ApiChanges {
             LOGGER.warn("[Hotwire] the pending task of {} could not be taken back", modId, e);
             return false;
         }
+    }
+
+    static @Nullable PendingChange findTask(List<PendingChange> waiting, String modId,
+            PendingTask.@Nullable Kind kind) {
+        return waiting.stream().filter(change -> change.modId().equals(modId)
+                && !(change instanceof PendingChange.Revertable)
+                && (kind == null || toTask(change).kind() == kind)).findFirst().orElse(null);
     }
 
     static Optional<byte[]> findIcon(String id) {
@@ -853,7 +865,11 @@ final class ApiChanges {
         }
 
         @SuppressWarnings("FutureReturnValueIgnored")
-        private SwitchResult apply() {
+        SwitchResult apply() {
+            SwitchResult searching = ApiConsent.findSearching();
+            if (searching != null) {
+                return searching;
+            }
             List<String> switched = new ArrayList<>();
             List<String> now = new ArrayList<>();
             List<String> later = new ArrayList<>();
@@ -883,8 +899,10 @@ final class ApiChanges {
                         return;
                     }
                     try {
-                        found.switchWithReopenFor(off, ids).whenComplete((result, error) -> made.complete(
-                                error == null ? result : makeFailed(error)));
+                        found.switchWithReopenFor(off, ids, EngineApi.findCause(this.request.askedByPlayer()),
+                                EngineApi.nameAsker(found, this.callers, this.request.askedByPlayer()))
+                                .whenComplete((result, error) -> made.complete(error == null ? result
+                                        : makeFailed(error)));
                     } catch (RuntimeException | LinkageError e) {
                         made.complete(makeFailed(e));
                     }
@@ -900,7 +918,8 @@ final class ApiChanges {
             for (boolean off : List.of(true, false)) {
                 List<String> ids = off ? this.request.off() : this.request.on();
                 if (!ids.isEmpty()) {
-                    SwitchResult result = EngineApi.switchFor(off, ids, this.callers).join();
+                    SwitchResult result = EngineApi.switchFor(off, ids, this.callers, this.request.askedByPlayer())
+                            .join();
                     if (result.kind() != SwitchResult.Kind.DONE) {
                         now.addAll(result.appliedNow());
                         return new SwitchResult(result.kind(), switched, result.message(), now, later)
