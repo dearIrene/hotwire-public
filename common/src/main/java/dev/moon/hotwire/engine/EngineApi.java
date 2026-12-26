@@ -856,10 +856,16 @@ public class EngineApi implements HotwireApi {
         }
     }
 
-    static void endIfFailed(HotwireEngine engine, CompletableFuture<SwitchResult> ended, @Nullable Throwable error) {
+    static void endIfFailed(HotwireEngine engine, CompletableFuture<SwitchResult> ended, @Nullable Throwable error,
+            boolean off, List<String> ids) {
         if (error != null && !ended.isDone()) {
-            Games.getNow().runOnGame(() -> endSwitch(engine, ended, new SwitchResult(SwitchResult.Kind.FAILED,
-                    List.of(), Lang.get("hotwire.failed", error))));
+            Throwable cause = error.getCause() == null ? error : error.getCause();
+            Games.getNow().runOnGame(() -> {
+                endSwitch(engine, ended, new SwitchResult(SwitchResult.Kind.FAILED, List.of(),
+                        Lang.get("hotwire.failed", error)));
+                BrokenModRun.noteThrew(off, ids, Objects.requireNonNullElseGet(cause.getMessage(), cause::toString));
+                engine.refreshScreen();
+            });
         }
     }
 
@@ -1321,6 +1327,9 @@ public class EngineApi implements HotwireApi {
         HotwireEngine engine = findConsented();
         if (engine != null) {
             Games.getNow().runOnGame(() -> {
+                if (BrokenModRun.getCurrent() != null) {
+                    return;
+                }
                 if (on) {
                     BrokenModRun.turnCutOffOn(engine);
                 } else {
@@ -1391,8 +1400,11 @@ public class EngineApi implements HotwireApi {
             if (engine == null || !this.plan.canApply()) {
                 return this.plan.accept();
             }
-            return CompletableFuture.runAsync(() -> engine.noteProfile(this.name), Games.getNow()::runOnGame)
-                    .thenCompose(any -> this.plan.accept());
+            return CompletableFuture.runAsync(() -> {
+                if (!BrokenModRun.isUnderWay()) {
+                    engine.noteProfile(this.name);
+                }
+            }, Games.getNow()::runOnGame).thenCompose(any -> this.plan.accept());
         }
 
         @Override

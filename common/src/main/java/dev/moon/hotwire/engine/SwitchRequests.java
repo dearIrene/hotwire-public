@@ -298,7 +298,7 @@ final class SwitchRequests {
             SwitchResult answer = EngineApi.toResult(result.result(), said, result.faults());
             EngineApi.endSwitch(this.engine, ended, !stayed.isEmpty() && answer.reason() == Reason.NONE
                     ? answer.withReason(Reason.NEEDS_RESTART) : answer);
-        }).whenComplete((done, error) -> EngineApi.endIfFailed(this.engine, ended, error));
+        }).whenComplete((done, error) -> EngineApi.endIfFailed(this.engine, ended, error, off, ids));
         return ended;
     }
 
@@ -420,7 +420,7 @@ final class SwitchRequests {
                     done.result(), said, done.faults()))
                     .orElse(new SwitchResult(SwitchResult.Kind.DONE, List.of(), said)), brought,
                     !notOpened.isEmpty()));
-        }).whenComplete((done, error) -> EngineApi.endIfFailed(this.engine, ended, error));
+        }).whenComplete((done, error) -> EngineApi.endIfFailed(this.engine, ended, error, off, ids));
         return ended;
     }
 

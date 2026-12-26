@@ -16,6 +16,7 @@ import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.ui.Lang;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -765,25 +766,31 @@ public final class PackFolders implements StoreModel.Packs {
         game.options.updateResourcePacks(packs);
     }
 
-    private static CompletableFuture<Void> toggleDataPack(String name, boolean on) {
+    private static CompletableFuture<Void> lastDataSwitch = CompletableFuture.completedFuture(null);
+    private static WeakReference<MinecraftServer> switchedIn = new WeakReference<>(null);
+
+    private static synchronized CompletableFuture<Void> toggleDataPack(String name, boolean on) {
         MinecraftServer server = GameClasses.findServer(Minecraft.getInstance());
         if (server == null) {
             throw new IllegalStateException("no world is open");
         }
-        String id = "file/" + name;
-        return CompletableFuture.completedFuture(server.getPackRepository()).thenComposeAsync(packs -> {
-            packs.reload();
-            if (on && !packs.isAvailable(id)) {
-                throw new IllegalStateException("the game has no pack " + id);
-            }
-            Set<String> chosen = new LinkedHashSet<>(packs.getSelectedIds());
-            if (on) {
-                chosen.add(id);
-            } else {
-                chosen.remove(id);
-            }
-            return server.reloadResources(chosen);
-        }, server);
+        CompletableFuture<Void> before = server.equals(switchedIn.get()) ? lastDataSwitch
+                : CompletableFuture.completedFuture(null);
+        switchedIn = new WeakReference<>(server);
+        lastDataSwitch = before.handle((any, failure) -> server.getPackRepository()).thenComposeAsync(
+                packs -> switchDataPack(server, packs, "file/" + name, on), server);
+        return lastDataSwitch;
+    }
+
+    private static CompletableFuture<Void> switchDataPack(MinecraftServer server, PackRepository packs, String id,
+            boolean on) {
+        packs.reload();
+        if (on && !packs.isAvailable(id)) {
+            throw new IllegalStateException("the game has no pack " + id);
+        }
+        Set<String> chosen = new LinkedHashSet<>(packs.getSelectedIds());
+        boolean changed = on ? chosen.add(id) : chosen.remove(id);
+        return changed ? server.reloadResources(chosen) : CompletableFuture.completedFuture(null);
     }
 
     private static void markOff(String name) {

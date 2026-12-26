@@ -96,9 +96,28 @@ public final class BrokenModRun implements BrokenModSearchRun {
 
     public static void noteEnded(boolean off, List<String> ids) {
         BrokenModRun run = current;
-        if (run != null && off == run.askedOff && !ids.isEmpty() && run.asked.containsAll(ids)) {
+        if (run != null && run.isAsked(off, ids)) {
             run.askedEnded = true;
         }
+    }
+
+    public static void noteThrew(boolean off, List<String> ids, String why) {
+        BrokenModRun run = current;
+        if (run == null || !run.isAsked(off, ids) || run.askedEnded) {
+            return;
+        }
+        if (run.phase == Phase.SWITCHING) {
+            run.failed = true;
+            run.refusal = why;
+            run.restore();
+        } else if (run.phase == Phase.RESTORING) {
+            run.arrive();
+        }
+        onChange.run();
+    }
+
+    private boolean isAsked(boolean off, List<String> ids) {
+        return off == this.askedOff && !ids.isEmpty() && this.asked.containsAll(ids);
     }
 
     public static boolean refuseWithNoScreen(String why) {
@@ -482,7 +501,10 @@ public final class BrokenModRun implements BrokenModSearchRun {
         if (this.phase != Phase.SWITCHING && this.phase != Phase.RESTORING) {
             return false;
         }
-        this.refusal = why;
+
+        if (!this.failed) {
+            this.refusal = why;
+        }
         this.worldInTheWay = true;
         return true;
     }

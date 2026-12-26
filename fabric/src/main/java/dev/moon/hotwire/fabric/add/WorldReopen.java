@@ -256,17 +256,13 @@ public final class WorldReopen {
 
     public static ModAdder.Result add(Supplier<ModAdder.Result> add, boolean byPlayer,
             BiFunction<ModAdder.Result.Added, String, ModAdder.Result> takeBack) {
-        if (isLeftOnly()) {
+        if (findOwnServer() == null) {
             try {
                 return runAround(add, byPlayer);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return new ModAdder.Result.Refused("the add was interrupted while the server was being left");
             }
-        }
-        Optional<String> cannot = findRefusal();
-        if (cannot.isPresent()) {
-            return new ModAdder.Result.Refused(cannot.get());
         }
         Minecraft client = Minecraft.getInstance();
         boolean backup = backupWanted;
@@ -342,8 +338,9 @@ public final class WorldReopen {
             }
         }
         IntegratedServer server = client.getSingleplayerServer();
+
         if (server == null) {
-            throw new IllegalStateException("no single-player world is open");
+            return add.get();
         }
         String level = getFolderOf(server);
         boolean backup = backupWanted;

@@ -1058,8 +1058,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         }
         String name = this.profiles.findFor(address);
         ProfileStore.ProfilePlan plan = name == null ? null : this.planProfile(name);
-
-        if (name == null || plan == null || plan.isEmpty() || this.findParts() == null || BrokenModRun.isUnderWay()) {
+        if (name == null || plan == null || plan.isEmpty() || this.findParts() == null) {
             return false;
         }
 
@@ -1067,6 +1066,14 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
             LOGGER.info("[Hotwire] {} is joined without the rest of the profile {}: the player joined again", address,
                     name);
             return false;
+        }
+
+        if (BrokenModRun.isUnderWay()) {
+            if (plan.turnOff().isEmpty()) {
+                return false;
+            }
+            this.holdJoin(address, name, plan, Lang.get("hotwire.api.searching"));
+            return true;
         }
         LOGGER.info("[Hotwire] the profile {} is switched to before joining {}: {}", name, address, plan.describe());
         Notices.show(Notice.ofAsk(Lang.get("hotwire.profiles.before_join", name),
@@ -1080,14 +1087,17 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
                         join.run();
                         return;
                     }
-                    String why = error != null ? String.valueOf(error.getMessage()) : result.message();
-                    LOGGER.info("[Hotwire] the join of {} is held: the profile {} is not fully in: {}", address, name,
-                            why);
-                    this.stoppedJoins.put(address, List.of(left.turnOff(), left.turnOn()));
-                    Notices.show(Notice.ofAsk(Lang.get("hotwire.profiles.join_held", name), why + " "
-                            + Lang.get("hotwire.profiles.join_held_again")));
+                    this.holdJoin(address, name, left, error != null ? String.valueOf(error.getMessage())
+                            : result.message());
                 }));
         return true;
+    }
+
+    private void holdJoin(String address, String name, ProfileStore.ProfilePlan left, String why) {
+        LOGGER.info("[Hotwire] the join of {} is held: the profile {} is not fully in: {}", address, name, why);
+        this.stoppedJoins.put(address, List.of(left.turnOff(), left.turnOn()));
+        Notices.show(Notice.ofAsk(Lang.get("hotwire.profiles.join_held", name), why + " "
+                + Lang.get("hotwire.profiles.join_held_again")));
     }
 
     ProfileStore.ProfilePlan planProfile(String name) {
@@ -1442,8 +1452,13 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     @Override
     public boolean canDelete(String id) {
         Path jar = this.installed.findFolderJarOf(id);
-        return jar != null && !this.isOn(id) && this.installed.isTopLevel(id) && this.isInModsFolder(jar)
+        return jar != null && !this.isRunning(id) && this.installed.isTopLevel(id) && this.isInModsFolder(jar)
                 && !ModPolicy.isGuarded(id);
+    }
+
+    private boolean isRunning(String id) {
+        return this.isOn(id) || this.getCopies().entrySet().stream()
+                .anyMatch(copy -> copy.getValue().equals(id) && this.isOn(copy.getKey()));
     }
 
     @Override
@@ -1482,6 +1497,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
                 });
             }
             this.refreshScreen();
+            this.api.rowsSeen.clear();
             ended.complete(result);
         }).whenComplete((any, error) -> {
             if (error != null) {
@@ -1498,7 +1514,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
         if (!this.installed.isInstalled(id)) {
             return Lang.get("hotwire.switch.not_installed", id);
         }
-        return Lang.get(this.isOn(id) ? "hotwire.api.delete_on" : "hotwire.api.delete_none", this.nameOfMod(id));
+        return Lang.get(this.isRunning(id) ? "hotwire.api.delete_on" : "hotwire.api.delete_none", this.nameOfMod(id));
     }
 
     public EngineScreens getScreens() {
