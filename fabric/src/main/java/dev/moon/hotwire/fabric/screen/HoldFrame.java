@@ -10,7 +10,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.device.GpuSurface;
 import dev.moon.hotwire.fabric.ModViews;
-import dev.moon.hotwire.fabric.mixin.core.blaze3d.systems.CommandEncoderAccessor;
+import dev.moon.hotwire.fabric.version.Frames;
 import java.lang.reflect.Field;
 import java.util.Locale;
 import java.util.Objects;
@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 import com.mojang.blaze3d.systems.GpuSurface;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.moon.hotwire.fabric.ModViews;
-import dev.moon.hotwire.fabric.mixin.core.blaze3d.systems.CommandEncoderAccessor;
+import dev.moon.hotwire.fabric.version.Frames;
 import java.lang.reflect.Field;
 import java.util.Locale;
 import java.util.Objects;
@@ -173,10 +173,10 @@ public final class HoldFrame {
             return;
         }
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        if (encoder instanceof CommandEncoderAccessor open && open.hotwire$isInRenderPass()) {
-            return;
-        }
         try {
+            if (Frames.isInRenderPass()) {
+                return;
+            }
             for (int i = 0; i < submits; i++) {
                 encoder.submit();
             }

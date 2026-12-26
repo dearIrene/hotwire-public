@@ -59,7 +59,7 @@ public final class FrameRecovery {
         if (CrashReports.isClosing() || isDrawingNothing(thrown)) {
             return false;
         }
-        Frames.endRenderPass();
+        endPart(Frames::endRenderPass);
         boolean leftIn = Frames.putTargetBack(game);
         if (leftIn) {
             LOGGER.warn("[Hotwire] an earlier frame had left a mod's render target in place of the game's, whose own is"

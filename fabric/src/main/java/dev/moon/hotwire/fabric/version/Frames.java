@@ -16,6 +16,7 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.moon.hotwire.fabric.mixin.core.blaze3d.systems.CommandEncoderAccessor;
 import dev.moon.hotwire.fabric.mixin.core.client.gui.render.GuiRendererAccessor;
 import dev.moon.hotwire.fabric.mixin.core.client.renderer.StagedVertexBufferAccessor;
+import dev.moon.hotwire.switching.SurfaceEnd;
 import java.util.Objects;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.StagedVertexBuffer;
@@ -30,6 +31,9 @@ import org.lwjgl.opengl.GL11C;
 /*import com.mojang.blaze3d.systems.RenderSystem;
 import dev.moon.hotwire.fabric.mixin.core.blaze3d.opengl.GlCommandEncoderAccessor;
 import org.lwjgl.opengl.GL11C;
+*///?}
+//? if >=26.2 && <26.3 {
+/*import dev.moon.hotwire.jvm.PrivateField;
 *///?}
 //? if >=1.21.6 && <26.2 {
 /*import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -77,30 +81,11 @@ public final class Frames {
 
     public static void endOnSurface(Minecraft game) {
         //? if >=26.2 {
-        RenderTarget drawn = game.gameRenderer.mainRenderTarget();
-
-        RenderTarget blank = drawn.getColorTextureView() == null && game.windowSurface().isAcquired() ? makeBlank()
-                : null;
-        GpuTextureView view = (blank == null ? drawn : blank).getColorTextureView();
-        if (game.windowSurface().isAcquired() && view != null) {
-            try {
-                game.windowSurface().blitFromTexture(RenderSystem.getDevice().createCommandEncoder(), view);
-            } catch (IllegalStateException alreadyBlitted) {
-            }
-        }
+        DrawnSurface surface = new DrawnSurface(game);
         try {
-            RenderSystem.getDevice().createCommandEncoder().submit();
-        } catch (IllegalStateException closed) {
-            if (!String.valueOf(closed.getMessage()).contains("closed Submission")) {
-                throw closed;
-            }
+            SurfaceEnd.end(surface);
         } finally {
-            if (game.windowSurface().isAcquired()) {
-                game.windowSurface().present();
-            }
-            if (blank != null) {
-                blank.destroyBuffers();
-            }
+            surface.letGo();
         }
         //?} else if >=26.1 {
         /*RenderSystem.flipFrame(null);
@@ -110,6 +95,56 @@ public final class Frames {
     }
 
     //? if >=26.2 {
+    private static final class DrawnSurface implements SurfaceEnd.Surface {
+        private final Minecraft game;
+        private @Nullable RenderTarget blank;
+
+        DrawnSurface(Minecraft game) {
+            this.game = game;
+        }
+
+        @Override
+        public boolean isTaken() {
+            return this.game.windowSurface().isAcquired();
+        }
+
+        @Override
+        public boolean copyDrawn() {
+            GpuTextureView view = this.game.gameRenderer.mainRenderTarget().getColorTextureView();
+            if (view != null) {
+                this.copy(view);
+            }
+            return view != null;
+        }
+
+        @Override
+        public void copyBlank() {
+            RenderTarget black = makeBlank();
+            this.blank = black;
+            this.copy(Objects.requireNonNull(black.getColorTextureView()));
+        }
+
+        private void copy(GpuTextureView view) {
+            this.game.windowSurface().blitFromTexture(RenderSystem.getDevice().createCommandEncoder(), view);
+        }
+
+        @Override
+        public void submit() {
+            RenderSystem.getDevice().createCommandEncoder().submit();
+        }
+
+        @Override
+        public void show() {
+            this.game.windowSurface().present();
+        }
+
+        void letGo() {
+            if (this.blank != null) {
+                this.blank.destroyBuffers();
+            }
+        }
+    }
+
     private static RenderTarget makeBlank() {
         //? if >=26.3 {
         RenderTarget blank = new TextureTarget("Hotwire blank", 1, 1, GpuFormat.RGBA8_UNORM, null);
@@ -159,13 +194,29 @@ public final class Frames {
     }
     //?}
 
+    //? if >=26.2 {
+    public static boolean isInRenderPass() {
+        //? if >=26.3 {
+        return RenderSystem.getDevice().createCommandEncoder() instanceof CommandEncoderAccessor encoder
+                && encoder.hotwire$isInRenderPass();
+        //?} else {
+        /*Object kept = ((CommandEncoderAccessor) RenderSystem.getDevice().createCommandEncoder()).hotwire$getBackend();
+        return DrawingDevice.isVulkan() && !PrivateField.of(kept.getClass(), "currentRenderPass").isNull(kept);
+        *///?}
+    }
+    //?}
+
     public static void endRenderPass() {
-        //? if >=26.2 {
-        if (RenderSystem.getDevice().createCommandEncoder() instanceof CommandEncoderAccessor encoder
-                && encoder.hotwire$isInRenderPass()) {
-            encoder.hotwire$submitRenderPass();
+        //? if >=26.3 {
+        if (isInRenderPass()) {
+            ((CommandEncoderAccessor) RenderSystem.getDevice().createCommandEncoder()).hotwire$submitRenderPass();
         }
-        //?} else if >=1.21.5 && <26.1 {
+        //?} else if >=26.2 {
+        /*if (isInRenderPass()) {
+            ((CommandEncoderAccessor) RenderSystem.getDevice().createCommandEncoder()).hotwire$getBackend()
+                    .submitRenderPass();
+        }
+        *///?} else if >=1.21.5 && <26.1 {
         /*if (RenderSystem.getDevice().createCommandEncoder() instanceof GlCommandEncoderAccessor encoder) {
             if (encoder.hotwire$isInRenderPass()) {
                 encoder.hotwire$finishRenderPass();

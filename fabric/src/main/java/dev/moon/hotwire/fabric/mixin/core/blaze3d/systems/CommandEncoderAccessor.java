@@ -13,20 +13,7 @@ public interface CommandEncoderAccessor {
     @Invoker("submitRenderPass")
     void hotwire$submitRenderPass();
 }
-//?} else if >=26.2 {
-/*import com.mojang.blaze3d.systems.CommandEncoder;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.gen.Invoker;
-
-@Mixin(CommandEncoder.class)
-public interface CommandEncoderAccessor {
-    @Invoker("isInRenderPass")
-    boolean hotwire$isInRenderPass();
-
-    @Invoker("submitRenderPass")
-    void hotwire$submitRenderPass();
-}
-*///?} else if >=26.1 {
+//?} else if >=26.1 {
 /*import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.CommandEncoderBackend;
 import org.spongepowered.asm.mixin.Mixin;

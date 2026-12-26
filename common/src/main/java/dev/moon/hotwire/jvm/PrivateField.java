@@ -41,6 +41,10 @@ public final class PrivateField {
         return type.cast(value);
     }
 
+    public boolean isNull(Object owner) {
+        return this.handle.get(owner) == null;
+    }
+
     public void set(Object owner, Object value) {
         this.handle.set(owner, value);
     }
