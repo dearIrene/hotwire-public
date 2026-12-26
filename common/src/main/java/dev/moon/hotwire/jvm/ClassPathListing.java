@@ -5,12 +5,12 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Field;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -472,10 +472,10 @@ public final class ClassPathListing {
         }
         try {
             MethodHandles.Lookup trusted = JvmAccess.findTrustedLookup();
-            MethodHandle list = MethodHandles.filterReturnValue(path,
-                    trusted.findGetter(path.type().returnType(), "path", ArrayList.class));
+            Field given = JarLists.findGiven();
+            MethodHandle list = MethodHandles.filterReturnValue(path, trusted.unreflectGetter(given));
             return MethodHandles.filterReturnValue(list,
-                    trusted.findVirtual(ArrayList.class, "size", MethodType.methodType(int.class)));
+                    trusted.findVirtual(given.getType(), "size", MethodType.methodType(int.class)));
         } catch (JvmAccessException | ReflectiveOperationException | RuntimeException e) {
             return null;
         }

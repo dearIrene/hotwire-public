@@ -3,6 +3,7 @@ package dev.moon.hotwire.engine;
 import dev.moon.hotwire.concurrent.AheadWork;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.jvm.ClassPathIndex;
+import dev.moon.hotwire.jvm.JarLists;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
 import dev.moon.hotwire.redefine.NextRedefinition;
@@ -179,7 +180,7 @@ public final class GameClassIndex {
             MethodHandles.Lookup trusted = JvmAccess.findTrustedLookup();
             Class<?> pathType = Class.forName("jdk.internal.loader.URLClassPath");
             Object classPath = trusted.findVarHandle(URLClassLoader.class, "ucp", pathType).get(jars);
-            return (ArrayList<?>) trusted.findVarHandle(pathType, "path", ArrayList.class).get(classPath);
+            return (List<?>) trusted.unreflectVarHandle(JarLists.findGiven()).get(classPath);
         } catch (JvmAccessException | ReflectiveOperationException | RuntimeException e) {
             return null;
         }

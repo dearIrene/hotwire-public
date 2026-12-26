@@ -2,6 +2,7 @@ package dev.moon.hotwire.rebuild;
 
 import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.jvm.ClassPathIndex;
+import dev.moon.hotwire.jvm.JarLists;
 import dev.moon.hotwire.jvm.JvmAccess;
 import dev.moon.hotwire.jvm.JvmAccessException;
 import dev.moon.hotwire.jvm.PrivateField;
@@ -13,18 +14,20 @@ import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
+import java.lang.reflect.Field;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -107,7 +110,6 @@ public final class KnotInternals {
         }
     }
 
-    @SuppressWarnings("checkstyle:IllegalCatch")
     public static void dropFromClassPath(Path jar) throws IOException {
         Path wanted = jar.toAbsolutePath().normalize();
         ClassPathIndex.drop(wanted);
@@ -116,11 +118,9 @@ public final class KnotInternals {
             return;
         }
         Object delegate = reach.delegate();
-        URLClassLoader urls = reach.urls();
         try {
-            MethodHandles.Lookup trusted = JvmAccess.findTrustedLookup();
-
-            VarHandle sources = trusted.findVarHandle(delegate.getClass(), "codeSources", Set.class);
+            VarHandle sources = JvmAccess.findTrustedLookup().findVarHandle(delegate.getClass(), "codeSources",
+                    Set.class);
             synchronized (delegate) {
                 Set<Path> left = new HashSet<>();
                 for (Object source : (Set<?>) sources.get(delegate)) {
@@ -130,19 +130,39 @@ public final class KnotInternals {
                 }
                 sources.set(delegate, left);
             }
+        } catch (JvmAccessException | ReflectiveOperationException e) {
+            throw new IOException("Knot's class path is out of reach: " + e.getMessage(), e);
+        }
+        drop(reach.urls(), wanted);
+    }
+
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    static void drop(URLClassLoader urls, Path wanted) throws IOException {
+        try {
+            MethodHandles.Lookup trusted = JvmAccess.findTrustedLookup();
             Class<?> pathType = Class.forName("jdk.internal.loader.URLClassPath");
             Class<?> loaderType = Class.forName("jdk.internal.loader.URLClassPath$Loader");
             Object classPath = trusted.findVarHandle(URLClassLoader.class, "ucp", pathType).get(urls);
-            VarHandle path = trusted.findVarHandle(pathType, "path", ArrayList.class);
-            VarHandle unopened = trusted.findVarHandle(pathType, "unopenedUrls", ArrayDeque.class);
+            List<Collection<URL>> lists = getJarLists(trusted, classPath);
+            Field counted = JarLists.findCount();
+            VarHandle count = counted == null ? null : trusted.unreflectVarHandle(counted);
             VarHandle loaders = trusted.findVarHandle(pathType, "loaders", ArrayList.class);
             VarHandle byName = trusted.findVarHandle(pathType, "lmap", HashMap.class);
             MethodHandle baseOf = trusted.findVirtual(loaderType, "getBaseURL", MethodType.methodType(URL.class));
             MethodHandle close = trusted.findVirtual(loaderType, "close", MethodType.methodType(void.class));
             int closed = 0;
             synchronized (classPath) {
-                ((ArrayList<?>) path.get(classPath)).removeIf(url -> isAt((URL) url, wanted));
-                ((ArrayDeque<?>) unopened.get(classPath)).removeIf(url -> isAt((URL) url, wanted));
+                if (count != null) {
+                    URL[] given = urls.getURLs();
+                    int opened = (int) count.get(classPath);
+                    for (int at = opened - 1; at >= 0; at--) {
+                        opened -= isAt(given[at], wanted) ? 1 : 0;
+                    }
+                    count.set(classPath, opened);
+                }
+                for (Collection<URL> list : lists) {
+                    list.removeIf(url -> isAt(url, wanted));
+                }
                 for (Iterator<?> opened = ((ArrayList<?>) loaders.get(classPath)).iterator(); opened.hasNext();) {
                     Object loader = opened.next();
                     if (isAt((URL) baseOf.invoke(loader), wanted)) {
@@ -156,12 +176,24 @@ public final class KnotInternals {
             closed += closeCached(trusted, wanted);
             LOGGER.info("[Hotwire] {} let go by {} holder(s) of Knot's", wanted.getFileName(), closed);
         } catch (JvmAccessException | ReflectiveOperationException e) {
-            throw new IOException("Knot's class path is out of reach: " + e.getMessage(), e);
+            if (Arrays.stream(urls.getURLs()).anyMatch(url -> isAt(url, wanted))) {
+                throw new IOException("Knot's class path is out of reach: " + e.getMessage(), e);
+            }
         } catch (IOException | RuntimeException e) {
             throw e;
         } catch (Throwable e) {
             throw new IOException("Knot's class path could not be changed: " + e, e);
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Collection<URL>> getJarLists(MethodHandles.Lookup trusted, Object classPath)
+            throws ReflectiveOperationException {
+        List<Collection<URL>> lists = new ArrayList<>();
+        for (Field list : JarLists.findAll()) {
+            lists.add((Collection<URL>) trusted.unreflectVarHandle(list).get(classPath));
+        }
+        return lists;
     }
 
     private static final String JAR_CACHE = "sun.net.www.protocol.jar.JarFileFactory";
@@ -233,12 +265,7 @@ public final class KnotInternals {
             Class<?> pathType = Class.forName("jdk.internal.loader.URLClassPath");
             Class<?> loaderType = Class.forName("jdk.internal.loader.URLClassPath$Loader");
             Object classPath = trusted.findVarHandle(URLClassLoader.class, "ucp", pathType).get(urls);
-            @SuppressWarnings("unchecked")
-            ArrayList<URL> path = (ArrayList<URL>) trusted.findVarHandle(pathType, "path", ArrayList.class)
-                    .get(classPath);
-            @SuppressWarnings("unchecked")
-            ArrayDeque<URL> unopened = (ArrayDeque<URL>) trusted.findVarHandle(pathType, "unopenedUrls",
-                    ArrayDeque.class).get(classPath);
+            List<Collection<URL>> lists = getJarLists(trusted, classPath);
             @SuppressWarnings("unchecked")
             ArrayList<Object> loaders = (ArrayList<Object>) trusted.findVarHandle(pathType, "loaders",
                     ArrayList.class).get(classPath);
@@ -269,7 +296,7 @@ public final class KnotInternals {
                             from = base;
                         }
                     }
-                    for (URL url : path) {
+                    for (URL url : urls.getURLs()) {
                         if (isAt(url, wanted)) {
                             from = url;
                         }
@@ -287,14 +314,12 @@ public final class KnotInternals {
                             AtomicFiles.rename(jar, renamed);
                         }
                         moved = true;
-                        for (int at = 0; at < path.size(); at++) {
-                            if (isAt(path.get(at), wanted)) {
-                                path.set(at, to);
+                        for (Collection<URL> list : lists) {
+                            URL[] all = list.toArray(new URL[0]);
+                            list.clear();
+                            for (URL url : all) {
+                                list.add(isAt(url, wanted) ? to : url);
                             }
-                        }
-                        for (int left = unopened.size(); left > 0; left--) {
-                            URL url = unopened.poll();
-                            unopened.add(isAt(url, wanted) ? to : url);
                         }
                     } finally {
                         if (slot >= 0) {
