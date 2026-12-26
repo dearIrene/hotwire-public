@@ -1,5 +1,6 @@
 package dev.moon.hotwire.update;
 
+import dev.moon.hotwire.jar.WorldData;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,7 +20,7 @@ final class StartKinds {
     }
 
     static boolean isData(String path) {
-        return path.startsWith("data/") && path.endsWith(".json");
+        return path.endsWith(".json") && WorldData.isWorldData(path);
     }
 
     static List<String> find(Map<String, byte[]> running, Map<String, byte[]> incoming) {
