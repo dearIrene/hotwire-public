@@ -10,7 +10,7 @@ public final class ModMenuEntry implements ModMenuApi {
     @Override
     public @Nullable ConfigScreenFactory<?> getModConfigScreenFactory() {
         if (!LaunchSupport.isFabricOwn()) {
-            return parent -> null;
+            return parent -> UnsupportedNotice.makeScreen(parent, () -> { });
         }
         String slice = FamilySlices.findRunning();
         if (slice != null && slice.isEmpty()) {
