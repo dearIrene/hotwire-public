@@ -27,6 +27,7 @@ final class EarlyPart {
     private static final Logger LOGGER = LoggerFactory.getLogger(EarlyPart.class);
 
     private static final String INDEX = "META-INF/jars/hotwire-game.txt";
+    private static final String CORE = "META-INF/jars/hotwire-core.jar";
 
     private EarlyPart() {
     }
@@ -78,6 +79,9 @@ final class EarlyPart {
                 if (tab > 0 && VersionPredicate.parse(line.substring(tab + 1)).test(running)) {
                     Path part = copyOut(root.resolve(line.substring(0, tab)),
                             loader.getGameDir().resolve("hotwire").resolve("parts"));
+                    if (loader.isDevelopmentEnvironment()) {
+                        part = DevNames.rewrite(part, root.resolve(CORE));
+                    }
                     ReleasePart.setPath(part);
                     FabricLauncherBase.getLauncher().addToClassPath(part);
                     return;
