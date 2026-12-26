@@ -980,8 +980,11 @@ public class EngineApi implements HotwireApi {
         HotwireEngine engine = findEngine();
         List<SharedMod> theirs = engine == null ? List.of() : engine.findPlayers().stream()
                 .filter(one -> one.player().equals(player)).findFirst().map(PlayerMods::mods).orElse(List.of());
-        return this.planChange(engine == null ? new ChangeRequest()
-                : engine.findMatchRequest(theirs, new ArrayList<>()));
+        CallerBlocks.Callers callers = findCallers();
+        this.tellIfUnprompted(callers);
+        List<String> adds = new ArrayList<>();
+        ChangeRequest request = engine == null ? new ChangeRequest() : engine.findMatchRequest(theirs, adds);
+        return onGame(ApiChanges.plan(request, callers, adds));
     }
 
     @Override

@@ -85,30 +85,24 @@ final class HostOffers {
         if (request.equals(new ChangeRequest())) {
             return;
         }
-
-        EngineApi.onGame(ApiChanges.plan(request, new CallerBlocks.Callers(List.of(), true)).thenApply(
-                plan -> Map.entry(plan, !plan.canApply() || ApiChanges.findAddedIds(plan).containsAll(adds))))
-                .thenCompose(planned -> {
-                    if (planned.getValue() && (adds.isEmpty() || !planned.getKey().canApply())) {
-                        return planned.getKey().accept();
+        EngineApi.onGame(ApiChanges.plan(request, new CallerBlocks.Callers(List.of(), true), adds))
+                .thenCompose(plan -> {
+                    if (!plan.canApply() && plan.getLines().contains(Lang.get("hotwire.host.other_mod"))) {
+                        onOtherMod.run();
                     }
-                    if (planned.getValue()) {
-                        CompletableFuture<Boolean> said = new CompletableFuture<>();
-                        confirm.ask(planned.getKey().getLines(), () -> said.complete(true),
-                                () -> said.complete(false));
-                        return said.thenCompose(yes -> {
-                            if (yes) {
-                                return planned.getKey().accept();
-                            }
-                            planned.getKey().cancel();
-                            return CompletableFuture.completedFuture(SwitchResult.ofRefusal(Reason.REFUSED,
-                                    Lang.get("hotwire.host.not_matched")));
-                        });
+                    if (adds.isEmpty() || !plan.canApply()) {
+                        return plan.accept();
                     }
-                    planned.getKey().cancel();
-                    onOtherMod.run();
-                    return CompletableFuture.completedFuture(SwitchResult.ofRefusal(Reason.REFUSED,
-                            Lang.get("hotwire.host.other_mod")));
+                    CompletableFuture<Boolean> said = new CompletableFuture<>();
+                    confirm.ask(plan.getLines(), () -> said.complete(true), () -> said.complete(false));
+                    return said.thenCompose(yes -> {
+                        if (yes) {
+                            return plan.accept();
+                        }
+                        plan.cancel();
+                        return CompletableFuture.completedFuture(SwitchResult.ofRefusal(Reason.REFUSED,
+                                Lang.get("hotwire.host.not_matched")));
+                    });
                 }).thenAccept(result -> this.engine.showMessage(result.message(),
                         result.kind() != SwitchResult.Kind.DONE));
     }

@@ -88,12 +88,18 @@ final class ApiChanges {
 
     @SuppressWarnings("FutureReturnValueIgnored")
     static CompletableFuture<ChangePlan> plan(ChangeRequest request, CallerBlocks.Callers callers) {
+        return plan(request, callers, List.of());
+    }
+
+    @SuppressWarnings({"FutureReturnValueIgnored", "checkstyle:IllegalCatch"})
+    static CompletableFuture<ChangePlan> plan(ChangeRequest request, CallerBlocks.Callers callers,
+            List<String> named) {
         CompletableFuture<ChangePlan> made = new CompletableFuture<>();
         LOGGER.info("[Hotwire] {} asked to plan {}", callers.findAsker(), request);
         Thread.ofPlatform().name("hotwire-api-plan").daemon().start(() -> {
             Runnable endTag = Downloads.beginTag(request.tag());
             try {
-                made.complete(work(request, callers));
+                made.complete(holdTo(work(request, callers), named));
             } catch (IOException | RuntimeException | Error e) {
                 LOGGER.warn("[Hotwire] the API's plan failed", e);
                 made.complete(new Plan(false, Reason.REFUSED, List.of(Lang.get("hotwire.api.plan_failed",
@@ -104,6 +110,14 @@ final class ApiChanges {
             }
         });
         return made;
+    }
+
+    static ChangePlan holdTo(ChangePlan plan, List<String> named) {
+        if (!plan.canApply() || findAddedIds(plan).containsAll(named)) {
+            return plan;
+        }
+        plan.cancel();
+        return refuse(Lang.get("hotwire.host.other_mod"), new CallerBlocks.Callers(List.of(), true));
     }
 
     static ChangePlan refuse(String why, CallerBlocks.Callers callers) {
@@ -708,7 +722,7 @@ final class ApiChanges {
         return ids;
     }
 
-    private record Plan(boolean can, Reason reason, List<String> lines, List<String> blockers, ChangeRequest request,
+    record Plan(boolean can, Reason reason, List<String> lines, List<String> blockers, ChangeRequest request,
             List<Path> jars, CallerBlocks.Callers callers, List<Path> adding, List<AddMode> addModes,
             boolean reopen, Set<Path> judgedWith, Map<Path, String> asked, int addedFirst) implements ChangePlan {
         Plan(boolean can, Reason reason, List<String> lines, ChangeRequest request, List<Path> jars,
