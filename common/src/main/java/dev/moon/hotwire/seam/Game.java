@@ -1,6 +1,7 @@
 package dev.moon.hotwire.seam;
 
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
@@ -52,6 +53,10 @@ public interface Game {
 
     default IdentityHashMap<Object, String> findOutContent() {
         return new IdentityHashMap<>();
+    }
+
+    default List<Object> findListsLeft(Collection<String> mods) {
+        return List.of();
     }
 
     boolean isStoppedSound(@Nullable Object sound);

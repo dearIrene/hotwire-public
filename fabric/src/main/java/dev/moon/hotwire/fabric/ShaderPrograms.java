@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.fabric.version.ReloadBands;
 import dev.moon.hotwire.fabric.version.ShaderTexts;
@@ -67,7 +68,8 @@ final class ShaderPrograms {
 
     static boolean followTexts(Collection<String> patched) {
         ShaderTexts before = textsBefore;
-        if (before == null || !isBeforeCompilers(patched) || !before.follow(Minecraft.getInstance())) {
+        if (before == null || !isBeforeCompilers(patched)
+                || !before.follow(Minecraft.getInstance(), findOffNamespaces())) {
             return false;
         }
         changedThisSwitch = false;
@@ -99,12 +101,16 @@ final class ShaderPrograms {
         compile(game, "without the off mods");
     }
 
+    private static Set<String> findOffNamespaces() {
+        return GameParts.getPacks().findOwnNamespaces(LoaderModList.getHidden());
+    }
+
     static boolean followAdded(Minecraft game, Collection<String> patched) {
         if (patched.stream().anyMatch(name -> isCompiledFrom(name) || GAME_COMPILERS.contains(findOutermost(name)))) {
             return false;
         }
         ShaderTexts texts = ShaderTexts.read(game);
-        return texts != null && texts.follow(game);
+        return texts != null && texts.follow(game, findOffNamespaces());
     }
 
     static boolean compileWithAdded(Minecraft game) {
@@ -123,9 +129,15 @@ final class ShaderPrograms {
         }
         long began = System.nanoTime();
         try {
-            ReloadInstance compiled = SimpleReloadInstance.create(game.getResourceManager(),
-                    List.of(shaders), ReloadBands.getGameWorkers(), game,
-                    CompletableFuture.completedFuture(Unit.INSTANCE), false);
+            Runnable putBack = ShaderTexts.hideProgramsOf(findOffNamespaces());
+            ReloadInstance compiled;
+            try {
+                compiled = SimpleReloadInstance.create(game.getResourceManager(),
+                        List.of(shaders), ReloadBands.getGameWorkers(), game,
+                        CompletableFuture.completedFuture(Unit.INSTANCE), false);
+            } finally {
+                putBack.run();
+            }
             ResourceReload.awaitWhilePaused(game, compiled::isDone);
             Throwable failure = compiled.isDone() ? ReloadFailures.findFailure(compiled) : null;
             if (failure != null || !compiled.isDone()) {

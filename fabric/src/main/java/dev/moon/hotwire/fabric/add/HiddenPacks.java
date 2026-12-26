@@ -1,6 +1,9 @@
 package dev.moon.hotwire.fabric.add;
 
 import dev.moon.hotwire.add.LoaderModList;
+import dev.moon.hotwire.fabric.mixin.core.client.ReloadableResourceManagerAccessor;
+import dev.moon.hotwire.fabric.mixin.core.server.packs.resources.FallbackResourceManagerAccessor;
+import dev.moon.hotwire.fabric.mixin.core.server.packs.resources.MultiPackResourceManagerAccessor;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.fabric.registration.ContentRemovals;
 import dev.moon.hotwire.fabric.registration.WorldContent;
@@ -13,6 +16,7 @@ import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -33,6 +37,7 @@ import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.FallbackResourceManager;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -160,6 +165,34 @@ public final class HiddenPacks {
 
     public void readContainersWith(Function<String, Set<String>> containers) {
         this.containersOf = containers;
+    }
+
+    public List<Object> findOwnLists(Collection<String> mods) {
+        if (!(Minecraft.getInstance().getResourceManager() instanceof ReloadableResourceManagerAccessor game)
+                || !(game.hotwire$getResources() instanceof MultiPackResourceManagerAccessor open)) {
+            return List.of();
+        }
+        List<Object> lists = new ArrayList<>();
+        for (String namespace : this.findOwnNamespaces(mods)) {
+            FallbackResourceManager one = open.hotwire$getNamespacedManagers().get(namespace);
+            if (one != null && one.listPacks().noneMatch(pack -> mods.contains(Owners.findModOf(pack.getClass())))) {
+                lists.add(((FallbackResourceManagerAccessor) one).hotwire$getFallbacks());
+            }
+        }
+        return lists;
+    }
+
+    public Set<String> findOwnNamespaces(Collection<String> mods) {
+        Set<String> own = new HashSet<>();
+        Map<String, Set<String>> providers = findProviders();
+        for (String id : mods) {
+            ModContainer mod = LoaderModList.findContainer(id);
+            Set<String> named = mod == null ? Set.of()
+                    : this.namespaces.computeIfAbsent(id, any -> readNamespaces(id, mod)).orElse(Set.of());
+            Set<String> foreign = named.isEmpty() ? Set.of() : this.findForeign(id, named, providers);
+            named.stream().filter(namespace -> !foreign.contains(namespace)).forEach(own::add);
+        }
+        return own;
     }
 
     private static Map<String, Set<String>> findProviders() {

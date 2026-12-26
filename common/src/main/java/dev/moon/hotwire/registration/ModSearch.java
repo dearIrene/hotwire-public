@@ -90,6 +90,7 @@ final class ModSearch {
         this.taken = taken;
         this.types = types;
         this.mods = List.copyOf(mods);
+        this.whole.addAll(Games.getNow().findListsLeft(this.mods));
         IdentityHashMap<Object, String> out = Games.getNow().findOutContent();
         this.owners = new ElementOwners(this.mods, Games.getNow().getRegistered(), out, taken.reflected, this.marks);
         this.wrappers = this.owners.getWrappers();

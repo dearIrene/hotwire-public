@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric.version;
 
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 //? if >=1.21.5 {
@@ -13,10 +14,10 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.TreeMap;
 import net.minecraft.client.renderer.ShaderManager;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -95,7 +96,7 @@ public final class ShaderTexts {
     }
 
     @SuppressWarnings("ReferenceEquality")
-    public boolean follow(Minecraft game) {
+    public boolean follow(Minecraft game, Set<String> off) {
         //? if >=1.21.5 {
         long began = System.nanoTime();
         try {
@@ -114,7 +115,7 @@ public final class ShaderTexts {
                 }
                 if (!changed.isEmpty()) {
                     used = true;
-                    compiledAgain = compileOf(changed, now);
+                    compiledAgain = compileOf(changed, now, off);
                     setCompiled(manager, now);
                 }
             } finally {
@@ -207,7 +208,8 @@ public final class ShaderTexts {
                 Math.toIntExact(result.content_length()));
     }
 
-    private static int compileOf(Set<Object> changed, ShaderManager.Configs texts) throws ReflectiveOperationException {
+    private static int compileOf(Set<Object> changed, ShaderManager.Configs texts, Set<String> off)
+            throws ReflectiveOperationException {
         PipelineCache old = (PipelineCache) read(RenderSystem.class, "currentPipelineCache", null);
         //? if >=26.4 {
         /*PipelineCache made = new PipelineCache(
@@ -242,7 +244,7 @@ public final class ShaderTexts {
         old.close();
         boolean whole = true;
         for (var key : again) {
-            whole &= made.get(key) != null;
+            whole &= isOf(off, findPipeline(key)) || made.get(key) != null;
         }
         return whole ? again.size() : -1;
     }
@@ -256,25 +258,62 @@ public final class ShaderTexts {
     }
     //?}
 
+    public static Runnable hideProgramsOf(Set<String> namespaces) {
+        //? if >=1.21.5 {
+        try {
+            Map<Object, @Nullable Object> kept = findPrograms();
+            List<Runnable> back = new ArrayList<>();
+            for (Iterator<Map.Entry<Object, @Nullable Object>> each = kept.entrySet().iterator(); each.hasNext();) {
+                Map.Entry<Object, @Nullable Object> one = each.next();
+                Object key = one.getKey();
+                Object program = one.getValue();
+                if (isOf(namespaces, findPipeline(key))) {
+                    each.remove();
+                    back.add(() -> kept.put(key, program));
+                }
+            }
+            return () -> back.forEach(Runnable::run);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            LOGGER.info("[Hotwire] the off mods' own programs cannot be told from the game's: {}", e.toString());
+        }
+        //?}
+        return () -> { };
+    }
+
     //? if >=1.21.5 {
-    private static List<RenderPipeline> findPipelines() throws ReflectiveOperationException {
+    private static boolean isOf(Set<String> namespaces, RenderPipeline pipeline) {
         //? if >=26.3 {
-        Map<?, ?> kept = (Map<?, ?>) read(PipelineCache.class, "cache",
+        return namespaces.contains(pipeline.getLocation().getNamespace()) || pipeline.getShaders().values().stream()
+                .anyMatch(shader -> namespaces.contains(shader.getNamespace()));
+        //?} else {
+        /*return namespaces.contains(pipeline.getLocation().getNamespace())
+                || namespaces.contains(pipeline.getVertexShader().getNamespace())
+                || namespaces.contains(pipeline.getFragmentShader().getNamespace());
+        *///?}
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<Object, @Nullable Object> findPrograms() throws ReflectiveOperationException {
+        //? if >=26.3 {
+        return (Map<Object, @Nullable Object>) read(PipelineCache.class, "cache",
                 read(RenderSystem.class, "currentPipelineCache", null));
         //?} else if >=26.1 {
-        /*Map<?, ?> kept = findCache(read(GpuDevice.class, "backend", RenderSystem.getDevice()));
+        /*return (Map<Object, @Nullable Object>) findCache(read(GpuDevice.class, "backend", RenderSystem.getDevice()));
         *///?} else {
-        /*Map<?, ?> kept = findCache(RenderSystem.getDevice());
+        /*return (Map<Object, @Nullable Object>) findCache(RenderSystem.getDevice());
         *///?}
-        List<RenderPipeline> pipelines = new ArrayList<>();
-        for (Object key : kept.keySet()) {
-            //? if >=26.4 {
-            /*pipelines.add(((PipelineCache.Key) Objects.requireNonNull(key)).pipeline());
-            *///?} else {
-            pipelines.add((RenderPipeline) key);
-            //?}
-        }
-        return pipelines;
+    }
+
+    private static RenderPipeline findPipeline(Object key) {
+        //? if >=26.4 {
+        /*return ((PipelineCache.Key) key).pipeline();
+        *///?} else {
+        return (RenderPipeline) key;
+        //?}
+    }
+
+    private static List<RenderPipeline> findPipelines() throws ReflectiveOperationException {
+        return findPrograms().keySet().stream().map(ShaderTexts::findPipeline).toList();
     }
 
     //? if <26.3 {

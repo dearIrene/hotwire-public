@@ -21,6 +21,7 @@ import dev.moon.hotwire.seam.Reloads;
 import dev.moon.hotwire.seam.SharedChange;
 import io.netty.channel.Channel;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
@@ -160,6 +161,11 @@ public final class GameSide implements Game {
     @Override
     public IdentityHashMap<Object, String> findOutContent() {
         return ContentRemovals.findOut();
+    }
+
+    @Override
+    public List<Object> findListsLeft(Collection<String> mods) {
+        return GameParts.getPacks().findOwnLists(mods);
     }
 
     @Override

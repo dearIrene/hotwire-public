@@ -38,6 +38,8 @@
     "core.client.renderer.ItemModelShaperMixin",
     "core.client.renderer.feature.PreparedFrameMixin",
     "core.server.packs.FilePackResourcesMixin",
+    "core.server.packs.resources.FallbackResourceManagerAccessor",
+    "core.server.packs.resources.MultiPackResourceManagerAccessor",
     "core.server.packs.resources.MultiPackResourceManagerMixin",
     "core.server.packs.repository.PackRepositoryMixin",
     "features.compat.oneconfig.event.OneConfigEventMixin",
