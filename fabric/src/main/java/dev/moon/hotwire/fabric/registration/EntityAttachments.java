@@ -107,6 +107,10 @@ public final class EntityAttachments {
     private EntityAttachments() {
     }
 
+    public static void nameTypes() {
+        LOGGER.debug("[Hotwire] kept for off mods on creatures: {}", ASIDES);
+    }
+
     @SuppressWarnings("ReferenceEquality")
     public static boolean isAttachedTo(Object entity, Object holder) {
         return holder instanceof Map<?, ?> && findAttached(entity) == holder;

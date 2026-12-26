@@ -107,6 +107,7 @@ public final class HotwireClient implements ClientModInitializer {
         if (Flags.CRASH_AT_START.equals("always") || (Flags.CRASH_AT_START.equals("hotwire") && !off)) {
             throw new IllegalStateException("a start crashed on purpose for a test (" + Flags.CRASH_AT_START + ")");
         }
+        keepSetAside();
         if (off) {
             EngineApi.markStartFailed();
             CrashedStartsNotice.begin();
@@ -129,6 +130,16 @@ public final class HotwireClient implements ClientModInitializer {
             EngineApi.markStartFailed();
             LOGGER.error("[Hotwire] could not start; the game goes on without it", e);
             EngineStart.writeStartFailure(FabricLoader.getInstance().getGameDir(), e);
+        }
+    }
+
+    private static void keepSetAside() {
+        try {
+            if (FabricLoader.getInstance().isModLoaded("fabric-data-attachment-api-v1")) {
+                EntityAttachments.nameTypes();
+            }
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.error("[Hotwire] what off mods left on creatures is not known to this start", e);
         }
     }
 
