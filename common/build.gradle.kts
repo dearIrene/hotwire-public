@@ -71,7 +71,7 @@ dependencies {
 
     compileOnly("net.fabricmc:fabric-loader:${property("loader_version")}")
 
-    testRuntimeOnly("net.fabricmc:fabric-loader:${property("loader_version")}")
+    testImplementation("net.fabricmc:fabric-loader:${property("loader_version")}")
     compileOnly("org.apache.logging.log4j:log4j-core:2.22.1")
     testImplementation("org.apache.logging.log4j:log4j-core:2.22.1")
 
