@@ -5,7 +5,9 @@ import dev.moon.hotwire.update.JarSwapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -92,8 +94,8 @@ public final class LastingMods {
                     LOGGER.info("[Hotwire] {} is in {} too", name, this.lasting.getFileName());
                 }
             }
-            for (String name : this.known) {
-                if (!seen.contains(name) && AtomicFiles.deleteIfExists(this.lasting.resolve(name))) {
+            for (String name : findGone(this.running, this.known, seen)) {
+                if (AtomicFiles.deleteIfExists(this.lasting.resolve(name))) {
                     LOGGER.info("[Hotwire] {} left {} too", name, this.lasting.getFileName());
                 }
             }
@@ -101,6 +103,17 @@ public final class LastingMods {
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("[Hotwire] the kept mods folder could not be given a change", e);
         }
+    }
+
+    static List<String> findGone(Path running, Set<String> known, Set<String> seen) {
+        List<String> gone = new ArrayList<>();
+        for (String name : known) {
+            Path there = seen.contains(name) ? null : DisabledJars.findNow(running.resolve(name));
+            if (!seen.contains(name) && (there == null || seen.contains(String.valueOf(there.getFileName())))) {
+                gone.add(name);
+            }
+        }
+        return gone;
     }
 
     private static @Nullable Set<String> list(Path folder) {
