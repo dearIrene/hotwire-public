@@ -148,7 +148,7 @@ public final class MergedMembers {
                 return null;
             }
             if (mixin.isEmpty() && name.endsWith(MOVED_BODY)) {
-                mixin = this.findMarkOf(name.substring(0, name.length() - MOVED_BODY.length()));
+                mixin = this.findMarkOf(nameOfMember(name));
             }
             return mixin.isEmpty() ? findMergedModByName(name) : Linker.findMixinOwner(mixin.replace('.', '/'));
         }
@@ -191,6 +191,10 @@ public final class MergedMembers {
         }
         Marks marks = findMarks(type);
         return marks == null ? null : marks.findModOfEvery(method);
+    }
+
+    public static String nameOfMember(String method) {
+        return method.endsWith(MOVED_BODY) ? method.substring(0, method.length() - MOVED_BODY.length()) : method;
     }
 
     public static @Nullable String findMergedModByName(String name) {

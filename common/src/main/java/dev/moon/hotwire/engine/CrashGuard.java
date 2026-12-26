@@ -597,7 +597,7 @@ public final class CrashGuard {
         List<Throwable> chain = Causes.list(thrown).reversed();
 
         for (Throwable at : chain) {
-            String mod = findMergedOwnerOf(at);
+            String mod = findMergedOwnerOf(findFramesAbove(at), Owners::findModOf);
             if (mod != null) {
                 return mod.isEmpty() ? null : mod;
             }
@@ -605,11 +605,12 @@ public final class CrashGuard {
         return null;
     }
 
-    private static @Nullable String findMergedOwnerOf(Throwable thrown) {
+    static @Nullable String findMergedOwnerOf(List<StackTraceElement> frames,
+            Function<Class<?>, @Nullable String> modOf) {
         ClassLoader game = CrashGuard.class.getClassLoader();
         boolean gameInside = false;
         StackTraceElement deeper = null;
-        for (StackTraceElement element : findFramesAbove(thrown)) {
+        for (StackTraceElement element : frames) {
             StackTraceElement inside = deeper;
             deeper = element;
             Class<?> type;
@@ -626,18 +627,20 @@ public final class CrashGuard {
             if (isRunningOriginal(type, inside)) {
                 continue;
             }
-            if (Owners.isRecordedMod(Owners.findModOf(type))) {
-                return "";
-            }
+            boolean ofMod = Owners.isRecordedMod(modOf.apply(type));
             Method[] methods;
             try {
                 methods = type.getDeclaredMethods();
             } catch (LinkageError | RuntimeException e) {
+                if (ofMod) {
+                    return "";
+                }
                 continue;
             }
             boolean merged = false;
+            String member = MergedMembers.nameOfMember(element.getMethodName());
             for (Method method : methods) {
-                if (method.getName().equals(element.getMethodName())) {
+                if (method.getName().equals(member)) {
                     String mod = MergedMembers.findMergedMod(method);
                     if (Owners.isRecordedMod(mod)) {
                         if (!gameInside || !isWrapper(element.getMethodName())) {
@@ -646,6 +649,9 @@ public final class CrashGuard {
                         merged = true;
                     }
                 }
+            }
+            if (ofMod && !merged) {
+                return "";
             }
 
             gameInside |= !merged && type.getClassLoader() != null && !PLATFORM.equals(type.getClassLoader());
