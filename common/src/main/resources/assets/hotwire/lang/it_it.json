@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s è stata disattivata in questa sessione perché è andata in crash. Una parte potrebbe essere ancora bloccata da quel crash, quindi può andare di nuovo in crash finché non riavvii il gioco.",
   "hotwire.on.crashed.ask": "Attivarla comunque?",
   "hotwire.refusal.missing": "%s richiede %s, che non è installata!",
+  "hotwire.switch.jar_gone": "Il jar di %s non è più nella tua cartella mods. Rimettilo lì per riavere la mod!",
   "hotwire.switch.not_installed": "%s non è installata",
   "hotwire.refusal.old": "%s richiede %s %s, ma tu hai %s!",
   "hotwire.names.nothing": "niente",

@@ -319,7 +319,7 @@ public final class ProfileStore {
             for (int number = 2; Files.exists(copy); number++) {
                 copy = this.file.resolveSibling(this.file.getFileName() + ".unread." + number);
             }
-            Files.copy(this.file, copy);
+            AtomicFiles.copy(this.file, copy);
             this.unread = false;
         }
         List<String> lines = new ArrayList<>(HEAD);

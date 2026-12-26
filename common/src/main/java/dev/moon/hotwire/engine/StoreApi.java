@@ -12,6 +12,7 @@ import dev.moon.hotwire.api.StoreProject;
 import dev.moon.hotwire.api.StoreQuery;
 import dev.moon.hotwire.api.StoreVersion;
 import dev.moon.hotwire.api.SwitchResult;
+import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.modrinth.CachedAsks;
 import dev.moon.hotwire.modrinth.Downloads;
@@ -373,7 +374,7 @@ final class StoreApi {
             for (Path jar : jars) {
                 Path named = folder.resolve(jar.getFileName());
                 if (!Files.exists(named) || Files.mismatch(named, jar) >= 0) {
-                    Files.copy(jar, findFree(named));
+                    AtomicFiles.copy(jar, findFree(named));
                 }
             }
             return new SwitchResult(SwitchResult.Kind.DONE, List.of(), Lang.get("hotwire.store.saved", name, folder));

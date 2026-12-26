@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s ถูกปิดในเซสชันนี้เพราะเกิดการแครช บางส่วนของมันอาจยังค้างอยู่จากการแครชนั้น จึงอาจแครชอีกจนกว่าคุณจะรีสตาร์ทเกม",
   "hotwire.on.crashed.ask": "เปิดอยู่ดีไหม?",
   "hotwire.refusal.missing": "%s ต้องใช้ %s ซึ่งไม่ได้ติดตั้งไว้!",
+  "hotwire.switch.jar_gone": "ไฟล์ jar ของ %s ไม่อยู่ในโฟลเดอร์ mods ของคุณแล้ว ใส่กลับเข้าไปเพื่อให้มีม็อดอีกครั้ง!",
   "hotwire.switch.not_installed": "%s ไม่ได้ติดตั้งไว้",
   "hotwire.refusal.old": "%s ต้องใช้ %s %s แต่คุณมี %s!",
   "hotwire.names.nothing": "ไม่มีอะไร",

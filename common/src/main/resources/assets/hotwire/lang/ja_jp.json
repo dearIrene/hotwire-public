@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s はクラッシュしたため、このセッションでオフにされました。そのクラッシュの影響が一部残っている可能性があり、ゲームを再起動するまで再びクラッシュすることがあります。",
   "hotwire.on.crashed.ask": "それでもオンにしますか？",
   "hotwire.refusal.missing": "%s には %s が必要ですが、入っていません！",
+  "hotwire.switch.jar_gone": "%s の jar が mods フォルダにありません。戻せばまた使えます！",
   "hotwire.switch.not_installed": "%s は入っていません",
   "hotwire.refusal.old": "%s には %s %s が必要ですが、入っているのは %s です！",
   "hotwire.names.nothing": "なし",

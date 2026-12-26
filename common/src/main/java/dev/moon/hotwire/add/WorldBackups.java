@@ -1,5 +1,6 @@
 package dev.moon.hotwire.add;
 
+import dev.moon.hotwire.config.Disk;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -146,7 +147,7 @@ public final class WorldBackups {
         for (Path file : list(backups)) {
             String name = file.getFileName().toString();
             if (!before.contains(file) && isBackupOf(name, level)) {
-                Files.deleteIfExists(file);
+                Disk.delete(file);
                 deleted.add(file);
             }
         }

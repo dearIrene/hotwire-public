@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s byl v této relaci vypnut, protože spadl. Část z něj může po tom pádu stále viset, takže může spadnout znovu, dokud hru nerestartuješ.",
   "hotwire.on.crashed.ask": "Přesto zapnout?",
   "hotwire.refusal.missing": "%s vyžaduje %s, který není nainstalovaný!",
+  "hotwire.switch.jar_gone": "Jar modu %s už není ve tvé složce s mody. Vrať ho tam, ať mod zase máš!",
   "hotwire.switch.not_installed": "%s není nainstalovaný",
   "hotwire.refusal.old": "%s vyžaduje %s %s, ale ty máš %s!",
   "hotwire.names.nothing": "nic",

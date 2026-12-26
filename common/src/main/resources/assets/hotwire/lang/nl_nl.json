@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s is deze sessie uitgezet omdat het crashte. Een deel ervan kan nog vastzitten van die crash, dus het kan opnieuw crashen tot je het spel herstart.",
   "hotwire.on.crashed.ask": "Toch aanzetten?",
   "hotwire.refusal.missing": "%s heeft %s nodig, en die is niet geïnstalleerd!",
+  "hotwire.switch.jar_gone": "De jar van %s staat niet meer in je modsmap. Zet hem terug om de mod weer te hebben!",
   "hotwire.switch.not_installed": "%s is niet geïnstalleerd",
   "hotwire.refusal.old": "%s heeft %s %s nodig, maar jij hebt %s!",
   "hotwire.names.nothing": "niets",

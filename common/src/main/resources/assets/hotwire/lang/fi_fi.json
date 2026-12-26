@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s poistettiin käytöstä tässä istunnossa, koska se kaatui. Osa siitä voi yhä olla jumissa siitä kaatumisesta, joten se voi kaatua uudelleen, kunnes käynnistät pelin uudelleen.",
   "hotwire.on.crashed.ask": "Laitetaanko se silti päälle?",
   "hotwire.refusal.missing": "%s vaatii tämän: %s, eikä sitä ole asennettu!",
+  "hotwire.switch.jar_gone": "Modin %s jar-tiedosto ei ole enää mods-kansiossasi. Laita se takaisin, niin saat modin taas!",
   "hotwire.switch.not_installed": "%s ei ole asennettuna",
   "hotwire.refusal.old": "%s vaatii: %s %s, mutta sinulla on %s!",
   "hotwire.names.nothing": "ei mitään",

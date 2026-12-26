@@ -1,18 +1,14 @@
 package dev.moon.hotwire.config;
 
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Locale;
 import org.slf4j.Logger;
@@ -44,15 +40,10 @@ public final class AtomicFiles {
 
         Path temp = Files.createTempFile(parent == null ? Path.of("") : parent, file.getFileName() + ".", ".tmp");
         try {
-            try (FileOutputStream out = new FileOutputStream(temp.toFile())) {
-                out.write(bytes);
-                if (force) {
-                    out.getFD().sync();
-                }
-            }
+            Disk.write(temp, bytes, force);
             moveInto(temp, file);
         } finally {
-            Files.deleteIfExists(temp);
+            Disk.delete(temp);
         }
     }
 
@@ -63,18 +54,14 @@ public final class AtomicFiles {
     public static void moveInto(Path whole, Path file) throws IOException {
         retried(file, () -> {
             synchronized (AtomicFiles.class) {
-                try {
-                    return Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING,
-                            StandardCopyOption.ATOMIC_MOVE);
-                } catch (AtomicMoveNotSupportedException e) {
-                    return Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING);
-                }
+                Disk.move(whole, file);
+                return file;
             }
         });
     }
 
     public static Path rename(Path file, Path renamed) throws IOException {
-        return retried(file, () -> Files.move(file, renamed), true);
+        return retried(file, () -> Disk.rename(file, renamed), true);
     }
 
     public static List<String> readAllLines(Path file) throws IOException {
@@ -96,23 +83,21 @@ public final class AtomicFiles {
     }
 
     public static void append(Path file, String text) throws IOException {
-        retried(file, () -> Files.writeString(file, text, StandardCharsets.UTF_8, StandardOpenOption.CREATE,
-                StandardOpenOption.APPEND));
+        retried(file, () -> Disk.append(file, text));
     }
 
     public static void copy(Path from, Path to) throws IOException {
-        retried(to, () -> Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING));
+        retried(to, () -> Disk.copy(from, to));
     }
 
     public static boolean deleteIfExists(Path file) throws IOException {
-        return retried(file, () -> Files.deleteIfExists(file));
+        return retried(file, () -> Disk.delete(file));
     }
 
     public static void delete(Path file) throws IOException {
-        retried(file, () -> {
-            Files.delete(file);
-            return file;
-        });
+        if (!deleteIfExists(file)) {
+            throw new NoSuchFileException(file.toString());
+        }
     }
 
     private interface Move<T> {

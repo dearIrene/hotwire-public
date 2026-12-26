@@ -3,6 +3,7 @@ package dev.moon.hotwire.engine;
 import com.sun.jna.platform.FileUtils;
 import com.sun.jna.platform.win32.Shell32;
 import com.sun.jna.platform.win32.ShellAPI;
+import dev.moon.hotwire.config.Disk;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -100,7 +101,8 @@ public final class JarBin {
             }
             Files.writeString(noted, note, StandardOpenOption.CREATE_NEW);
             try {
-                return Files.move(file, files.resolve(free));
+                Disk.move(file, files.resolve(free));
+                return files.resolve(free);
             } catch (IOException e) {
                 Files.deleteIfExists(noted);
                 throw e;

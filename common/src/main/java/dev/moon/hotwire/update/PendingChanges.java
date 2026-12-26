@@ -108,6 +108,7 @@ public final class PendingChanges {
     }
 
     public CompletableFuture<Void> cleanAtStart(Path downloads, Path added, boolean keepOld) throws IOException {
+        JarSwapper.finishCut(this.queue, JarSwapper.findLasting(this.folders.mods()), this.folders.replaced());
         Set<Path> wanted = new HashSet<>();
         for (UpdateQueue.Entry entry : this.queue.getEntries()) {
             wanted.add(Path.of(entry.stagedJar()).toAbsolutePath());

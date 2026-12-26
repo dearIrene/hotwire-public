@@ -1,6 +1,7 @@
 package dev.moon.hotwire.update;
 
 import dev.moon.hotwire.config.AtomicFiles;
+import dev.moon.hotwire.config.Disk;
 import dev.moon.hotwire.config.JsonFile;
 import dev.moon.hotwire.jar.FileHashes;
 import dev.moon.hotwire.jar.JarLookup;
@@ -9,7 +10,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -138,21 +138,13 @@ public final class UpdateQueue {
         Path staged = there != null && coming != null && !there.id().equals(coming.id())
                 ? Files.createDirectories(staging.resolve(coming.id())).resolve(String.valueOf(jar.getFileName()))
                 : named;
-        Path part = staged.resolveSibling(staged.getFileName() + ".part");
-        Files.deleteIfExists(part);
-        try {
-            if (linked) {
-                Files.createLink(part, jar);
-            } else {
-                Files.copy(jar, part, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException | UnsupportedOperationException e) {
-            if (!linked) {
-                throw e;
-            }
-            Files.copy(jar, part, StandardCopyOption.REPLACE_EXISTING);
+        if (linked) {
+            Path second = staged.resolveSibling(staged.getFileName() + ".link");
+            Disk.link(jar, second);
+            AtomicFiles.moveInto(second, staged);
+        } else {
+            AtomicFiles.copy(jar, staged);
         }
-        AtomicFiles.moveInto(part, staged);
         return staged;
     }
 

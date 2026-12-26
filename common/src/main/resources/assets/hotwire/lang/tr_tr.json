@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s bu oturumda çöktüğü için kapatıldı. Bir kısmı o çökmeden dolayı hâlâ takılı kalmış olabilir, bu yüzden oyunu yeniden başlatana kadar tekrar çökebilir.",
   "hotwire.on.crashed.ask": "Yine de açılsın mı?",
   "hotwire.refusal.missing": "%s için %s gerekiyor ama kurulu değil!",
+  "hotwire.switch.jar_gone": "%s jar dosyası artık mods klasöründe değil. Modu geri almak için dosyayı oraya geri koy!",
   "hotwire.switch.not_installed": "%s kurulu değil",
   "hotwire.refusal.old": "%s için %s %s gerekiyor ama sende %s var!",
   "hotwire.names.nothing": "hiçbir şey",

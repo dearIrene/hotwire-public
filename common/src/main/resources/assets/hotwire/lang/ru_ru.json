@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s был выключен в этой сессии, потому что крашнулся. Часть его может всё ещё зависнуть после того краша, поэтому он может крашнуться снова, пока ты не перезапустишь игру.",
   "hotwire.on.crashed.ask": "Всё равно включить?",
   "hotwire.refusal.missing": "%s нужен %s, а он не установлен!",
+  "hotwire.switch.jar_gone": "Файла %s больше нет в папке mods. Верни его туда, чтобы мод снова был!",
   "hotwire.switch.not_installed": "%s не установлен",
   "hotwire.refusal.old": "%s нужен %s %s, а у тебя %s!",
   "hotwire.names.nothing": "ничего",

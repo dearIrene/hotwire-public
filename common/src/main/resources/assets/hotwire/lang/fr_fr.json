@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s a été désactivé pendant cette session parce qu’il a planté. Une partie peut encore être bloquée depuis ce plantage, il peut donc planter à nouveau jusqu’à ce que tu redémarres le jeu.",
   "hotwire.on.crashed.ask": "L’activer quand même ?",
   "hotwire.refusal.missing": "%s a besoin de %s, qui n'est pas installé !",
+  "hotwire.switch.jar_gone": "Le jar de %s n'est plus dans ton dossier mods. Remets-le pour retrouver le mod !",
   "hotwire.switch.not_installed": "%s n'est pas installé",
   "hotwire.refusal.old": "%s a besoin de %s %s, mais tu as %s !",
   "hotwire.names.nothing": "rien",

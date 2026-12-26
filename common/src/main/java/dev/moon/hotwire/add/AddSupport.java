@@ -33,7 +33,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -113,9 +112,7 @@ public final class AddSupport implements ModAdder.Engine {
                 .resolve(String.valueOf(picked.getFileName()));
         if (!Files.isRegularFile(copy)) {
             Files.createDirectories(copy.getParent());
-            Path part = copy.resolveSibling(copy.getFileName() + ".part");
-            Files.copy(picked, part, StandardCopyOption.REPLACE_EXISTING);
-            AtomicFiles.moveInto(part, copy);
+            AtomicFiles.copy(picked, copy);
         }
         return copy;
     }
@@ -127,7 +124,7 @@ public final class AddSupport implements ModAdder.Engine {
         try (Stream<Path> all = Files.walk(folder)) {
             for (Path one : all.sorted(Comparator.reverseOrder()).toList()) {
                 try {
-                    Files.deleteIfExists(one);
+                    AtomicFiles.deleteIfExists(one);
                 } catch (IOException e) {
                     LOGGER.debug("[Hotwire] {} stays: {}", one, e.toString());
                 }
@@ -234,9 +231,7 @@ public final class AddSupport implements ModAdder.Engine {
                 }
             }
 
-            Path part = target.resolveSibling(target.getFileName() + ".part");
-            Files.copy(jar, part, StandardCopyOption.REPLACE_EXISTING);
-            AtomicFiles.moveInto(part, target);
+            AtomicFiles.copy(jar, target);
             this.copied.put(manifest.id(), new PendingChange.Copied(manifest.id(), manifest.name(),
                     String.valueOf(target.getFileName())));
             this.copiedFrom.put(manifest.id(), jar.toAbsolutePath());
@@ -274,7 +269,7 @@ public final class AddSupport implements ModAdder.Engine {
             Path file = this.folders.mods().resolve(copy.jar());
             String made = this.copiedSha.get(id);
             if (Files.isRegularFile(file) && (made == null || FileHashes.findSha256(file).equals(made))) {
-                Files.delete(file);
+                AtomicFiles.delete(file);
                 LastingMods.sync();
             }
             this.copied.remove(id);
@@ -341,9 +336,7 @@ public final class AddSupport implements ModAdder.Engine {
                         manifest.name()));
             }
             if (!target.equals(jar)) {
-                Path part = target.resolveSibling(target.getFileName() + ".part");
-                Files.copy(jar, part, StandardCopyOption.REPLACE_EXISTING);
-                AtomicFiles.moveInto(part, target);
+                AtomicFiles.copy(jar, target);
             }
         } catch (IOException e) {
             return new ModAdder.Result.Failed(Lang.get("hotwire.add.queue_failed", jar.getFileName(),

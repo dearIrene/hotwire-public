@@ -1,5 +1,6 @@
 package dev.moon.hotwire.engine;
 
+import dev.moon.hotwire.config.Disk;
 import dev.moon.hotwire.update.UpdateFolders;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -63,7 +64,7 @@ public final class InstanceFolder {
         return apart;
     }
 
-    private static boolean moveOver(Path beside, Path apart) throws IOException {
+    static boolean moveOver(Path beside, Path apart) throws IOException {
         Path swapper = beside.resolve("swapper");
         if (Files.isDirectory(swapper)) {
             for (Path file : list(swapper)) {
@@ -84,7 +85,7 @@ public final class InstanceFolder {
             Files.createDirectories(to);
             for (Path file : list(from)) {
                 if (Files.isRegularFile(file) && !Files.exists(to.resolve(file.getFileName()))) {
-                    Files.move(file, to.resolve(file.getFileName()));
+                    Disk.move(file, to.resolve(file.getFileName()));
                 }
             }
             if (list(from).isEmpty()) {

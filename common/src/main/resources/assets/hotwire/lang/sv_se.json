@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s stängdes av under den här sessionen eftersom den kraschade. En del av den kan fortfarande hänga kvar från den kraschen, så den kan krascha igen tills du startar om spelet.",
   "hotwire.on.crashed.ask": "Slå på den ändå?",
   "hotwire.refusal.missing": "%s kräver %s, som inte är installerad!",
+  "hotwire.switch.jar_gone": "Jar-filen till %s ligger inte längre i din mods-mapp. Lägg tillbaka den för att få modden igen!",
   "hotwire.switch.not_installed": "%s är inte installerad",
   "hotwire.refusal.old": "%s kräver %s %s, men du har %s!",
   "hotwire.names.nothing": "inget",

@@ -66,7 +66,7 @@ public final class JsonFile<T> {
             aside = this.getSibling(".broken-" + copy);
         }
         try {
-            Files.move(this.path, aside);
+            Disk.rename(this.path, aside);
             this.readOnly = false;
             LOGGER.warn("[Hotwire] {} was kept as {}, and defaults are used", this.path, aside);
         } catch (IOException e) {

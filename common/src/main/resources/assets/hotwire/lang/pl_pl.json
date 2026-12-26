@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s został wyłączony w tej sesji, bo uległ awarii. Część z niego może wciąż tkwić w stanie z tej awarii, więc może znowu się wysypać, dopóki nie uruchomisz gry ponownie.",
   "hotwire.on.crashed.ask": "Włączyć mimo to?",
   "hotwire.refusal.missing": "%s wymaga %s, a tego nie ma zainstalowanego!",
+  "hotwire.switch.jar_gone": "Pliku jar moda %s nie ma już w twoim folderze modów. Włóż go tam z powrotem, żeby znów mieć moda!",
   "hotwire.switch.not_installed": "%s nie jest zainstalowany",
   "hotwire.refusal.old": "%s wymaga %s %s, a ty masz %s!",
   "hotwire.names.nothing": "nic",

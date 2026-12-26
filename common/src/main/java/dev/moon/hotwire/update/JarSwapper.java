@@ -1,18 +1,20 @@
 package dev.moon.hotwire.update;
 
+import dev.moon.hotwire.config.Disk;
 import dev.moon.hotwire.jar.FileHashes;
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.PrintStream;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
-import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
@@ -45,13 +47,15 @@ public final class JarSwapper {
 
     private static final Duration MOST_WAIT = Duration.ofMinutes(1);
 
+    private static final Duration START_WAIT = Duration.ofSeconds(3);
+
     private static final int BACK_TRIES = 40;
 
     private static final String NOT_MOVED = "the jars could not be moved: ";
 
     private static final String DISABLED = ".disabled";
 
-    private static final String PART = ".part";
+    private static final String STEPPED_OUT = ".stepped-out";
 
     record Move(Path from, Path to, boolean linked, @Nullable Path aside) {
     }
@@ -76,7 +80,12 @@ public final class JarSwapper {
         Instant ended = Instant.now();
         UpdateQueue queue = new UpdateQueue(queueFile);
         print("the game ended; " + queue.getEntries().size() + " queued for " + findLasting(mods));
-        List<String> inUse = moveInRounds(queue, mods, replaced, () -> waitForNextTry(ended));
+        List<String> inUse;
+
+        try (Alone alone = Alone.wait(replaced, MOST_WAIT)) {
+            print(alone.isHeld() ? "moving" : "another swapper is still at it");
+            inUse = moveInRounds(queue, mods, replaced, () -> waitForNextTry(ended));
+        }
 
         for (UpdateQueue.Entry entry : queue.getEntries()) {
             print(entry.name() + " " + entry.toVersion() + " waits: " + (entry.reason().isEmpty()
@@ -384,6 +393,106 @@ public final class JarSwapper {
     record PlacedJar(Path into, @Nullable Path aside, List<Move> moves) {
     }
 
+    private static Path findSwap(Path staged) {
+        return staged.resolveSibling(staged.getFileName() + ".swap");
+    }
+
+    static void finishCut(UpdateQueue queue, Path mods, Path replaced) throws IOException {
+        if ((queue.getEntries().isEmpty() && queue.getReverts().isEmpty()) || !Files.isDirectory(mods)) {
+            return;
+        }
+        try (Alone alone = Alone.wait(replaced, START_WAIT)) {
+            if (!alone.isHeld()) {
+                throw new AccessDeniedException(replaced.toString(), null, "the last game's updates still go in");
+            }
+            List<UpdateQueue.Entry> read = queue.getEntries();
+            putBackSteppedOut(mods);
+            Map<String, PlacedJar> placed = new LinkedHashMap<>();
+            for (UpdateQueue.Entry entry : read) {
+                PlacedJar in = findPlaced(entry, mods, replaced);
+                Path staged = Path.of(entry.stagedJar());
+                if (in != null) {
+                    placed.put(entry.modId(), in);
+                } else if (Files.exists(findSwap(staged))) {
+                    Disk.move(findSwap(staged), staged);
+                }
+            }
+            writeQueue(queue, read, read, Map.of(), placed, mods, replaced);
+        }
+    }
+
+    private static void putBackSteppedOut(Path mods) throws IOException {
+        try (Stream<Path> below = Files.walk(mods, 6)) {
+            for (Path out : below.filter(file -> file.toString().endsWith(STEPPED_OUT)).toList()) {
+                String name = String.valueOf(out.getFileName());
+                Path jar = out.resolveSibling(name.substring(0, name.length() - STEPPED_OUT.length()));
+                if (Files.exists(jar)) {
+                    deleteIfFree(out);
+                } else {
+                    Disk.rename(out, jar);
+                }
+            }
+        }
+    }
+
+    private static @Nullable PlacedJar findPlaced(UpdateQueue.Entry entry, Path mods, Path replaced)
+            throws IOException {
+        Path staged = Path.of(entry.stagedJar());
+        boolean added = entry.runningJar().isEmpty();
+        Path old = added ? staged : Path.of(entry.runningJar());
+        Path aside = added ? null : replaced.resolve(stripDisabled(old.getFileName()));
+        if (aside == null ? Files.exists(staged) : !isJar(aside, entry.runningSha256())) {
+            return null;
+        }
+
+        Path running = findRunning(entry, mods);
+        if (running != null && isJar(running, entry.runningSha256())) {
+            return null;
+        }
+        Path there = !added && old.normalize().startsWith(mods.toAbsolutePath().normalize()) ? old
+                : mods.resolve(String.valueOf(old.getFileName()));
+        for (String name : List.of(stripDisabled(old.getFileName()), String.valueOf(staged.getFileName()))) {
+            for (Path in : List.of(there.resolveSibling(name), there.resolveSibling(name + DISABLED))) {
+                if (isJar(in, entry.stagedSha256())) {
+                    return new PlacedJar(in, aside, List.of());
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isJar(Path file, String sha256) throws IOException {
+        return Files.isRegularFile(file) && FileHashes.findSha256(file).equals(sha256);
+    }
+
+    private record Alone(@Nullable FileChannel file, boolean isHeld) implements AutoCloseable {
+        static Alone wait(Path replaced, Duration most) {
+            Instant until = Instant.now().plus(most);
+            FileChannel file = null;
+            try {
+                Files.createDirectories(replaced);
+                file = FileChannel.open(replaced.resolveSibling("swapping.lock"), StandardOpenOption.CREATE,
+                        StandardOpenOption.WRITE);
+                while (file.tryLock() == null) {
+                    if (Instant.now().isAfter(until)) {
+                        return new Alone(file, false);
+                    }
+                    LockSupport.parkNanos(100_000_000L);
+                }
+            } catch (IOException noLocks) {
+                print("no lock beside " + replaced + ": " + noLocks);
+            }
+            return new Alone(file, true);
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (this.file != null) {
+                this.file.close();
+            }
+        }
+    }
+
     private static PlacedJar moveOne(UpdateQueue queue, UpdateQueue.Entry entry, Path mods, Path replaced,
             List<Move> moves) throws IOException {
         Path staged = Path.of(entry.stagedJar());
@@ -396,7 +505,7 @@ public final class JarSwapper {
         }
         Path aside = replaced.resolve(stripDisabled(running.getFileName()));
 
-        Path swap = staged.resolveSibling(staged.getFileName() + ".swap");
+        Path swap = findSwap(staged);
         move(staged, swap, moves);
         exchange(swap, running, into, aside, moves);
         return new PlacedJar(into, aside, moves);
@@ -413,60 +522,48 @@ public final class JarSwapper {
     }
 
     private static void moveOver(Path next, Path running, Path aside, List<Move> moved) throws IOException {
-        Files.deleteIfExists(aside);
-        Path kept = aside.resolveSibling(aside.getFileName() + PART);
-        link(running, kept);
+        Disk.link(running, aside);
         try {
-            putOver(next, running);
-        } catch (IOException refused) {
-            print(running + " is not replaced at once: " + refused);
-            deleteIfFree(kept);
-            List<Move> two = new ArrayList<>();
             try {
-                move(running, aside, two);
-                move(next, running, two);
-            } catch (IOException e) {
-                putBack(two);
-                throw e;
+                putOver(next, running);
+            } catch (IOException refused) {
+                print(running + " is not replaced at once: " + refused);
+                stepOver(next, running);
             }
-            moved.addAll(two);
-            return;
+        } catch (IOException e) {
+            deleteIfFree(aside);
+            throw e;
         }
-        Files.move(kept, aside);
         moved.add(new Move(next, running, false, aside));
+    }
+
+    private static void stepOver(Path next, Path running) throws IOException {
+        Path out = running.resolveSibling(running.getFileName() + STEPPED_OUT);
+        if (!running.toFile().setWritable(true)) {
+            print(running + " stays read-only");
+        }
+        Disk.rename(running, out);
+        try {
+            Disk.move(next, running);
+        } catch (IOException e) {
+            goBack(new Move(running, out, false, null));
+            throw e;
+        }
+        deleteIfFree(out);
     }
 
     private static void putOver(Path from, Path to) throws IOException {
         try {
-            Files.move(from, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Disk.replace(from, to);
         } catch (AtomicMoveNotSupportedException otherDisk) {
-            copyOver(from, to);
+            Disk.copy(from, to);
             deleteIfFree(from);
-        }
-    }
-
-    private static void copyOver(Path from, Path to) throws IOException {
-        Path part = to.resolveSibling(to.getFileName() + PART);
-        try {
-            Files.copy(from, part, StandardCopyOption.REPLACE_EXISTING);
-            Files.move(part, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } finally {
-            Files.deleteIfExists(part);
-        }
-    }
-
-    private static void link(Path jar, Path as) throws IOException {
-        Files.deleteIfExists(as);
-        try {
-            Files.createLink(as, jar);
-        } catch (IOException | UnsupportedOperationException noLinks) {
-            Files.copy(jar, as, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
     private static void deleteIfFree(Path jar) {
         try {
-            Files.deleteIfExists(jar);
+            Disk.delete(jar);
         } catch (IOException held) {
             print(jar + " could not be deleted: " + held);
         }
@@ -553,7 +650,7 @@ public final class JarSwapper {
                         String name = stripDisabled(jar.getFileName());
                         Path other = mods.resolve(name.equals(file) ? file + DISABLED : name);
                         if (!Files.exists(other)) {
-                            Files.move(jar, other);
+                            Disk.rename(jar, other);
                             print(file + " is " + other.getFileName() + " now, as the player left the mod");
                         }
                     }
@@ -590,23 +687,9 @@ public final class JarSwapper {
     private static void move(Path from, Path to, List<Move> moved) throws IOException {
         boolean linked = Files.exists(to) && Files.isSameFile(from, to);
         if (linked) {
-            Files.delete(from);
+            Disk.delete(from);
         } else {
-            try {
-                Files.move(from, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException otherDisk) {
-                copyOver(from, to);
-                try {
-                    Files.delete(from);
-                } finally {
-                    if (Files.exists(from)) {
-                        Files.deleteIfExists(to);
-                    }
-                }
-                if (Files.exists(from)) {
-                    throw new FileSystemException(from.toString(), to.toString(), "it stayed after its move");
-                }
-            }
+            Disk.move(from, to);
         }
         moved.add(new Move(from, to, linked, null));
     }
@@ -640,10 +723,12 @@ public final class JarSwapper {
             try {
                 if (move.aside() != null) {
                     moveOver(move.aside(), move.to(), move.from(), new ArrayList<>());
+                } else if (Files.exists(move.from())) {
+                    throw new FileAlreadyExistsException(move.from().toString());
                 } else if (move.linked()) {
-                    Files.copy(move.to(), move.from());
+                    Disk.copy(move.to(), move.from());
                 } else {
-                    Files.move(move.to(), move.from());
+                    Disk.move(move.to(), move.from());
                 }
                 return true;
             } catch (IOException e) {

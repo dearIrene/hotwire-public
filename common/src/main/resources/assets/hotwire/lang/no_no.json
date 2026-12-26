@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s ble slått av i denne økten fordi den krasjet. En del av den kan fortsatt henge igjen fra det krasjet, så den kan krasje igjen til du starter spillet på nytt.",
   "hotwire.on.crashed.ask": "Slå den på likevel?",
   "hotwire.refusal.missing": "%s krever %s, som ikke er installert!",
+  "hotwire.switch.jar_gone": "Jar-filen til %s ligger ikke lenger i mods-mappen din. Legg den tilbake for å få modden igjen!",
   "hotwire.switch.not_installed": "%s er ikke installert",
   "hotwire.refusal.old": "%s krever %s %s, men du har %s!",
   "hotwire.names.nothing": "ingenting",

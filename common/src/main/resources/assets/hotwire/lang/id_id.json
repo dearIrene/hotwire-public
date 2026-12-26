@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s dimatikan di sesi ini karena crash. Sebagian darinya mungkin masih tersangkut dari crash itu, jadi bisa crash lagi sampai kamu memulai ulang game.",
   "hotwire.on.crashed.ask": "Tetap nyalakan?",
   "hotwire.refusal.missing": "%s butuh %s, yang tidak terpasang!",
+  "hotwire.switch.jar_gone": "Jar %s sudah tidak ada di folder mods kamu. Taruh lagi di sana supaya modnya kembali!",
   "hotwire.switch.not_installed": "%s tidak terpasang",
   "hotwire.refusal.old": "%s butuh %s %s, tapi kamu punya %s!",
   "hotwire.names.nothing": "tidak ada",

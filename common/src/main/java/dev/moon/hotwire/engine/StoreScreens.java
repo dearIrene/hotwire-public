@@ -1,6 +1,7 @@
 package dev.moon.hotwire.engine;
 
 import dev.moon.hotwire.add.ModAdder;
+import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.config.HotwireSettings;
 import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.ModManifest;
@@ -17,7 +18,6 @@ import dev.moon.hotwire.ui.widgets.IconSource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
@@ -337,7 +337,7 @@ final class StoreScreens {
                 if (Files.exists(named) && Files.mismatch(named, jar) >= 0) {
                     named = StoreApi.findFree(named);
                 }
-                Files.copy(jar, named, StandardCopyOption.REPLACE_EXISTING);
+                AtomicFiles.copy(jar, named);
             }
             return "";
         } catch (IOException e) {

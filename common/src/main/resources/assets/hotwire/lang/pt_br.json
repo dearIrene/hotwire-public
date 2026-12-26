@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s foi desligado nesta sessão porque crashou. Parte dele pode continuar travada por esse crash, então ele pode crashar de novo até você reiniciar o jogo.",
   "hotwire.on.crashed.ask": "Ligar mesmo assim?",
   "hotwire.refusal.missing": "%s precisa de %s, que não está instalado!",
+  "hotwire.switch.jar_gone": "O jar de %s não está mais na sua pasta de mods. Coloque-o de volta para ter o mod de novo!",
   "hotwire.switch.not_installed": "%s não está instalado",
   "hotwire.refusal.old": "%s precisa de %s %s, mas você tem %s!",
   "hotwire.names.nothing": "nada",

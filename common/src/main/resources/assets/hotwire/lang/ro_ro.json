@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s a fost oprit în această sesiune pentru că s-a prăbușit. O parte din el poate fi încă blocată de la acea prăbușire, așa că se poate prăbuși din nou până repornești jocul.",
   "hotwire.on.crashed.ask": "Îl pornești oricum?",
   "hotwire.refusal.missing": "%s are nevoie de %s, care nu e instalat!",
+  "hotwire.switch.jar_gone": "Jarul lui %s nu mai e în folderul tău mods. Pune-l la loc ca să ai din nou modul!",
   "hotwire.switch.not_installed": "%s nu e instalat",
   "hotwire.refusal.old": "%s are nevoie de %s %s, dar tu ai %s!",
   "hotwire.names.nothing": "nimic",

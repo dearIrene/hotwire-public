@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s was turned off this session because it crashed. Part of it may still be stuck from that crash, so it can crash again until you restart the game.",
   "hotwire.on.crashed.ask": "Turn it on anyway?",
   "hotwire.refusal.missing": "%s requires %s, which isn't installed!",
+  "hotwire.switch.jar_gone": "The jar of %s is no longer in your mods folder. Put it back there to have the mod again!",
   "hotwire.switch.not_installed": "%s isn't installed",
   "hotwire.refusal.old": "%s requires %s %s, but you have %s!",
   "hotwire.names.nothing": "nothing",

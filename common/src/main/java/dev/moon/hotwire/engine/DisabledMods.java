@@ -53,6 +53,8 @@ public final class DisabledMods {
             Thread.ofPlatform().name("hotwire-renames").daemon().factory());
     private volatile CompletableFuture<Void> renames = CompletableFuture.completedFuture(null);
 
+    private volatile List<String> restored = List.of();
+
     private boolean closing;
 
     private final List<PendingChange.OffAtStart> offAtStart;
@@ -152,6 +154,7 @@ public final class DisabledMods {
 
     public void restore(List<String> order) {
         this.awaitRenames();
+        this.restored = order.stream().filter(this.installed::isDisabled).toList();
         for (String id : order) {
             Path disabledJar = this.installed.isDisabled(id) ? this.installed.findFolderJarOf(id) : null;
             if (disabledJar == null) {
@@ -177,73 +180,83 @@ public final class DisabledMods {
                             disabledJar.getFileName(), e.getMessage());
                     continue;
                 }
+                String name = this.installed.nameOf(id);
+                if (DisabledJars.findNow(disabledJar) == null) {
+                    this.say.accept(Lang.get("hotwire.switch.jar_gone", name), true);
+                    continue;
+                }
                 LOGGER.warn("[Hotwire] {} could not be restored for the on", id, e);
-                this.say.accept(Lang.get("hotwire.switch.brought_back_failed", this.installed.nameOf(id),
-                        e.getMessage()), true);
+                this.say.accept(Lang.get("hotwire.switch.brought_back_failed", name, e.getMessage()), true);
             }
         }
     }
 
+    public void undoRestore(List<String> stillOff) {
+        List<String> back = this.restored.stream().filter(stillOff::contains).toList();
+        this.restored = List.of();
+        this.renameSoon(back);
+    }
+
     public CompletableFuture<ModAdder.Result> enableByAdd(String id) {
-        this.awaitRenames();
         CompletableFuture<ModAdder.Result> ended = new CompletableFuture<>();
-        ModAdder.Result waiting = this.findOnAtNextStart(id);
-        if (waiting != null) {
-            ended.complete(waiting);
-            return ended;
-        }
-        Path disabledJar = this.installed.findJarOf(id);
-        if (disabledJar == null) {
-            ended.complete(new ModAdder.Result.Refused(Lang.get("hotwire.switch.not_installed", id)));
-            return ended;
-        }
-        Path jar;
-        try {
-            jar = DisabledJars.rename(disabledJar);
-        } catch (IOException e) {
-            LOGGER.warn("[Hotwire] {} could not get its name back for its add", disabledJar.getFileName(), e);
-            this.say.accept(Lang.get("hotwire.switch.failed_on", this.installed.nameOf(id), e.getMessage()), true);
-            ended.complete(new ModAdder.Result.Refused(String.valueOf(e.getMessage())));
-            return ended;
-        }
-        this.adder.add(jar, result -> {
-            if (result instanceof ModAdder.Result.Added) {
-                this.installed.onRestored(id, jar);
-                this.dropOffAtClose(jar);
-            } else {
-                this.renameBackOrAtClose(id, jar, result);
+        NamedOn named = this.nameOn(id);
+        if (named.answer() != null) {
+            if (named.answer() instanceof ModAdder.Result.Refused refused) {
+                this.say.accept(refused.reason(), true);
             }
+            ended.complete(named.answer());
+            return ended;
+        }
+        this.adder.add(named.jar(), result -> {
+            this.endAdd(id, named.jar(), result);
             ended.complete(result);
         });
         return ended;
     }
 
-    public ModAdder.Result enableNow(String id, Function<Path, ModAdder.Result> add) {
+    private record NamedOn(Path jar, ModAdder.@Nullable Result answer) {
+    }
+
+    private NamedOn nameOn(String id) {
         this.awaitRenames();
         ModAdder.Result waiting = this.findOnAtNextStart(id);
-        if (waiting != null) {
-            return waiting;
+        Path jar = this.installed.findJarOf(id);
+        if (waiting != null || jar == null) {
+            return new NamedOn(this.modsFolder, waiting != null ? waiting
+                    : new ModAdder.Result.Refused(Lang.get("hotwire.switch.not_installed", id)));
         }
-        Path disabledJar = this.installed.findJarOf(id);
-        if (disabledJar == null) {
-            return new ModAdder.Result.Refused(Lang.get("hotwire.switch.not_installed", id));
+        String name = this.installed.nameOf(id);
+
+        if (DisabledJars.findNow(jar) == null) {
+            this.installed.onDeleted(id);
+            LOGGER.info("[Hotwire] {} is forgotten: {} is no longer in the mods folder", id, jar.getFileName());
+            return new NamedOn(jar, new ModAdder.Result.Refused(Lang.get("hotwire.switch.jar_gone", name)));
         }
-        Path jar;
         try {
-            jar = DisabledJars.rename(disabledJar);
+            return new NamedOn(DisabledJars.rename(jar), null);
         } catch (IOException e) {
-            LOGGER.warn("[Hotwire] {} could not get its name back for its add", disabledJar.getFileName(), e);
-            return new ModAdder.Result.Refused(Lang.get("hotwire.switch.failed_on", this.installed.nameOf(id),
-                    e.getMessage()));
+            LOGGER.warn("[Hotwire] {} could not get its name back for its add", jar.getFileName(), e);
+            return new NamedOn(jar, new ModAdder.Result.Refused(Lang.get("hotwire.switch.failed_on", name,
+                    e.getMessage())));
         }
-        ModAdder.Result result = add.apply(jar);
+    }
+
+    private void endAdd(String id, Path jar, ModAdder.Result result) {
         if (result instanceof ModAdder.Result.Added) {
             this.installed.onRestored(id, jar);
             this.dropOffAtClose(jar);
-            LOGGER.info("[Hotwire] {} is back from its kept-off jar, added with the world closed", id);
         } else {
             this.renameBackOrAtClose(id, jar, result);
         }
+    }
+
+    public ModAdder.Result enableNow(String id, Function<Path, ModAdder.Result> add) {
+        NamedOn named = this.nameOn(id);
+        if (named.answer() != null) {
+            return named.answer();
+        }
+        ModAdder.Result result = add.apply(named.jar());
+        this.endAdd(id, named.jar(), result);
         return result;
     }
 
@@ -267,6 +280,10 @@ public final class DisabledMods {
             return jar != null && this.installed.isTopLevel(id) && !this.installed.isDisabled(id)
                     && !OwnedFiles.isOwned(id) && mods.equals(jar.toAbsolutePath().normalize().getParent());
         }).toList();
+        this.renameSoon(ids);
+    }
+
+    private void renameSoon(List<String> ids) {
         if (ids.isEmpty()) {
             return;
         }
@@ -284,7 +301,8 @@ public final class DisabledMods {
         StringBuilder failed = new StringBuilder();
         for (String id : ids) {
             Path jar = this.installed.findFolderJarOf(id);
-            if (jar == null || this.installed.isDisabled(id)) {
+
+            if (jar == null || this.installed.isDisabled(id) || DisabledJars.findNow(jar) == null) {
                 continue;
             }
             try {

@@ -5,7 +5,6 @@ import dev.moon.hotwire.update.JarSwapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -82,14 +81,19 @@ public final class LastingMods {
             for (String name : seen) {
                 Path to = this.lasting.resolve(name);
                 if (!this.known.contains(name) && !Files.exists(to)) {
-                    Path part = to.resolveSibling(name + ".part");
-                    Files.copy(this.running.resolve(name), part, StandardCopyOption.REPLACE_EXISTING);
-                    AtomicFiles.moveInto(part, to);
+                    Path other = DisabledJars.findNow(to);
+                    if (other != null && !seen.contains(String.valueOf(other.getFileName()))) {
+                        AtomicFiles.rename(other, to);
+                    }
+                    Path from = this.running.resolve(name);
+                    if (!Files.exists(to) || Files.mismatch(from, to) >= 0) {
+                        AtomicFiles.copy(from, to);
+                    }
                     LOGGER.info("[Hotwire] {} is in {} too", name, this.lasting.getFileName());
                 }
             }
             for (String name : this.known) {
-                if (!seen.contains(name) && Files.deleteIfExists(this.lasting.resolve(name))) {
+                if (!seen.contains(name) && AtomicFiles.deleteIfExists(this.lasting.resolve(name))) {
                     LOGGER.info("[Hotwire] {} left {} too", name, this.lasting.getFileName());
                 }
             }

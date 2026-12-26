@@ -633,6 +633,7 @@
   "hotwire.on.crashed": "%s 在本次会话中因崩溃而被关闭。它的一部分可能仍卡在那次崩溃留下的状态，所以在你重启游戏之前它可能会再次崩溃。",
   "hotwire.on.crashed.ask": "仍然开启？",
   "hotwire.refusal.missing": "%s 需要 %s，但它没有安装！",
+  "hotwire.switch.jar_gone": "%s 的 jar 已经不在你的 mods 文件夹里了。放回去就能重新拥有这个模组！",
   "hotwire.switch.not_installed": "%s 没有安装",
   "hotwire.refusal.old": "%s 需要 %s %s，但你的是 %s！",
   "hotwire.names.nothing": "无",
