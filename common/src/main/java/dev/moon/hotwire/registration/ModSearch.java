@@ -109,7 +109,7 @@ final class ModSearch {
             @Nullable Object key, boolean direct) {
     }
 
-    private record Place(Object in, @Nullable String statics, Consumer<ModSearch> take) {
+    private record Place(Object in, @Nullable String statics, @Nullable Class<?> of, Consumer<ModSearch> take) {
     }
 
     private boolean isPlain(Object container, Row row, int size) {
@@ -164,10 +164,12 @@ final class ModSearch {
             for (Place place : Iterables.concat(found.places, found.fixedPlaces)) {
                 HoldBudgetException.throwIfOver();
                 this.statics = place.statics();
+                this.staticsOf = place.of();
                 place.take().accept(this);
                 this.readWaiting();
             }
             this.statics = null;
+            this.staticsOf = null;
             given.forEach(this::readHolder);
         });
     }
@@ -176,7 +178,7 @@ final class ModSearch {
         if (this.taking) {
             take.accept(this);
         } else {
-            this.places.add(new Place(in, this.statics, take));
+            this.places.add(new Place(in, this.statics, this.staticsOf, take));
         }
     }
 
@@ -184,7 +186,7 @@ final class ModSearch {
         if (this.taking) {
             take.accept(this);
         } else {
-            this.fixedPlaces.add(new Place(in, this.statics, take));
+            this.fixedPlaces.add(new Place(in, this.statics, this.staticsOf, take));
         }
     }
 
@@ -561,10 +563,43 @@ final class ModSearch {
         } else if (!this.isOwnPlain(mod, item)) {
             if (!this.taking) {
                 this.note(met);
-            } else if (inList) {
+                return;
+            }
+            if (inList) {
                 ElementTakes.takeOrUnwrapInList((List<Object>) items, item, mod, this.getRemovalsOf(mod));
             } else {
                 ElementTakes.takeFromCollection(items, item, this.getRemovalsOf(mod));
+            }
+            if (this.staticsOf != null && !GameNames.isGame(this.staticsOf.getName())) {
+                this.takeTextsBeside(this.staticsOf, items, item, this.getRemovalsOf(mod));
+            }
+        }
+    }
+
+    private void takeTextsBeside(Class<?> owner, Collection<Object> items, Object item, List<Removal> out) {
+        for (String text : FiledTogether.findTexts(item)) {
+            List<Object> beside = FiledTogether.findBeside(owner, items, text, null);
+            if (!beside.isEmpty() && FiledTogether.isInNone(items, text)) {
+                this.takeBeside(beside, text, null, out);
+            }
+        }
+    }
+
+    @SuppressWarnings({"unchecked", "ReferenceEquality"})
+    private void takeBeside(List<Object> beside, Object name, @Nullable Object filed, List<Removal> out) {
+        for (Object held : beside) {
+            if (held instanceof Map<?, ?> others) {
+                Wrappers.copyEntries((Map<Object, Object>) others).stream().filter(entry -> entry.getValue() == filed)
+                        .forEach(entry -> ElementTakes.takeFromMap((Map<Object, Object>) others, entry.getKey(), filed,
+                                out));
+                continue;
+            }
+            Collection<Object> items = (Collection<Object>) held;
+            ElementTakes.takeFromCollection(items, name, out);
+            if (filed != null && items instanceof List<?>) {
+                ElementTakes.takeFromList((List<Object>) items, filed, out);
+            } else if (filed != null) {
+                ElementTakes.takeFromCollection(items, filed, out);
             }
         }
     }
@@ -629,8 +664,16 @@ final class ModSearch {
             Object wrapped = value == null ? null : ElementTakes.findWrappedValue(value, mod);
             if (value != null && wrapped != null && key != null && !this.owners.isOut(key)) {
                 ElementTakes.replaceInMap(entries, key, value, wrapped, this.getRemovalsOf(mod));
-            } else {
-                ElementTakes.takeFromMap(entries, key, value, this.getRemovalsOf(mod));
+                return;
+            }
+
+            boolean named = key instanceof String && this.staticsOf != null;
+            Object filed = named ? FiledTogether.findFiled(entries, value) : null;
+            List<Object> beside = named ? FiledTogether.findBeside(Objects.requireNonNull(this.staticsOf), entries,
+                    (String) Objects.requireNonNull(key), filed) : List.of();
+            ElementTakes.takeFromMap(entries, key, value, this.getRemovalsOf(mod));
+            if (!beside.isEmpty() && !entries.containsKey(key)) {
+                this.takeBeside(beside, Objects.requireNonNull(key), filed, this.getRemovalsOf(mod));
             }
         } else if (value != null && row != null) {
             if (row.kind != Kind.OBJECT) {

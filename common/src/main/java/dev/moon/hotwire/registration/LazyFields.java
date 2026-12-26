@@ -173,7 +173,7 @@ final class LazyFields {
         return (!isStatic && load.var == 0) || load.var >= parameters;
     }
 
-    private static @Nullable ClassNode read(Class<?> type) {
+    static @Nullable ClassNode read(Class<?> type) {
         ClassLoader loader = type.getClassLoader();
         if (loader == null) {
             return null;
