@@ -196,6 +196,7 @@ public final class SwitchRunner {
         return List.of(
 
                 step(LoaderModList::hide),
+                step(ids -> this.units.dropFromModMenu()),
                 step(this.units::takeOutPlugins),
                 step(ids -> {
                     if (this.chain != null) {

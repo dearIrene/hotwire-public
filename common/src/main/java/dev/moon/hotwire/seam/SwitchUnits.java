@@ -60,6 +60,8 @@ public interface SwitchUnits {
 
     void takeOutHuds(Collection<String> mods);
 
+    void dropFromModMenu();
+
     void takeOutNetworkHandlers(Collection<String> mods);
 
     void takeOutRendererProviders(Collection<String> mods);

@@ -11,7 +11,6 @@ import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,11 +34,11 @@ public final class HostLists {
     private static final Logger LOGGER = LoggerFactory.getLogger(HostLists.class);
     private static final String MENU = "com.terraformersmc.modmenu.ModMenu";
     private static final String MENU_MOD = "com.terraformersmc.modmenu.util.mod.fabric.FabricMod";
+    private static final String MENU_STAND_IN = "com.terraformersmc.modmenu.util.mod.fabric.FabricDummyParentMod";
     private static final String MENU_API = "com.terraformersmc.modmenu.api.ModMenuApi";
     private static final String MENU_NO_SCREEN = "com.terraformersmc.modmenu.util.NullScreenFactory";
     private static final String MENU_ENTRY = "com.terraformersmc.modmenu.util.mod.Mod";
     private static final String MENU_SCREEN = "com.terraformersmc.modmenu.gui.ModsScreen";
-    private static final String MULTIMAP = "com.google.common.collect.Multimap";
     private static final String SODIUM = "net.caffeinemc.mods.sodium.client.config.ConfigManager";
     private static final String SODIUM_KEY = "sodium:config_api_user";
     private static final String VOICE_PLUGINS = "de.maxhenkel.voicechat.plugins.PluginManager";
@@ -72,97 +71,29 @@ public final class HostLists {
         }
         boolean menuBack = cameOn.contains("modmenu");
         game.execute(() -> {
-            ClassLoader loader = HostLists.class.getClassLoader();
-            Class<?> menu = find(loader, MENU);
-            if (menu == null) {
-                return;
-            }
-            try {
-                Map<String, Object> listed = readMap(menu, "MODS");
-                List<ModContainer> missing = (menuBack ? FabricLoader.getInstance().getAllMods().stream()
-                        : cameOn.stream().flatMap(id -> FabricLoader.getInstance().getModContainer(id).stream()))
-                        .filter(mod -> !listed.containsKey(mod.getMetadata().getId()))
-                        .sorted(Comparator.comparingInt(HostLists::countContainers)).toList();
-                missing.forEach(mod -> listInMenu(loader, mod.getMetadata().getId(), mod));
-
-                Collection<?> children = getChildren(menu, loader);
-                Map<String, Object> roots = readMap(menu, "ROOT_MODS");
-                for (String id : cameOn) {
-                    Object mod = listed.get(id);
-                    if (mod != null && !roots.containsKey(id) && !children.contains(mod)) {
-                        roots.put(id, mod);
-                        moveUnderParent(menu, loader, id);
-                    }
-                }
-
-                for (ModContainer mod : missing) {
-                    moveUnderParent(menu, loader, mod.getMetadata().getId());
-                }
-                List<String> due = SCREENS_DUE.stream().filter(id -> !LoaderModList.isHidden(id)).toList();
-                if (!due.isEmpty()) {
-                    refreshScreens(due);
-                }
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-                LOGGER.warn("[Hotwire] the mods added while Mod Menu was off could not be listed in it; they show"
-                        + " there after a restart", e);
+            fileInMenu(menuBack ? id -> true : cameOn::contains);
+            List<String> due = SCREENS_DUE.stream().filter(id -> !LoaderModList.isHidden(id)).toList();
+            if (!due.isEmpty()) {
+                refreshScreens(due);
             }
         });
     }
 
-    public static void dropHidden(Supplier<@Nullable Object> openScreen, Executor game) {
-        if (!FabricLoader.getInstance().isModLoaded("modmenu")) {
+    public static void dropHidden(@Nullable Object openScreen) {
+        fileInMenu(id -> false);
+        if (openScreen == null || !openScreen.getClass().getName().equals(MENU_SCREEN)) {
             return;
         }
-
-        Set<String> hidden = LoaderModList.getHidden();
-        game.execute(() -> {
-            ClassLoader loader = HostLists.class.getClassLoader();
-            Class<?> menu = find(loader, MENU);
-            if (menu == null) {
-                return;
+        try {
+            Field list = openScreen.getClass().getDeclaredField("modList");
+            list.setAccessible(true);
+            Object widget = list.get(openScreen);
+            if (widget != null) {
+                widget.getClass().getMethod("reloadFilters").invoke(widget);
             }
-            try {
-                Map<String, Object> listed = readMap(menu, "MODS");
-                Map<String, Object> roots = readMap(menu, "ROOT_MODS");
-                Collection<?> children = getChildren(menu, loader);
-                Method getId = LiveNames.findRunning(MENU_ENTRY, loader).getMethod("getId");
-                List<Object> all = new ArrayList<>(listed.values());
-                all.addAll(roots.values());
-                all.addAll(children);
-                List<Object> left = new ArrayList<>();
-                for (Object mod : all) {
-                    String id = String.valueOf(getId.invoke(mod));
-                    if (hidden.contains(id) && !FabricLoader.getInstance().isModLoaded(id)) {
-                        left.add(mod);
-                    }
-                }
-                if (!left.isEmpty()) {
-                    listed.values().removeAll(left);
-                    roots.values().removeAll(left);
-                    children.removeAll(left);
-                    menu.getMethod("clearModCountCache").invoke(null);
-                }
-                Object screen = openScreen.get();
-                if (screen != null && screen.getClass().getName().equals(MENU_SCREEN)) {
-                    Field list = screen.getClass().getDeclaredField("modList");
-                    list.setAccessible(true);
-                    Object widget = list.get(screen);
-                    if (widget != null) {
-                        widget.getClass().getMethod("reloadFilters").invoke(widget);
-                    }
-                }
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-                LOGGER.warn("[Hotwire] the mods that are off could not be taken out of Mod Menu's list", e);
-            }
-        });
-    }
-
-    private static int countContainers(ModContainer mod) {
-        int depth = 0;
-        for (ModContainer at = mod; at.getContainingMod().isPresent() && depth < 16; depth++) {
-            at = at.getContainingMod().get();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            LOGGER.warn("[Hotwire] the mods that are off could not be taken out of Mod Menu's open list", e);
         }
-        return depth;
     }
 
     public static void refreshScreens(List<String> ids) {
@@ -184,7 +115,8 @@ public final class HostLists {
                 SCREENS_DUE.remove(id);
                 Class<?> api = LiveNames.findRunning(MENU_API, game);
 
-                if (!addScreens(menu, api, findNoScreen(game), id, makeEntrypoints("modmenu", id, api))) {
+                if (!addScreens(menu, api, findOrNull(game, MENU_NO_SCREEN), id,
+                        makeEntrypoints("modmenu", id, api))) {
                     readMap(menu, "configScreenFactories").remove(id);
                 }
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -196,9 +128,7 @@ public final class HostLists {
 
     public static void join(List<String> ids) {
         ClassLoader game = HostLists.class.getClassLoader();
-        for (String id : ids.reversed()) {
-            FabricLoader.getInstance().getModContainer(id).ifPresent(container -> listInMenu(game, id, container));
-        }
+        fileInMenu(ids::contains);
         ids.forEach(id -> addSodiumPages(game, id));
         ids.forEach(id -> addLibJfConfigs(game, id));
         ids.forEach(id -> addVoicePlugins(game, id));
@@ -413,75 +343,36 @@ public final class HostLists {
         }
     }
 
-    private static void listInMenu(ClassLoader game, String id, ModContainer container) {
+    private static void fileInMenu(Predicate<String> joins) {
+        ClassLoader game = HostLists.class.getClassLoader();
         Class<?> menu = find(game, MENU);
         if (menu == null) {
             return;
         }
+        List<String> joined;
         try {
-            Map<String, Object> mods = readMap(menu, "MODS");
-            if (mods.containsKey(id)) {
-                return;
-            }
-            Object mod = LiveNames.findRunning(MENU_MOD, game).getConstructor(ModContainer.class, Set.class)
-                    .newInstance(container, Set.of());
-            mods.put(id, mod);
-            Object parentId = mod.getClass().getMethod("getParent").invoke(mod);
-            String declared = String.valueOf(parentId);
-            Object parent = parentId == null || id.equals(parentId) ? null : findParent(mods, declared,
-                    LiveNames.findCopiesOf(declared), FabricLoader.getInstance()::isModLoaded);
-            if (parent == null) {
-                readMap(menu, "ROOT_MODS").put(id, mod);
-            } else {
-                LiveNames.findRunning(MULTIMAP, game).getMethod("put", Object.class, Object.class)
-                        .invoke(read(menu, "PARENT_MAP"), parent, mod);
-            }
-            Class<?> api = LiveNames.findRunning(MENU_API, game);
-            boolean screen = addScreens(menu, api, findNoScreen(game), id, makeEntrypoints("modmenu", id, api));
-            menu.getMethod("clearModCountCache").invoke(null);
-            LOGGER.info("[Hotwire] {} is listed in Mod Menu{}", id, screen ? ", with its config screen" : "");
+            joined = MenuMods.file(new MenuMods.Types(menu, LiveNames.findRunning(MENU_ENTRY, game),
+                    LiveNames.findRunning(MENU_MOD, game), findOrNull(game, MENU_STAND_IN)),
+                    FabricLoader.getInstance().getAllMods(), joins, LiveNames::findCopiesOf);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            LOGGER.info("[Hotwire] {} could not be listed in Mod Menu; it shows there after a restart", id, e);
-        }
-    }
-
-    private static Collection<?> getChildren(Class<?> menu, ClassLoader game) throws ReflectiveOperationException {
-        return (Collection<?>) LiveNames.findRunning(MULTIMAP, game).getMethod("values")
-                .invoke(read(menu, "PARENT_MAP"));
-    }
-
-    private static void moveUnderParent(Class<?> menu, ClassLoader game, String id)
-            throws ReflectiveOperationException {
-        Map<String, Object> roots = readMap(menu, "ROOT_MODS");
-        Object mod = roots.get(id);
-        Object parentId = mod == null ? null : mod.getClass().getMethod("getParent").invoke(mod);
-        if (mod == null || parentId == null || id.equals(parentId)) {
+            LOGGER.warn("[Hotwire] Mod Menu's list could not follow the change; it is right after a restart", e);
             return;
         }
-        String declared = String.valueOf(parentId);
-        Object parent = findParent(readMap(menu, "MODS"), declared, LiveNames.findCopiesOf(declared),
-                FabricLoader.getInstance()::isModLoaded);
-        if (parent != null) {
-            roots.remove(id);
-            LiveNames.findRunning(MULTIMAP, game).getMethod("put", Object.class, Object.class)
-                    .invoke(read(menu, "PARENT_MAP"), parent, mod);
-        }
-    }
-
-    static @Nullable Object findParent(Map<String, Object> mods, String declared, List<String> copies,
-            Predicate<String> isLoaded) {
-        for (String copy : copies) {
-            Object found = isLoaded.test(copy) ? mods.get(copy) : null;
-            if (found != null) {
-                return found;
+        for (String id : joined) {
+            try {
+                Class<?> api = LiveNames.findRunning(MENU_API, game);
+                boolean screen = addScreens(menu, api, findOrNull(game, MENU_NO_SCREEN), id,
+                        makeEntrypoints("modmenu", id, api));
+                LOGGER.info("[Hotwire] {} is listed in Mod Menu{}", id, screen ? ", with its config screen" : "");
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                LOGGER.info("[Hotwire] {}'s config screen is not in Mod Menu; it shows there after a restart", id, e);
             }
         }
-        return mods.get(declared);
     }
 
-    private static @Nullable Class<?> findNoScreen(ClassLoader game) {
+    private static @Nullable Class<?> findOrNull(ClassLoader game, String name) {
         try {
-            return LiveNames.findRunning(MENU_NO_SCREEN, game);
+            return LiveNames.findRunning(name, game);
         } catch (ClassNotFoundException | LinkageError e) {
             return null;
         }

@@ -5,7 +5,6 @@ import dev.moon.hotwire.add.HostLists;
 import dev.moon.hotwire.add.StartFaults;
 import dev.moon.hotwire.engine.LifecycleListeners;
 import dev.moon.hotwire.fabric.GameParts;
-import dev.moon.hotwire.fabric.ModViews;
 import dev.moon.hotwire.fabric.SoundRestart;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
 import dev.moon.hotwire.fabric.version.CommandTrees;
@@ -524,13 +523,16 @@ public final class ModLifecycle {
 
             @Override
             public void finishSwitch(SwitchPlan plan, boolean done, Predicate<String> isOn) {
-                if (done && plan.direction() == SwitchPlan.Direction.ON) {
+                boolean on = plan.direction() == SwitchPlan.Direction.ON;
+                if (done && on) {
                     LifecycleListeners.markOn(plan.order());
+                }
+
+                if (done == on) {
                     HostLists.listMissing(plan.order(), Minecraft.getInstance());
                 }
-                if (done && plan.direction() == SwitchPlan.Direction.OFF) {
+                if (done && !on) {
                     LifecycleListeners.finishOff(plan.order().stream().filter(id -> !isOn.test(id)).toList());
-                    HostLists.dropHidden(ModViews::openScreen, Minecraft.getInstance());
                 }
                 LifecycleListeners.end(isOn);
             }

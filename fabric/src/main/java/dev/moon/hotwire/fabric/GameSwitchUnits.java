@@ -1,5 +1,6 @@
 package dev.moon.hotwire.fabric;
 
+import dev.moon.hotwire.add.HostLists;
 import dev.moon.hotwire.config.Flags;
 import dev.moon.hotwire.fabric.rebuild.LivePluginShapes;
 import dev.moon.hotwire.fabric.registration.ContentRemovals;
@@ -144,6 +145,11 @@ final class GameSwitchUnits implements SwitchUnits {
     @Override
     public void chooseCursorAgainFor(Set<String> patched) {
         WindowCursor.chooseAgainFor(patched);
+    }
+
+    @Override
+    public void dropFromModMenu() {
+        GameHold.onGameBeforeFrameAndWait(() -> HostLists.dropHidden(ModViews.openScreen()), "Mod Menu's list");
     }
 
     @Override
