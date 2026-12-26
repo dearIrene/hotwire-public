@@ -133,15 +133,16 @@ public final class ProfileMenu {
 
     private void onNamed() {
         String name = this.naming.getText().strip();
-        if (name.isEmpty()) {
+        if (ProfileStore.clean(name).isEmpty()) {
             return;
         }
         this.stopNaming();
         try {
             Set<String> on = new LinkedHashSet<>();
             this.screen.getRelevantIds().stream().filter(this.screen::isOn).forEach(on::add);
-            this.profiles.save(name, on);
-            this.screen.showMessage(Lang.get("hotwire.setup.saved", name, on.size()), false);
+            boolean saved = this.profiles.save(name, on);
+            this.screen.showMessage(saved ? Lang.get("hotwire.setup.saved", name, on.size())
+                    : Lang.get("hotwire.setup.name_taken", ProfileStore.clean(name)), !saved);
         } catch (IOException e) {
             this.screen.showMessage(Lang.get("hotwire.setup.save_failed", name, e.getMessage()), true);
         }

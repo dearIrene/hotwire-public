@@ -1043,8 +1043,7 @@ public class EngineApi implements HotwireApi {
             }
             Set<String> on = new LinkedHashSet<>();
             engine.findProfileMods().stream().filter(engine::isOn).forEach(on::add);
-            store.save(name, on);
-            return "";
+            return store.save(name, on) ? "" : Lang.get("hotwire.setup.name_taken", ProfileStore.clean(name));
         });
     }
 

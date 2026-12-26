@@ -98,17 +98,18 @@ public final class ProfileStore {
         return Collections.unmodifiableSet(new LinkedHashSet<>(this.profiles.getOrDefault(name, Set.of())));
     }
 
-    public synchronized void save(String name, Set<String> modsOn) throws IOException {
+    public synchronized boolean save(String name, Set<String> modsOn) throws IOException {
         this.load();
         String cleaned = clean(name);
-        if (cleaned.isEmpty()) {
-            return;
+        if (cleaned.isEmpty() || (this.profiles.containsKey(cleaned) && !cleaned.equals(name.strip()))) {
+            return false;
         }
         this.profiles.put(cleaned, new LinkedHashSet<>(modsOn));
         String was = this.current;
         this.current = cleaned;
         this.write();
         this.looks.onSwitch(was, cleaned);
+        return true;
     }
 
     public synchronized @Nullable String getCurrent() {
@@ -273,7 +274,7 @@ public final class ProfileStore {
     }
 
     public static String clean(String name) {
-        return name.replace('=', '-').replaceFirst("^[#@\\s]+", "").strip();
+        return name.replaceAll("\\R", " ").replace('=', '-').replaceFirst("^[#@\\s]+", "").strip();
     }
 
     private void parse(String line) {
