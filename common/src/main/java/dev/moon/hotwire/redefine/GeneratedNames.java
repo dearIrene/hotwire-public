@@ -220,10 +220,12 @@ final class GeneratedNames {
     }
 
     private static void addMissing(List<Member> into, Collection<Member> more) {
-        Set<String> had = new HashSet<>();
-        into.forEach(member -> had.add(member.key()));
+        Map<String, List<Member>> had = new HashMap<>();
+        into.forEach(member -> had.computeIfAbsent(member.key(), key -> new ArrayList<>()).add(member));
         for (Member member : more) {
-            if (had.add(member.key())) {
+            List<Member> alike = had.computeIfAbsent(member.key(), key -> new ArrayList<>());
+            if (alike.stream().noneMatch(member::isSameMixin)) {
+                alike.add(member);
                 into.add(member);
             }
         }
