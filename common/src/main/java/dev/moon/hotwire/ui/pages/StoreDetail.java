@@ -69,9 +69,13 @@ public final class StoreDetail {
     private String openedVersion = "";
     private ModrinthClient.@Nullable Hit hit;
 
-    private volatile ModrinthClient.@Nullable Project project;
-    private volatile @Nullable List<ModrinthClient.Version> found;
-    private volatile @Nullable String failure;
+    private static final class Answers {
+        private volatile ModrinthClient.@Nullable Project project;
+        private volatile @Nullable List<ModrinthClient.Version> found;
+        private volatile @Nullable String failure;
+    }
+
+    private volatile Answers answers = new Answers();
     private volatile boolean arrived;
     private String state = "";
 
@@ -101,9 +105,8 @@ public final class StoreDetail {
 
     void open(ModrinthClient.Hit hit) {
         this.hit = hit;
-        this.project = null;
-        this.found = null;
-        this.failure = null;
+        Answers asked = new Answers();
+        this.answers = asked;
         this.state = "";
         this.openedVersion = "";
         this.title.set(hit.title());
@@ -122,11 +125,11 @@ public final class StoreDetail {
         if (popped) {
             this.over.setVisible(true);
         }
-        this.model.findProject(hit, page -> this.take(() -> this.project = page), why -> this.take(
-                () -> this.failure = why));
-        this.model.findVersions(hit, versions -> this.take(() -> this.found = versions.size() > MOST_VERSIONS
+        this.model.findProject(hit, page -> this.take(() -> asked.project = page), why -> this.take(
+                () -> asked.failure = why));
+        this.model.findVersions(hit, versions -> this.take(() -> asked.found = versions.size() > MOST_VERSIONS
                 ? List.copyOf(versions.subList(0, MOST_VERSIONS)) : versions), why -> this.take(
-                        () -> this.failure = why));
+                        () -> asked.failure = why));
     }
 
     public boolean isOpen() {
@@ -255,7 +258,8 @@ public final class StoreDetail {
         if (shown == null) {
             return;
         }
-        ModrinthClient.Project page = this.project;
+        Answers now = this.answers;
+        ModrinthClient.Project page = now.project;
         String license = page == null ? "" : page.license();
         this.license.set(license.isEmpty() ? "" : Lang.get("hotwire.store.license", license))
                 .show(!license.isEmpty());
@@ -263,8 +267,8 @@ public final class StoreDetail {
                 + Lang.get("hotwire.store.downloads"));
         this.link.set(page == null ? "" : page.sourceUrl()).show(page != null && !page.sourceUrl().isEmpty());
         this.words.set(page == null ? shown.description() : page.body());
-        List<ModrinthClient.Version> known = this.found;
-        String why = this.failure;
+        List<ModrinthClient.Version> known = now.found;
+        String why = now.failure;
         this.versions.clear();
         if (known == null) {
             this.versions.with(Kit.text(why == null ? Lang.get("hotwire.store.loading")
