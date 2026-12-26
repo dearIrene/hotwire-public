@@ -63,7 +63,7 @@ public final class WorldContentRecord {
         }
         List<Entry> out = new ArrayList<>();
         try {
-            for (String line : AtomicFiles.readAllLines(file)) {
+            for (String line : AtomicFiles.readString(file).lines().toList()) {
                 String[] parts = line.split("\t", -1);
                 if (parts.length == 4 && !parts[0].isBlank()) {
                     try {

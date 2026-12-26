@@ -265,7 +265,7 @@ public final class ProfileStore {
             return;
         }
         try {
-            AtomicFiles.readAllLines(this.file).forEach(this::parse);
+            AtomicFiles.readString(this.file).lines().forEach(this::parse);
         } catch (IOException e) {
             LOGGER.warn("[Hotwire] {} could not be read", this.file, e);
             this.unread = true;

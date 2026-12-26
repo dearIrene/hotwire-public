@@ -1,11 +1,10 @@
 package dev.moon.hotwire.config;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
@@ -16,6 +15,8 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class AtomicFiles {
     private static final Logger LOGGER = LoggerFactory.getLogger(AtomicFiles.class);
@@ -56,6 +57,7 @@ public final class AtomicFiles {
     }
 
     private static final int MOVE_TRIES = 7;
+    private static final int DENIED_TRIES = 3;
     private static final long MOVE_WAIT_MILLIS = 25;
 
     public static void moveInto(Path whole, Path file) throws IOException {
@@ -79,8 +81,18 @@ public final class AtomicFiles {
         return retried(file, () -> Files.readAllLines(file, StandardCharsets.UTF_8));
     }
 
-    static String readString(Path file) throws IOException {
-        return retried(file, () -> Files.readString(file));
+    public static String readString(Path file) throws IOException {
+        int[] tries = {0};
+        return retried(file, () -> {
+            try {
+                return Files.readString(file);
+            } catch (AccessDeniedException e) {
+                if (++tries[0] == DENIED_TRIES) {
+                    throw new IOException(e);
+                }
+                throw e;
+            }
+        });
     }
 
     public static void append(Path file, String text) throws IOException {
