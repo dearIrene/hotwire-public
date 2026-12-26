@@ -77,15 +77,25 @@ final class AskedIds extends MethodVisitor {
             }
 
             this.forget();
+        } else if (LoadedChecks.isYesOrNo(name, desc)) {
+            String id = this.findLast();
+            if (id != null && LoadedChecks.MOD_ID.matcher(id).matches()) {
+                this.found.add(id);
+                this.forget();
+            }
         }
         this.pass(null, false);
+    }
+
+    private @Nullable String findLast() {
+        return this.constants[(this.at + this.constants.length - 1) % this.constants.length];
     }
 
     private boolean isListAsk(String name, String desc) {
         if (!(name.equals("containsKey") || name.equals("contains")) || !desc.equals("(Ljava/lang/Object;)Z")) {
             return false;
         }
-        String id = this.constants[(this.at + this.constants.length - 1) % this.constants.length];
+        String id = this.findLast();
         return id != null && this.staticBefore && LoadedChecks.MOD_ID.matcher(id).matches();
     }
 

@@ -219,7 +219,7 @@ final class LoadedCheckAnswers {
     private record PoolNames(Class<?> type, int bits) {
         static PoolNames read(Class<?> type, ConstantPools pools) {
             int[] found = new int[1];
-            pools.readMemberNames(type, name -> found[0] |= ClassBytes.findNamed(name));
+            pools.readMemberNames(type, (name, desc) -> found[0] |= ClassBytes.findNamed(name, desc));
             return new PoolNames(type, found[0]);
         }
 
@@ -319,6 +319,7 @@ final class LoadedCheckAnswers {
                 if (kind == null || this.poolFactsOf != facts) {
                     kind = facts.poolKind("pool names 2", "what each class's code names",
                             name -> name.startsWith("dev/moon/hotwire/registration/LoadedCheckAnswers")
+                                    || name.startsWith("dev/moon/hotwire/redefine/ClassBytes")
                                     || name.startsWith("dev/moon/hotwire/rebuild/ConstantPools"), POOL_BITS,
                             Lambdas::isPatched, this::findPoolSize);
                     this.poolFacts = kind;
@@ -403,6 +404,8 @@ final class LoadedCheckAnswers {
                     kind = facts.kind("loaded checks 2", "the loaded-mod checks of each class file",
                             ClassFacts.Source.FILE,
                             name -> name.startsWith("dev/moon/hotwire/redefine/LoadedChecks")
+                                    || name.startsWith("dev/moon/hotwire/redefine/AskedIds")
+                                    || name.startsWith("dev/moon/hotwire/redefine/ClassBytes")
                                     || name.startsWith("dev/moon/hotwire/redefine/FieldInitializers")
                                     || name.startsWith("dev/moon/hotwire/redefine/RetainedInitializers")
                                     || name.startsWith("dev/moon/hotwire/classfile/ClassNodes"), FOUND_ASKS);

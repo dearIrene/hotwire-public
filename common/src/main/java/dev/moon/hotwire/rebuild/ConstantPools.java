@@ -20,7 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReferenceArray;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -145,12 +145,12 @@ public final class ConstantPools {
         }
     }
 
-    public void readMemberNames(Class<?> type, Consumer<String> to) {
+    public void readMemberNames(Class<?> type, BiConsumer<String, String> to) {
         MethodHandle indexAt = this.nameIndexAt;
         MethodHandle infoAt = this.nameAt;
         if (indexAt == null || infoAt == null) {
             for (String[] member : this.getMembers(type)) {
-                to.accept(member[1]);
+                to.accept(member[1], member[2]);
             }
             return;
         }
@@ -163,7 +163,8 @@ public final class ConstantPools {
                         int named = (int) indexAt.invokeExact(pool, oop, at);
                         if (named > 0 && named < size && !read[named]) {
                             read[named] = true;
-                            to.accept(((String[]) infoAt.invokeExact(pool, oop, named))[0]);
+                            String[] member = (String[]) infoAt.invokeExact(pool, oop, named);
+                            to.accept(member[0], member[1]);
                         }
                     }
                 }

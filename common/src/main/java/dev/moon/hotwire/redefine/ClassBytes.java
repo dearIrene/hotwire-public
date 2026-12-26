@@ -3,6 +3,7 @@ package dev.moon.hotwire.redefine;
 import dev.moon.hotwire.classfile.PoolStarts;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 
 public final class ClassBytes {
     private static final ThreadLocal<int[]> STEPS = new ThreadLocal<>();
@@ -18,6 +19,12 @@ public final class ClassBytes {
 
     private static final int LENGTHS = findLengths();
 
+    static final String YES_OR_NO = "(Ljava/lang/String;)Z";
+    private static final List<String> TEXTS_OWN = List.of("startsWith", "endsWith", "equalsIgnoreCase", "matches");
+    private static final byte[][] OF_TEXT = TEXTS_OWN.stream().map(name -> name.getBytes(StandardCharsets.UTF_8))
+            .toArray(byte[][]::new);
+    private static final byte[] YES_OR_NO_BYTES = YES_OR_NO.getBytes(StandardCharsets.UTF_8);
+
     private ClassBytes() {
     }
 
@@ -29,13 +36,20 @@ public final class ClassBytes {
         return lengths;
     }
 
-    public static int findNamed(String name) {
+    public static int findNamed(String name, String desc) {
+        if (desc.equals(YES_OR_NO)) {
+            return isOfText(name) ? 0 : ASKS;
+        }
         for (int at = 0; at < NAMED.length; at++) {
             if (NAMED[at].equals(name)) {
                 return BITS[at];
             }
         }
         return 0;
+    }
+
+    static boolean isOfText(String name) {
+        return TEXTS_OWN.contains(name);
     }
 
     static int findNamed(byte[] bytes) {
@@ -48,7 +62,9 @@ public final class ClassBytes {
                 byte tag = bytes[start];
                 if (tag >= 9 && tag <= 11) {
                     int named = starts[PoolStarts.readShort(bytes, start + 3)];
-                    bits |= findNamed(bytes, starts[PoolStarts.readShort(bytes, named + 1)]);
+                    int name = starts[PoolStarts.readShort(bytes, named + 1)];
+                    bits |= isText(bytes, starts[PoolStarts.readShort(bytes, named + 3)], YES_OR_NO_BYTES)
+                            ? findAsk(bytes, name) : findNamed(bytes, name);
                 } else if (tag == 5 || tag == 6) {
                     index++;
                 }
@@ -58,6 +74,21 @@ public final class ClassBytes {
         } catch (ArrayIndexOutOfBoundsException | IllegalArgumentException e) {
             return -1;
         }
+    }
+
+    private static int findAsk(byte[] bytes, int start) {
+        for (byte[] own : OF_TEXT) {
+            if (isText(bytes, start, own)) {
+                return 0;
+            }
+        }
+        return ASKS;
+    }
+
+    private static boolean isText(byte[] bytes, int start, byte[] text) {
+        int from = start + 3;
+        return PoolStarts.readShort(bytes, start + 1) == text.length
+                && Arrays.equals(bytes, from, from + text.length, text, 0, text.length);
     }
 
     private static int findNamed(byte[] bytes, int start) {

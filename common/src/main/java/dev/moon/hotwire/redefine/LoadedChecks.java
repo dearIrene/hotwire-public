@@ -131,7 +131,13 @@ public final class LoadedChecks {
     }
 
     private static boolean isAsk(MethodInsnNode call) {
-        return ASKS.contains(call.name) || isLookup(call) || isListAsk(call);
+        return ASKS.contains(call.name) || isLookup(call) || isListAsk(call)
+                || (isYesOrNo(call.name, call.desc) && previousReal(call) instanceof LdcInsnNode ldc
+                && ldc.cst instanceof String id && MOD_ID.matcher(id).matches());
+    }
+
+    static boolean isYesOrNo(String name, String desc) {
+        return desc.equals(ClassBytes.YES_OR_NO) && !ClassBytes.isOfText(name);
     }
 
     private static boolean isListAsk(MethodInsnNode call) {
@@ -202,6 +208,8 @@ public final class LoadedChecks {
         String askedId = null;
 
         boolean flagOnly = false;
+
+        boolean byAnyName = false;
         for (AbstractInsnNode insn : code) {
             if (insn.getOpcode() < 0) {
                 continue;
@@ -222,6 +230,7 @@ public final class LoadedChecks {
             }
             if ((sinceId >= 0 || chained) && insn instanceof MethodInsnNode call && isAsk(call)) {
                 sinceAsk = 0;
+                byAnyName = isYesOrNo(call.name, call.desc) && !ASKS.contains(call.name);
                 flagOnly = false;
                 chained = false;
                 String branched = findBranchStore(call, owner);
@@ -240,7 +249,7 @@ public final class LoadedChecks {
                 if (!answers.contains(put.name + put.desc)) {
                     answers.add(put.name + put.desc);
                 }
-                if (isConstructed(put)) {
+                if (isConstructed(put) && !byAnyName) {
                     made.add(put.name + put.desc);
                 }
 
