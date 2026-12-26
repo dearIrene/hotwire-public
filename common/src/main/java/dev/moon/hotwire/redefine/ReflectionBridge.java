@@ -57,7 +57,7 @@ public final class ReflectionBridge {
     private static final List<String> OWNERS = List.of(CLASS, METHOD, FIELD, LOOKUP);
 
     private static final Set<String> ASKS = Set.of(CLASS + ".cast", CLASS + ".isInstance",
-            CLASS + ".isAssignableFrom");
+            CLASS + ".isAssignableFrom", LOOKUP + ".findVirtual");
 
     static final Map<String, String> FOR_NAME = Map.of(
             "(Ljava/lang/String;)Ljava/lang/Class;", "(Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/Class;",

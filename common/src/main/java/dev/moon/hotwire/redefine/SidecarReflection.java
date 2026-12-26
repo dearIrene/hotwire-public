@@ -97,10 +97,29 @@ public final class SidecarReflection {
     public static MethodHandle findVirtual(MethodHandles.Lookup lookup, Class<?> type, String name, MethodType shape)
             throws NoSuchMethodException, IllegalAccessException {
         try {
-            return lookup.findVirtual(type, name, shape);
+            MethodHandle found = lookup.findVirtual(type, name, shape);
+            return isDuck(type) && declares(type, name, shape.parameterArray()) ? makeDuckHandle(type, name, shape)
+                    : found;
         } catch (NoSuchMethodException absent) {
             return findAddedHandle(lookup, type, name, shape, false, absent);
         }
+    }
+
+    private static boolean isDuck(Class<?> type) {
+        return Linker.isDucked() && type.isInterface() && Linker.getDucks().contains(INTERNAL.get(type));
+    }
+
+    private static boolean declares(Class<?> face, String name, Class<?>... params) {
+        try {
+            return !Modifier.isStatic(face.getMethod(name, params).getModifiers());
+        } catch (NoSuchMethodException absent) {
+            return false;
+        }
+    }
+
+    private static MethodHandle makeDuckHandle(Class<?> duck, String name, MethodType shape) {
+        return Linker.bootstrapDuck(MethodHandles.lookup(), name, shape.insertParameterTypes(0, Object.class),
+                INTERNAL.get(duck), name, shape.toMethodDescriptorString()).dynamicInvoker();
     }
 
     public static MethodHandle findStatic(MethodHandles.Lookup lookup, Class<?> type, String name, MethodType shape)
@@ -158,9 +177,7 @@ public final class SidecarReflection {
         Class<?> owner = method.getDeclaringClass();
         if (owner.isHidden() && Linker.standsForInstanceMethod(owner, method.getName() + MethodType.methodType(
                 method.getReturnType(), method.getParameterTypes()).descriptorString())) {
-            @Nullable Object[] all = new @Nullable Object[given.length + 1];
-            all[0] = receiver;
-            System.arraycopy(given, 0, all, 1, given.length);
+            List<@Nullable Object> all = putFirst(receiver, given);
             if (receiver != null) {
                 Class<?>[] taken = method.getParameterTypes();
                 MethodType shape = MethodType.methodType(method.getReturnType(),
@@ -170,34 +187,43 @@ public final class SidecarReflection {
                     found = Linker.findMoved(method.getName(), shape.toMethodDescriptorString(), receiver.getClass(),
                             null);
                 } catch (Throwable absent) {
-                    return method.invoke(null, all);
+                    return method.invoke(null, all.toArray());
                 }
-                try {
-                    return found.invokeWithArguments(all);
-                } catch (Throwable thrown) {
-                    throw new InvocationTargetException(thrown);
-                }
+                return run(found, all);
             }
-            return method.invoke(null, all);
+            return method.invoke(null, all.toArray());
         }
-        if (receiver == null && !Modifier.isStatic(method.getModifiers()) && TOLD.add(method)) {
+        boolean isStatic = Modifier.isStatic(method.getModifiers());
+        if (receiver == null && !isStatic && TOLD.add(method)) {
             LOGGER.info("[Hotwire] {} of {} is no static method, and was called with no object", method.getName(),
                     method.getDeclaringClass().getName());
+        }
+        if (receiver != null && !isStatic && !owner.isInstance(receiver) && isInstance(owner, receiver)) {
+            return run(makeDuckHandle(owner, method.getName(), MethodType.methodType(method.getReturnType(),
+                    method.getParameterTypes())), putFirst(receiver, given));
         }
         try {
             return method.invoke(receiver, given);
         } catch (IllegalAccessException refused) {
-            MethodHandle handle = openAsCaller(refused, lookup -> lookup.unreflect(method));
-            List<@Nullable Object> all = new ArrayList<>();
-            if (!Modifier.isStatic(method.getModifiers())) {
-                all.add(receiver);
-            }
-            all.addAll(Arrays.asList(given));
-            try {
-                return handle.invokeWithArguments(all);
-            } catch (Throwable thrown) {
-                throw new InvocationTargetException(thrown);
-            }
+            return run(openAsCaller(refused, lookup -> lookup.unreflect(method)),
+                    isStatic ? Arrays.asList(given) : putFirst(receiver, given));
+        }
+    }
+
+    private static List<@Nullable Object> putFirst(@Nullable Object receiver, @Nullable Object[] given) {
+        List<@Nullable Object> all = new ArrayList<>();
+        all.add(receiver);
+        all.addAll(Arrays.asList(given));
+        return all;
+    }
+
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private static @Nullable Object run(MethodHandle handle, List<@Nullable Object> all)
+            throws InvocationTargetException {
+        try {
+            return handle.invokeWithArguments(all);
+        } catch (Throwable thrown) {
+            throw new InvocationTargetException(thrown);
         }
     }
 
