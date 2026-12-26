@@ -632,7 +632,8 @@ final class EngineStart {
             laps.endLap("switch cache");
             forgetStartFailure(gameDir);
         } catch (JvmAccessException | RuntimeException | LinkageError e) {
-            if (lacksInstrumentLibrary(e) || Runtime.version().pre().isPresent()) {
+            if (lacksInstrumentLibrary(e) || (Runtime.version().pre().isPresent()
+                    && e instanceof JvmAccessException refused && refused.getReason() == JvmAccessException.Reason.AGENT_DID_NOT_START)) {
                 LOGGER.info("[Hotwire] Switching mods is not possible on this Java ({}): {}", Runtime.version(),
                         e.getMessage());
             } else {
