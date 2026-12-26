@@ -353,6 +353,10 @@ final class ElementOwners {
         return whole;
     }
 
+    boolean isEntryOfAnother(@Nullable Object item) {
+        return item instanceof ModContainer container && !this.modSet.contains(container.getMetadata().getId());
+    }
+
     private @Nullable String findRecordedOwner(Object value, boolean nested) {
         if (value instanceof ModContainer container) {
             String id = container.getMetadata().getId();

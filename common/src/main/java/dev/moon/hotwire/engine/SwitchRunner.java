@@ -196,7 +196,6 @@ public final class SwitchRunner {
         return List.of(
 
                 step(LoaderModList::hide),
-                step(ids -> this.units.dropFromModMenu()),
                 step(this.units::takeOutPlugins),
                 step(ids -> {
                     if (this.chain != null) {
@@ -723,6 +722,7 @@ public final class SwitchRunner {
         } catch (RuntimeException | LinkageError e) {
             this.onTakeOutThrown(ids, e);
         }
+        this.units.dropFromModMenu();
         this.units.clearParticlesOf(ids);
         if (this.units.takeRenderersChanged()) {
             this.reloads.reloadForRenderers(false);
@@ -829,6 +829,8 @@ public final class SwitchRunner {
                 result = this.switcher.turnOn(ids, order -> {
                     allBack.set(true);
                     this.back(order);
+
+                    this.units.dropFromModMenu();
                 });
             } finally {
                 this.reloads.onComingOn(List.of());

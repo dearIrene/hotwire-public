@@ -670,6 +670,9 @@ final class ModSearch {
     }
 
     private @Nullable String findOwner(Object item, Row row) {
+        if (this.owners.isEntryOfAnother(item)) {
+            return null;
+        }
         if (row.isAsked()) {
             return this.owners.findOwnerOf(item, this.inSmall);
         }
@@ -680,6 +683,9 @@ final class ModSearch {
 
     private @Nullable String findOwnerOfEntry(@Nullable Object key, @Nullable Row by, @Nullable Object value,
             @Nullable Row row) {
+        if (this.owners.isEntryOfAnother(value)) {
+            return null;
+        }
         if ((by != null && by.isAskedAsKey()) || (row != null && (row.isAsked() || row.isAskedAsKey()))) {
             return this.owners.findOwnerOfEntry(key, value, this.inSmall);
         }
