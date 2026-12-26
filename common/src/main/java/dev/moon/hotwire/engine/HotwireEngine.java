@@ -1447,6 +1447,7 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     @Override
     public void removeCopy(String id) throws IOException {
         this.rows.removeCopy(id);
+        this.checkQueue();
     }
 
     @Override

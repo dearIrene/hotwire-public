@@ -18,6 +18,7 @@ import dev.moon.hotwire.report.ActionJournal;
 import dev.moon.hotwire.report.GameReports;
 import dev.moon.hotwire.report.Report;
 import dev.moon.hotwire.switching.ModSwitcher;
+import dev.moon.hotwire.switching.PlayerMessages;
 import dev.moon.hotwire.switching.SwitchApplier;
 import dev.moon.hotwire.telemetry.Telemetry;
 import dev.moon.hotwire.ui.AddMode;
@@ -265,6 +266,11 @@ public final class AddSupport implements ModAdder.Engine {
     public void removeCopy(String id) throws IOException {
         PendingChange.Copied copy = this.copied.get(id);
         if (copy != null) {
+            List<String> needing = this.installed.findNeeding(id);
+            if (!needing.isEmpty()) {
+                throw new IOException(Lang.get("hotwire.delete.needed", copy.name(),
+                        PlayerMessages.joinNames(needing, this.installed::nameOf)));
+            }
             Path file = this.folders.mods().resolve(copy.jar());
             String made = this.copiedSha.get(id);
             if (Files.isRegularFile(file) && (made == null || FileHashes.findSha256(file).equals(made))) {
@@ -276,7 +282,7 @@ public final class AddSupport implements ModAdder.Engine {
             this.queue.dropApplied(id);
             Path from = this.copiedFrom.remove(id);
             if (from != null) {
-                this.installed.onMoved(id, from);
+                this.installed.onCopyTakenBack(id, from);
             }
         }
     }

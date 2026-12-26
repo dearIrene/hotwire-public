@@ -1237,7 +1237,7 @@
   "hotwire.start_revert.probably": "Nejspíš je důvodem jeden z nich.",
   "hotwire.start_revert.other": "Pád uvádí %s, který jsi přes Hotwire nepřidal ani neaktualizoval. Tyto jsi ale přes Hotwire minule změnil a jeden z nich může být příčinou:",
   "hotwire.start_revert.own": "Tvoje hra se nespustila poté, co se Hotwire aktualizoval. Může to být naše chyba, takže Hotwire může vrátit svou předchozí verzi.",
-  "hotwire.start_revert.along": "Tyto ho potřebují, takže půjdou taky pryč:",
+  "hotwire.start_revert.along": "Tyto fungují jen spolu s ním, takže půjdou taky pryč:",
   "hotwire.start_revert.line_added": "%1$s %3$s (přidán)",
   "hotwire.start_revert.line_updated": "%1$s %2$s na %3$s (aktualizován)",
   "hotwire.start_revert.yes": "Odebrat",

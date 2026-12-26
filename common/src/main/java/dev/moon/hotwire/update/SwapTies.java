@@ -25,10 +25,22 @@ final class SwapTies {
 
     private final Map<String, Sides> sides = new HashMap<>();
 
+    private final List<Path> rest;
+    private @Nullable List<Jar> readRest;
+
+    SwapTies(List<Path> rest) {
+        this.rest = rest;
+    }
+
     void add(UpdateQueue.Entry entry, @Nullable Path now, @Nullable Path next) {
         this.sides.put(entry.modId(), next == null ? new Sides(NONE, NONE)
                 : new Sides(now == null ? NONE : read(now, entry.modId(), entry.fromVersion()),
                         read(next, entry.modId(), entry.toVersion())));
+    }
+
+    void addBack(UpdateQueue.AppliedJar one, Path put, @Nullable Path old) {
+        this.sides.put(one.modId(), new Sides(read(put, one.modId(), one.toVersion()),
+                old == null ? NONE : read(old, one.modId(), one.fromVersion())));
     }
 
     private static Jar read(Path jar, String id, String version) {
@@ -56,13 +68,14 @@ final class SwapTies {
                 && isMet(stays.now(), goes.next(), goes.now()));
     }
 
-    private static boolean isMet(Jar jar, Jar beside, Jar instead) {
+    private boolean isMet(Jar jar, Jar beside, Jar instead) {
         for (ModManifest mod : jar.mods()) {
             for (Map.Entry<String, List<String>> needs : mod.getRelation(Relation.DEPENDS).entrySet()) {
                 String id = needs.getKey();
                 boolean asked = !beside.versionsOf(id).isEmpty() || !instead.versionsOf(id).isEmpty();
                 if (asked && !isAny(beside.versionsOf(id), needs.getValue(), true)
-                        && !isAny(jar.versionsOf(id), needs.getValue(), true)) {
+                        && !isAny(jar.versionsOf(id), needs.getValue(), true)
+                        && !this.isMetByRest(id, needs.getValue())) {
                     return false;
                 }
             }
@@ -73,6 +86,15 @@ final class SwapTies {
             }
         }
         return true;
+    }
+
+    private boolean isMetByRest(String id, List<String> ranges) {
+        List<Jar> jars = this.readRest;
+        if (jars == null) {
+            jars = this.rest.stream().map(jar -> read(jar, "", "")).toList();
+            this.readRest = jars;
+        }
+        return jars.stream().anyMatch(jar -> isAny(jar.versionsOf(id), ranges, true));
     }
 
     private static boolean isAny(List<String> versions, List<String> ranges, boolean need) {

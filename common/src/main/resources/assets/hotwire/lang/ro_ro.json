@@ -1237,7 +1237,7 @@
   "hotwire.start_revert.probably": "Probabil unul dintre ele e motivul.",
   "hotwire.start_revert.other": "Crash-ul numește %s, pe care nu l-ai adăugat sau actualizat prin Hotwire. Dar le-ai schimbat pe acestea prin Hotwire ultima dată când ai jucat, și unul dintre ele poate fi cauza:",
   "hotwire.start_revert.own": "Jocul tău nu a pornit după ce Hotwire s-a actualizat. Asta poate fi vina noastră, așa că Hotwire își poate pune înapoi versiunea anterioară.",
-  "hotwire.start_revert.along": "Acestea au nevoie de el, așa că ies și ele:",
+  "hotwire.start_revert.along": "Acestea merg doar împreună cu el, așa că ies și ele:",
   "hotwire.start_revert.line_added": "%1$s %3$s (adăugat)",
   "hotwire.start_revert.line_updated": "%1$s %2$s la %3$s (actualizat)",
   "hotwire.start_revert.yes": "Scoate-l",

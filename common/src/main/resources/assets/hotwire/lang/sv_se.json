@@ -1237,7 +1237,7 @@
   "hotwire.start_revert.probably": "En av dem är troligen orsaken.",
   "hotwire.start_revert.other": "Kraschen nämner %s, som du inte lade till eller uppdaterade via Hotwire. Men du ändrade de här via Hotwire förra gången du spelade, och en av dem kan vara orsaken:",
   "hotwire.start_revert.own": "Ditt spel startade inte efter att Hotwire uppdaterade sig själv. Det kan vara vårt fel, så Hotwire kan sätta tillbaka sin förra version.",
-  "hotwire.start_revert.along": "Dessa behöver den, så de tas också ut:",
+  "hotwire.start_revert.along": "Dessa fungerar bara ihop med den, så de tas också ut:",
   "hotwire.start_revert.line_added": "%1$s %3$s (tillagd)",
   "hotwire.start_revert.line_updated": "%1$s %2$s till %3$s (uppdaterad)",
   "hotwire.start_revert.yes": "Ta ut den",

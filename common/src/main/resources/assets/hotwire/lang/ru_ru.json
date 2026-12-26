@@ -1237,7 +1237,7 @@
   "hotwire.start_revert.probably": "Скорее всего, причина в одном из них.",
   "hotwire.start_revert.other": "Краш указывает на %s, который ты не добавлял и не обновлял через Hotwire. Но в прошлый раз ты изменил через Hotwire эти моды, и причина может быть в одном из них:",
   "hotwire.start_revert.own": "Твоя игра не запустилась после того, как Hotwire обновился. Возможно, это наша вина, поэтому Hotwire может вернуть свою прошлую версию.",
-  "hotwire.start_revert.along": "Им он нужен, поэтому они тоже будут убраны:",
+  "hotwire.start_revert.along": "Они работают только вместе с ним, поэтому тоже будут убраны:",
   "hotwire.start_revert.line_added": "%1$s %3$s (добавлен)",
   "hotwire.start_revert.line_updated": "%1$s %2$s до %3$s (обновлён)",
   "hotwire.start_revert.yes": "Убрать",

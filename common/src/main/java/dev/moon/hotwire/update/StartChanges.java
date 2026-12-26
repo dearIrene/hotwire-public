@@ -1,12 +1,11 @@
 package dev.moon.hotwire.update;
 
 import dev.moon.hotwire.jar.FileHashes;
-import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.JarWalk;
-import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jar.ZipBudget;
 import dev.moon.hotwire.ui.Lang;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -15,6 +14,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 public final class StartChanges {
@@ -68,7 +68,7 @@ public final class StartChanges {
         if (!named) {
             suspected.addAll(changed);
         }
-        return new Offer(List.copyOf(suspected), named, withNeeding(suspected, changed, mods), blamed);
+        return new Offer(List.copyOf(suspected), named, withTied(suspected, changed, mods, replaced), blamed);
     }
 
     private static boolean isAsPutIn(Path jar, String sha256) {
@@ -99,32 +99,32 @@ public final class StartChanges {
         }
     }
 
-    private static List<UpdateQueue.AppliedJar> withNeeding(List<UpdateQueue.AppliedJar> suspected,
-            List<UpdateQueue.AppliedJar> changed, Path mods) {
+    private static List<UpdateQueue.AppliedJar> withTied(List<UpdateQueue.AppliedJar> suspected,
+            List<UpdateQueue.AppliedJar> changed, Path mods, Path replaced) {
+        List<Path> rest = new ArrayList<>(listJars(mods));
+        for (UpdateQueue.AppliedJar one : changed) {
+            rest.remove(mods.resolve(one.file()));
+        }
+        SwapTies ties = new SwapTies(rest);
+        for (UpdateQueue.AppliedJar one : changed) {
+            ties.addBack(one, mods.resolve(one.file()), one.aside().isEmpty() ? null : replaced.resolve(one.aside()));
+        }
         List<UpdateQueue.AppliedJar> back = new ArrayList<>(suspected);
-        Set<String> leaving = new HashSet<>();
-
-        suspected.stream().filter(one -> one.aside().isEmpty()).forEach(one -> leaving.add(one.modId()));
         boolean grew = true;
         while (grew) {
-            grew = false;
-            for (UpdateQueue.AppliedJar one : changed) {
-                if (back.contains(one)) {
-                    continue;
-                }
-                ModManifest manifest = JarLookup.findManifest(mods.resolve(one.file()));
-                if (manifest != null && manifest.getRelation(ModManifest.Relation.DEPENDS).keySet().stream()
-                        .anyMatch(leaving::contains)) {
-                    back.add(one);
-                    if (one.aside().isEmpty()) {
-                        leaving.add(one.modId());
-                    }
-                    grew = true;
-                }
-            }
+            grew = back.addAll(changed.stream().filter(one -> !back.contains(one) && back.stream()
+                    .anyMatch(gone -> !ties.startsBeside(gone.modId(), one.modId()))).toList());
         }
 
         return changed.stream().filter(back::contains).toList();
+    }
+
+    private static List<Path> listJars(Path mods) {
+        try (Stream<Path> listed = Files.list(mods)) {
+            return listed.filter(file -> file.toString().endsWith(".jar")).toList();
+        } catch (IOException | UncheckedIOException e) {
+            return List.of();
+        }
     }
 
     public static String describe(Offer offer) {

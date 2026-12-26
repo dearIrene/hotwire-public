@@ -1,6 +1,5 @@
 package dev.moon.hotwire.engine;
 
-import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.rebuild.KnotInternals;
 import dev.moon.hotwire.report.GameLog;
 import dev.moon.hotwire.switching.PlayerMessages;
@@ -11,10 +10,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Supplier;
 import net.fabricmc.loader.impl.launch.FabricLauncherBase;
 import org.jspecify.annotations.Nullable;
@@ -46,7 +42,7 @@ final class ModDeletes {
         if (jar == null) {
             return Lang.get("hotwire.switch.not_installed", name);
         }
-        List<String> needing = this.findNeeding(id);
+        List<String> needing = this.installed.findNeeding(id);
         if (!needing.isEmpty()) {
             return Lang.get("hotwire.delete.needed", name, PlayerMessages.joinNames(needing, this.installed::nameOf));
         }
@@ -81,18 +77,6 @@ final class ModDeletes {
         GameLog.LOGGER.info("[Hotwire] {} is deleted: {} went to {}", id, jar.getFileName(), where);
         LastingMods.sync();
         return "";
-    }
-
-    private List<String> findNeeding(String id) {
-        ModGraph graph = this.installed.getGraph();
-        Set<String> staying = new HashSet<>();
-        for (String other : this.installed.getTopLevel()) {
-            if (!other.equals(id) && !this.installed.isGoneAtNextStart(other)) {
-                staying.add(other);
-            }
-        }
-        Set<String> going = graph.findCarriedOnlyBy(id, staying);
-        return staying.stream().filter(other -> !Collections.disjoint(graph.getUses(other), going)).sorted().toList();
     }
 
     private void readFromCopy(Path jar, Path onPath) throws IOException {

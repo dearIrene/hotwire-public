@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -50,6 +51,8 @@ public final class InstalledMods {
     private final Set<String> addedThisSession = new HashSet<>();
 
     private final Set<String> deleted = new HashSet<>();
+
+    private final Set<String> takenBack = ConcurrentHashMap.newKeySet();
 
     private final Map<String, String> offeredFor = new HashMap<>();
     private final Set<String> updatedThisSession = new HashSet<>();
@@ -207,8 +210,20 @@ public final class InstalledMods {
     }
 
     public boolean isGoneAtNextStart(String id) {
-        return this.isDisabled(id) || this.isDeleted(id)
+        return this.isDisabled(id) || this.isDeleted(id) || this.takenBack.contains(id)
                 || this.offAtStart.stream().anyMatch(off -> off.ids().contains(id));
+    }
+
+    public List<String> findNeeding(String id) {
+        ModGraph all = this.getGraph();
+        Set<String> staying = new HashSet<>();
+        for (String other : this.getTopLevel()) {
+            if (!other.equals(id) && !this.isGoneAtNextStart(other)) {
+                staying.add(other);
+            }
+        }
+        Set<String> going = all.findCarriedOnlyBy(id, staying);
+        return staying.stream().filter(other -> !Collections.disjoint(all.getUses(other), going)).sorted().toList();
     }
 
     public synchronized Optional<ModManifest> findDisabled(String id) {
@@ -351,8 +366,14 @@ public final class InstalledMods {
         this.makeGraphAgain();
     }
 
+    public void onCopyTakenBack(String id, Path from) {
+        this.onMoved(id, from);
+        this.takenBack.add(id);
+    }
+
     public synchronized void onMoved(String id, Path jar) {
         this.changes.incrementAndGet();
+        this.takenBack.remove(id);
         if (this.jarOf.containsKey(id)) {
             this.setFolderJar(id, jar);
         }

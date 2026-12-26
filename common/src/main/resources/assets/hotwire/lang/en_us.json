@@ -1237,7 +1237,7 @@
   "hotwire.start_revert.probably": "One of them is probably why.",
   "hotwire.start_revert.other": "The crash names %s, which you didn't add or update through Hotwire. But you changed these through Hotwire last time you played, and one of them may be why:",
   "hotwire.start_revert.own": "Your game didn't start after Hotwire updated itself. This one might be on us, so Hotwire can put its last version back.",
-  "hotwire.start_revert.along": "These need it, so they go back out too:",
+  "hotwire.start_revert.along": "These only work with it, so they go back out too:",
   "hotwire.start_revert.line_added": "%1$s %3$s (added)",
   "hotwire.start_revert.line_updated": "%1$s %2$s to %3$s (updated)",
   "hotwire.start_revert.yes": "Take it back out",
