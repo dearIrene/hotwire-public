@@ -1,11 +1,13 @@
 package dev.moon.hotwire.telemetry;
 
+import com.sun.management.OperatingSystemMXBean;
+import dev.moon.hotwire.modrinth.Downloads;
 import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.report.GameReports;
 import dev.moon.hotwire.report.ThreadFrames;
-import com.sun.management.OperatingSystemMXBean;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.management.ManagementFactory;
@@ -483,7 +485,7 @@ public final class Telemetry {
         }
 
         Iterable<?> items = value instanceof Collection<?> many ? many
-                : value instanceof Object[] many ? java.util.Arrays.asList(many) : null;
+                : value instanceof Object[] many ? Arrays.asList(many) : null;
         if (items == null) {
             return null;
         }
@@ -666,7 +668,8 @@ public final class Telemetry {
                 + (runtime.maxMemory() >> 20) + " MB";
         if (ManagementFactory.getOperatingSystemMXBean() instanceof OperatingSystemMXBean system) {
             return heap + ", machine free " + (system.getFreeMemorySize() >> 20) + " of "
-                    + (system.getTotalMemorySize() >> 20) + " MB";
+                    + (system.getTotalMemorySize() >> 20) + " MB, temp disk free "
+                    + (new File(System.getProperty("java.io.tmpdir")).getUsableSpace() >> 20) + " MB";
         }
         return heap;
     }
@@ -839,6 +842,11 @@ public final class Telemetry {
         return name.length() < 3 ? out : out.replace(name, "<user>");
     }
 
+    static String tidyLine(String line) {
+        Setup now = setup;
+        return now == null ? "" : tidy(now, line);
+    }
+
     private static String tidy(Setup now, @Nullable Object value) {
         if (value instanceof Plain plain) {
             String text = withoutHome(plain.text());
@@ -908,7 +916,7 @@ public final class Telemetry {
                     || at instanceof UnknownHostException || at instanceof UnresolvedAddressException
                     || at instanceof HttpTimeoutException
 
-                    || at instanceof dev.moon.hotwire.modrinth.Downloads.DownloadStop) {
+                    || at instanceof Downloads.DownloadStop) {
                 return true;
             }
         }

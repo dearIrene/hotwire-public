@@ -1,11 +1,19 @@
 package dev.moon.hotwire.telemetry;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.report.NativeCrash;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -14,6 +22,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 public final class UnclosedGame {
@@ -42,7 +52,7 @@ public final class UnclosedGame {
             String event = read[0].strip();
             long pid = read.length > 1 && read[1].strip().matches("\\d{1,18}") ? Long.parseLong(read[1].strip()) : -1;
             Left left = readLeftBehind(kept.toAbsolutePath().getParent().getParent(),
-                    Files.getLastModifiedTime(kept).toMillis(), pid, java.util.List.of(
+                    Files.getLastModifiedTime(kept).toMillis(), pid, List.of(
                             Path.of("").toAbsolutePath(), Path.of(System.getProperty("java.io.tmpdir"))));
 
             if (!event.isEmpty() && !isAskedCrash(left)
@@ -67,7 +77,7 @@ public final class UnclosedGame {
             if (Files.exists(ready)) {
                 String event = Files.readString(ready, StandardCharsets.UTF_8);
                 Files.delete(ready);
-                to.accept(event);
+                to.accept(tidyReportHead(event));
             }
         } catch (IOException | RuntimeException e) {
         }
@@ -75,7 +85,33 @@ public final class UnclosedGame {
         Runtime.getRuntime().addShutdownHook(new Thread(UnclosedGame::close, "hotwire-unclosed-close"));
     }
 
-    record Left(String how, java.util.List<String> lines) {
+    static String tidyReportHead(String event) {
+        if (!event.contains("(" + WITH_REPORT + ")")) {
+            return event;
+        }
+        JsonObject all = JsonParser.parseString(event).getAsJsonObject();
+        JsonObject extra = all.getAsJsonObject("extra");
+        if (extra != null && extra.get("left_behind") instanceof JsonArray lines) {
+            JsonArray told = new JsonArray();
+            for (JsonElement line : lines) {
+                String said = line.getAsString();
+                told.add(said.startsWith("at ") || GAMES_OWN.contains(said) ? said : Telemetry.tidyLine(said));
+            }
+            extra.add("left_behind", told);
+        }
+        return all.toString();
+    }
+
+    private static final String WITH_REPORT = "with a crash report";
+
+    private static final Set<String> GAMES_OWN = Stream.of("Render Frame", "Unexpected error", "Rendering overlay",
+            "Rendering screen", "Initializing game", "Exception in server tick loop", "Exception ticking world",
+            "Ticking entity", "Ticking player", "Ticking block entity", "Ticking screen", "Ticking Particle",
+            "Rendering Particle", "Rendering entity in world", "Rendering Block Entity", "Tesselating block in world",
+            "Tesselating block model", "Batching sections", "Building chunk", "Watching Server")
+            .map(what -> "Description: " + what).collect(Collectors.toSet());
+
+    record Left(String how, List<String> lines) {
     }
 
     static boolean isStopped(String event) {
@@ -95,20 +131,20 @@ public final class UnclosedGame {
     }
 
     static String findLeftBehind(Path gameDir, long since) {
-        return readLeftBehind(gameDir, since, -1, java.util.List.of()).how();
+        return readLeftBehind(gameDir, since, -1, List.of()).how();
     }
 
-    static Left readLeftBehind(Path gameDir, long since, long pid, java.util.List<Path> elsewhere) {
+    static Left readLeftBehind(Path gameDir, long since, long pid, List<Path> elsewhere) {
         String nativeIn = null;
-        java.util.List<String> lines = java.util.List.of();
-        try (java.util.stream.Stream<Path> files = Files.list(gameDir)) {
-            for (Path one : (Iterable<Path>) java.util.stream.Stream.concat(files,
+        List<String> lines = List.of();
+        try (Stream<Path> files = Files.list(gameDir)) {
+            for (Path one : (Iterable<Path>) Stream.concat(files,
                     elsewhere.stream().map(folder -> folder.resolve("hs_err_pid" + pid + ".log")))::iterator) {
                 String name = one.getFileName().toString();
                 if (name.startsWith("hs_err_pid") && name.endsWith(".log") && isNewer(one, since)) {
-                    java.util.List<String> read = Files.readAllLines(one, StandardCharsets.ISO_8859_1);
+                    List<String> read = Files.readAllLines(one, StandardCharsets.ISO_8859_1);
                     nativeIn = findProblematicLibrary(read);
-                    lines = new java.util.ArrayList<>(readNativeDeath(read));
+                    lines = new ArrayList<>(readNativeDeath(read));
                     lines.add(describeChange(NativeCrash.read(String.join("\n", read))));
                 }
             }
@@ -117,21 +153,21 @@ public final class UnclosedGame {
         if (nativeIn != null) {
             return new Left("native crash in " + nativeIn, lines);
         }
-        try (java.util.stream.Stream<Path> files = Files.list(gameDir.resolve("crash-reports"))) {
+        try (Stream<Path> files = Files.list(gameDir.resolve("crash-reports"))) {
             Path report = files.filter(one -> one.getFileName().toString().startsWith("crash-")
                     && isNewer(one, since)).findFirst().orElse(null);
             if (report != null) {
-                return new Left("with a crash report", readReportHead(Files.readAllLines(report,
+                return new Left(WITH_REPORT, readReportHead(Files.readAllLines(report,
                         StandardCharsets.UTF_8)));
             }
         } catch (IOException | RuntimeException e) {
         }
-        return new Left("", java.util.List.of());
+        return new Left("", List.of());
     }
 
     static String describeChange(NativeCrash crash) {
         return "redefining " + crash.redefining() + ", " + (crash.sinceChange().isPresent()
-                ? String.format(java.util.Locale.ROOT, "%.1f s after the last redefined class",
+                ? String.format(Locale.ROOT, "%.1f s after the last redefined class",
                         crash.sinceChange().getAsDouble())
                 : "no redefined class among the JVM's last records");
     }
@@ -139,8 +175,8 @@ public final class UnclosedGame {
     private static final int FRAMES = 14;
     private static final int LONGEST = 200;
 
-    static java.util.List<String> readNativeDeath(java.util.List<String> file) {
-        java.util.List<String> out = new java.util.ArrayList<>();
+    static List<String> readNativeDeath(List<String> file) {
+        List<String> out = new ArrayList<>();
         for (int at = 0; at < file.size(); at++) {
             String line = file.get(at);
             if (line.startsWith("# Native memory allocation")) {
@@ -173,7 +209,7 @@ public final class UnclosedGame {
     }
 
     private static String describeAddress(String line) {
-        java.util.regex.Matcher address = java.util.regex.Pattern.compile("(?:address|si_addr:) 0x([0-9a-fA-F]+)")
+        Matcher address = Pattern.compile("(?:address|si_addr:) 0x([0-9a-fA-F]+)")
                 .matcher(line);
         if (!address.find()) {
             return "siginfo: no address";
@@ -183,8 +219,8 @@ public final class UnclosedGame {
         return "siginfo: " + how + (nearNull ? " near null" : " an address");
     }
 
-    static java.util.List<String> readReportHead(java.util.List<String> file) {
-        java.util.List<String> out = new java.util.ArrayList<>();
+    static List<String> readReportHead(List<String> file) {
+        List<String> out = new ArrayList<>();
         for (int at = 0; at < file.size(); at++) {
             if (!file.get(at).startsWith("Description:")) {
                 continue;
@@ -201,7 +237,7 @@ public final class UnclosedGame {
         return out;
     }
 
-    private static void keep(java.util.List<String> out, String line) {
+    private static void keep(List<String> out, String line) {
         String plain = line.replaceAll("\\[[^\\]]*[\\\\/]([^\\\\/\\]]+)\\]", "[$1]").strip();
         if (plain.isEmpty() || plain.contains(":\\") || plain.contains("/home/") || plain.contains("/Users/")) {
             return;
@@ -209,7 +245,7 @@ public final class UnclosedGame {
         out.add(plain.length() > LONGEST ? plain.substring(0, LONGEST) : plain);
     }
 
-    static String addLines(String event, java.util.List<String> lines) {
+    static String addLines(String event, List<String> lines) {
         String before = ",\"underway\":";
         int at = event.indexOf(before);
         if (lines.isEmpty() || at < 0) {
@@ -228,7 +264,7 @@ public final class UnclosedGame {
         }
     }
 
-    static String findProblematicLibrary(java.util.List<String> lines) {
+    static String findProblematicLibrary(List<String> lines) {
         for (int at = 0; at + 1 < lines.size(); at++) {
             if (lines.get(at).startsWith("# Problematic frame:")) {
                 String frame = lines.get(at + 1);
