@@ -4,10 +4,13 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.WrongMethodTypeException;
+import java.lang.ref.Reference;
+import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,10 +23,9 @@ import org.slf4j.LoggerFactory;
 public final class SkippedConstructorCalls {
     private static final Logger LOGGER = LoggerFactory.getLogger(SkippedConstructorCalls.class);
 
-    private static final int CAP = 1 << 17;
-    private static final int PURGE_EVERY = 1 << 12;
+    static final int CAP = 1 << 17;
     private static final MethodHandle RECORD;
-    private static final Map<String, List<Call>> CALLS = new ConcurrentHashMap<>();
+    private static final Map<String, Calls> CALLS = new ConcurrentHashMap<>();
 
     private static final Set<String> FULL = ConcurrentHashMap.newKeySet();
 
@@ -41,7 +43,26 @@ public final class SkippedConstructorCalls {
     private SkippedConstructorCalls() {
     }
 
-    private record Call(MethodHandle handler, WeakReference<Object> object, List<@Nullable Object> arguments) {
+    private static final class Call extends WeakReference<Object> {
+        private final MethodHandle handler;
+        private final List<@Nullable Object> arguments;
+
+        Call(MethodHandle handler, Object object, List<@Nullable Object> arguments, ReferenceQueue<Object> gone) {
+            super(object, gone);
+            this.handler = handler;
+            this.arguments = arguments;
+        }
+    }
+
+    private static final class Calls {
+        private final Set<Call> live = new LinkedHashSet<>();
+        private final ReferenceQueue<Object> gone = new ReferenceQueue<>();
+
+        void purge() {
+            for (Reference<?> cleared = this.gone.poll(); cleared != null; cleared = this.gone.poll()) {
+                this.live.remove(cleared);
+            }
+        }
     }
 
     static MethodHandle makeStandIn(String mixin, MethodHandle handler, MethodType type) {
@@ -63,7 +84,7 @@ public final class SkippedConstructorCalls {
 
     @SuppressWarnings("ReferenceEquality")
     private static boolean isRecorded(String mixin, MethodHandle handler, Object[] arguments) {
-        List<Call> calls = CALLS.computeIfAbsent(mixin, any -> new ArrayList<>());
+        Calls calls = CALLS.computeIfAbsent(mixin, any -> new Calls());
         synchronized (calls) {
             if (!HandlerGuards.isOff(mixin)) {
                 return false;
@@ -71,19 +92,17 @@ public final class SkippedConstructorCalls {
             if (CALLS.get(mixin) != calls) {
                 return isRecorded(mixin, handler, arguments);
             }
-            if (calls.size() >= CAP) {
+
+            calls.purge();
+            if (calls.live.size() >= CAP) {
                 if (FULL.add(mixin)) {
                     LOGGER.warn("[Hotwire] {} skipped more constructors than are kept: at its on the objects made from"
                             + " here on go without its setup", mixin);
                 }
                 return true;
             }
-
-            if (calls.size() % PURGE_EVERY == PURGE_EVERY - 1) {
-                calls.removeIf(call -> call.object().refersTo(null));
-            }
             List<@Nullable Object> rest = new ArrayList<>(Arrays.asList(arguments).subList(1, arguments.length));
-            calls.add(new Call(handler, new WeakReference<>(arguments[0]), rest));
+            calls.live.add(new Call(handler, arguments[0], rest, calls.gone));
             return true;
         }
     }
@@ -91,17 +110,17 @@ public final class SkippedConstructorCalls {
     public static void dropClosedWorlds() {
         CALLS.values().forEach(calls -> {
             synchronized (calls) {
-                calls.removeIf(SkippedConstructorCalls::isOfClosedWorld);
+                calls.live.removeIf(SkippedConstructorCalls::isOfClosedWorld);
             }
         });
     }
 
     private static boolean isOfClosedWorld(Call call) {
-        Object object = call.object().get();
+        Object object = call.get();
         if (object == null || OffWindowObjects.isOfClosedWorld(object)) {
             return true;
         }
-        for (Object argument : call.arguments()) {
+        for (Object argument : call.arguments) {
             if (argument != null && OffWindowObjects.isOfClosedWorld(argument)) {
                 return true;
             }
@@ -120,7 +139,7 @@ public final class SkippedConstructorCalls {
         Set<String> unset = new HashSet<>();
         for (String mixin : mixins) {
             Set<String> threw = new HashSet<>();
-            List<Call> calls = CALLS.remove(mixin);
+            Calls calls = CALLS.remove(mixin);
             if (calls == null) {
                 continue;
             }
@@ -128,16 +147,16 @@ public final class SkippedConstructorCalls {
             int failed = 0;
             Throwable first = null;
             synchronized (calls) {
-                for (Call call : calls) {
-                    Object object = call.object().get();
+                for (Call call : calls.live) {
+                    Object object = call.get();
                     if (object == null) {
                         continue;
                     }
-                    List<@Nullable Object> arguments = new ArrayList<>(call.arguments().size() + 1);
+                    List<@Nullable Object> arguments = new ArrayList<>(call.arguments.size() + 1);
                     arguments.add(object);
-                    arguments.addAll(call.arguments());
+                    arguments.addAll(call.arguments);
                     try {
-                        call.handler().invokeWithArguments(arguments);
+                        call.handler.invokeWithArguments(arguments);
                         run++;
                     } catch (Throwable e) {
                         failed++;
