@@ -215,6 +215,17 @@ public final class ClassRebuilder {
         return running != null ? running : this.firstDefined.find(name);
     }
 
+    void learnOverrides(Map<String, byte[]> current, Map<String, byte[]> mixed,
+            Function<String, byte @Nullable []> anyClass) {
+        AddedOverrides.learn(current, mixed, gaining -> {
+            Map<String, byte[]> above = RunningAbove.add(gaining, current, current::get, this.runningOf, anyClass);
+            return read -> {
+                byte[] running = above.get(read);
+                return running != null ? running : anyClass.apply(read);
+            };
+        });
+    }
+
     private volatile Function<String, byte @Nullable []> bytesOf = name -> null;
 
     private volatile Predicate<String> loaded = name -> true;
@@ -340,7 +351,7 @@ public final class ClassRebuilder {
             byte[] handed = readable.get(read);
             return handed != null ? handed : this.bytesOf.apply(read);
         };
-        AddedOverrides.learn(current, mixed, anyClass);
+        this.learnOverrides(current, mixed, anyClass);
         mixing.end("overrides");
         Map<String, Set<String>> replayed = new ConcurrentHashMap<>();
         Map<String, InitHookReplay.Due> hooked = new ConcurrentHashMap<>();

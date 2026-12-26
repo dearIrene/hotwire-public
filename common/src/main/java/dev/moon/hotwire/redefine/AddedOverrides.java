@@ -13,8 +13,10 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
@@ -117,7 +119,8 @@ public final class AddedOverrides {
     }
 
     static void learn(Map<String, byte[]> current, Map<String, byte[]> mixed,
-            Function<String, byte @Nullable []> classBytes) {
+            Function<Set<String>, Function<String, byte @Nullable []>> above) {
+        Map<String, List<ClassHeader.Member>> gained = new LinkedHashMap<>();
         mixed.forEach((name, bytes) -> {
             byte[] running = current.get(name);
             if (running == null) {
@@ -125,15 +128,27 @@ public final class AddedOverrides {
             }
             Set<String> had = new HashSet<>();
             ClassHeader.of(running).methods().forEach(method -> had.add(method.name() + method.desc()));
-            ClassHeader header = ClassHeader.of(bytes);
-            for (ClassHeader.Member method : header.methods()) {
-                if (!had.contains(method.name() + method.desc()) && (method.access() & NEVER_OVERRIDES) == 0
-                        && !method.name().startsWith("<")) {
-                    if (header.isInterface()) {
-                        noteDefault(name, header, method.name(), method.desc(), current, mixed, classBytes);
-                    } else {
-                        note(name, header, method.name(), method.desc(), classBytes);
-                    }
+            List<ClassHeader.Member> added = ClassHeader.of(bytes).methods().stream()
+                    .filter(method -> !had.contains(method.name() + method.desc())
+                            && (method.access() & NEVER_OVERRIDES) == 0 && !method.name().startsWith("<")
+
+                            && JUDGED.add(name + "." + method.name() + method.desc()))
+                    .toList();
+            if (!added.isEmpty()) {
+                gained.put(name, added);
+            }
+        });
+        if (gained.isEmpty()) {
+            return;
+        }
+        Function<String, byte @Nullable []> classBytes = above.apply(gained.keySet());
+        gained.forEach((name, added) -> {
+            ClassHeader header = ClassHeader.of(Objects.requireNonNull(mixed.get(name)));
+            for (ClassHeader.Member method : added) {
+                if (header.isInterface()) {
+                    noteDefault(name, header, method.name(), method.desc(), current, mixed, classBytes);
+                } else {
+                    note(name, header, method.name(), method.desc(), classBytes);
                 }
             }
         });
@@ -142,9 +157,6 @@ public final class AddedOverrides {
     private static void noteDefault(String name, ClassHeader header, String method, String descriptor,
             Map<String, byte[]> current, Map<String, byte[]> mixed, Function<String, byte @Nullable []> classBytes) {
         String key = method + descriptor;
-        if (!JUDGED.add(name + "." + key)) {
-            return;
-        }
         Set<String> seen = new HashSet<>();
         Deque<String> queue = new ArrayDeque<>(header.interfaces());
         while (!queue.isEmpty()) {
@@ -174,10 +186,6 @@ public final class AddedOverrides {
     private static void note(String name, ClassHeader header, String method, String descriptor,
             Function<String, byte @Nullable []> classBytes) {
         String key = method + descriptor;
-
-        if (!JUDGED.add(name + "." + key)) {
-            return;
-        }
         String owner = Overrides.findDeclarer(name, header.superName(), method, descriptor, classBytes);
         if (owner == null) {
             owner = Overrides.findDefaultDeclarer(header.interfaces(), header.superName(), method, descriptor,
