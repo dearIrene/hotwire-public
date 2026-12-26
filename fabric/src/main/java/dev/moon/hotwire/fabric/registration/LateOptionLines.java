@@ -1,13 +1,13 @@
 package dev.moon.hotwire.fabric.registration;
 
-import dev.moon.hotwire.config.OptionLines;
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.moon.hotwire.config.LateLines;
 import dev.moon.hotwire.fabric.version.Spellings;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.Proxy;
 import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import org.jspecify.annotations.Nullable;
@@ -47,58 +47,27 @@ final class LateOptionLines {
             return;
         }
         Set<String> answered = new LinkedHashSet<>();
-        Object answers = Proxy.newProxyInstance(access.getClassLoader(), new Class<?>[] {access},
-                (proxy, method, args) -> answer(method, args, names, proxy, answered));
+        Object answers = LateLines.answer(access, names, LateOptionLines::isKey, answered);
         try {
             process.setAccessible(true);
             process.invoke(options, answers);
             LOGGER.info("[Hotwire] {} keys added live read their saved lines again: {}", names.size(), answered);
+        } catch (InvocationTargetException e) {
+            LOGGER.warn("[Hotwire] the saved lines of {} keys added live could not all be read", names.size(),
+                    e.getCause());
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOGGER.warn("[Hotwire] the saved lines of {} keys added live could not be read: {}", names.size(),
                     e.toString());
         }
     }
 
-    @SuppressWarnings({"unchecked", "ReferenceEquality"})
-    private static @Nullable Object answer(Method method, Object @Nullable [] args, Set<String> names, Object proxy,
-            Set<String> answered) {
-        if (method.getDeclaringClass() == Object.class) {
-            return switch (method.getName()) {
-                case "equals" -> args != null && args[0] == proxy;
-                case "hashCode" -> System.identityHashCode(proxy);
-                default -> "LateOptionLines";
-            };
-        }
-        if (args == null || args.length < 2 || !(args[0] instanceof String line)) {
-            return null;
-        }
-
-        if (method.getReturnType() == void.class) {
-            return null;
-        }
-        String saved = names.stream().anyMatch(line::endsWith) ? OptionLines.find(line) : null;
-        if (saved == null) {
-            return args[1];
-        }
-        answered.add(line);
+    private static boolean isKey(String saved) {
         try {
-            if (args.length == 4) {
-                return ((Function<String, Object>) args[2]).apply(saved);
-            }
-            Class<?> type = method.getReturnType();
-            if (type == String.class) {
-                return saved;
-            } else if (type == int.class) {
-                return Integer.parseInt(saved);
-            } else if (type == float.class) {
-                return Float.parseFloat(saved);
-            } else if (type == boolean.class) {
-                return Boolean.parseBoolean(saved);
-            }
+            InputConstants.getKey(saved);
+            return true;
         } catch (RuntimeException e) {
-            LOGGER.info("[Hotwire] the saved {} could not be read, so it keeps what it holds: {}", line, e.toString());
+            return false;
         }
-        return args[1];
     }
 
     private static @Nullable Class<?> findFieldAccess() {
