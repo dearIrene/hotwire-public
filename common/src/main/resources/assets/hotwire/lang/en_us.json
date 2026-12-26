@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "%s cannot be updated while it runs: %s, and the game has loaded that class already, so its access cannot change.",
   "hotwire.update.unreadable_jar": "That jar couldn't be read as a mod.",
   "hotwire.switch.no_instrument": "This game won't let Hotwire change mods while it runs, so switching, adding and live updates are off. Your mods still load as usual when you start the game.",
+  "hotwire.switch.other_java": "That's the Java this game runs on (%1$s). Pick another one in your launcher's settings, like the one it suggests, and they should work.",
   "hotwire.reopen.why.off_server": "These can't be turned off while you're on this server.",
   "hotwire.reopen.why.on_server": "These can't be turned on while you're on this server.",
   "hotwire.reopen.why.content_off": "It adds %s to your worlds.",

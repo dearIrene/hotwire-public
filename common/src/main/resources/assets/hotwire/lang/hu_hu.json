@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "%s nem frissíthető futás közben: %s, és a játék már betöltötte azt az osztályt, így a hozzáférése nem változhat.",
   "hotwire.update.unreadable_jar": "Ezt a jart nem sikerült modként beolvasni.",
   "hotwire.switch.no_instrument": "Ez a játék nem engedi, hogy a Hotwire futás közben modokat váltson, ezért a váltás, a hozzáadás és az élő frissítés ki van kapcsolva. A modjaid indításkor továbbra is a szokásos módon töltődnek be.",
+  "hotwire.switch.other_java": "Ez a Java miatt van, amin a játék fut (%1$s). Válassz másikat az indító beállításaiban, például az általa ajánlottat, és működniük kellene.",
   "hotwire.reopen.why.off_server": "Ezek nem kapcsolhatók ki, amíg ezen a szerveren vagy.",
   "hotwire.reopen.why.on_server": "Ezek nem kapcsolhatók be, amíg ezen a szerveren vagy.",
   "hotwire.reopen.why.content_off": "Ezeket adja a világaidhoz: %s.",

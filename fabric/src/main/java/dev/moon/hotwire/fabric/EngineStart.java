@@ -157,6 +157,9 @@ import org.slf4j.LoggerFactory;
 
 final class EngineStart {
     private static final Logger LOGGER = LoggerFactory.getLogger(EngineStart.class);
+    private static final Set<JvmAccessException.Reason> OF_THE_JAVA = Set.of(
+            JvmAccessException.Reason.NO_INSTRUMENT_MODULE, JvmAccessException.Reason.AGENT_DID_NOT_START,
+            JvmAccessException.Reason.NO_REDEFINITION);
 
     static final int SESSIONS_UNUSED = 3;
 
@@ -407,6 +410,13 @@ final class EngineStart {
         }
     }
 
+    private static String tellWhyNot(Throwable failure) {
+        String line = Lang.get("hotwire.switch.no_instrument");
+        boolean ofJava = lacksInstrumentLibrary(failure) || (failure instanceof JvmAccessException refused
+                && OF_THE_JAVA.contains(refused.getReason()));
+        return ofJava ? line + " " + Lang.get("hotwire.switch.other_java", Runtime.version()) : line;
+    }
+
     static boolean lacksInstrumentLibrary(Throwable failure) {
         for (Throwable at = failure; at != null; at = at.getCause()) {
             if (at instanceof UnsatisfiedLinkError || (at instanceof NoClassDefFoundError
@@ -622,15 +632,15 @@ final class EngineStart {
             laps.endLap("switch cache");
             forgetStartFailure(gameDir);
         } catch (JvmAccessException | RuntimeException | LinkageError e) {
-            if (lacksInstrumentLibrary(e)) {
-                LOGGER.info("[Hotwire] Switching mods is not possible on this Java, which has no instrument library:"
-                        + " {}", e.getMessage());
+            if (lacksInstrumentLibrary(e) || Runtime.version().pre().isPresent()) {
+                LOGGER.info("[Hotwire] Switching mods is not possible on this Java ({}): {}", Runtime.version(),
+                        e.getMessage());
             } else {
                 LOGGER.error("[Hotwire] Switching mods is not possible in this game: {}", e.getMessage(), e);
             }
             writeStartFailure(gameDir, e);
             engine = new HotwireEngine(installed, progress, reports, folders, queue, settings, icons,
-                    new HotwireEngine.Bound.Refused(Lang.get("hotwire.switch.no_instrument")),
+                    new HotwireEngine.Bound.Refused(tellWhyNot(e)),
                     new EngineGameSide(early));
 
             Path hotwire = findSwapperJar(folders);

@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "%s çalışırken güncellenemez: %s, oyun o sınıfı zaten yükledi, bu yüzden erişimi değişemez.",
   "hotwire.update.unreadable_jar": "Bu jar bir mod olarak okunamadı.",
   "hotwire.switch.no_instrument": "Bu oyun, Hotwire'ın çalışırken mod değiştirmesine izin vermiyor, bu yüzden geçiş, ekleme ve canlı güncellemeler kapalı. Oyunu başlattığında modların yine her zamanki gibi yüklenir.",
+  "hotwire.switch.other_java": "Bunun nedeni bu oyunun çalıştığı Java (%1$s). Launcher'ının ayarlarından başka bir tane seç, örneğin önerdiğini, o zaman çalışmaları gerekir.",
   "hotwire.reopen.why.off_server": "Bunlar sen bu sunucudayken kapatılamaz.",
   "hotwire.reopen.why.on_server": "Bunlar sen bu sunucudayken açılamaz.",
   "hotwire.reopen.why.content_off": "Dünyalarına şunları ekliyor: %s.",

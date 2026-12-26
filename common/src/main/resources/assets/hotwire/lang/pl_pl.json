@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "Nie można zaktualizować %s, kiedy działa: %s, a gra już wczytała tę klasę, więc jej dostęp nie może się zmienić.",
   "hotwire.update.unreadable_jar": "Tego pliku jar nie dało się odczytać jako moda.",
   "hotwire.switch.no_instrument": "Ta gra nie pozwala Hotwire zmieniać modów w trakcie działania, więc przełączanie, dodawanie i aktualizacje na żywo są wyłączone. Twoje mody i tak wczytują się normalnie, kiedy uruchamiasz grę.",
+  "hotwire.switch.other_java": "To przez Javę, na której działa ta gra (%1$s). Wybierz inną w ustawieniach launchera, na przykład tę, którą poleca, i powinno działać.",
   "hotwire.reopen.why.off_server": "Tych nie można wyłączyć, kiedy jesteś na tym serwerze.",
   "hotwire.reopen.why.on_server": "Tych nie można włączyć, kiedy jesteś na tym serwerze.",
   "hotwire.reopen.why.content_off": "Dodaje do twoich światów: %s.",

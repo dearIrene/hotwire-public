@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "%s nu poate fi actualizat cât rulează: %s, iar jocul a încărcat deja clasa aia, așa că accesul ei nu se poate schimba.",
   "hotwire.update.unreadable_jar": "Jar-ul ăla nu a putut fi citit ca mod.",
   "hotwire.switch.no_instrument": "Jocul ăsta nu îl lasă pe Hotwire să schimbe modurile cât rulează, așa că comutarea, adăugarea și actualizările live sunt oprite. Modurile tale se încarcă tot ca de obicei când pornești jocul.",
+  "hotwire.switch.other_java": "E din cauza Java pe care rulează jocul ăsta (%1$s). Alege alta în setările launcherului tău, de exemplu cea recomandată, și ar trebui să meargă.",
   "hotwire.reopen.why.off_server": "Astea nu pot fi oprite cât ești pe serverul ăsta.",
   "hotwire.reopen.why.on_server": "Astea nu pot fi pornite cât ești pe serverul ăsta.",
   "hotwire.reopen.why.content_off": "Adaugă %s în lumile tale.",

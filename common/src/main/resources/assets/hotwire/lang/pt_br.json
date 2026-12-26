@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "%s não pode atualizar enquanto roda: %s, e o jogo já carregou essa classe, então o acesso dela não pode mudar.",
   "hotwire.update.unreadable_jar": "Esse jar não pôde ser lido como mod.",
   "hotwire.switch.no_instrument": "Este jogo não deixa o Hotwire mudar mods com ele aberto, então ligar, desligar, adicionar e atualizar ao vivo estão desligados. Seus mods continuam carregando normal quando você abre o jogo.",
+  "hotwire.switch.other_java": "É por causa do Java que este jogo usa (%1$s). Escolha outro nas configurações do seu launcher, como o que ele recomenda, e tudo deve funcionar.",
   "hotwire.reopen.why.off_server": "Estes não podem ser desligados enquanto você está neste servidor.",
   "hotwire.reopen.why.on_server": "Estes não podem ser ligados enquanto você está neste servidor.",
   "hotwire.reopen.why.content_off": "Ele adiciona %s aos seus mundos.",

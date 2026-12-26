@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "%s kann nicht geupdatet werden, während er läuft: %s, und das Spiel hat diese Klasse schon geladen, also kann sich ihr Zugriff nicht ändern.",
   "hotwire.update.unreadable_jar": "Diese Jar konnte nicht als Mod gelesen werden.",
   "hotwire.switch.no_instrument": "Dieses Spiel lässt Hotwire keine Mods ändern, während es läuft, also sind Wechseln, Hinzufügen und Live-Updates aus. Deine Mods laden beim Spielstart trotzdem wie gewohnt.",
+  "hotwire.switch.other_java": "Das liegt am Java, mit dem dieses Spiel läuft (%1$s). Wähle in den Einstellungen deines Launchers ein anderes, zum Beispiel das empfohlene, dann sollte es gehen.",
   "hotwire.reopen.why.off_server": "Diese können nicht ausgeschaltet werden, während du auf diesem Server bist.",
   "hotwire.reopen.why.on_server": "Diese können nicht angeschaltet werden, während du auf diesem Server bist.",
   "hotwire.reopen.why.content_off": "Er fügt deinen Welten %s hinzu.",

@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "%s は動いている間はアップデートできません: %s。ゲームがそのクラスをもう読み込んでいるので、アクセスを変えられません。",
   "hotwire.update.unreadable_jar": "その jar を Mod として読み込めませんでした。",
   "hotwire.switch.no_instrument": "このゲームは実行中に Hotwire が Mod を変えることを許していないので、切り替え、追加、ゲーム中のアップデートはオフです。ゲームを起動したときの Mod の読み込みはいつもどおりです。",
+  "hotwire.switch.other_java": "原因はこのゲームを動かしている Java (%1$s) です。ランチャーの設定で、おすすめされているものなど別の Java を選べば、使えるようになるはずです。",
   "hotwire.reopen.why.off_server": "このサーバーにいる間は、これらをオフにできません。",
   "hotwire.reopen.why.on_server": "このサーバーにいる間は、これらをオンにできません。",
   "hotwire.reopen.why.content_off": "これはワールドに %s を追加しています。",

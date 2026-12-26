@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "%s nejde aktualizovat, když běží: %s, a hra už tu třídu načetla, takže se její přístup nemůže změnit.",
   "hotwire.update.unreadable_jar": "Ten jar nešel přečíst jako mod.",
   "hotwire.switch.no_instrument": "Tahle hra Hotwire nedovolí měnit mody za běhu, takže přepínání, přidávání a aktualizace za běhu jsou vypnuté. Tvoje mody se pořád načtou jako obvykle, když hru spustíš.",
+  "hotwire.switch.other_java": "Dělá to Java, na které tahle hra běží (%1$s). Vyber si v nastavení launcheru jinou, třeba tu, kterou doporučuje, a mělo by to fungovat.",
   "hotwire.reopen.why.off_server": "Tyhle nejdou vypnout, když jsi na tomhle serveru.",
   "hotwire.reopen.why.on_server": "Tyhle nejdou zapnout, když jsi na tomhle serveru.",
   "hotwire.reopen.why.content_off": "Přidává do tvých světů: %s.",

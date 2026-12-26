@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "Không cập nhật được %s khi nó đang chạy: %s, và game đã tải class đó rồi, nên quyền truy cập của nó không đổi được.",
   "hotwire.update.unreadable_jar": "Không đọc được jar đó như một mod.",
   "hotwire.switch.no_instrument": "Game này không cho Hotwire thay đổi mod khi đang chạy, nên bật tắt, thêm và cập nhật trực tiếp đều bị tắt. Mod của bạn vẫn tải như bình thường khi bạn mở game.",
+  "hotwire.switch.other_java": "Là do Java mà game này đang chạy (%1$s). Chọn một bản Java khác trong cài đặt launcher của bạn, ví dụ bản được gợi ý, thì chắc chúng sẽ hoạt động.",
   "hotwire.reopen.why.off_server": "Mấy cái này không tắt được khi bạn đang ở máy chủ này.",
   "hotwire.reopen.why.on_server": "Mấy cái này không bật được khi bạn đang ở máy chủ này.",
   "hotwire.reopen.why.content_off": "Nó thêm %s vào thế giới của bạn.",

@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "%s tidak bisa diperbarui selagi berjalan: %s, dan game sudah memuat class itu, jadi aksesnya tidak bisa berubah.",
   "hotwire.update.unreadable_jar": "Jar itu tidak bisa dibaca sebagai mod.",
   "hotwire.switch.no_instrument": "Game ini tidak mengizinkan Hotwire mengubah mod selagi berjalan, jadi ganti mod, menambahkan, dan pembaruan langsung dimatikan. Mod kamu tetap dimuat seperti biasa saat kamu memulai game.",
+  "hotwire.switch.other_java": "Penyebabnya Java yang dipakai game ini (%1$s). Pilih Java lain di pengaturan launcher kamu, misalnya yang disarankan, dan seharusnya semuanya bisa dipakai.",
   "hotwire.reopen.why.off_server": "Ini tidak bisa dimatikan selagi kamu di server ini.",
   "hotwire.reopen.why.on_server": "Ini tidak bisa dinyalakan selagi kamu di server ini.",
   "hotwire.reopen.why.content_off": "Mod ini menambahkan %s ke dunia kamu.",

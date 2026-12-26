@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "%s no se puede actualizar mientras está en marcha: %s, y el juego ya cargó esa clase, así que su acceso no puede cambiar.",
   "hotwire.update.unreadable_jar": "Ese jar no se pudo leer como un mod.",
   "hotwire.switch.no_instrument": "Este juego no deja que Hotwire cambie mods mientras está abierto, así que activar, desactivar, añadir y actualizar en directo están desactivados. Tus mods se siguen cargando como siempre al iniciar el juego.",
+  "hotwire.switch.other_java": "Es por el Java con el que se ejecuta este juego (%1$s). Elige otro en los ajustes de tu launcher, por ejemplo el que recomienda, y debería funcionar.",
   "hotwire.reopen.why.off_server": "Estos no se pueden desactivar mientras estás en este servidor.",
   "hotwire.reopen.why.on_server": "Estos no se pueden activar mientras estás en este servidor.",
   "hotwire.reopen.why.content_off": "Añade %s a tus mundos.",

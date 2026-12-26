@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "Modia %s ei voi päivittää sen ollessa käynnissä: %s, ja peli on jo ladannut sen luokan, joten sen käyttöoikeutta ei voi muuttaa.",
   "hotwire.update.unreadable_jar": "Tätä jar-tiedostoa ei voitu lukea modina.",
   "hotwire.switch.no_instrument": "Tämä peli ei anna Hotwiren muuttaa modeja pelin ollessa käynnissä, joten vaihtaminen, lisääminen ja päivitykset lennossa ovat pois päältä. Modisi latautuvat silti tavalliseen tapaan, kun käynnistät pelin.",
+  "hotwire.switch.other_java": "Syynä on Java, jolla tämä peli toimii (%1$s). Valitse käynnistysohjelmasi asetuksista toinen, esimerkiksi sen suosittelema, niin niiden pitäisi toimia.",
   "hotwire.reopen.why.off_server": "Näitä ei voi kytkeä pois, kun olet tällä palvelimella.",
   "hotwire.reopen.why.on_server": "Näitä ei voi kytkeä päälle, kun olet tällä palvelimella.",
   "hotwire.reopen.why.content_off": "Se lisää maailmoihisi: %s.",

@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "%s kan ikke opdateres, mens den kører: %s, og spillet har allerede indlæst den klasse, så dens adgang kan ikke ændres.",
   "hotwire.update.unreadable_jar": "Den jar kunne ikke læses som en mod.",
   "hotwire.switch.no_instrument": "Dette spil lader ikke Hotwire ændre mods, mens det kører, så skift, tilføjelser og live-opdateringer er slået fra. Dine mods indlæses stadig som normalt, når du starter spillet.",
+  "hotwire.switch.other_java": "Det er den Java, spillet kører på (%1$s). Vælg en anden i din launchers indstillinger, for eksempel den, den foreslår, så bør det virke.",
   "hotwire.reopen.why.off_server": "Disse kan ikke slås fra, mens du er på denne server.",
   "hotwire.reopen.why.on_server": "Disse kan ikke slås til, mens du er på denne server.",
   "hotwire.reopen.why.content_off": "Den tilføjer %s til dine verdener.",

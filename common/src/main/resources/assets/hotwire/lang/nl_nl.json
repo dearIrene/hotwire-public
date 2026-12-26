@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "%s kan niet updaten terwijl hij draait: %s, en het spel heeft die class al geladen, dus de toegang kan niet veranderen.",
   "hotwire.update.unreadable_jar": "Die jar kon niet als mod gelezen worden.",
   "hotwire.switch.no_instrument": "Dit spel laat Hotwire geen mods veranderen terwijl het draait, dus wisselen, toevoegen en live updates staan uit. Je mods laden nog gewoon als je het spel start.",
+  "hotwire.switch.other_java": "Dat komt door de Java waar dit spel op draait (%1$s). Kies een andere in de instellingen van je launcher, bijvoorbeeld de aanbevolen, en dan zou het moeten werken.",
   "hotwire.reopen.why.off_server": "Deze kunnen niet uit terwijl je op deze server zit.",
   "hotwire.reopen.why.on_server": "Deze kunnen niet aan terwijl je op deze server zit.",
   "hotwire.reopen.why.content_off": "Hij voegt %s toe aan je werelden.",

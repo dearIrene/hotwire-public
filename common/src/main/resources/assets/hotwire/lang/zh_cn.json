@@ -1157,6 +1157,7 @@
   "hotwire.update.widener_loaded": "%s 无法在运行时更新：%s，而游戏已经加载了这个类，所以它的访问权限无法改变。",
   "hotwire.update.unreadable_jar": "这个 jar 无法作为模组读取。",
   "hotwire.switch.no_instrument": "这个游戏不允许 Hotwire 在运行时更改模组，所以切换、添加和实时更新都已关闭。启动游戏时你的模组仍会照常加载。",
+  "hotwire.switch.other_java": "原因是这个游戏使用的 Java（%1$s）。在启动器的设置里换一个 Java，比如它推荐的那个，应该就能用了。",
   "hotwire.reopen.why.off_server": "你在这个服务器上时，这些无法关闭。",
   "hotwire.reopen.why.on_server": "你在这个服务器上时，这些无法开启。",
   "hotwire.reopen.why.content_off": "它向你的世界添加了%s。",
