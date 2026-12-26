@@ -168,14 +168,17 @@ public final class HiddenPacks {
     }
 
     public List<Object> findOwnLists(Collection<String> mods) {
-        if (!(Minecraft.getInstance().getResourceManager() instanceof ReloadableResourceManagerAccessor game)
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || !(client.getResourceManager() instanceof ReloadableResourceManagerAccessor game)
                 || !(game.hotwire$getResources() instanceof MultiPackResourceManagerAccessor open)) {
             return List.of();
         }
         List<Object> lists = new ArrayList<>();
         for (String namespace : this.findOwnNamespaces(mods)) {
             FallbackResourceManager one = open.hotwire$getNamespacedManagers().get(namespace);
-            if (one != null && one.listPacks().noneMatch(pack -> mods.contains(Owners.findModOf(pack.getClass())))) {
+
+            if (one != null && one.listPacks().map(pack -> Owners.findModOf(pack.getClass()))
+                    .noneMatch(of -> of != null && mods.contains(of))) {
                 lists.add(((FallbackResourceManagerAccessor) one).hotwire$getFallbacks());
             }
         }
