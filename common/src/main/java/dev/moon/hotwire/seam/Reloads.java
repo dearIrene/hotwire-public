@@ -33,6 +33,8 @@ public interface Reloads {
 
     void closeBuilt(Set<String> newlyBuilt);
 
+    void remakeLanguage(Set<String> rebuilt);
+
     void rebuildObjects(Set<String> newlyBuilt, Set<String> rebuilt, Set<String> reloadFor);
 
     void runWaitingReload();

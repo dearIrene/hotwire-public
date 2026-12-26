@@ -104,7 +104,11 @@ final class RebuildSteps {
             IllegalStateException cause = new IllegalStateException(String.valueOf(prepared.replayed().keySet()));
             throw inWorld ? new RebuildException(message, cause, true) : RebuildException.ofRestartOnly(message, cause);
         }
-        return catchUpLater == null ? rebuildObjects : () -> { };
+        if (catchUpLater != null) {
+            return () -> { };
+        }
+        Games.getNow().getReloads().remakeLanguage(changed);
+        return rebuildObjects;
     }
 
     private static Set<String> startStatics(ClassRebuilder rebuilder, Consumer<Runnable> onGameThread) {

@@ -98,6 +98,8 @@ public final class ResourceReload {
     private static volatile Set<String> packsAtPause = Set.of();
 
     private static volatile List<String> comingOn = List.of();
+
+    private static volatile boolean languageMade;
     private static volatile List<String> goingOff = List.of();
     private static volatile List<String> added = List.of();
 
@@ -152,6 +154,19 @@ public final class ResourceReload {
         }
     }
 
+    static void remakeLanguage(Collection<String> rebuilt) {
+        if (!comingOn.isEmpty() && hasAny(findLoaded(rebuilt), LANGUAGE)) {
+            GameHold.onGameAndWait(() -> {
+                loadLanguage(Minecraft.getInstance());
+                languageMade = true;
+            });
+        }
+    }
+
+    private static void loadLanguage(Minecraft game) {
+        game.getLanguageManager().onResourceManagerReload(game.getResourceManager());
+    }
+
     private static void resetTextureUnit(String internalName) {
         try {
             Method activate = Class.forName(internalName.replace('/', '.'), false,
@@ -175,7 +190,7 @@ public final class ResourceReload {
         boolean screens = hasAny(types, List.of(Screen.class));
         boolean particles = hasAny(types, List.of(Particle.class));
         boolean sounds = hasAny(types, List.of(SoundInstance.class));
-        boolean language = hasAny(findLoaded(rebuilt), LANGUAGE);
+        boolean language = !languageMade && hasAny(findLoaded(rebuilt), LANGUAGE);
         boolean world = WorldRendererReset.isClosed() || WorldRendererReset.holdsAny(types);
 
         String unitsOf = rebuilt.stream().filter(name -> name.endsWith("/GlStateManager")).findFirst()
@@ -238,7 +253,7 @@ public final class ResourceReload {
                 }
             }, () -> {
                 if (language) {
-                    game.getLanguageManager().onResourceManagerReload(game.getResourceManager());
+                    loadLanguage(game);
                 }
             }, () -> {
                 if (screens) {
@@ -412,6 +427,7 @@ public final class ResourceReload {
 
     static void onComingOn(List<String> mods) {
         comingOn = List.copyOf(mods);
+        languageMade = false;
     }
 
     static void restoreTrimmed(Collection<String> mods) {

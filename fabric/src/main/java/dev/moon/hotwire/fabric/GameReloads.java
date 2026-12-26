@@ -106,6 +106,11 @@ final class GameReloads implements Reloads {
     }
 
     @Override
+    public void remakeLanguage(Set<String> rebuilt) {
+        ResourceReload.remakeLanguage(rebuilt);
+    }
+
+    @Override
     public void rebuildObjects(Set<String> newlyBuilt, Set<String> rebuilt, Set<String> reloadFor) {
         ResourceReload.rebuildRenderers(newlyBuilt, rebuilt, reloadFor);
     }
