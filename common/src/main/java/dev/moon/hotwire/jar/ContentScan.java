@@ -583,6 +583,60 @@ public final class ContentScan {
                 WINDOW_SETUP.stream().anyMatch(name -> contains(classes.bytesOf(mixin), name)));
     }
 
+    private static final String DATA_REGISTRIES = "net/fabricmc/fabric/api/event/registry/DynamicRegistries";
+
+    public static boolean makesDataRegistry(Classes jar) {
+        byte[] named = DATA_REGISTRIES.getBytes(StandardCharsets.ISO_8859_1);
+        if (jar.bytes().values().stream().noneMatch(bytes -> contains(bytes, named))) {
+            return false;
+        }
+        List<ClassNode> nodes = new ArrayList<>();
+        findReached(jar).forEach((name, bytes) -> {
+            try {
+                if (!name.replace('/', '.').startsWith("net.fabricmc.")) {
+                    nodes.add(ClassNodes.read(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES));
+                }
+            } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException unreadable) {
+            }
+        });
+        Set<String> helpers = new HashSet<>();
+        for (int known = -1; known != helpers.size();) {
+            known = helpers.size();
+            for (ClassNode node : nodes) {
+                for (MethodNode method : node.methods) {
+                    if (!registersData(method, helpers)) {
+                        continue;
+                    }
+                    if (method.desc.startsWith("()")) {
+                        return true;
+                    }
+                    helpers.add(node.name + "." + method.name + method.desc);
+                    helpers.add(node.superName + "." + method.name + method.desc);
+                    node.interfaces.forEach(face -> helpers.add(face + "." + method.name + method.desc));
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean registersData(MethodNode method, Set<String> helpers) {
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof MethodInsnNode call && ((call.owner.equals(DATA_REGISTRIES)
+                    && call.name.startsWith("register")) || helpers.contains(call.owner + "." + call.name + call.desc))) {
+                return true;
+            }
+            if (insn instanceof InvokeDynamicInsnNode made) {
+                for (Object given : made.bsmArgs) {
+                    if (given instanceof Handle body
+                            && helpers.contains(body.getOwner() + "." + body.getName() + body.getDesc())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     private static final List<String> ATTRIBUTE_BUILDERS = List.of(
             ")Lnet/minecraft/world/entity/ai/attributes/AttributeSupplier$Builder;",
             ")Lnet/minecraft/class_5132$class_5133;");
