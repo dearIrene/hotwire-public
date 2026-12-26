@@ -175,7 +175,7 @@ public final class LoggedFaults extends AbstractFilter {
             if (at instanceof ClassNotFoundException || at instanceof MissingMember) {
                 continue;
             }
-            for (StackTraceElement frame : at.getStackTrace()) {
+            for (StackTraceElement frame : Causes.getFrames(at)) {
                 String type = frame.getClassName();
                 if (type.startsWith("java.") || type.startsWith("jdk.") || type.startsWith("sun.")
                         || type.equals(REFLECTION)) {

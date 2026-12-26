@@ -4,8 +4,10 @@ import dev.moon.hotwire.classfile.GameNames;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public final class Causes {
@@ -21,6 +23,26 @@ public final class Causes {
             chain.add(at);
         }
         return chain;
+    }
+
+    public static StackTraceElement[] getFrames(Throwable thrown) {
+        StackTraceElement[] frames = thrown.getStackTrace();
+        if (!(thrown instanceof StackOverflowError)) {
+            return frames;
+        }
+        List<String> names = Arrays.stream(frames).map(frame -> frame.getClassName() + "." + frame.getMethodName())
+                .toList();
+        Map<String, Integer> times = new HashMap<>();
+        names.forEach(name -> times.merge(name, 1, Integer::sum));
+
+        int often = Math.max(8, times.values().stream().mapToInt(Integer::intValue).max().orElse(0) / 4);
+
+        int from = frames.length / 2;
+        while (from > 0 && times.getOrDefault(names.get(from), 0) >= often
+                && times.getOrDefault(names.get(from - 1), 0) >= often) {
+            from--;
+        }
+        return from == frames.length / 2 ? frames : Arrays.copyOfRange(frames, from, frames.length);
     }
 
     public static Throwable findInnermost(Throwable thrown) {

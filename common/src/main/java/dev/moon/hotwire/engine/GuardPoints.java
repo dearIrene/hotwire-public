@@ -1,5 +1,6 @@
 package dev.moon.hotwire.engine;
 
+import dev.moon.hotwire.report.Causes;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -25,7 +26,7 @@ final class GuardPoints {
     }
 
     static List<StackTraceElement> cut(Throwable thrown) {
-        return cut(thrown.getStackTrace(), POINTS);
+        return cut(Causes.getFrames(thrown), POINTS);
     }
 
     static @Nullable Point findPoint(StackTraceElement[] now) {

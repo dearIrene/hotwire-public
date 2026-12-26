@@ -3,6 +3,7 @@ package dev.moon.hotwire.telemetry;
 import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.report.GameReports;
 import dev.moon.hotwire.report.ThreadFrames;
+import com.sun.management.OperatingSystemMXBean;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -16,6 +17,7 @@ import java.nio.channels.UnresolvedAddressException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.CodeSource;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -662,7 +664,7 @@ public final class Telemetry {
         Runtime runtime = Runtime.getRuntime();
         String heap = "heap " + ((runtime.totalMemory() - runtime.freeMemory()) >> 20) + " of "
                 + (runtime.maxMemory() >> 20) + " MB";
-        if (ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean system) {
+        if (ManagementFactory.getOperatingSystemMXBean() instanceof OperatingSystemMXBean system) {
             return heap + ", machine free " + (system.getFreeMemorySize() >> 20) + " of "
                     + (system.getTotalMemorySize() >> 20) + " MB";
         }
@@ -812,7 +814,7 @@ public final class Telemetry {
     }
 
     private static String findJarName(Class<?> type) {
-        java.security.CodeSource source = type.getProtectionDomain().getCodeSource();
+        CodeSource source = type.getProtectionDomain().getCodeSource();
         if (source == null || source.getLocation() == null) {
             return "no code source";
         }
@@ -1061,7 +1063,7 @@ public final class Telemetry {
     private static boolean hasOwnFrame(Throwable thrown) {
         for (Throwable at = thrown; at != null; at = at.getCause()) {
             boolean dump = isDump(at);
-            StackTraceElement[] frames = at.getStackTrace();
+            StackTraceElement[] frames = Causes.getFrames(at);
             for (int index = 0; index < (dump ? Math.min(DUMP_TOP, frames.length) : frames.length); index++) {
                 StackTraceElement frame = frames[index];
                 if (isOwnFrame(frame.getClassName(), frame.getMethodName())) {

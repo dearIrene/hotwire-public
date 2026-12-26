@@ -331,11 +331,12 @@ public final class GameReports {
         List<String> messages = new ArrayList<>();
         ClassLoader game = GameReports.class.getClassLoader();
         for (Throwable at : Causes.list(crash)) {
-            String handler = CrashSection.findOwnHandler(at.getStackTrace());
+            StackTraceElement[] trace = Causes.getFrames(at);
+            String handler = CrashSection.findOwnHandler(trace);
             if (handler != null) {
                 nearThrow.add(handler);
             }
-            readFrames(at instanceof MissingMember ? dropLinkFrames(at.getStackTrace()) : at.getStackTrace(),
+            readFrames(at instanceof MissingMember ? dropLinkFrames(trace) : trace,
                     name -> findModOf(name, game) != null, frames, nearThrow);
             messages.add(at.toString());
         }
