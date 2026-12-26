@@ -32,7 +32,8 @@ public final class ClosedWorldHolders {
     private static boolean isOfClosedWorld(Object made) {
         return switch (made) {
             case BlockEntity block -> block.getLevel() != null && OffWindowObjects.isOfClosedWorld(block.getLevel());
-            case LevelChunk chunk -> OffWindowObjects.isOfClosedWorld(chunk.getLevel());
+
+            case LevelChunk chunk -> chunk.getLevel() != null && OffWindowObjects.isOfClosedWorld(chunk.getLevel());
             default -> OffWindowObjects.isOfClosedWorld(made);
         };
     }
