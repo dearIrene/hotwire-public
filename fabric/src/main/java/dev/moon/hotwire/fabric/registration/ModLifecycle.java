@@ -16,6 +16,7 @@ import dev.moon.hotwire.registration.OneConfigEventRecorder;
 import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.registration.Registration;
 import dev.moon.hotwire.registration.RegistrationJournal;
+import dev.moon.hotwire.registration.StartTellings;
 import dev.moon.hotwire.report.ThreadFrames;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.telemetry.Telemetry;
@@ -37,11 +38,13 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -52,6 +55,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.Type;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -378,13 +382,29 @@ public final class ModLifecycle {
 
     public List<String> runSetup(String id, RegistrationJournal journal, Minecraft client) {
         List<String> ran = new ArrayList<>();
+        List<StartTellings.Telling> tellings = this.findTellings(id, journal);
         this.onThread(work -> GameHold.onGameBeforeNextFrame(work, client), () -> {
+            tellings.forEach(one -> callEach(id, journal, one.event(), ran, one.tell()));
             callEach(id, journal, ClientLifecycleEvents.CLIENT_STARTED, ran, listener ->
                     ((ClientLifecycleEvents.ClientStarted) listener).onClientStarted(client));
             callArchitectury(id, journal, "SETUP", ran, new ArrayList<>());
             callOneConfigInitialization(id, journal, ran);
         }, "client", false);
         return ran;
+    }
+
+    private volatile Supplier<byte @Nullable []> game = () -> null;
+
+    public void readGameWith(Supplier<byte @Nullable []> bytes) {
+        this.game = bytes;
+    }
+
+    private List<StartTellings.Telling> findTellings(String id, RegistrationJournal journal) {
+        boolean listens = journal.getLive(id).stream()
+                .anyMatch(entry -> entry.registration() instanceof EventRegistration);
+        byte[] mixed = listens ? this.game.get() : null;
+        return mixed == null ? List.of() : StartTellings.find(mixed, Type.getDescriptor(Event.class), "invoker",
+                ModLifecycle.class.getClassLoader());
     }
 
     private static void callOneConfigInitialization(String id, RegistrationJournal journal, List<String> ran) {

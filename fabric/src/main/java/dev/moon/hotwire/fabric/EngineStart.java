@@ -220,6 +220,10 @@ final class EngineStart {
             byte[] known = running.findKnown(type);
             return known != null ? known : running.findDefinedInGame(type);
         }, applier.getRebuilder()::isAsLaunched);
+        GameParts.getLifecycle().readGameWith(() -> {
+            byte[] mixed = applier.getRebuilder().findMixedNow(Type.getInternalName(Minecraft.class));
+            return mixed != null ? mixed : running.findDefinedInGame(Minecraft.class);
+        });
         laps.endLap("applier and Mixin copy");
         long limit = (long) CacheLimit.read(CacheLimit.findCacheFolder()) << 20;
         LivePluginShapes shapes = new LivePluginShapes();
