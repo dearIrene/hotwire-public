@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -82,7 +83,11 @@ public final class SwapAtClose {
         this.start();
     }
 
-    private synchronized void start() {
+    private void start() {
+        this.startWith(SwapAtClose::findJava);
+    }
+
+    synchronized void startWith(Supplier<Optional<String>> javaOnDisk) {
         if (this.placesNow) {
             this.placeNewJarsNow();
         }
@@ -91,11 +96,11 @@ public final class SwapAtClose {
                 && this.queue.getInUse(false).isEmpty() && this.queue.getInUse(true).isEmpty())) {
             return;
         }
-        Optional<String> java = findJava();
+        Optional<String> java = javaOnDisk.get();
         if (java.isEmpty()) {
             LOGGER.error("[Hotwire] the running Java is not known; {} queued updates go in as the game closes",
                     entries.size());
-            this.swapInProcess();
+            this.swapInProcess(true);
             return;
         }
         try {
@@ -152,7 +157,7 @@ public final class SwapAtClose {
                     LOGGER.info("[Hotwire] the swapper ended at once (exit {}, saying {}); queued updates go in as"
                             + " the game closes", swapper.exitValue(), said);
                 }
-                this.swapInProcess();
+                this.swapInProcess(ANDROID);
                 return;
             }
             LOGGER.info("[Hotwire] the swapper waits to put what is queued in place once the game ends ({} now)",
@@ -160,7 +165,7 @@ public final class SwapAtClose {
         } catch (IOException e) {
             LOGGER.error("[Hotwire] the swapper could not start; {} queued updates go in as the game closes",
                     entries.size(), e);
-            this.swapInProcess();
+            this.swapInProcess(ANDROID);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
@@ -181,7 +186,7 @@ public final class SwapAtClose {
         }
     }
 
-    private void swapInProcess() {
+    private void swapInProcess(boolean appOnly) {
         if (this.inProcess) {
             return;
         }
@@ -189,6 +194,10 @@ public final class SwapAtClose {
             this.placesNow = true;
             this.placeNewJarsNow();
             return;
+        }
+        if (appOnly) {
+            this.placesNow = true;
+            this.placeNewJarsNow();
         }
         this.inProcess = true;
         this.started = true;
@@ -204,7 +213,7 @@ public final class SwapAtClose {
             }
         };
 
-        if (ANDROID) {
+        if (appOnly) {
             atGameStop = swap;
         }
         try {
