@@ -281,10 +281,10 @@ public final class ModIcons implements AutoCloseable, IconSource {
         Minecraft.getInstance().getTextureManager().register(id, texture);
 
         //? if >=26.1 {
-        /*texture.getPixels().close();
-        *///?} else if >=1.21.5 {
-        texture.setPixels(null);
-        //?}
+        texture.getPixels().close();
+        //?} else if >=1.21.5 {
+        /*texture.setPixels(null);
+        *///?}
         return id;
         //?}
     }
