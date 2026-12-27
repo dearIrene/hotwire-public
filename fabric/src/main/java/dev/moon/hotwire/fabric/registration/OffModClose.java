@@ -2,7 +2,6 @@ package dev.moon.hotwire.fabric.registration;
 
 import dev.moon.hotwire.engine.CloseGuard;
 import dev.moon.hotwire.fabric.rebuild.GameClasses;
-import dev.moon.hotwire.registration.Owners;
 import dev.moon.hotwire.report.ActionJournal;
 import dev.moon.hotwire.report.ThreadFrames;
 import java.lang.management.ManagementFactory;
@@ -47,18 +46,18 @@ public final class OffModClose {
                     Thread.sleep(100);
                 }
 
-                List<Thread> holding = ThreadFrames.listThreads().stream()
+                List<String> keeping = ThreadFrames.listThreads().stream()
                         .filter(thread -> !thread.isDaemon() && thread.isAlive()
-                                && !thread.getName().equals("DestroyJavaVM")).toList();
-                List<String> keeping = holding.stream().map(Thread::getName).toList();
+                                && !thread.getName().equals("DestroyJavaVM")).map(Thread::getName).toList();
 
-                if (ActionJournal.get().getLastChange().isEmpty() || (!game.isAlive() && !holding.isEmpty()
-                        && holding.stream().allMatch(OffModClose::isOfNoMod))) {
+                ThreadFrames frames = ActionJournal.get().getLastChange().isEmpty() ? null : findHoldingSoon(game);
+                if (ActionJournal.get().getLastChange().isEmpty()
+                        || (!game.isAlive() && frames != null && CloseGuard.isOfNoMod(frames))) {
                     LOGGER.info("[Hotwire] the game was told to stop {} s ago, yet {} keep it up: it exits now",
                             EXIT_AFTER_MILLIS / 1000, keeping);
                 } else {
                     LOGGER.warn("[Hotwire] the game was told to stop {} s ago, yet {} keep it up: it exits now",
-                            EXIT_AFTER_MILLIS / 1000, keeping, findHoldingSoon(game));
+                            EXIT_AFTER_MILLIS / 1000, keeping, frames);
                 }
 
                 if (!isExiting()) {
@@ -76,12 +75,6 @@ public final class OffModClose {
         }, "hotwire-close-watch");
         watch.setDaemon(true);
         watch.start();
-    }
-
-    private static boolean isOfNoMod(Thread thread) {
-        ClassLoader loader = thread.getClass().getClassLoader();
-        return loader != null && !loader.equals(ClassLoader.getPlatformClassLoader())
-                && Owners.findModOrShipper(thread.getClass()) == null;
     }
 
     private static @Nullable ThreadFrames findHoldingSoon(Thread game) throws InterruptedException {

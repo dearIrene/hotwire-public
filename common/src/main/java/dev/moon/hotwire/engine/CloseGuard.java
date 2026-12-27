@@ -100,6 +100,22 @@ public final class CloseGuard {
         return holders;
     }
 
+    public static boolean isOfNoMod(ThreadFrames holders) {
+        for (Throwable thread = holders; thread != null; thread = thread.getCause()) {
+            List<StackTraceElement> own = Arrays.stream(thread.getStackTrace())
+                    .filter(frame -> !isJdks(frame.getModuleName())).toList();
+            if (own.isEmpty() || !own.stream().allMatch(frame -> "app".equals(frame.getClassLoaderName())
+                    && !frame.getClassName().startsWith("dev.moon.hotwire."))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isJdks(@Nullable String module) {
+        return module != null && (module.startsWith("java.") || module.startsWith("jdk."));
+    }
+
     private static boolean isOwnHolding(Map<Thread, StackTraceElement[]> holders) {
         return holders.values().stream().anyMatch(CloseGuard::hasOwnFrame);
     }
