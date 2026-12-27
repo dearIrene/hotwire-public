@@ -1,10 +1,19 @@
 package dev.moon.hotwire.update;
 
+import dev.moon.hotwire.jar.ModJar;
 import dev.moon.hotwire.jar.ModManifest;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.BiPredicate;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 public final class NextStart {
@@ -40,6 +49,52 @@ public final class NextStart {
             }
         }
         return null;
+    }
+
+    public static Map<String, String> findStillNeeded(Collection<ModJar> jars, Set<String> leaving,
+            BiPredicate<String, List<String>> satisfies) {
+        Map<String, String> needed = new TreeMap<>();
+        List<ModJar> going = new ArrayList<>();
+        List<ModManifest> there = new ArrayList<>();
+        Deque<ModManifest> asking = new ArrayDeque<>();
+        for (ModJar jar : jars) {
+            if (leaving.contains(jar.manifest().id())) {
+                going.add(jar);
+            } else {
+                listMods(jar).forEach(there::add);
+                asking.add(jar.manifest());
+            }
+        }
+
+        Set<ModManifest> asked = new HashSet<>(asking);
+        while (!asking.isEmpty()) {
+            ModManifest mod = asking.remove();
+            mod.getRelation(ModManifest.Relation.DEPENDS).forEach((id, ranges) -> {
+                if (there.stream().noneMatch(one -> meets(one, id, ranges, satisfies))) {
+                    going.stream().filter(jar -> listMods(jar).anyMatch(one -> meets(one, id, ranges, satisfies)))
+                            .min(Comparator.comparing(jar -> !meets(jar.manifest(), id, ranges, satisfies)))
+                            .ifPresent(jar -> {
+                                needed.put(jar.manifest().id(), mod.id());
+                                going.remove(jar);
+                                listMods(jar).forEach(there::add);
+                                if (asked.add(jar.manifest())) {
+                                    asking.add(jar.manifest());
+                                }
+                            });
+                }
+                there.stream().filter(one -> meets(one, id, ranges, satisfies)).filter(asked::add).forEach(asking::add);
+            });
+        }
+        return needed;
+    }
+
+    private static boolean meets(ModManifest mod, String id, List<String> ranges,
+            BiPredicate<String, List<String>> satisfies) {
+        return (mod.id().equals(id) || mod.provides().contains(id)) && satisfies.test(mod.version(), ranges);
+    }
+
+    private static Stream<ModManifest> listMods(ModJar jar) {
+        return Stream.concat(Stream.of(jar.manifest()), jar.nested().stream().flatMap(NextStart::listMods));
     }
 
     private static @Nullable Unmet findOwn(String entry, ModManifest mod, Map<String, Map<String, ModManifest>> waiting,

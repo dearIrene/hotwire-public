@@ -1404,9 +1404,10 @@ public final class HotwireEngine implements ModScreenGame, AutoCloseable {
     public void turnOffAtNextStart(List<String> ids) {
         ActionJournal.Entry journal = ActionJournal.get().begin(ActionJournal.Action.LATER_OFF, ids);
         String who = PlayerMessages.joinNames(ids, this.installed::nameOf);
+        this.showMessage(Lang.get("hotwire.switch.off_at_start", who), false);
+
         this.disabled.turnOffAtNextStart(ids, who);
         journal.end(ActionJournal.Outcome.QUEUED);
-        this.showMessage(Lang.get("hotwire.switch.off_at_start", who), false);
 
         this.checkQueue();
         this.refreshScreen();

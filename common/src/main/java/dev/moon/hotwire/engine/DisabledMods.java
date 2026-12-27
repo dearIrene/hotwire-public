@@ -3,6 +3,7 @@ package dev.moon.hotwire.engine;
 import dev.moon.hotwire.add.ModAdder;
 import dev.moon.hotwire.config.HotwireSettings;
 import dev.moon.hotwire.jar.JarLookup;
+import dev.moon.hotwire.jar.ModJar;
 import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.plan.ModGraph;
 import dev.moon.hotwire.report.GameLog;
@@ -10,16 +11,20 @@ import dev.moon.hotwire.seam.Games;
 import dev.moon.hotwire.switching.ModSwitcher;
 import dev.moon.hotwire.switching.ServerRules;
 import dev.moon.hotwire.ui.Lang;
+import dev.moon.hotwire.update.NextStart;
 import dev.moon.hotwire.update.OwnedFiles;
 import dev.moon.hotwire.update.PendingChange;
 import dev.moon.hotwire.update.UpdateQueue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -30,6 +35,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,6 +60,8 @@ public final class DisabledMods {
     private volatile CompletableFuture<Void> renames = CompletableFuture.completedFuture(null);
 
     private volatile List<String> restored = List.of();
+
+    private final Set<String> leftForOthers = ConcurrentHashMap.newKeySet();
 
     private boolean closing;
 
@@ -117,6 +125,11 @@ public final class DisabledMods {
                     && !OwnedFiles.isOwned(id) && !waiting.contains(id)
                     && mods.equals(jar.toAbsolutePath().normalize().getParent());
         }).toList();
+        Set<String> leaving = new HashSet<>(waiting);
+        leaving.addAll(ids);
+        Map<String, String> needed = this.findStillNeeded(leaving);
+        ids = ids.stream().filter(id -> !needed.containsKey(id)).toList();
+        this.sayNeeded(needed);
         if (!ids.isEmpty()) {
             this.offAtStart.add(new PendingChange.OffAtStart(ids.getFirst(), who, ids));
         }
@@ -154,6 +167,7 @@ public final class DisabledMods {
 
     public void restore(List<String> order) {
         this.awaitRenames();
+        this.leftForOthers.removeAll(order);
         this.restored = order.stream().filter(this.installed::isDisabled).toList();
         for (String id : order) {
             Path disabledJar = this.installed.isDisabled(id) ? this.installed.findFolderJarOf(id) : null;
@@ -297,7 +311,16 @@ public final class DisabledMods {
         this.renameJars(ids);
     }
 
-    private void renameJars(List<String> ids) {
+    private void renameJars(List<String> off) {
+        Set<String> ids = new LinkedHashSet<>(off);
+        ids.addAll(this.leftForOthers);
+        Map<String, String> needed = this.findStillNeeded(ids);
+
+        Map<String, String> toTell = new TreeMap<>(needed);
+        toTell.keySet().removeAll(this.leftForOthers);
+        this.leftForOthers.clear();
+        this.leftForOthers.addAll(needed.keySet());
+        ids.removeAll(needed.keySet());
         StringBuilder failed = new StringBuilder();
         for (String id : ids) {
             Path jar = this.installed.findFolderJarOf(id);
@@ -325,6 +348,30 @@ public final class DisabledMods {
             String said = Lang.get("hotwire.switch.kept_off_failed", failed);
             Games.getNow().runOnGame(() -> this.say.accept(said, true));
         }
+        this.sayNeeded(toTell);
+    }
+
+    private Map<String, String> findStillNeeded(Set<String> ids) {
+        List<ModJar> jars = this.installed.getGraphJars().stream()
+                .filter(jar -> this.installed.isTopLevel(jar.manifest().id())).toList();
+        Set<String> leaving = new HashSet<>(ids);
+        jars.stream().map(jar -> jar.manifest().id()).filter(this.installed::isDisabled).forEach(leaving::add);
+        Map<String, String> needed = NextStart.findStillNeeded(jars, leaving, ModPolicy::satisfies);
+        needed.keySet().retainAll(ids);
+        return needed;
+    }
+
+    private void sayNeeded(Map<String, String> needed) {
+        if (needed.isEmpty()) {
+            return;
+        }
+        needed.forEach((id, by) -> GameLog.LOGGER.info("[Hotwire] {} is on again at the next start: {} needs it", id,
+                by));
+        String said = Lang.get("hotwire.switch.kept_off_failed", needed.entrySet().stream()
+                .map(one -> this.installed.nameOf(one.getKey()) + ": "
+                        + Lang.get("hotwire.find.skip.needed", this.installed.nameOf(one.getValue())))
+                .collect(Collectors.joining("; ")));
+        Games.getNow().runOnGame(() -> this.say.accept(said, true));
     }
 
     private Path nameOff(String id, Path jar) throws IOException {
