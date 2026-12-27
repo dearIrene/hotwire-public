@@ -17,6 +17,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryPoolMXBean;
+import java.lang.management.MemoryType;
+import java.lang.management.MemoryUsage;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.MalformedInputException;
@@ -102,6 +105,8 @@ public final class GameReports {
     private volatile @Nullable Report last;
 
     private volatile @Nullable String underWay;
+
+    private volatile boolean fullBefore;
 
     private static volatile boolean crashOffUnderWay;
 
@@ -213,9 +218,21 @@ public final class GameReports {
             return;
         }
         this.outerFaults.clear();
+        this.fullBefore = isHeapNearlyFull();
         this.begun = LocalTime.now(ZoneId.systemDefault()).withNano(0);
         this.underWay = this.begun + " " + operation.getWords() + " " + what
                 + ": under way, the classes it redefined so far not counted below";
+    }
+
+    public static boolean isHeapNearlyFull() {
+        long left = 0;
+        for (MemoryPoolMXBean pool : ManagementFactory.getMemoryPoolMXBeans()) {
+            MemoryUsage after = pool.getType() == MemoryType.HEAP ? pool.getCollectionUsage() : null;
+            if (after != null) {
+                left += after.getUsed();
+            }
+        }
+        return left > Runtime.getRuntime().maxMemory() / 10 * 9;
     }
 
     public static void setCrashOffUnderWay(boolean underWay) {
@@ -586,7 +603,7 @@ public final class GameReports {
         String what = before == null ? "" : before.what();
         if (reports == null) {
             return CrashBlame.withFirst(CrashBlame.decide(CrashSection.describeTrace(frames, nearThrow, messages,
-                    name -> null, Set.of(), name -> null, id -> id), new CrashBlame.Session(null, proof, ties,
+                    name -> null, Set.of(), name -> null, id -> id), new CrashBlame.Session(null, false, proof, ties,
                     journal.getLastChange(), journal.countSecondsSinceChange(), journal.hasCaught(), first)), what);
         }
         Set<String> switched = new HashSet<>(reports.off);
@@ -596,8 +613,8 @@ public final class GameReports {
                 switched, name -> findModOf(name, game), reports.nameOf);
 
         String now = crashOffUnderWay ? null : reports.underWay;
-        return CrashBlame.withFirst(CrashBlame.decide(trace, new CrashBlame.Session(now, proof, ties,
-                journal.getLastChange(), journal.countSecondsSinceChange(), journal.hasCaught(), first)), what);
+        return CrashBlame.withFirst(CrashBlame.decide(trace, new CrashBlame.Session(now, reports.fullBefore, proof,
+                ties, journal.getLastChange(), journal.countSecondsSinceChange(), journal.hasCaught(), first)), what);
     }
 
     private String describeSpan() {

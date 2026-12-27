@@ -69,6 +69,8 @@ public record CrashSection(List<Detail> details) {
                 new Detail("Last operation", last == null ? "none" : describeLastOperation(last))));
     }
 
+    static final String RAN_OUT = "The game ran out of memory";
+
     public static final String QUESTION = "Was Hotwire involved? ";
     private static final String OLDER_QUESTION = "Hotwire involved? ";
 
@@ -184,7 +186,7 @@ public record CrashSection(List<Detail> details) {
 
         if (own.isEmpty() && mixin == null && messages.stream().anyMatch(one -> one.startsWith(OUT_OF_MEMORY)
                 && !one.endsWith(STACK_SPACE))) {
-            return new Detail("This crash", QUESTION + "UNKNOWN. The game ran out of memory, and the trace"
+            return new Detail("This crash", QUESTION + "UNKNOWN. " + RAN_OUT + ", and the trace"
                     + " shows only where, not what filled it. To tell: play the same way without switching; still"
                     + " runs out, not Hotwire's; does not, send the newest report under hotwire/reports.");
         }

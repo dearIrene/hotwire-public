@@ -18,9 +18,9 @@ public final class CrashBlame {
 
     public enum Answer { OURS, TIED, UNTIED, NOT_OURS }
 
-    public record Session(@Nullable String underWay, @Nullable String proof, List<String> ties, String lastChange,
-            long sinceChange, boolean caughtEarlier, @Nullable String caughtBefore) {
-        public static final Session NONE = new Session(null, null, List.of(), "", -1, false, null);
+    public record Session(@Nullable String underWay, boolean fullBefore, @Nullable String proof, List<String> ties,
+            String lastChange, long sinceChange, boolean caughtEarlier, @Nullable String caughtBefore) {
+        public static final Session NONE = new Session(null, false, null, List.of(), "", -1, false, null);
 
         public Session {
             ties = List.copyOf(ties);
@@ -69,6 +69,11 @@ public final class CrashBlame {
         }
         if (session.proof() != null) {
             return new CrashSection.Detail(trace.name(), QUESTION + "YES. " + session.proof() + "." + SEND);
+        }
+        if (session.underWay() != null && session.fullBefore() && said.contains(CrashSection.RAN_OUT)) {
+            return new CrashSection.Detail(trace.name(), QUESTION + "UNKNOWN. " + CrashSection.RAN_OUT + ", and its"
+                    + " memory was already nearly full before Hotwire began to switch (" + session.underWay() + ")."
+                    + " What filled it is not in the trace. More memory for the game may help.");
         }
         if (session.underWay() != null) {
             return new CrashSection.Detail(trace.name(), QUESTION + "YES. The game crashed while Hotwire was"
