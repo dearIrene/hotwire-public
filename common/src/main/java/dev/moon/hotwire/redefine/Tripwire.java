@@ -141,7 +141,7 @@ public final class Tripwire {
 
     private static final ThreadLocal<Boolean> HOTWIRE_WORK = ThreadLocal.withInitial(() -> false);
 
-    private static final ThreadLocal<@Nullable String> GATED_IN_WORK = new ThreadLocal<>();
+    private static final ThreadLocal<Set<String>> GATED_IN_WORK = ThreadLocal.withInitial(Set::of);
 
     private static final String SELF = Type.getInternalName(Tripwire.class);
 
@@ -199,7 +199,7 @@ public final class Tripwire {
         }
 
         if (EXPECTED.get().contains(mod) || IN_HIT.get()
-                || (HOTWIRE_WORK.get() && !mod.equals(GATED_IN_WORK.get()))) {
+                || (HOTWIRE_WORK.get() && !GATED_IN_WORK.get().contains(mod))) {
             return false;
         }
         IN_HIT.set(true);
@@ -489,9 +489,9 @@ public final class Tripwire {
         return before;
     }
 
-    public static @Nullable String setGatedInWork(@Nullable String mod) {
-        String before = GATED_IN_WORK.get();
-        GATED_IN_WORK.set(mod);
+    public static Set<String> setGatedInWork(Set<String> mods) {
+        Set<String> before = GATED_IN_WORK.get();
+        GATED_IN_WORK.set(mods);
         return before;
     }
 

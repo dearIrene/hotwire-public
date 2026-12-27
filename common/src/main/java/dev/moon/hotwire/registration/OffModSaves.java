@@ -5,7 +5,9 @@ import dev.moon.hotwire.redefine.TripwireSites;
 import dev.moon.hotwire.report.Causes;
 import dev.moon.hotwire.ui.Lang;
 import dev.moon.hotwire.ui.notices.Notices;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -37,38 +39,53 @@ public final class OffModSaves {
         if (!Tripwire.isAnyWatched()) {
             return step.get();
         }
-        boolean before = Tripwire.markHotwireWork(true);
-        String thrower;
-        Throwable unowned = null;
+
+        if (Tripwire.markHotwireWork(true)) {
+            return step.get();
+        }
+
+        Set<String> threw = new HashSet<>();
+        Throwable unowned;
+        while (true) {
+            try {
+                return runGated(step, Set.copyOf(threw));
+            } catch (RuntimeException | LinkageError e) {
+                String mod = onFailed(e);
+                if (mod == null || !threw.add(mod)) {
+                    unowned = e;
+                    break;
+                }
+            }
+        }
+
+        T closed = step.get();
+        tellUnowned(unowned);
+        boolean whole = true;
+
+        for (String mod : Tripwire.findWatched()) {
+            if (threw.add(mod)) {
+                try {
+                    return runGated(step, Set.copyOf(threw));
+                } catch (RuntimeException | LinkageError e) {
+                    LOGGER.debug("[Hotwire] the save ran again with {} gated and threw: {}", threw, e.toString());
+                    threw.remove(mod);
+                    whole = false;
+                }
+            }
+        }
+
+        return whole ? closed : step.get();
+    }
+
+    private static <T> T runGated(Supplier<T> step, Set<String> gated) {
+        Tripwire.markHotwireWork(true);
+        Set<String> before = Tripwire.setGatedInWork(gated);
         try {
             return step.get();
-        } catch (RuntimeException | LinkageError e) {
-            if (before) {
-                throw e;
-            }
-            thrower = onFailed(e);
-            unowned = thrower == null ? e : null;
         } finally {
-            Tripwire.markHotwireWork(before);
+            Tripwire.setGatedInWork(before);
+            Tripwire.markHotwireWork(false);
         }
-        if (thrower != null) {
-            Tripwire.markHotwireWork(true);
-            String gated = Tripwire.setGatedInWork(thrower);
-            try {
-                return step.get();
-            } catch (RuntimeException | LinkageError e) {
-                LOGGER.debug("[Hotwire] the save ran again with {} gated alone and threw: {}", thrower, e.toString());
-            } finally {
-                Tripwire.setGatedInWork(gated);
-                Tripwire.markHotwireWork(before);
-            }
-        }
-        T again = step.get();
-
-        if (unowned != null) {
-            tellUnowned(unowned);
-        }
-        return again;
     }
 
     private static @Nullable String onFailed(Throwable thrown) {
