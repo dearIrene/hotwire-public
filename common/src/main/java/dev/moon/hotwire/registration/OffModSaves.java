@@ -19,6 +19,8 @@ public final class OffModSaves {
     private static final Logger LOGGER = LoggerFactory.getLogger(OffModSaves.class);
 
     private static volatile @Nullable OffModSaves installed;
+
+    private static volatile @Nullable String foundLast;
     private final Function<String, String> nameOf;
 
     private final Map<String, Object> told = new ConcurrentHashMap<>();
@@ -58,14 +60,25 @@ public final class OffModSaves {
             }
         }
 
+        String last = foundLast;
+        if (last != null && Tripwire.isWatched(last) && threw.add(last)) {
+            try {
+                return runGated(step, Set.copyOf(threw));
+            } catch (RuntimeException | LinkageError e) {
+                threw.remove(last);
+            }
+        }
+
         T closed = step.get();
         tellUnowned(unowned);
         boolean whole = true;
 
         for (String mod : Tripwire.findWatched()) {
-            if (threw.add(mod)) {
+            if (!mod.equals(last) && threw.add(mod)) {
                 try {
-                    return runGated(step, Set.copyOf(threw));
+                    T found = runGated(step, Set.copyOf(threw));
+                    foundLast = mod;
+                    return found;
                 } catch (RuntimeException | LinkageError e) {
                     LOGGER.debug("[Hotwire] the save ran again with {} gated and threw: {}", threw, e.toString());
                     threw.remove(mod);
