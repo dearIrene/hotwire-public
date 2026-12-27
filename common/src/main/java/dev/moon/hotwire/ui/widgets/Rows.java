@@ -283,6 +283,11 @@ public final class Rows<T> extends Part {
         return entry == null ? null : this.partOf(entry);
     }
 
+    @Override
+    protected boolean isPressable(Element child) {
+        return this.entries.stream().noneMatch(entry -> entry.leaving && entry.part == child);
+    }
+
     private static Part makeStill(Part part) {
         stillAll(part);
         return part;

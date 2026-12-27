@@ -314,7 +314,8 @@ public class Element {
             return null;
         }
         for (int i = this.children.size() - 1; i >= 0; i--) {
-            Element hit = this.children.get(i).press(px, py, button, modifiers);
+            Element child = this.children.get(i);
+            Element hit = this.isPressable(child) ? child.press(px, py, button, modifiers) : null;
             if (hit != null) {
                 return hit;
             }
@@ -365,6 +366,10 @@ public class Element {
     }
 
     protected boolean takesPointer() {
+        return true;
+    }
+
+    protected boolean isPressable(Element child) {
         return true;
     }
 
