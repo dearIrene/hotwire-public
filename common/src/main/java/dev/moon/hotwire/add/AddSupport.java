@@ -408,15 +408,24 @@ public final class AddSupport implements ModAdder.Engine {
                 this.copyIntoMods(jar);
             }
             return made;
-        }, byPlayer, this.adder::takeBackFromWorld);
-        if (manifest != null && !had && !(result instanceof ModAdder.Result.Added)) {
+        }, byPlayer, (added, why) -> {
+            this.takeBackCopy(manifest, had);
+            return this.adder.takeBackFromWorld(added, why);
+        });
+        if (!(result instanceof ModAdder.Result.Added)) {
+            this.takeBackCopy(manifest, had);
+        }
+        return result;
+    }
+
+    private void takeBackCopy(@Nullable ModManifest manifest, boolean had) {
+        if (manifest != null && !had) {
             try {
                 this.removeCopy(manifest.id());
             } catch (IOException e) {
-                LOGGER.warn("[Hotwire] the copy of {} in the mods folder could not be taken back", jar, e);
+                LOGGER.warn("[Hotwire] the copy of {} in the mods folder could not be taken back", manifest.id(), e);
             }
         }
-        return result;
     }
 
     public static void endJournal(ActionJournal.Entry journal, ModAdder.Result result) {
