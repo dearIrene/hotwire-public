@@ -121,7 +121,7 @@ public final class ModChanges {
             JvmParts ready = this.parts;
             result = ready == null ? this.addNow(jar) : this.findTriedPreview(jar) != null
                     ? new ModAdder.Result.Refused(Lang.get("hotwire.add.later.tried"), true)
-                    : ready.adds().addAroundReopen(() -> this.addNow(jar), byPlayer);
+                    : ready.adds().addAroundReopen(() -> this.addNow(jar), byPlayer, jar);
         } catch (RuntimeException e) {
             journal.endThrown();
             throw e;

@@ -64,6 +64,8 @@ public final class AddSupport implements ModAdder.Engine {
     private final GameReports reports;
     private final Path addedJarsFolder;
     private static final String RUN_COPIES = "run";
+    private static final String COPIED = " Its jar was copied into your mods folder, so it starts with the game too;"
+            + " undo that from Pending tasks.";
     private final UpdateFolders folders;
     private final UpdateQueue queue;
     private final ModAdder adder;
@@ -216,6 +218,12 @@ public final class AddSupport implements ModAdder.Engine {
                 return "";
             }
 
+            PendingChange.Copied before = this.copied.get(manifest.id());
+            if (before != null && Files.isRegularFile(mods.resolve(before.jar()))
+                    && Files.mismatch(mods.resolve(before.jar()), jar) == -1) {
+                return COPIED;
+            }
+
             if (Files.exists(target) && !Files.isSameFile(target, jar)) {
                 if (Files.mismatch(target, jar) == -1) {
                     return "";
@@ -242,8 +250,7 @@ public final class AddSupport implements ModAdder.Engine {
                     String.valueOf(target.getFileName()), hash, "", System.currentTimeMillis(), mods.toString()));
             this.installed.onMoved(manifest.id(), target);
             LastingMods.sync();
-            return " Its jar was copied into your mods folder, so it starts with the game too; undo that from Pending"
-                    + " tasks.";
+            return COPIED;
         } catch (IOException | ModJarException e) {
             return " Its jar could not be copied into your mods folder (" + e.getMessage() + "): copy it there to have"
                     + " the mod at the next launch.";
@@ -392,8 +399,24 @@ public final class AddSupport implements ModAdder.Engine {
         return result;
     }
 
-    public ModAdder.Result addAroundReopen(Supplier<ModAdder.Result> add, boolean byPlayer) {
-        return this.game.addAroundReopen(add, byPlayer, this.adder::takeBackFromWorld);
+    public ModAdder.Result addAroundReopen(Supplier<ModAdder.Result> add, boolean byPlayer, Path jar) {
+        ModManifest manifest = JarLookup.findManifest(jar);
+        boolean had = manifest != null && this.copied.containsKey(manifest.id());
+        ModAdder.Result result = this.game.addAroundReopen(() -> {
+            ModAdder.Result made = add.get();
+            if (made instanceof ModAdder.Result.Added) {
+                this.copyIntoMods(jar);
+            }
+            return made;
+        }, byPlayer, this.adder::takeBackFromWorld);
+        if (manifest != null && !had && !(result instanceof ModAdder.Result.Added)) {
+            try {
+                this.removeCopy(manifest.id());
+            } catch (IOException e) {
+                LOGGER.warn("[Hotwire] the copy of {} in the mods folder could not be taken back", jar, e);
+            }
+        }
+        return result;
     }
 
     public static void endJournal(ActionJournal.Entry journal, ModAdder.Result result) {
