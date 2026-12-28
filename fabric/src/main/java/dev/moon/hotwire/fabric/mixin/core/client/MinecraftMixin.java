@@ -8,6 +8,7 @@ import dev.moon.hotwire.fabric.CrashReports;
 import dev.moon.hotwire.fabric.FirstMenu;
 import dev.moon.hotwire.fabric.FrameRecovery;
 import dev.moon.hotwire.fabric.GameParts;
+import dev.moon.hotwire.fabric.OpenWorld;
 import dev.moon.hotwire.fabric.PackChoices;
 //? if >=1.21.2 {
 import dev.moon.hotwire.fabric.ResourceReload;
@@ -90,6 +91,7 @@ public abstract class MinecraftMixin {
     @Unique
     private void hotwire$catchFrameThrow$before() {
         Minecraft game = (Minecraft) (Object) this;
+        OpenWorld.note(game);
         FrameRecovery.endLeftOpen(game);
         GameParts.getHoldWork().runAtFrameEdge();
         GameParts.getDisconnects().tellAtFrame(game);

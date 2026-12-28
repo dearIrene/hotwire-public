@@ -6,6 +6,7 @@ import dev.moon.hotwire.add.WorldBackups;
 import dev.moon.hotwire.fabric.GameParts;
 import dev.moon.hotwire.fabric.ModViews;
 import dev.moon.hotwire.fabric.OngoingReload;
+import dev.moon.hotwire.fabric.OpenWorld;
 import dev.moon.hotwire.fabric.OtherPlayers;
 import dev.moon.hotwire.fabric.ResourceReload;
 import dev.moon.hotwire.fabric.WorldLossWarning;
@@ -130,8 +131,8 @@ public final class WorldReopen {
     }
 
     public static boolean isLeftOnly() {
-        Minecraft client = Minecraft.getInstance();
-        return (client.level != null || client.getSingleplayerServer() != null) && findOwnServer() == null;
+        return (OpenWorld.isOpen() || Minecraft.getInstance().getSingleplayerServer() != null)
+                && findOwnServer() == null;
     }
 
     private static @Nullable IntegratedServer findOwnServer() {
@@ -467,7 +468,7 @@ public final class WorldReopen {
         boolean asked = false;
 
         Thread serverThread = leaving == null ? null : leaving.getRunningThread();
-        while (client.level != null || client.hasSingleplayerServer()
+        while (OpenWorld.isOpen() || client.hasSingleplayerServer()
                 || (serverThread != null && serverThread.isAlive())) {
             if (released == 0 && leaving != null && !client.hasSingleplayerServer()) {
                 released = System.nanoTime();
@@ -483,7 +484,7 @@ public final class WorldReopen {
                         + " at {}", thread.getName(), thread.getState(), Arrays.stream(stack).limit(12)
                         .map(String::valueOf).collect(Collectors.joining(" < "))));
             }
-            boolean shuttingDown = client.level == null && !client.hasSingleplayerServer() && leaving != null
+            boolean shuttingDown = !OpenWorld.isOpen() && !client.hasSingleplayerServer() && leaving != null
                     && !leaving.isRunning();
             if (System.nanoTime() > deadline + (shuttingDown ? SHUTDOWN_WAIT.minus(WAIT).toNanos() : 0)) {
                 throw new IllegalStateException("the world or its server did not close in "
@@ -608,7 +609,7 @@ public final class WorldReopen {
         long atTitle = 0;
         long told = System.nanoTime();
         Set<String> screens = new LinkedHashSet<>();
-        while (client.player == null || client.level == null) {
+        while (client.player == null || !OpenWorld.isOpen()) {
             if (System.nanoTime() - told > 10_000_000_000L) {
                 told = System.nanoTime();
                 Object shown = ModViews.openScreen();
@@ -696,14 +697,14 @@ public final class WorldReopen {
 
     private static boolean awaitUnlocked(Minecraft client, String level, long deadline) throws InterruptedException {
         Path lock = client.getLevelSource().getBaseDir().resolve(level).resolve("session.lock");
-        while (client.level == null && isLocked(lock)) {
+        while (!OpenWorld.isOpen() && isLocked(lock)) {
             if (System.nanoTime() > deadline) {
                 throw new IllegalStateException("the world " + level + " was still being saved after "
                         + WAIT.toSeconds() + " s");
             }
             Thread.sleep(200);
         }
-        return client.level == null;
+        return !OpenWorld.isOpen();
     }
 
     private static boolean isLocked(Path lock) {

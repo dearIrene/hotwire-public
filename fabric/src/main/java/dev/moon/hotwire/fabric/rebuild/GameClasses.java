@@ -4,6 +4,7 @@ import com.google.common.collect.Sets;
 import dev.moon.hotwire.add.FailedAddJars;
 import dev.moon.hotwire.add.LoaderModList;
 import dev.moon.hotwire.classfile.GameNames;
+import dev.moon.hotwire.fabric.OpenWorld;
 import dev.moon.hotwire.fabric.add.LivePlugins;
 import dev.moon.hotwire.fabric.registration.WorldSetMoment;
 import dev.moon.hotwire.fabric.version.AddedFeatureRenderers;
@@ -608,7 +609,7 @@ public final class GameClasses implements SwitchApplier.Game {
     }
 
     private static Set<String> getWorldHandedOn(String internalName) {
-        return Minecraft.getInstance().level == null ? Set.of() : WorldSetMoment.getHandedOn(internalName);
+        return OpenWorld.isOpen() ? WorldSetMoment.getHandedOn(internalName) : Set.of();
     }
 
     private static Map<String, Set<String>> getClientLists() {
@@ -642,7 +643,7 @@ public final class GameClasses implements SwitchApplier.Game {
             return Set.of();
         }
         if (internalName.equals(Spellings.MINECRAFT_CLASS)) {
-            return client.level == null ? Set.of() : Set.of(WorldSetMoment.NAME);
+            return OpenWorld.isOpen() ? Set.of(WorldSetMoment.NAME) : Set.of();
         }
         return internalName.equals(Spellings.PACKET_LISTENER_CLASS) ? Spellings.JOIN_METHODS
                 : getWorldHandedOn(internalName);
@@ -650,7 +651,6 @@ public final class GameClasses implements SwitchApplier.Game {
 
     @Override
     public boolean isInWorld() {
-        Minecraft client = Minecraft.getInstance();
-        return client.level != null || client.getSingleplayerServer() != null;
+        return OpenWorld.isOpen() || Minecraft.getInstance().getSingleplayerServer() != null;
     }
 }
