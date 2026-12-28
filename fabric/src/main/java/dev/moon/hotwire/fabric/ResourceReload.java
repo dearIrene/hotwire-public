@@ -47,7 +47,9 @@ import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.Model;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.renderer.GameRenderer;
 //? if >=26.1 {
 import net.minecraft.client.renderer.Lightmap;
@@ -163,6 +165,19 @@ public final class ResourceReload {
         }
     }
 
+    private static @Nullable ClientLevel findLevelOf(ParticleEngine engine) {
+        for (FieldSlots.Slot field : Fields.getReferenceFields(ParticleEngine.class, false)) {
+            try {
+                if (field.get(engine) instanceof ClientLevel level) {
+                    return level;
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                LOGGER.debug("[Hotwire] a field of the particles was not read", e);
+            }
+        }
+        return null;
+    }
+
     private static void loadLanguage(Minecraft game) {
         game.getLanguageManager().onResourceManagerReload(game.getResourceManager());
     }
@@ -245,7 +260,7 @@ public final class ResourceReload {
                 }
             }, () -> {
                 if (particles) {
-                    game.particleEngine.setLevel(game.level);
+                    game.particleEngine.setLevel(findLevelOf(game.particleEngine));
                 }
             }, () -> {
                 if (sounds) {
