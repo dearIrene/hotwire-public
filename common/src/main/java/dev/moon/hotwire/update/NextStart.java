@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -69,10 +70,15 @@ public final class NextStart {
         Set<ModManifest> asked = new HashSet<>(asking);
         while (!asking.isEmpty()) {
             ModManifest mod = asking.remove();
-            mod.getRelation(ModManifest.Relation.DEPENDS).forEach((id, ranges) -> {
-                if (there.stream().noneMatch(one -> meets(one, id, ranges, satisfies))) {
-                    going.stream().filter(jar -> listMods(jar).anyMatch(one -> meets(one, id, ranges, satisfies)))
-                            .min(Comparator.comparing(jar -> !meets(jar.manifest(), id, ranges, satisfies)))
+            List<Predicate<ModManifest>> needs = new ArrayList<>();
+            mod.getRelation(ModManifest.Relation.DEPENDS).forEach((id, ranges) ->
+                    needs.add(one -> meets(one, id, ranges, satisfies)));
+            mod.entrypoints().values().stream().flatMap(List::stream).map(ModManifest.Entrypoint::adapter).distinct()
+                    .forEach(language -> needs.add(one -> one.languageAdapters().containsKey(language)));
+            for (Predicate<ModManifest> need : needs) {
+                if (there.stream().noneMatch(need)) {
+                    going.stream().filter(jar -> listMods(jar).anyMatch(need))
+                            .min(Comparator.comparing(jar -> !need.test(jar.manifest())))
                             .ifPresent(jar -> {
                                 needed.put(jar.manifest().id(), mod.id());
                                 going.remove(jar);
@@ -82,8 +88,8 @@ public final class NextStart {
                                 }
                             });
                 }
-                there.stream().filter(one -> meets(one, id, ranges, satisfies)).filter(asked::add).forEach(asking::add);
-            });
+                there.stream().filter(need).filter(asked::add).forEach(asking::add);
+            }
         }
         return needed;
     }
