@@ -358,6 +358,12 @@ public final class DisabledMods {
         jars.stream().map(jar -> jar.manifest().id()).filter(this.installed::isDisabled).forEach(leaving::add);
         Map<String, String> needed = NextStart.findStillNeeded(jars, leaving, ModPolicy::satisfies);
         needed.keySet().retainAll(ids);
+        if (!needed.isEmpty()) {
+            List<ModJar> all = new ArrayList<>(jars);
+            all.addAll(LoadedMods.readLoaderJars());
+            needed = NextStart.findStillNeeded(all, leaving, ModPolicy::satisfies);
+            needed.keySet().retainAll(ids);
+        }
         return needed;
     }
 
