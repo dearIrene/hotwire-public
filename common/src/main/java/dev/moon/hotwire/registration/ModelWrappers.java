@@ -84,6 +84,9 @@ public final class ModelWrappers {
         }
         String mod = Owners.findModOf(value.getClass());
         if (mod != null && this.mods.contains(mod)) {
+            if (value instanceof AutoCloseable) {
+                return;
+            }
             Object inner = this.findWrapped(value);
             if (inner == null) {
                 inner = PlainCopies.of(value, slot);
