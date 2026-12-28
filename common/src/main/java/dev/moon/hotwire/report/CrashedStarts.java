@@ -55,6 +55,7 @@ public final class CrashedStarts {
     private static volatile @Nullable Predicate<String> loaded;
 
     private static final Pattern UNPATCHED = Pattern.compile("Mixin transformation of (\\S+) failed");
+    private static final Pattern LOGGED_ERROR = Pattern.compile("^\\[[^]]*] \\[[^]]*/(?:ERROR|FATAL)]:? ?");
     private static volatile Told told = Told.NOTHING;
 
     private CrashedStarts() {
@@ -330,7 +331,8 @@ public final class CrashedStarts {
                 for (StackTraceElement frame : frames) {
                     if (errorPath.test(frame)) {
                         Files.writeString(note, "Description: the loader ended the start on an error before the"
-                                + " game's window (" + frame.getMethodName() + "); its log says which mod\n",
+                                + " game's window (" + frame.getMethodName() + "); its log says which mod\n"
+                                + findLastError(note.resolve("../../logs/latest.log").normalize()),
                                 StandardCharsets.UTF_8);
                         return;
                     }
@@ -338,6 +340,21 @@ public final class CrashedStarts {
             }
         } catch (IOException | RuntimeException e) {
         }
+    }
+
+    static String findLastError(Path log) {
+        try {
+            List<String> lines = Files.readAllLines(log, StandardCharsets.ISO_8859_1);
+            for (int at = lines.size() - 1; at >= 0; at--) {
+                Matcher error = LOGGED_ERROR.matcher(lines.get(at));
+                if (error.find()) {
+                    return lines.get(at).substring(error.end()) + "\n"
+                            + String.join("\n", lines.subList(at + 1, Math.min(lines.size(), at + 300))) + "\n";
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+        }
+        return "";
     }
 
     private static @Nullable Path findAnyAfter(Path in, String prefix, FileTime mark) throws IOException {
