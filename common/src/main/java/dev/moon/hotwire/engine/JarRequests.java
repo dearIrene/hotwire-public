@@ -155,7 +155,7 @@ final class JarRequests {
             });
             if (result instanceof ModAdder.Result.Added added) {
                 String project = this.storeJars.findProjectOf(jar);
-                this.storeJars.markInstalled(jar);
+                this.changes.findJarsOf(jar).forEach(this.storeJars::markInstalled);
                 this.engine.shareWithOthers(SharedChange.Kind.ADD, added.ids().subList(0, 1),
                         project == null ? "" : project);
             }

@@ -257,6 +257,27 @@ public final class AddSupport implements ModAdder.Engine {
         }
     }
 
+    public String copyIntoMods(List<Path> jars) {
+        String said = "";
+        for (Path jar : jars) {
+            if (!jar.equals(jars.getLast()) && this.isInModsAlready(jar)) {
+                continue;
+            }
+            said = this.copyIntoMods(jar);
+            if (!said.isEmpty() && !said.equals(COPIED)) {
+                break;
+            }
+        }
+        return said;
+    }
+
+    private boolean isInModsAlready(Path jar) {
+        ModManifest manifest = JarLookup.findManifest(jar);
+        Path running = manifest == null ? null : this.installed.findJarNow(manifest.id());
+        return running != null && Files.isRegularFile(running)
+                && running.toAbsolutePath().normalize().startsWith(this.folders.mods().toAbsolutePath().normalize());
+    }
+
     public boolean setsUpOnJoin(Path jar) {
         return JoinHooks.isIn(jar);
     }
@@ -399,32 +420,30 @@ public final class AddSupport implements ModAdder.Engine {
         return result;
     }
 
-    public ModAdder.Result addAroundReopen(Supplier<ModAdder.Result> add, boolean byPlayer, Path jar) {
-        ModManifest manifest = JarLookup.findManifest(jar);
-        boolean had = manifest != null && this.copied.containsKey(manifest.id());
+    public ModAdder.Result addAroundReopen(Supplier<ModAdder.Result> add, boolean byPlayer, List<Path> jars) {
+        List<String> made = jars.reversed().stream().map(JarLookup::findManifest).filter(Objects::nonNull)
+                .map(ModManifest::id).filter(id -> !this.copied.containsKey(id)).toList();
         ModAdder.Result result = this.game.addAroundReopen(() -> {
-            ModAdder.Result made = add.get();
-            if (made instanceof ModAdder.Result.Added) {
-                this.copyIntoMods(jar);
+            ModAdder.Result in = add.get();
+            if (in instanceof ModAdder.Result.Added) {
+                this.copyIntoMods(jars);
             }
-            return made;
+            return in;
         }, byPlayer, (added, why) -> {
-            this.takeBackCopy(manifest, had);
+            made.forEach(this::takeBackCopy);
             return this.adder.takeBackFromWorld(added, why);
         });
         if (!(result instanceof ModAdder.Result.Added)) {
-            this.takeBackCopy(manifest, had);
+            made.forEach(this::takeBackCopy);
         }
         return result;
     }
 
-    private void takeBackCopy(@Nullable ModManifest manifest, boolean had) {
-        if (manifest != null && !had) {
-            try {
-                this.removeCopy(manifest.id());
-            } catch (IOException e) {
-                LOGGER.warn("[Hotwire] the copy of {} in the mods folder could not be taken back", manifest.id(), e);
-            }
+    private void takeBackCopy(String id) {
+        try {
+            this.removeCopy(id);
+        } catch (IOException e) {
+            LOGGER.warn("[Hotwire] the copy of {} in the mods folder could not be taken back", id, e);
         }
     }
 

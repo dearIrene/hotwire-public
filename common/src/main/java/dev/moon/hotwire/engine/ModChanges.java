@@ -91,6 +91,10 @@ public final class ModChanges {
         this.comingWith.put(jar, List.copyOf(with));
     }
 
+    List<Path> findJarsOf(Path jar) {
+        return this.withComing(jar, this.comingWith.getOrDefault(jar, List.of()));
+    }
+
     private List<Path> withComing(Path jar, List<Path> with) {
         List<Path> all = new ArrayList<>(with);
         all.add(jar);
@@ -121,7 +125,7 @@ public final class ModChanges {
             JvmParts ready = this.parts;
             result = ready == null ? this.addNow(jar) : this.findTriedPreview(jar) != null
                     ? new ModAdder.Result.Refused(Lang.get("hotwire.add.later.tried"), true)
-                    : ready.adds().addAroundReopen(() -> this.addNow(jar), byPlayer, jar);
+                    : ready.adds().addAroundReopen(() -> this.addNow(jar), byPlayer, this.findJarsOf(jar));
         } catch (RuntimeException e) {
             journal.endThrown();
             throw e;
@@ -177,12 +181,12 @@ public final class ModChanges {
 
     public boolean setsUpOnJoin(Path jar) {
         JvmParts ready = this.parts;
-        return ready != null && ready.adds().setsUpOnJoin(jar);
+        return ready != null && this.findJarsOf(jar).stream().anyMatch(ready.adds()::setsUpOnJoin);
     }
 
     public String copyIntoMods(Path jar) {
         JvmParts ready = this.parts;
-        return ready == null ? "" : ready.adds().copyIntoMods(jar);
+        return ready == null ? "" : ready.adds().copyIntoMods(this.findJarsOf(jar));
     }
 
     public ModUpdater.Result updateNow(Path jar) {
