@@ -94,8 +94,9 @@ public final class RetainedPluginShape implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (this.afresh) {
-            boolean answer = this.plugin == null || this.plugin.shouldApplyMixin(targetClassName,
-                    findOwnName(mixinClassName)) || this.kept.contains(mixinClassName);
+            boolean answer = !this.declined.contains(mixinClassName + ' ' + targetClassName)
+                    && (this.plugin == null || this.plugin.shouldApplyMixin(targetClassName,
+                    findOwnName(mixinClassName)) || this.kept.contains(mixinClassName));
             CopyMixinService.recordAnswer(targetClassName, mixinClassName, answer);
             return answer;
         }

@@ -1,7 +1,9 @@
 package dev.moon.hotwire.switching;
 
 import com.google.gson.JsonParseException;
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.Refmap;
+import dev.moon.hotwire.jar.JarNames;
 import dev.moon.hotwire.jar.PluginShape;
 import dev.moon.hotwire.mixin_copy.ConfigTrim;
 import dev.moon.hotwire.redefine.ClassRebuilder;
@@ -124,6 +126,10 @@ final class LaunchDecisions {
                 afresh.add(config);
                 this.passOver(config, trimmed, on);
                 this.keepReached(config, trimmed, applied, on);
+                byte[] asked = trimmed.get(config);
+                if (asked != null) {
+                    trimmed.put(config, ConfigTrim.decline(asked, this.findHalves(config, owner, appliedByClass)));
+                }
                 continue;
             }
             if (owner != null && !this.onAtLaunch.contains(owner)) {
@@ -286,8 +292,75 @@ final class LaunchDecisions {
                     found.add(mixin);
                 }
             }
+            this.findHalves(config, Objects.requireNonNull(this.ownerOfConfig.get(config)),
+                    Map.of(className, Set.of())).forEach(pair -> found.remove(pair.substring(0, pair.indexOf(' '))));
         }
         return found;
+    }
+
+    private Set<String> findHalves(String config, String owner, Map<String, Set<String>> appliedByClass) {
+        Set<String> halves = new TreeSet<>();
+        Refmap refmap = this.findRefmap(config, Objects.requireNonNull(this.findBytes(config)));
+        for (String mixin : this.readListed(config)) {
+            for (String target : this.choice.findTargets(mixin, refmap)) {
+                Set<String> carried = appliedByClass.get(target);
+                byte[] bytes = carried == null || carried.contains(mixin) ? null
+                        : this.readClass(mixin.replace('.', '/'));
+                Set<String> named = bytes == null ? new HashSet<>() : JarNames.readClassesNamed(bytes);
+                named.retainAll(this.shippedBy.apply(owner));
+                String missing = named.isEmpty() ? null
+                        : this.findMissing(mixin, named, owner, appliedByClass.keySet());
+                if (missing != null) {
+                    LOGGER.info("[Hotwire] {} of {} waits for the next start: {}", mixin, owner, missing);
+                    halves.add(mixin + ' ' + target.replace('/', '.'));
+                }
+            }
+        }
+        return halves;
+    }
+
+    private @Nullable String findMissing(String asking, Set<String> named, String owner, Set<String> mixedNow) {
+        for (String config : this.configsOf.apply(owner)) {
+            byte[] read = this.findBytes(config);
+            if (read == null) {
+                continue;
+            }
+            for (String giver : this.readListed(config)) {
+                byte[] bytes = giver.equals(asking) ? null : this.readClass(giver.replace('.', '/'));
+                Set<String> given = bytes == null ? new HashSet<>()
+                        : new HashSet<>(ClassHeader.of(bytes).interfaces());
+                given.retainAll(named);
+                if (given.isEmpty()) {
+                    continue;
+                }
+                for (String target : this.choice.findTargets(giver, this.findRefmap(config, read))) {
+                    if (!mixedNow.contains(target) && !this.isOfAdded(target)
+                            && this.lacks(target, config, giver, given)) {
+                        return target + " lacks " + given + " of " + giver;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean isOfAdded(String target) {
+        return this.added.get().stream().anyMatch(id -> !this.onAtLaunch.contains(id)
+                && this.shippedBy.apply(id).contains(target));
+    }
+
+    private boolean lacks(String target, String config, String giver, Set<String> given) {
+        Set<String> atLaunch = this.game.findLaunchMixinsOf(config, target);
+        if (atLaunch == null || atLaunch.contains(giver) || this.game.findOriginalBytes(target) == null) {
+            return false;
+        }
+        Set<String> has = new HashSet<>();
+        for (Class<?> at = this.game.findLoaded(target); at != null; at = at.getSuperclass()) {
+            for (Class<?> one : at.getInterfaces()) {
+                has.add(one.getName().replace('.', '/'));
+            }
+        }
+        return !has.containsAll(given);
     }
 
     private Set<String> findDeclined(String config, byte[] repeats, Set<String> own, Refmap refmap) {
