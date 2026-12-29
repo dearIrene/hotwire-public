@@ -274,14 +274,14 @@ public final class CrashGuard {
             Supplier<CheckedResult> off) {
         ActionJournal.Entry journal = ActionJournal.get().begin(ActionJournal.Action.CRASH_OFF, mod);
         CheckedResult result;
-        GameReports.setCrashOffUnderWay(true);
+        GameReports.setCrashOffUnderWay(mod);
         try {
             result = Games.getNow().runUnbudgeted(off);
         } catch (RuntimeException e) {
             journal.endThrown();
             throw e;
         } finally {
-            GameReports.setCrashOffUnderWay(false);
+            GameReports.setCrashOffUnderWay(null);
         }
         journal.endSwitch(result.result(), result.check() instanceof Report.OffCheck.PartlyOff);
         SwitchHistory.get().recordDone(result.result(), SwitchHistory.Cause.ANTI_CRASH, "");

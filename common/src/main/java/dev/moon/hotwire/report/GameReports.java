@@ -113,7 +113,7 @@ public final class GameReports {
 
     private volatile boolean fullBefore;
 
-    private static volatile boolean crashOffUnderWay;
+    private static volatile @Nullable String crashOffUnderWay;
 
     private volatile LocalTime begun = LocalTime.MIN;
     private final Map<String, String> ranWhen = new ConcurrentHashMap<>();
@@ -240,8 +240,8 @@ public final class GameReports {
         return left > Runtime.getRuntime().maxMemory() / 10 * 9;
     }
 
-    public static void setCrashOffUnderWay(boolean underWay) {
-        crashOffUnderWay = underWay;
+    public static void setCrashOffUnderWay(@Nullable String mod) {
+        crashOffUnderWay = mod;
     }
 
     public void onEnded() {
@@ -414,7 +414,8 @@ public final class GameReports {
         String duck = findDuckCastOf(crash);
         String proof = read != null && isNull ? "Hotwire emptied " + read + ", and the code that threw reads it"
                 : duck != null ? "Hotwire gave loaded classes " + duck + " in a sidecar, and a cast to it was not"
-                        + " bridged" : null;
+                        + " bridged" : reports == null ? null : findHalfOff(findCast(innermost),
+                                name -> findModOf(name, game), reports::isOffOrLeaving, journal.findCaughtJustBefore());
         CrashSection.Detail decided = describeTrace(frames, nearThrow, messages, Causes.getFrames(innermost), proof,
                 read != null && !isNull
                 ? List.of("the code that threw reads " + read + ", which Hotwire emptied") : List.of());
@@ -433,6 +434,20 @@ public final class GameReports {
         return new CrashSection.Detail(decided.name(), CrashSection.QUESTION + "NO. The same crash came "
                 + first / 60 + ":" + String.format(Locale.ROOT, "%02d", first % 60) + " into the game, before Hotwire"
                 + " changed anything: " + innermost + ".");
+    }
+
+    private boolean isOffOrLeaving(String mod) {
+        return mod.equals(crashOffUnderWay) || this.off.contains(mod);
+    }
+
+    static @Nullable String findHalfOff(String @Nullable [] cast, Function<String, @Nullable String> modOf,
+            Predicate<String> off, ActionJournal.@Nullable CaughtCrash before) {
+        if (cast == null || !GameNames.isGame(cast[0]) || (before != null && before.what().contains(cast[0]))) {
+            return null;
+        }
+        String mod = modOf.apply(cast[1]);
+        return mod == null || !off.test(mod) ? null : "Hotwire turned " + mod + " off, and code of it still ran on "
+                + cast[0] + ", which no longer had its part";
     }
 
     public static @Nullable String findDuckCastOf(Throwable crash) {
@@ -663,7 +678,7 @@ public final class GameReports {
                 reports.rebuiltBy::get, switched, name -> findModOf(name, game), reports.nameOf), thrown,
                 name -> findModOf(name, game), reports.nameOf);
 
-        String now = crashOffUnderWay ? null : reports.underWay;
+        String now = crashOffUnderWay != null ? null : reports.underWay;
         return CrashBlame.withFirst(CrashBlame.decide(trace, new CrashBlame.Session(now, reports.fullBefore, proof,
                 ties, journal.getLastChange(), journal.countSecondsSinceChange(), journal.hasCaught(), first)), what);
     }
