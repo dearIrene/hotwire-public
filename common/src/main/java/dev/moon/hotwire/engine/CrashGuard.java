@@ -248,7 +248,7 @@ public final class CrashGuard {
     }
 
     public static boolean isUnsent(String decision, Throwable thrown) {
-        if (CrashBlame.answerOf(decision) != CrashBlame.Answer.NOT_OURS) {
+        if (CrashBlame.answerOf(decision) != CrashBlame.Answer.NOT_OURS || CrashBlame.isLate(decision)) {
             return false;
         }
         Throwable at = thrown;

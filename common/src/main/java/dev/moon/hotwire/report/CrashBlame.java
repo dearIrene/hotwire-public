@@ -11,7 +11,14 @@ public final class CrashBlame {
     private static final String TELL = " To tell whose bug: play the same way without switching; still crashes, the"
             + " mod's; does not, Hotwire's, send the newest report under hotwire/reports.";
 
+    static final String ONLY_AFTER = "If it only ever comes after switching, send the newest report under"
+            + " hotwire/reports.";
+
     private CrashBlame() {
+    }
+
+    public static boolean isLate(String decision) {
+        return decision.contains(ONLY_AFTER);
     }
 
     private static final int MOST_SAID = 300;
@@ -119,6 +126,11 @@ public final class CrashBlame {
         if (rightAfter) {
             return new CrashSection.Detail(trace.name(), QUESTION + "YES. The game crashed right after a"
                     + " change of Hotwire's: " + last + "." + TELL);
+        }
+
+        if (CrashSection.isCleared(said) && said.contains(CrashSection.THREW_IT) && !session.caughtEarlier()) {
+            return new CrashSection.Detail(trace.name(), QUESTION + "NO. Nothing Hotwire changed is in this crash ("
+                    + last + ")." + said.substring(said.indexOf(" " + CrashSection.THREW_IT)) + " " + ONLY_AFTER);
         }
         return new CrashSection.Detail(trace.name(), QUESTION + "MAYBE. Hotwire changed the game this session ("
                 + last + "), and nothing it changed is in this crash. To tell: play the same way without switching;"

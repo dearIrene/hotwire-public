@@ -1,5 +1,6 @@
 package dev.moon.hotwire.report;
 
+import dev.moon.hotwire.classfile.ClassHeader;
 import dev.moon.hotwire.classfile.GameNames;
 import dev.moon.hotwire.config.AtomicFiles;
 import dev.moon.hotwire.engine.LoadedMods;
@@ -32,10 +33,12 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -59,6 +62,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
@@ -335,7 +340,12 @@ public final class GameReports {
                         + ": it is the server's or the network's."));
     }
 
-    static CrashSection.Detail describeLostDevice(Throwable lost, long sinceChange) {
+    static CrashSection.Detail describeLostDevice(Throwable lost, long sinceChange, boolean caught) {
+        if (sinceChange > 120 && !caught) {
+            return new CrashSection.Detail("This crash", CrashSection.QUESTION + "NO. The graphics driver stopped"
+                    + " answering (" + lost + "), and Hotwire's last change ended " + sinceChange + " s before: it is"
+                    + " the driver's or the card's. " + CrashBlame.ONLY_AFTER);
+        }
         return new CrashSection.Detail("This crash", CrashSection.QUESTION + (sinceChange >= 0
                 ? "MAYBE. The graphics driver stopped answering (" + lost + "). A switch's reload gives it much to do"
                         + " at once; otherwise it is the driver's or the card's. Hotwire's last change "
@@ -384,7 +394,7 @@ public final class GameReports {
             return describeDrop(innermost, sinceChange);
         }
         if (Causes.isDeviceLost(crash)) {
-            return describeLostDevice(innermost, sinceChange);
+            return describeLostDevice(innermost, sinceChange, journal.hasCaught());
         }
         if (isSlowClose(innermost)) {
             return describeSlowClose(innermost);
@@ -394,6 +404,11 @@ public final class GameReports {
                     + innermost + ") was met at " + innermost.getStackTrace()[0] + ", which throws none, so the trace"
                     + " does not show what made it. To tell: play the same way without Hotwire; still crashes, not"
                     + " Hotwire's; does not, send the newest report under hotwire/reports.");
+        }
+        String neverThere = sinceChange < 0 ? findNeverThere(messages, game) : null;
+        if (neverThere != null) {
+            return new CrashSection.Detail("This crash", CrashSection.QUESTION + "NO. A mod asked for " + neverThere
+                    + ", which the jar it is in does not have: these versions of the mods do not fit each other.");
         }
         boolean isNull = innermost instanceof NullPointerException;
         String duck = findDuckCastOf(crash);
@@ -520,6 +535,37 @@ public final class GameReports {
             }
         }
         return null;
+    }
+
+    private static final Pattern NO_METHOD =
+            Pattern.compile("NoSuchMethodError: '\\S+ ([\\w.$]+)\\.([\\w$<>]+)\\(");
+
+    static @Nullable String findNeverThere(List<String> messages, ClassLoader game) {
+        Matcher asked = NO_METHOD.matcher(messages.isEmpty() ? "" : messages.getLast());
+        if (!asked.find() || asked.group(2).contains("$") || GameNames.isGame(asked.group(1))) {
+            return null;
+        }
+        Deque<String> next = new ArrayDeque<>(List.of(asked.group(1).replace('.', '/')));
+        Set<String> seen = new HashSet<>();
+        while (!next.isEmpty()) {
+            String type = next.removeFirst();
+            if (!seen.add(type)) {
+                continue;
+            }
+            try (InputStream in = game.getResourceAsStream(type + ".class")) {
+                if (in == null) {
+                    return null;
+                }
+                ClassHeader header = ClassHeader.of(in.readAllBytes());
+                if (header.methods().stream().anyMatch(one -> one.name().equals(asked.group(2)))) {
+                    return null;
+                }
+                next.addAll(header.findAbove());
+            } catch (IOException | RuntimeException e) {
+                return null;
+            }
+        }
+        return asked.group(1) + "." + asked.group(2);
     }
 
     private @Nullable String findEmptiedRead(StackTraceElement frame, ClassLoader game) {
