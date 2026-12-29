@@ -224,9 +224,8 @@ final class GuardFlips {
         List<String> lines = new ArrayList<>();
         Map<String, String> reasons = HandlerGuards.findWhyUnflippableAt(target);
         boolean blocks = false;
-        for (String mixin : HandlerGuards.findUnflippableAt(target)) {
-            blocks |= mixins.owns().contains(mixin.replace('.', '/'))
-                    && !HandlerGuards.IN_CONSTRUCTOR.equals(reasons.get(mixin));
+        for (String mixin : HandlerGuards.findStuckAt(target)) {
+            blocks |= mixins.owns().contains(mixin.replace('.', '/'));
         }
         if (said) {
             reasons.forEach((mixin, reason) -> {

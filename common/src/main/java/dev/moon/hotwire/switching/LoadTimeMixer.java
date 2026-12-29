@@ -102,13 +102,13 @@ final class LoadTimeMixer {
         if (included.isEmpty()) {
             return false;
         }
-        for (String mixin : HandlerGuards.findUnflippableAt(className)) {
+        for (String mixin : HandlerGuards.findStuckAt(className)) {
             String owned = mixin.replace('.', '/');
             for (String id : included) {
                 ModMixins mixins = this.applier.mods.get(id);
                 if (mixins != null && mixins.owns().contains(owned)) {
-                    LOGGER.info("[Hotwire] {} is mixed again without {}: {} cannot flip in it", className, included,
-                            mixin);
+                    LOGGER.info("[Hotwire] {} is mixed again without {}: {} cannot flip in it ({})", className,
+                            included, mixin, HandlerGuards.findWhyUnflippableAt(className).get(mixin));
                     return true;
                 }
             }

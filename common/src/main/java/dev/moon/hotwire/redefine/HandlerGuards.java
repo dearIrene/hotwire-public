@@ -479,6 +479,13 @@ public final class HandlerGuards {
         return state == null ? Set.of() : state.getUnflippable();
     }
 
+    public static Set<String> findStuckAt(String internalName) {
+        Map<String, String> whys = findWhyUnflippableAt(internalName);
+        Set<String> stuck = new HashSet<>(findUnflippableAt(internalName));
+        stuck.removeIf(mixin -> IN_CONSTRUCTOR.equals(whys.get(mixin)));
+        return stuck;
+    }
+
     public static boolean isFlippable(String mixin) {
         return !UNFLIPPABLE.contains(mixin);
     }

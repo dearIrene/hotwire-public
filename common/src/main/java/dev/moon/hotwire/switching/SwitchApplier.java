@@ -1144,7 +1144,7 @@ public final class SwitchApplier {
         int at = entry.indexOf(" <- ");
         String type = entry.substring(0, at);
         String mixin = entry.substring(at + " <- ".length());
-        return HandlerGuards.isOff(mixin) && !HandlerGuards.findUnflippableAt(type).contains(mixin)
+        return HandlerGuards.isOff(mixin) && !HandlerGuards.findStuckAt(type).contains(mixin)
                 && (HandlerGuards.getGuardedMixins(type).contains(mixin)
                         || (this.isInterface(mixin.replace('.', '/')) && !this.isInterface(type)));
     }
