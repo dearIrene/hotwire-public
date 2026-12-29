@@ -415,7 +415,8 @@ public final class GameReports {
         String proof = read != null && isNull ? "Hotwire emptied " + read + ", and the code that threw reads it"
                 : duck != null ? "Hotwire gave loaded classes " + duck + " in a sidecar, and a cast to it was not"
                         + " bridged" : null;
-        CrashSection.Detail decided = describeTrace(frames, nearThrow, messages, proof, read != null && !isNull
+        CrashSection.Detail decided = describeTrace(frames, nearThrow, messages, Causes.getFrames(innermost), proof,
+                read != null && !isNull
                 ? List.of("the code that threw reads " + read + ", which Hotwire emptied") : List.of());
         return findAgainBeforeChange(decided, innermost, journal);
     }
@@ -623,7 +624,7 @@ public final class GameReports {
     public static void onCrashSaved(Path file, Throwable crash) {
         try {
             CrashSection.Detail trace = describeTrace(crash);
-            boolean cleared = CrashSection.isCleared(trace.value());
+            boolean cleared = CrashBlame.answerOf(trace.value()) == CrashBlame.Answer.NOT_OURS;
             if (countRepeat(crash, cleared)) {
                 return;
             }
@@ -639,11 +640,12 @@ public final class GameReports {
 
     public static CrashSection.Detail describeTrace(Collection<String> frames, Collection<String> nearThrow,
             Collection<String> messages) {
-        return keep(describeTrace(frames, nearThrow, messages, null, List.of()), frames, messages);
+        return keep(describeTrace(frames, nearThrow, messages, new StackTraceElement[0], null, List.of()), frames,
+                messages);
     }
 
     private static CrashSection.Detail describeTrace(Collection<String> frames, Collection<String> nearThrow,
-            Collection<String> messages, @Nullable String proof, List<String> ties) {
+            Collection<String> messages, StackTraceElement[] thrown, @Nullable String proof, List<String> ties) {
         GameReports reports = current;
         ActionJournal journal = ActionJournal.get();
         ActionJournal.CaughtCrash before = journal.findCaughtJustBefore();
@@ -657,8 +659,9 @@ public final class GameReports {
         Set<String> switched = new HashSet<>(reports.off);
         switched.addAll(reports.added);
         ClassLoader game = GameReports.class.getClassLoader();
-        CrashSection.Detail trace = CrashSection.describeTrace(frames, nearThrow, messages, reports.rebuiltBy::get,
-                switched, name -> findModOf(name, game), reports.nameOf);
+        CrashSection.Detail trace = CrashBlame.withThrower(CrashSection.describeTrace(frames, nearThrow, messages,
+                reports.rebuiltBy::get, switched, name -> findModOf(name, game), reports.nameOf), thrown,
+                name -> findModOf(name, game), reports.nameOf);
 
         String now = crashOffUnderWay ? null : reports.underWay;
         return CrashBlame.withFirst(CrashBlame.decide(trace, new CrashBlame.Session(now, reports.fullBefore, proof,
@@ -902,7 +905,8 @@ public final class GameReports {
         }
         int at = text.indexOf("Hotwire involved? ");
         if (at >= 0) {
-            return !CrashSection.isCleared(text.substring(at));
+            int end = text.indexOf('\n', at);
+            return CrashBlame.answerOf(text.substring(at, end < 0 ? text.length() : end)) != CrashBlame.Answer.NOT_OURS;
         }
 
         return text.contains("dev.moon.hotwire") || text.contains("dev/moon/hotwire")

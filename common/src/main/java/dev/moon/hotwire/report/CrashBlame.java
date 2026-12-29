@@ -1,6 +1,9 @@
 package dev.moon.hotwire.report;
 
+import dev.moon.hotwire.classfile.GameNames;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 public final class CrashBlame {
@@ -17,8 +20,24 @@ public final class CrashBlame {
     private CrashBlame() {
     }
 
-    public static boolean isLate(String decision) {
-        return decision.contains(ONLY_AFTER);
+    private static final String THREW_IT = " It was thrown by the own code of ";
+    private static final Set<String> NOT_A_MODS = Set.of("minecraft", "java", "fabricloader");
+
+    static CrashSection.Detail withThrower(CrashSection.Detail trace, StackTraceElement[] thrown,
+            Function<String, @Nullable String> modOf, Function<String, String> nameOf) {
+        if (!CrashSection.isCleared(trace.value())) {
+            return trace;
+        }
+        for (StackTraceElement frame : thrown) {
+            if (GameNames.isGame(frame.getClassName())) {
+                return trace;
+            }
+            String mod = modOf.apply(frame.getClassName());
+            if (mod != null && !NOT_A_MODS.contains(mod)) {
+                return new CrashSection.Detail(trace.name(), trace.value() + THREW_IT + nameOf.apply(mod) + ".");
+            }
+        }
+        return trace;
     }
 
     private static final int MOST_SAID = 300;
@@ -56,6 +75,9 @@ public final class CrashBlame {
     }
 
     public static Answer answerOf(String decision) {
+        if (decision.contains(ONLY_AFTER)) {
+            return Answer.UNTIED;
+        }
         if (CrashSection.isProven(decision)) {
             return Answer.OURS;
         }
@@ -128,9 +150,9 @@ public final class CrashBlame {
                     + " change of Hotwire's: " + last + "." + TELL);
         }
 
-        if (CrashSection.isCleared(said) && said.contains(CrashSection.THREW_IT) && !session.caughtEarlier()) {
+        if (CrashSection.isCleared(said) && said.contains(THREW_IT) && !session.caughtEarlier()) {
             return new CrashSection.Detail(trace.name(), QUESTION + "NO. Nothing Hotwire changed is in this crash ("
-                    + last + ")." + said.substring(said.indexOf(" " + CrashSection.THREW_IT)) + " " + ONLY_AFTER);
+                    + last + ")." + said.substring(said.indexOf(THREW_IT)) + " " + ONLY_AFTER);
         }
         return new CrashSection.Detail(trace.name(), QUESTION + "MAYBE. Hotwire changed the game this session ("
                 + last + "), and nothing it changed is in this crash. To tell: play the same way without switching;"

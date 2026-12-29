@@ -248,7 +248,7 @@ public final class CrashGuard {
     }
 
     public static boolean isUnsent(String decision, Throwable thrown) {
-        if (CrashBlame.answerOf(decision) != CrashBlame.Answer.NOT_OURS || CrashBlame.isLate(decision)) {
+        if (CrashBlame.answerOf(decision) != CrashBlame.Answer.NOT_OURS) {
             return false;
         }
         Throwable at = thrown;
@@ -338,7 +338,7 @@ public final class CrashGuard {
         }
         Supplier<String> written = () -> writeReport.apply(Lang.get("hotwire.report.file.mod_crash", name), why);
 
-        boolean theirs = byAntiCrash && off && CrashSection.isCleared(decision);
+        boolean theirs = byAntiCrash && off && CrashBlame.answerOf(decision) == CrashBlame.Answer.NOT_OURS;
         Guard made = guard;
         if (theirs && made != null) {
             made.ownCrashOff().add(mod);
@@ -569,7 +569,7 @@ public final class CrashGuard {
 
     private static void tellBlame(Runnable saying) {
         ActionJournal.CaughtCrash before = ActionJournal.get().findCaughtJustBefore();
-        if (before != null && CrashSection.isCleared(before.decision())) {
+        if (before != null && CrashBlame.answerOf(before.decision()) == CrashBlame.Answer.NOT_OURS) {
             Telemetry.runUnsent(saying);
         } else {
             saying.run();
