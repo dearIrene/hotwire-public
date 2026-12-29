@@ -273,7 +273,7 @@ public final class FieldReferences implements BuiltCodecs.Loaded {
         }
 
         List<Replacement> given = new ArrayList<>();
-        Games.getNow().runOnGameAndWait(() -> given.addAll(this.planFieldsOf(mod, found, others)));
+        Games.getNow().runOnGameAndWait(() -> given.addAll(this.planFieldsOf(mod, found, others, stale)));
         hold = Games.getNow().hold();
         try {
             if (stale.getAsBoolean()) {
@@ -289,7 +289,8 @@ public final class FieldReferences implements BuiltCodecs.Loaded {
         }
     }
 
-    private List<Replacement> planFieldsOf(String mod, CalledSearch.Holders found, Predicate<Class<?>> others) {
+    private List<Replacement> planFieldsOf(String mod, CalledSearch.Holders found, Predicate<Class<?>> others,
+            BooleanSupplier stale) {
         List<Replacement> mine = new ArrayList<>();
         List<RemainingReference> retained = new ArrayList<>();
         for (Object holder : found.holders()) {
@@ -302,7 +303,13 @@ public final class FieldReferences implements BuiltCodecs.Loaded {
                 this.fieldGiveBacks.giveBack(owner, null, mod, mine, retained, false);
             }
         }
-        this.readThroughWrappers(mod, retained);
+
+        if (!stale.getAsBoolean()) {
+            this.readThroughWrappers(mod, retained);
+            if (stale.getAsBoolean()) {
+                WrappedReads.release(List.of(mod));
+            }
+        }
         FieldGiveBacks.checkSameAsGiven(retained, mine);
         return mine;
     }
@@ -323,7 +330,10 @@ public final class FieldReferences implements BuiltCodecs.Loaded {
     }
 
     @SuppressWarnings("ReferenceEquality")
-    private static FieldSlots.@Nullable Slot findOneWrapped(RemainingReference one, String mod) {
+    static FieldSlots.@Nullable Slot findOneWrapped(RemainingReference one, String mod) {
+        if (!WrappedReads.hasKind(one.field().getType())) {
+            return null;
+        }
         FieldSlots.Slot same = null;
         FieldSlots.Slot fits = null;
         int sames = 0;

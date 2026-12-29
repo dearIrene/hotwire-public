@@ -77,6 +77,10 @@ public final class WrappedReads {
         return value;
     }
 
+    public static boolean hasKind(Class<?> type) {
+        return type != Object.class;
+    }
+
     public static synchronized boolean note(FieldSlots.Slot field, Class<?> wrapper, FieldSlots.Slot inner,
             String mod) {
         String owner = Type.getInternalName(field.getDeclaringClass());
@@ -142,6 +146,10 @@ public final class WrappedReads {
             try {
                 ClassLoader loader = WrappedReads.class.getClassLoader();
                 Field field = Class.forName(parts[0], false, loader).getDeclaredField(parts[1]);
+
+                if (!hasKind(field.getType())) {
+                    continue;
+                }
                 Field inner = Class.forName(parts[3], false, loader).getDeclaredField(parts[4]);
                 inner.setAccessible(true);
                 if (note(FieldSlots.Slot.of(field), Class.forName(parts[2], false, loader), FieldSlots.Slot.of(inner),
@@ -195,7 +203,7 @@ public final class WrappedReads {
         }
     }
 
-    static synchronized void release(Collection<String> mods) {
+    public static synchronized void release(Collection<String> mods) {
         for (ReadThrough one : fields) {
             Wrap[] left = NONE;
             for (Wrap wrap : one.wraps) {
