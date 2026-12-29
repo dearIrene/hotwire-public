@@ -104,6 +104,10 @@ public final class CrashBlame {
             return new CrashSection.Detail(trace.name(), QUESTION + "YES. " + String.join("; ", session.ties())
                     + "." + TELL);
         }
+        if (!changed && said.contains(CrashSection.RAN_OUT)) {
+            return new CrashSection.Detail(trace.name(), QUESTION + "UNKNOWN. " + CrashSection.RAN_OUT + ", and Hotwire"
+                    + " changed nothing this session. What filled the memory is not in the trace.");
+        }
         if (!changed || (!CrashSection.isCleared(said) && !said.contains("only further down, as callers"))) {
             return trace;
         }

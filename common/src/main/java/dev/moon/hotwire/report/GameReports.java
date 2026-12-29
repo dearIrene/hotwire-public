@@ -334,10 +334,11 @@ public final class GameReports {
                         + " session: it is the server's or the network's."));
     }
 
-    static CrashSection.Detail describeLostDevice(Throwable lost, boolean changed) {
-        return new CrashSection.Detail("This crash", CrashSection.QUESTION + (changed
+    static CrashSection.Detail describeLostDevice(Throwable lost, long sinceChange) {
+        return new CrashSection.Detail("This crash", CrashSection.QUESTION + (sinceChange >= 0
                 ? "MAYBE. The graphics driver stopped answering (" + lost + "). A switch's reload gives it much to do"
-                        + " at once; otherwise it is the driver's or the card's."
+                        + " at once; otherwise it is the driver's or the card's. Hotwire's last change "
+                        + (sinceChange == 0 ? "was only just made." : "ended " + sinceChange + " s before.")
                 : "NO. The graphics driver stopped answering (" + lost + "), and Hotwire changed nothing this session:"
                         + " it is the driver's or the card's."));
     }
@@ -382,7 +383,7 @@ public final class GameReports {
             return describeDrop(innermost, changed);
         }
         if (Causes.isDeviceLost(crash)) {
-            return describeLostDevice(innermost, changed);
+            return describeLostDevice(innermost, journal.isChangeUnderWay() ? 0 : journal.countSecondsSinceChange());
         }
         if (isSlowClose(innermost)) {
             return describeSlowClose(innermost);
