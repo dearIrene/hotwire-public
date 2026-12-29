@@ -351,7 +351,8 @@ final class LaunchDecisions {
 
     private boolean lacks(String target, String config, String giver, Set<String> given) {
         Set<String> atLaunch = this.game.findLaunchMixinsOf(config, target);
-        if (atLaunch == null || atLaunch.contains(giver) || this.game.findOriginalBytes(target) == null) {
+        byte[] original = atLaunch == null || atLaunch.contains(giver) ? null : this.game.findOriginalBytes(target);
+        if (original == null) {
             return false;
         }
         Set<String> has = new HashSet<>();
@@ -360,7 +361,9 @@ final class LaunchDecisions {
                 has.add(one.getName().replace('.', '/'));
             }
         }
-        return !has.containsAll(given);
+
+        return !has.containsAll(given)
+                || !Collections.disjoint(ClassHeader.of(original).interfaces(), given);
     }
 
     private Set<String> findDeclined(String config, byte[] repeats, Set<String> own, Refmap refmap) {
