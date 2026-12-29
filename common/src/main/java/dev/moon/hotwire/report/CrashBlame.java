@@ -108,12 +108,15 @@ public final class CrashBlame {
             return new CrashSection.Detail(trace.name(), QUESTION + "UNKNOWN. " + CrashSection.RAN_OUT + ", and Hotwire"
                     + " changed nothing this session. What filled the memory is not in the trace.");
         }
-        if (!changed || (!CrashSection.isCleared(said) && !said.contains("only further down, as callers"))) {
+        boolean rightAfter = !session.lastChange().isEmpty() && session.sinceChange() <= RIGHT_AFTER_SECONDS;
+
+        boolean brokenByIt = rightAfter && said.contains(CrashSection.LOAD_FAILED);
+        if (!changed || (!brokenByIt && !CrashSection.isCleared(said) && !said.contains("only further down, as callers"))) {
             return trace;
         }
         String last = session.lastChange().isEmpty() ? "it kept the game through a crash"
                 : "'" + session.lastChange() + "' ended " + session.sinceChange() + " s before";
-        if (!session.lastChange().isEmpty() && session.sinceChange() <= RIGHT_AFTER_SECONDS) {
+        if (rightAfter) {
             return new CrashSection.Detail(trace.name(), QUESTION + "YES. The game crashed right after a"
                     + " change of Hotwire's: " + last + "." + TELL);
         }

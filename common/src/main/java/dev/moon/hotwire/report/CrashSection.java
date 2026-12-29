@@ -71,6 +71,8 @@ public record CrashSection(List<Detail> details) {
 
     static final String RAN_OUT = "The game ran out of memory";
 
+    static final String LOAD_FAILED = "A class failed to load or set up";
+
     public static final String QUESTION = "Was Hotwire involved? ";
     private static final String OLDER_QUESTION = "Hotwire involved? ";
 
@@ -193,7 +195,7 @@ public record CrashSection(List<Detail> details) {
 
         if (own.isEmpty() && mixin == null && HandlerGuards.ENABLED && (isAny(messages, LOAD_FAILURES)
                 || (isAny(messages, SET_UP_FAILURES) && (!switched.isEmpty() || isLinkFailure(messages))))) {
-            return new Detail("This crash", QUESTION + "MAYBE. A class failed to load or set up, and Hotwire"
+            return new Detail("This crash", QUESTION + "MAYBE. " + LOAD_FAILED + ", and Hotwire"
                     + " changes classes as they load. To tell: start the game once without Hotwire; still crashes,"
                     + " not Hotwire's; does not, send the newest report under hotwire/reports.");
         }

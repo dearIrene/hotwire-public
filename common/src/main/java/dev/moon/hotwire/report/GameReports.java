@@ -326,12 +326,13 @@ public final class GameReports {
                 : "NO. " + stood + ", which is not Hotwire's code."));
     }
 
-    static CrashSection.Detail describeDrop(Throwable dropped, boolean changed) {
-        return new CrashSection.Detail("This crash", CrashSection.QUESTION + (changed
+    static CrashSection.Detail describeDrop(Throwable dropped, long sinceChange) {
+        return new CrashSection.Detail("This crash", CrashSection.QUESTION + (sinceChange >= 0 && sinceChange <= 120
                 ? "MAYBE. The connection to the server dropped (" + dropped + "). A switch that held the game long"
                         + " enough can make a server drop it; otherwise it is the server's or the network's."
-                : "NO. The connection to the server dropped (" + dropped + "), and Hotwire changed nothing this"
-                        + " session: it is the server's or the network's."));
+                : "NO. The connection to the server dropped (" + dropped + "), and Hotwire changed nothing "
+                        + (sinceChange < 0 ? "this session" : "in the " + sinceChange / 60 + " minutes before")
+                        + ": it is the server's or the network's."));
     }
 
     static CrashSection.Detail describeLostDevice(Throwable lost, long sinceChange) {
@@ -377,13 +378,13 @@ public final class GameReports {
         String read = reports == null ? null : reports.findEmptiedRead(crash, game);
         Throwable innermost = Causes.findInnermost(crash);
         ActionJournal journal = ActionJournal.get();
-        boolean changed = journal.isChangeUnderWay() || !journal.getLastChange().isEmpty();
+        long sinceChange = journal.isChangeUnderWay() ? 0 : journal.countSecondsSinceChange();
 
         if (isConnectionDrop(innermost)) {
-            return describeDrop(innermost, changed);
+            return describeDrop(innermost, sinceChange);
         }
         if (Causes.isDeviceLost(crash)) {
-            return describeLostDevice(innermost, journal.isChangeUnderWay() ? 0 : journal.countSecondsSinceChange());
+            return describeLostDevice(innermost, sinceChange);
         }
         if (isSlowClose(innermost)) {
             return describeSlowClose(innermost);
