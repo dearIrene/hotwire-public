@@ -818,6 +818,8 @@ We currently support these Minecraft versions, targetting a minimum of Java 21:
 - 26.2
 - 26.3
 
+## Special thanks to Polyfrost & Dawn Client (despite prior disagreements) for supporting this project!
+
 ## License
 
 PolyForm Strict 1.0.0 with additional terms. See [LICENSE.md](LICENSE.md).
