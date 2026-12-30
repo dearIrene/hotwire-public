@@ -37,12 +37,15 @@ public final class CrashPopup {
     }
 
     public static boolean show(String title, String message, String showFile, String close, String ask) {
-        String shown = message.replace('\'', '’').replace('"', '”');
         try {
-            return Dialogs.showCrashBox(title, shown, showFile, close, ask);
+            return Dialogs.showCrashBox(curl(title), curl(message), showFile, close, curl(ask));
         } catch (RuntimeException | LinkageError e) {
             LOGGER.warn("[Hotwire] the crash's message box could not be shown: {}", e.toString());
             return false;
         }
+    }
+
+    private static String curl(String text) {
+        return text.replace('\'', '’').replace('"', '”');
     }
 }
