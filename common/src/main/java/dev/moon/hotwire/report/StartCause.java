@@ -82,6 +82,16 @@ public record StartCause(String thrown, @Nullable String mod, boolean hotwire, L
                 && !this.thrown.contains("Could not initialize class");
     }
 
+    public @Nullable String findMissingClass() {
+        if ((!this.thrown.startsWith("java.lang.NoClassDefFoundError: ")
+                && !this.thrown.startsWith("java.lang.ClassNotFoundException: "))
+                || this.thrown.contains("Could not initialize class")) {
+            return null;
+        }
+        String name = this.thrown.substring(this.thrown.indexOf(": ") + 2).split("\\s", 2)[0];
+        return name.isEmpty() ? null : name.replace('.', '/') + ".class";
+    }
+
     public boolean isLinkage() {
         return LINKAGE.stream().anyMatch(this.thrown::startsWith);
     }

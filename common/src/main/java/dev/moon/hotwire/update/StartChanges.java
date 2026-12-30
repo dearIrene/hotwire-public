@@ -1,7 +1,9 @@
 package dev.moon.hotwire.update;
 
 import dev.moon.hotwire.jar.FileHashes;
+import dev.moon.hotwire.jar.JarLookup;
 import dev.moon.hotwire.jar.JarWalk;
+import dev.moon.hotwire.jar.ModManifest;
 import dev.moon.hotwire.jar.ZipBudget;
 import dev.moon.hotwire.ui.Lang;
 import java.io.IOException;
@@ -12,6 +14,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -69,6 +73,33 @@ public final class StartChanges {
             suspected.addAll(changed);
         }
         return new Offer(List.copyOf(suspected), named, withTied(suspected, changed, mods, replaced), blamed);
+    }
+
+    public static @Nullable Path findNamedOff(Path mods, String missing, Predicate<String> there,
+            BiPredicate<String, String> newer) {
+        Set<String> wanted = Set.of(missing.substring(0, missing.length() - ".class".length()).replace('/', '.'));
+        List<Path> off;
+        try (Stream<Path> listed = Files.list(mods)) {
+            off = listed.filter(file -> file.toString().endsWith(".jar.disabled")).toList();
+        } catch (IOException | UncheckedIOException e) {
+            return null;
+        }
+        Path found = null;
+        ModManifest best = null;
+        for (Path file : off) {
+            ModManifest manifest = JarLookup.findManifest(file);
+            if (manifest == null || there.test(manifest.id()) || !hasClassOf(file, wanted)) {
+                continue;
+            }
+            if (best != null && !best.id().equals(manifest.id())) {
+                return null;
+            }
+            if (best == null || newer.test(manifest.version(), best.version())) {
+                best = manifest;
+                found = file;
+            }
+        }
+        return found;
     }
 
     private static boolean isAsPutIn(Path jar, String sha256) {

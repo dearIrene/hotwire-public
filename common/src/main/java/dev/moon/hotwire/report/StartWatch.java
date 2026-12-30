@@ -317,6 +317,14 @@ public final class StartWatch {
         return StartCause.find(text.toString(), StartWatch::findModOf);
     }
 
+    public static @Nullable StartCause findWant() {
+        Path game = gameFolder;
+        StartCause cause = game == null ? null : findCause(game);
+        String missing = cause == null ? null : cause.findMissingClass();
+        return missing == null || findModOf(missing.substring(0, missing.length() - ".class".length())) != null ? null
+                : cause;
+    }
+
     static @Nullable String describeCause(Path game) {
         StartCause cause;
         try {

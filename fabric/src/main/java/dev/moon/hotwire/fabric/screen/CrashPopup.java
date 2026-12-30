@@ -14,18 +14,23 @@ public final class CrashPopup {
 
     public static boolean showOnItsOwnThread(String title, String message, String showFile, String close,
             String ask) {
+        return showOnItsOwnThread(title, message, showFile, close, ask, WAIT_MILLIS);
+    }
+
+    public static boolean showOnItsOwnThread(String title, String message, String showFile, String close,
+            String ask, long waitMillis) {
         boolean[] answer = new boolean[1];
         Thread box = new Thread(() -> answer[0] = show(title, message, showFile, close, ask), "hotwire-crash-box");
         box.setDaemon(true);
         box.start();
         try {
-            box.join(WAIT_MILLIS);
+            box.join(waitMillis);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
         if (box.isAlive()) {
             LOGGER.info("[Hotwire] the crash's message box did not answer in {} s; the game goes down without it",
-                    WAIT_MILLIS / 1000);
+                    waitMillis / 1000);
             return false;
         }
         return answer[0];
